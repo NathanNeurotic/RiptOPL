@@ -9,18 +9,6 @@
 #endif
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
-#include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
-
-// Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
-constexpr int SYS_DISC_DETECT_MS = 1000;   // first "still identifying" settle
-constexpr int SYS_DISC_REDETECT_MS = 4000; // spin-up + re-detect after a NODISC report
-// Empty-tray shortcut inside the re-detect budget above. A drive that is actually working on a
-// disc reports SCECdDETCT ("identifying") while it spins up; a drive with nothing in it only ever
-// answers NODISC. So NODISC that has never once been punctuated by DETCT means an empty tray, and
-// waiting out the rest of the re-detect budget only makes the user stare at a frozen-looking menu.
-// Generous on purpose: this is a floor for a cold drive to reach DETCT, not a tuned timeout. Once
-// DETCT is seen the FULL budget applies again, so a slow-but-working drive is unaffected.
-constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/host.h"
 #include "include/opl.h"
 #include "include/gui.h"
@@ -134,7 +122,49 @@ int sysVMCContiguity(void)
     return -1; // anything else is the ioctl itself failing, not a verdict about the file
 }
 
+// 1 the file is listed in its folder, 0 the whole folder was read and it is not there, -1 cannot tell
+// (a store fileXio cannot list, or a read error). Absence is proven by reading the folder, never by a
+// failed open, which a transient error also gives.
+static int sysVMCCardState(const char *path)
+{
+    char folder[256];
+    const char *name = strrchr(path, '/');
+    iox_dirent_t entry;
+    int dir, result;
+
+    if (name == NULL || (size_t)(name - path) >= sizeof(folder))
+        return -1;
+    memcpy(folder, path, name - path);
+    folder[name - path] = '\0';
+    dir = fileXioDopen(folder);
+    if (dir < 0)
+        return -1;
+    while ((result = fileXioDread(dir, &entry)) > 0) {
+        if (!strcasecmp(entry.name, name + 1)) {
+            fileXioDclose(dir);
+            return 1;
+        }
+    }
+    fileXioDclose(dir);
+    return result < 0 ? -1 : 0;
+}
+
 // -1: explicit delete, 0: size probe, SYS_VMC_PROBE_FORMAT: validated auto probe, >0: create.
+// A VMC rebuild on FatFs removes the card, then renames its verified "<name>.new" copy. Power lost
+// between the two leaves only the copy: give it the card's name. Called only when the card did not
+// open, and only when reading the folder PROVES the card is not there: a rename onto an existing card
+// replaces it on PFS and on the network stores, so a transient open failure must never reach it.
+// Where the folder cannot be listed this does nothing. 1 = the copy is now the card.
+static int sysVMCAdoptRebuilt(const char *path)
+{
+    char copy[256];
+
+    if (!strncmp(path, "pfs", 3) || strlen(path) < 5 || sysVMCCardState(path) != 0)
+        return 0;
+    snprintf(copy, sizeof(copy), "%.*s.new", (int)strlen(path) - 4, path);
+    return rename(copy, path) == 0;
+}
+
 int sysCheckVMCEx(const char *prefix, const char *sep, char *name, int createSize, vmc_superblock_t *vmc_superblock, int createFlags)
 {
     int size = -1;
@@ -151,10 +181,19 @@ int sysCheckVMCEx(const char *prefix, const char *sep, char *name, int createSiz
     if ((unsigned int)snprintf(path, sizeof(path), "%sVMC%s%s.bin", prefix, sep, name) >= sizeof(path))
         return SYS_VMC_CREATE_FAILED;
 
-    if (createSize == -1)
+    if (createSize == -1) {
+        char copy[256];
+
         unlink(path);
-    else {
+        // An unfinished rebuild's "<name>.new" must go with the card: the next probe would adopt it.
+        if (strlen(path) >= 5) {
+            snprintf(copy, sizeof(copy), "%.*s.new", (int)strlen(path) - 4, path);
+            unlink(copy);
+        }
+    } else {
         int fd = open(path, O_RDONLY, S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IWGRP | S_IXGRP | S_IROTH | S_IWOTH | S_IXOTH);
+        if (fd < 0 && sysVMCAdoptRebuilt(path))
+            fd = open(path, O_RDONLY, 0);
         if (fd >= 0) {
             size = lseek(fd, 0, SEEK_END);
             const bool formatProbe = createSize == SYS_VMC_PROBE_FORMAT;

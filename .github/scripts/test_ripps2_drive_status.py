@@ -43,13 +43,75 @@ def run(name, code, cwd):
 
 # ---- 1. the log (platform/diaglog.cpp) and DIAG.TXT (core/diagsave.cpp) ----
 diag = read('src/platform/diaglog.cpp') + '\n' + read('src/core/diagsave.cpp')
-body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '')
+body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '').replace('#include <unistd.h>\n', '')
+ds = read('src/ui/drivestatus.cpp')
+# The actual report writer, with a captured snapshot supplied by the fixture.
+summary = ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
+summary = '#define DSTAT_LINES 16\n' + summary.replace('static int dsSection;\n', '')
+summary += '\n' + '\n'.join(function(ds, s) for s in (
+    'static void dsSet(', 'static const char *dsRow(', 'static int dsWriteBuf(',
+    'static int dsAppendLine(', 'static int dsWriteSummary('
+))
 log_mocks = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
+#include <stdarg.h>
+#include <unistd.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#endif
+static int zeroByteWriteSeen = 0;
+static ssize_t checkedWrite(int fd, const void *buf, size_t n)
+{
+    if (n == 0)
+        zeroByteWriteSeen = 1;
+    if (n > 7)
+        n = 7;
+    return write(fd, buf, n);
+}
+#define write checkedWrite
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+/* On the console close() answers the IOP's own descriptor (2 or more) when it worked, and below 0 when it failed. */
+static int failClose;
+static int consoleClose(int fd)
+{
+    if (close(fd) < 0)
+        return -1;
+    if (failClose && --failClose == 0) {
+        errno = EIO;
+        return -1;
+    }
+    return 2;
+}
+#define close consoleClose
+static int denyBackup, cardWrites, transientEnxio, openChecks;
+static int cardOpen(const char *p, int flags, ...)
+{
+    if (!strncmp(p, "mc0:", 4)) {
+        if (flags & O_TRUNC)
+            ++cardWrites;
+        else {
+            ++openChecks;
+            if (transientEnxio) {
+                errno = (openChecks <= 2 && p[4] == '/') ? ENXIO : ENOENT;
+                return -1;
+            }
+            if (denyBackup) {
+                errno = p[4] == '/' ? EIO : ENOENT;
+                return -1;
+            }
+        }
+        p = "./OPL/DIAG.TXT";
+    }
+    return open(p, flags, 0666);
+}
+#define open cardOpen
 typedef unsigned int u32;
 #define OPL_VERSION "test"
+''' + "\n".join(re.findall(r"^#define MMCE_GAMEID_\w+.*$", read("include/mmcesupport.h"), re.M)) + "\n" + function(read("include/mmcesupport.h"), "static inline const char *mmceGameIdModeLabel(") + r'''
 static int intrOn = 1;
 static int DIntr(void) { int was = intrOn; intrOn = 0; return was; }
 static int EIntr(void) { intrOn = 1; return 1; }
@@ -57,13 +119,17 @@ static char cfgDir[64] = "./";
 static char *configGetDir(void) { return cfgDir; } /* the settings device only */
 static char cfgHome[64] = "./OPL";
 static const char *configGetHomePath(void) { return cfgHome; } /* the settings folder */
+static const char *configGetLoadHome(void) { return "pfs0:/OPL/"; }
 static void padGetFaultCounters(u32 *a, u32 *b) { *a = 7; *b = 3; }
 static int gMMCEEnableGameID = 1, gEnableDebug = 0;
 void diagLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 int diagCopy(char *out, int size, int *wrapped);
 int diagSave(const char *dir, char *path, int pathSize);
+int diagLastSaveError(const char **stage);
 void diagSaveBeforeLaunch(void);
 '''
+popstarter_rows = '\n'.join(re.findall(r'^    dsSet\(DS_EMBER, [56], "POPSTARTER .*$', ds, re.M))
+assert len(popstarter_rows.splitlines()) == 2, 'both POPSTARTER diagnostic rows'
 log_main = r'''
 static char buf[DIAG_SIZE + 1];
 static int slurp(const char *path, char *out, int size)
@@ -83,6 +149,11 @@ int main(void)
     char path[128];
     int wrapped = 1, len, i;
 
+#ifdef _WIN32
+    /* The PS2 file I/O fixtures operate on bytes, including explicit CRLF. */
+    assert(_set_fmode(_O_BINARY) == 0);
+#endif
+
     len = diagCopy(buf, sizeof(buf), &wrapped);
     assert(len == 0 && !wrapped);
     diagLog("pad: %u polls in a row could not be read", 5u);
@@ -94,6 +165,13 @@ int main(void)
     len = diagCopy(buf, sizeof(buf), &wrapped);
     buf[len] = '\0';
     assert(strstr(buf, "pad: 5 polls in a row could not be read\r\n") && strstr(buf, "nested\r\n") && !wrapped);
+
+    diagBootLaunch("hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF", "hdd0:__system:pfs:/launcher");
+    strcpy(cfgHome, "mass0:/");
+    gMMCEEnableGameID = 2;
+    diagBootSettings(1, "hybrid: exFAT, APA settings carried over", 1);
+    gMMCEEnableGameID = 1;
+    strcpy(cfgHome, "./OPL");
 
     /* past the ring's size: the newest lines stay, in order */
     for (i = 0; i < 2000; i++)
@@ -118,9 +196,82 @@ int main(void)
     assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
     assert(!strncmp(file, "RiptOPL test diagnostics, ", 26));
     assert(strstr(file, "longest run of missed pad reads: 7 polls; of empty reads: 3 polls\r\n"));
-    assert(strstr(file, "MMCE: Game ID on\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
+    assert(strstr(file, "MMCE: Game ID Slot 1\r\n") && strstr(file, "(the oldest lines have rolled out of the log)"));
     assert(strstr(file, "line 1999\r\n"));
+    assert(!strstr(file, "Recent log\r\n"));
+    assert(strstr(file, "Boot argv[0]: hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF\r\n"
+                        "Launch directory: hdd0:__system:pfs:/launcher\r\n"
+                        "HDD layout: APA + MBR hybrid\r\n"
+                        "Boot home reason: hybrid: exFAT, APA settings carried over\r\n"
+                        "Settings home at boot: mass0:/\r\nMaster settings loaded from: pfs0:/OPL/\r\n"
+                        "MMCE Game ID at boot: Slot 2\r\n"));
+
+    dsCount = 1;
+    strcpy(dsLines[0], "mass0:/  iLink");
+    strcpy(dsLines[1], "stale device snapshot");
+    strcpy(dsSummary[DS_HARDWARE - 1][1], "ROM version: 0170EC20030227");
+    strcpy(dsSummary[DS_NEUTRINO - 1][2], "Video: 480p");
+    strcpy(dsSummary[DS_EMBER - 1][4], "Controller: Analog");
+    assert(diagSaveReport(NULL, path, sizeof(path), dsWriteSummary) == 1);
+    assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
+    assert(strstr(file, "Devices\r\nmass0:/  iLink\r\n\r\n"
+                        "Hardware\r\nROM version: 0170EC20030227\r\n\r\n"
+                        "Neutrino defaults\r\nVideo: 480p\r\n\r\n"
+                        "Ember defaults\r\nController: Analog\r\n\r\nRecent log\r\n"));
+    assert(!strstr(file, "stale device snapshot"));
+    assert(strstr(file, "MMCE Game ID at boot: Slot 2\r\n"));
+    diagBootLaunch(NULL, "");
+    diagBootSettings(-1, "START held, settings skipped", 0);
+    assert(strstr(file, "Recent log\r\n") < strstr(file, "line 1999\r\n"));
+    /* The configured POPSTARTER path must survive at its full 255-byte limit. */
+    {
+        char gPopstarterPath[256], expected[288];
+        memset(gPopstarterPath, 'x', sizeof(gPopstarterPath) - 1);
+        memcpy(gPopstarterPath, "mass0:/", 7);
+        memcpy(gPopstarterPath + sizeof(gPopstarterPath) - 5, ".ELF", 5);
+        @POPSTARTER_ROWS@
+        snprintf(expected, sizeof(expected), "POPSTARTER configured path: %s\r\n", gPopstarterPath);
+        assert(diagSaveReport(NULL, path, sizeof(path), dsWriteSummary) == 1);
+        assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
+        assert(strstr(file, expected) && strstr(file, "POPSTARTER fallback: game device, then memory card\r\n"));
+    }
     remove(path);
+
+    /* A failed backup must prevent a destructive open, even when the alias reports ENOENT. */
+    denyBackup = 1;
+    {
+        const char *stage = NULL;
+        assert(!diagSave("mc0:/OPL", path, sizeof(path)) && !cardWrites);
+        assert(diagLastSaveError(&stage) == EIO && stage != NULL && !strcmp(stage, "backup"));
+    }
+    denyBackup = 0;
+    assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 1);
+    assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 2);
+    FILE *large = fopen("./OPL/DIAG.TXT", "wb");
+    assert(large && fwrite(file, 1, sizeof(file), large) == sizeof(file));
+    fclose(large);
+    assert(!diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 2);
+    remove("./OPL/DIAG.TXT");
+    /* A transient ENXIO (sceMcResChangedCard) on the first probe recovers on retry. */
+    transientEnxio = 1;
+    openChecks = 0;
+    {
+        const char *stage = "stale";
+        assert(diagSave("mc0:/OPL", path, sizeof(path)) && cardWrites == 3);
+        assert(diagLastSaveError(&stage) == 0 && stage == NULL);
+    }
+    transientEnxio = 0;
+    /* A close that does fail is an error, and the report that was there comes back whole (#814). */
+    {
+        const char *stage = NULL;
+        FILE *old = fopen("./OPL/DIAG.TXT", "wb");
+        assert(old && fputs("the report before", old) >= 0 && fclose(old) == 0);
+        failClose = 2; /* the backup's close works, the report's does not */
+        assert(!diagSave("mc0:/OPL", path, sizeof(path)));
+        assert(diagLastSaveError(&stage) == EIO && stage != NULL && !strcmp(stage, "close"));
+        assert(slurp("./OPL/DIAG.TXT", file, sizeof(file)) == 17 && !strcmp(file, "the report before"));
+    }
+    remove("./OPL/DIAG.TXT");
 
     /* an unwritable folder: 0, and the path still says where */
     assert(diagSave("./no/such/dir/", path, sizeof(path)) == 0 && !strcmp(path, "./no/such/dir/DIAG.TXT"));
@@ -139,18 +290,21 @@ int main(void)
     strcpy(cfgHome, "./OPL/");
     diagSaveBeforeLaunch();
     assert(slurp("./OPL/DIAG.TXT", file, sizeof(file)) > 0);
+    assert(strstr(file, "Boot argv[0]: (missing)\r\nLaunch directory: (unknown)\r\nHDD layout: not probed"));
+    assert(strstr(file, "Master settings loaded from: (none, using defaults)"));
+    assert(!strstr(file, "pfs0:/OPL/"));
+    assert(!zeroByteWriteSeen);
     puts("diaglog ok");
     return 0;
 }
 '''
 with tempfile.TemporaryDirectory(prefix='drive-status-') as temp:
     (Path(temp) / 'OPL').mkdir()
-    run('diaglog', log_mocks + body + log_main, temp)
+    run('diaglog', log_mocks + body + summary + log_main.replace('@POPSTARTER_ROWS@', popstarter_rows), temp)
     assert not (Path(temp) / 'mc0:OPL').exists() and not list(Path(temp).glob('mc*DIAG.TXT')) and not list(Path(temp).glob('mmce*'))
 print('ok   the hardware log: wrap keeps the newest lines, DIAG.TXT header, launch save only with Debug and never to a card')
 
 # ---- 2. names ----
-ds = read('src/ui/drivestatus.cpp')
 helpers = '\n\n'.join(function(ds, s) for s in ('void dsSizeText(', 'const char *dsDriverLabel(', 'const char *dsFsName('))
 # The devctl sends cluster counts; the menu multiplies in 64 bits. KB in a u32 stopped at 4 TB (an 8 TB drive: 3.9 TB).
 FREE_KB = '(unsigned long long)o[0] * o[2] / 1024'
@@ -212,15 +366,35 @@ print('ok   sizes (an 8 TB drive: 7.2 TB, not 3.9 TB), room for a copy, drivers 
 scan = function(ds, 'static void dsScan(')
 assert 'fileXioDopen(root)' in scan and 'bdmReadDriverName(dir, driver, sizeof(driver))' in scan, 'the driver name the safe way'
 assert 'BDM_DEVCTL_VOLINFO' in scan and 'hddGetSpace(&total, &freeS)' in scan and 'HDIOC_FREESECTOR, NULL, 0, &freeCount, sizeof(freeCount)' in read('src/platform/hdd.cpp') and 'mcGetInfo(' in scan and '"mmce%d:/"' in scan
-assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i, i < dsCount)' in scan, 'unused lines hidden'
+section = function(ds, 'static void dsShowSection(')
+assert 'diaSetVisible(diaDriveStatus, DSTAT_LINE_FIRST + i,' in section, 'unused lines hidden'
+assert 'dsRow(section, i)' in section
+show = function(ds, 'void guiShowDriveStatus(')
+# The scan runs on the I/O thread with a seconds count on screen; the dialog is filled after it, here.
+assert 'guiRenderTextScreen' not in scan and 'diaSet' not in scan, 'no drawing or dialog writes from the I/O thread'
+assert show.index('dsRunScan(&dsScan);') < show.index('dsShowSection(DS_DEVICES);'), 'the lines are set once the scan is done'
+runner = function(ds, 'void dsRunScan(')
+assert 'guiHandleDeferedIO(&dsScanBusy, message, IO_CUSTOM_SIMPLEACTION' in runner and '&guiWaitSecondsStatus)' in runner
+assert 'if (!dsScanDone) {' in runner and 'scan();' in runner, 'a scan that could not be queued still runs'
+fm = read('src/ui/guifilemgr.cpp')
+fmscan = function(fm, 'static void fmScanDrives(')
+assert 'guiRenderTextScreen' not in fmscan and 'dsRunScan(&fmScanDrives);' in fm, 'the File Manager drive list counts the seconds too'
 assert '_l(_STR_DRIVE_STATUS_SETTINGS), configGetHomePath())' in scan, 'the settings folder, not only its device'
 mmce = read('src/sources/mmcesupport.cpp')
 assert mmce.count('diagSaveBeforeLaunch();') == 3, 'saved before the Game ID switch and again after its wait, on both cores'
-show = function(ds, 'void guiShowDriveStatus(')
-assert '== DSTAT_SAVE_DIAG' in show and 'diagSave(NULL, where, sizeof(where))' in show
+assert '== DSTAT_SAVE_DIAG' in show
+assert 'diagSaveReport(NULL, where, sizeof(where), dsWriteSummary)' in show
+assert 'diaExecuteDialog(diaDriveStatus, DSTAT_SECTION, 1, dsUpdateSection)' in show
+assert show.index('guiLock()') < show.index('_l(sectionIds[i])') < show.index('guiCopyNameList(sections)') < show.index('guiUnlock()')
+assert 'snapshot != NULL ? snapshot : sections' in show
+assert 'internalEnglish[sectionIds[i]]' in show
+assert show.index('diaExecuteDialog(') < show.index('diaSetEnum(diaDriveStatus, DSTAT_SECTION, NULL)') < show.index('guiFreeNameList(snapshot)')
 dialogs = read('src/ui/dialogs.cpp')
 dia = function(dialogs, 'struct UIItem diaDriveStatus[] =')
-assert dia.count('DSTAT_LINE_FIRST + ') == 16 and 'DSTAT_SAVE_DIAG' in dia and '_STR_HINT_SAVE_DIAGNOSTICS' in dia
+assert dia.count('DSTAT_LINE_FIRST + ') == 16
+assert 'DSTAT_SAVE_DIAG' in dia
+assert '_STR_HINT_SAVE_DIAGNOSTICS' in dia
+assert '{UI_ENUM, DSTAT_SECTION,' in dia
 assert 'DSTAT_LINES 16' in read('include/drivestatus.h')
 menu = read('src/ui/menusys.cpp')
 assert 'MENU_DRIVE_STATUS, _STR_DRIVE_STATUS' in menu and 'guiShowDriveStatus();' in menu
@@ -240,8 +414,8 @@ assert '0xFFFFFFFF' not in case and '1024' not in case, 'nothing clamped or cut 
 
 assert 'if (notReadyRun_ >= 4)' in read('src/core/pad.cpp') and 'diagLog("pad: %u polls in a row could not be read"' in read('src/core/pad.cpp')
 mmce = read('src/sources/mmcesupport.cpp')
-for line in ('diagLog("gameid %s: the card switching after %d ms"', 'diagLog("gameid %s: no switch within %d ms"',
-             'diagLog("mmce: the game\'s card ready after %d ms"', 'diagLog("launch: %s (%s) from MMCE, Game ID %s"'):
+for line in ('diagLog("gameid %s (%s): sent"',
+             'diagLog("mmce: the game\'s card ready after %d ms"', 'diagLog("launch: %s (%s) from MMCE slot %d, Game ID %s"'):
     assert line in mmce, line
 launch = function(mmce, 'void MmceSource::launch(')
 assert launch.index('cacheAbortMmceImageLoadsTimed') < launch.index('diagSaveBeforeLaunch();') < launch.index('deinitEx('), \

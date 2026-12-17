@@ -37,6 +37,7 @@ DETAILED_CHANGELOG
 !.clang-format
 !.clang-format-ignore
 !modules/debug/*.irx
+!ship/neutrino-ilink/*.irx
 # Ember's core is a SHIPPED PAYLOAD, not a build product. Both `*.elf` and `*.ELF` above would
 # swallow it -- the lowercase rule matches on any filesystem, and on a case-insensitive checkout
 # (Windows, core.ignorecase=true) the uppercase one does too. `git add` then skips it silently and
@@ -109,6 +110,9 @@ __pycache__/
 *.pyc
 /build/
 asm/opl_version.h
+# The xeRAbora hardcore key (tools/assets.py ra_build_key): a secret, never tracked.
+asm/ra_build_key.h
+asm/ra_agent_version.h
 
 # Built ELFs handed out for testing; never tracked.
 /dist/

@@ -172,13 +172,24 @@ int thmViewChoose(const thm_view_info_t *info, int requested)
     return info->defaultView;
 }
 
-static const signed char pickViews[THM_VIEW_PICK_COUNT] = {-1, THM_VIEW_LIST, THM_VIEW_COVERFLOW, THM_VIEW_COVERFLOW, THM_VIEW_PSBBN, THM_VIEW_GRID};
-static const signed char pickCovers[THM_VIEW_PICK_COUNT] = {0, 0, 3, 5, 0, 0};
+static const signed char pickViews[THM_VIEW_PICK_COUNT] = {-1, THM_VIEW_LIST, THM_VIEW_COVERFLOW, THM_VIEW_COVERFLOW, THM_VIEW_PSBBN, THM_VIEW_GRID, THM_VIEW_GRID};
+static const signed char pickCovers[THM_VIEW_PICK_COUNT] = {0, 0, 3, 5, 0, 0, 0};
+static const signed char pickCompact[THM_VIEW_PICK_COUNT] = {-1, -1, -1, -1, -1, 0, 1}; // -1: not a Grid pick
 
-int thmViewPickFor(int request, int coverCount)
+static void pickApply(int pick, int *coverCount, int *gridCompact)
+{
+    if (pickCovers[pick] != 0 && coverCount != NULL)
+        *coverCount = pickCovers[pick];
+    if (pickCompact[pick] >= 0 && gridCompact != NULL)
+        *gridCompact = pickCompact[pick];
+}
+
+int thmViewPickFor(int request, int coverCount, int gridCompact)
 {
     if (request == THM_VIEW_COVERFLOW)
         return coverCount == 5 ? THM_VIEW_PICK_COVERFLOW5 : THM_VIEW_PICK_COVERFLOW3;
+    if (request == THM_VIEW_GRID)
+        return gridCompact ? THM_VIEW_PICK_GRID_COMPACT : THM_VIEW_PICK_GRID;
     for (int p = THM_VIEW_PICK_LIST; p < THM_VIEW_PICK_COUNT; p++) {
         if (pickViews[p] == request)
             return p;
@@ -186,26 +197,24 @@ int thmViewPickFor(int request, int coverCount)
     return THM_VIEW_PICK_DEFAULT;
 }
 
-int thmViewPickRequest(int pick, int *coverCount)
+int thmViewPickRequest(int pick, int *coverCount, int *gridCompact)
 {
     if (pick <= THM_VIEW_PICK_DEFAULT || pick >= THM_VIEW_PICK_COUNT)
         return -1;
-    if (pickCovers[pick] != 0 && coverCount != NULL)
-        *coverCount = pickCovers[pick];
+    pickApply(pick, coverCount, gridCompact);
     return pickViews[pick];
 }
 
-int thmViewCycleNext(unsigned int mask, int view, int *coverCount)
+int thmViewCycleNext(unsigned int mask, int view, int *coverCount, int *gridCompact)
 {
     int covers = (coverCount != NULL && *coverCount == 5) ? 5 : 3;
-    int pick = thmViewPickFor(view, covers);
+    int pick = thmViewPickFor(view, covers, gridCompact != NULL && *gridCompact);
 
     for (int step = 1; step < THM_VIEW_PICK_COUNT - 1; step++) {
         // Picks 1..COUNT-1 form the ring; Default is not a stop.
         int p = (pick - 1 + step) % (THM_VIEW_PICK_COUNT - 1) + 1;
         if (mask & (1u << pickViews[p])) {
-            if (pickCovers[p] != 0 && coverCount != NULL)
-                *coverCount = pickCovers[p];
+            pickApply(p, coverCount, gridCompact);
             return pickViews[p];
         }
     }
@@ -315,6 +324,29 @@ int thmApplyDisplayLayout(config_set_t *themeConfig, int wide)
     return declared;
 }
 
+int thmApplyListDescLayout(config_set_t *themeConfig, int shown)
+{
+    char base[CONFIG_KEY_NAME_LEN], value[CONFIG_KEY_VALUE_LEN];
+    const size_t descLen = strlen(THM_DESC_SUFFIX);
+    int declared = 0;
+
+    if (themeConfig == NULL)
+        return 0;
+    // A copied key never ends in _desc, so the entries appended while walking are skipped.
+    for (const config_value_t *it = themeConfig->entries(); it != NULL; it = it->next) {
+        size_t len = strlen(it->key);
+        if (len <= descLen || !thmKeyEndsWith(it->key, len, THM_DESC_SUFFIX))
+            continue;
+        declared = 1;
+        if (!shown)
+            continue;
+        snprintf(base, sizeof(base), "%.*s", (int)(len - descLen), it->key);
+        snprintf(value, sizeof(value), "%s", it->val);
+        configSetStr(themeConfig, base, value);
+    }
+    return declared;
+}
+
 int thmLayoutAutoFitX(int x, int screenWidth)
 {
     int centre = screenWidth / 2;
@@ -413,8 +445,21 @@ static int thmSynthIsPresenter(const char *type)
 }
 
 // The first block of the template's chain (one family name, else the next) whose type is `type`.
-static int thmSynthFindTemplate(config_set_t *tmpl, const char *const *chain, int chainLen, const char *type, char *out, size_t outSize)
+// Checks view-prefixed blocks ("<viewPrefix>.<family><j>") first so a unified multi-view template
+// (conf_theme_OPL.cfg) supplies each view's presenter and list directly, falling back to unprefixed
+// base blocks for flat templates and List.
+static int thmSynthFindTemplate(config_set_t *tmpl, const char *viewPrefix, const char *const *chain, int chainLen, const char *type, char *out, size_t outSize)
 {
+    if (viewPrefix != NULL && viewPrefix[0] != '\0') {
+        for (int c = 0; c < chainLen && chain[c] != NULL; c++) {
+            for (int j = 0; j < THM_SYNTH_MAX_SLOTS; j++) {
+                snprintf(out, outSize, "%s.%s%d", viewPrefix, chain[c], j);
+                const char *t = thmSynthType(tmpl, out);
+                if (t != NULL && strcmp(t, type) == 0)
+                    return 1;
+            }
+        }
+    }
     for (int c = 0; c < chainLen && chain[c] != NULL; c++) {
         for (int j = 0; j < THM_SYNTH_MAX_SLOTS; j++) {
             snprintf(out, outSize, "%s%d", chain[c], j);
@@ -463,12 +508,12 @@ int thmViewSynthesize(config_set_t *themeConfig, config_set_t *tmpl, int view)
         return 0;
     const char *vn = viewNames[view];
     const char *presenter = synthPresenter[view];
-    if (!thmSynthFindTemplate(tmpl, synthFamilies[0].tmplChain, 1, presenter, tpl, sizeof(tpl)))
+    if (!thmSynthFindTemplate(tmpl, vn, synthFamilies[0].tmplChain, 1, presenter, tpl, sizeof(tpl)))
         return 0;
 
     for (int f = 0; f < familyCount; f++) {
         const struct thm_synth_family *fam = &synthFamilies[f];
-        int haveList = thmSynthFindTemplate(tmpl, fam->tmplChain, 3, "ItemsList", tplList, sizeof(tplList));
+        int haveList = thmSynthFindTemplate(tmpl, vn, fam->tmplChain, 3, "ItemsList", tplList, sizeof(tplList));
 
         for (int j = 0; j < THM_SYNTH_MAX_SLOTS; j++) {
             snprintf(src, sizeof(src), "%s%d", fam->name, j);
@@ -483,7 +528,7 @@ int thmViewSynthesize(config_set_t *themeConfig, config_set_t *tmpl, int view)
             if (!enabled) {
                 thmSynthSetKey(themeConfig, dst, "enabled", "0");
             } else if (thmSynthIsPresenter(type)) {
-                if (!hasPresenter[f] && thmSynthFindTemplate(tmpl, fam->tmplChain, 3, presenter, tpl, sizeof(tpl))) {
+                if (!hasPresenter[f] && thmSynthFindTemplate(tmpl, vn, fam->tmplChain, 3, presenter, tpl, sizeof(tpl))) {
                     thmSynthCopyBlock(themeConfig, tmpl, tpl, dst);
                     hasPresenter[f] = 1;
                     if (f == 0)
@@ -521,7 +566,7 @@ int thmViewSynthesize(config_set_t *themeConfig, config_set_t *tmpl, int view)
         }
         if (presenterSlot >= THM_SYNTH_MAX_SLOTS)
             return 0;
-        thmSynthFindTemplate(tmpl, synthFamilies[0].tmplChain, 1, presenter, tpl, sizeof(tpl));
+        thmSynthFindTemplate(tmpl, vn, synthFamilies[0].tmplChain, 1, presenter, tpl, sizeof(tpl));
         snprintf(dst, sizeof(dst), "%s.main%d", vn, presenterSlot);
         thmSynthCopyBlock(themeConfig, tmpl, tpl, dst);
         hasPresenter[0] = 1;
@@ -537,7 +582,7 @@ int thmViewSynthesize(config_set_t *themeConfig, config_set_t *tmpl, int view)
         snprintf(dst, sizeof(dst), "%s.%s%d", vn, fam->name, presenterSlot);
         if (thmViewBlockPresent(themeConfig, src) || thmViewBlockPresent(themeConfig, dst))
             continue;
-        if (thmSynthFindTemplate(tmpl, fam->tmplChain, 1, presenter, tpl, sizeof(tpl)))
+        if (thmSynthFindTemplate(tmpl, vn, fam->tmplChain, 1, presenter, tpl, sizeof(tpl)))
             thmSynthCopyBlock(themeConfig, tmpl, tpl, dst);
     }
     return 1;

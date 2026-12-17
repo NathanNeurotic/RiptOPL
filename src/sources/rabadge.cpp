@@ -32,6 +32,7 @@
 #include "include/gamesource.h"
 #include "include/rahash.h"
 #include "include/bdmsupport.h"
+#include "include/ethsupport.h"
 #include "include/favsupport.h"
 #include "include/host.h"
 #include "include/libview.h" // LIB_VIEW_PS1
@@ -94,7 +95,7 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
 {
     char path[256];
     const char *colon, *name;
-    int isVcd, sourceMode;
+    int isVcd, sourceMode, folder = -1;
 
     if (host::library().listRowView(support, idx) != LIB_VIEW_PS1)
         return 0;
@@ -105,12 +106,22 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
         const base_game_info_t *game = gsOf(support)->hasGame() ? static_cast<const base_game_info_t *>(gsOf(support)->game(support, idx)) : NULL;
         isVcd = game != NULL && !strcasecmp(game->extension, ".VCD");
         sourceMode = support->mode;
+        if (isVcd)
+            folder = game->vcdFolder;
     }
     if (!isVcd || !bdmModeIsUSB(sourceMode) || prefix == NULL || (colon = strchr(prefix, ':')) == NULL)
         return -1;
     name = gsOf(support)->name(support, idx);
-    if (name == NULL || !name[0] ||
-        snprintf(path, sizeof(path), "%.*s/POPS/%s.VCD", (int)(colon - prefix) + 1, prefix, name) >= (int)sizeof(path))
+    char root[64];
+    if (snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root))
+        return -1;
+    if (support->mode == FAV_MODE) {
+        // A favourite whose device row is hidden (first disc only) still has its image: probe the disk.
+        item_list_t ownerView;
+        item_list_t *owner = gFavSupport.ownerView(idx, &ownerView);
+        folder = vcdLaunchGameFolder(owner, root, name);
+    }
+    if (folder < 0 || !vcdBuildGamePath(root, name, folder, ".VCD", path, sizeof(path)))
         return -1;
     return raVcdWatchKey(path, out, outSize) == 0 ? 1 : -1;
 }
@@ -127,9 +138,9 @@ int RaBadge::watchListExists(const char *prefix, const char *serial, int localOn
     if (stat(path, &st) == 0 && st.st_size > 0)
         return 1;
 
-    /* The same fallback the loader uses: lists prepared on the PC live
-       on the share. */
-    if (!localOnly && strncmp(prefix, "smb0:", 5) != 0) {
+    /* Lists prepared on the PC may live on the share. A cosmetic lookup must
+       never probe an unmounted SMB share during a local game-list refresh. */
+    if (!localOnly && strncmp(prefix, "smb0:", 5) != 0 && ethIsSMBShareConnected()) {
         snprintf(path, sizeof(path), "smb0:RA/%s.wl", serial);
         if (stat(path, &st) == 0 && st.st_size > 0)
             return 1;

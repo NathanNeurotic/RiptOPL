@@ -24,8 +24,8 @@ struct bdma_pair_sig_t {int usbdSize,hdfsdSize;};
 static const char *vcdBdmaModule[]={"usbd.irx","usbhdfsd.irx"};
 static int pairSize[2], markerMode, opens, closes;
 static bool markerExists, cardExists=true;
-static int vcdFindPopstarterMc(char *out,int n) {snprintf(out,n,"mc0:/POPSTARTER");return cardExists;}
-static int vcdReadBdmaMode() {return markerMode;}
+static int vcdSelectBdmaMc(char *out,int n) {snprintf(out,n,"mc0:/POPSTARTER");return cardExists;}
+static int vcdReadBdmaModeAt(const char *) {return markerMode;}
 static int vcdGetFileSize(const char *p) {return pairSize[strstr(p,"usbhdfsd")?1:0];}
 static int open(const char *,int flags) {assert(flags==O_RDONLY);if(markerExists){++opens;return 7;}return -1;}
 static int close(int fd) {assert(fd==7);++closes;return 0;}
@@ -47,14 +47,14 @@ int main() {
         pairSize[1]=-1;assert(!vcdBdmaManualPairMatches(mode));
         markerMode=mode;assert(!vcdBdmaEnvironmentValid(mode));
     }
-    /* Every older iLink driver loses its login after the IOP reset: a card holding one re-equips. */
-    const int staleIlink[]={21609,23452,21977,22025,22185,27081,27145,27129,27641,27705};
+    /* A card holding an older iLink driver needs the current pair. */
+    const int staleIlink[]={21609,23452,21977,22025,22185,27081,27145,27129,27641,27705,27769,27593,27977};
     for(int stale:staleIlink) {
         pairSize[0]=48500;pairSize[1]=stale;markerMode=VCD_BDMA_ILINK;markerExists=true;
         assert(!vcdBdmaEnvironmentValid(VCD_BDMA_ILINK));
         markerExists=false;assert(!vcdBdmaManualPairMatches(VCD_BDMA_ILINK));
     }
-    assert(!vcdBdmaPairMatches(-1,48500,27769)&&!vcdBdmaPairMatches(7,48500,27769));
+    assert(!vcdBdmaPairMatches(-1,48500,28073)&&!vcdBdmaPairMatches(7,48500,28073));
     pairSize[0]=pairSize[1]=-1;assert(vcdBdmaEnvironmentValid(0));
     pairSize[0]=48500;assert(!vcdBdmaEnvironmentValid(0));
     /* No POPSTARTER folder: no external pair, which is exactly the FAT32 environment (and reading never makes one). */

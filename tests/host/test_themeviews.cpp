@@ -198,6 +198,29 @@ int main()
         CHECK(thmApplyDisplayLayout(only, 1) == 1 && configGetStr(only, "main6_type", &v) && strcmp(v, "StaticText") == 0);
         configFree(only);
 
+        // ---- List with descriptions (_desc) -------------------------------------------------------------
+        static const char *descs = "main16:\n\ttype=ItemCover\n\tenabled_desc=0\n"
+                                   "main20:\n\ttype_desc=AttributeText\n\tattribute=Description\n";
+        config_set_t *dOff = parse(descs);
+        int n = 1;
+        CHECK(thmApplyListDescLayout(dOff, 0) == 1); // declared, but not shown: nothing changes
+        CHECK(!configGetInt(dOff, "main16_enabled", &n) && !configGetStr(dOff, "main20_type", &v));
+        CHECK(thmViewBlockPresent(dOff, "main16") && !thmViewBlockPresent(dOff, "main20"));
+        configFree(dOff);
+        config_set_t *dOn = parse(descs);
+        CHECK(thmApplyListDescLayout(dOn, 1) == 1);
+        CHECK(configGetInt(dOn, "main16_enabled", &n) && n == 0);
+        CHECK(configGetStr(dOn, "main20_type", &v) && strcmp(v, "AttributeText") == 0);
+        CHECK(thmViewBlockPresent(dOn, "main20"));
+        configFree(dOn);
+        config_set_t *dNone = parse("main0:\n\ttype=Background\n_desc=x\n");
+        CHECK(thmApplyListDescLayout(dNone, 1) == 0 && configGetStr(dNone, "main0_type", &v)); // a bare "_desc" names no key
+        configFree(dNone);
+        dNone = parse("main0:\n\ttype=Background\n");
+        CHECK(thmApplyListDescLayout(dNone, 1) == 0);
+        configFree(dNone);
+        CHECK(thmApplyListDescLayout(NULL, 1) == 0);
+
         // ---- Alternate background (alt=) ---------------------------------------------------------------
         static const char *alts = "alt=bg_top\n"
                                   "main0:\n\ttype=Background\n\tdefault=bg\n\talt=bg_night\n"
@@ -320,51 +343,93 @@ int main()
         configFree(tmpl);
     }
 
-    // Coverflow (3) and Coverflow (5): one theme view, two picks.
+    // Coverflow (3) and Coverflow (5): one theme view, two picks. Grid and Grid (7x2) the same.
     {
-        int covers = 3;
-        CHECK(thmViewPickFor(-1, 5) == THM_VIEW_PICK_DEFAULT);
-        CHECK(thmViewPickFor(THM_VIEW_LIST, 5) == THM_VIEW_PICK_LIST);
-        CHECK(thmViewPickFor(THM_VIEW_COVERFLOW, 3) == THM_VIEW_PICK_COVERFLOW3);
-        CHECK(thmViewPickFor(THM_VIEW_COVERFLOW, 5) == THM_VIEW_PICK_COVERFLOW5);
-        CHECK(thmViewPickFor(THM_VIEW_COVERFLOW, 7) == THM_VIEW_PICK_COVERFLOW3); // hand-edited count
-        CHECK(thmViewPickFor(THM_VIEW_GRID, 3) == THM_VIEW_PICK_GRID);
-        CHECK(thmViewPickRequest(THM_VIEW_PICK_COVERFLOW5, &covers) == THM_VIEW_COVERFLOW && covers == 5);
-        CHECK(thmViewPickRequest(THM_VIEW_PICK_PSBBN, &covers) == THM_VIEW_PSBBN && covers == 5); // kept
-        CHECK(thmViewPickRequest(THM_VIEW_PICK_COVERFLOW3, &covers) == THM_VIEW_COVERFLOW && covers == 3);
-        CHECK(thmViewPickRequest(THM_VIEW_PICK_DEFAULT, &covers) == -1 && covers == 3);
-        CHECK(thmViewPickRequest(99, &covers) == -1);
+        int covers = 3, compact = 0;
+        CHECK(thmViewPickFor(-1, 5, 0) == THM_VIEW_PICK_DEFAULT);
+        CHECK(thmViewPickFor(THM_VIEW_LIST, 5, 1) == THM_VIEW_PICK_LIST);
+        CHECK(thmViewPickFor(THM_VIEW_COVERFLOW, 3, 0) == THM_VIEW_PICK_COVERFLOW3);
+        CHECK(thmViewPickFor(THM_VIEW_COVERFLOW, 5, 1) == THM_VIEW_PICK_COVERFLOW5);
+        CHECK(thmViewPickFor(THM_VIEW_COVERFLOW, 7, 0) == THM_VIEW_PICK_COVERFLOW3); // hand-edited count
+        CHECK(thmViewPickFor(THM_VIEW_GRID, 3, 0) == THM_VIEW_PICK_GRID);
+        CHECK(thmViewPickFor(THM_VIEW_GRID, 3, 1) == THM_VIEW_PICK_GRID_COMPACT);
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_COVERFLOW5, &covers, &compact) == THM_VIEW_COVERFLOW && covers == 5 && compact == 0);
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_PSBBN, &covers, &compact) == THM_VIEW_PSBBN && covers == 5); // kept
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_COVERFLOW3, &covers, NULL) == THM_VIEW_COVERFLOW && covers == 3);
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_GRID_COMPACT, &covers, &compact) == THM_VIEW_GRID && compact == 1 && covers == 3);
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_LIST, &covers, &compact) == THM_VIEW_LIST && compact == 1); // kept
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_GRID, &covers, &compact) == THM_VIEW_GRID && compact == 0);
+        CHECK(thmViewPickRequest(THM_VIEW_PICK_DEFAULT, &covers, &compact) == -1 && covers == 3);
+        CHECK(thmViewPickRequest(99, &covers, &compact) == -1);
+        // The picks older builds had keep their numbers.
+        CHECK(THM_VIEW_PICK_GRID == 5 && THM_VIEW_PICK_GRID_COMPACT == 6);
         // Every pick round-trips.
         for (int p = THM_VIEW_PICK_LIST; p < THM_VIEW_PICK_COUNT; p++) {
-            int c = 3;
-            int r = thmViewPickRequest(p, &c);
-            CHECK(thmViewPickFor(r, c) == p);
+            int c = 3, g = 0;
+            int r = thmViewPickRequest(p, &c, &g);
+            CHECK(thmViewPickFor(r, c, g) == p);
         }
 
-        // Hold L3 walks List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid, List.
+        // Hold L3 walks List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid, Grid (7x2), List.
         unsigned int all = (1u << THM_VIEW_COUNT) - 1;
         int view = THM_VIEW_LIST;
         covers = 5;
-        view = thmViewCycleNext(all, view, &covers);
+        compact = 1;
+        view = thmViewCycleNext(all, view, &covers, &compact);
         CHECK(view == THM_VIEW_COVERFLOW && covers == 3);
-        view = thmViewCycleNext(all, view, &covers);
+        view = thmViewCycleNext(all, view, &covers, &compact);
         CHECK(view == THM_VIEW_COVERFLOW && covers == 5);
-        view = thmViewCycleNext(all, view, &covers);
+        view = thmViewCycleNext(all, view, &covers, &compact);
         CHECK(view == THM_VIEW_PSBBN && covers == 5);
-        view = thmViewCycleNext(all, view, &covers);
-        CHECK(view == THM_VIEW_GRID);
-        view = thmViewCycleNext(all, view, &covers);
-        CHECK(view == THM_VIEW_LIST);
+        view = thmViewCycleNext(all, view, &covers, &compact);
+        CHECK(view == THM_VIEW_GRID && compact == 0);
+        view = thmViewCycleNext(all, view, &covers, &compact);
+        CHECK(view == THM_VIEW_GRID && compact == 1);
+        view = thmViewCycleNext(all, view, &covers, &compact);
+        CHECK(view == THM_VIEW_LIST && compact == 1);
 
-        // A Coverflow-only theme still toggles 3 and 5; a List-only theme has nothing to cycle.
+        // A Coverflow-only theme still toggles 3 and 5, a Grid-only one Grid and Grid (7x2); a List-only theme
+        // has nothing to cycle.
         unsigned int cf = 1u << THM_VIEW_COVERFLOW;
         covers = 3;
-        CHECK(thmViewCycleNext(cf, THM_VIEW_COVERFLOW, &covers) == THM_VIEW_COVERFLOW && covers == 5);
-        CHECK(thmViewCycleNext(cf, THM_VIEW_COVERFLOW, &covers) == THM_VIEW_COVERFLOW && covers == 3);
+        CHECK(thmViewCycleNext(cf, THM_VIEW_COVERFLOW, &covers, &compact) == THM_VIEW_COVERFLOW && covers == 5);
+        CHECK(thmViewCycleNext(cf, THM_VIEW_COVERFLOW, &covers, NULL) == THM_VIEW_COVERFLOW && covers == 3);
+        unsigned int gr = 1u << THM_VIEW_GRID;
+        compact = 0;
+        CHECK(thmViewCycleNext(gr, THM_VIEW_GRID, &covers, &compact) == THM_VIEW_GRID && compact == 1);
+        CHECK(thmViewCycleNext(gr, THM_VIEW_GRID, &covers, &compact) == THM_VIEW_GRID && compact == 0);
         covers = 5;
-        CHECK(thmViewCycleNext(1u << THM_VIEW_LIST, THM_VIEW_LIST, &covers) == THM_VIEW_LIST && covers == 5);
+        CHECK(thmViewCycleNext(1u << THM_VIEW_LIST, THM_VIEW_LIST, &covers, &compact) == THM_VIEW_LIST && covers == 5);
         // List + PSBBN skips both Coverflow picks.
-        CHECK(thmViewCycleNext((1u << THM_VIEW_LIST) | (1u << THM_VIEW_PSBBN), THM_VIEW_LIST, &covers) == THM_VIEW_PSBBN);
+        CHECK(thmViewCycleNext((1u << THM_VIEW_LIST) | (1u << THM_VIEW_PSBBN), THM_VIEW_LIST, &covers, &compact) == THM_VIEW_PSBBN);
+    }
+
+    // Unified multi-view template (one cfg holding List base + coverflow/psbbn/grid view prefixes):
+    // thmViewSynthesize extracts the requested view's presenter and list layout from "<view>." blocks.
+    {
+        config_set_t *tmpl = parse(
+            "main0_type=Background\n"
+            "main1_type=ItemsList\nmain1_x=62\nmain1_y=78\nmain1_width=330\n"
+            "main2_type=ItemCover\nmain2_default=cover\n"
+            "coverflow.main1_type=Coverflow\ncoverflow.main1_default=cover\ncoverflow.main1_y=233\n"
+            "coverflow.appsMain1_type=Coverflow\ncoverflow.appsMain1_default=coverapp\n"
+            "coverflow.main2_type=ItemsList\ncoverflow.main2_x=POS_MID\ncoverflow.main2_width=DIM_INF\n"
+            "grid.main1_type=Grid\ngrid.main1_rows=2\ngrid.main1_columns=4\n"
+            "grid.main2_type=ItemsList\ngrid.main2_x=POS_MID\ngrid.main2_width=DIM_INF\n");
+        config_set_t *disk = parse(
+            "main0_type=Background\n"
+            "main1_type=ItemsList\nmain1_x=40\nmain1_y=90\nmain1_width=250\n"
+            "main2_type=ItemCover\nmain2_default=cover\n");
+        CHECK(thmViewSynthesize(disk, tmpl, THM_VIEW_COVERFLOW) == 1);
+        const char *val = NULL;
+        CHECK(configGetStr(disk, "coverflow.main2_type", &val) && strcmp(val, "Coverflow") == 0);
+        CHECK(configGetStr(disk, "coverflow.appsMain2_default", &val) && strcmp(val, "coverapp") == 0);
+        CHECK(configGetStr(disk, "coverflow.main1_width", &val) && strcmp(val, "DIM_INF") == 0);
+        CHECK(thmViewSynthesize(disk, tmpl, THM_VIEW_GRID) == 1);
+        CHECK(configGetStr(disk, "grid.main2_type", &val) && strcmp(val, "Grid") == 0);
+        CHECK(configGetStr(disk, "grid.main2_columns", &val) && strcmp(val, "4") == 0);
+        configFree(disk);
+        configFree(tmpl);
     }
 
     TEST_DONE("themeviews");

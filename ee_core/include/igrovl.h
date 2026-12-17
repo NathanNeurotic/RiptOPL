@@ -22,7 +22,7 @@
 #define IGROVL_BASE  0x000CC000 // up to 0xD0000, the top of the module storage region (ee_core/linkfile)
 #define IGROVL_SIZE  0x4000     // code, data and bss
 #define IGROVL_MAGIC 0x4F524749 // "IGRO"
-#define IGROVL_ABI   1          // igrovl_api_t's layout; the launcher only copies an overlay of the same ABI
+#define IGROVL_ABI   2          // igrovl_api_t's layout; the launcher only copies an overlay of the same ABI
 
 struct EECoreConfig_t;
 struct igr_cheats;
@@ -40,6 +40,7 @@ typedef struct
     int (*FlushCache)(int op); // the kernel calls too, so the overlay links no libkernel (4 KB of syscall stubs)
     u64 (*GsGetIMR)(void);
     u64 (*GsPutIMR)(u64 imr);
+    s32 *gsmXY; // GSM's live X and Y offsets (GSMFlags): SCREEN POSITION (ABI 2)
 } igrovl_api_t;
 
 typedef struct

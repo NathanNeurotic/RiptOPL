@@ -52,7 +52,7 @@ struct ra_snap
        of the frame without knowing the clock. */
     unsigned int read_cycles;
     unsigned int frame_cycles;
-    unsigned int pad[2];
+    unsigned int pad[2]; /* pad[0]: xeRAbora patch status, zero or writes plus one */
     /* followed by bytes bytes of values, then the trailer word */
 };
 
@@ -74,9 +74,9 @@ struct ra_snap
    watch list copy and node scratch words for the actual set. The launcher reserves it in module
    storage and hands it over as EECoreConfig_t.raWorkArea; see there for why
    it is not in ee_core's .bss. */
-/* Each node needs its two source words plus two runtime scratch words.
+/* Each node needs its three source words plus two runtime scratch words.
    Counts must be validated before evaluating this size. */
-#define RA_EE_WORK_BYTES(count, nodes) (RA_SNAP_TOTAL + (count)*4 + (nodes)*16)
+#define RA_EE_WORK_BYTES(count, nodes) (RA_SNAP_TOTAL + (count)*4 + (nodes)*20)
 #define RA_SNAP_SEND_EVERY(bytes) \
     ((((bytes) + RA_SNAP_CHUNK_BYTES - 1) / RA_SNAP_CHUNK_BYTES + RA_SNAP_PARTS_PER_FRAME - 1) / RA_SNAP_PARTS_PER_FRAME)
 
@@ -103,6 +103,21 @@ struct ra_event
     unsigned int commit; /* last DMA word: must match seq */
 };
 
+/* xeRAbora 2.6.0 hardcore: a bit per thing besides the loader that changes the game, reported with
+   "RAI1 <serial> <hash> <mods> <proof> <version>". Any bit set keeps hardcore off for that game. */
+#define RA_MOD_PATCHES 0x01 /* memory patches: xeRAbora patches, cheats, PS2RD images, .pnach */
+#define RA_MOD_GSM     0x02 /* a forced video mode (GSM) */
+#define RA_VERSION_MAX 24
+
+#if defined(__has_include)
+#if __has_include("ra_agent_version.h")
+#include "ra_agent_version.h"
+#endif
+#endif
+#ifndef RA_AGENT_VERSION
+#define RA_AGENT_VERSION "0.0.0"
+#endif
+
 /* The load argument ee_core hands raudp as argv[1], comma separated:
      RA_ARG_SNAP   eight hex digits, the snapshot buffer in IOP RAM
      RA_ARG_EVENT  eight hex digits, the event buffer in EE RAM
@@ -110,15 +125,23 @@ struct ra_event
                    the game runs; bit 1 selects the Caduceus bridge;
                    bit 2 pins discovery to the configured host
      RA_ARG_ID     the game's serial, space-padded to RA_ARG_ID_MAX
-     RA_ARG_HOST   the companion's IPv4 in dotted form
+     RA_ARG_HOST   the companion's IPv4 in dotted form; then, only when the
+                   watch list carries an image hash, ',' and its RA_HASH_LEN
+                   hex digits; then, only in a build with a hardcore key
+                   (xeRAbora 2.5.0), ',' and RA_ARG_PROOF_LEN hex digits: the
+                   RA_MOD_* bits (two) and the build's proof (RA_HASH_LEN)
    argv[2..4] are SMAP's IP, netmask and gateway. Both sides build and
    parse the argument by these offsets. */
-#define RA_ARG_SNAP   0
-#define RA_ARG_EVENT  9
-#define RA_ARG_RX     18
-#define RA_ARG_ID     20
-#define RA_ARG_ID_MAX 15
-#define RA_ARG_HOST   (RA_ARG_ID + RA_ARG_ID_MAX + 1)
-#define RA_ARG_MAX    (RA_ARG_HOST + 15) /* characters before the terminator */
+#define RA_ARG_SNAP      0
+#define RA_ARG_EVENT     9
+#define RA_ARG_RX        18
+#define RA_ARG_ID        20
+#define RA_ARG_ID_MAX    15
+#define RA_ARG_HOST      (RA_ARG_ID + RA_ARG_ID_MAX + 1)
+#define RA_ARG_HOST_MAX  15
+#define RA_ARG_PROOF_LEN (2 + RA_HASH_LEN)
+/* The host field at its longest: the address, ',' and the hash, ',' and the mods and proof. */
+#define RA_ARG_TAIL_MAX  (RA_ARG_HOST_MAX + 1 + RA_HASH_LEN + 1 + RA_ARG_PROOF_LEN)
+#define RA_ARG_MAX       (RA_ARG_HOST + RA_ARG_TAIL_MAX) /* characters before the terminator */
 
 #endif /* __RA_SNAP_H__ */

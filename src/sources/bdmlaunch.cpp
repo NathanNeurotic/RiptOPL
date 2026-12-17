@@ -4,6 +4,9 @@
 #include "include/lang.h"
 #include "include/gui.h"
 #include "include/supportbase.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#endif
 #include "include/bdmsupport.h"
 #include "include/bdmint.h"
 #include "include/vcdsupport.h"
@@ -15,6 +18,7 @@
 #include "include/textures.h"
 #include "include/texcache.h"
 #include "include/ioman.h"
+#include "include/diaglog.h"
 #include "include/launchdiag.h" // UDPBD hang-triage stage markers (inert unless a udp launch arms them)
 #include "include/system.h"
 #include "include/nativevmc.h"
@@ -23,12 +27,15 @@
 #include "include/mmcesupport.h"  // mmceSendGameID() cross-device game-id (#261)
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/sound.h"
 #include "include/bdmevent.h"
 #include "modules/iopcore/common/cdvd_config.h"
 #include "include/bdmlauncher.h"
 #include "include/neutrinolauncher.h"
+#include "include/retroplore.h"
 #include "include/rapopslaunch.h"
+#include "include/fatoemname.h" // the name POPSTARTER's own FAT driver opens
 
 #include <usbhdfsd-common.h>
 
@@ -36,6 +43,7 @@
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioIoctl, fileXioDevctl
 #include <delaythread.h>
+#include <zlib.h>     // crc32: recognise the kit's pinned i.LINK pair
 #include <sys/stat.h> // mkdir() -- create the config folder before a BDM save probe
 
 // BDM launch paths: the ISO/ZSO/UL native-core launch plus the PS1 VCD/CUE launches (BdmLauncher),
@@ -111,9 +119,11 @@ void BdmLauncher::launchCue(item_list_t *itemList, const char *cueName, config_s
     // and the GUI are still live. A miss never blocks the launch.
     cuePrepareRetroGemBarcode(ps1Prefix, cueName);
 
-    // UNMOUNT_EXCEPTION is load-bearing here, not defensive: Ember never resets the IOP, so the
-    // device it reads its game from must still be mounted when it starts.
-    host::app().deinit(UNMOUNT_EXCEPTION, itemList->mode);
+    // UNMOUNT_EXCEPTION is load-bearing here, not defensive: Ember starts on the IOP we leave it
+    // (it does not reset it when it starts), so the device it reads its game from must still be
+    // mounted. KEEPIOP_EXCEPTION matches Ember's launcher: close our pad ports and leave the IOP pad
+    // server running (unloadPadsEx(1)) instead of padEnd(). #624 did this for USB; every device now.
+    host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
 
@@ -149,7 +159,14 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
     // vcdBuildSelector emits the BARE POPSTARTER label ("mass:/POPS/XX.<name>.ELF"), NOT this live
     // unit-numbered mount -- POPSTARTER remounts under "mass:" after its own IOP reset (see the function).
-    vcdBuildSelector(vcdPrefix, VCD_PREFIX_MASS, vcdName, vcdSelector, sizeof(vcdSelector));
+    // POPSTARTER finds the .VCD with its own driver after its IOP reset: hand it the name that driver reads.
+    char oemName[256];
+    snprintf(oemName, sizeof(oemName), "%s", vcdName);
+    if (!fatOemName(oemName)) {
+        host::ui().msgBox(_l(_STR_VCD_NAME_NOT_READABLE), 0, NULL);
+        return;
+    }
+    vcdBuildSelector(vcdPrefix, VCD_PREFIX_MASS, oemName, vcdSelector, sizeof(vcdSelector));
 
     // ASK FIRST. Nothing above this point has written to the card or put anything on screen, and
     // nothing below it asks the user a question -- which is the ordering Nathan asked for: the
@@ -227,7 +244,8 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     }
 
     char vcdFullPath[256];
-    snprintf(vcdFullPath, sizeof(vcdFullPath), "%sPOPS/%s.VCD", vcdPrefix, vcdName);
+    if (!vcdBuildGamePath(vcdPrefix, vcdName, vcdLaunchGameFolder(itemList, vcdPrefix, vcdName), ".VCD", vcdFullPath, sizeof(vcdFullPath)))
+        return;
 #ifdef RETROACHIEVEMENTS
     // A module left by an earlier tracked launch must not report for this one; a user's own
     // MODULE_9.IRX is never touched. Only USB VCDs are tracked (POPStarter's USB stack).
@@ -236,7 +254,7 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         host::ui().msgBox(_l(_STR_PS1_RA_REMOVE_PREVIOUS), 0, NULL);
         return;
     }
-    if (pDeviceData->bdmDeviceType == BDM_TYPE_USB && raPopsPrepare(vcdPrefix, pDeviceData->bdmPrefix, vcdFullPath, raModule == 0) < 0) {
+    if (pDeviceData->bdmDeviceType == BDM_TYPE_USB && !sbGameRAOff(configSet) && raPopsPrepare(vcdPrefix, pDeviceData->bdmPrefix, vcdFullPath, raModule == 0) < 0) {
         host::ui().msgBox(_l(_STR_PS1_RA_PREPARE_FAILED), 0, NULL);
         return;
     }
@@ -268,39 +286,52 @@ void bdmLaunchVcd(item_list_t *itemList, const char *vcdName, config_set_t *conf
 // support files), including both udp block transports (udpbd + udpfsbd depend on i_bdm), so the
 // ioctl is always valid here. The budget itself is NeutrinoLauncher::kMaxFrags
 // (include/neutrinolauncher.h): NOT OPL's BDM_MAX_FRAGS -- same value today, different owner.
-int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs, int isUdp)
+static int neutrinoCountFileFragments(const char *path)
 {
-    int isoFrags = 0, total = 0, i;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -errno;
+
+    int count = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
+    close(fd);
+    return count;
+}
+
+// Failure stops the launch in the menu. The native core also reads this fragment list and
+// has the same 64-entry limit for the ISO.
+int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs)
+{
+    char msg[256]; // headroom for the lng/fork overlay's longer translations
     int vmcFrags[NEUTRINO_VMC_SLOTS] = {0};
     const char *vmcPaths[NEUTRINO_VMC_SLOTS] = {NULL};
 
-    int fd = open(isoPath, O_RDONLY);
-    if (fd >= 0) {
-        isoFrags = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
-        close(fd);
-        if (isoFrags < 0) {
-            LOG("[NEUTRINO] ISO fragment mapping failed: %d\n", isoFrags);
-            return 0;
-        }
+    int isoFrags = neutrinoCountFileFragments(isoPath);
+    if (isoFrags < 0) {
+        LOG("[NEUTRINO] ISO fragment mapping failed: %d\n", isoFrags);
+        snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), isoFrags);
+        host::ui().warning(msg, 6);
+        return -1;
     }
-    total = isoFrags;
+    if (isoFrags == 0) { // an empty image: Neutrino would map nothing and fail after its IOP reset
+        LOG("[NEUTRINO] ISO is empty\n");
+        host::ui().warning(_l(_STR_ERR_GAME_FILE_EMPTY), 6);
+        return -1;
+    }
+    int total = isoFrags;
 
-    for (i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
+    for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++) {
         const char *eq = (vmcArgs != NULL && vmcArgs->arg[i][0]) ? strchr(vmcArgs->arg[i], '=') : NULL;
         if (eq != NULL && eq[1] != '\0') {
             vmcPaths[i] = eq + 1; // "-mcN=<path>"; Δ2 already verified the file exists
-            fd = open(vmcPaths[i], O_RDONLY);
-            if (fd >= 0) {
-                int frags = fileXioIoctl2(ps2sdk_get_iop_fd(fd), USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
-                close(fd);
-                if (frags < 0) {
-                    LOG("[NEUTRINO] VMC slot %d fragment mapping failed: %d\n", i, frags);
-                    return 0;
-                }
-                if (frags > 0)
-                    vmcFrags[i] = frags;
+            int frags = neutrinoCountFileFragments(vmcPaths[i]);
+            if (frags < 0) {
+                LOG("[NEUTRINO] VMC slot %d fragment mapping failed: %d\n", i, frags);
+                snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_FRAGMAP_FAILED), frags);
+                host::ui().warning(msg, 6);
+                return -1;
             }
-            total += vmcFrags[i];
+            vmcFrags[i] = frags;
+            total += frags;
         }
     }
 
@@ -311,11 +342,11 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
         // If the ISO itself fits within the budget, but VMCs pushed it over:
         if (isoFrags <= kMaxFrags && (vmcFrags[0] > 0 || vmcFrags[1] > 0)) {
             int only = -1;
-            for (i = 0; i < NEUTRINO_VMC_SLOTS; i++)
+            for (int i = 0; i < NEUTRINO_VMC_SLOTS; i++)
                 if (vmcFrags[i] > 0 && total - vmcFrags[i] <= kMaxFrags &&
                     (only < 0 || vmcFrags[i] < vmcFrags[only]))
                     only = i;
-            for (i = 0; i < NEUTRINO_VMC_SLOTS && total > kMaxFrags; i++) {
+            for (int i = 0; i < NEUTRINO_VMC_SLOTS && total > kMaxFrags; i++) {
                 if (vmcFrags[i] > 0 && (only < 0 || i == only)) {
                     char vmcName[32];
                     const char *slash = strrchr(vmcPaths[i], '/');
@@ -339,16 +370,54 @@ int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmc
                 return 1;
         }
 
-        char msg[256]; // headroom for the lng/fork overlay's longer translations
         LOG("[NEUTRINO] frag budget exceeded: %d/%d across ISO + VMCs\n", total, kMaxFrags);
-        // Match the Δ8 abort-message convention: the udp outcome is a consumed launch, the
-        // local outcome is a native-core fallback (which usually boots: OPL's own 64-frag
-        // table holds the ISO only -- VMCs go through mcemu's contiguity check instead).
-        snprintf(msg, sizeof(msg), _l(isUdp ? _STR_NEUTRINO_TOO_FRAGMENTED_NET : _STR_NEUTRINO_TOO_FRAGMENTED), total, kMaxFrags);
+        // Only the ISO itself is left over the limit here (the VMC prompts above clear the rest),
+        // and the OPL core's table holds 64 ISO fragments too: the user has to defragment.
+        snprintf(msg, sizeof(msg), _l(_STR_NEUTRINO_TOO_FRAGMENTED_NET), total, kMaxFrags);
         host::ui().warning(msg, 6);
-        return 0;
+        return -1;
     }
     return 1;
+}
+
+// i.LINK: the Neutrino install's own iLinkman.irx / IEEE1394_bd_mini.irx are what its in-game
+// environment loads after the game's IOP reset (config/bsd-ilink.toml). Older kits replaced them with
+// RiptOPL's modified pair; with that pair a drive the stock pair finds was not found (FifthFox).
+// Kits now keep Neutrino's own pair, and this ELF no longer embeds the fork build, so a folder that still
+// holds the former pinned kit pair (ship/neutrino-ilink/) gets a note, recognised by size and CRC-32.
+#define KIT_ILINKMAN_SIZE 13791
+#define KIT_ILINKMAN_CRC 0x6edcd775UL
+#define KIT_IEEE1394_BD_SIZE 11503
+#define KIT_IEEE1394_BD_CRC 0xc3ac9b0fUL
+
+// 1 when <workDir>/modules/<name> is RiptOPL's former pinned kit build. workDir is the folder Neutrino runs in (-cwd).
+static int neutrinoIlinkModuleIsOurs(const char *workDir, const char *name,
+                                     unsigned int kitSize, unsigned long kitCrc)
+{
+    char path[320];
+    unsigned char buf[512];
+    size_t len = strlen(workDir);
+    const char *sep = (len > 0 && (workDir[len - 1] == '/' || workDir[len - 1] == '\\' || workDir[len - 1] == ':')) ? "" : "/";
+    if (len == 0)
+        return 0; // no derivable folder: nothing to check
+    if (snprintf(path, sizeof(path), "%s%smodules/%s", workDir, sep, name) >= (int)sizeof(path))
+        return 0;
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return 0;
+    unsigned int pos = 0;
+    int r = 0;
+    unsigned long crc = crc32(0L, Z_NULL, 0);
+    while ((r = read(fd, buf, sizeof(buf))) > 0) {
+        crc = crc32(crc, buf, r);
+        pos += r;
+        if (pos > kitSize)
+            break;
+    }
+    close(fd);
+    if (r < 0)
+        return 0;
+    return pos == kitSize && crc == kitCrc;
 }
 
 // Abort path of tryLaunch: back to a live menu so a later launch from another device does not
@@ -383,34 +452,31 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
         return 0;
     int coreLoader = gDefaultCoreLoader; // no per-game $CoreLoader key -> follow the global default core
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
-    // The "udp" BDM device (UDPBD or UDPFS block) defaults to Neutrino, not to the global core; the
-    // OPL core runs it only when the game's Loader Core says <OPL> (bdmNetBlockCoreLoader).
     int isUdp = bdmDriverIsUDPBD(pDeviceData->bdmDriver);
+    const int netProtocol = isUdp ? bdmGetLoadedNetProtocol() : -1;
     if (isUdp)
-        coreLoader = bdmNetBlockCoreLoader(configSet);
+        coreLoader = bdmNetBlockCoreLoader(configSet, netProtocol);
     if (!coreLoader)
         return 0;
     if (isUdp)
         launchDiagMark(1); // arms gLaunchDiag; every later marker gates on it
 
-    // Abort helper contract: a failure here falls back to the native core, which since BDM_UDP_MODE /
-    // BDM_UFS_MODE can also boot the udp device. Declined prompts, argv overflows and (on udp) a
-    // failed preflight still abort.
-    int failResult = 0;
+    // A missing or unsuitable Neutrino install normally falls back to OPL. RA UDPFS requires
+    // an explicit OPL choice so a fallback cannot silently drop in-game achievements.
+    const int failResult = bdmNetRequiresExplicitOpl(netProtocol);
 
     if (game->format == GAME_FORMAT_USBLD || !strcasecmp(game->extension, ".zso")) {
         // isValidIsoName() admits .zso case-insensitively and game->extension is stored verbatim,
         // so an upper/mixed-case ".ZSO" must reject here too (Neutrino can't run it).
-        host::ui().warning(_l(_STR_NEUTRINO_BAD_FORMAT), 6);
+        host::ui().warning(_l(failResult ? _STR_RA_UDPFS_NEUTRINO_BAD_FORMAT : _STR_NEUTRINO_BAD_FORMAT), 6);
         return abortLaunch(failResult, configSet);
     }
 
     const char *neutrinoPath = sbResolveNeutrinoPath(pDeviceData->bdmPrefix); // #300: AUTO probes this device for a co-located install
     if (neutrinoPath == NULL) {
-        host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), 6);
+        host::ui().warning(_l(failResult ? _STR_RA_UDPFS_NEUTRINO_NOT_FOUND : _STR_NEUTRINO_NOT_FOUND), 6);
         return abortLaunch(failResult, configSet);
     }
-
     // Everything Neutrino actually needs from the config/device, copied to THIS stack frame
     // (deinit below frees configSet's owner + pDeviceData).
     // Absent per-game $NeutrinoVideo/$NeutrinoGsmComp keys = follow the global defaults (the
@@ -420,8 +486,25 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     char neutrinoExtraArgs[256] = "";
     neutrino_vmc_args_t neutrinoVmc = {0};
     char partname[256], bdmCurrentDriver[32];
-    compatmask = sbGetCompatModes(configSet, 1); // same source sbPrepare reads; no IRX patch needed
+    compatmask = sbGetCompatModes(configSet, 1,
+                                  pDeviceData->bdmDeviceType == BDM_TYPE_SDC ? TITLE_DEV_MX4SIO : TITLE_DEV_OTHER); // same source sbPrepare reads; no IRX patch needed
     configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
+    // Not a gate. Checked where Neutrino will load them: its working directory, so a global or
+    // per-game -cwd= is honoured.
+    char workDir[256];
+    if (bdmDriverIsIlink(pDeviceData->bdmDriver) && sysNeutrinoWorkDir(neutrinoPath, neutrinoExtraArgs, workDir, sizeof(workDir)) == 0 &&
+        (neutrinoIlinkModuleIsOurs(workDir, "iLinkman.irx", KIT_ILINKMAN_SIZE, KIT_ILINKMAN_CRC) ||
+         neutrinoIlinkModuleIsOurs(workDir, "IEEE1394_bd_mini.irx", KIT_IEEE1394_BD_SIZE, KIT_IEEE1394_BD_CRC))) {
+        LOG("[NEUTRINO] %s: its i.LINK driver pair is RiptOPL's modified one\n", workDir);
+        // Name the folder: the game's own drive is searched before the memory cards and other drives
+        // (sbResolveNeutrinoPath), so a copy there is the one used even after the kit's copy
+        // was put somewhere else.
+        char ilinkMsg[168 + sizeof(workDir)]; // the text and the longest folder, never cut
+        snprintf(ilinkMsg, sizeof(ilinkMsg),
+                 "The Neutrino in %s has RiptOPL's older i.LINK driver. Copy neutrino/modules/iLinkman.irx and IEEE1394_bd_mini.irx from this RiptOPL release into its modules folder.",
+                 workDir);
+        host::ui().warning(ilinkMsg, 8);
+    }
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_VIDEO, &neutrinoVideo);
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP, &neutrinoGsmComp);
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_BSDFS, &neutrinoBsdfs); // #11: bdm legs (incl. udpbd/udpfsbd) are the block-backed consumers
@@ -439,14 +522,10 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     int bdmDevNr = pDeviceData->massDeviceIndex;
 
     // Δ9: neutrino only discovers a blown fragment budget after its own IOP reset (debug
-    // printf + exit = black screen). Count it now: a blown budget falls back to the native core,
-    // which since BDM_UDP_MODE / BDM_UFS_MODE boots the udp device too, so udp takes the local message.
-    int fragCheck = fragBudgetOk(partname, &neutrinoVmc, 0);
-    if (fragCheck <= 0) {
-        if (fragCheck < 0)
-            failResult = 1; // User declined prompt: abort launch, do not fall back to native core
-        return abortLaunch(failResult, configSet);
-    }
+    // printf + exit = black screen). Count it now. A blown budget, an unreadable fragment list or a
+    // declined VMC prompt stops the launch in the menu; it never switches the game to the OPL core.
+    if (fragBudgetOk(partname, &neutrinoVmc) < 0)
+        return abortLaunch(1, configSet);
     if (gLaunchDiag)
         launchDiagMark(2);
 
@@ -466,7 +545,8 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (sbNeutrinoLoadCheats(pDeviceData->bdmPrefix, game->startup, configSet, neutrinoPath, neutrinoExtraArgs) < 0)
         return abortLaunch(1, configSet);
 #ifdef RETROACHIEVEMENTS
-    sbNeutrinoPrepareRA(pDeviceData->bdmPrefix, game->startup, bdmCurrentDriver, neutrinoPath, neutrinoExtraArgs);
+    if (!sbGameRAOff(configSet))
+        sbNeutrinoPrepareRA(pDeviceData->bdmPrefix, game->startup, bdmCurrentDriver, neutrinoPath, neutrinoExtraArgs);
 #endif
     if (sysNeutrinoArgsPreflight(bdmCurrentDriver, partname, game->startup, compatmask, gPS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdmDevNr, &neutrinoVmc) < 0)
         return abortLaunch(1, configSet); // an overfull Neutrino argv must not silently fall back to the native core
@@ -474,14 +554,15 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
-    // MMCE cross-device game-id (#261) with the Δ3 -mc-covered-slot guard. Before deinit (uses game).
-    // Same MX4SIO settle gate as the native leg below (CodeRabbit review of #248, vetted): a switch
-    // still in flight through the IOP reboot can starve the SD enumeration on the shared SIO2.
-    if (mmceSendGameID(game->startup, neutrinoPath,
-                       (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0)) < 0 &&
-        bdmDriverIsMx4sio(bdmCurrentDriver)) {
-        if (mmceGameIdSettle(5000) < 0)
-            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+    const bool historyWritten = sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    // MMCE cross-device GameID; only MX4SIO needs the shared-SIO2 settle gate.
+    mmceSendGameID(game->startup, neutrinoPath,
+                   (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
+    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
+        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
+    if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(bdmCurrentDriver)) {
+        diagLog("ATA Neutrino %s: %s", game->startup, neutrinoPath);
+        diagSaveBeforeLaunch();
     }
     if (gLaunchDiag)
         launchDiagMark(4);
@@ -603,6 +684,27 @@ int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, 
     return *fragments == 1 ? NATIVE_VMC_OK : NATIVE_VMC_FRAGMENTED;
 }
 
+// The OPL core's answer to one part's fragment list, which BdmLauncher::launch() refuses unless it fits
+// the table. These are three different faults and each gets its own message (FifthFox, 2026-12-04: an
+// i.LINK game called "fragmented" right after a defragment). A negative count is the driver failing to
+// follow the file's clusters (a read or transport error, or a damaged allocation table; the guarded
+// walker in modules/bdm/bdmfs_fatfs never returns a short count for those), zero is an empty file, and
+// only a count past the free slots is fragmentation. The count is the file's total even when the table
+// is too small (the driver gates only the copy on its size), so the message gives the real number.
+// Returns 0 when the part fits, else 1 with the message in `out`.
+static int bdmFragMapError(int frags, int used, int limit, char *out, int size)
+{
+    if (frags > 0 && frags <= limit - used)
+        return 0;
+    if (frags < 0)
+        snprintf(out, size, _l(_STR_NEUTRINO_FRAGMAP_FAILED), frags);
+    else if (frags == 0)
+        snprintf(out, size, "%s", _l(_STR_ERR_GAME_FILE_EMPTY));
+    else
+        snprintf(out, size, _l(_STR_ERR_FRAGMENTED_COUNT), used + frags, limit);
+    return 1;
+}
+
 void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet, base_game_info_t *game, bdm_device_data_t *pDeviceData)
 {
     int i, fd, iop_fd, index, compatmask = 0;
@@ -626,6 +728,23 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             launchCue(itemList, game->name, configSet);
         else
             launchVcd(itemList, game->name, configSet);
+        return;
+    }
+
+    if (const int profile = retroploreGameCore(configSet)) {
+        if (!bdmDriverIsUSB(pDeviceData->bdmDriver) ||
+            (strncmp(pDeviceData->bdmPrefix, "mass0:", 6) && strncmp(pDeviceData->bdmPrefix, "mass:", 5))) {
+            host::ui().warning("retrOPLore USB games must be on the first USB volume (mass0:).", 8);
+            return;
+        }
+        if (!strcasecmp(game->extension, ".zso")) {
+            host::ui().warning("retrOPLore needs an uncompressed ISO or USBExtreme parts.", 8);
+            return;
+        }
+        sbCreatePath(game, partname, pDeviceData->bdmPrefix, "/", 0);
+        retroploreLaunch(configSet, profile, pDeviceData->bdmPrefix, itemList != NULL ? itemList->mode : BDM_MODE,
+                         "-bsd=usb", partname, game->format == GAME_FORMAT_USBLD, game->startup, nullptr,
+                         gAutoLaunchBDMGame != NULL);
         return;
     }
 
@@ -783,6 +902,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     compatmask = sbPrepare(game, configSet, irx_size, static_cast<void **>(irx), &index, 1);
     if (compatmask < 0) // sbPrepare failed (patch zone not found): `index` is unset -- bail before using
         return;         // it. (The old `if (settings == NULL)` guard was dead: irx + index is never NULL.)
+    settings = (struct cdvdman_settings_bdm *)((u8 *)irx + index);
+    if (pDeviceData->bdmDeviceType == BDM_TYPE_SDC)
+        compatmask = sbPrepareDeviceCompat(configSet, &settings->common, compatmask, TITLE_DEV_MX4SIO);
     sbEnsureIgrUsbDrivers(compatmask);
 
 #ifdef PADEMU
@@ -794,12 +916,6 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     if (pDeviceData->bdmDeviceType == BDM_TYPE_SDC && gEnablePadEmu)
         host::ui().warning(_l(_STR_MX4SIO_PADEMU_WARN), 6);
 #endif
-
-    settings = (struct cdvdman_settings_bdm *)((u8 *)irx + index);
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wstringop-overflow"
-    memset(&settings->frags[0], 0, sizeof(bd_fragment_t) * BDM_MAX_FRAGS);
-#pragma GCC diagnostic pop
     u8 iTotalFragCount = 0;
 
     //
@@ -823,13 +939,15 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
 
         // Get fragment list
         int iFragCount = fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, (void *)&settings->frags[iTotalFragCount], sizeof(bd_fragment_t) * (BDM_MAX_FRAGS - iTotalFragCount));
-        if (iFragCount < 0 || iFragCount > BDM_MAX_FRAGS - iTotalFragCount) {
-            // Negative (ioctl error) or more fragments than the remaining frags[] slots.
+        char fragError[256];
+        if (bdmFragMapError(iFragCount, iTotalFragCount, BDM_MAX_FRAGS, fragError, sizeof(fragError))) {
+            // An error, zero mapped extents, or more fragments than remaining slots is not launchable.
             // A negative value would underflow the u8 iTotalFragCount and corrupt the next
             // iteration's destination offset and size.
+            LOG("BDMSUPPORT part %d fragment map: %d (%d of %d slots already used)\n", i, iFragCount, iTotalFragCount, BDM_MAX_FRAGS);
             close(fd);
             sbUnprepare(&settings->common);
-            host::ui().msgBox(_l(_STR_ERR_FRAGMENTED), 0, NULL);
+            host::ui().msgBox(fragError, 0, NULL);
             return;
         }
         iso_frag->frag_count += iFragCount;
@@ -837,9 +955,14 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
 
         // A part whose size cannot be read makes the whole size unknown: a partial or wrapped total
         // would be a wrong bound, and an unknown one keeps CDVDMAN on the PVD (sbGetMediaLsnCount).
-        s64 partBytes = lseek64(fd, 0, SEEK_END);
+        // The size comes from the directory entry: lseek(SEEK_END) walks the whole cluster chain
+        // (about 1 s for a 5 GB exFAT image on a real HDD), the directory entry costs nothing.
+        iox_stat_t partStat;
+        u64 partBytes = 0;
+        if (fileXioGetStat(partname, &partStat) >= 0)
+            partBytes = ((u64)partStat.hisize << 32) | partStat.size;
         if (partBytes > 0)
-            isoTotalBytes += (u64)partBytes;
+            isoTotalBytes += partBytes;
         else
             isoSizeKnown = 0;
 
@@ -869,7 +992,12 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             layer1_offset = layer1_start;
     }
 
-    if (sbProbeISO9660(partname, game, layer1_offset) != 0) {
+    // A single-layer DVD's layer-1 offset is the end of the image: the probe there can only fail, and
+    // its seek walks the whole cluster chain again. Give it the size so it can stop early (one-part
+    // images only; the probe itself tells a ZSO by its header and still probes that).
+    u64 probeBytes = (isoSizeKnown && game->parts == 1 && game->format != GAME_FORMAT_USBLD) ? isoTotalBytes : 0;
+
+    if (sbProbeISO9660(partname, game, layer1_offset, probeBytes) != 0) {
         layer1_start = 0;
         LOG("DVD detected.\n");
     } else {
@@ -882,10 +1010,14 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     settings->common.zso_cache = bdmCacheSize;
 
 #ifdef RETROACHIEVEMENTS
-    // RA: this game's watch list, settled before sysLaunchLoaderElf reads
-    // GetWatchCount() to decide whether the network modules travel with the
-    // launch. Absent is normal -- the game is simply not tracked.
-    sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
+    const bool plainUdpbd = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && bdmGetLoadedNetProtocol() != NET_BOOT_UDPFS;
+    const bool modeSupportsRa = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !plainUdpbd;
+    const bool localIso = (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) &&
+                          pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !bdmDriverIsUDPBD(pDeviceData->bdmDriver);
+    RaPatchLaunch patch(pDeviceData->bdmPrefix, game->startup, configSet, localIso ? partname : NULL);
+    if (!sbGameRAOff(configSet))
+        sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
+    sbSettleNetPad(configSet, &settings->common, modeSupportsRa);
 #endif
     if ((result = sbLoadCheats(pDeviceData->bdmPrefix, game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does
@@ -894,6 +1026,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             return;
     }
     sbLoadImage(pDeviceData->bdmPrefix, game->startup);
+    sbLoadPnachPatches(pDeviceData->bdmPrefix,
+                       (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL,
+                       game->startup, configSet);
 
     if (gRememberLastPlayed) {
         configSetStr(configGetByType(CONFIG_LAST), "last_played", game->startup);
@@ -928,7 +1063,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             // RiptOPL already avoids the worse scan-time UDMA push -- bdmResolveLBA_UDMA only queries
             // (never sets) the mode and caps it to UDMA 4 -- so the reported exFAT-HDD corruption from a
             // max-UDMA scan does not apply here; this just respects a user's lower-DMA stability choice.
-            if (pDeviceData->ataHighestUDMAMode > 0 && dmaMode > pDeviceData->ataHighestUDMAMode)
+            if (pDeviceData->ataHighestUDMAMode >= 0 && dmaMode > pDeviceData->ataHighestUDMAMode)
                 dmaMode = pDeviceData->ataHighestUDMAMode;
         }
 
@@ -948,16 +1083,13 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     // so it switches its per-game folder, even though this game is not on the MMCE. Self-probes +
     // no-ops if no card answers / feature off. Must run BEFORE deinit frees `game`.
     //
-    // MX4SIO settle gate (HW batch S7): MX4SIO shares SIO2 with the MMCE, and an mmce card switch
-    // still in flight during the IOP reboot can starve the SD enumeration cdvdman then waits on
-    // FOREVER (the lime-green hang -- ee_core's marker right before LoadElf from cdrom0:). When the
-    // send reports "switched but settle NOT confirmed" (-1), re-probe the exact slot it targeted for
-    // up to 5 s; on expiry, warn and LAUNCH ANYWAY (the gate mitigates, never blocks -- and other
-    // BDM transports don't share SIO2, so only the SDC leg pays it).
-    if (mmceSendGameID(game->startup, NULL, 0) < 0 && bdmDriverIsMx4sio(bdmCurrentDriver)) {
-        if (mmceGameIdSettle(5000) < 0)
-            host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
-    }
+    // Write OSD play history while the boot card is still mounted and before deinit tears down pads/mounts.
+    // Running it in sysLaunchLoaderElf after mmceSendGameID hits an MMCE card mid-swap and can hang on teal.
+    const bool historyWritten = sysAddHistoryRecord(filename);
+
+    mmceSendGameID(game->startup, NULL, 0);
+    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
+        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
 
     if (gAutoLaunchBDMGame == NULL) {
         host::app().deinit(NO_EXCEPTION, itemList->mode); // CAREFUL: deinit will call bdmCleanUp, so bdmGames/game will be freed

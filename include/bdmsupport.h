@@ -40,8 +40,6 @@ typedef struct
     char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX]; // Device root used for filesystem access, currently the massN: compatibility root.
     char bdmPrefix[BDM_PREFIX_MAX];          // Full path to the folder where all the games are.
     int bdmULSizePrev;
-    time_t bdmModifiedCDPrev;
-    time_t bdmModifiedDVDPrev;
     int bdmGameCount;
     base_game_info_t *bdmGames;
     // #120: the PS2 (ISO) and PS1 (VCD) views must NOT share one backing store -- BDM was the last
@@ -54,8 +52,11 @@ typedef struct
     // so it can never resurrect the other view's contents. Mirrors mmceGames/mmceVcdGames.
     int bdmPs1GameCount;
     base_game_info_t *bdmPs1Games;
+    int ps1Scanned; // complete PS1 list in this device generation, including an empty list
+    int ps2Scanned; // the same for the CD/DVD list, so an L3 switch back can reuse it
     int ps1ScanFailed;
     int ps1ScanRetries;
+    int ps1RetryPass; // 1 + the view, when this pass is only the PS1 retry for that view; else 0
     char bdmDriver[32];
     int bdmDeviceType;      // Type of BDM device, see BDM_TYPE_* above
     int bdmDeviceTick;      // Used alongside BdmGeneration to tell if device data needs to be refreshed
@@ -65,20 +66,35 @@ typedef struct
     unsigned char ThemesLoaded;
     unsigned char LanguagesLoaded;
     unsigned char FoldersCreated;
+    unsigned char connectScanPending; // first list queued behind the other slot probes
     unsigned char ForceRefresh;
     // Set the first time this slot's massN: root answers Dopen, INDEPENDENTLY of whether the
     // identity ioctl has answered yet. bdmPrefix cannot serve this purpose: it is only written once
     // identity succeeds, so a mounted-but-unidentified slot would read as "never connected" and be
     // demoted to the slow empty-slot probe rotation -- exactly the slot that needs the full cadence.
     unsigned char bdmSeenMounted;
+    // Per list (bdmGames, bdmPs1Games): 1 + the BdmGeneration its rows were last read in whole, or confirmed in
+    // by a probe that found the same device; 0 when not since a reset or a device change. A read that keeps
+    // last-good rows (failed or partial) does not date them. bdmDeviceTick moves before the probe, so it cannot
+    // say whose rows are shown.
+    unsigned int ps2RowsGeneration;
+    unsigned int ps1RowsGeneration;
+    // Who the slot was identified as: BdmUnmountSeq then, and its volume (bdmVolumeId; 0 = unknown).
+    unsigned int identifiedUnmountSeq;
+    unsigned int volumeId;
+    // 1 while the slot's identity is unproven (a removal not yet checked, or a swap not yet identified):
+    // the rows shown are not confirmed for it, and the probe runs on every pass until it is settled.
+    int identityPending;
 } bdm_device_data_t;
 
+void bdmLoadCoreModules(int forceUsb); // core and USB only, without scheduling optional devices
 void bdmLoadModules(void);
 void bdmLaunchGame(item_list_t *itemList, int id, config_set_t *configSet);
 
 void bdmInitSemaphore();
 void bdmSetAutoLaunch(int enabled);
-void bdmEnumerateDevices();
+// boot: initAllSupport's boot pass, which always queues the driver pass (bdmdevices.cpp says why).
+void bdmEnumerateDevices(int boot);
 
 void bdmResolveLBA_UDMA(bdm_device_data_t *pDeviceData);
 int bdmHDDIsPresent(u32 timeoutMs);
@@ -135,12 +151,14 @@ int bdmGetLoadedNetProtocol(void);
 int bdmSupportIsUDPBD(const item_list_t *support); // 1 if this support is the UDPBD block device (UDPBD or UDPFS block)
 int bdmModeIsPCCF(int mode);                       // 1 if this BDM mode slot is the PC CARD CF device
 int bdmModeIsUSB(int mode);                        // 1 if this BDM mode slot is a USB mass-storage device
+int bdmModeIsATA(int mode);                        // 1 if this BDM mode slot is the internal drive (exFAT/FAT32)
 int bdmModeIsUDPBD(int mode);                      // 1 if this BDM mode slot is the UDPBD block device
 int bdmModeIsReadOnly(int mode);                   // 1 if this BDM mode slot does not keep what is written (MODE_FLAG_READ_ONLY)
 int bdmIsReadOnlyPath(const char *path);           // 1 if a "massN:..." path is on such a device
-// Core of a UDPBD / UDPFS game (block device, or UDPFS Files): 1 = Neutrino (its default), 0 = the OPL
-// core (only its own <OPL> key).
-int bdmNetBlockCoreLoader(config_set_t *configSet);
+// RA editions require a per-game <OPL> choice for UDPFS (Files and Image).
+bool bdmNetRequiresExplicitOpl(int protocol);
+int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol);
+int bdmDefaultCoreForMode(int mode);
 // Native-core verdict (NATIVE_VMC_*) on an open VMC: one extent covering the card, below sector `limit`.
 int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, int *fragments);
 
@@ -155,6 +173,16 @@ int bdmEffectiveStartMode(void);
 // Current BDM device-change generation (bumped on hotplug / Device-Settings apply). The menu hook
 // reads this to bypass its background SIO2 rescan throttle when a real device change occurs.
 unsigned int bdmGetGeneration(void);
+// The volume a BDM slot was identified as (bdmVolumeId: the boot sector's serial with the volume's type, cluster count
+// and first sector, folded), so the volume its rows were read from; 0 while that is not known. No I/O.
+unsigned int bdmModeVolumeId(int mode);
+// The volume an open file of a massN: device was opened on, in the same value, asked through the file's own handle
+// (BDM_IOCTL_VOLID), whatever the path names by now; 0 when the driver cannot say or that volume is no longer mounted.
+// One sector read.
+unsigned int bdmFileVolumeId(int fd);
+// The generation the last forced refresh (a settings apply, not a hotplug) produced.
+unsigned int bdmGetForcedGeneration(void);
+int bdmLastPassWasPs1Retry(const item_list_t *itemList);
 
 // Diagnostic-only hooks used by the generic game-settings save worker. They are no-ops for
 // non-BDM lists and never change which filesystem path configWrite() consumes.
@@ -225,4 +253,6 @@ int bdmReadDriverName(int dir, char *driverName, int driverNameLength);
  * private bdm_device_data_t, which a background rescan rewrites.
  */
 int bdmModeIsSIO2(int mode);
+void bdmScanStatus(char *out, int size);
+const char *bdmModeMountedRoot(int mode); // "massN:" of a mounted, identified BDM slot, else NULL
 #endif

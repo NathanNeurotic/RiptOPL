@@ -48,6 +48,7 @@ struct udprdma_socket
     /* Configuration */
     uint16_t port;
     uint16_t service_id;
+    uint32_t only_server; /* The one server to accept, 0 = any */
 
     /* Connection state */
     udprdma_state_t state;
@@ -115,6 +116,17 @@ static void _arm_timeout(struct udprdma_socket *socket, u32 usec)
     }
 }
 
+static uint32_t _source_ip(const udprdma_pkt_disc_t *pkt)
+{
+    return IP_ADDR(pkt->ip.addr_src.addr[0], pkt->ip.addr_src.addr[1], pkt->ip.addr_src.addr[2], pkt->ip.addr_src.addr[3]);
+}
+
+/* See udprdma_set_server. */
+static int _server_allowed(const struct udprdma_socket *s, const udprdma_pkt_disc_t *pkt)
+{
+    return s->only_server == 0 || _source_ip(pkt) == s->only_server;
+}
+
 /*
  * Interrupt service thread callback
  *
@@ -136,11 +148,8 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
             uint16_t service_id = disc.service_id;
             M_DEBUG("_ist: DISCOVERY svc=0x%04X\n", service_id);
 
-            if (service_id == s->service_id) {
-                s->peer_ip = IP_ADDR(disc_pkt->ip.addr_src.addr[0],
-                                     disc_pkt->ip.addr_src.addr[1],
-                                     disc_pkt->ip.addr_src.addr[2],
-                                     disc_pkt->ip.addr_src.addr[3]);
+            if (service_id == s->service_id && _server_allowed(s, disc_pkt)) {
+                s->peer_ip = _source_ip(disc_pkt);
                 SetEventFlag(s->event_flag, EF_RX_DISC);
             }
             break;
@@ -157,11 +166,8 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
                 break;
             }
 
-            if (service_id == s->service_id) {
-                s->peer_ip = IP_ADDR(disc_pkt->ip.addr_src.addr[0],
-                                     disc_pkt->ip.addr_src.addr[1],
-                                     disc_pkt->ip.addr_src.addr[2],
-                                     disc_pkt->ip.addr_src.addr[3]);
+            if (service_id == s->service_id && _server_allowed(s, disc_pkt)) {
+                s->peer_ip = _source_ip(disc_pkt);
                 s->port = ntohs(disc_pkt->udp.port_src);
                 SetEventFlag(s->event_flag, EF_RX_INFO);
             }
@@ -170,6 +176,10 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
 
         case UDPRDMA_PT_DATA: {
             udprdma_hdr_data_t data_hdr;
+
+            if (!_server_allowed(s, disc_pkt))
+                break;
+
             smap_fifo_read(0x2C, &data_hdr.raw, sizeof(udprdma_hdr_data_t));
             //M_DEBUG("_ist: DATA seq=%d flags=0x%02X bytes=%d\n",
             //    data_hdr.seq_nr_ack, data_hdr.flags, data_hdr.data_byte_count);
@@ -476,6 +486,16 @@ void udprdma_destroy(udprdma_socket_t *socket)
     socket->state = STATE_INIT;
 }
 
+void udprdma_set_server(udprdma_socket_t *socket, uint32_t ip)
+{
+    if (socket == NULL)
+        return;
+
+    socket->only_server = ip;
+    /* The port is open since udprdma_create: drop an INFORM taken before the address was known. */
+    ClearEventFlag(socket->event_flag, ~EF_RX_INFO);
+}
+
 int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms)
 {
     u32 evf_bits;
@@ -687,6 +707,15 @@ int udprdma_recv(udprdma_socket_t *socket, void *buffer, uint32_t size, uint32_t
                      socket->rx_received, socket->rx_buffer_size);
             socket->rx_buffer = NULL;
             socket->rx_hdr_buffer = NULL;
+            /* The session's first request was ACKed and never answered. udpfsd keeps a session across
+             * a reconnect, and while it expects packet 1 it takes the next session's packet 0 for a
+             * repeat of this one: ACKed, dropped, never answered, on every reconnect. One more packet
+             * moves it past 1, so that packet 0 starts a new session there. Message type 0 is one no
+             * server knows: it is ACKed and not answered. */
+            if (socket->tx_seq_nr == 1 && socket->rx_seq_nr_expected == 0) {
+                static const uint32_t no_message = 0;
+                _send_data(socket, &no_message, sizeof(no_message));
+            }
             socket->state = STATE_DISCONNECTED;
             return UDPRDMA_ERR_TIMEOUT;
         }

@@ -21,6 +21,7 @@
 
 extern u64 GSMSourceGSRegs[11];
 extern u16 GSMSourceSetGsCrt[3];
+extern s32 GSMFlags[]; // gsm_engine.S: X_offset, then Y_offset
 
 static int igrovlFlushCache(int op)
 {
@@ -40,6 +41,7 @@ static const igrovl_api_t igrovlApi = {
     igrovlFlushCache,
     GsGetIMR,
     GsPutIMR,
+    GSMFlags,
 };
 
 static const igrovl_hdr_t *igrovlFind(void)

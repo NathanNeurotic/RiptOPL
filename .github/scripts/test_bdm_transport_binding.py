@@ -12,6 +12,15 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 ee = (ROOT / 'src/sources/bdmsupport.cpp').read_text()
 iop = (ROOT / 'modules/iopcore/cdvdman/device-bdm.c').read_text()
+native_launch = (ROOT / 'src/sources/bdmlaunch.cpp').read_text()
+
+# Launch-time safeguards must reject an unusable ISO before deinit and honor UDMA mode 0
+# (a valid drive capability, not a failed ioctl).
+# bdmFragMapError() refuses every count that is not 1..free slots (test_native_frag_diagnostics.py runs it).
+assert 'if (frags > 0 && frags <= limit - used)' in native_launch
+assert 'bdmFragMapError(iFragCount, iTotalFragCount, BDM_MAX_FRAGS' in native_launch
+assert native_launch.index('bdmFragMapError(iFragCount,') < native_launch.index('host::app().deinit(NO_EXCEPTION, itemList->mode)')
+assert 'pDeviceData->ataHighestUDMAMode >= 0 && dmaMode > pDeviceData->ataHighestUDMAMode' in native_launch
 
 
 def function(source, signature):

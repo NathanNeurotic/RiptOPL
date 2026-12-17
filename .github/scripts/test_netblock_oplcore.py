@@ -1,4 +1,4 @@
-"""UDPBD and UDPFS IMG games boot the OPL core when their own Loader Core says <OPL> (YAOPL b3ff109).
+"""UDPBD and UDPFS IMG games boot either core, by the same Loader Core rule as every device (YAOPL b3ff109).
 
 The udp BDM device used to be Neutrino-only. Now the native launch picks a ninth CDVDMAN variant
 (bdm_udp_cdvdman, which exports dev9 and bdm), hands the EE core BDM_UDP_MODE or BDM_UFS_MODE, and the
@@ -36,22 +36,31 @@ bdm = read('src/sources/bdmsupport.cpp')
 launch = read('src/sources/bdmlaunch.cpp')
 system = read('src/platform/system.cpp')
 iopmgr = read('ee_core/src/iopmgr.c')
-main_c = read('ee_core/src/main.c')
-ee_core_h = read('ee_core/include/ee_core.h')
+core_config = read('ee_core/include/coreconfig.h')
 modules_h = read('ee_core/include/modules.h')
-cdvdman_make = read('modules/iopcore/cdvdman/Makefile')
 ioplib = read('modules/iopcore/cdvdman/ioplib_util.c')
 ps2yaml = read('ps2.yaml')
 extern_irx = read('include/extern_irx.h')
 menusys = read('src/ui/menusys.cpp')
 guigame = read('src/ui/guigame.cpp')
 
-# 1. The core picker: Neutrino unless the game's own key is <OPL> (0). Compiled from the source.
-picker = function(bdm, 'int bdmNetBlockCoreLoader(config_set_t *configSet)', 'src/sources/bdmsupport.cpp')
+# 1. The core picker and source defaults in RA and standard builds, compiled from production.
+picker = '\n'.join(function(bdm, signature, 'src/sources/bdmsupport.cpp') for signature in (
+    'bool bdmNetRequiresExplicitOpl(int protocol)',
+    'int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol)',
+    'int bdmDefaultCoreForMode(int mode)',
+))
 harness = r'''
 #include <assert.h>
+#include <stdbool.h>
 #include <stddef.h>
 #define CONFIG_ITEM_CORE_LOADER "$CoreLoader"
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
+enum { UDPFS_MODE, BDM_MODE, USB_MODE };
+static int gDefaultCoreLoader = 0;
+static int loadedProtocol;
+static int bdmModeIsUDPBD(int mode) { return mode == BDM_MODE; }
+static int bdmGetLoadedNetProtocol(void) { return loadedProtocol; }
 typedef struct { int present, value; } config_set_t;
 static int configGetInt(config_set_t *c, const char *key, int *v)
 {
@@ -64,14 +73,32 @@ static int configGetInt(config_set_t *c, const char *key, int *v)
 int main(void)
 {
     config_set_t c = {0, 0};
-    assert(bdmNetBlockCoreLoader(NULL) == 1);
-    assert(bdmNetBlockCoreLoader(&c) == 1);  /* Default: Neutrino, whatever the global core */
-    c.present = 1; c.value = 1;
-    assert(bdmNetBlockCoreLoader(&c) == 1);  /* Neutrino */
-    c.value = 0;
-    assert(bdmNetBlockCoreLoader(&c) == 0);  /* <OPL> */
-    c.value = 7;
-    assert(bdmNetBlockCoreLoader(&c) == 1);  /* anything else stays on Neutrino */
+    for (int g = 0; g <= 1; g++) {
+        gDefaultCoreLoader = g;
+        assert(bdmDefaultCoreForMode(USB_MODE) == g);
+        for (loadedProtocol = NET_BOOT_UDPBD; loadedProtocol <= NET_BOOT_UDPFS; loadedProtocol++) {
+            bool requireOplChoice = false;
+            int filesDefault = g;
+#ifdef RETROACHIEVEMENTS
+            requireOplChoice = loadedProtocol == NET_BOOT_UDPFS;
+            filesDefault = 1;
+#endif
+            const int expected = requireOplChoice ? 1 : g;
+            assert(bdmNetRequiresExplicitOpl(loadedProtocol) == requireOplChoice);
+            assert(bdmDefaultCoreForMode(UDPFS_MODE) == filesDefault);
+            assert(bdmDefaultCoreForMode(BDM_MODE) == expected);
+            c.present = 0;
+            assert(bdmNetBlockCoreLoader(NULL, loadedProtocol) == expected);
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == expected);
+            c.present = 1;
+            c.value = 2;
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == expected);
+            c.value = 1;
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == 1);
+            c.value = 0;
+            assert(bdmNetBlockCoreLoader(&c, loadedProtocol) == 0);
+        }
+    }
     return 0;
 }
 '''.replace('@PICKER@', picker)
@@ -80,30 +107,29 @@ if picker:
         c = Path(tmp) / 'picker.c'
         exe = Path(tmp) / ('picker' + ('.exe' if sys.platform == 'win32' else ''))
         c.write_text(harness, encoding='utf-8')
-        build = subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', str(c), '-o', str(exe)],
-                               capture_output=True, text=True)
-        if build.returncode != 0:
-            failures.append('core picker harness did not compile:\n' + build.stderr)
-        elif subprocess.run([str(exe)]).returncode != 0:
-            failures.append('bdmNetBlockCoreLoader: wrong core for a config state')
+        for defines in ([], ['-DRETROACHIEVEMENTS']):
+            build = subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', *defines, str(c), '-o', str(exe)],
+                                   capture_output=True, text=True)
+            if build.returncode != 0:
+                failures.append('core picker harness did not compile:\n' + build.stderr)
+            elif subprocess.run([str(exe)]).returncode != 0:
+                failures.append(f'core picker: wrong core for a config state with {defines}')
 
 # 2. Every place that resolves the core of a udp game uses the picker (UDPFS Files too, since its OPL
 # core leg; test_udpfs_files_oplcore.py checks that leg).
 neutrino = function(launch, 'int NeutrinoLauncher::tryLaunch(', 'src/sources/bdmlaunch.cpp')
-check('if (isUdp)\n        coreLoader = bdmNetBlockCoreLoader(configSet);' in neutrino,
-      'NeutrinoLauncher::tryLaunch: the udp device must take its core from bdmNetBlockCoreLoader')
-check('int failResult = 0;' in neutrino,
-      'NeutrinoLauncher::tryLaunch: a failed udp Neutrino leg falls back to the OPL core, like local devices')
+check('const int netProtocol = isUdp ? bdmGetLoadedNetProtocol() : -1;' in neutrino and
+      'coreLoader = bdmNetBlockCoreLoader(configSet, netProtocol);' in neutrino,
+      'NeutrinoLauncher::tryLaunch: the udp core picker uses the resident protocol')
+check('const int failResult = bdmNetRequiresExplicitOpl(netProtocol);' in neutrino and
+      neutrino.count('return abortLaunch(failResult, configSet);') == 2,
+      'NeutrinoLauncher::tryLaunch: missing or unsupported Neutrino aborts when OPL requires opt-in')
 check('return abortLaunch(isUdp ? 1 : failResult, configSet);' in neutrino,
       'Neutrino leg: a failed preflight (bsd toml) on udp aborts, as its toast says')
 check('_STR_NET_NEEDS_NEUTRINO' not in neutrino,
       'NeutrinoLauncher::tryLaunch: udp games are no longer Neutrino-only')
-check(menusys.count('bdmNetBlockCoreLoader(itemConfig)') == 1,
-      'gameMenuCoreIsNeutrino: the udp branch (direct and Favourites, by source mode) uses the picker')
-check(guigame.count('bdmNetBlockCoreLoader(configSet)') == 1,
-      'guigame.cpp: the auto-VMC core uses the picker for udp')
-check('if (sourceMode == UDPFS_MODE || bdmSupportIsUDPBD(support) || bdmModeIsUDPBD(sourceMode))\n        core = key == 0 ? 0 : 1;' in guigame,
-      'guigame.cpp: the effective core applies the picker\'s rule to whichever config it read')
+check('bdmDefaultCoreForMode(sourceMode)' in menusys and 'bdmDefaultCoreForMode(sourceMode)' in guigame,
+      'menusys.cpp / guigame.cpp: the settings use the same source default as launch')
 
 # 3. The native launch: the udp CDVDMAN variant, DEV9/SMAP faked, the mode chosen from the resident chain.
 check('irx = &bdm_udp_cdvdman_irx;' in launch and 'irx_size = size_bdm_udp_cdvdman_irx;' in launch,
@@ -122,11 +148,6 @@ check('netBlockProtocol == NET_BOOT_UDPFS ? "BDM_UFS_MODE" : "BDM_UDP_MODE"' in 
       'bdmLaunchGame (bdmlaunch.cpp): UDPFS IMG launches BDM_UFS_MODE, UDPBD launches BDM_UDP_MODE')
 
 # 4. The CDVDMAN variant: BDM driver with DEV9, fakes SMAP, built and embedded.
-variant = cdvdman_make[cdvdman_make.find('ifeq ($(USE_BDM_UDP),1)'):]
-variant = variant[:variant.find('endif')]
-check('IOP_BIN  = bdm_udp_cdvdman.irx' in variant and '-DBDM_DRIVER -DUSE_BDM_UDP' in variant and
-      'USE_DEV9 = 1' in variant and 'device-bdm.o' in variant and '-lbdm' in variant,
-      'cdvdman Makefile: USE_BDM_UDP is a BDM variant with DEV9 and bdm')
 bdm_dev = read('modules/iopcore/cdvdman/device-bdm.c')
 bdm_init = bdm_dev[bdm_dev.find('void DeviceInit(void)'):]
 bdm_init = bdm_init[:bdm_init.find('\n}\n')]
@@ -143,11 +164,12 @@ check('bdm_ata_cdvdman, bdm_udp_cdvdman, udpfs_cdvdman, pccf_cdvdman' in ps2yaml
 check('IMPORT_BIN2C(bdm_udp_cdvdman_irx);' in extern_irx, 'extern_irx.h: bdm_udp_cdvdman_irx is declared')
 
 # 5. The EE core: both modes parsed and their chains reloaded in order with the static IP.
-check(re.search(r'BDM_CF_MODE = 32,\n\s*BDM_UDP_MODE,[^\n]*\n\s*BDM_UFS_MODE,', ee_core_h) is not None,
-      'ee_core.h: BDM_UDP_MODE and BDM_UFS_MODE follow BDM_CF_MODE')
+check(re.search(r'BDM_CF_MODE = 32,\n\s*BDM_UDP_MODE,[^\n]*\n\s*BDM_UFS_MODE,', core_config) is not None,
+      'coreconfig.h: BDM_UDP_MODE and BDM_UFS_MODE follow BDM_CF_MODE')
 for mode in ('BDM_UDP_MODE', 'BDM_UFS_MODE'):
-    check('!_strncmp(config->GameModeDesc, "%s", 12))\n        config->GameMode = %s;' % (mode, mode) in main_c,
-          'ee_core main.c: %s is parsed' % mode)
+    check('{ "%s", eeCore::%s }' % (mode, mode) in system and
+          'config->GameMode = sysCoreGameMode(mode_str);' in system,
+          'system.cpp: %s is handed to the EE core' % mode)
 check(re.search(r'OPL_MODULE_ID_PCCF = 60,\n(?:\s*//[^\n]*\n|\s*\n)*\s*OPL_MODULE_ID_SMAP_UDPBD,\n\s*OPL_MODULE_ID_UDPFS_SMAP,\n'
                 r'\s*OPL_MODULE_ID_UDPFS_MINISTACK,\n\s*OPL_MODULE_ID_UDPFS_BD,\n\s*OPL_MODULE_ID_UDPFS_FHI,[^\n]*\n\s*OPL_MODULE_ID_COUNT', modules_h) is not None,
       'modules.h: the network block IDs are appended after PCCF')
@@ -189,8 +211,92 @@ check('modules &= ~(CORE_IRX_ETH | CORE_IRX_DECI2);\n#ifdef TTY_UDP\n        mod
 check('SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_UDPBD)' in system and 'SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_SMAP)' in system and
       'SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_MINISTACK)' in system and 'SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_BD)' in system,
       'system.cpp: the block chain modules are packed under their IDs')
-check('if (sysModeIsNetBlock(mode_str))\n        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);' in system,
-      'system.cpp: net-block modes hand the EE core the static PS2 IP')
+check('sysHandOffAddress(config, mode_str, local_ip_address, local_netmask, local_gateway);' in system,
+      'system.cpp: the launch hands the EE core its address through sysHandOffAddress')
+
+# The address the game gets, through the production cache (NetSupport::getConfig) and the production handoff.
+# The cache outlives lwIP: a PC launch tears lwIP down and still needs its DHCP lease, but once a UDP chain
+# owns the adapter, only the static address that chain was loaded with is right.
+netsupport = read('src/sources/netsupport.cpp')
+address_program = r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <string>
+typedef unsigned char u8;
+struct ip4_addr { unsigned int addr; };
+#define ip4_addr1(a) ((u8)((a)->addr))
+#define ip4_addr2(a) ((u8)((a)->addr >> 8))
+#define ip4_addr3(a) ((u8)((a)->addr >> 16))
+#define ip4_addr4(a) ((u8)((a)->addr >> 24))
+static int udpbd, udpfs, lwipResult;
+static struct ip4_addr live[3];
+static int ps2_ip[4] = {10, 0, 0, 5}, ps2_netmask[4] = {255, 0, 0, 0}, ps2_gateway[4] = {10, 0, 0, 1};
+static int bdmIsUDPBDLoaded(void) { return udpbd; }
+static int udpfsGetModulesLoaded(void) { return udpfs; }
+struct NetSupport {
+    bool tcpipReady_;
+    struct ip4_addr lastIP_, lastNM_, lastGW_;
+    int readNetConfig(void) { lastIP_ = live[0]; lastNM_ = live[1]; lastGW_ = live[2]; return lwipResult; }
+    int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
+};
+struct EECoreConfig_t { char g_ps2_ip[16], g_ps2_netmask[16], g_ps2_gateway[16]; };
+''' + function(netsupport, 'int NetSupport::getConfig(u8 *ip_address, u8 *netmask, u8 *gateway)', 'src/sources/netsupport.cpp') + '''
+''' + function(system, 'static int sysModeIsNetBlock(const char *mode_str)', 'src/platform/system.cpp') + '''
+''' + function(system, 'static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)', 'src/platform/system.cpp') + r'''
+static NetSupport net;
+static int result;
+static std::string launch(const char *mode) {
+    u8 ip[4], mask[4], gw[4];
+    struct EECoreConfig_t config;
+    result = net.getConfig(ip, mask, gw);
+    sysHandOffAddress(&config, mode, ip, mask, gw);
+    return std::string(config.g_ps2_ip) + " " + config.g_ps2_netmask + " " + config.g_ps2_gateway;
+}
+int main(void) {
+    const std::string lease = "192.168.1.50 255.255.255.0 192.168.1.1", fixed = "10.0.0.5 255.0.0.0 10.0.0.1", none = "0.0.0.0 0.0.0.0 0.0.0.0";
+    const struct ip4_addr leased[3] = {{0x3201A8C0}, {0x00FFFFFF}, {0x0101A8C0}};
+    const char *blocks[] = {"UDPFS_MODE", "BDM_UFS_MODE", "BDM_UDP_MODE"};
+
+    /* lwIP never ran: the chain's static address, and nothing for a game with no network. */
+    for (const char *mode : blocks)
+        assert(launch(mode) == fixed);
+    assert(launch("BDM_USB_MODE") == none);
+
+    /* lwIP is up with a lease. */
+    memcpy(live, leased, sizeof(live));
+    net.tcpipReady_ = true;
+    assert(launch("UDPFS_MODE") == lease && result >= 0 && launch("BDM_USB_MODE") == lease);
+    /* A PC launch took lwIP down just before the handoff: the lease still holds. */
+    net.tcpipReady_ = false;
+    assert(launch("UDPFS_MODE") == lease && result < 0 && launch("ETH_MODE") == lease);
+
+    /* Then a UDP chain took the adapter: the old lease is not its address. Still no lwIP to use. */
+    for (int owner = 0; owner < 2; owner++) {
+        udpbd = owner == 0;
+        udpfs = owner == 1;
+        for (const char *mode : blocks)
+            assert(launch(mode) == fixed && result < 0);
+        assert(launch("BDM_USB_MODE") == fixed && result < 0);
+    }
+    udpbd = udpfs = 0;
+
+    /* A lease without a gateway is complete: no gateway from the other network. */
+    net.tcpipReady_ = true;
+    live[2].addr = 0;
+    assert(launch("UDPFS_MODE") == "192.168.1.50 255.255.255.0 0.0.0.0");
+    /* Up, but no address yet: all of the static one. */
+    live[0].addr = 0;
+    assert(launch("UDPFS_MODE") == fixed);
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as directory:
+    cpp, exe = Path(directory) / 'address.cpp', Path(directory) / 'address'
+    cpp.write_text(address_program, encoding='utf-8')
+    built = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], capture_output=True, text=True)
+    ran = subprocess.run([str(exe)], capture_output=True, text=True) if built.returncode == 0 else built
+    check(ran.returncode == 0, 'the address handed to the game: ' + ran.stderr[:1500])
 check('cfMode ? 0 : host::launch().raWorkBytes(' not in system and 'if (sysModeHasNoRATelemetry(mode_str)) {' in system,
       'system.cpp: every RA gate goes through sysModeHasNoRATelemetry')
 

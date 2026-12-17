@@ -183,7 +183,7 @@ find = function(BDM, 'int bdmFindPartition(char *target, const char *name, int w
 before(find, 'if (write && (bdmDeviceList[i].flags & MODE_FLAG_READ_ONLY))', 'fd = open(path, O_WRONLY | O_CREAT',
        'bdmFindPartition: a read-only device must be skipped before the write probe opens a file on it')
 
-if not re.search(r'if \(!\(itemList->flags & MODE_FLAG_READ_ONLY\)\)\n\s+sbCreateFolders\(pDeviceData->bdmPrefix, 1\);', BDM):
+if not re.search(r'if \(!\(itemList->flags & MODE_FLAG_READ_ONLY\)\)\n\s+sbCreateFolders\(device->bdmPrefix, 1\);', BDM):
     failures.append('BDM needsUpdate: no sbCreateFolders on a read-only device')
 if not re.search(r'sbListCacheReadOnly = \(itemList->flags & MODE_FLAG_READ_ONLY\) != 0;\n\s+sbReadList\([^\n]*\n'
                  r'\s+sbListCacheReadOnly = 0;', BDM):
@@ -193,7 +193,7 @@ before(update_list, 'if (sbListCacheReadOnly)\n        return 0;', 'fopen(', 'up
 
 # Game settings next to OPL's own; the device's CFG still read once.
 populate = function(SUPPORTBASE, 'config_set_t *sbPopulateConfigIn(', 'sbPopulateConfigIn')
-if 'return sbPopulateConfigIn(game, prefix, sep, NULL);' not in SUPPORTBASE:
+if 'return sbPopulateConfigIn(game, prefix, sep, NULL, prefix);' not in SUPPORTBASE:
     failures.append('sbPopulateConfig must be sbPopulateConfigIn with no cfgDir')
 # C moves the set with configMove(set, name), C++ with set->rename(name).
 move_device, move_back = (('config->rename(devicePath)', 'config->rename(path);') if CPP else
@@ -206,7 +206,7 @@ before(populate, move_device, move_back,
        'sbPopulateConfigIn: read the device CFG, then point the config back at cfgDir so a save never writes the device')
 if not re.search(r'if \(\(itemList->flags & MODE_FLAG_READ_ONLY\) && home != NULL && home\[0\] != \'\\0\' && '
                  r'!bdmIsReadOnlyPath\(home\)\)', BDM) or \
-        'sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL);' not in BDM:
+        'sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);' not in BDM:
     failures.append('BDM config: a read-only device keeps game settings in <OPL settings home>/CFG/')
 
 # No VMC on a read-only device, on either core.
@@ -234,7 +234,7 @@ if 'if (isEmber && !readOnly)\n' not in vcd_menu or 'if (!readOnly)\n        sub
     failures.append('menuInitVcdMenu: no Rename or Ember settings for a PS1 row on a read-only device')
 if 'menuInitVcdMenu(kind == FAV_KIND_CUE, bdmModeIsReadOnly(sourceMode) || (sourceMode == ETH_MODE && ethIsReadOnly()));' not in TRIANGLE:
     failures.append('Triangle: the PS1 menu must be told whether the row is on a read-only device')
-if '!(support->mode == APP_MODE && appIsReadOnly(support, curMenu->current->item.id))' not in TRIANGLE:
+if '!(support->mode == APP_MODE && appIsReadOnly(support, row.id))' not in TRIANGLE:
     failures.append('Triangle: no Rename/Delete menu for an app on a read-only device')
 if not re.search(r'appsList\[id\]\.legacy\) \{\n[^\n]*appGetConfigValue\(id\);\n\s+return cur != NULL && bdmIsReadOnlyPath\(cur->val\);'
                  r'\n\s+\}\n\s+return bdmIsReadOnlyPath\(appsList\[id\]\.path\);', APPS):

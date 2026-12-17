@@ -15,7 +15,7 @@ read = lambda p: (root / p).read_text(encoding="utf-8")
 
 gui = read("src/ui/gui.cpp")
 body = gui[gui.index("void Gui::showAbout()") :]
-body = body[: body.index("diaExecuteDialog")]
+body = body[: body.index("diaShowPage")]
 assert "char OPLVersion[" not in body and "char OPLBuildDetails[" not in body, "About still formats into fixed buffers"
 assert 'diaSetLabel(diaAbout, ABOUT_TITLE, "Open PS2 Loader " OPL_VERSION);' in body
 assert '" - IGS " IGS_VERSION' in body and '"GSM " GSM_VERSION' in body
@@ -39,20 +39,21 @@ rf = rf[: rf.index("\n}\n")]
 assert "ELEM_TYPE_BACKGROUND" in rf and "continue;" in rf, "images keep their colour"
 assert "elem->color == oldText" in rf, "theme-set colours are left alone"
 
-assert "texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);" in elems
+assert "texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);" in elems
 hb = elems[elems.index("static GSTEXTURE *holdLastBackground(") :]
 hb = hb[: hb.index("\n}\n")]
 assert "cacheLookupTexture(cache, &lastId, &lastUid)" in hb, "the kept art must be revalidated against the cache"
 assert "!gEnableBGArt" in hb and "!gEnableArt" in hb, "art switched off holds nothing"
-assert "state >= 0 ||" in hb and "(state == -1 && (" in hb, "known-absent art (-2/-3) draws the default"
-assert "(state == -1 && (requestDeferred ||" in hb, "a background Coverflow holds back is still coming"
+assert "!cache->isKnownAbsent(state, item->cache_uid[userId]) &&" in hb, \
+    "known-absent art (-2/-3 or a keyed miss) draws the default"
+assert "(state != -1 || requestDeferred ||" in hb, "a background Coverflow holds back is still coming"
 assert "mutableImage->lastCacheId = -1;" in elems
 empty = elems[elems.index("} else if (elem->type == ELEM_TYPE_BACKGROUND) {") :]
 assert empty.index("gameImage->lastCacheId = -1;") < empty.index("rmDrawPixmap("), "an empty page drops the kept art"
 assert "gameImage->lastCacheId = -1;" in hb, "a game with nothing coming drops the kept art"
 
 assert "keepLastBackground(gameImage);" in elems, "the background on screen is touched before the next request"
-assert elems.index("keepLastBackground(gameImage);") < elems.index("texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);")
+assert elems.index("keepLastBackground(gameImage);") < elems.index("texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);")
 splash = read("src/ui/guisplash.cpp")
 assert "#define THEME_HOLD_MAX_S 10" in splash and "themeHoldMs() > 0" in splash, \
     "the hold is the Boot Theme Wait setting (off by default), clamped to 10 s"

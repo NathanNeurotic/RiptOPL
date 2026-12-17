@@ -84,7 +84,7 @@ for rel in [
 
 import build_edition as editions  # noqa: E402
 
-for edition in ("korium", "incebtion"):
+for edition in ("riptopl",):
     plain = {t["name"]: t for t in editions.definition(edition)["targets"]}
     diag = {t["name"]: t for t in editions.definition(edition, "ingamediag")["targets"]}
     check(all("INGAMEDIAG" not in t.get("defines", []) for t in plain.values()) and "freezediag" not in plain,
@@ -103,8 +103,8 @@ try:
     FAILURES.append("ingamediag must refuse RetroAchievements (RA runs IGR from VBLANK)")
 except ValueError:
     pass
-check("{edition: korium, configuration: ingamediag}" in read(".github/workflows/configurations.yml"),
-      "CI builds the ingamediag configuration")
+check("{edition: riptopl, configuration: ingamediag, toolchain: llvm}" in read(".github/workflows/rolling-release.yml"),
+      "CI builds the ingamediag configuration in Rolling Release")
 
 # 2. IGR ordering in padhook.c. The VBLANK_END handler stops the game; the worker reports.
 pad = read("ee_core/src/padhook.c")
@@ -133,8 +133,12 @@ check("SuspendThread(i);" not in worker[:i_fetch],
       "the worker does not repeat suspension; reports include the handler's suspension")
 
 thread = pad[pad.index("static void IGR_Thread(void *arg)"):]
-gate = re.search(r"#ifdef INGAMEDIAG\n(?:\s*//[^\n]*\n)*\s*FreezeDiag_FetchAndShutdown\(\);\n#else\n#ifdef RETROACHIEVEMENTS\n(?:\s*//[^\n]*\n)*\s*if \(config->GameMode != DISC_MODE\)\n#endif\n\s*oplIGRShutdown\(0\);\n#endif\n", thread)
-check(gate is not None, "the flavour replaces the blocking shutdown RPC; other builds keep theirs unchanged")
+gate = re.search(
+    r"#if defined\(RETROACHIEVEMENTS\) \|\| defined\(PADEMU\)\n"
+    r"(?:\s*//[^\n]*\n)*\s*if \(config->GameMode != DISC_MODE\)\n#endif\n"
+    r"#ifdef INGAMEDIAG\n(?:\s*//[^\n]*\n)*\s*FreezeDiag_FetchAndShutdown\(\);\n"
+    r"#else\n\s*oplIGRShutdown\(0\);\n#endif\n", thread)
+check(gate is not None, "both shutdown paths skip the missing CDVDMAN RPC for discs")
 i_lmb = thread.index("sbv_patch_enable_lmb();")
 i_write = thread.index("FreezeDiag_Write();")
 i_spu = thread.index("LoadOPLModule(OPL_MODULE_ID_RESETSPU")

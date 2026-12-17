@@ -12,7 +12,7 @@ source = (root / 'modules/network/raudp/raudp.c').read_text()
 
 
 def function(name):
-    start = re.search(r'^static [^\n]+\b' + name + r'\([^\n]*\)\n\{', source, re.M).start()
+    start = re.search(r'^(?:static\s+)?[^\n]+\b' + name + r'\([^\n]*\)\n\{', source, re.M).start()
     end = source.index('\n}', start) + 2
     return source[start:end]
 
@@ -20,6 +20,7 @@ def function(name):
 constants = '\n'.join(line for line in source.splitlines()
                       if re.match(r'#define RA_(POLL_US|IDLE_TICKS|KEEPALIVE_TICKS|HEARTBEAT_TICKS|QUIET_US)\b', line))
 fields = source[source.index('struct ra_field\n'):source.index('/* ---- Formatting helpers')]
+pad_state = source[source.index('#define RA_PAD_LEN'):source.index('/* "RAJ1 <seq:8>')]
 prefix = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -47,7 +48,7 @@ static u32 ra_seq, ra_fail, ra_us, ra_us_max, ra_rxq, ra_skip, ra_snap_bad, ra_s
 static int ra_err, ra_sent_any, ra_rx_in_game = 1;
 static unsigned rx_backlog;
 static u32 ra_disc_us;
-static unsigned packets, failed_packet, advance_packet, busy, drains, polls, heartbeats, sentBytes;
+static unsigned packets, failed_packet, advance_packet, busy, drains, polls, heartbeats, identifies, sentBytes;
 static u32 ra_hb_rx, ra_hb_rau, ra_ee_event = 1, ra_dst_ip;
 static struct ra_event ra_event;
 typedef struct { void *src, *dest; int size, attr; } SifDmaTransfer_t;
@@ -83,13 +84,17 @@ static void snapshot(u32 seq, u32 bytes) {
 static int ra_tx_busy(void) { return busy; }
 static void GetSystemTime(iop_sys_clock_t *t) { *t = 0; }
 static u32 ra_usec_delta(iop_sys_clock_t *a, iop_sys_clock_t *b) { (void)a; (void)b; return 1; }
+static int ra_tx(u8 *frame, int len);
 static int SMAPSendPacket(const void *, unsigned);
 static unsigned quiet;
 static int ra_discover(void) { assert(quiet == 1); return 1; }
 static void ra_frame_init(void);
 static void ra_drain_rx(void) { drains++; }
 static void ra_poll_pc(void) { polls++; }
+static void CpuSuspendIntr(int *state) { *state = 0; }
+static void CpuResumeIntr(int state) { (void)state; }
 static void ra_heartbeat(void) { heartbeats++; }
+static void ra_identify(void) { identifies++; }
 static void DelayThread(unsigned);
 '''
 stubs = r'''
@@ -99,6 +104,7 @@ static unsigned field(int id) {
         n = n * 10 + ra_payload[RA_OFF(id) + i] - '0';
     return n;
 }
+static int ra_tx(u8 *frame, int len) { return SMAPSendPacket(frame, (unsigned)len); }
 static int SMAPSendPacket(const void *p, unsigned len) {
     assert(p == ra_frame && len == RA_FRAME_LEN);
     unsigned sq = field(RA_F_SQ), nb = field(RA_F_VB);
@@ -122,7 +128,7 @@ static void DelayThread(unsigned us) {
 static void reset(void) {
     ra_seq = ra_fail = ra_us = ra_us_max = ra_rxq = ra_skip = ra_snap_bad = ra_sent_sq = 0;
     ra_err = ra_sent_any = 0;
-    packets = failed_packet = advance_packet = busy = drains = polls = heartbeats = 0;
+    packets = failed_packet = advance_packet = busy = drains = polls = heartbeats = identifies = 0;
     tick = limit = produce = quiet = 0;
     sentBytes = 0;
     rx_backlog = 0;
@@ -163,8 +169,10 @@ int main(void) {
     assert(packets == 1 && ra_sent_sq == 1 && ra_snap_pending() == 0);
     assert(field(RA_F_RC) == 12345 && field(RA_F_FC) == 9999999);
     puts("PASS: busy and torn snapshots remain pending, then send successfully");
-    reset(); snapshot(41, RA_SNAP_MAX_BYTES); ra_send_one();
+    reset(); snapshot(41, RA_SNAP_MAX_BYTES); ra_snap->pad[0] = 17; ra_send_one();
     assert(packets == 9 && sentBytes == RA_SNAP_MAX_BYTES && field(RA_F_PT) == 8 && field(RA_F_NP) == 9);
+    assert(field(RA_F_W) == 17);
+    snapshot(42, 8); ra_send_one(); assert(field(RA_F_W) == 0);
     puts("PASS: maximum nine-part snapshot includes every byte and its final part");
     for (unsigned fail = 1; fail <= RA_SNAP_PARTS; fail++) {
         reset(); snapshot(41, RA_SNAP_MAX_BYTES); failed_packet = fail;
@@ -186,6 +194,7 @@ int main(void) {
     puts("PASS: DMA advancement during multipart send and sequence wraparound");
     reset(); produce = 1; loop(2500);
     assert(packets == 625 && drains == 625 && polls == 625 && heartbeats == 1);
+    assert(identifies == 2500 / RA_KEEPALIVE_TICKS); /* once a second, as the keepalive */
     reset(); ra_rx_in_game = 0; loop(501);
     assert(packets == 3 && !drains && !polls && quiet == 1);
     reset(); ra_rx_in_game = 0; rx_backlog = 2;
@@ -218,14 +227,60 @@ int main(void) {
     ra_handle_pc(padded,128);assert(events==5 && !ra_event.title[0] && RA_EVENT_POINTS(ra_event.kind)==10);
     ra_handle_pc("RAU1 4294967296 5 Bad",21);assert(events==5);
     ra_handle_pc("RAU1 ",5);assert(events==5);
+    char test_unlock[] = "RAU1 0 0"; /* xeRAbora --test-unlock sends this unpadded */
+    ra_handle_pc(test_unlock, sizeof(test_unlock) - 1);
+    assert(events == 6 && control_acks == 6 && ra_event.kind == RA_EVENT_UNLOCK && ra_event.arg == 0);
+    ra_handle_pc(test_unlock, sizeof(test_unlock) - 1);
+    assert(events == 6); /* the unicast and broadcast copies give one pulse */
     puts("PASS: title/points, richer duplicate upgrade, padded legacy notices, DMA ownership and overflowing IDs");
     puts("PASS: read-cost fields, PC reset event, unlock deduplication and unknown-event rejection");
+
+    /* Network gamepad sequence ordering and hold expiry reset. */
+    u8 rep[RA_PAD_LEN];
+    ra_rx_in_game = 1;
+    assert(ra_pad_read(rep, RA_PAD_LEN) == 0 && ra_pad_wanted == 1);
+    ra_handle_pc("RAJ1 0000000a 4000 80808080", 27);
+    assert(ra_pad_seq == 10 && ra_pad_ttl == RA_PAD_HOLD_TICKS);
+    assert(ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0); /* Cross pressed */
+    ra_handle_pc("RAJ1 0000000b 0000 80808080", 27);
+    assert(ra_pad_seq == 11 && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40); /* released */
+    ra_pad_ttl -= 10;
+    int ttl_before = ra_pad_ttl;
+    ra_handle_pc("RAJ1 0000000a 4000 80808080", 27); /* late older copy */
+    assert(ra_pad_seq == 11 && ra_pad_ttl == ttl_before);
+    assert(ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq does not refresh */
+    assert(ra_pad_ttl == ttl_before && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 7fffffff 4000 80808080", 27);
+    assert(ra_pad_seq == 0x7FFFFFFFu);
+    ra_handle_pc("RAJ1 80000000 4000 80808080", 27);
+    assert(ra_pad_seq == 0x80000000u);
+    ra_handle_pc("RAJ1 ffffffff 4000 80808080", 27);
+    assert(ra_pad_seq == 0xFFFFFFFFu);
+    ra_handle_pc("RAJ1 00000000 0000 80808080", 27); /* wraparound newer */
+    assert(ra_pad_seq == 0u && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
+    assert(ra_pad_seq == 0u);
+    /* Past the 500 ms freshness window while the 3 s port hold is still live,
+       a remounted PAD tab (seq = 1) starts a new baseline immediately. */
+    ra_pad_ttl = RA_PAD_HOLD_TICKS - RA_PAD_FRESH_TICKS;
+    ra_handle_pc("RAJ1 00000001 4000 80808080", 27);
+    assert(ra_pad_seq == 1 && ra_pad_ttl == RA_PAD_HOLD_TICKS && ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0);
+    /* Tick down the hold in ra_thread until expiry resets ra_pad_seq. */
+    reset();
+    ra_pad_ttl = 2;
+    ra_pad_seq = 50;
+    loop(3);
+    assert(ra_pad_ttl == 0 && ra_pad_seq == 0);
+    ra_handle_pc("RAJ1 00000001 4000 80808080", 27); /* restarted PC accepted */
+    assert(ra_pad_seq == 1 && ra_pad_ttl == RA_PAD_HOLD_TICKS && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0);
+    puts("PASS: RAJ1 wrap-aware sequence ordering and 500 ms freshness baseline reset");
 }
 '''
-program = (prefix + constants + '\n' + fields + '\n' +
-           '\n'.join(function(n) for n in ('ra_from_pc', 'ra_fmt', 'ra_fmt_err', 'ra_copy',
-                                         'ra_send_one', 'ra_snap_pending', 'ra_thread',
-                                         'ra_dec_at', 'ra_fmt_hex8', 'ra_handle_pc')) + stubs)
+program = (prefix + constants + '\n' + fields + '\n' + pad_state + '\n' +
+           '\n'.join(function(n) for n in ('ra_hex_at', 'ra_from_pc', 'ra_fmt', 'ra_fmt_err', 'ra_copy',
+                                         'ra_send_one', 'ra_snap_pending', 'ra_pad_take', 'ra_pad_read',
+                                         'ra_thread', 'ra_dec_at', 'ra_fmt_hex8', 'ra_handle_pc')) + stubs)
 with tempfile.TemporaryDirectory(prefix='ra-sender-') as work:
     path = Path(work) / 'sender.c'
     exe = Path(work) / 'sender'
@@ -235,4 +290,87 @@ with tempfile.TemporaryDirectory(prefix='ra-sender-') as work:
     subprocess.run(['gcc', '-std=gnu99', '-O2', '-fno-strict-aliasing', '-Wall', '-Wextra',
                     '-Werror', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast', '-I', str(root),
                     str(path), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+
+# Ministack RX ring, bounds validation, peer filtering, and zero-MAC probe guard (raudp_ms).
+ms_block = source[source.index('#define RA_MS_SLOTS 8'):source.index('static int ra_discover(void)')]
+ms_program = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#define RA_MINISTACK 1
+#define RA_IP_HLEN 20
+#define RA_UDP_HLEN 8
+#define RA_HDR_LEN 42
+typedef uint8_t u8;
+typedef uint16_t u16;
+typedef uint32_t u32;
+typedef struct udp_socket udp_socket_t;
+typedef struct udp_packet udp_packet_t;
+static udp_socket_t *ra_ms_sock = (udp_socket_t *)1;
+static u32 ra_dst_ip = 0x1401A8C0u; /* 192.168.1.20 */
+static u8 fifo_payload[300];
+static int handled, probe_sends, arp_hit;
+static char last_msg[256];
+static int last_len;
+static u32 ra_swap32(u32 v) { return (v >> 24) | ((v >> 8) & 0xFF00) | ((v << 8) & 0xFF0000) | (v << 24); }
+static void smap_fifo_read(u16 off, void *dst, u32 bytes) {
+    assert(off == 40 && (bytes & 3) == 0 && bytes <= sizeof(fifo_payload));
+    memcpy(dst, fifo_payload, bytes);
+}
+static void udp_packet_init(udp_packet_t *pkt, u32 ip_dst, u16 port_dst) {
+    (void)ip_dst; (void)port_dst;
+    if (arp_hit) memset(pkt, 0xAA, 6);
+}
+static int udp_packet_send_ll(udp_socket_t *s, udp_packet_t *pkt, u16 len, const void *d, u16 dlen) {
+    (void)s; (void)pkt; (void)len; (void)d; (void)dlen;
+    probe_sends++;
+    return 0;
+}
+static void ra_handle_pc(char *s, int len) {
+    handled++;
+    memcpy(last_msg, s, len + 1);
+    last_len = len;
+}
+''' + function('ra_from_pc') + '\n' + ms_block + '\n' + function('ra_poll_pc') + r'''
+static void make_hdr(u8 *hdr, u8 a, u8 b, u8 c, u8 d, u16 sport, u16 iplen, u16 udplen) {
+    memset(hdr, 0, RA_HDR_LEN);
+    hdr[6]=0x11; hdr[7]=0x22; hdr[8]=0x33; hdr[9]=0x44; hdr[10]=0x55; hdr[11]=0x66;
+    hdr[16]=(u8)(iplen>>8); hdr[17]=(u8)iplen;
+    hdr[26]=a; hdr[27]=b; hdr[28]=c; hdr[29]=d;
+    hdr[34]=(u8)(sport>>8); hdr[35]=(u8)sport;
+    hdr[38]=(u8)(udplen>>8); hdr[39]=(u8)udplen;
+}
+int main(void) {
+    u8 hdr[RA_HDR_LEN];
+    const char *ok = "RAU1 42 10";
+    /* Reject short header, oversized UDP length, and zero-length payload. */
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28 + 10, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 41) == -1 && ra_ms_wr == 0);
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28 + 4, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 0);
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28, 8);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 0);
+    /* Queue valid PC packet + stranger packet; ra_poll_pc only dispatches PC's. */
+    memset(fifo_payload, 0, sizeof(fifo_payload));
+    memcpy(fifo_payload + 2, ok, 10);
+    make_hdr(hdr, 192, 168, 1, 99, 18194, 28 + 10, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 1);
+    make_hdr(hdr, 192, 168, 1, 20, 18194, 28 + 10, 8 + 10);
+    assert(ra_ms_rx(NULL, NULL, hdr, 42) == -1 && ra_ms_wr == 2);
+    ra_poll_pc();
+    assert(ra_ms_rd == 2 && handled == 1 && last_len == 10 && !strcmp(last_msg, ok));
+    /* Zero-MAC probe is suppressed; resolved MAC transmits. */
+    arp_hit = 0; ra_ms_send_probe(ra_dst_ip, 18194, "RAP1", 4); assert(probe_sends == 0);
+    arp_hit = 1; ra_ms_send_probe(ra_dst_ip, 18194, "RAP1", 4); assert(probe_sends == 1);
+    puts("PASS: raudp_ms RX ring bounds, peer filter and zero-MAC probe suppression");
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory(prefix='ra-sender-ms-') as work:
+    path = Path(work) / 'sender_ms.c'
+    exe = Path(work) / 'sender_ms'
+    path.write_text(ms_program, encoding='utf-8')
+    subprocess.run(['gcc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', str(path), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

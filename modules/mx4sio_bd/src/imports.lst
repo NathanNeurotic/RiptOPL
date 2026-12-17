@@ -9,6 +9,8 @@ I_sceStartDMA
 I_sceSetDMAPriority
 I_sceEnableDMAChannel
 //I_sceDisableDMAChannel
+I_dmac_ch_get_chcr
+I_dmac_ch_set_chcr
 dmacman_IMPORTS_end
 
 intrman_IMPORTS_start
@@ -39,6 +41,10 @@ I_CreateThread
 I_StartThread
 I_DeleteThread
 I_DelayThread
+I_GetSystemTime
+I_SetAlarm
+I_CancelAlarm
+I_USec2SysClock
 thbase_IMPORTS_end
 
 thevent_IMPORTS_start
@@ -48,6 +54,7 @@ I_DeleteEventFlag
 I_iSetEventFlag
 I_ClearEventFlag
 I_WaitEventFlag
+I_PollEventFlag
 thevent_IMPORTS_end
 
 thsemap_IMPORTS_start

@@ -12,7 +12,7 @@
 
 // ---- link stand-ins for everything outside the cache the two real sources reach for ----------------------
 
-int guiFrameId, guiInactiveFrames, gEnableArtTar;
+int guiFrameId, guiInactiveFrames, gEnableArtTar, gCoverArt;
 void *_gp;
 GameSource::GameSource(short int mode_, char appsPriority_, unsigned char flags_, int delay_, int updateDelay_, unsigned caps)
 {
@@ -25,6 +25,7 @@ GameSource::GameSource(short int mode_, char appsPriority_, unsigned char flags_
     caps_ = caps;
 }
 char *GameSource::prefix(item_list_t *) { return NULL; }
+unsigned int GameSource::listStamp(item_list_t *) { return 0; }
 void GameSource::deleteGame(item_list_t *, int) {}
 void *GameSource::game(item_list_t *, int) { return NULL; }
 int GameSource::checkVmc(item_list_t *, char *, int) { return -1; }
@@ -36,23 +37,43 @@ int GameSource::rowView(item_list_t *, int) { return 0; }
 int GameSource::sourceId(item_list_t *, int id) { return id; }
 int GameSource::saveCueSettings(item_list_t *, int, const char *, config_set_t *) { return 0; }
 char *GameSource::rowPrefix(item_list_t *, int) { return NULL; }
+char *GameSource::altArtPrefix(item_list_t *) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *, base_game_info_t *, config_set_t *) {}
-int appGetArtMode(const char *) { return -1; }
+int appGetArtMode(const char *, int *chosen)
+{
+    if (chosen != NULL)
+        *chosen = 0;
+    return -1;
+}
 int favGetArtMode(const char *) { return -1; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
-int bdmModeIsSIO2(int) { return 0; }
+static int gMx4sio; // the BDM page is an MX4SIO card
+int bdmModeIsSIO2(int) { return gMx4sio; }
 int bgmDiscretionaryIoAllowed(void) { return 1; }
+void bgmSetArtPending(int) {}
+static char gFocusMusic[256]; // the track named for the highlighted row, "" for the theme music
+void bgmFocusGame(const char *path, const char *) { snprintf(gFocusMusic, sizeof(gFocusMusic), "%s", path != NULL ? path : ""); }
 int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
+void artIndexSetAbortFlag(volatile int *) {}
 void rmUnloadTexture(GSTEXTURE *) {}
+void rmReleaseTexture(GSTEXTURE *texture)
+{
+    free(texture->Mem);
+    free(texture->Clut);
+    texture->Mem = NULL;
+    texture->Clut = NULL;
+}
 int tarLoadFile(TarKind, const char *) { return -1; }
-TarEntryBase *tarFindPrefix(TarKind, const char *) { return NULL; }
-TarEntryBase *tarFindPrefixExact(TarKind, const char *) { return NULL; }
+TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
+TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
-int texLoadArtFromMemory(GSTEXTURE *, const void *, u32, int) { return -1; }
+int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
+void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
 void texSetLoadAbortFlag(volatile int *) {}
+void texSetLoadBackground(bool) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);
@@ -84,10 +105,33 @@ public:
     void cleanUp(item_list_t *, int) override {}
     void shutdown(item_list_t *) override {}
     int iconId(item_list_t *) override { return 0; }
-    // Name art exists ("NAME*"), disc-id art ("SLUS*") does not, unless gIdArt says so.
-    int image(item_list_t *, char *, int, char *value, char *, GSTEXTURE *resultTex, short) override
+    // Name art exists ("NAME*"), disc-id art ("SLUS*") does not, unless gIdArt says so. Cover Art PSBBN's picture
+    // (suffix ART_PSBBN_SUFFIX) exists for disc ids when gPsbbnArt says so, and for nothing else.
+    int image(item_list_t *, char *, int, char *value, char *suffix, GSTEXTURE *resultTex, short) override
     {
         gDeviceReads++;
+        if (!strncmp(value, "BROKEN", 6)) {
+            gBrokenReads++;
+            if (gBrokenError < 0)
+                return gBrokenError;
+            resultTex->Mem = (u32 *)malloc(16);
+            resultTex->Width = 4;
+            resultTex->Height = 1;
+            return 0;
+        }
+        if (!strcmp(suffix, ART_PSBBN_SUFFIX)) {
+            gPsbbnReads++;
+            if (gPsbbnTransient > 0) {
+                gPsbbnTransient--;
+                return ERR_FILE_IO;
+            }
+            if (!gPsbbnArt || strncmp(value, "SLUS", 4) != 0)
+                return ERR_BAD_FILE;
+            resultTex->Mem = (u32 *)malloc(16);
+            resultTex->Width = 2;
+            resultTex->Height = 2;
+            return 0;
+        }
         if (strncmp(value, "NAME", 4) == 0 || (gIdArt && strncmp(value, "SLUS", 4) == 0)) {
             resultTex->Mem = (u32 *)malloc(16);
             resultTex->Width = 4;
@@ -96,9 +140,11 @@ public:
         }
         return ERR_BAD_FILE;
     }
-    static int gIdArt;
+    static int gIdArt, gPsbbnArt, gPsbbnReads, gPsbbnTransient;
+    static int gBrokenError, gBrokenReads; // what reading a "BROKEN" picture returns, 0 = it loads
 };
-int FakeSource::gIdArt = 0;
+int FakeSource::gBrokenError = ERR_SET_JMP, FakeSource::gBrokenReads = 0;
+int FakeSource::gIdArt = 0, FakeSource::gPsbbnArt = 0, FakeSource::gPsbbnReads = 0, FakeSource::gPsbbnTransient = 0;
 
 // ---- the frame loop --------------------------------------------------------------------------------------
 
@@ -297,6 +343,55 @@ int main()
         cacheDestroyCache(cache);
     }
 
+    // Both absent under a filename serial, then disc verification finds another serial that has art:
+    // the row asks for the new id without waiting for a fail-memo invalidation.
+    {
+        resetRows();
+        for (int r = 0; r < ROWS; r++) {
+            snprintf(rows[r].id, sizeof(rows[r].id), "SCES_%03d.00", r);
+            snprintf(rows[r].name, sizeof(rows[r].name), "NONE%d", r);
+        }
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int f;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        int settled = gDeviceReads;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(gDeviceReads == settled); // an unchanged id stays parked
+        FakeSource::gIdArt = 1;
+        snprintf(rows[0].id, sizeof(rows[0].id), "SLUS_999.00");
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        CHECK(rows[1].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
+    // The same, with a new serial that shared the old memo's 16-bit hash (SCES_000.00 and
+    // SLUS_164.98 both hashed to 0xcb45): the memo compares the exact id, so the row still asks.
+    {
+        resetRows();
+        for (int r = 0; r < ROWS; r++) {
+            snprintf(rows[r].id, sizeof(rows[r].id), "SCES_%03d.00", r);
+            snprintf(rows[r].name, sizeof(rows[r].name), "NONE%d", r);
+        }
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int f;
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        FakeSource::gIdArt = 1;
+        snprintf(rows[0].id, sizeof(rows[0].id), "SLUS_164.98");
+        for (f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
     // #211: a view switch reloads the theme without rebuilding the rows. A row made for List's caches must be
     // grown, not indexed past, when Grid brings more; and its pairs from the old load are dropped, since the
     // new caches hand out the same slots and UIDs again.
@@ -320,6 +415,247 @@ int main()
         CHECK(!cacheRowPairsReady(&ids, &uids, &capacity, &gen, 0, 4)); // a theme with no game caches
         free(ids);
         free(uids);
+    }
+
+    // The highlighted game's own music is looked for beside its covers, on every page that has an ART folder: an
+    // MX4SIO and an MMCE page too. Favourites, Apps and HTTP rows have none and get the theme music.
+    {
+        struct PageSource: public FakeSource
+        {
+            char *prefix(item_list_t *) override
+            {
+                static char root[] = "dev3:/";
+                return root;
+            }
+        } page;
+        gArtW.updateFocus(&page, "SLUS_000.01");
+        CHECK(!strcmp(gFocusMusic, "dev3:/ART/SLUS_000.01_BGM.ogg"));
+        gMx4sio = 1;
+        gArtW.updateFocus(&page, "SLUS_000.02");
+        CHECK(!strcmp(gFocusMusic, "dev3:/ART/SLUS_000.02_BGM.ogg"));
+        gMx4sio = 0;
+        page.mode = MMCE_MODE;
+        gArtW.updateFocus(&page, "SLUS_000.03");
+        CHECK(!strcmp(gFocusMusic, "dev3:/ART/SLUS_000.03_BGM.ogg"));
+        const short without[] = {FAV_MODE, APP_MODE, HTTP_MODE};
+        for (short mode : without) {
+            char id[] = "SLUS_100.00";
+            id[6] = (char)('0' + mode % 10);
+            snprintf(gFocusMusic, sizeof(gFocusMusic), "unset");
+            page.mode = mode;
+            gArtW.updateFocus(&page, id);
+            CHECK(gFocusMusic[0] == '\0');
+        }
+    }
+
+    // A missed ID on one drive must not park the same ID on another, nor can
+    // that second drive's successful read supply art for the original miss.
+    {
+        resetRows();
+        FakeSource other;
+        other.mode = source.mode + 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        int slot = -1, uid = 0;
+        char id[] = "SLUS_000.01";
+        FakeSource::gIdArt = 0;
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        drainWorker();
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        int second = -1, secondUid = 0;
+        FakeSource::gIdArt = 1;
+        CHECK(!cacheGetTexture(cache, &other, &second, &secondUid, id));
+        drainWorker();
+        CHECK(cacheGetTexture(cache, &other, &second, &secondUid, id));
+        slot = -1;
+        CHECK(!cacheGetTexture(cache, &source, &slot, &uid, id));
+        cacheDestroyCache(cache);
+    }
+
+    // Cover Art PSBBN: a game's ART/PSBBN picture is read first and marked as one (Cover Shape crops it without a
+    // logo trim); a game with none there gets its Normal cover, not marked. Normal never asks for a PSBBN picture.
+    {
+        resetRows();
+        FakeSource::gIdArt = 1;
+        FakeSource::gPsbbnArt = 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        GSTEXTURE *tex = NULL;
+        int f, cacheId = -1, uid = 0;
+        char id[] = "SLUS_000.01", name[] = "NAME0";
+        for (f = 0; f < 5; f++, drainWorker())
+            tex = cacheGetTexture(cache, &source, &cacheId, &uid, id);
+        CHECK(tex != NULL && tex->Mem != NULL && FakeSource::gPsbbnReads == 0 && !cacheIsPsbbnArt(tex)); // Normal
+        cacheDestroyCache(cache);
+
+        gCoverArt = COVER_ART_PSBBN;
+        cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        cacheId = -1, uid = 0;
+        for (f = 0; f < 5; f++, drainWorker())
+            tex = cacheGetTexture(cache, &source, &cacheId, &uid, id);
+        CHECK(tex != NULL && tex->Width == 2 && cacheIsPsbbnArt(tex));
+        int nameId = -1, nameUid = 0;
+        for (f = 0; f < 5; f++, drainWorker())
+            tex = cacheGetTexture(cache, &source, &nameId, &nameUid, name); // no PSBBN picture: its Normal cover
+        CHECK(tex != NULL && tex->Width == 4 && !cacheIsPsbbnArt(tex));
+        CHECK(!cacheIsPsbbnArt(NULL));
+        GSTEXTURE other = {};
+        CHECK(!cacheIsPsbbnArt(&other)); // not a cache's picture
+
+        // Changing Cover Art: the next theme load does not carry the covers over; without it they are carried over.
+        cacheNewGeneration();
+        image_cache_t *next = cacheInitCache(0, "ART", 1, "COV", 5);
+        cacheDestroyCache(cache);
+        CHECK(next->residentByValue(source.mode, id) != NULL && cacheIsPsbbnArt(next->residentByValue(source.mode, id))); // the mark moves too
+        CHECK(next->residentByValue(source.mode, name) != NULL);
+        cacheDropCoversOnNextLoad();
+        cacheNewGeneration();
+        image_cache_t *after = cacheInitCache(0, "ART", 1, "COV", 5);
+        cacheDestroyCache(next);
+        CHECK(after->residentByValue(source.mode, id) == NULL && after->residentByValue(source.mode, name) == NULL);
+        cacheDestroyCache(after);
+
+        // A read fault on the PSBBN picture is not its absence: the cover is not parked missing (nor drawn from the
+        // Normal lookup) but asked for again, and the PSBBN picture arrives once the device answers. Here the game
+        // has no Normal cover at all, so a fall-through would have parked it.
+        FakeSource::gIdArt = 0;
+        FakeSource::gPsbbnTransient = 1;
+        image_cache_t *retry = cacheInitCache(0, "ART", 1, "COV", 5);
+        cacheId = -1, uid = 0;
+        int readsBefore = gDeviceReads;
+        tex = cacheGetTexture(retry, &source, &cacheId, &uid, id);
+        drainWorker();
+        CHECK(gDeviceReads == readsBefore + 1); // the PSBBN read only, no Normal lookup after the fault
+        for (f = 0; f < 5; f++, drainWorker())
+            tex = cacheGetTexture(retry, &source, &cacheId, &uid, id);
+        CHECK(cacheId != -2 && tex != NULL && tex->Width == 2 && cacheIsPsbbnArt(tex));
+        cacheDestroyCache(retry);
+        gCoverArt = COVER_ART_NORMAL;
+        FakeSource::gIdArt = 0;
+        FakeSource::gPsbbnArt = 0;
+    }
+
+    // A picture that cannot be read is asked for again, but ever more rarely. Read every frame, it kept the device
+    // busy for as long as its row was on screen, and scans, music, titles and save icons wait for art to go idle.
+    {
+        struct Shot
+        {
+            image_cache_t *cache;
+            item_list_t *list;
+            char value[16];
+            int id = -1, uid = 0;
+            GSTEXTURE *ask() { return cacheGetTexture(cache, list, &id, &uid, value); }
+        };
+        FakeSource otherDrive;
+        otherDrive.mode = source.mode + 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "SCR", 1), *covers = cacheInitCache(1, "ART", 1, "COV", 1);
+        Shot shot = {cache, &source, "BROKEN"};
+        GSTEXTURE *tex = NULL;
+        int idle = 0;
+        auto frames = [&](int count) {
+            for (int f = 0; f < count; f++, drainWorker()) {
+                guiFrameId++;
+                tex = shot.ask();
+                idle += !cacheHasPendingArt();
+            }
+        };
+        frames(2);
+        CHECK(FakeSource::gBrokenReads == 2); // one fault is made good at the next draw
+        frames(598);
+        CHECK(FakeSource::gBrokenReads == 5); // ten seconds: the next ones came after 1, 2 and 4 seconds
+        CHECK(idle == 595);
+        frames(782);
+        CHECK(FakeSource::gBrokenReads == 7); // and from then on every 8
+
+        // The pause belongs to that one picture: in another cache, or on another drive, the name is another file.
+        Shot cover = {covers, &source, "BROKEN"}, elsewhere = {cache, &otherDrive, "BROKEN"};
+        guiFrameId++;
+        cover.ask();
+        elsewhere.ask();
+        drainWorker();
+        CHECK(FakeSource::gBrokenReads == 9);
+
+        // It shows once it can be read, which ends the count: the next fault is made good at once again.
+        FakeSource::gBrokenError = 0;
+        frames(478);
+        CHECK(tex == NULL && FakeSource::gBrokenReads == 9);
+        frames(2);
+        CHECK(tex != NULL && tex->Mem != NULL && FakeSource::gBrokenReads == 10);
+        Shot good = {cache, &source, "NAME0"};
+        guiFrameId++;
+        good.ask(); // takes the only slot
+        drainWorker();
+        FakeSource::gBrokenError = ERR_FILE_IO;
+        frames(2);
+        CHECK(FakeSource::gBrokenReads == 12);
+
+        // "New art may have appeared" (Refresh, a list rebuild) asks at once, whatever the pause.
+        frames(5);
+        CHECK(FakeSource::gBrokenReads == 12);
+        cacheInvalidateFailMemo();
+        frames(1);
+        CHECK(FakeSource::gBrokenReads == 13);
+        cacheDestroyCache(cache);
+        cacheDestroyCache(covers);
+
+        // A drive that stops answering fails a whole page of covers. Each waits, and the ones that load in between
+        // do not cut that short.
+        cacheInvalidateFailMemo();
+        image_cache_t *grid = cacheInitCache(0, "ART", 1, "COV", 64);
+        Shot page[64];
+        for (int i = 0; i < 64; i++) {
+            page[i] = {grid, &source};
+            snprintf(page[i].value, sizeof(page[i].value), "BROKEN%d", i);
+        }
+        const int before = FakeSource::gBrokenReads;
+        for (int f = 0; f < 60; f++, drainWorker()) {
+            guiFrameId++;
+            for (Shot &row : page)
+                row.ask();
+            if (f > 1) {
+                Shot loads = {grid, &source};
+                snprintf(loads.value, sizeof(loads.value), "NAME%d", f);
+                loads.ask();
+            }
+        }
+        CHECK(FakeSource::gBrokenReads == before + 2 * 64);
+        cacheDestroyCache(grid);
+    }
+
+    // Stale cover abort: fast scrolled-past covers keep running under the 400 ms grace window,
+    // slow stale covers abort on cacheTickArt() once elapsed >= ART_STALE_COV_ABORT_US, and
+    // cacheAbortStaleFocusArt() aborts stale covers immediately (Info-screen switch).
+    {
+        resetRows();
+        image_cache_t *covCache = cacheInitCache(0, "ART", 1, "COV", 4);
+        cacheUpdateSelectedFocus(&source, "NAME0", 1);
+        int cid = -1, uid = -1;
+        guiFrameId++;
+        char name0[] = "NAME0";
+        cacheGetTexture(covCache, &source, &cid, &uid, name0);
+        load_image_request_t *cur = gArtQ.pop();
+        CHECK(cur != NULL);
+        CHECK(cur->abortRequested == 0);
+
+        // Scroll to another game while NAME0's cover is active.
+        cacheUpdateSelectedFocus(&source, "NAME1", 1);
+        sArtLoadStart = clock();
+        sArtLoadStartValid = 1;
+        cachePruneStaleFocusArt(gArtW.focusEpoch);
+        CHECK(cur->abortRequested == 0); // still under the 400 ms grace window
+
+        // Slow read crosses the grace window while settled on NAME1: cacheTickArt() aborts it.
+        sArtLoadStart = clock() - (clock_t)ART_STALE_COV_ABORT_US - 1000;
+        cacheTickArt();
+        CHECK(cur->abortRequested == 1);
+
+        // Info-screen switch aborts a stale cover immediately regardless of elapsed time.
+        cur->abortRequested = 0;
+        sArtLoadStart = clock();
+        cacheAbortStaleFocusArt();
+        CHECK(cur->abortRequested == 1);
+
+        sArtLoadStartValid = 0;
+        cacheLoadImage(cur); // releases slot and frees request via the abort path
+        cacheDestroyCache(covCache);
     }
 
     TEST_DONE("ps1art");

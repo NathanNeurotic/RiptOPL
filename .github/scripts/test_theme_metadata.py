@@ -23,7 +23,9 @@ program = r'''
 #define DISPLAY_ALWAYS 1
 #define _STR_SIZE 0
 struct menu_list { int unused; };
-struct submenu_list { int unused; };
+struct submenu_item { const char *text; };
+struct submenu_list { struct submenu_item item; };
+static const char *submenuItemGetText(const struct submenu_item *i) { return i ? i->text : NULL; }
 struct config_set_t { int id; const char *title, *name, *genre; int uid() const { return id; } };
 typedef struct {
     int currentConfigId, sizingMode, displayMode;
@@ -54,6 +56,7 @@ static void thmDrawElemText(theme_element_t *elem, int mode, const char *s, int 
 }
 /* List Title and Description never hides here: test_list_cfg_text.py runs that against the real helpers. */
 static int thmCfgTextHidden(theme_element_t *elem) { (void)elem; return 0; }
+static int thmElemIsInfo(theme_element_t *elem) { (void)elem; return 0; }
 @RENDERER@
 int main(void)
 {

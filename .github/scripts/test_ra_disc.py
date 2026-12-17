@@ -17,7 +17,7 @@ def is_cxx(source):
     # src/*.cpp snippets carry C++ casts; ee_core/*.c snippets are still C
     return any(k in source for k in ('static_cast', 'reinterpret_cast', 'const_cast', 'constexpr'))
 
-def run(name, source, extra=()):
+def run(name, source, extra=(), *, cwd=None):
     cxx = is_cxx(source)
     path = tmp / (name + ('.cpp' if cxx else '.c'))
     path.write_text(source, encoding='utf-8')
@@ -37,7 +37,7 @@ def run(name, source, extra=()):
                 objs.append(e)
         subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-write-strings', '-I', str(root),
                         str(path), *objs, '-o', str(exe)], check=True)
-    subprocess.run([str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, cwd=cwd)
 
 s = (root / 'src/platform/ioprp.cpp').read_text(encoding='utf-8')
 entry = s[s.index('struct romdir_entry'):s.index('/* Pointers')]
@@ -196,6 +196,7 @@ static void raHashLogClose(void) {}
 static int ioPutRequest(int mode,void *fn) {(void)mode;(void)fn;queue_count++;return queued_result;}
 static int sbLoadWatchList(const char *p,const char *s) {assert(!strcmp(p,"mc0:/OPL/"));assert(!strcmp(s,"SLUS_201.74"));return watch_count;}
 static void mmceSendGameID(const char *s,const char *p,int mode) {assert(!strcmp(s,"SLUS_201.74"));assert(p==NULL && mode==0);}
+static int sysAddHistoryRecord(const char *s) {assert(!strcmp(s,"SLUS_201.74") && !torn_down);return 1;}
 static int igr_checks;
 static void sbEnsureIgrUsbDrivers(int compat) {assert(compat==0 && !torn_down);igr_checks++;}
 static void deinit(int a,int b) {assert(a==NO_EXCEPTION && b==IO_MODE_SELECTED_ALL);torn_down++;}
@@ -252,10 +253,11 @@ prefix=r'''
 #include <stdio.h>
 #define RETROACHIEVEMENTS 1
 typedef unsigned char u8;
+typedef unsigned short u16;
 enum { DISC_MODE=1, OTHER_MODE, IGR_LIBPAD, IGR_LIBPAD2,
        IGR_PAD_STABLE_V1, IGR_PAD_STABLE_V2, IGR_COMBO_R1_L1_R2_L2,
        IGR_COMBO_START_SELECT, IGR_COMBO_R3_L3 };
-static struct { int GameMode; } cfg;
+static struct { int GameMode; int IgrAltCombo; int IgrPowerCombo; } cfg;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(cfg) *config=&cfg
 #define UNCACHED_SEG(x) (x)
 static struct { u8 *pad_buf; int pos_state,pos_frame,pos_combo1,pos_combo2;
@@ -320,6 +322,232 @@ int main(void) {
 }
 ''')
 
+
+# Exercise the actual media gate and dispatcher without accessing a physical drive.
+# Native path keeps its boot-file requirement; ESR must never call the native reader.
+disc_source = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
+disc_dispatch = disc_source[disc_source.index('int sysGetDiscBootPath('):disc_source.index('#ifdef PADEMU\nstatic bool sysParseDiscPadConfig')]
+run('physical_neutrino_media', r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+constexpr int SYS_DISC_CANCELLED = -4;
+constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdDVDV = 0xfe, SCECdNODISC = 0;
+constexpr int MMCE_GAMEID_OFF = 0;
+static int gMMCEEnableGameID;
+static int media, reads, readResult;
+static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;1";
+static char lastId[32];
+static int sysDiscMediaType(int (*progress)(void)) {
+    return progress && progress() ? SYS_DISC_CANCELLED : media;
+}
+static int sysReadDiscBootPath(char *path, int size) {
+    ++reads;
+    snprintf(path, size, "%s", boot);
+    return readResult;
+}
+static int cancel(void) { return 1; }
+''' + disc_dispatch + r'''
+int main(void) {
+    char path[64];
+    media = SCECdDVDV;
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -2 && reads == 0);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -2 && reads == 0);
+    assert(sysProbeNeutrinoDisc(cancel, true, lastId, sizeof(lastId)) == SYS_DISC_CANCELLED && reads == 0);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == 0 && reads == 0 && !lastId[0]);
+    media = SCECdPS2CD;
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2 && reads == 0);
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == 0 && !strcmp(path, boot) && reads == 1);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0] && reads == 1);
+    gMMCEEnableGameID = 1;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74") && reads == 2);
+    media = SCECdPS2DVD;
+    readResult = -3;
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -3);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0]);
+    media = SCECdNODISC;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -2);
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2);
+    media = -1;
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -1);
+    puts("PASS: optical media selection, cancellation, native boot-path contract and ESR bypass");
+}
+''')
+
+# The real runtime preflight, against a temporary nested or flat install.
+neutrino_source = (root / 'src/platform/sysneutrino.cpp').read_text(encoding='utf-8')
+def disc_function(signature):
+    begin = neutrino_source.index(signature)
+    return neutrino_source[begin:neutrino_source.index('\n}', begin) + 2]
+
+runtime_functions = '\n'.join(disc_function(sig) for sig in (
+    'static const char *sysLastPathSeparator(',
+    'static bool sysNeutrinoDiscFileReady(',
+    'bool sysNeutrinoDiscRuntimeReady(',
+))
+run('physical_neutrino_runtime', r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <stdlib.h>
+#include <string>
+constexpr int force_cxx = 1;
+static void put(const char *path, const char *content) {
+    FILE *file = fopen(path, "w");
+    assert(file);
+    assert(fputs(content, file) >= 0);
+    assert(fclose(file) == 0);
+}
+''' + runtime_functions + r'''
+int main(void) {
+#ifdef _WIN32
+    assert(mkdir("config") == 0);
+    assert(mkdir("modules") == 0);
+#else
+    assert(mkdir("config", 0700) == 0);
+    assert(mkdir("modules", 0700) == 0);
+#endif
+    const char *elf = "./neutrino.elf";
+    const char *esr = "file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n";
+    assert(!sysNeutrinoDiscRuntimeReady(elf, false));
+    put("config/system.toml", "system");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, false));
+    put("config/compat.toml", "compat");
+    assert(sysNeutrinoDiscRuntimeReady(elf, false));
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", esr);
+    put("modules/allowdvdv.irx", "a");
+    put("modules/cdvdman_esr1.irx", "b");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("modules/cdvdman_esr2.irx", "");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("modules/cdvdman_esr2.irx", "c");
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    const std::string padding(256, ' ');
+    put("config/emu-dvd-esr.toml", (padding + esr).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", ("file" + padding + "=" + padding + (esr + 7)).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    const std::string longComment = "#" + std::string(1400, 'x');
+    put("config/emu-dvd-esr.toml", (longComment + "\n" + esr).c_str());
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", (longComment + esr).c_str());
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", "# file = \"allowdvdv.irx\"\nfile = \"cdvdman_esr1.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    put("config/emu-dvd-esr.toml", "file = \"cdvdman_esr1.irx\"\nfile = \"allowdvdv.irx\"\nfile = \"cdvdman_esr2.irx\"\n");
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    assert(unlink("config/system.toml") == 0);
+    put("system.toml", "system");
+    put("compat.toml", "compat");
+    put("emu-dvd-esr.toml", esr);
+    put("allowdvdv.irx", "a");
+    put("cdvdman_esr1.irx", "b");
+    put("cdvdman_esr2.irx", "c");
+    assert(sysNeutrinoDiscRuntimeReady(elf, true));
+    assert(unlink("allowdvdv.irx") == 0);
+    assert(!sysNeutrinoDiscRuntimeReady(elf, true));
+    const char *files[] = {"config/compat.toml", "config/emu-dvd-esr.toml", "modules/allowdvdv.irx",
+                           "modules/cdvdman_esr1.irx", "modules/cdvdman_esr2.irx", "system.toml",
+                           "compat.toml", "emu-dvd-esr.toml", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
+    for (const char *file : files) assert(unlink(file) == 0);
+    assert(rmdir("config") == 0 && rmdir("modules") == 0);
+    puts("PASS: optical runtime layout, required configs, ESR modules and active load order");
+}
+''', cwd=tmp)
+
+# A Launchstation process gets one override, and a nested BOOT2 keeps both
+# its executable path and the basename used for loader compatibility checks.
+s = (root / 'src/platform/sysdisc.cpp').read_text(encoding='utf-8')
+s = s[s.index('#ifdef PADEMU\nstatic bool sysParseDiscPadConfig'):]
+run('launchstation_disc', r'''
+#define PADEMU 1
+#include <assert.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define LOG(...) ((void)0)
+enum { NO_EXCEPTION, IO_MODE_SELECTED_ALL };
+static int gEnablePadEmu, gPadEmuSettings, gPadMacroSettings;
+static int original, core, deinitCalls, discResult;
+static unsigned corePad, coreMacros;
+static const char *boot = "cdrom0:\\BOOT\\SLUS_201.74;2";
+static int sysGetDiscBootPath(char *path, int size, int (*)(void))
+{
+    snprintf(path, size, "%s", boot);
+    return discResult;
+}
+// The saved global settings (conf_game.cfg); the runtime globals must never stand in for them.
+static int savedEnable, savedPad, savedMacros, igrDrivers, mmceCalls;
+static bool discPadEmuDefaults(unsigned &pad, unsigned &macros)
+{
+    pad = static_cast<unsigned>(savedPad);
+    macros = static_cast<unsigned>(savedMacros);
+    return savedEnable != 0;
+}
+// The IGR USB drivers are fetched while mc0: is still the boot card: before the MMCE switch.
+static void discCorePrepare() { assert(mmceCalls == 0); igrDrivers++; }
+static int sysAddHistoryRecord(const char *id) { assert(strcmp(id, "SLUS_201.74") == 0 && mmceCalls == 0); return 1; }
+static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); mmceCalls++; }
+static void deinit(int, int) { deinitCalls++; mmceCalls = 0; }
+static void LoadExecPS2(const char *elf, int argc, char **argv)
+{
+    assert(strcmp(elf, "rom0:PS2LOGO") == 0 && argc == 1 && strcmp(argv[0], boot) == 0);
+    original++;
+}
+static void sysLaunchLoaderElf(const char *id, const char *mode, int, void *, int, void *,
+                               int logo, unsigned flags, const char *path)
+{
+    assert(strcmp(id, "SLUS_201.74") == 0 && strcmp(mode, "DISC_MODE") == 0);
+    assert(strcmp(path, boot) == 0 && logo == 1 && flags == 0 && gEnablePadEmu == 1);
+    core++;
+    corePad = static_cast<unsigned>(gPadEmuSettings);
+    coreMacros = static_cast<unsigned>(gPadMacroSettings);
+}
+''' + s + r'''
+int main()
+{
+    bool enabled = false;
+    unsigned pad = 0, macros = 0;
+    assert(sysParseDiscPadConfig("disc,1,65792,4294967295", enabled, pad, macros));
+    assert(enabled && pad == 65792 && macros == UINT32_MAX);
+    const char *invalid[] = {nullptr, "disc", "disc,", "disc,1", "disc,01,0,0", "disc,2,0,0",
+        "disc,1,4294967296,0", "disc,1,0,4294967296", "disc,1,0,+1", "disc,0, 0,0",
+        "disc,1,,0", "disc,1,0,0 ", "disc,1,0,0,1", "disc,1,0,0garbage"};
+    for (const char *arg : invalid) {
+        assert(!sysParseDiscPadConfig(arg, enabled, pad, macros));
+        assert(enabled && pad == 65792 && macros == UINT32_MAX);
+    }
+    discResult = -4;
+    assert(sysLaunchDisc(nullptr, "disc,1,65792,1") == -4 && deinitCalls == 0);
+    discResult = 0;
+    assert(sysLaunchDisc(nullptr, "disc") == 0 && original == 1 && core == 0);
+    assert(sysLaunchDisc(nullptr, "disc,1,65793,4294967295") == -1);
+    assert(core == 1 && corePad == 65793 && coreMacros == UINT32_MAX);
+    assert(!gEnablePadEmu && !gPadEmuSettings && !gPadMacroSettings && igrDrivers == 1);
+    // Stale runtime globals (a fresh boot's zeros, or the last game's values) are ignored.
+    gEnablePadEmu = 1;
+    gPadEmuSettings = 65792;
+    gPadMacroSettings = 9;
+    assert(sysLaunchDisc(nullptr, "disc") == 0 && original == 2 && core == 1 && igrDrivers == 1);
+    savedEnable = 1;
+    savedPad = 65792;
+    savedMacros = 7;
+    gEnablePadEmu = 0;
+    assert(sysLaunchDisc(nullptr, "disc,0,65792,0") == 0 && original == 3 && core == 1);
+    assert(sysLaunchDisc(nullptr, "disc,1,65794,0") == 0 && original == 4 && core == 1);
+    assert(sysLaunchDisc(nullptr, "disc,0,0,0junk") == -1 && core == 2 && igrDrivers == 2);
+    assert(corePad == 65792 && coreMacros == 7 && deinitCalls == 6 && gEnablePadEmu == 0);
+    assert(sysLaunchDisc(nullptr, "disc") == -1 && core == 3 && corePad == 65792 && coreMacros == 7);
+    puts("PASS: Launchstation disc arguments, saved defaults, network fallback, IGR drivers and exact BOOT2");
+}
+''')
+
 s=(root/'src/sources/supportbase.cpp').read_text(encoding='utf-8')
 s=s[s.index('static char ra_hash_path'):s.index('static void sbTestPCLinkWorker')]
 # Queue mechanics are the subject here; the real HDL hash is covered by test_ra_ps1.py.
@@ -375,6 +603,7 @@ prefix=r'''
 #define _sw(v,a) ((void)0)
 #define Skip_BIK_Videos() 0
 #define Skip_Videos_sceMpegIsEnd() ((void)0)
+#define apply_pnach_patches(p) ((void)0)
 enum { DISC_MODE=30,HDD_MODE,ETH_MODE,BDM_MODE,ALL_MODE,COMPAT_MODE_4=1 };
 static struct { int GameMode; char GameID[16]; } cfg;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(cfg) *config=&cfg

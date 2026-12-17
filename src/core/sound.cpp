@@ -14,7 +14,6 @@
 #include "include/opl.h"
 #include "include/system.h"
 #include "include/ioman.h"
-#include "include/themes.h"
 #include "include/pad.h"
 
 /*--    Theme Sound Effects    ----------------------------------------------------------------------------------------------
@@ -27,6 +26,7 @@ int gAudioInitialized = 0;
 
 void audioInit(void)
 {
+    bgmInitLock();
     if (!gAudioInitialized) {
         if (sysLoadAudioModules() < 0) {
             LOG("AUDIO: Failed to load audio IOP modules\n");

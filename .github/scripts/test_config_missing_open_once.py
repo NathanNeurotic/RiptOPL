@@ -44,7 +44,7 @@ def function_text(source, signature):
 
 absent = function_text(src, 'static int configOpenFailureIsAbsent(const char *path, int err)')
 single = function_text(src, 'static file_buffer_t *configOpenSingleShot(const char *path, int *missing)')
-for_read = function_text(src, 'static file_buffer_t *configOpenForRead(const char *path)')
+for_read = function_text(src, 'static file_buffer_t *configOpenForRead(')
 
 # Static check: no read-only fallback pair is left that opens the same path twice.
 read_fn = function_text(src, 'int configRead(config_set_t *configSet)')
@@ -75,8 +75,14 @@ static int openFile(char *path, int mode)
     if (!fileExists) { errno = missingErr; return -1; }
     return 3;
 }
-static int getFileSize(int fd) { (void)fd; return fileSize; }
-static int read(int fd, void *buf, int n) { (void)fd; memset(buf, 'a', n); return n; }
+static int reads, readSize, readLimit, failSize;
+static long lseek(int fd, long offset, int whence)
+{
+    (void)fd;
+    return !failSize && offset == 0 && whence == SEEK_END ? fileSize : -1;
+}
+#define memalign(align, n) malloc(n)
+static int read(int fd, void *buf, int n) { (void)fd; reads++; readSize = n; if (n > fileSize) n = fileSize; if (readLimit && n > readLimit) n = readLimit; memset(buf, 'a', n); return n; }
 static int close(int fd) { (void)fd; return 0; }
 static file_buffer_t storeSingle, storeBuffered;
 static file_buffer_t *openFileBufferBuffer(short a, const void *b, unsigned int n) { (void)a; (void)b; storeSingle.size = n; return &storeSingle; }
@@ -103,18 +109,49 @@ int main()
     file_buffer_t *fb;
 
     opens = bufferedOpens = 0; fileExists = 0; fileSize = 0;
-    fb = configOpenForRead(path);
+    int confirmedMissing = -1;
+    fb = configOpenForRead(path, &confirmedMissing);
+    CHECK(confirmedMissing == 1, "missing file status not propagated");
     CHECK(fb == NULL, "missing file returned a buffer");
     CHECK(opens == 1, "missing file opened %d times, want 1", opens);
     CHECK(bufferedOpens == 0, "missing file retried with the buffered reader");
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 900;
-    fb = configOpenForRead(path);
-    CHECK(fb == &storeSingle, "small file not read single-shot");
+    fb = configOpenForRead(path, NULL);
+    CHECK(fb == &storeSingle && storeSingle.size == 900, "small file not read single-shot");
     CHECK(opens == 1 && bufferedOpens == 0, "small file: %d opens, %d buffered", opens, bufferedOpens);
+    CHECK(reads == 1 && readSize == 4096, "small file: %d reads of %d bytes, want one 4096-byte read", reads, readSize);
+
+    {
+        char massReadPath[] = "mass0:OPL/conf_opl.cfg";
+        opens = bufferedOpens = 0; fileSize = 900; readLimit = 128;
+        fb = configOpenForRead(massReadPath, &confirmedMissing);
+        CHECK(fb == &storeBuffered && fb->size == 900 && !confirmedMissing,
+              "short read returned %d of 900 bytes without a complete retry", fb ? fb->size : 0);
+        readLimit = 0;
+
+        opens = bufferedOpens = 0; failSize = 1;
+        fb = configOpenForRead(massReadPath, NULL);
+        CHECK(fb == &storeBuffered, "unverified length accepted as complete");
+
+        opens = bufferedOpens = reads = 0;
+        fb = configOpenForRead(path, NULL);
+        CHECK(fb == &storeSingle && storeSingle.size == 900, "mmce short read did not use single-shot without SEEK_END");
+        CHECK(opens == 1 && reads == 1 && bufferedOpens == 0, "mmce single-shot: %d opens, %d reads, %d buffered", opens, reads, bufferedOpens);
+        failSize = 0;
+    }
+
+    opens = bufferedOpens = 0; fileSize = 4096;
+    fb = configOpenForRead(path, NULL);
+    CHECK(fb == &storeBuffered, "exactly 4096 bytes skipped buffered fallback");
+
+    opens = bufferedOpens = 0; fileExists = 1; fileSize = 5000;
+    fb = configOpenForRead(path, NULL);
+    CHECK(fb == &storeBuffered && bufferedOpens == 1, "a file filling the 4 KB read did not fall back to the buffered reader");
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = EIO;
-    fb = configOpenForRead(path);
+    fb = configOpenForRead(path, &confirmedMissing);
+    CHECK(confirmedMissing == 0, "transient first open misclassified as absence");
     CHECK(fb == &storeBuffered, "a transient first-open failure did not get the buffered retry");
     CHECK(opens == 2 && bufferedOpens == 1, "transient failure: %d opens, %d buffered", opens, bufferedOpens);
     failFirstWith = 0;
@@ -122,26 +159,26 @@ int main()
     {
         char mcPath[] = "mc?:OPL/conf_opl.cfg";
         opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = ENOENT;
-        fb = configOpenForRead(mcPath);
+        fb = configOpenForRead(mcPath, NULL);
         CHECK(fb == &storeBuffered, "an unresolved mc?: card was taken as a missing file");
         CHECK(opens == 2 && bufferedOpens == 1, "unresolved mc?: %d opens, %d buffered", opens, bufferedOpens);
         failFirstWith = 0;
 
         char massPath[] = "mass0:OPL/conf_opl.cfg";
         opens = bufferedOpens = 0; fileExists = 0; fileSize = 0; missingErr = 4; // FR_NO_FILE
-        fb = configOpenForRead(massPath);
+        fb = configOpenForRead(massPath, NULL);
         CHECK(fb == NULL && opens == 1 && bufferedOpens == 0, "mass FR_NO_FILE: %d opens, %d buffered", opens, bufferedOpens);
         missingErr = ENOENT;
 
         opens = bufferedOpens = 0; fileExists = 1; fileSize = 900; failFirstWith = 2; // FR_INT_ERR
-        fb = configOpenForRead(massPath);
+        fb = configOpenForRead(massPath, NULL);
         CHECK(fb == &storeBuffered, "mass FR_INT_ERR (2 == ENOENT) was taken as a missing file");
         CHECK(opens == 2 && bufferedOpens == 1, "mass FR_INT_ERR: %d opens, %d buffered", opens, bufferedOpens);
         failFirstWith = 0;
     }
 
     opens = bufferedOpens = 0; fileExists = 1; fileSize = 9000;
-    fb = configOpenForRead(path);
+    fb = configOpenForRead(path, NULL);
     CHECK(fb == &storeBuffered, "oversized file not handed to the buffered reader");
     CHECK(bufferedOpens == 1, "oversized file: buffered reader called %d times", bufferedOpens);
 

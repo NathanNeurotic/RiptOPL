@@ -115,18 +115,94 @@ def check(cond, what):
         failures.append(what)
 
 
+# What the console's calls answer, on every build: close() and closedir() give back the IOP's own descriptor when they
+# worked, mcman (a memory card) has no 64-bit seek at all, and mmceman does not know SEEK_END.
+CONSOLE = r'''
+#include <unistd.h>
+#include <dirent.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+static int consoleClose(int fd) { return close(fd) < 0 ? -1 : 2; }
+static int consoleClosedir(DIR *d) { return closedir(d) < 0 ? -1 : 2; }
+static int consoleOn(int fd, const char *device) {
+    char link[64], path[1024];
+    snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link, path, sizeof(path) - 1);
+    path[n > 0 ? n : 0] = 0;
+    return strstr(path, device) != NULL;
+}
+static off_t consoleSeek(int fd, off_t off, int whence) {
+    return whence == SEEK_END && consoleOn(fd, "/mmce0:") ? 0 : lseek(fd, off, whence);
+}
+static long long consoleSeek64(int fd, long long off, int whence) {
+    if (consoleOn(fd, "/mc0:") || consoleOn(fd, "/mc1:")) { errno = 48; return -1; }
+    return consoleSeek(fd, off, whence);
+}
+#define close consoleClose
+#define closedir consoleClosedir
+#define lseek64 consoleSeek64
+#define lseek consoleSeek
+'''
+
+
 def build(tmp, rename_fails=False, disk_fills=False, rename_lies=False):
     drv = tmp / 'driver.c'
     drv.write_text(DRIVER)
     exe = tmp / ('fm_norename' if rename_fails else 'fm_full' if disk_fills else 'fm_lies' if rename_lies else 'fm')
     compiler = 'g++' if CPP else 'cc'
     lang = ['-x', 'c++'] if CPP else []
+    console = tmp / 'console.h'
+    console.write_text(CONSOLE)
     extra = []
     if rename_fails:
         # a device that cannot rename: every rename() in filemgr fails, so moves take the copy path
         shim = tmp / 'norename.h'
         shim.write_text('#include <stdio.h>\n#include <errno.h>\nstatic int fakeRename(const char *a, const char *b)'
                         ' { (void)a; (void)b; errno = EXDEV; return -1; }\n#define rename fakeRename\n')
+        # Hide an existing destination from the initial probes. Exclusive create still sees it.
+        with shim.open('a') as f:
+            f.write(r"""
+#include <fcntl.h>
+#include <dirent.h>
+#include <string.h>
+static int probeOpen(const char *p, int flags, ...) {
+    if (strstr(p, "other/protected") && flags == O_RDONLY) { errno = EIO; return -1; }
+    if (!strcmp(p, "mc0:/neutrino/save.dat") && flags == O_RDONLY) { errno = EIO; return -1; }
+    if (!strcmp(p, "mc0:neutrino/existing.dat") && flags == O_RDONLY) { errno = EIO; return -1; }
+    static int refused;
+    if (!strcmp(p, "mc0:/neutrino/icon.png") && flags == O_RDONLY && !refused) {
+        FILE *f = fopen(p, "rb");
+        if (f) { fclose(f); refused = 1; errno = EIO; return -1; }
+    }
+    return open(p, flags, 0666);
+}
+#include <stdlib.h>
+static DIR *interrupted;
+static int sourceOpens, returned;
+static DIR *probeDir(const char *p) {
+    if (strstr(p, "other/protected")) { errno = EIO; return NULL; }
+    DIR *d = opendir(p);
+    if (d && strstr(p, "/srcdir/wide") && ++sourceOpens > 2)
+        abort(); /* size and copy may each enumerate once, even above the initial capacity */
+    if (d && strstr(p, "/srcdir/torn") && ++sourceOpens == 2)
+        interrupted = d;
+    return d;
+}
+static struct dirent *probeRead(DIR *d) {
+    if (d == interrupted && returned) {
+        interrupted = NULL;
+        errno = EIO;
+        return NULL;
+    }
+    struct dirent *de = readdir(d);
+    if (d == interrupted && de && de->d_name[0] != '.') returned++;
+    return de;
+}
+#define readdir probeRead
+#define open probeOpen
+#define opendir probeDir
+""")
         extra = ['-include', str(shim)]
     if rename_lies:
         # a rename that moves the entry, then answers that it failed (as a card read back too soon can look)
@@ -143,12 +219,16 @@ def build(tmp, rename_fails=False, disk_fills=False, rename_lies=False):
                         '    if (n > 4096) n = 4096; /* and takes only part of a block */\n'
                         '    ssize_t w = write(fd, b, n); if (w > 0) fullWritten += w; return w; }\n'
                         '#define write fakeWrite\n'
-                        '#include <stdio.h>\n#include <errno.h>\n'  # and is another drive, so a move there is a copy
+                        '#include <stdio.h>\n#include <errno.h>\n'
+                        'static int flakyRemove(const char *p) { static int first = 1;\n'
+                        '    if (first) { first = 0; errno = EIO; return -1; } return remove(p); }\n'
+                        '#define remove flakyRemove\n'
+                        # Moving to another drive takes the copy path.
                         'static int fakeRename(const char *a, const char *b) { (void)a; (void)b; errno = EXDEV; return -1; }\n'
                         '#define rename fakeRename\n')
         extra = ['-include', str(shim)]
     obj = tmp / (exe.name + '.o')
-    subprocess.run([compiler, '-Wall', '-Wextra', '-Werror', '-DFILEMGR_HOST_TEST', '-I', str(root)] + extra + lang +
+    subprocess.run([compiler, '-Wall', '-Wextra', '-Werror', '-DFILEMGR_HOST_TEST', '-I', str(root), '-include', str(console)] + extra + lang +
                    ['-c', str(SRC), '-o', str(obj)], check=True)
     subprocess.run([compiler, '-Wall', '-I', str(root)] + lang + ['-c', str(drv), '-o', str(tmp / 'driver.o')],
                    check=True)  # the same language as filemgr, so the names link
@@ -242,6 +322,56 @@ def main():
               'tree size and file count (%d bytes, %d files)' % (size, count))
         dst = tmp / 'other'
         dst.mkdir()
+        if os.name != 'nt':  # use literal PS2 device names under the temporary directory
+            (tmp / 'mc0:/neutrino').mkdir(parents=True)
+            (tmp / 'udpfs:/ART').mkdir(parents=True)
+            icon = tmp / 'udpfs:/ART/icon.png'
+            icon.write_bytes(b'card readback')
+            out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/icon.png', '0', 'mc0:/neutrino'],
+                                 cwd=tmp, check=True, capture_output=True, text=True)
+            check(result(out.stdout)[0] == 1 and (tmp / 'mc0:/neutrino/icon.png').read_bytes() == icon.read_bytes(),
+                  'UDPFS copy survives a transient memory card readback error')
+            # every way round: to a card, card to card, to and from an MMCE card
+            trip = tmp / 'trip'
+            for folder in ('udpfs:/ART', 'udpfs:/BACK', 'mc0:/APPS', 'mc1:/APPS', 'mmce0:/APPS'):
+                (trip / folder).mkdir(parents=True)
+            for card in ('mc0:', 'mc1:'):  # mcman's own spelling names the same folder
+                (trip / (card + 'APPS')).symlink_to(trip / card / 'APPS')
+            make_tree(trip / 'udpfs:/ART/SAVEDIR')
+            whole = tree(trip / 'udpfs:/ART/SAVEDIR')
+            where = 'udpfs:/ART'
+            for to in ('mc0:/APPS', 'mc1:/APPS', 'mmce0:/APPS', 'udpfs:/BACK'):
+                out = subprocess.run([str(exe), 'copy', where + '/SAVEDIR', '1', to],
+                                     cwd=trip, check=True, capture_output=True, text=True)
+                got = trip / to / 'SAVEDIR'
+                check(result(out.stdout)[:2] == (1, 0) and got.exists() and tree(got) == whole,
+                      'a folder copies whole from %s to %s' % (where, to))
+                where = to
+            (tmp / 'udpfs:/ART/save.dat').write_bytes(b'new')
+            out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/save.dat', '0', 'mc0:/neutrino'],
+                                 cwd=tmp, check=True, capture_output=True, text=True)
+            check(result(out.stdout)[0] == 0 and not (tmp / 'mc0:/neutrino/save.dat').exists(),
+                  'a card probe error on one spelling blocks a destructive create')
+            canonical = tmp / 'mc0:neutrino/existing.dat'
+            canonical.parent.mkdir()
+            canonical.write_bytes(b'original')
+            incoming = tmp / 'udpfs:/ART/existing.dat'
+            incoming.write_bytes(b'new')
+            out = subprocess.run([str(slow), 'copy', 'udpfs:/ART/existing.dat', '0', 'mc0:/neutrino'],
+                                 cwd=tmp, check=True, capture_output=True, text=True)
+            r, err, *_ = result(out.stdout)
+            check(r == 0 and err == ERR['WRITE'] and canonical.read_bytes() == b'original'
+                  and incoming.read_bytes() == b'new' and not (tmp / 'mc0:/neutrino/existing.dat').exists(),
+                  'a canonical card probe error preserves the existing save and the source')
+        protected = tmp / 'drive' / 'protected'
+        protected.write_bytes(b'new')
+        for operation in ('copy', 'move'):
+            target = dst / protected.name
+            target.write_bytes(b'original')
+            answer = result(run(slow, operation, protected, 0, dst))
+            check(answer[0] == 0 and target.exists() and target.read_bytes() == b'original'
+                  and protected.read_bytes() == b'new', operation + ' preserves a destination hidden by a probe error')
+            target.unlink(missing_ok=True)
         r, err, done, total, calls = result(run(exe, 'copy', src, 1, dst))
         check(r == 1 and err == 0, 'copy a nested folder')
         check(tree(dst / 'SAVE') == (want_files, want_dirs), 'every file and folder the same, byte for byte')
@@ -261,6 +391,25 @@ def main():
         r, err, *_ = result(run(exe, 'copy', src, 1, src))
         check(r == 0 and err in (ERR['INSIDE'], ERR['EXISTS']) and tree(src) == (want_files, want_dirs),
               'nor into the folder it is in under its own name')
+
+        # A wide directory expands without restarting the scan. An interrupted
+        # listing during a cross-device move must not transfer or remove a prefix.
+        probe = tmp / 'srcdir'
+        target = tmp / 'targetdir'
+        target.mkdir()
+        for name, count in [('wide', 130), ('torn', 3), ('long', 1), ('empty', 0)]:
+            folder = probe / name
+            folder.mkdir(parents=True)
+            for j in range(count):
+                (folder / ('x' * 130 if name == 'long' else str(j))).write_text('test')
+            before = tree(folder)
+            fail = name in ('torn', 'long')
+            ok, why, *_ = result(run(slow, 'move' if fail else 'copy', folder, 1, target))
+            if fail:
+                check(not ok and why == ERR['READ'] and tree(folder) == before and not (target / name).exists(),
+                      name + ' listing refused without losing the source or leaving a partial copy')
+            else:
+                check(ok and tree(target / name) == before, name + ' directory copied intact')
 
         # 4. move
         mv_src = tmp / 'drive' / 'MOVEME'
@@ -323,7 +472,7 @@ def main():
         fill.mkdir()
         r, err, *_ = result(run(full, 'copy', src / 'big.bin', 0, fill))
         check(r == 0 and err == ERR['WRITE'] and not (fill / 'big.bin').exists(),
-              'a copy onto a drive that fills part way fails as a write error, the cut-short file removed')
+              'a copy onto a drive that fills part way fails as a write error, the cut-short file removed after a transient cleanup failure')
         r, err, *_ = result(run(full, 'copy', src / 'sub' / 'deeper' / 'b.txt', 0, fill))
         check(r == 1 and (fill / 'b.txt').read_bytes() == b'world' * 1000,
               'writes that take part of a block are finished (a 5000-byte file copies whole)')
@@ -357,6 +506,9 @@ def main():
         base = (root / 'lng_tmpl/_base.yml').read_text()
     check('MENU_FILE_MANAGER' in menu and 'guiShowFileManager()' in menu, 'the main menu opens the File Manager')
     check('diaFileManager[]' in dialogs and 'diaFileActions[]' in dialogs, 'its dialogs are defined')
+    check('diaSetVisible(diaFileActions, FM_PASTE_BTN, fmClipCount > 0 && gEnableWrite)' in gui and
+          'case FM_PASTE_BTN:' in gui and 'focus = FM_PASTE_BTN;' in gui and
+          'if (diaListKey() == DIA_KEY_CONFIRM)' in gui, 'Triangle exposes Paste but only Confirm writes')
     check('diaListUI' in dia and 'KEY_SQUARE' in dia and 'DIA_RESULT_NEXT' in dia, 'the dialog layer has list keys')
     for needle in ('gEnableWrite', 'fmCopy(', 'fmMove(', 'fmDelete(', 'fmRename(', 'fmMakeDir(',
                    'vmcSavesFolderToPsu(', 'vmcSavesPsuToFolder(', 'appLaunchElfPath(', 'guiMsgBox'):

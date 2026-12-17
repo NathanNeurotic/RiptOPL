@@ -11,6 +11,7 @@
 #include "include/vcdsupport.h"
 #include "include/favsupport.h"
 #include "include/settings.h"
+#include "include/riptlite.h" // gLiteStartMode
 
 namespace
 {
@@ -69,19 +70,24 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_RA_BADGE_SUFFIX, &gRABadgeSuffix, 0),             // the shipped prefix
     intSetting(CONFIG_OPL_RA_MODE, &gRAMode, RA_MODE_XERABORA),             // old configurations keep Xerabora
     intSetting(CONFIG_OPL_RA_EXPERIMENTAL_CARDS, &gRAExperimentalCards, 0), // explicit opt-in only
+    intSetting(CONFIG_OPL_RA_NETPAD, &gRANetPad, 0),                        // experimental network gamepad, opt-in only
+    intSetting(CONFIG_OPL_RA_PCGAMES, &gRAPcGames, 0),                      // xeRAbora PC-launched games, opt-in only
+    intSetting(CONFIG_OPL_RA_FLUSH, &gRAFlush, 0),                          // RA exact memory read, opt-in only
 #endif
     intSetting(CONFIG_OPL_ENABLE_COVERART, &gEnableArt, 1),
     intSetting(CONFIG_OPL_ENABLE_DISCART, &gEnableDiscArt, 1), // preserve existing ItemIcon/ICO behavior unless the user disables it
     intSetting(CONFIG_OPL_ENABLE_LOGOART, &gEnableLogoArt, 1), // preserve existing LGO artwork unless the user disables it
     intSetting(CONFIG_OPL_WIDESCREEN, &gWideScreen, 0), // fresh configurations use 4:3; a saved choice overrides
     intSetting(CONFIG_OPL_FONT_SIZE, &gFontSize, FONT_SIZE_DEFAULT),
-    intSetting(CONFIG_OPL_GLYPH_SET, &gGlyphSet, 0), // GLYPH_SET_THEME: the theme's own (RIPPS2 build 90)
+    intSetting(CONFIG_OPL_GLYPH_SET, &gGlyphSet, 3), // GLYPH_SET_WHITE on a fresh configuration (RIPPS2 build 90); a saved value, Theme included, wins
     // Off: the theme's default= pictures (KrahJohlito's alt= idea, themeviews.h).
     intSetting(CONFIG_OPL_THEME_ALT_BG, &gThemeAltBackground, 0),
     // Off: the menu opens without waiting, and the saved theme replaces the built-in one once its drive is up.
     intSetting(CONFIG_OPL_BOOT_THEME_WAIT, &gBootThemeWait, 0),
     intSetting(CONFIG_OPL_SHOW_LEGEND, &gShowLegend, 1), // On: the theme's button legend, as before
     intSetting(CONFIG_OPL_WALLPAPER, &gThemeWallpaper, 0), // Off: the theme's own background
+    intSetting(CONFIG_OPL_AMBIENT_EFFECTS, &gEnableAmbientEffects, 1),
+    intSetting(CONFIG_OPL_SEL_STYLE, &gSelStyle, SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT), // all on, as before
     intSetting(CONFIG_OPL_VMODE, &gVMode, 0, /*loadPlain=*/false),
     intSetting(CONFIG_OPL_XOFF, &gXOff, 0),
     intSetting(CONFIG_OPL_YOFF, &gYOff, 0),
@@ -96,6 +102,8 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_DEFAULT_DEVICE, &gDefaultDevice, APP_MODE),
     intSetting(CONFIG_OPL_AUTO_CREATE_VMC, &gAutoCreateVmc, 0),
     intSetting(CONFIG_OPL_IGR_MENU, &gIgrMenu, 0),
+    intSetting(CONFIG_OPL_IGR_ALT_COMBO, &gIgrAltCombo, 0),
+    intSetting(CONFIG_OPL_IGR_POWER_COMBO, &gIgrPowerCombo, 0),
     intSetting(CONFIG_OPL_ENABLE_WRITE, &gEnableWrite, 1),
     intSetting(CONFIG_OPL_HDD_SPINDOWN, &gHDDSpindown, 20),
     strSetting(CONFIG_OPL_BDM_PREFIX, gBDMPrefix),
@@ -108,9 +116,12 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_APP_MODE, &gAPPStartMode, START_MODE_DISABLED),
     strSetting(CONFIG_OPL_MMCE_PREFIX, gMMCEPrefix),
     intSetting(CONFIG_OPL_MMCE_MODE, &gMMCEStartMode, START_MODE_DISABLED),
+#ifdef RIPTOPLITE
+    intSetting(CONFIG_OPL_LITE_START_MODE, &gLiteStartMode, START_MODE_DISABLED), // the user turns it on
+#endif
     intSetting(CONFIG_OPL_MMCE_SLOT, &gMMCESlot, 2), // Default to first Auto slot
-    intSetting(CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot, 3),
-    intSetting(CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID, 0),
+    intSetting(CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot, LITE_HAS_MMCE_TOOLS ? 3 : 0, /*loadPlain=*/false),
+    intSetting(CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID, 0, /*loadPlain=*/false),
     intSetting(CONFIG_OPL_MMCE_WAIT_CYCLES, &gMMCEAckWaitCycles, 5),
     intSetting(CONFIG_OPL_MMCE_USE_ALARMS, &gMMCEUseAlarms, 1),
     intSetting(CONFIG_OPL_BDM_CACHE, &bdmCacheSize, 16),
@@ -136,11 +147,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_VCD_HIDE_GAMEID, &gVcdHideGameId, 1),              // hide the PS1 game-ID prefix by default (display-only)
     intSetting(CONFIG_OPL_VCD_FIRST_DISC_ONLY, &gVcdFirstDiscOnly, 1),       // hide discs 2+ of multi-disc PS1 sets by default (POPSLoader parity)
     intSetting(CONFIG_OPL_VCD_SHOW_PP_POPS, &gVcdShowPpPops, 1),             // list strict PP.<ID>.POPS.<name> one-game HDD partitions by default
-#ifdef BUILTIN_KORIUM
-    intSetting(CONFIG_OPL_ENABLE_BGART, &gEnableBGArt, 0), // as the original's Korium: its per-game _BG competes with cover loads
-#else
     intSetting(CONFIG_OPL_ENABLE_BGART, &gEnableBGArt, 1), // fork parity; gEnableArt is 1 above, so this is live
-#endif
     intSetting(CONFIG_OPL_ENABLE_SAVE_ICONS, &gEnableSaveIcons, 0),
     intSetting(CONFIG_OPL_ENABLE_ART_TAR, &gEnableArtTar, 0),
     // NO SETTLE BY DEFAULT. This is the number of INACTIVE frames the menu must see before art is
@@ -156,11 +163,15 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_ART_DELAY, &gArtDelay, 0),
     intSetting(CONFIG_OPL_FOLDER_NAV, &gEnableFolderNav, 0),
     colorSetting(CONFIG_OPL_PLAS_BLEND_COLOR, gDefaultPlasBlendColor, {RIPTOPL_PLASMA_BLEND_R, RIPTOPL_PLASMA_BLEND_G, RIPTOPL_PLASMA_BLEND_B}),
+    colorSetting(CONFIG_OPL_PANEL_COLOR, gDefaultPanelColor),
+    intSetting(CONFIG_OPL_PANEL_COLOR_SET, &gPanelColorSet, 0),
+    intSetting(CONFIG_OPL_PANEL_OPACITY, &gPanelOpacity, 100),
     intSetting(CONFIG_OPL_COVERFLOW_COUNT, &gCoverflowCount),
     intSetting(CONFIG_OPL_COVERFLOW_SCALE, &gCoverflowCenterScale),
     intSetting(CONFIG_OPL_COVERFLOW_ANIM, &gCoverflowAnimSpeed),
     intSetting(CONFIG_OPL_COVERFLOW_DIM, &gCoverflowDimCovers),
     intSetting(CONFIG_OPL_GRID_LAYOUT, &gGridLayout),
+    intSetting(CONFIG_OPL_GRID_COMPACT, &gGridCompact),
     intSetting(CONFIG_OPL_ENABLE_ILINK, &gEnableILK, 0),
     intSetting(CONFIG_OPL_ENABLE_MX4SIO, &gEnableMX4SIO, 0),
     intSetting(CONFIG_OPL_ENABLE_PCCF, &gEnablePCCF, 0),
@@ -181,6 +192,17 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_YSENSITIVITY, &gYSensitivity, 1),
     intSetting(CONFIG_OPL_APP_HANDOFF_PATH, &gAppHandoffPath, APP_HANDOFF_LEGACY), // BDM app argv[0] remains mass<N>: by default; Typed opt-in (non-BDM unaffected)
     intSetting(CONFIG_OPL_EXIT_MENU, &gExitMenu, EXIT_MENU_CONSOLE), // as before the setting existed
+    intSetting(CONFIG_OPL_CLOCK_ZONE, &gClockZone, CLOCK_ZONE_CONSOLE), // the console's own zone, as before the setting existed
+    intSetting(CONFIG_OPL_CLOCK_SUMMER, &gClockSummer, 0),
+    intSetting(CONFIG_OPL_CLOCK_SYNC, &gClockSync, 0),
+    intSetting(CONFIG_OPL_SHOW_CLOCK, &gShowClock, 0),
+    intSetting(CONFIG_OPL_CRT_FILTER, &gCrtFilter, 0),
+    intSetting(CONFIG_OPL_SHOW_TEMPERATURE, &gShowTemperature, 0), // Off // Off: the menu as before
+    intSetting(CONFIG_OPL_GAME_LIST_CACHE, &gGameListCache, 0), // one bit per device (GLC_*), all off
+    intSetting(CONFIG_OPL_COVER_SHAPE, &gCoverShape, COVER_SHAPE_MIXED),
+    intSetting(CONFIG_OPL_PS1_ART_NAMING, &gPs1ArtNaming, PS1_ART_AUTO),
+    intSetting(CONFIG_OPL_COVER_ART, &gCoverArt, COVER_ART_NORMAL),
+    intSetting(CONFIG_OPL_APPS_ART_SOURCE, &gAppsArtSource, APPS_ART_SRC_APP), // the app's own device, as before the setting existed
 };
 
 } // namespace

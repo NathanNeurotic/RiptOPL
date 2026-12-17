@@ -20,6 +20,11 @@ int handle_rx_eth(uint16_t len, const uint8_t *hdr, uint16_t hdr_len)
         case ETH_TYPE_ARP:
             return handle_rx_arp(hdr);
         case ETH_TYPE_IPV4:
+            /* The port handlers read the payload from the FIFO by the packet's own lengths. One longer
+               than the frame that carried it would be read on into stale data or the next frame. */
+            if (hdr_len < sizeof(eth_header_t) + sizeof(ip_header_t) ||
+                ntohs(((const ip_packet_t *)hdr)->ip.len) > len - sizeof(eth_header_t))
+                return -1;
             return handle_rx_ipv4(hdr, hdr_len);
         default:
             //M_DEBUG("ministack: eth: type 0x%X\n", eth_type);

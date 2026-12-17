@@ -13,10 +13,12 @@
 // Storage of the text rows below (struct UIString, include/dia.h): only these rows carry string space.
 static struct UIString diaStr_NETCFG_SHARE_NB_ADDR __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_SHARE_NAME __attribute__((unused)) = {"PS2SMB", "PS2SMB"};
+static struct UIString diaStr_NETCFG_SMB_EMBER_SHARE __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_SHARE_USERNAME __attribute__((unused)) = {"GUEST", "GUEST"};
 static struct UIString diaStr_NETCFG_SHARE_PASSWORD __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_HTTP_BASE __attribute__((unused)) = {"/", "/"};
 static struct UIString diaStr_NETCFG_NFS_EXPORT __attribute__((unused)) = {"/", "/"};
+static struct UIString diaStr_NETCFG_NFS_EMBER_EXPORT __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_SHARE __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_USER __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_PASS __attribute__((unused)) = {};
@@ -41,6 +43,72 @@ static struct UIString diaStr_NARGS_ATA0ID __attribute__((unused)) = {};
 static struct UIString diaStr_NARGS_ATA1 __attribute__((unused)) = {};
 static struct UIString diaStr_NARGS_EXTRA __attribute__((unused)) = {};
 
+#ifdef RETROACHIEVEMENTS
+// RetroAchievements page (RetroAchievements builds only). Telemetry rides whatever SMAP the launch
+// loaded, so nothing here depends on the Network page's protocol; only the menu-side check is
+// refused under UDPBD/UDPFS, and it says so when asked. The name is a proper noun, shown as is in
+// every language. guiShowRAConfig reads and writes these rows through diaRAConfig.
+struct UIItem diaRAConfig[] = {
+    {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {"RetroAchievements", -1}}},
+    {UI_SPLITTER},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_MODE}}},
+    {UI_SPACER},
+    {UI_ENUM, NETCFG_RA_MODE, 1, 1, _STR_HINT_RA_MODE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_HOST_IP}}},
+    {UI_SPACER},
+    {UI_INT, NETCFG_RA_HOST_IP_0, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
+    {UI_INT, NETCFG_RA_HOST_IP_1, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
+    {UI_INT, NETCFG_RA_HOST_IP_2, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
+    {UI_INT, NETCFG_RA_HOST_IP_3, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_TELEMETRY}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_TELEMETRY, 1, 1, _STR_HINT_RA_TELEMETRY, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_BADGES}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_BADGES, 1, 1, _STR_HINT_RA_BADGES, 0, 0, {.intvalue = {1, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_BADGE_POS}}},
+    {UI_SPACER},
+    {UI_ENUM, NETCFG_RA_BADGE_SUFFIX, 1, 1, _STR_HINT_RA_BADGE_SUFFIX, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_EXPERIMENTAL_CARDS}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_EXPERIMENTAL_CARDS, 1, 1, _STR_HINT_RA_EXPERIMENTAL_CARDS, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_NETPAD}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_NETPAD, 1, 1, _STR_HINT_RA_NETPAD, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_PCGAMES}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_PCGAMES, 1, 1, _STR_HINT_RA_PCGAMES, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_FLUSH}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_RA_FLUSH, 1, 1, _STR_HINT_RA_FLUSH, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
+
+    // end of dialog
+    {UI_TERMINATOR}};
+#endif
+
 // Network page (settings-layout restructure): POPSTARTER's shared editor entry plus the
 // OPL/Neutrino transport and SMB fields live here. The POPSTARTER network state itself remains
 // owned by diaPopsNetConfig.
@@ -52,7 +120,7 @@ struct UIItem diaNetConfig[] = {
     // (Files/IMG) qualify the Game Sources "Network Start Mode" row. netConfigUpdater greys Access
     // for SMB and locks it to IMG for UDPBD (same rules guiDeviceUpdater used to apply).
     // RiptOPLite carries one protocol (include/riptlite.h): no picker, and Access only for UDPFS.
-#if !defined(RIPTOPLITE)
+#if !LITE_SINGLE_DEVICE
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NETCFG_PROTOCOL}}},
     {UI_SPACER},
     {UI_ENUM, CFG_NETPROTOCOL, 1, 1, _STR_HINT_NET_PROTOCOL, 0, 0, {.intvalue = {0, 0}}},
@@ -169,6 +237,11 @@ struct UIItem diaNetConfig[] = {
     {UI_STRING, NETCFG_SHARE_NAME, 1, 1, _STR_HINT_SHARENAME, 0, 0, DIA_STRING(diaStr_NETCFG_SHARE_NAME, NULL)},
     {UI_BREAK},
 
+    {UI_LABEL, NETCFG_LBL_SMB_EMBER_SHARE, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SMB_EMBER_SHARE}}},
+    {UI_SPACER},
+    {UI_STRING, NETCFG_SMB_EMBER_SHARE, 1, 1, _STR_HINT_SMB_EMBER_SHARE, 0, 0, DIA_STRING(diaStr_NETCFG_SMB_EMBER_SHARE, NULL)},
+    {UI_BREAK},
+
     {UI_LABEL, NETCFG_LBL_SHARE_USER, 1, 1, -1, -40, 0, {.label = {NULL, _STR_USER}}},
     {UI_SPACER},
     {UI_STRING, NETCFG_SHARE_USERNAME, 1, 1, _STR_HINT_SMB_USER, 0, 0, DIA_STRING(diaStr_NETCFG_SHARE_USERNAME, NULL)},
@@ -184,6 +257,11 @@ struct UIItem diaNetConfig[] = {
     {UI_LABEL, NETCFG_LBL_NFS_EXPORT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NFS_EXPORT}}},
     {UI_SPACER},
     {UI_STRING, NETCFG_NFS_EXPORT, 1, 1, _STR_HINT_NFS_EXPORT, 0, 0, DIA_STRING(diaStr_NETCFG_NFS_EXPORT, &guiNfsExportHandler)},
+    {UI_BREAK},
+
+    {UI_LABEL, NETCFG_LBL_NFS_EMBER_EXPORT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NFS_EMBER_EXPORT}}},
+    {UI_SPACER},
+    {UI_STRING, NETCFG_NFS_EMBER_EXPORT, 1, 1, _STR_HINT_NFS_EMBER_EXPORT, 0, 0, DIA_STRING(diaStr_NETCFG_NFS_EMBER_EXPORT, &guiNfsEmberExportHandler)},
     {UI_BREAK},
 
     {UI_LABEL, NETCFG_LBL_NFS_WRITES, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NFS_WRITES}}},
@@ -222,53 +300,13 @@ struct UIItem diaNetConfig[] = {
     {UI_BUTTON, NETCFG_HTTP_TEST, 1, 1, _STR_HINT_HTTP_TEST, 0, 0, {.label = {NULL, _STR_TEST}}},
     {UI_BREAK},
 
-#ifdef RETROACHIEVEMENTS
-    // RetroAchievements. Always visible: telemetry rides whatever SMAP the LAUNCH loaded, so
-    // unlike the SMB block above it is not conditioned on the selected network protocol. Only
-    // the menu-side check is refused under UDPBD/UDPFS, and it says so when asked. These rows
-    // belong to THIS page: guiShowNetConfig reads and writes them through diaNetConfig.
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_MODE}}},
-    {UI_SPACER},
-    {UI_ENUM, NETCFG_RA_MODE, 1, 1, _STR_HINT_RA_MODE, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_HOST_IP}}},
-    {UI_SPACER},
-    {UI_INT, NETCFG_RA_HOST_IP_0, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
-    {UI_INT, NETCFG_RA_HOST_IP_1, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
-    {UI_INT, NETCFG_RA_HOST_IP_2, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
-    {UI_INT, NETCFG_RA_HOST_IP_3, 1, 1, _STR_HINT_RA_HOST_IP, 0, 0, {.intvalue = {0, 0, 0, 255}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_TELEMETRY}}},
-    {UI_SPACER},
-    {UI_BOOL, NETCFG_RA_TELEMETRY, 1, 1, _STR_HINT_RA_TELEMETRY, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_BADGES}}},
-    {UI_SPACER},
-    {UI_BOOL, NETCFG_RA_BADGES, 1, 1, _STR_HINT_RA_BADGES, 0, 0, {.intvalue = {1, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_BADGE_POS}}},
-    {UI_SPACER},
-    {UI_ENUM, NETCFG_RA_BADGE_SUFFIX, 1, 1, _STR_HINT_RA_BADGE_SUFFIX, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RA_EXPERIMENTAL_CARDS}}},
-    {UI_SPACER},
-    {UI_BOOL, NETCFG_RA_EXPERIMENTAL_CARDS, 1, 1, _STR_HINT_RA_EXPERIMENTAL_CARDS, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-#endif
-
     // POPSTARTER Network Settings (its own IPCONFIG.DAT / SMBCONFIG.DAT editor) is reached from the
     // POPSTARTER page only: it is POPSTARTER's server setup, not the PS2's network setup.
 
     // buttons
     {UI_BUTTON, NETCFG_OK, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
+    {UI_BREAK},
+    {UI_LABEL, NETCFG_LBL_RECONNECT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_RECONNECT}}},
     {UI_SPACER},
     {UI_BUTTON, NETCFG_RECONNECT, 1, 1, -1, 0, 0, {.label = {NULL, _STR_RECONNECT}}},
 
@@ -478,11 +516,6 @@ struct UIItem diaConfig[] = {
     {UI_STRING, CFG_CUSTOMCFGPATH, 1, 1, _STR_HINT_CUSTOM_SETTINGS_PATH, 0, 0, DIA_STRING(diaStr_CFG_CUSTOMCFGPATH, NULL)},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_DATE_TIME}}},
-    {UI_SPACER},
-    {UI_BUTTON, CFG_DATETIME_BUTTON, 1, 1, _STR_HINT_DATE_TIME, 0, 0, {.label = {NULL, _STR_MODIFY}}},
-    {UI_BREAK},
-
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},
@@ -497,27 +530,51 @@ struct UIItem diaDeviceConfig[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_GAME_SOURCES}}},
     {UI_SPLITTER},
 
-    // RiptOPLite starts its one source itself (liteApplyDeviceMask): no default page or start-mode rows
-    // for sources it does not carry, and none for the one it does. The MMCE Settings button stays (Game ID).
-#if !defined(RIPTOPLITE)
+    // RiptOPLite: no default page or start-mode rows for sources it does not carry. Its one source gets a
+    // single Start Mode row (Off by default; liteApplyDeviceMask). The MMCE Settings button stays (Game ID).
+#if LITE_SINGLE_DEVICE
+#if LITE_HAS_APA
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_HDDMODE}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_LITEMODE, 1, 1, _STR_HDD_HINT, 0, 0, {.intvalue = {0, 0}}},
+#elif LITE_HAS_MMCE_GAMES
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCEMODE}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_LITEMODE, 1, 1, _STR_HINT_MMCE_MODE, 0, 0, {.intvalue = {0, 0}}},
+#elif LITE_HAS_NET_SOURCE
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NET_CONNECTIVITY}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_LITEMODE, 1, 1, _STR_HINT_NETSTART, 0, 0, {.intvalue = {0, 0}}},
+#else
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_BDM_DEVICES_START_MODE}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_LITEMODE, 1, 1, _STR_HINT_BDM_START, 0, 0, {.intvalue = {0, 0}}},
+#endif
+    {UI_BREAK},
+#else
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_DEFDEVICE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_DEFDEVICE, 1, 1, _STR_HINT_DEFDEVICE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+#if LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_HDDMODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_HDDMODE, 1, 1, _STR_HDD_HINT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 
+#if LITE_HAS_MMCE_GAMES
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCEMODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_MMCEMODE, 1, 1, _STR_HINT_MMCE_MODE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #endif
+#endif
 
-    // Indented under MMCE Start Mode, like the BDM transports below. RiptOPLite has no MMCE Start Mode row.
-#if !defined(RIPTOPLITE)
+    // Indented under MMCE Start Mode when the menu exposes it.
+#if LITE_HAS_MMCE_TOOLS
+#if !LITE_SINGLE_DEVICE
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_MMCE_SETTINGS}}},
 #else
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCE_SETTINGS}}},
@@ -525,8 +582,9 @@ struct UIItem diaDeviceConfig[] = {
     {UI_SPACER},
     {UI_BUTTON, MMCE_SETTINGS_BUTTON, 1, 1, _STR_HINT_MMCE_SETTINGS_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
+#endif
 
-#if !defined(RIPTOPLITE)
+#if !LITE_SINGLE_DEVICE
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_BDM_DEVICES_START_MODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_BDMMODE, 1, 1, _STR_HINT_BDM_START, 0, 0, {.intvalue = {0, 0}}},
@@ -534,24 +592,30 @@ struct UIItem diaDeviceConfig[] = {
     // The four transports below are part of BDM, so they are indented under it the same way Protocol
     // sits under Network Connectivity.
 
+#if LITE_HAS_BDMHDD
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_BDM_HDD}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEBDMHDD, 1, 1, _STR_HDD_HINT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_USB}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEUSB, 1, 1, _STR_HINT_ENABLE_USB, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+#if LITE_HAS_MX4SIO
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_MX4SIO}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEMX4SIO, 1, 1, _STR_HINT_ENABLE_MX4SIO, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
+#if LITE_HAS_PCCF
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_PCCF}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEPCCF, 1, 1, _STR_HINT_ENABLE_PCCF, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 #endif
 #if LITE_HAS_DVR
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_DVR}}},
@@ -559,13 +623,14 @@ struct UIItem diaDeviceConfig[] = {
     {UI_BOOL, CFG_ENABLEDVR, 1, 1, _STR_HINT_ENABLE_DVR, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #endif
-#if !defined(RIPTOPLITE)
-
+#if !LITE_SINGLE_DEVICE && LITE_HAS_ILINK
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_ILINK}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ENABLEILK, 1, 1, _STR_HINT_ENABLE_ILINK, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
 
+#if !LITE_SINGLE_DEVICE && LITE_HAS_NET_SOURCE
     // Network Start Mode (Off/Manual/Auto) gates whether/when the stack loads. The indented Protocol
     // row under it is the SAME setting as the Network page's Protocol row (both read and write
     // gNetworkProtocol), shown here so the two network choices sit together; it greys while
@@ -593,11 +658,6 @@ struct UIItem diaDeviceConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ALL_GAMES_LIST}}},
     {UI_SPACER},
     {UI_BOOL, CFG_ALLGAMES, 1, 1, _STR_HINT_ALL_GAMES, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_HIDDEN_GAMES}}},
-    {UI_SPACER},
-    {UI_BOOL, CFG_SHOWHIDDEN, 1, 1, _STR_HINT_SHOW_HIDDEN_GAMES, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // buttons
@@ -661,10 +721,12 @@ struct UIItem diaVcdConfig[] = {
     {UI_SPACER},
     {UI_BUTTON, VCD_LIST_BUTTON, 1, 1, _STR_HINT_VCD_LIST_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
+#if LITE_HAS_TCPIP
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_POPSTARTER_NETWORK_SETTINGS}}},
     {UI_SPACER},
     {UI_BUTTON, VCD_NET_BUTTON, 1, 1, _STR_HINT_POPS_NET_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
+#endif
 
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
@@ -817,11 +879,6 @@ struct UIItem diaMmceConfig[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MMCE}}},
     {UI_SPLITTER},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCE_SLOT}}},
-    {UI_SPACER},
-    {UI_ENUM, CFG_MMCESLOT, 1, 1, _STR_HINT_MMCE_SLOT, 0, 0, {.intvalue = {0, 0, 0, 1}}},
-    {UI_BREAK},
-
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCEIGR_SLOT}}},
     {UI_SPACER},
     {UI_ENUM, CFG_MMCEIGRSLOT, 1, 1, _STR_HINT_MMCEIGR_SLOT, 0, 0, {.intvalue = {0, 0, 0, 1}}},
@@ -829,7 +886,7 @@ struct UIItem diaMmceConfig[] = {
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_MMCE_SEND_GAMEID}}},
     {UI_SPACER},
-    {UI_BOOL, CFG_MMCEGAMEID, 1, 1, _STR_HINT_MMCE_GAMEID, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, CFG_MMCEGAMEID, 1, 1, _STR_HINT_MMCE_GAMEID, 0, 0, {.intvalue = {0, 0, 0, 1}}},
     {UI_BREAK},
 
     // Legacy action rows. The Settings page skips these and composes both editors inline below.
@@ -893,7 +950,7 @@ struct UIItem diaLanguageConfig[] = {
     {UI_BREAK},
     {UI_TERMINATOR}};
 
-// General & System -> Date and Time: the console clock, in the console's own time zone. Nothing is saved.
+// Date and Time edits the console clock in the chosen time zone (the console's own by default).
 struct UIItem diaDateTimeConfig[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DATE_TIME}}},
     {UI_SPLITTER},
@@ -914,8 +971,25 @@ struct UIItem diaDateTimeConfig[] = {
     {UI_INT, DATETIME_MINUTE, 1, 1, _STR_HINT_DATE_TIME, 0, 0, {.intvalue = {0, 0, 0, 59}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_TIME_ZONE}}},
+    {UI_SPACER},
+    {UI_ENUM, DATETIME_ZONE, 1, 1, _STR_HINT_TIME_ZONE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, DATETIME_SUMMER_LBL, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SUMMER_TIME}}},
+    {UI_SPACER},
+    {UI_BOOL, DATETIME_SUMMER, 1, 1, _STR_HINT_SUMMER_TIME, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+#if LITE_HAS_TCPIP
+    {UI_LABEL, DATETIME_AUTO_LBL, 1, 1, -1, -40, 0, {.label = {NULL, _STR_DATE_TIME_AUTO}}},
+    {UI_SPACER},
+    {UI_BOOL, DATETIME_AUTO, 1, 1, _STR_HINT_DATE_TIME_AUTO, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_BUTTON, DATETIME_SYNC, 1, 1, _STR_HINT_DATE_TIME_SYNC, 0, 0, {.label = {NULL, _STR_DATE_TIME_SYNC}}},
     {UI_BREAK},
+#endif
 
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},
@@ -964,39 +1038,16 @@ struct UIItem diaUIConfig[] = {
     {UI_ENUM, UICFG_VMODE, 1, 1, _STR_HINT_MENU_VMODE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_THEME}}},
-    {UI_SPACER},
-    {UI_ENUM, UICFG_THEME, 1, 1, _STR_HINT_THEME, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    // Multi-view themes: the look a theme draws (List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid). Holding L3 cycles it too.
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_THEME_VIEW}}},
-    {UI_SPACER},
-    {UI_ENUM, UICFG_THEME_VIEW, 1, 1, _STR_HINT_THEME_VIEW, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
     // Pages (a tab per device) or All Games (one list) -- the same all_games setting as Game Sources.
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LIBRARY}}},
     {UI_SPACER},
     {UI_ENUM, UICFG_LIBRARY, 1, 1, _STR_HINT_LIBRARY, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
-    // The theme's alt= background instead of its default one (KrahJohlito's idea). Themes without alt= ignore it.
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ALT_BACKGROUND}}},
+    // Lists the games hidden with Hide Game (Library > Lists). Was on the Game Sources page.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_HIDDEN_GAMES}}},
     {UI_SPACER},
-    {UI_BOOL, UICFG_THEME_ALT_BG, 1, 1, _STR_HINT_ALT_BACKGROUND, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    // Seconds the start-up screen waits for a saved theme whose drive is still coming up (RIPPS2 build 125 used 6). 0 = off.
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_BOOT_THEME_WAIT}}},
-    {UI_SPACER},
-    {UI_INT, UICFG_BOOT_THEME_WAIT, 1, 1, _STR_HINT_BOOT_THEME_WAIT, 0, 0, {.intvalue = {0, 0, 0, 10}}},
-    {UI_BREAK},
-
-    // wallpaper.png from the settings folder behind the main pages, whatever the theme (Berion's request).
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_WALLPAPER}}},
-    {UI_SPACER},
-    {UI_BOOL, UICFG_WALLPAPER, 1, 1, _STR_HINT_WALLPAPER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BOOL, CFG_SHOWHIDDEN, 1, 1, _STR_HINT_SHOW_HIDDEN_GAMES, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // The button legend at the bottom of the menu and the info page, in every theme (Berion's request).
@@ -1008,25 +1059,6 @@ struct UIItem diaUIConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_FONT_SIZE}}},
     {UI_SPACER},
     {UI_ENUM, UICFG_FONT_SIZE, 1, 1, _STR_HINT_FONT_SIZE, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLYPH_SET}}},
-    {UI_SPACER},
-    {UI_ENUM, UICFG_GLYPH_SET, 1, 1, _STR_HINT_GLYPH_SET, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    // Theme-specific presentation controls stay together.
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_COVERFLOW_SETTINGS}}},
-    {UI_SPACER},
-    {UI_BUTTON, UICFG_COVERFLOW_BUTTON, 1, 1, _STR_HINT_COVERFLOW_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
-    {UI_BREAK},
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ARTWORK_SETTINGS}}},
-    {UI_SPACER},
-    {UI_BUTTON, UICFG_ARTWORK_BUTTON, 1, 1, _STR_HINT_ARTWORK_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
-    {UI_BREAK},
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_COLORS_SETTINGS}}},
-    {UI_SPACER},
-    {UI_BUTTON, UICFG_COLORS_BUTTON, 1, 1, _STR_HINT_COLORS_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ENABLE_NOTIFICATIONS}}},
@@ -1047,11 +1079,6 @@ struct UIItem diaUIConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_CFG_TITLES}}},
     {UI_SPACER},
     {UI_BOOL, UICFG_CFG_TITLES, 1, 1, _STR_HINT_CFG_TITLES, 0, 0, {.intvalue = {0, 0}}},
-    {UI_BREAK},
-
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LIST_CFG_TEXT}}},
-    {UI_SPACER},
-    {UI_ENUM, UICFG_LIST_CFG_TEXT, 1, 1, _STR_HINT_LIST_CFG_TEXT, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_PS1_DUPLICATES}}},
@@ -1087,6 +1114,12 @@ struct UIItem diaUIConfig[] = {
     {UI_INT, UICFG_OVERSCAN, 1, 1, _STR_HINT_MENU_OVERSCAN, 0, 0, {.intvalue = {0, 0, 0, 100}}},
     {UI_BREAK},
 
+    // Scanlines over the menu, for LCD screens (septo's request). Games are never filtered.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_CRT_FILTER}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_CRT_FILTER, 1, 1, _STR_HINT_CRT_FILTER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_APPLYGAMEID_BARCODE}}},
     {UI_SPACER},
     {UI_ENUM, CFG_APPLYGAMEID, 1, 1, _STR_HINT_APPLYGAMEID, 0, 0, {.intvalue = {0, 0}}},
@@ -1099,14 +1132,51 @@ struct UIItem diaUIConfig[] = {
     // end of dialog
     {UI_TERMINATOR}};
 
-// Interface -> Artwork Settings. Rows moved out of diaUIConfig.
-struct UIItem diaArtworkConfig[] = {
-    {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_ARTWORK_SETTINGS}}},
+struct UIItem diaThemeConfig[] = {
+    {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_THEME_SETTINGS}}},
     {UI_SPLITTER},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_THEME}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_THEME, 1, 1, _STR_HINT_THEME, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // Multi-view themes: the look a theme draws (List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid, Grid (7x2)). Holding L3 cycles it too.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_THEME_VIEW}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_THEME_VIEW, 1, 1, _STR_HINT_THEME_VIEW, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // Theme-specific presentation controls stay together.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LAYOUT_SETTINGS}}},
+    {UI_SPACER},
+    {UI_BUTTON, UICFG_COVERFLOW_BUTTON, 1, 1, _STR_HINT_LAYOUT_SETTINGS, 0, 0, {.label = {NULL, _STR_MODIFY}}},
+    {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_COVERART}}},
     {UI_SPACER},
     {UI_BOOL, UICFG_COVERART, 1, 1, _STR_HINT_COVERART, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // One box for every cover (FifthFox's idea): Mixed keeps each kind's own; PS2, PS1 or APP crops the art to that box.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_COVER_SHAPE}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_COVER_SHAPE, 1, 1, _STR_HINT_COVER_SHAPE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_COVER_ART_SOURCE}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_COVER_ART, 1, 1, _STR_HINT_COVER_ART_SOURCE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_PS1_ART_NAMING}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_PS1_ART_NAMING, 1, 1, _STR_HINT_PS1_ART_NAMING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_APPS_ART_SOURCE}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_APPS_ART_SOURCE, 1, 1, _STR_HINT_APPS_ART_SOURCE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_DISCART}}},
@@ -1139,6 +1209,70 @@ struct UIItem diaArtworkConfig[] = {
     {UI_ENUM, UICFG_ART_DELAY, 1, 1, _STR_HINT_ART_DELAY, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    // The theme's alt= background instead of its default one (KrahJohlito's idea). Themes without alt= ignore it.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ALT_BACKGROUND}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_THEME_ALT_BG, 1, 1, _STR_HINT_ALT_BACKGROUND, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // wallpaper.png from the settings folder behind the main pages, whatever the theme (Berion's request).
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_WALLPAPER}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_WALLPAPER, 1, 1, _STR_HINT_WALLPAPER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_AMBIENT_EFFECTS}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_AMBIENT_EFFECTS, 1, 1, _STR_HINT_AMBIENT_EFFECTS, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // How a List shows its selected row; all three on is the original look.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SEL_COLORED}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_SEL_COLOR, 1, 1, _STR_HINT_SEL_COLORED, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SEL_CURSOR}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_SEL_CURSOR, 1, 1, _STR_HINT_SEL_CURSOR, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SEL_HIGHLIGHT}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_SEL_HIGHLIGHT, 1, 1, _STR_HINT_SEL_HIGHLIGHT, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_COLORS_SETTINGS}}},
+    {UI_SPACER},
+    {UI_BUTTON, UICFG_COLORS_BUTTON, 1, 1, _STR_HINT_COLORS_BUTTON, 0, 0, {.label = {NULL, _STR_MODIFY}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLYPH_SET}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_GLYPH_SET, 1, 1, _STR_HINT_GLYPH_SET, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LIST_CFG_TEXT}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_LIST_CFG_TEXT, 1, 1, _STR_HINT_LIST_CFG_TEXT, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_CLOCK_MENUS}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_SHOW_CLOCK, 1, 1, _STR_HINT_SHOW_CLOCK_MENUS, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SHOW_TEMPERATURE}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_SHOW_TEMPERATURE, 1, 1, _STR_HINT_SHOW_TEMPERATURE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    // Seconds the start-up screen waits for a saved theme whose drive is still coming up (RIPPS2 build 125 used 6). 0 = off.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_BOOT_THEME_WAIT}}},
+    {UI_SPACER},
+    {UI_INT, UICFG_BOOT_THEME_WAIT, 1, 1, _STR_HINT_BOOT_THEME_WAIT, 0, 0, {.intvalue = {0, 0, 0, 10}}},
+    {UI_BREAK},
+
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},
@@ -1146,10 +1280,15 @@ struct UIItem diaArtworkConfig[] = {
     // end of dialog
     {UI_TERMINATOR}};
 
-// Interface -> Colors. Colour rows + Reset Colors moved out of diaUIConfig.
+// Theme Settings -> Colors.
 struct UIItem diaColorsConfig[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_COLORS_SETTINGS}}},
     {UI_SPLITTER},
+
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_COLOR_SCHEME}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_COLOR_SCHEME, 1, 1, _STR_HINT_COLOR_SCHEME, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_TXTCOLOR}}},
     {UI_SPACER},
@@ -1179,6 +1318,16 @@ struct UIItem diaColorsConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_PLASCOLOR}}},
     {UI_SPACER},
     {UI_COLOUR, UICFG_PLASCOL, 1, 1, _STR_HINT_PLASCOLOR, -10, 17, {.colourvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_PANELCOLOR}}},
+    {UI_SPACER},
+    {UI_COLOUR, UICFG_PANELCOL, 1, 1, _STR_HINT_PANELCOLOR, -10, 17, {.colourvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_PANEL_OPACITY}}},
+    {UI_SPACER},
+    {UI_ENUM, UICFG_PANEL_OPACITY, 1, 1, _STR_HINT_PANEL_OPACITY, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_BUTTON, UICFG_RESETCOL, 1, 1, _STR_HINT_RESETCOLOR, 0, 0, {.label = {NULL, _STR_RESETCOLOR}}},
@@ -1223,6 +1372,16 @@ struct UIItem diaLaunchConfig[] = {
     {UI_BOOL, CFG_IGR_MENU, 1, 1, _STR_HINT_IGR_MENU, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #endif
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_IGR_ALT_COMBO}}},
+    {UI_SPACER},
+    {UI_BUTTON, CFG_IGR_ALT_COMBO, 1, 1, _STR_HINT_IGR_ALT_COMBO, 0, 0, {.label = {NULL, -1}}}, // -1: show the combo (diaSetLabel)
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_IGR_POWER_COMBO}}},
+    {UI_SPACER},
+    {UI_BUTTON, CFG_IGR_POWER_COMBO, 1, 1, _STR_HINT_IGR_POWER_COMBO, 0, 0, {.label = {NULL, -1}}}, // -1: show the combo or Off
+    {UI_BREAK},
 
     // Neutrino's fields are composed below; the Settings shell skips this legacy button.
     {UI_BUTTON, LAUNCH_NEUTRINO_DEFAULTS_BUTTON, 1, 1, _STR_HINT_NEUTRINO_DEFAULTS_BUTTON, 0, 0, {.label = {NULL, _STR_NEUTRINO_DEFAULTS}}},
@@ -1327,37 +1486,107 @@ struct UIItem diaAdvancedConfig[] = {
     {UI_SPACER},
     {UI_STRING, CFG_BDMPREFIX, 1, 1, _STR_HINT_BDMPREFIX, 0, 0, DIA_STRING(diaStr_CFG_BDMPREFIX, NULL)},
     {UI_BREAK},
+#if LITE_HAS_TCPIP
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ETH_PREFIX}}},
     {UI_SPACER},
     {UI_STRING, CFG_ETHPREFIX, 1, 1, _STR_HINT_ETHPREFIX, 0, 0, DIA_STRING(diaStr_CFG_ETHPREFIX, NULL)},
     {UI_BREAK},
+#endif
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_HDD_SPINDOWN}}},
     {UI_SPACER},
     {UI_INT, CFG_HDDSPINDOWN, 1, 1, _STR_HINT_SPINDOWN, 0, 0, {.intvalue = {20, 20, 0, 20}}},
     {UI_BREAK},
+#endif
 
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_CACHE_HDD_GAME_LIST}}},
+    // Remember Game List: one row per device, indented under this heading. The APA HDD row keeps its own
+    // key (hdd_game_list_cache); the others are game_list_cache bits. All off by default.
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_CACHE_GAME_LIST}}},
+    {UI_BREAK},
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_HDD_APA}}},
     {UI_SPACER},
     {UI_BOOL, CFG_HDDGAMELISTCACHE, 1, 1, _STR_HINT_HDDGAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#endif
+#if LITE_HAS_BDMHDD
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_BDM_HDD}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_BDMHDD, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_USB
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_USB}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_USB, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_MX4SIO
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_MX4SIO}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_MX4SIO, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_PCCF
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_PCCF}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_PCCF, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_ILINK
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SOURCE_ILINK}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_ILINK, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_UDPBD
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_UDPBD}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_UDPBD, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_MMCE_GAMES
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_MMCE}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_MMCE, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_SMB || LITE_HAS_NFS
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_NETWORK}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_ETH, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
+#if LITE_HAS_UDPFS
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GLC_UDPFS}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_GLC_UDPFS, 1, 1, _STR_HINT_GAMELISTCACHE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
 
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_GAME_READ_BUFFER}}},
+    {UI_BREAK},
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_BDM_CACHE}}},
     {UI_SPACER},
     {UI_INT, CFG_BDMCACHE, 1, 1, _STR_HINT_BDMCACHE, 0, 0, {.intvalue = {16, 8, 0, 32, NULL}}},
     {UI_BREAK},
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_HDD_CACHE}}},
     {UI_SPACER},
     {UI_INT, CFG_HDDCACHE, 1, 1, _STR_HINT_HDDCACHE, 0, 0, {.intvalue = {8, 0, 0, 32, NULL}}},
     {UI_BREAK},
+#endif
 
+#if LITE_HAS_TCPIP
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ADV_SMB_CACHE}}},
     {UI_SPACER},
     {UI_INT, CFG_SMBCACHE, 1, 1, _STR_HINT_SMBCACHE, 0, 0, {.intvalue = {16, 4, 0, 32, NULL}}},
     {UI_BREAK},
+#endif
 
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
@@ -1375,6 +1604,8 @@ struct UIItem diaCompatConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_CORE_LOADER}}},
     {UI_SPACER},
     {UI_ENUM, COMPAT_LOADER, 1, 1, _STR_HINT_CORE_LOADER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_SPACER},
+    {UI_BUTTON, COMPAT_RETROPLORE_SETTINGS, 1, 0, _STR_HINT_RETROPLORE_SETTINGS, 0, 0, {.label = {NULL, _STR_RETROPLORE_SETTINGS}}},
     {UI_SPLITTER},
 
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_DMA_MODE}}},
@@ -1402,6 +1633,12 @@ struct UIItem diaCompatConfig[] = {
     {UI_SPACER},
     {UI_BOOL, COMPAT_PARENTAL_LOCK, 1, 1, _STR_PARENLOCK_GAME_HINT, 0, 0, {.intvalue = {0, 0}}},
     {UI_SPLITTER},
+#ifdef RETROACHIEVEMENTS
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_RA_GAME_OFF}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_RA_DISABLE, 1, 1, _STR_HINT_RA_GAME_OFF, 0, 0, {.intvalue = {0, 0}}},
+    {UI_SPLITTER},
+#endif
 
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MODE1}}},
     {UI_SPACER},
@@ -1436,6 +1673,15 @@ struct UIItem diaCompatConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MODE8}}},
     {UI_SPACER},
     {UI_BOOL, COMPAT_MODE_BASE + 7, 1, 1, _STR_HINT_MODE8, -10, 0, {.intvalue = {0, 0}}},
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MODE9}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_MODE_BASE + 8, 1, 1, _STR_HINT_MODE9, -10, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_MODE10}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_MODE_BASE + 9, 1, 1, _STR_HINT_MODE10, -10, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_BUTTON, COMPAT_NEUTRINO_ARGS, 1, 1, _STR_HINT_NEUTRINO_ARGS, 0, 0, {.label = {NULL, _STR_NEUTRINO_ARGS}}},
@@ -1652,6 +1898,11 @@ struct UIItem diaCheatConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ENABLEIMAGE}}},
     {UI_SPACER},
     {UI_BOOL, CHTCFG_ENABLEIMAGE, 1, 1, _STR_HINT_ENABLEIMAGE, 0, 0, {.intvalue = {1, 1}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ENABLEPNACH}}},
+    {UI_SPACER},
+    {UI_BOOL, CHTCFG_ENABLEPNACH, 1, 1, _STR_HINT_ENABLEPNACH, 0, 0, {.intvalue = {1, 1}}},
     {UI_BREAK},
 
     // buttons
@@ -2029,6 +2280,8 @@ struct UIItem diaFileActions[] = {
     {UI_BREAK},
     {UI_BUTTON, FMA_CUT, 1, 1, _STR_HINT_FM_CUT, 0, 0, {.label = {NULL, _STR_FM_CUT}}},
     {UI_BREAK},
+    {UI_BUTTON, FM_PASTE_BTN, 1, 1, _STR_HINT_FM_PASTE, 0, 0, {.label = {NULL, _STR_FM_PASTE}}},
+    {UI_BREAK},
     {UI_BUTTON, FMA_RENAME, 1, 1, _STR_HINT_FM_RENAME, 0, 0, {.label = {NULL, _STR_RENAME}}},
     {UI_BREAK},
     {UI_BUTTON, FMA_DELETE, 1, 1, _STR_HINT_FM_DELETE, 0, 0, {.label = {NULL, _STR_DELETE}}},
@@ -2039,12 +2292,14 @@ struct UIItem diaFileActions[] = {
     // end of dialog
     {UI_TERMINATOR}};
 
-// Drive Status (main menu; RIPPS2 build 114 by akilluminati47): one line per drive, set by guiShowDriveStatus; unused
-// lines are hidden and take no room
+// Drive Status (main menu; RIPPS2 build 114 by akilluminati47). Each section reuses the same labels.
 struct UIItem diaDriveStatus[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DRIVE_STATUS}}},
     {UI_SPLITTER},
 
+    {UI_ENUM, DSTAT_SECTION, 1, 1, _STR_HINT_DIAGNOSTICS_SECTION, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_SPLITTER},
     {UI_LABEL, DSTAT_LINE_FIRST + 0, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_BREAK},
     {UI_LABEL, DSTAT_LINE_FIRST + 1, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
@@ -2092,78 +2347,15 @@ struct UIItem diaAbout[] = {
     {UI_HEADER, ABOUT_TITLE, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_SPLITTER},
 
-    // Coders
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_DEVS}}},
-    {UI_BREAK},
-
-    // Each coder row fits the 4:3 SD screen at the default font size (about 570 wide after the indent): measured
-    // with the menu font, the rows that ended in "hacan359", "KrahJohlito" and "volca" ran 10 to 40 past the
-    // right edge. hacan359 authored the RA design/client and oMrRexD supplied the hardware stabilization fixes;
-    // CREDITS has the full provenance for both, and the standard ELF's rows leave them out.
+    // The links first, right under the page header
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_FORUM_DETAILS}}},
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"BatRastard - bbsan2k - belek666 - crazyc - dlanor - doctorxyz", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"psx-place.com", -1}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_PROJECT_HOME}}},
     {UI_SPACER},
-#ifdef RETROACHIEVEMENTS
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hacan359 - oMrRexD - hominem.te.esse - ifcaro - izdubar", -1}}},
-#else
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hominem.te.esse - ifcaro - izdubar - jimmikaelkael - KrahJohlito", -1}}},
-#endif
-    {UI_BREAK},
-
-    {UI_SPACER},
-#ifdef RETROACHIEVEMENTS
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jimmikaelkael - KrahJohlito - kr_ps2 - Maximus32 - misfire", -1}}},
-#else
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"kr_ps2 - Maximus32 - misfire - Polo35 - reprep - saildot4k", -1}}},
-#endif
-    {UI_BREAK},
-
-    {UI_SPACER},
-#ifdef RETROACHIEVEMENTS
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Polo35 - reprep - saildot4k - SP193 - volca", -1}}},
-#else
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"SP193 - volca", -1}}},
-#endif
-    {UI_BREAK},
-
-    {UI_SPACER},
-    // Preserve this non-scrolling dialog at 4:3 SD resolution: add belomaxorka
-    // and Akilluminati47 (RIPPS2 co-developer) without adding a row or exceeding the
-    // widest coder row. CREDITS and README explain the RIPPS2, YAOPL, LUNA,
-    // PS2CF, and PSUManager contributions in full.
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Akilluminati47 - belomaxorka - darkladark - mihhru", -1}}},
-    {UI_BREAK},
-
-    {UI_SPACER},
-    // NathanNeurotic (maintainer). A fifth coder row: the rows above are full, and the dialog's height is
-    // kept by putting Network update and its name on one row below, as Build Options and the forum are.
-    // sahlberg (Ronnie Sahlberg) wrote usmb2 and unfs4, under the SMB2 and NFS drivers; CREDITS has the detail.
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"NathanNeurotic - sahlberg - techwritescode", -1}}},
-    {UI_BREAK},
-
-    // Quality Assurance
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {NULL, _STR_QANDA}}},
-    {UI_BREAK},
-
-    {UI_SPACER},
-    // Keep QA names on short rows in the non-scrolling About dialog.
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"algol, Berion, Blade1984, El_Patas, EP, gledson999, jolek, lee4, Vapor", -1}}},
-    {UI_BREAK},
-
-    {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"LocalH, RandQalan, ShaolinAssassin, yoshi314, zero35, zackcage6", -1}}},
-    {UI_BREAK},
-
-    {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Akilluminati47, eliminator, V3ditata", -1}}},
-    {UI_BREAK},
-
-    // Network update
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {NULL, _STR_NET_UPDATE}}},
-    {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"icyson55", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"github.com/NathanNeurotic/RiptOPL", -1}}},
     {UI_BREAK},
 
     // Build Options
@@ -2172,15 +2364,96 @@ struct UIItem diaAbout[] = {
     {UI_LABEL, ABOUT_BUILD_DETAILS, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_BREAK},
 
-    // Support details
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_FORUM_DETAILS}}},
+    {UI_SPLITTER},
+
+    // One wall of names, no headings: everyone CREDITS, README, CHANGELOG and the docs name, in every build.
+    // NathanNeurotic (maintainer) first, then A to Z. Each row stays within about 500 wide with the menu font (the widest row
+    // that already fit 4:3 SD at the default font size); CREDITS and README say what each person did.
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"psx-place.com", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"NathanNeurotic - AcidReach - AdityaKumar7209 - Aerosol", -1}}},
     {UI_BREAK},
 
-    // buttons
-    {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Aislinn - Akilluminati47 - AKuHAK - algol - AndrewBento", -1}}},
     {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"BatRastard - bbsan2k - belek666 - belomaxorka - Berion", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Blade1984 - bodvenomz - classiphil - CosmicScale - crazyc", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"danielnuld - darkladark - Davood TiTaN - dlanor - Docmine17", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"doctorxyz - El_Patas - eliminator1403 - EP - Eric Young", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Ethyls - Eugene Plotnikov - FifthFox - fjtrujy - freergam3r", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Gageformer - GDX-X - gledson999 - hacan359", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hominem.te.esse - icyson55 - ifcaro - Irfanlesnar", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"israpps - izdubar - Jay-Jay-OPL - jennyjan107-web", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jimmikaelkael - jolek", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"kr_ps2 - KrahJohlito - krHACKen - L. Peter Deutsch - lee4", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"LocalH - lucaslmgv - Luden - Marcus R. Brown - Maximus32", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - mystyq - nuno6573 - Okeanos", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"oMrRexD - pcm720 - Pentaa555 - Polo35 - RandQalan", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"reprep - Rmarinho01 - sahlberg - saildot4k", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"seaweedflow - shaan - ShaolinAssassin - SP193", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - Windows10User2", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"WizardDeliki - Wolf3s - yoshi314 - YouKnow-sys", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zackcage6 - zero35 - zokzot", -1}}},
+    {UI_BREAK},
+
+    // no buttons: any button closes the page (diaShowPage)
 
     // end of dialog
     {UI_TERMINATOR}};
@@ -2279,7 +2552,7 @@ struct UIItem diaControllerConfig[] = {
     {UI_TERMINATOR}};
 
 struct UIItem diaCoverflowConfig[] = {
-    {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_COVERFLOW_SETTINGS}}},
+    {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_LAYOUT_SETTINGS}}},
     {UI_SPLITTER},
 
     // The cover count is a Theme View now: Coverflow (3) or Coverflow (5).

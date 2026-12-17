@@ -15,14 +15,14 @@ PS2BUILD_HOME (default: the directory containing ps2build on PATH, then
 ~/.local/share/ps2build). Windows fetch steps use Git for Windows' shell.
 """
 import os
-import hashlib
-import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path
+
+from stable_channel import stable_version
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -45,16 +45,17 @@ Portuguese_BR Romana Russian Ryukyuan SChinese Serbian Spanish Swedish TChinese 
 
 PNG_ASSETS = """load0 load1 load2 load3 load4 load5 load6 load7 usb usb_bd ilk_bd
 m4s_bd hdd_bd mmce hdd eth udp_bd udp_fs app cross triangle circle square select start left right
-cover disc screen incebtion ip coverapp missing screens
-ELF HDL ISO VCD ZSO UL APPS CD DVD Aspect_s Aspect_w Aspect_w1
+cover disc screen coverapp missing screens
+ELF HDL ISO VCD ZSO UL CUE EXE BIN APPS CD DVD Aspect_s Aspect_w Aspect_w1
 Aspect_w2 Rating_0
 Rating_1 Rating_2 Rating_3 Rating_4 Rating_5 Scan_240p Scan_240p1 Scan_480i Scan_480p
 Scan_480p1 Scan_480p2 Scan_480p3 Scan_480p4 Scan_480p5 Scan_576i Scan_576p Scan_720p
 Scan_1080i Scan_1080i2 Scan_1080p Vmode_multi Vmode_ntsc Vmode_pal logo
 logo0 logo1 logo2 logo3 case
 Index_0 Index_1 Index_2 Index_3 Index_4 Index2_0 Index2_1 Index3_0 Index3_1 Index3_2
-Index4_0 Index4_1 Index4_2 Index4_3 fav fav_mark R3 L3 L1 R1 PS1 PS2 case_overlay psbbn_bg techwritescode
-grid_devices""".split()
+Index4_0 Index4_1 Index4_2 Index4_3 fav fav_mark R3 L3 L1 R1 PS1 PS2
+Players_1 Players_2 Players_3 Players_4 bezel_top bezel_bottom psbbn_bg techwritescode
+grid_devices settings_ui""".split()
 # Button glyph sets (RIPPS2 build 90, akilluminati47): Standard and White, for Settings > Interface > Button Glyphs
 PNG_ASSETS += ["glyph_%s_%s" % (s, n) for s in ("standard", "white")
                for n in "cross circle square triangle start select L1 R1 L3 R3 left right".split()]
@@ -69,9 +70,6 @@ MISC = [
     ("icon_sys_J", "misc/icon_J.sys", "icon_sys_J"),
     ("icon_sys_C", "misc/icon_C.sys", "icon_sys_C"),
     ("conf_theme_OPL", "misc/conf_theme_OPL.cfg", "conf_theme_OPL_cfg"),
-    ("theme_coverflow", "misc/theme_coverflow.cfg", "theme_coverflow_cfg"),
-    ("theme_psbbn_flow", "misc/theme_psbbn_flow.cfg", "theme_psbbn_flow_cfg"),
-    ("theme_grid", "misc/theme_grid.cfg", "theme_grid_cfg"),
 ]
 
 
@@ -134,33 +132,7 @@ def embed():
     for stale in os.listdir(ASM_DIR):  # asm/*.c is globbed by ps2.yaml: drop leftovers
         if stale.endswith(".c"):
             os.remove(os.path.join(ASM_DIR, stale))
-    theme = os.environ.get("RIPTOPL_THEME", "incebtion")
-    if theme not in ("korium", "incebtion"):
-        sys.exit(f"unknown RIPTOPL_THEME: {theme}")
-    theme_dir = None
-    if theme == "korium":
-        vendor = Path(ROOT) / "third_party/korium"
-        archive = vendor / "assets.zip"
-        manifest = json.loads((vendor / "UPSTREAM.json").read_text(encoding="utf-8"))
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != manifest["archive_sha256"]:
-            sys.exit("Korium asset archive digest mismatch")
-        theme_dir = Path(ROOT) / "build/theme-assets/korium"
-        with zipfile.ZipFile(archive) as package:
-            # Do not trust archive paths even when refreshing a vendored pin.
-            for name, digest in manifest["files"].items():
-                destination = (theme_dir / name).resolve()
-                if not destination.is_relative_to(theme_dir.resolve()):
-                    sys.exit(f"unsafe Korium asset path: {name}")
-                data = package.read(name)
-                if hashlib.sha256(data).hexdigest() != digest:
-                    sys.exit(f"Korium asset digest mismatch: {name}")
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(data)
     pngs = list(PNG_ASSETS)
-    if theme_dir:
-        # inceBtion's app placeholder and foliage layer: Korium maps neither (src/gfx/textures.cpp).
-        pngs = [p for p in pngs if p not in ("coverapp", "case_overlay")]
-        pngs += ["apps_case", "case_ps1", "disc_ps1", "Players_1", "Players_2", "Players_3", "Players_4"]
     if os.environ.get("RIPTOPL_RA") == "1":
         pngs += ["ra_mark"]
     if os.environ.get("RIPTOPL_RA") == "1" or os.environ.get("RIPTOPL_UPDATER") == "1":
@@ -171,24 +143,26 @@ def embed():
                 name = "ratls_root_" + der.stem.replace("-", "")
                 bin2c(str(der), name, name)
     for a in pngs:
-        name = {"incebtion": "background", "ip": "background_info"}.get(a, a) if theme_dir else a
-        themed = theme_dir / f"gfx/{name}.png" if theme_dir else None
-        if themed and not themed.is_file() and name.startswith("Index") and "_" in name and name[5] != "_":
-            # Korium ships five-dot BdmIndex pictures only: dot <p> of <n> is its Index_<p>, never inceBtion's.
-            themed = theme_dir / f"gfx/Index_{name.split('_')[1]}.png"
-        source = str(themed) if themed and themed.is_file() else f"gfx/{a}.png"
-        bin2c(source, f"{a}_png", f"{a}_png")
+        bin2c(f"gfx/{a}.png", f"{a}_png", f"{a}_png")
     bin2c("third_party/fonts/PoeVeticaNew.ttf", "poeveticanew", "poeveticanew_raw")
+    bin2c("third_party/fonts/ripps2_roboto.ttf", "ripps2roboto", "ripps2roboto_raw")
     for a in AUDIO:
         bin2c(f"audio/{a}.adp", a, f"{a}_adp")
     for name, src, sym in MISC:
-        if theme_dir and name in ("conf_theme_OPL", "theme_coverflow"):
-            src = str(theme_dir / src)
         bin2c(src, name, sym)
     bin2c("modules/iopcore/IOPRP.img", "IOPRP_img", "IOPRP_img")
 
 
 # ------------------------------------------------------------------ version
+_CODE_ANCHOR_EXCL = [".github", "agent-file-drop", "frame_builds", "notes", "obj", ".claude", ".agents",
+                     ".codex", ".codex-tmp-nhddl", ".codex-tmp-wle-r3z"]
+
+
+def _code_anchor_hash():
+    anchor = out("git", "log", "-1", "--format=%H", "--", ".", *[f":(exclude){e}" for e in _CODE_ANCHOR_EXCL])
+    return out("git", "rev-parse", "--short=7", anchor or "HEAD")
+
+
 def opl_version():
     dirty = ""
     if subprocess.run(["git", "diff", "--quiet"]).returncode == 1 or not os.path.exists(".git"):
@@ -196,22 +170,37 @@ def opl_version():
     tag = out("git", "describe", "--exact-match", "--tags", "--match", "v*")
     local = os.environ.get("LOCALVERSION", "")
     local = f"-{local}" if local else ""
-    if tag and tag != "latest":
+    # A release build (tools/build_edition.py, LOCALVERSION PS2BUILD-...) always carries its build number,
+    # which Check for Updates compares: a stable tag on the same commit must not drop it.
+    if tag and tag != "latest" and not local.startswith("-PS2BUILD-"):
         return f"{tag}{dirty}{local}"
     # REVISION is the monotonic ordinal (HEAD-based); the hash anchors to the last commit that
     # touched anything the build consumes (see the exclusion list, copied from the old Makefile).
-    excl = [".github", "agent-file-drop", "frame_builds", "notes", "obj", ".claude", ".agents",
-            ".codex", ".codex-tmp-nhddl", ".codex-tmp-wle-r3z"]
-    anchor = out("git", "log", "-1", "--format=%H", "--", ".", *[f":(exclude){e}" for e in excl])
     rev = os.environ.get("REVISION") or str(int(out("git", "rev-list", "--count", "HEAD") or "0") + 2)
-    git_hash = out("git", "rev-parse", "--short=7", anchor or "HEAD")
+    git_hash = _code_anchor_hash()
     channel = os.environ.get("RELEASE_CHANNEL", "")
-    v = f"v{VERSION}.{SUBVERSION}.{PATCHLEVEL}-{EXTRAVERSION}-{rev}"
+    stable = stable_version()
+    # A stable release names its own version and drops "Beta": v1.3.0-4370-<hash>. Rolling: v1.2.0-Beta-4370-<hash>.
+    v = f"v{stable}-{rev}" if stable else f"v{VERSION}.{SUBVERSION}.{PATCHLEVEL}-{EXTRAVERSION}-{rev}"
     if channel:
         v += f"-{channel}"
     if git_hash:
         v += f"-{git_hash}"
     return v + dirty + local
+
+
+def ra_agent_version():
+    """Compact semantic agent version for xeRAbora 2.6.0 RAI1 hardcore proof (max 24 chars, [0-9A-Za-z.-])."""
+    stable = stable_version()
+    if stable:
+        v = stable
+    else:
+        git_hash = _code_anchor_hash()
+        base = f"{VERSION}.{SUBVERSION}.{PATCHLEVEL}"
+        v = f"{base}-{git_hash}" if git_hash else base
+    if not re.fullmatch(r"[0-9A-Za-z.-]{1,24}", v):
+        sys.exit(f"RA_AGENT_VERSION {v!r} does not match [0-9A-Za-z.-]{{1,24}}")
+    return v
 
 
 def version():
@@ -222,6 +211,38 @@ def version():
     if not os.path.isfile(path) or open(path).read() != new:  # keep mtime stable if unchanged
         open(path, "w").write(new)
     print("OPL_VERSION", v)
+    ra_agent_version_header()
+    ra_build_key()
+
+
+def ra_agent_version_header():
+    v = ra_agent_version()
+    os.makedirs(GEN_DIR, exist_ok=True)
+    path = os.path.join(GEN_DIR, "ra_agent_version.h")
+    new = f'/* Generated by tools/assets.py version; never commit. */\n#define RA_AGENT_VERSION "{v}"\n'
+    if not os.path.isfile(path) or open(path).read() != new:  # keep mtime stable if unchanged
+        open(path, "w").write(new)
+    print("RA_AGENT_VERSION", v)
+
+
+def ra_build_key():
+    """xeRAbora 2.6.0 hardcore: asm/ra_build_key.h from RA_BUILD_KEY, "<name>:<secret>" (letters and digits).
+
+    The key is issued privately for one loader and must never be committed or printed: CI fills the
+    variable from a repository secret, and asm/ra_build_key.h is ignored by git. Without the variable
+    the header is empty and the build sends no proof (src/sources/rahash.cpp raHashProof)."""
+    # Only an RA edition carries it (tools/build_edition.py sets RIPTOPL_RA); a plain local build follows the variable.
+    key = os.environ.get("RA_BUILD_KEY", "").strip() if os.environ.get("RIPTOPL_RA", "1") == "1" else ""
+    if key and not re.fullmatch(r"[A-Za-z0-9]+:[A-Za-z0-9]+", key):
+        sys.exit("RA_BUILD_KEY must be <name>:<secret>, letters and digits only")
+    os.makedirs(GEN_DIR, exist_ok=True)
+    path = os.path.join(GEN_DIR, "ra_build_key.h")
+    new = "/* Generated by tools/assets.py version; never commit. */\n"
+    if key:
+        new += f'#define RA_BUILD_KEY "{key}"\n'
+    if not os.path.isfile(path) or open(path).read() != new:  # keep mtime stable if unchanged
+        open(path, "w").write(new)
+    print("RA_BUILD_KEY", "set" if key else "not set (no hardcore proof)")
 
 
 # ------------------------------------------------------------------ release

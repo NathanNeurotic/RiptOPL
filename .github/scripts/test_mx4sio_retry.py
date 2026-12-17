@@ -1,7 +1,8 @@
 """Compile the actual MX4SIO retry loops over a fault-injected sector device.
 
 Exercises partial/zero progress, retry exhaustion, recovery/begin/end failures,
-buffer offsets, remaining ACMD23 counts and buffers that are not word aligned. No SIO2/DMA or console acceptance.
+buffer offsets, remaining ACMD23 counts, buffers that are not word aligned, and bringing the card back
+on the call after the bus failed. No SIO2/DMA or console acceptance.
 """
 from pathlib import Path
 import os
@@ -42,13 +43,18 @@ static struct { int abort; } cmd;
 static struct { int used; } sdcard;
 static unsigned char disk[32 * 512], buffer[8 * 512], before[32 * 512];
 static int schedule[4], attempt, done, locked, fail_begin, fail_end, recover_mode;
+static int spisd_resync, bus_failed, bus_fail_attempt = -1, resyncs;
 static uint32_t current;
-static void mx_sio2_lock(int mode) { (void)mode; assert(!locked); locked = 1; }
+/* A new lock gives the bus another chance, as mx_sio2_lock does. */
+static void mx_sio2_lock(int mode) { (void)mode; assert(!locked); locked = 1; bus_failed = 0; }
+static int mx_sio2_bus_failed(void) { assert(locked); return bus_failed; }
 static void mx_sio2_unlock(int mode) { (void)mode; assert(locked); locked = 0; }
 /* Bit reversal is outside the retry contract: keep bytes readable in this model. */
 static void reverse_buffer(void *p, unsigned n) { assert(p == buffer && n == 8 * 512 / 4); }
 static int begin(uint32_t sector) {
     assert(locked);
+    if (bus_failed)
+        return 1; /* every bus operation fails until the next lock */
     /* Every retry must resume at the same byte and sector offset. */
     assert(sector == (uint32_t)(9 + done));
     current = sector;
@@ -68,13 +74,23 @@ static int transfer(void *p, uint16_t count, int write) {
     else memcpy(p, disk + current * 512, n * 512);
     done += n;
     cmd.abort = recover_mode ? CMD_ABORT_NO_READ_TOKEN : 0;
+    if (attempt - 1 == bus_fail_attempt)
+        bus_failed = 1; /* the bus stopped after these sectors */
     return n;
 }
 static int spisd_read_multi_do(void *p, uint16_t count) { return transfer(p, count, 0); }
 static int spisd_write_multi_do(void *p, uint16_t count) { return transfer(p, count, 1); }
 static void spisd_read_multi_end(void) {}
 static int spisd_write_multi_end(void) { return attempt == fail_end ? 1 : 0; }
-static int spisd_recover(void) { return recover_mode == 2 ? 1 : 0; }
+/* As the driver's: a card that came back needs no resync. */
+static int spisd_recover(void) {
+    assert(locked);
+    resyncs += spisd_resync;
+    if (recover_mode == 2)
+        return 1;
+    spisd_resync = 0;
+    return 0;
+}
 
 static uint32_t bounce[SECTOR_SIZE / 4]; /* the driver's file-scope bounce buffer */
 @READ@
@@ -104,6 +120,18 @@ static void run(int write, int a, int b, int c, int d, int expected,
         assert(memcmp(disk, before, sizeof(disk)) == 0);
     }
 }
+/* The bus fails during the first transfer, after 2 sectors: that call ends short. The next call brings the
+ * card back before it transfers anything; if the card does not come back, it transfers nothing. */
+static void resync(int write, int recovery) {
+    spisd_resync = resyncs = 0;
+    bus_fail_attempt = 0;
+    run(write,2,6,0,0,2,-1,-1,0);
+    bus_fail_attempt = -1;
+    assert(spisd_resync == 1 && resyncs == 0);
+    run(write,8,0,0,0,recovery ? 0 : 8,-1,-1,recovery);
+    assert(resyncs == 1 && spisd_resync == (recovery ? 1 : 0));
+    spisd_resync = 0;
+}
 int main(void) {
     for (int write = 0; write <= 1; ++write) {
         run(write,8,0,0,0,8,-1,-1,0); /* full success */
@@ -117,11 +145,15 @@ int main(void) {
     run(0,2,6,0,0,8,-1,-1,1); /* card recovery, correct next sector */
     run(0,2,6,0,0,2,-1,-1,2); /* failed recovery reports short read */
     run(1,2,6,0,0,2,-1,1,0); /* failed write-stop after partial progress */
+    for (int write = 0; write <= 1; ++write) {
+        resync(write, 0);
+        resync(write, 2);
+    }
     locked = attempt = sdcard.used = 0;
     assert(spisd_read(NULL,9,buffer,0) == 0);
     assert(spisd_write(NULL,9,buffer,0) == 0);
     assert(!locked && !attempt && !sdcard.used);
-    puts("MX4SIO: 19 retry/error/zero-count scenarios passed (host only)");
+    puts("MX4SIO: 23 retry/error/zero-count/resync scenarios passed (host only)");
 }
 """
 
@@ -166,6 +198,8 @@ static int spisd_write_multi_do(void *p, uint16_t count) { return transfer(p, co
 static void spisd_read_multi_end(void) {}
 static int spisd_write_multi_end(void) { return 0; }
 static int spisd_recover(void) { return 0; }
+static int spisd_resync;
+static int mx_sio2_bus_failed(void) { return 0; }
 static uint32_t bounce[SECTOR_SIZE / 4];
 @READ@
 @WRITE@
@@ -239,6 +273,8 @@ def main():
             ("write sector", harness.rsplit("sector += results;", 1)),
             ("write count", harness.replace("spisd_write_multi_begin((uint32_t)sector, sectors_left)",
                                            "spisd_write_multi_begin((uint32_t)sector, count)")),
+            ("read resync", harness.replace("        spisd_resync = 1;", "        (void)0;", 1)),
+            ("write resync", "        (void)0;".join(harness.rsplit("        spisd_resync = 1;", 1))),
         ):
             if isinstance(mutant, list):
                 mutant = "".join(mutant)
@@ -246,7 +282,7 @@ def main():
             subprocess.run([os.environ.get("CC", "gcc"), *flags, str(c), "-o", str(binary)], check=True, timeout=120)
             result = subprocess.run([str(binary)], capture_output=True, timeout=30)
             assert result.returncode != 0, name + " regression was not detected"
-        print("PASS: all three unpatched retry regressions are detected")
+        print("PASS: all five retry regressions are detected")
         check_unaligned(read, write, flags, path)
     subprocess.run([sys.executable, str(Path(__file__).with_name("test_mx4sio_write_acceptance.py"))], check=True, timeout=900)
 

@@ -61,17 +61,18 @@ static void start_rapull(void *snap)
     u32 *list;
     int n, i;
 
-    if (g_cfg.count == 0 || g_cfg.count > RA_WATCH_MAX || g_cfg.node_count > RA_NODE_MAX)
+    if (g_cfg.count == 0 || g_cfg.count > RA_WATCH_MAX || g_cfg.node_count > RA_NODE_MAX_PS1)
         return;
 
-    list = AllocSysMemory(ALLOC_FIRST, (g_cfg.count + g_cfg.node_count * 2) * sizeof(u32), NULL);
+    list = AllocSysMemory(ALLOC_FIRST, (g_cfg.count + g_cfg.node_count * 3) * sizeof(u32), NULL);
     if (list == NULL)
         return;
     for (i = 0; i < (int)g_cfg.count; i++)
         list[i] = g_cfg.list[i];
     for (i = 0; i < (int)g_cfg.node_count; i++) {
-        list[g_cfg.count + i * 2] = g_cfg.nodes[i].w;
-        list[g_cfg.count + i * 2 + 1] = g_cfg.nodes[i].offset;
+        list[g_cfg.count + i * 3] = g_cfg.nodes[i].w;
+        list[g_cfg.count + i * 3 + 1] = g_cfg.nodes[i].offset;
+        list[g_cfg.count + i * 3 + 2] = g_cfg.nodes[i].scale;
     }
 
     hex32(&args[0], (u32)snap);
@@ -103,7 +104,7 @@ int _start(int argc, char *argv[])
     (void)argv;
 
     if (g_cfg.ipcfg_len <= 0 || g_cfg.ipcfg_len > RAPOPS_IPCFG_MAX ||
-        g_cfg.count == 0 || g_cfg.count > RA_WATCH_MAX || g_cfg.node_count > RA_NODE_MAX ||
+        g_cfg.count == 0 || g_cfg.count > RA_WATCH_MAX || g_cfg.node_count > RA_NODE_MAX_PS1 ||
         g_cfg.bytes == 0 || g_cfg.bytes > RA_SNAP_MAX_BYTES ||
         g_cfg.bytes + g_cfg.node_count * RA_NODE_PAIR_BYTES > RA_SNAP_MAX_BYTES)
         return MODULE_NO_RESIDENT_END; /* not written by OPL */
@@ -134,7 +135,7 @@ int _start(int argc, char *argv[])
     for (i = 0; i < RA_ARG_ID_MAX && g_cfg.game_id[i] != '\0'; i++)
         args[RA_ARG_ID + i] = g_cfg.game_id[i];
     args[RA_ARG_HOST - 1] = ',';
-    for (i = 0; i < 15 && g_cfg.host[i] != '\0'; i++)
+    for (i = 0; i < RA_ARG_TAIL_MAX && g_cfg.host[i] != '\0'; i++)
         args[RA_ARG_HOST + i] = g_cfg.host[i];
     args[RA_ARG_HOST + i] = '\0';
     n = RA_ARG_HOST + i + 1;

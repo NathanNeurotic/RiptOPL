@@ -51,6 +51,7 @@ harness = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "include/elfldr_args.h"
 
 #define LOG(...) ((void)0)
 #define NET_BOOT_UDPFS 2
@@ -67,10 +68,13 @@ static int gNeutrinoElfArg = 1, gEnableDebug, gLaunchDiag;
 static int lastWarning, raWarnings, loads, refuses, lastArgc;
 #ifdef RETROACHIEVEMENTS
 static char sysNeutrinoRAArg[336], sysNeutrinoRAStartup[32]; /* set by sysNeutrinoHandRA */
+static int sysNeutrinoRANetworkGame, sysNeutrinoRAHddGame;
+static void (*sysNeutrinoRANetDown)(void); /* the RA-only pre-handoff network release (unset here) */
+static int sysNeutrinoRADirOnNetwork(const char *p, const char *a) { (void)p; (void)a; return 0; }
 #endif
 static char lastArgs[14][256];
 static int bdmGetLoadedNetProtocol(void) { return 0; }
-static int convertCompatmaskToModes(int mask) { return mask; }
+static int convertCompatmaskToModes(int mask, char *out, int size) { return mask > 0 ? snprintf(out, size, "%d", mask) : (out[0] = 0); }
 static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NEUTRINO_UNTRACKED; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }
@@ -128,16 +132,31 @@ int main(void)
     failures += check("byte pool", longArg, "", NULL, -1);
     failures += check("VMC consumes budget", "-cfg=long-name", "", &vmc, -1);
 
-    /* Exactly 14 target entries must retain each token after the second --b pass. */
-    snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "-a -b -c -d -e -f --b tail");
+    /* Thirteen target entries plus the load path and marker fill the child argv. */
+    snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "-a -b -c -d -e --b tail");
     int beforeLoads = loads;
     if (sysRunNeutrinoLaunch("usb", "mass0:/DVD/SLUS_123.45.iso", "SLUS_123.45", 0, 0,
                              "mass0:/NEUTRINO/neutrino.elf", "", 0, 0, 0, 0, NULL, 0) != 0 ||
-        loads != beforeLoads + 1 || lastArgc != 14 ||
-        strcmp(lastArgs[6], "-a") || strcmp(lastArgs[11], "-f") ||
-        strcmp(lastArgs[12], "--b") || strcmp(lastArgs[13], "tail")) {
+        loads != beforeLoads + 1 || lastArgc != 13 ||
+        strcmp(lastArgs[6], "-a") || strcmp(lastArgs[10], "-e") ||
+        strcmp(lastArgs[11], "--b") || strcmp(lastArgs[12], "tail")) {
         puts("FAIL boundary argv must preserve each token without concatenated suffixes");
         failures++;
+    }
+
+    failures += check("14 targets leave no slot for the loader marker",
+                      "-a -b -c -d -e -f --b tail", "", NULL, -1);
+    {
+        char token[247];
+        char *target[] = {token};
+        memset(token, 'x', sizeof(token));
+        token[244] = '\0'; /* "x" + NUL, loader marker, and 245 bytes. */
+        if (!elfldrArgsFit("x", 1, target, NULL, NULL))
+            failures++;
+        token[244] = 'x';
+        token[245] = '\0';
+        if (elfldrArgsFit("x", 1, target, NULL, NULL))
+            failures++;
     }
 
     snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", many);
@@ -257,6 +276,62 @@ int main(void)
     }
     sysNeutrinoCheatArg[0] = '\0';
 
+    /* ATA/exFAT retains the mount for the mapping phase and may still run the logo. */
+    for (int fs = 0; fs <= 3; fs++) {
+        for (int logo = 0; logo <= 1; logo++) {
+            const char *elf = "mc0:/neutrino/neutrino.elf";
+            int quickBoot = 0, showLogo = 0;
+            beforeLoads = loads;
+            if (sysRunNeutrinoLaunch("ata", "mass0:/DVD/Game.iso", "SLUS_123.45", 0, logo,
+                                     elf, "", 0, 0, fs, 0, NULL, 0) != 0 || loads != beforeLoads + 1) {
+                puts("FAIL ATA launch arguments could not be composed");
+                failures++;
+                continue;
+            }
+            for (int i = 0; i < lastArgc; i++) {
+                quickBoot += !strcmp(lastArgs[i], "-qb");
+                showLogo += !strcmp(lastArgs[i], "-logo");
+            }
+            if (quickBoot != (fs <= 1) || showLogo != logo) {
+                printf("FAIL ATA fs %d: -qb count %d, -logo count %d\n", fs, quickBoot, showLogo);
+                failures++;
+            }
+        }
+    }
+
+    /* Physical disc arguments never describe an image or inherit stale game state. */
+    gNeutrinoArgs[0] = '\0';
+    for (int esr = 0; esr <= 1; esr++) {
+        const char *driver = esr ? "esr-disc" : "disc";
+        beforeLoads = loads;
+        if (sysRunNeutrinoLaunch(driver, "", NULL, 0, 1, "mc0:/neutrino/neutrino.elf",
+                                 "", 2, 0, 0, -1, NULL, 0) != 0 ||
+            loads != beforeLoads + 1 || lastArgc != (esr ? 6 : 7) ||
+            strcmp(lastArgs[1], "-bsd=no") || strcmp(lastArgs[2], esr ? "-dvd=esr" : "-dvd=no") ||
+            strcmp(lastArgs[3], "-elf=auto")) {
+            puts("FAIL physical disc argv");
+            failures++;
+        }
+        for (int i = 0; i < lastArgc; i++)
+            if (!strcmp(lastArgs[i], "-qb") || (esr && !strcmp(lastArgs[i], "-logo"))) {
+                puts("FAIL inappropriate physical disc flag");
+                failures++;
+            }
+    }
+    const char *badDiscArgs[] = {"-dvd=usb:game.iso", "-bsd=usb", "-bsdfs=bd", "-elf=other.elf",
+                                 "-cwd=mass:/other", "-cfg=other", "-qb", "-mc0=card.bin", "-logo",
+                                 "-qbextra", "-logoextra", "--b -cwd=mass:/other", "-ra=stale"};
+    for (unsigned i = 0; i < sizeof(badDiscArgs) / sizeof(badDiscArgs[0]); ++i) {
+        snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", badDiscArgs[i]);
+        beforeLoads = loads;
+        if (sysRunNeutrinoLaunch("esr-disc", "", NULL, 0, 0, "mc0:/neutrino/neutrino.elf",
+                                 "", 0, 0, 0, -1, NULL, 1) >= 0 || loads != beforeLoads) {
+            puts("FAIL conflicting ESR argument accepted");
+            failures++;
+        }
+    }
+    gNeutrinoArgs[0] = '\0';
+
     /* DVR is a filesystem path, never a bdfs tuple or an automatic quickboot/logo pass. */
     gNeutrinoArgs[0] = '\0';
     beforeLoads = loads;
@@ -351,9 +426,26 @@ with tempfile.TemporaryDirectory() as tmp:
     src.write_text(harness.replace("@FUNCTIONS@", functions), encoding="utf-8")
     for flags in ([], ["-DRETROACHIEVEMENTS"]):
         build = subprocess.run(["gcc", *flags, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-function",
-                                "-o", str(exe), str(src)], capture_output=True, text=True)
+                                "-I", str(root), "-o", str(exe), str(src)], capture_output=True, text=True)
         assert build.returncode == 0, build.stderr
         result = subprocess.run([str(exe)], capture_output=True, text=True)
         assert result.returncode == 0, result.stdout + result.stderr
 
-print("neutrino argv budget: count, bytes, VMC, 14-entry token integrity, and pre-teardown refusal OK")
+
+# The disc handoff only needs the MMCE settle gate when its resolved Neutrino
+# runtime is on MX4SIO, which shares SIO2 with MMCE. Keep the notification and
+# any required settle ahead of the one-way menu teardown.
+support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
+disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
+assert "const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);" in disc_launch
+assert disc_launch.index("sbNeutrinoAddHistory(") < disc_launch.index("mmceSendGameID(") < disc_launch.index("if (mx4sioRuntime && mmceGameIdSettle(5000, historyWritten) < 0)") < disc_launch.index("deinitEx(")
+
+menu = (root / "src/ui/menusys.cpp").read_text(encoding="utf-8")
+native = menu.split("if (id == MENU_LAUNCH_PS2_DISC) {", 1)[1].split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC)", 1)[0]
+assert "sysLaunchDisc(&guiRenderProbeFrame)" in native
+assert "sbLaunchDiscNeutrino" not in native and "diaExecuteDialog" not in native
+opt_in = menu.split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC) {", 1)[1].split("} else if (id == MENU_RANDOM_GAME)", 1)[0]
+assert "if (method == 1 || method == 2)" in opt_in
+assert "sbLaunchDiscNeutrino(&guiRenderProbeFrame, method == 2)" in opt_in
+
+print("Neutrino handoff: ATA quick boot and logo, exact child argv budget, VMC and pre-teardown refusal passed")

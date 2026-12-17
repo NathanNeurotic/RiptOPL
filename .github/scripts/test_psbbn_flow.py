@@ -108,6 +108,7 @@ static int guiFrameId = 100;
 static struct { u64 textColor; void *psbbnFlow; } theme, *gTheme = &theme;
 static int gCoverflowAnimSpeed, cfIsAnimating, cfAnimDirection, cfAnimFrameCount;
 static clock_t cfAnimStartTime;
+static u64 gDefaultCol;
 static int drawn[9], positions[9], rims[9], nDrawn, priorities, frames;
 static char counter[32];
 #define ALIGN_LEFT 0
@@ -116,6 +117,7 @@ static int rmUnScaleX(int x) { return x; }
 static int rmWideScale(int x) { return x; }
 static int focalSize(const theme_element_t *) { return 204; }
 static void drawFrame(struct menu_list *, theme_element_t *) { frames++; }
+static void thmDrawDiscDecorator(const theme_element_t *, struct menu_list *, struct submenu_list *, int, int, int, int, int, u64) {}
 static void fntRenderString(int, int, int, int, int, int, const char *s, u64) { snprintf(counter, sizeof(counter), "%s", s); }
 static theme_element_t *thmGetElemForItem(struct menu_list *, struct submenu_list *, theme_element_t *e) { return e; }
 static void *thmGetItemSource(struct menu_list *, struct submenu_list *) { return NULL; }
@@ -198,7 +200,12 @@ typedef struct {int Width,Height;void *Mem;} GSTEXTURE;
 typedef struct {GSTEXTURE source;int upperLeft_x,upperLeft_y,upperRight_x,upperRight_y,lowerLeft_x,lowerLeft_y,lowerRight_x,lowerRight_y;} image_texture_t;
 typedef struct {int *cache;image_texture_t *defaultTexture,*overlayTexture,*overlayTexture2;} mutable_image_t;
 typedef struct theme_element {int width,height,posX,posY;void *extended;} theme_element_t;
-struct submenu_list {int item;};
+typedef struct {const char *text;int id;} submenu_item_t;
+struct submenu_list {submenu_item_t item;};
+// The hold L3 layout switch (coverglide.h): no switch running, so every card draws where it is.
+typedef struct {float x,y,w,h;} glide_box_t;
+static int coverGlide(const char *,int,int,glide_box_t *) {return 0x80;}
+static float glideCorner(int v,float drawn,int full) {if(full<=0)return 0.0f;int lo=(int)drawn;float a=(float)(v*lo/full),b=(float)(v*(lo+1)/full);return a+(drawn-lo)*(b-a);}
 static int gThmScreenWidth=640,gThmScreenHeight=480,hidden,overlays,batches,tris,textured,wDraw,hDraw;
 static float uMin,uMax,vMin,vMax;
 static GSTEXTURE *loaded,*drawn;
@@ -213,7 +220,11 @@ static int rmWideScale(int x) {return x;}
 static int isHiddenArtworkCache(int *) {return hidden;}
 static theme_element_t *thmGetElemForItem(struct menu_list *,struct submenu_list *,theme_element_t *e) {return redirect?redirect:e;}
 static void *thmGetItemSource(struct menu_list *,struct submenu_list *) {return NULL;}
-static GSTEXTURE *getGameImageTexture(int *,void *,int *) {return loaded;}
+static float thmCoverAspect(const theme_element_t *) {return 0.0f;}
+static void thmCoverCropBegin(struct menu_list *,struct submenu_list *,GSTEXTURE *,float) {} // Cover Shape Mixed: no crop
+static void thmCoverCropEnd(void) {}
+static int rmCoverCropUV(GSTEXTURE *,float *) {return 0;}
+static GSTEXTURE *getGameImageTexture(int *,void *,submenu_item_t *) {return loaded;}
 static void rmDrawBlendedTriangles(GSTEXTURE *t,int count,const float *,const float *uv,const u64 *) {
  batches++;tris+=count;
  if(!t) {assert(uv==NULL);return;}
@@ -231,7 +242,7 @@ static void rmDrawOverlayPixmap(GSTEXTURE *,int,int,int,int w,int h,int,u64,GSTE
 @DRAWS@
 static void reset(void) {batches=tris=textured=0;drawn=NULL;uMin=vMin=1e9f;uMax=vMax=-1e9f;}
 int main(void) {
- struct menu_list *menu=NULL;struct submenu_list row={0};int cache=0;
+ struct menu_list *menu=NULL;struct submenu_list row={{NULL,0}};int cache=0;
  mutable_image_t image={&cache,NULL,NULL,NULL};theme_element_t elem={204,204,454,240,&image};
  GSTEXTURE portrait={128,256,(void *)1},square={256,256,(void *)1},empty={256,256,NULL};
  // Settled selection: rim ring, rounded fan cropped to the centre square, inner rim.
@@ -283,6 +294,8 @@ constexpr int THM_MAX_FILES = 16;
 #define MODE_COUNT 0
 typedef struct {char *name,*filePath;} theme_file_t;
 static int loads,loaded,colors,failLoad,locks,gTheme;
+static int bgmInvalidations;
+static void bgmInvalidateDefault() { ++bgmInvalidations; }
 // The theme switch lock (thmSwitchSema): a scan, a removal and every theme load hold it. It is not recursive.
 static int thmSwitchSema=5,switchDepth;
 static void WaitSema(int id) {assert(id==thmSwitchSema && !switchDepth);switchDepth++;}
@@ -322,8 +335,8 @@ int main(void) {
  assert(!strcmp(names[0],"<OPL>") && !strcmp(names[1],"A") && !strcmp(names[2],"B") && !names[3]);
  // The old built-in names are views of <OPL> now: they resolve to id 0.
  assert(c.findGuiID("<psbbn flow>")==0 && c.findGuiID("<Coverflow>")==0 && c.findGuiID("b")==2);
- assert(c.setGuiValue(2,0) && loaded==3 && c.guiValue()==2 && c.filePath(2));
- failLoad=1;assert(!c.setGuiValue(1,0) && c.guiValue()==2);failLoad=0;
+ assert(c.setGuiValue(2,0) && loaded==3 && c.guiValue()==2 && c.filePath(2) && bgmInvalidations==1);
+ failLoad=1;assert(!c.setGuiValue(1,0) && c.guiValue()==2 && bgmInvalidations==1);failLoad=0;
  assert(c.setGuiValue(0,0) && loaded==0 && !c.filePath(0));
  c.setGuiValue(0,0);assert(colors==1); // same id, no reload: re-applies the picker palette
  int oldLoads=loads;
@@ -336,6 +349,7 @@ int main(void) {
  // Removing another device re-finds the active theme by name; removing its own device drops to <OPL>.
  c.reinit("mass1:");assert(c.guiValue()==1 && loads==oldLoads);
  c.reinit("mass0:");assert(c.count()==0 && c.guiValue()==0 && loads==oldLoads+1 && loaded==0);
+ assert(bgmInvalidations==4); // three theme changes and removal of the active theme
  assert(!c.setGuiValue(99,0) && !c.setGuiValue(1,0) && c.guiValue()==0);
  assert(!switchDepth && !locks);
  puts("Theme catalog: <OPL> + disk themes, legacy names, palette, failed-load rollback and discovery/removal passed");
@@ -346,12 +360,12 @@ registry = (registry.replace('@CLASS@', catalog_class.replace('private:', 'publi
             .replace('@METHODS@', methods).replace('@SEMALOCK@', SEMA_LOCK))
 run('psbbn_registry', registry)
 
-# The built-in config, embedded asset and wiring.
-cfg = (ROOT / 'misc/theme_psbbn_flow.cfg').read_text(encoding='utf-8')
+# The unified built-in config, embedded asset and wiring.
+cfg = (ROOT / 'misc/conf_theme_OPL.cfg').read_text(encoding='utf-8')
 assert cfg.count('type=PSBBNFlow') == 3 and cfg.count('default=psbbn_bg') == 2
-assert not re.search(r'^(?:bg|text|ui|sel)_color=', cfg, re.M), 'the built-in keeps the picker palette'
+assert not re.search(r'^(?:(?:list|coverflow|psbbn|grid)\.)?(?:bg|text|ui|sel)_color=', cfg, re.M), 'the built-in keeps the picker palette'
 assets = (ROOT / 'tools/assets.py').read_text(encoding='utf-8')
-assert '"misc/theme_psbbn_flow.cfg", "theme_psbbn_flow_cfg"' in assets and re.search(r'\bpsbbn_bg\b', assets)
+assert '"misc/conf_theme_OPL.cfg", "conf_theme_OPL_cfg"' in assets and re.search(r'\bpsbbn_bg\b', assets)
 assert '{PSBBN_BACKGROUND, "psbbn_bg", &psbbn_bg_png}' in (ROOT / 'src/gfx/textures.cpp').read_text(encoding='utf-8')
 assert 'src/gfx/psbbnflow.cpp' in (ROOT / 'ps2.yaml').read_text(encoding='utf-8')
 assert '"PSBBNFlow"' in THEMES and 'initPsbbnFlow(themePath, themeConfig, theme, elem, name);' in THEMES
@@ -374,10 +388,10 @@ cycle = r'''
 #include <stdint.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64; typedef int32_t s32;
 #include "include/themeviews.h"
-struct theme_t { unsigned int viewMask; int view; };
+struct theme_t { unsigned int viewMask; int view; void *grid; int gridCompact; };
 static theme_t theme;
 static theme_t *gTheme = &theme;
-static int gCoverflowCount = 3;
+static int gCoverflowCount = 3, gGridCompact;
 static int loads, failLoad, loadedCovers;
 static int thmSwitchSema = 5, switchDepth;
 static void WaitSema(int id) { assert(id == thmSwitchSema && !switchDepth); switchDepth++; }
@@ -390,8 +404,11 @@ static int thmSetViewLocked(int v) {
  if (failLoad) return 0;
  loadedCovers = gCoverflowCount;
  gTheme->view = v;
+ gTheme->grid = v == THM_VIEW_GRID ? gTheme : NULL;
+ gTheme->gridCompact = gGridCompact;
  return 1;
 }
+static int thmGridShapeChanged(void) { return gTheme->grid != NULL && gTheme->gridCompact != (gGridCompact != 0); }
 @PICKS@
 @CYCLE@
 int main(void) {
@@ -402,18 +419,19 @@ int main(void) {
  // A single-view theme without Coverflow has nothing to cycle.
  theme.viewMask = 1u << THM_VIEW_LIST; theme.view = THM_VIEW_LIST;
  assert(thmCycleView() == 0 && loads == 0);
- // Every view: List -> CF3 (load) -> CF5 (no load) -> PSBBN (load) -> Grid (load) -> List (load).
+ // Every view: List -> CF3 (load) -> CF5 (no load) -> PSBBN (load) -> Grid (load) -> Grid (7x2) (load) -> List (load).
  theme.viewMask = 0xFu; theme.view = THM_VIEW_LIST; gCoverflowCount = 5;
  assert(thmCycleView() == 1 && theme.view == THM_VIEW_COVERFLOW && gCoverflowCount == 3 && loads == 1 && loadedCovers == 3);
  assert(thmCycleView() == 1 && theme.view == THM_VIEW_COVERFLOW && gCoverflowCount == 5 && loads == 1);
  assert(thmCycleView() == 1 && theme.view == THM_VIEW_PSBBN && loads == 2);
- assert(thmCycleView() == 1 && theme.view == THM_VIEW_GRID && loads == 3);
- assert(thmCycleView() == 1 && theme.view == THM_VIEW_LIST && loads == 4);
+ assert(thmCycleView() == 1 && theme.view == THM_VIEW_GRID && !gGridCompact && loads == 3);
+ assert(thmCycleView() == 1 && theme.view == THM_VIEW_GRID && gGridCompact && theme.gridCompact && loads == 4);
+ assert(thmCycleView() == 1 && theme.view == THM_VIEW_LIST && loads == 5);
  // An abandoned load keeps the old view and its count.
  theme.viewMask = (1u << THM_VIEW_LIST) | (1u << THM_VIEW_COVERFLOW); theme.view = THM_VIEW_LIST; gCoverflowCount = 5; failLoad = 1;
- assert(thmCycleView() == 0 && theme.view == THM_VIEW_LIST && gCoverflowCount == 5 && loads == 5);
+ assert(thmCycleView() == 0 && theme.view == THM_VIEW_LIST && gCoverflowCount == 5 && loads == 6);
  assert(!switchDepth);
- puts("L3 cycle: Coverflow (3)/(5) toggle without a reload, view changes load, a failed load keeps the count");
+ puts("L3 cycle: Coverflow (3)/(5) toggle without a reload, view and Grid shape changes load, a failed load keeps the count");
 }
 '''
 run('psbbn_cycle', cycle.replace('@PICKS@', picks).replace('@SEMALOCK@', SEMA_LOCK)

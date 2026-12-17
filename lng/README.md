@@ -29,7 +29,9 @@ If you want to test your changes:
 ## For developers
 
 If you add the language string into the code,\\
-propose your changes into `lng/tmpl/_base.yml` with the necessary comments.\\
+propose your changes into `lng/tmpl/_base.yml` with the necessary comments, at the END of the file.\\
+A `.lng` file is read by line number and the updater does not replace the LNG folder, so a label added in the middle,\\
+removed or moved scrambles every older language file (`.github/scripts/test_lng_append_only.py` checks this).\\
 For example, if you add the string `_STR_NETWORK_STARTUP_ERROR`,\\
 then you should update the base file like:
 
@@ -73,6 +75,15 @@ During `make languages`, after each upstream `lng_src/<Language>.yml` is merged 
   once upstream translates a label the overlay quietly steps aside.
 - It is **idempotent** and **optional** per language: no overlay file simply means English
   fallback for the fork strings, exactly as before.
+
+An overlay file may also carry an `overrides:` map. Those entries are corrections reviewed by a
+native speaker and, unlike `translations:`, they **do** replace the upstream string. Use it only for
+human-reviewed fixes (for example `lng/fork/Indonesian.yml`); everything else belongs in `translations:`.
+
+```yml
+overrides:
+  SETTINGS: Pengaturan
+```
 
 The bundled overlays are **machine-generated, best-effort** translations — corrections are
 very welcome. To fix or add one:

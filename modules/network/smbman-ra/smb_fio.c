@@ -75,6 +75,12 @@ typedef struct
     s64 filesize;
     s64 position;
     u32 mode;
+    unsigned char dir_eos; // SMB1 FIND_LAST: the last returned entry still belongs in the list
+    unsigned char dir_stale; // the SMB session closed before this search reached EOS
+    unsigned char dir_buf;  // 1 + index of this search's DirBuf, 0 = none (one entry per request)
+    unsigned short dir_left; // entries of the last reply not yet returned by dread
+    unsigned short dir_off;  // offset of the next of them in DirBuf
+    unsigned char unit;      // RiptOPL: 1 = on smb1:'s share (TID1)
     char name[SMB_NAME_MAX];
 } FHANDLE;
 
@@ -86,7 +92,12 @@ FHANDLE smbman_fdhandles[MAX_FDHANDLES];
 
 static ShareEntry_t ShareList;
 static u8 SearchBuf[SMB_SEARCH_BUF_MAX];
-static char smb_curdir[SMB_PATH_MAX];
+// Replies to batched directory searches, one per directory open at once (a scan that probes the
+// folders of a folder holds two). A directory opened beyond these reads one entry per request.
+#define SMB_DIR_BUFS 4
+static u8 DirBuf[SMB_DIR_BUFS][SMB_FIND_BATCH_SIZE];
+static u8 DirBufUsed[SMB_DIR_BUFS];
+static char smb_curdir[2][SMB_PATH_MAX]; // RiptOPL: one per share (smb0:, smb1:)
 static char smb_curpath[SMB_PATH_MAX];
 static char smb_secpath[SMB_PATH_MAX];
 
@@ -98,12 +109,34 @@ static iop_sys_clock_t keepalive_sysclock;
 
 static int UID = -1;
 static int TID = -1;
+/*
+  RiptOPL: smb1: (iomanX unit 1) is a second share on the same server, the menu's Ember Share: a
+  second tree on the session smb0: logged on, so it uses the same logon. OPENSHARE on smb1:
+  connects it once smb0:'s share is open, CLOSESHARE on smb1: closes it alone, and the keepalive's
+  logon again opens both. Every other unit is smb0:, as it always was.
+*/
+static int TID1 = -1;
 
 static smbLogOn_in_t glogon_info;
 static smbOpenShare_in_t gopenshare_info;
+static smbOpenShare_in_t gopenshare1_info;
+// smb1: was opened and not closed since by the caller: the keepalive's logon opens it again. Only
+// the devctls change it; a share the keepalive closes and reopens stays wanted.
+static int share1_wanted = 0;
+
+static int smb_unit(iop_file_t *f)
+{
+    return (f != NULL && f->unit == 1) ? 1 : 0;
+}
+
+static int smb_tid(int unit)
+{
+    return unit == 1 ? TID1 : TID;
+}
 
 static int smb_LogOn(smbLogOn_in_t *logon);
 static int smb_OpenShare(smbOpenShare_in_t *openshare);
+static int smb_OpenShare1(smbOpenShare_in_t *openshare);
 
 //-------------------------------------------------------------------------
 // Timer Interrupt handler for Echoing the server every 3 seconds, when
@@ -197,8 +230,8 @@ static void keepalive_thread(void *args)
             if (UID != -1) {
                 r = smb_LogOn((smbLogOn_in_t *)&glogon_info);
                 if (r == 0) {
-                    if (opened_share)
-                        smb_OpenShare((smbOpenShare_in_t *)&gopenshare_info);
+                    if (opened_share && smb_OpenShare((smbOpenShare_in_t *)&gopenshare_info) == 0 && share1_wanted)
+                        smb_OpenShare1((smbOpenShare_in_t *)&gopenshare1_info);
                 }
             }
 
@@ -294,13 +327,13 @@ static FHANDLE *smbman_getfilefreeslot(void)
 }
 
 //--------------------------------------------------------------
-static char *prepare_path(const char *path, char *full_path, int max_path)
+static char *prepare_path(int unit, const char *path, char *full_path, int max_path)
 {
     const char *p, *p2;
     int i;
 
     // Reserve space for 2 backslashes and a NULL.
-    strncpy(full_path, smb_curdir, max_path - 3);
+    strncpy(full_path, smb_curdir[unit], max_path - 3);
     strcat(full_path, "\\");
 
     // Skip all leading slashes and backslashes.
@@ -337,19 +370,22 @@ int smb_open(iop_file_t *f, const char *filename, int flags, int mode)
     if (!filename)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(filename, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), filename, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
     fh = smbman_getfilefreeslot();
     if (fh) {
-        r = smb_OpenAndX(UID, TID, path, &filesize, flags);
+        r = smb_OpenAndX(UID, tid, path, &filesize, flags);
         if (r >= 0) {
             f->privdata  = fh;
             fh->f        = f;
+            fh->unit     = smb_unit(f);
             fh->smb_fid  = r;
             fh->mode     = flags;
             fh->filesize = filesize;
@@ -375,21 +411,51 @@ int smb_close(iop_file_t *f)
     FHANDLE *fh = (FHANDLE *)f->privdata;
     int r       = 0;
 
-    if ((UID == -1) || (TID == -1) || (fh->smb_fid == -1))
+    // A directory opened and closed without a dread() never acquired a search ID.
+    // It still owns a local handle, which must be released rather than leaked.
+    if (fh == NULL)
         return -EBADF;
+    if (fh->mode != O_DIROPEN && (UID == -1 || smb_tid(fh->unit) == -1 || fh->smb_fid == -1)) {
+        // RiptOPL: its share or session closed (smb_closeAll closed the file on the server): nothing
+        // to send, but the local slot is still this file's and is freed here, or it leaks.
+        smb_io_lock();
+        memset(fh, 0, sizeof(FHANDLE));
+        fh->smb_fid = -1;
+        smb_io_unlock();
+        return -EBADF;
+    }
 
     smb_io_lock();
 
     if (fh) {
+        int tid = smb_tid(fh->unit);
         if (fh->mode != O_DIROPEN) {
-            r = smb_Close(UID, TID, fh->smb_fid);
+            r = smb_Close(UID, tid, fh->smb_fid);
             if (r != 0) {
                 goto io_unlock;
             }
+        } else if (UID != -1 && tid != -1 && fh->smb_fid != -1 && !fh->dir_eos) {
+            // Release server-side search handles when a directory is closed before EOS
+            // (e.g. Ember's per-folder image probe stopping on the first .cue).
+            r = smb_FindClose2(UID, tid, fh->smb_fid);
+            if (r == -ETIMEDOUT) {
+                smb_AbortConnection();
+                // Search IDs belong to the old session. Keep the local handles
+                // closeable, but report an error when their caller resumes a scan.
+                for (int i = 0; i < MAX_FDHANDLES; i++) {
+                    FHANDLE *search = &smbman_fdhandles[i];
+                    if (search->f != NULL && search->mode == O_DIROPEN &&
+                        search->smb_fid != -1 && !search->dir_eos) {
+                        search->smb_fid = -1;
+                        search->dir_stale = 1;
+                    }
+                }
+            }
         }
+        if (fh->dir_buf)
+            DirBufUsed[fh->dir_buf - 1] = 0;
         memset(fh, 0, sizeof(FHANDLE));
         fh->smb_fid = -1;
-        r           = 0;
     }
 
 io_unlock:
@@ -399,7 +465,11 @@ io_unlock:
 }
 
 //--------------------------------------------------------------
-void smb_closeAll(void)
+// RiptOPL: the open files of one unit's share (0 or 1), or of both (-1), before that share or the
+// session closes. Their ids die with it, so they are retired: reads and writes then fail with EBADF
+// and an unfinished directory search with EIO, never reaching a share opened again later under the
+// same unit, and close() still frees the local slot.
+void smb_closeAll(int unit)
 {
     int i;
 
@@ -407,8 +477,17 @@ void smb_closeAll(void)
         FHANDLE *fh;
 
         fh = (FHANDLE *)&smbman_fdhandles[i];
-        if (fh->smb_fid != -1)
-            smb_Close(UID, TID, fh->smb_fid);
+        if (fh->f == NULL || (unit >= 0 && fh->unit != unit))
+            continue;
+        if (fh->mode != O_DIROPEN) {
+            if (fh->smb_fid != -1 && smb_tid(fh->unit) != -1)
+                smb_Close(UID, smb_tid(fh->unit), fh->smb_fid);
+        } else if (!fh->dir_eos) {
+            // Also a directory not read yet (no search id): its first dread would otherwise send
+            // FIND_FIRST2 to whatever share the unit has open by then.
+            fh->dir_stale = 1;
+        }
+        fh->smb_fid = -1;
     }
 }
 
@@ -424,7 +503,7 @@ int smb_read(iop_file_t *f, void *buf, int size)
     FHANDLE *fh = (FHANDLE *)f->privdata;
     int r;
 
-    if ((UID == -1) || (TID == -1) || (fh->smb_fid == -1))
+    if ((UID == -1) || (smb_tid(fh->unit) == -1) || (fh->smb_fid == -1))
         return -EBADF;
 
     if ((fh->position + size) > fh->filesize)
@@ -432,7 +511,7 @@ int smb_read(iop_file_t *f, void *buf, int size)
 
     smb_io_lock();
 
-    r = smb_ReadFile(UID, TID, fh->smb_fid, fh->position, buf, size);
+    r = smb_ReadFile(UID, smb_tid(fh->unit), fh->smb_fid, fh->position, buf, size);
     if (r > 0) {
         fh->position += r;
     }
@@ -448,7 +527,7 @@ int smb_write(iop_file_t *f, void *buf, int size)
     FHANDLE *fh = (FHANDLE *)f->privdata;
     int r;
 
-    if ((UID == -1) || (TID == -1) || (fh->smb_fid == -1))
+    if ((UID == -1) || (smb_tid(fh->unit) == -1) || (fh->smb_fid == -1))
         return -EBADF;
 
     if ((!(fh->mode & O_RDWR)) && (!(fh->mode & O_WRONLY)))
@@ -456,7 +535,7 @@ int smb_write(iop_file_t *f, void *buf, int size)
 
     smb_io_lock();
 
-    r = smb_WriteFile(UID, TID, fh->smb_fid, fh->position, buf, size);
+    r = smb_WriteFile(UID, smb_tid(fh->unit), fh->smb_fid, fh->position, buf, size);
     if (r > 0) {
         fh->position += r;
         if (fh->position > fh->filesize)
@@ -473,21 +552,22 @@ int smb_remove(iop_file_t *f, const char *filename)
 {
     int r;
 
-    (void)f;
 
     if (!filename)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(filename, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), filename, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
     DPRINTF("smb_remove: filename=%s\n", filename);
 
-    r = smb_Delete(UID, TID, path);
+    r = smb_Delete(UID, tid, path);
 
     smb_io_unlock();
 
@@ -499,20 +579,21 @@ int smb_mkdir(iop_file_t *f, const char *dirname, int mode)
 {
     int r;
 
-    (void)f;
     (void)mode;
 
     if (!dirname)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(dirname, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
-    r = smb_ManageDirectory(UID, TID, path, SMB_COM_CREATE_DIRECTORY);
+    r = smb_ManageDirectory(UID, tid, path, SMB_COM_CREATE_DIRECTORY);
 
     smb_io_unlock();
 
@@ -525,19 +606,20 @@ int smb_rmdir(iop_file_t *f, const char *dirname)
     int r;
     PathInformation_t info;
 
-    (void)f;
 
     if (!dirname)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(dirname, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
-    r = smb_QueryPathInformation(UID, TID, &info, path);
+    r = smb_QueryPathInformation(UID, tid, &info, path, 0);
     if (r < 0) {
         goto io_unlock;
     }
@@ -546,7 +628,7 @@ int smb_rmdir(iop_file_t *f, const char *dirname)
         goto io_unlock;
     }
 
-    r = smb_ManageDirectory(UID, TID, path, SMB_COM_DELETE_DIRECTORY);
+    r = smb_ManageDirectory(UID, tid, path, SMB_COM_DELETE_DIRECTORY);
 
 io_unlock:
     smb_io_unlock();
@@ -631,15 +713,17 @@ int smb_dopen(iop_file_t *f, const char *dirname)
     if (!dirname)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(dirname, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
     // test if the dir exists
-    r = smb_QueryPathInformation(UID, TID, &info, path);
+    r = smb_QueryPathInformation(UID, tid, &info, path, 1);
     if (r < 0) {
         goto io_unlock;
     }
@@ -653,7 +737,20 @@ int smb_dopen(iop_file_t *f, const char *dirname)
     if (fh) {
         f->privdata  = fh;
         fh->f        = f;
+        fh->unit     = smb_unit(f);
         fh->mode     = O_DIROPEN;
+        fh->smb_fid  = -1;
+        fh->dir_eos  = 0;
+        fh->dir_stale = 0;
+        fh->dir_left  = 0;
+        fh->dir_buf   = 0;
+        for (r = 0; r < SMB_DIR_BUFS; r++) {
+            if (!DirBufUsed[r]) {
+                DirBufUsed[r] = 1;
+                fh->dir_buf   = r + 1;
+                break;
+            }
+        }
         fh->filesize = 0;
         fh->position = 0;
 
@@ -683,36 +780,65 @@ int smb_dread(iop_file_t *f, iox_dirent_t *dirent)
 {
     FHANDLE *fh = (FHANDLE *)f->privdata;
     int r;
+    int tid = fh != NULL ? smb_tid(fh->unit) : TID;
 
-    if ((UID == -1) || (TID == -1))
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
     smb_io_lock();
+    tid = fh != NULL ? smb_tid(fh->unit) : TID; // under the lock, as in smb_open
 
     memset((void *)dirent, 0, sizeof(iox_dirent_t));
 
     SearchInfo_t *info = (SearchInfo_t *)SearchBuf;
 
-    if (fh->smb_fid == -1) {
-        r = smb_FindFirstNext2(UID, TID, fh->name, TRANS2_FIND_FIRST2, info);
-        if (r < 0) {
-            goto io_unlock;
-        }
-        fh->smb_fid = info->SID;
-        r           = 1;
-    } else {
-        info->SID = fh->smb_fid;
-        r         = smb_FindFirstNext2(UID, TID, NULL, TRANS2_FIND_NEXT2, info);
-        if (r < 0) {
-            goto io_unlock;
-        }
-        r = 1;
+    if (fh->dir_stale) {
+        r = -EIO;
+        goto io_unlock;
     }
 
-    if (r == 1) {
-        smb_statFiller(&info->fileInfo, &dirent->stat);
-        strncpy(dirent->name, info->FileName, SMB_NAME_MAX);
+    u8 *batch = fh->dir_buf ? DirBuf[fh->dir_buf - 1] : NULL;
+    int count = 0;
+
+    if (fh->dir_left == 0) {
+        // FIND_FIRST2 returns the final entry with EndOfSearch set. Do not send
+        // FIND_NEXT2 on a search that the server has already closed.
+        if (fh->dir_eos) {
+            r = 0;
+            goto io_unlock;
+        }
+
+        if (fh->smb_fid == -1) {
+            info->SID = -1;
+            r = smb_FindFirstNext2(UID, tid, fh->name, TRANS2_FIND_FIRST2, info, batch, SMB_FIND_BATCH_SIZE, &count);
+            // A reply that opened a search owns it even when its entries are rejected, so dclose closes it.
+            if (r <= 0 && info->SID != -1) {
+                fh->smb_fid = info->SID;
+                fh->dir_eos = (info->EOS != 0);
+            }
+        } else {
+            info->SID = fh->smb_fid;
+            r         = smb_FindFirstNext2(UID, tid, NULL, TRANS2_FIND_NEXT2, info, batch, SMB_FIND_BATCH_SIZE, &count);
+        }
+        if (r != 0) {
+            if (r > 0) {
+                fh->dir_eos = 1; // empty directory or end of list; normal end, not a scan error
+                r           = 0;
+            }
+            goto io_unlock;
+        }
+        fh->dir_eos  = (info->EOS != 0);
+        fh->dir_left = count;
+        fh->dir_off  = 0;
     }
+
+    if (batch != NULL) {
+        fh->dir_off += smb_FindEntry(&batch[fh->dir_off], info);
+        fh->dir_left--;
+    }
+    smb_statFiller(&info->fileInfo, &dirent->stat);
+    strncpy(dirent->name, info->FileName, SMB_NAME_MAX);
+    r = 1;
 
 io_unlock:
     smb_io_unlock();
@@ -726,21 +852,22 @@ int smb_getstat(iop_file_t *f, const char *filename, iox_stat_t *stat)
     int r;
     PathInformation_t info;
 
-    (void)f;
 
     if (!filename)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(filename, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), filename, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
     memset((void *)stat, 0, sizeof(iox_stat_t));
 
-    r = smb_QueryPathInformation(UID, TID, &info, path);
+    r = smb_QueryPathInformation(UID, tid, &info, path, 0);
     if (r < 0) {
         goto io_unlock;
     }
@@ -758,22 +885,23 @@ int smb_rename(iop_file_t *f, const char *oldname, const char *newname)
 {
     int r;
 
-    (void)f;
 
     if ((!oldname) || (!newname))
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *oldpath = prepare_path(oldname, smb_curpath, SMB_PATH_MAX);
-    char *newpath = prepare_path(newname, smb_secpath, SMB_PATH_MAX);
+    char *oldpath = prepare_path(smb_unit(f), oldname, smb_curpath, SMB_PATH_MAX);
+    char *newpath = prepare_path(smb_unit(f), newname, smb_secpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
     DPRINTF("smb_rename: oldname=%s newname=%s\n", oldname, newname);
 
-    r = smb_Rename(UID, TID, oldpath, newpath);
+    r = smb_Rename(UID, tid, oldpath, newpath);
 
     smb_io_unlock();
 
@@ -786,20 +914,21 @@ int smb_chdir(iop_file_t *f, const char *dirname)
     int r = 0, i;
     PathInformation_t info;
 
-    (void)f;
 
     if (!dirname)
         return -ENOENT;
 
-    if ((UID == -1) || (TID == -1))
+    int tid = smb_tid(smb_unit(f));
+    if ((UID == -1) || (tid == -1))
         return -ENOTCONN;
 
-    char *path = prepare_path(dirname, smb_curpath, SMB_PATH_MAX);
+    char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);
 
     smb_io_lock();
+    tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
     if ((path[strlen(path) - 2] == '.') && (path[strlen(path) - 1] == '.')) {
-        char *p = (char *)smb_curdir;
+        char *p = (char *)smb_curdir[smb_unit(f)];
         for (i = strlen(p) - 1; i >= 0; i--) {
             if (p[i] == '\\') {
                 p[i] = 0;
@@ -807,9 +936,9 @@ int smb_chdir(iop_file_t *f, const char *dirname)
             }
         }
     } else if (path[strlen(path) - 1] == '.') {
-        smb_curdir[0] = 0;
+        smb_curdir[smb_unit(f)][0] = 0;
     } else {
-        r = smb_QueryPathInformation(UID, TID, &info, path);
+        r = smb_QueryPathInformation(UID, tid, &info, path, 0);
         if (r < 0) {
             goto io_unlock;
         }
@@ -819,7 +948,7 @@ int smb_chdir(iop_file_t *f, const char *dirname)
             goto io_unlock;
         }
 
-        strncpy(smb_curdir, path, sizeof(smb_curdir) - 1);
+        strncpy(smb_curdir[smb_unit(f)], path, SMB_PATH_MAX - 1);
     }
 
 io_unlock:
@@ -936,8 +1065,13 @@ static int smb_LogOff(void)
     if (UID == -1)
         return -ENOTCONN;
 
+    if (TID1 != -1) {
+        smb_closeAll(1);
+        smb_TreeDisconnect(UID, TID1);
+        TID1 = -1;
+    }
     if (TID != -1) {
-        smb_closeAll();
+        smb_closeAll(0);
         smb_TreeDisconnect(UID, TID);
         TID = -1;
     }
@@ -1022,6 +1156,12 @@ static int smb_OpenShare(smbOpenShare_in_t *openshare)
 
     specs = (server_specs_t *)getServerSpecs();
 
+    // RiptOPL: a new smb0: share closes smb1:'s; the menu opens it again after this one.
+    if (TID1 != -1) {
+        smb_closeAll(1);
+        smb_TreeDisconnect(UID, TID1);
+        TID1 = -1;
+    }
     if (TID != -1) {
         smb_TreeDisconnect(UID, TID);
         TID = -1;
@@ -1040,6 +1180,60 @@ static int smb_OpenShare(smbOpenShare_in_t *openshare)
 }
 
 //--------------------------------------------------------------
+// RiptOPL: smb1:'s share, a second tree on the session smb0:'s share is open on.
+static int smb_CloseShare1(void)
+{
+    if (TID1 == -1)
+        return 0;
+    smb_closeAll(1);
+    smb_TreeDisconnect(UID, TID1);
+    TID1 = -1;
+    return 0;
+}
+
+static int smb_OpenShare1(smbOpenShare_in_t *openshare)
+{
+    int r;
+    char tree_str[274];
+    server_specs_t *specs;
+
+    if (UID == -1 || TID == -1)
+        return -ENODEV;
+    smb_CloseShare1();
+
+    specs = (server_specs_t *)getServerSpecs();
+    sprintf(tree_str, "\\\\%s\\%s", specs->ServerIP, openshare->ShareName);
+    r = smb_TreeConnectAndX(UID, tree_str, openshare->Password, openshare->PasswordType);
+    if (r < 0)
+        return r;
+
+    TID1 = r;
+    if (openshare != &gopenshare1_info)
+        memcpy((void *)&gopenshare1_info, (void *)openshare, sizeof(smbOpenShare_in_t));
+
+    return 0;
+}
+
+// smb1:'s devctls: OPENSHARE, CLOSESHARE, and ECHO, which says whether its share is open without a
+// round trip (smb0:'s ECHO tests the session both use). Called with the IO lock held.
+static int smb_devctl1(int cmd, void *arg)
+{
+    switch (cmd) {
+        case SMB_DEVCTL_OPENSHARE: {
+            int r         = smb_OpenShare1((smbOpenShare_in_t *)arg);
+            share1_wanted = r == 0;
+            return r;
+        }
+        case SMB_DEVCTL_CLOSESHARE:
+            share1_wanted = 0;
+            return smb_CloseShare1();
+        case SMB_DEVCTL_ECHO:
+            return (UID != -1 && TID != -1 && TID1 != -1) ? 0 : -ENODEV;
+    }
+    return -EINVAL;
+}
+
+//--------------------------------------------------------------
 static int smb_CloseShare(void)
 {
     int r;
@@ -1047,7 +1241,8 @@ static int smb_CloseShare(void)
     if (TID == -1)
         return -ENOTCONN;
 
-    smb_closeAll();
+    smb_CloseShare1(); // RiptOPL: smb1:'s share goes with smb0:'s
+    smb_closeAll(0);
 
     r = smb_TreeDisconnect(UID, TID);
     if (r < 0)
@@ -1078,12 +1273,20 @@ int smb_devctl(iop_file_t *f, const char *devname, int cmd, void *arg, unsigned 
 {
     int r = 0;
 
-    (void)f;
     (void)devname;
     (void)arglen;
     (void)buflen;
 
     smb_io_lock();
+
+    if (smb_unit(f) == 1) {
+        r = smb_devctl1(cmd, arg);
+        smb_io_unlock();
+        return r;
+    }
+    // These close smb1:'s share; the caller opens it again if it still wants it.
+    if (cmd == SMB_DEVCTL_LOGON || cmd == SMB_DEVCTL_LOGOFF || cmd == SMB_DEVCTL_OPENSHARE || cmd == SMB_DEVCTL_CLOSESHARE)
+        share1_wanted = 0;
 
     switch (cmd) {
 

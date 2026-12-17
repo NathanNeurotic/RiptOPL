@@ -4,12 +4,17 @@
   UDPBD/UDPFS-IMG block chain on its on-demand and boot paths) never load SMAP without it.
 * IP conflict: the ministack export, the udpfs_ioman devctl and the loader all use one query value,
   the scan only queues the notice, and the menu frame hook shows it on the GUI thread.
+* Server address: the udpfs_ioman devctl and the loader's reader agree on the value and the bytes.
 
 Ported from the original's test of the same name; RiptOPL already carried these fixes. The
 original's Makefile sub-make and RA workflow checks do not apply: RiptOPL builds every IRX from
 ps2.yaml and has no RA release workflow yet.
 """
 from pathlib import Path
+import os
+import shlex
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -74,6 +79,61 @@ check("the scan only queues the notice", "warning(" not in conflict and "udpfsIp
 check("the notice is shown once", "udpfsIpConflictWarned = 1;" in conflict)
 check("the GUI frame hook shows it", "udpfsShowPendingNotice();" in body(read("src/app/opl.cpp"), "void menuUpdateHook()"))
 
+# --- the server's address, for the check of POPSTARTER's files: the driver's answer read by the loader's code ---
+value = "0x55460002"
+check("driver and loader use the same server query", f"#define UDPFS_DEVCTL_SERVER_IP {value}" in ioman and
+      f"#define UDPFS_DEVCTL_SERVER_IP {value}" in udpfs)
+if not failures:
+    code = """
+#include <cassert>
+#include <cerrno>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
+#define UDPFS_DEVCTL_SERVER_IP 0x55460002
+struct iomanX_iop_file_t;
+static uint32_t serverIp;
+static int udpfsIomanModLoaded, calls, fails;
+static int arp_ip_conflict(uint8_t *) { return 0; }
+static uint32_t udpfs_core_server_ip(void) { return serverIp; }
+%s
+static int fileXioDevctl(const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
+{
+    assert(!strcmp(name, "udpfs:") && ((uintptr_t)buf & 63) == 0); // the IOP writes it by DMA
+    ++calls;
+    return fails ? -5 : udpfs_devctl(NULL, name, cmd, arg, arglen, buf, buflen);
+}
+%s
+static bool answers(int a, int b, int c, int d)
+{
+    int ip[4] = {9, 9, 9, 9};
+    udpfsConnectedServer(ip);
+    return ip[0] == a && ip[1] == b && ip[2] == c && ip[3] == d;
+}
+int main()
+{
+    unsigned char small[3];
+    serverIp = 0xC0A801C8;
+    assert(answers(0, 0, 0, 0) && calls == 0); // no driver, no query
+    udpfsIomanModLoaded = 1;
+    assert(answers(192, 168, 1, 200));
+    serverIp = 0;
+    assert(answers(0, 0, 0, 0)); // not connected: not the last answer again
+    serverIp = 0x0A0D18C8;
+    assert(answers(10, 13, 24, 200));
+    fails = 1;
+    assert(answers(0, 0, 0, 0));
+    assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, small, sizeof(small)) < 0);
+}
+""" % (body(ioman, "static int udpfs_devctl("), body(udpfs, "static void udpfsConnectedServer(int ip[4])"))
+    with tempfile.TemporaryDirectory() as tmp:
+        source, exe = Path(tmp) / "server.cpp", Path(tmp) / "server"
+        source.write_text(code, encoding="utf-8")
+        subprocess.run([*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter",
+                        "-Werror", str(source), "-o", str(exe)], check=True)
+        check("the loader reads the server's address", subprocess.run([str(exe)]).returncode == 0)
+
 if failures:
     raise SystemExit("FAIL:\n  " + "\n  ".join(failures))
-print("PASS: DEV9-gated UDP chains and IP-conflict notice")
+print("PASS: DEV9-gated UDP chains, IP-conflict notice and server address query")

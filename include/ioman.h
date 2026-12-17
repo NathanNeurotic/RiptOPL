@@ -68,7 +68,7 @@ int ioBlockOps(int block);
  Used by the NBD preflight so a request stuck on a removed/slow device cannot
  hang the start indefinitely.
  @param block If nonzero, will issue blocking, otherwise it will unblock
- @param timeoutTicks Max delay(1) ticks to wait for pending IO; < 0 = unbounded
+ @param timeoutTicks Max quarter-second ticks to wait for pending IO; < 0 = unbounded
 */
 int ioBlockOpsTimed(int block, int timeoutTicks);
 

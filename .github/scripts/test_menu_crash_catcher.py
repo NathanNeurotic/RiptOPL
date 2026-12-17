@@ -60,34 +60,32 @@ assert "crashRegs.sp >= 0x00100000" in report, "only a sane stack pointer is wal
 stop = function(src, "void menuWatchStop(")
 assert "RemoveIntcHandler(INTC_VBLANK_S, epcHandlerId)" in stop and "ee_dbg_remove(1)" in stop
 opl = (root / ("src/app/opl.cpp" if CPP else "src/opl.c")).read_text(encoding="utf-8")
-for sig in ("void deinitEx(", "void deinit("):
+for sig in ("void deinitEx(", "static void deinitWithTransition("):
+    body = function(opl, sig)
+    assert body.index("menuWatchHandoff();") < body.index("guiRenderHandoffStep(3, 2);")
     assert "menuWatchStop();" in function(opl, sig), sig + " tears the crash catcher down"
 header = (root / "include/menuwatch.h").read_text(encoding="utf-8")
+watch = function(src, "static void watchThread(")
+assert watch.index("if (handoffStarted)") < watch.index("ExitDeleteThread()") < watch.index("bootColour(lastStep)")
 assert header.count("menuWatchStop(void)") == 2, "declared, and a no-op outside diagnostic builds"
 
 # The freeze report lists the sampled PCs too, and the watchdog stands down after a crash.
 assert "addEpcSamples(len)" in function(src, "static int buildReport(")
 assert "if (crashCount)" in function(src, "static void watchThread(")
 
-if CPP:
-    import sys
-    sys.path.insert(0, str(root / "tools"))
-    import build_edition as editions
+import sys
+sys.path.insert(0, str(root / "tools"))
+import build_edition as editions
 
-    def main_target(configuration):
-        targets = {t["name"]: t for t in editions.definition("korium", configuration)["targets"]}
-        return targets["riptopl"]
+def main_target(configuration):
+    targets = {t["name"]: t for t in editions.definition("riptopl", configuration)["targets"]}
+    return targets["riptopl"]
 
-    # Every configuration: libeedebug is linked exactly when __OPLDIAG compiles the catcher in.
-    for configuration in editions.CONFIGURATIONS:
-        main = main_target(configuration)
-        diag = "__OPLDIAG" in main.get("defines", [])
-        assert ("eedebug" in main["libs"]) == diag, configuration + ": libeedebug iff __OPLDIAG"
-    assert "eedebug" not in main_target("standard")["libs"], "release builds stay without it"
-else:
-    make = (root / "Makefile").read_text(encoding="utf-8")
-    block = make[make.index("ifeq ($(OPLDIAG),1)"):]
-    block = block[:block.index("endif")]
-    assert "-leedebug" in block, "OPLDIAG builds link libeedebug"
+# Every configuration: libeedebug is linked exactly when __OPLDIAG compiles the catcher in.
+for configuration in editions.CONFIGURATIONS:
+    main = main_target(configuration)
+    diag = "__OPLDIAG" in main.get("defines", [])
+    assert ("eedebug" in main["libs"]) == diag, configuration + ": libeedebug iff __OPLDIAG"
+assert "eedebug" not in main_target("standard")["libs"], "release builds stay without it"
 
 print("PASS: the menu crash catcher is diagnostic-only, handler-safe, and linked with libeedebug")

@@ -41,3 +41,26 @@ Unaligned buffers: port of Rick Gaiser's ps2dev/ps2sdk#959 (commit
 Reads and writes with a buffer that is not word aligned go one sector at a
 time through an aligned bounce buffer; the alignment test casts through
 `uintptr_t` so the host harnesses build on 64-bit hosts.
+
+Card detect unmount order (local): `sd_detect()` used to call `bdm_disconnect_bd()` while it still
+held the SIO2 lock. The unmount takes the filesystem lock, and a file operation holds that lock
+while it waits for the SIO2 lock, so a failed card check at that moment left both waiting forever
+(and the pads, which share SIO2, with them). The disconnect now runs after the unlock.
+Test: `.github/scripts/test_mx4sio_detect_unlock.py`.
+
+Sector completion in the transfer's thread (local): the DMA interrupt handlers finished each sector
+themselves. They spun on the SIO2 status, then polled the card for the next read token, or for the end
+of programming after every written block (up to 0x80000 polls, about 0.75 s). No IOP thread runs during
+an interrupt, so every write stopped fileXio, the pads and audio for the card's programming time, and a
+transfer that never finished hung the IOP for good. The handler now clears the SIO2 status and sets the
+event flag; the thread finishes the sector (`mx_sio2_rx_sector_done`, `mx_sio2_tx_sector_done`).
+Waits for the card (`mx_sio2_wait_ready`) poll back to back for about 0.4 ms, then once after each
+100 us sleep, within the old poll counts as times (1.44 us a poll, the `*_TIMEOUT_US` limits in
+`spi_sdcard_driver.h`). An SIO2 queue or a DMA that has not finished after 100 ms (the DMA wait uses an
+alarm, or polls between sleeps when no alarm is free) stops both DMA channels, resets the SIO2 and fails
+the rest of the transfer, which returns an error to bdm; the next transfer brings the card back first
+(`spisd_recover`), as after a missing read token. The byte after a read's CRC is now compared
+bit-reversed, like every other byte from the FIFO: a card that sent the next token right after the CRC
+had it missed, and the wait then took the first 0xFE data byte for the token or timed out.
+Test: `.github/scripts/test_mx4sio_thread_waits.py` compiles the driver against a simulated IOP, SIO2
+and SD card, and removes each guard in turn.

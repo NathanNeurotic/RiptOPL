@@ -1,5 +1,8 @@
 # Full ecosystem fork-gap refresh - October 29, 2026
 
+> **FACT — OUT OF DATE as of 2026-11-29.** This historical snapshot last changed in `2baaf3d7706737c59f1081b3db6b6236b6694f73` (2026-11-18T18:47:46-08:00). Its original text is retained unchanged below and does not describe current code. Use the [current RiptOPL register](FORK-GAPS.md) at `e4d4fd3010300a03dd714c3cb76b48cc374da8d5`; every row there is **NOT PS2 tested** unless it cites an exact current-pin console result.
+
+
 > Superseded - November 1, 2026: the [fork-gap status of November 1](FORK-GAP-STATUS-2026-11-01.md) re-reads every record below against current code and records what merged since. This document stays as dated evidence.
 
 This snapshot replaces the availability conclusions of the earlier October 29 reconciliation. It was collected late on October 29 in America/Los_Angeles; UTC evidence timestamps extend into October 30. Both sites retain the older reports and every stable anchor as dated history. Differences are opportunities for comparison, with shared work credited; they are not promised ports or a defect count.
@@ -44,11 +47,11 @@ The October 29 hardening/read-only UDPBD/SMAP batch and per-mode positions are m
 | Input and artwork | Missed pad reads retain held state; rumble alignment only when quiet (#188/#1157). PS1 cover/placeholder flicker was corrected (#174/#1144). These source changes do not identify the cause of every reported stall or establish console acceptance. |
 | Runtime distribution | RA kit descriptions link the exact ORBIT Neutrino RA runtime they ship, with a pin-watch workflow (#192/#1161 and #194/#1162). This is artifact pairing/maintenance, not a protocol/gameplay acceptance result. |
 
-The All Games/Apps changes (#195 / #1163) merged after the research snapshot and are present at the publication bases. The CPP-only list-rebuild follow-up #201, Coverflow variants (#199 / #1167), Grid integration (#196 / #1164), silent in-game pause (#200 / #1168), official-config import (#190 / #1159) and menu-freeze diagnostics (#191 / #1160) remain pending at publication. Their branch content is not folded into source availability. The in-game menu is credited to [akilluminati47](https://github.com/akilluminati47)’s [RIPPS2](https://github.com/akilluminati47/RIPPS2) and its ORBIT ancestry; multi-view/Grid remains credited to [KrahJohlito](https://github.com/KrahJohlito) and PSBBN Flow to [darkladark](https://github.com/dnunezx).
+The All Games/Apps changes (#195 / #1163) merged after the research snapshot and are present at the publication bases. The CPP-only list-rebuild follow-up #201, Coverflow variants (#199 / #1167), Grid integration (#196 / #1164), silent in-game pause (#200 / #1168), official-config import (#190 / #1159) and menu-freeze diagnostics (#191 / #1160) remain pending at publication. Their branch content is not folded into source availability. The in-game menu is credited to [akilluminati47](https://gitlab.com/akilluminati247)’s [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) and its ORBIT ancestry; multi-view/Grid remains credited to [KrahJohlito](https://github.com/KrahJohlito) and PSBBN Flow to [darkladark](https://github.com/dnunezx).
 
-## RIPPS2 release, companion and development states
+## [RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) release, companion and development states
 
-RIPPS2 main is [5ebb5e0b4cc0](https://github.com/akilluminati47/RIPPS2/commit/5ebb5e0b4cc074742b184ed9892494d161e97e49). The source patch queue is byte-for-byte unchanged from the earlier 75-patch build 124 reconstruction (git diff of elf/patches returned no delta). Main's 14 later commits concern release/docs, Media Studio, tests and screenshots; they do not add build 125 runtime code.
+[RIPPS2](https://gitlab.com/akilluminati247/RIPPS2) main is [5ebb5e0b4cc0](https://gitlab.com/akilluminati247/RIPPS2/-/commit/5ebb5e0b4cc074742b184ed9892494d161e97e49). The source patch queue is byte-for-byte unchanged from the earlier 75-patch build 124 reconstruction (git diff of elf/patches returned no delta). Main's 14 later commits concern release/docs, Media Studio, tests and screenshots; they do not add build 125 runtime code.
 
 **v1.2.4-beta/build124** is now released at b682a93c. GitHub sets prerelease=false while the product remains beta. This promotes builds122-124's launch transition, tar-merge and mode-position source from development status; it does not prove runtime or storage durability. RI42/RI46 are updated accordingly. RI47 remains an opt-in diagnostic mechanism even though its source is now tagged.
 
@@ -76,7 +79,6 @@ Neutrino fff99d98, native OPL c533f939 and PSXCore 5d4de02f pins are unchanged. 
 | --- | --- |
 | Titan | Default 2a69c259 is unchanged. Arena branch d442d58dc858 adds bounded scan/art alternation and separate prefetch/decode buffers (T11), plus DEX operation snapshots/ribbon (T12). Source inspection covers the scheduler, asset owner/publication and diagnostics contract; no target/runtime/performance result is claimed. |
 | PS2TVCRT | Default 42c33b5b is unchanged. The changed alternate branch diverges and includes unrelated translation/emulator/workbench content. It is retained as branch metadata, not promoted to new default/released loader capabilities. |
-| Launchstation | Current 2b1d95581a93 is six commits ahead. Game-ID splits stage .PART cards and verify final copies; combined card-save listings and PSU sets are LS2. Moving file-copy chunks to the worker keeps progress drawing but retains direct destination replacement. Safety-copy and ordinary-copy paths have distinct guarantees. |
 | POPSLoader | Current 453c8da1 adds versioned ZIP publishing/docs. Loader/driver code did not change in this interval. Source naming changes do not retroactively rename assets of existing releases; link to release collections rather than fabricate a new asset URL. |
 | PS2SP | Fourteen catalogue/discovery/deployment commits; complete local comparison lists 543 changed paths, beyond the API's 300-path cap. This is catalogue metadata review, not source/acceptance review of every listed app. |
 | Diegoprofeta/RiptOPL | Head 48df5255 is an ancestor of our current RiptOPL default; it follows our theme work rather than providing an independent implementation delta. |

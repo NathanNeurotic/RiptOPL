@@ -20,51 +20,61 @@ hides them. Back and L1/R1 keep edits for the session; **Save Changes** keeps th
 
 ## Theme selection
 
-**Settings → Interface → Theme** picks the theme: `<OPL>` or a disk theme from `THM/`, a `thm_<Name>` folder
+**Settings → Theme Settings → Theme** picks the theme: `<OPL>` or a disk theme from `THM/`, a `thm_<Name>` folder
 or one `thm_<Name>.tar` file (see [Theme engine](THEME_ENGINE.md), one-file themes).
 **Theme View** picks how it draws your games: **List**, **Coverflow (3)** or **Coverflow (5)** (the
 centered carousel with 3 or 5 covers), **PSBBN Flow** (the PSBBN Definitive Project Game Collection look) or **Grid** (rows and columns of
 covers; Up/Down move one row). `<OPL>` offers all of them; a disk
 theme offers the views its author declared (both Coverflow entries when it has a Coverflow view), and shows its default view for any other pick. **Default**
 uses the theme's own default. Holding **L3** for half a second on the main page switches to the next
-view the theme offers, in the order List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid, without
+view the theme offers, in the order List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid, Grid (7x2), without
 opening the settings. Apply and save to retain the choice. Fresh
 configurations start with `<OPL>` in the List view, 4:3 and Auto video mode; theme, view and aspect are
 separate settings. A configuration that saved the former `<Coverflow>` or `<PSBBN Flow>` theme loads
 `<OPL>` with that view, and the next save writes `<OPL>` plus `theme_view=`. The two Coverflow entries are saved as `theme_view=coverflow` plus
 `coverflow_count=3` or `5`, the keys earlier builds used, so an older configuration keeps its count
-and the Coverflow Settings page no longer has a Cover Count row.
+and the Layout Settings page no longer has a Cover Count row.
 
-**Library**, right under Theme View, picks **Pages** (every device keeps its own tab) or **All Games
+**Settings → Interface → Library** picks **Pages** (every device keeps its own tab) or **All Games
 List** (one page with the games of every started device; see [Game library](GAME-LIBRARY.md#all-games-list)).
 It works with every view and is the same `all_games` setting as **Game Sources → All Games List**.
 
-**Alternate Background**, under Library, shows the theme's second background when its author gave one
+**Alternate Background** shows the theme's second background when its author gave one
 (`alt=` in `conf_theme.cfg`; idea: [KrahJohlito](https://github.com/KrahJohlito)), so one theme can ship two looks. It is Off on fresh
 configurations and saved as `theme_alt_bg=1`. A theme without `alt=` looks the same either way, and only
 a theme with `alt=` is reloaded when the setting changes. Per-game background art still wins over the
 theme's picture while a game is selected. See
 [THEME_ENGINE.md, Alternate background](THEME_ENGINE.md#alternate-background-alt--this-fork).
 
-**Boot Theme Wait**, under Alternate Background, is how many seconds (0 to 10) the start-up screen waits
+**Boot Theme Wait** in Theme Settings is how many seconds (0 to 10) the start-up screen waits
 for your saved theme while the drive that holds it is still starting up, so the built-in theme does not show
 for a moment first. It is Off (0) on fresh configurations: the menu opens right away and the saved theme
 replaces the built-in one as soon as its drive is up. Saved as `boot_theme_wait`; 6 is the old fixed wait.
 
-**User Wallpaper**, under Boot Theme Wait, draws your own picture behind the main pages (games, apps,
+**User Wallpaper** draws your own picture behind the main pages (games, apps,
 PS1 and Favourites) in any theme, the built-in one included (requested by Berion). Put it beside
 `settings_riptopl.cfg`, in the folder your settings are saved in, named `wallpaper.png` (for example
 `mc0:/OPL/wallpaper.png`). It must be a PNG of at most 512 x 512 pixels with an 8-bit (256 colour) palette; it is
-stretched to the screen like a theme background. In the built-in theme the full-screen inceBtion picture over
-the background is left out while the wallpaper shows. Disk themes keep all their pictures, so one that lays an
+stretched to the screen like a theme background. The built-in theme uses the wallpaper in place of
+its default PSBBN background. Disk themes keep all their pictures, so one that lays an
 opaque full-screen picture over its background still hides the wallpaper. Anything else, or no file, keeps the theme's background
 and a message says why. The info pages keep the theme's own background, and per-game background art
 (Background Art) still wins while a game is selected. It is Off on fresh configurations and saved as
 `wallpaper=1`; changing it reloads the theme. *Not yet tested on hardware.*
 
-Both flow views rotate navigation on the main game list: Left/Right browse covers and Up/Down
-change sources. R3 remains Favorite, and info/settings screens keep their normal controls.
-**Coverflow Settings** tunes the `Coverflow` renderer; PSBBN Flow uses its fixed layout and
+**Ambient Effects**, under User Wallpaper in Theme Settings, draws a seamless 24-second crystal light
+scene over the built-in PSBBN backdrop and per-game background art, and over the Start menu, settings
+and dialog plasma. Foreground elements stay above the effect. Launching a game or app adds a 0.7-second
+convergence before the fade. **Off** keeps the static backdrops and original fade. On by default and
+saved as `ambient_effects=1`.
+*Not yet tested on hardware.*
+
+In the flow views, Left/Right browse covers. Coverflow shows devices in a left vertical list and
+Up/Down switches them immediately; PSBBN Flow keeps its existing device navigation. Grid wraps between
+its first and last rows, and its device sidebar separates the highlighted device from the active page:
+Up/Down highlights, Cross activates an inactive device, and Right/Circle returns without activating it.
+L1/R1 move 2 titles in Coverflow (3), 4 in Coverflow (5) and 1 in PSBBN Flow; List and Grid use page jumps. R3 toggles Favorite. See [Controls](CONTROLS.md).
+**Layout Settings** tunes the `Coverflow` renderer; PSBBN Flow uses its fixed layout and
 25-frame glide. All four views share the editable palette, artwork and audio settings.
 Theme authors declare views with `views=` and `<view>.` blocks; see the
 [Theme Engine reference](THEME_ENGINE.md#views-multi-view-themes--this-fork). Idea and design: [KrahJohlito](https://github.com/KrahJohlito).
@@ -74,23 +84,26 @@ Theme authors declare views with `views=` and `<view>.` blocks; see the
 
 ## Menu font size
 
-**Settings → Interface → Font Size.** Choose **Small**, **Default** or **Large**.
+**Settings → Interface → Font Size.** Choose from **50% through 150% in 5% increments**
+(21 settings). **100%** is the default, based on 17-pixel menu text. Each percentage scales the
+standard size to the nearest whole pixel; adjacent percentages may therefore render identically
+where both round to the same pixel size.
 
-The size change applies immediately and is saved with your settings. Standard menu text uses
-15, 17 or 19 pixels, with list rows and dialog spacing adjusted to match. Theme and language fonts
-using the standard 17-pixel size follow this choice, and so does a `font_CJK.ttf` fallback.
-Explicit custom theme point sizes stay unchanged.
+The change previews immediately and is saved as a percentage (`font_size=105`, for example).
+Older saved values are migrated automatically: **Small (0) → 90%** (15px),
+**Default (1) → 100%** (17px), **Large (2) → 110%** (19px). Standard menu text,
+translated UI, and the `font_CJK.ttf` fallback follow the setting, with list-row and dialog
+spacing recalculated. Explicit custom-theme point sizes stay unchanged.
 
 ---
 
 ## Button glyphs
 
-**Settings → Interface → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**.
+**Settings → Theme Settings → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**. A fresh install starts on **White**; a choice already saved is kept.
 
 These are the button pictures in the hint bar. **Theme** uses the theme's own glyphs, or the set its
 `glyph_set` key names. Each of the other choices replaces the glyphs on every theme. **Built-in** is the
-built-in set. **Standard** and **White** come from [RIPPS2](https://github.com/akilluminati47/RIPPS2) ([akilluminati47](https://github.com/akilluminati47)), drawn from its Adapt and Grunge
-themes. The change shows on the next frame and is saved with your settings. Theme authors can find the
+built-in set. **Standard** and **White** are additional built-in glyph sets (credit: [akilluminati47](https://gitlab.com/akilluminati247)). The change shows on the next frame and is saved with your settings. Theme authors can find the
 `glyph_set` key and the hint bar keys in the [Theme Engine reference](THEME_ENGINE.md#button-hints-and-glyphs).
 
 *Not yet tested on hardware.*
@@ -99,7 +112,7 @@ themes. The change shows on the next frame and is saved with your settings. Them
 
 ## Show Legend
 
-**Settings → Interface → Show Legend**, under User Wallpaper (requested by Berion). **Off** hides the button
+**Settings → Interface → Show Legend** (requested by Berion). **Off** hides the button
 legend at the bottom of the menu and of the game info page in every theme; the buttons keep working. **On**,
 the default, draws it as the theme lays it out (its `hints_*` keys). The change shows on the next frame and is
 saved as `show_legend=0`. *Not yet tested on hardware.*
@@ -108,18 +121,16 @@ saved as `show_legend=0`. *Not yet tested on hardware.*
 
 ## List Title and Description
 
-**Settings → Interface → List Title and Description.** Choose **Theme**, **On** or **Off**.
+**Settings → Theme Settings → List Title and Description.** Choose **Theme**, **On** or **Off**.
 
 Some themes show the `Title` and `Description` from each game's CFG beside the game list. **Theme**, the
 default, shows them the way the theme sets them, and a theme can leave them off its list pages with
 `list_cfg_text=0`. **On** shows them even then. **Off** hides them on every theme. The game info page shows
 them either way. The names in the list itself follow [Show CFG Titles in Game Lists](CFG-TITLES.md)
 instead. The change shows on the next frame and is saved with your settings (`list_cfg_text` in
-`settings_riptopl.cfg`). The built-in themes show these two on the info page only, so on them the setting
-changes nothing.
+`settings_riptopl.cfg`). Use **On** to show CFG text on layouts that support it.
 
-This comes from [RIPPS2](https://github.com/akilluminati47/RIPPS2) build 126, by
-[akilluminati47](https://github.com/akilluminati47). Theme authors can find the `list_cfg_text` key in the
+Credit: [akilluminati47](https://gitlab.com/akilluminati247). Theme authors can find the `list_cfg_text` key in the
 [Theme Engine reference](THEME_ENGINE.md#other-global-keys).
 
 *Not yet tested on hardware.*
@@ -197,7 +208,7 @@ still start any game on the list. Behind the password:
 
 * **Settings**, and the per-game / per-app settings screens (Triangle on a title)
 * **Rename** and **Delete** on a game entry
-* **Network compatibility update** and **Start NBD Server**
+* **Check for Updates**, **Date and Time**, **File Manager**, and **Start NBD Server**
 
 > It is not a content filter. If your aim is to stop a particular game being played, the parental
 > lock will not do it — it stops the library being *changed*, not played.
@@ -229,20 +240,54 @@ at the community forums for it.
 ### Background music
 
 **BGM is Ogg Vorbis** (`.ogg`). RiptOPL streams it rather than loading it into memory, so a long
-track costs no extra RAM. It looks in this order and takes the first that works:
+track costs no extra RAM.
+
+#### Per-game background music
+
+With **Background Music** enabled, RiptOPL first checks for a loose track in the selected game's
+source `ART/` folder:
+
+`<source-prefix>ART/<startup-key>_BGM.ogg`
+
+For example, with a source prefix of `mass0:/` and a startup key of `SLUS_203.12`, the full
+path is `mass0:/ART/SLUS_203.12_BGM.ogg`.
+
+The key is the exact source startup/name key RiptOPL gets for the selected row, not the displayed
+CFG title. PS2 games normally use their startup ID. PS1 VCD/Ember games use the source's VCD name
+key rather than the disc serial, even when PS1 cover art is configured to use disc IDs. Use the
+`_BGM.ogg` suffix and extension exactly as shown, especially on case-sensitive sources.
+
+Place the track as a standalone file in the source's `ART/` folder. Per-game BGM does not read
+`.ogg` entries from `ART/art.tar`; that archive is for artwork images. Where a source exposes an
+alternate ART root, such as an NFS Ember export, RiptOPL checks that root as a fallback. Favorites,
+Apps and HTTP lists do not have a per-game ART path and use theme music instead.
+
+RiptOPL waits until the selected game has stayed highlighted for at least 45 GUI frames (about 0.75
+seconds at 60 fps) before switching, so scrolling does not restart the music on every row. The
+existence check and the switch run on the I/O worker, so the menu keeps drawing.
+
+The music follows the game artwork: **Cover Art** must be on and the active theme must show game
+artwork. A PS1 game's track is also picked up whenever the screen shows that game's details, as the
+info page does, even with Cover Art off.
+
+If the game has no track, or the file is not valid Ogg Vorbis, RiptOPL plays the first of these that
+opens:
 
 1. `<theme>/sound/bgm.ogg` — a disk theme's own music.
 2. The **Default Theme Music** path from Audio Settings.
-3. `THM/bgm.ogg` under the active settings home — **the built-in `<OPL>` theme only**, in
-   every view. A disk theme never falls through to this.
+3. `bgm.ogg` in RiptOPL's own folder — **the built-in `<OPL>` theme only**, in every view. On an APA
+   hard disk home (`__common/OPL` or `+OPL`) the file is `THM/bgm.ogg`; on every other device it sits
+   directly in the folder RiptOPL started from. A disk theme never falls through to this.
 
 That order is why a disk theme with its own `sound/bgm.ogg` ignores your Default Theme Music setting:
-the theme wins. To use your own track everywhere, pick a theme that ships no music of its own.
+when the game has no track of its own, the theme wins. To hear your own track with every game, pick a
+theme that ships no music of its own and add no per-game tracks.
 
 The track plays through the console's `audsrv`, which only has converters for some sample rates:
 44.1 kHz, 48 kHz, 32 kHz, 22.05 kHz and 11.025 kHz in mono or stereo, and 24 kHz or 12 kHz in stereo
 only. A file at any other rate, such as 16 kHz, plays no music at all; the menu carries on silently.
-Re-encode it at 44.1 kHz if in doubt.
+That goes for a per-game track too: nothing from the list above is played in its place. Re-encode the
+file at 44.1 kHz if in doubt.
 
 ### Sound effects
 

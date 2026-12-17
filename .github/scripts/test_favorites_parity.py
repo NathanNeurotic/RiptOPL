@@ -42,7 +42,7 @@ static int result, writes, finds;
 static bool present = true;
 static opl_io_module_t *oplGetModule(int mode) { assert(mode == 3); return present ? &module : nullptr; }
 static int favKindView(int kind) { assert(kind == 2); return 9; }
-static submenu_list_t *favFindVisibleSource(opl_io_module_t*, int id, const char *text, int view) {
+static submenu_list_t *favFindVisibleSource(opl_io_module_t*, int id, const char *text, int view, int = 0) {
     assert(writes == 1 && result && id == 17 && text && view == 9);
     ++finds; return &source;
 }
@@ -172,7 +172,9 @@ int main() {
 
 libview = read("src/ui/libview.cpp")
 view_enum = re.search(r"enum LIB_VIEW \{.*?\};", read("include/libview.h"), re.S).group()
-mode_enum = re.search(r"enum IO_MODES \{.*?\};", read("include/iosupport.h"), re.S).group()
+iosupport_h = read("include/iosupport.h")
+mode_enum = re.search(r"enum IO_MODES \{.*?\};", iosupport_h, re.S).group()
+mmce_helper = re.search(r"static inline int isMmceMode\(int mode\)\n\{.*?\n\}\n", iosupport_h, re.S).group()
 initial = libview[libview.index("#define LIB_VIEW_ENTRIES"):libview.index("// Mixed has")]
 run("fav_default", r'''
 #include <array>
@@ -180,7 +182,7 @@ run("fav_default", r'''
 #include <cstddef>
 #include <cstring>
 #define LIB_VIEW_STATE_NONE '-'
-''' + mode_enum + r'''
+''' + mode_enum + "\n" + mmce_helper + r'''
 #define BDM_MODE_LAST BDM_MODE7
 #define BDM_MODE_COUNT (BDM_MODE_LAST - BDM_MODE + 1)
 ''' + view_enum + "\n" + initial + function(libview, "static int libViewIsDeviceMode(") +
@@ -218,13 +220,21 @@ static uint32_t tick;
 #define CLOCKS_PER_SEC 1000000
 class Notifications {
 public:
-    void setToast(const char*); void drawToast();
+    void setToast(const char*, int iconId = -1); void drawToast();
     char toast_[TOAST_SIZE] = {0}; uint32_t toastStart_ = 0;
+    int toastIcon_ = -1;
     // The toast is drawn alone at the top: nothing stacks below it, so no y advance.
-    static int render(const char *text, int y, int yadd) { assert(text[0] && y == 10 && yadd == 0); ++draws; return y + yadd; }
+    static int render(const char *text, int y, int yadd, int iconId) {
+        assert(text[0] && y == 10 && yadd == 0);
+        drawnIcon = iconId;
+        ++draws;
+        return y + yadd;
+    }
     static int draws;
+    static int drawnIcon;
 };
 int Notifications::draws;
+int Notifications::drawnIcon;
 ''' + function(notify, "void Notifications::setToast(") + function(notify, "void Notifications::drawToast(") + r'''
 int main() {
     Notifications n; n.drawToast(); assert(!n.draws);
@@ -237,12 +247,88 @@ int main() {
     char longText[TOAST_SIZE + 100]; memset(longText, 'x', sizeof(longText) - 1); longText[sizeof(longText) - 1] = 0;
     n.setToast(longText); assert(strlen(n.toast_) == TOAST_SIZE - 1);
     n.setToast(nullptr); n.drawToast(); assert(!n.toast_[0]);
+    constexpr int testIcon = 3;
+    n.setToast("Tap for Filter", testIcon); n.drawToast(); assert(n.drawnIcon == testIcon);
+    n.setToast("Saving..."); n.drawToast(); assert(n.drawnIcon == -1);
 }
 ''')
 gui = read("src/ui/gui.cpp")
 main_loop = function(gui, "void Gui::mainLoop()")
-assert "#endif\n        gNotifications.drawToast();" in main_loop
+assert main_loop.index("showPendingToast();") < main_loop.index("gNotifications.drawToast();")
 assert function(gui, "void Gui::showToast(").index("startFrame();") < function(gui, "void Gui::showToast(").index("gNotifications.drawToast();")
+
+run("wallpaper_toast", r'''
+#include <cassert>
+#include <cstring>
+
+static bool gEnableNotifications, languageLoaded;
+static int threadId = 7, frames, translations, toasts;
+static const char *lastToast;
+static int GetThreadId() { return threadId; }
+static void DIntr() {}
+static void EIntr() {}
+static void guiDrawOverlays() {}
+static const char *_l(int id) {
+    assert(id == 42 && threadId == 7);
+    ++translations;
+    return languageLoaded ? "Portuguese" : "English";
+}
+static struct {
+    void setToast(const char *text, int) { lastToast = text; ++toasts; }
+    void drawToast() {}
+} gNotifications;
+class Gui {
+public:
+    void showToast(const char *text, int iconId);
+    void showToastId(int strId);
+    void showPendingToast();
+    void startFrame() { ++frames; }
+    void show() {}
+    void endFrame() {}
+
+    int guiThreadId_ = 7;
+    bool initComplete_ = false, mainLoopStarted_ = false;
+    volatile int pendingToastId_ = -1;
+};
+''' + ''.join(function(gui, "void Gui::" + name + "(")
+              for name in ("showToast", "showToastId", "showPendingToast")) + r'''
+int main() {
+    Gui gui;
+    threadId = 8;
+    gui.showToastId(42);
+    gui.showToast("pre-init worker", -1);
+    assert(!frames && !translations && !toasts);
+
+    threadId = 7;
+    gui.showPendingToast();
+    assert(!toasts && gui.pendingToastId_ == 42);
+    gui.initComplete_ = true; // the splash can still be running after GUI_INIT_DONE
+    gui.showToast("splash", -1);
+    assert(!frames && !translations && !toasts);
+    gui.mainLoopStarted_ = true;
+    gui.showPendingToast();
+    assert(!translations && !toasts && gui.pendingToastId_ == -1);
+
+    Gui enabled;
+    gEnableNotifications = true;
+    enabled.showToastId(42); // boot settings can also run on the GUI thread
+    assert(!translations && !toasts);
+    languageLoaded = true;
+    enabled.initComplete_ = enabled.mainLoopStarted_ = true;
+    enabled.showPendingToast();
+    enabled.showPendingToast();
+    assert(!frames && translations == 1 && toasts == 1 && !strcmp(lastToast, "Portuguese"));
+
+    gEnableNotifications = false;
+    enabled.showToastId(42); // interactive Settings feedback is still shown
+    assert(!frames && toasts == 2);
+    enabled.showToast("action", -1);
+    assert(frames == 1 && toasts == 3 && !strcmp(lastToast, "action"));
+    threadId = 8;
+    enabled.showToast("late worker", -1);
+    assert(frames == 1 && toasts == 3);
+}
+''')
 
 theme = read("src/gfx/themeelems.cpp")
 draw = function(theme, "void drawItemsList(")

@@ -99,10 +99,10 @@ static unsigned char *LM_Response(const unsigned char *LMpasswordhash, unsigned 
 /*
  * GenerateLMHashes: function used to generate LM/NTLM hashes
  */
-static void GenerateLMHashes(char *Password, int PasswordType, u8 *EncryptionKey, int *PasswordLen, char *Buffer)
+static void GenerateLMHashes(char *Password, int PasswordType, u8 *EncryptionKey, int *PasswordLen, char *Buffer, u8 *Hashes)
 {
-    u8 LMpasswordhash[16];
-    u8 NTLMpasswordhash[16];
+    u8 *LMpasswordhash = &Hashes[0]; // kept: cdvdman answers a later challenge from them (a reconnect)
+    u8 *NTLMpasswordhash = &Hashes[16];
     u8 LMresponse[24];
     u8 NTLMresponse[24];
 
@@ -131,7 +131,7 @@ void SmbInitHashPassword(server_specs_t *ss)
     if (ss->HashedFlag == 0) {
         /* generate the LM and NTLM hash then fill Password buffer with both hashes */
         if (strlen(ss->Password) > 0)
-            GenerateLMHashes(ss->Password, ss->PasswordType, ss->EncryptionKey, &ss->PasswordLen, ss->Password);
+            GenerateLMHashes(ss->Password, ss->PasswordType, ss->EncryptionKey, &ss->PasswordLen, ss->Password, ss->PasswordHash);
     }
 
     /* used to notify cdvdman that password are now hashed */

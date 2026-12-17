@@ -6,7 +6,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 source = (root/'modules/network/raudp/raudp.c').read_text()
 start = source.index('static int ra_resolve_mac(u32 ip)\n{')
-discover = source[start:source.index('\n}', source.index('static int ra_discover(void)\n{'))+2]
+discover = source[start:source.index('\n}', source.index('static int ra_discover(void)\n{', start))+2]
 harness = r'''
 #include <assert.h>
 #include <stdint.h>

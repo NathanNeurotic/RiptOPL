@@ -19,16 +19,43 @@ enum IO_MODES {
     ETH_MODE,
     HDD_MODE,
     APP_MODE,
-    MMCE_MODE,  // reserved: MMCE support returns with checklist item 1
+    MMCE_MODE,  // mmce0: (Slot 1)
     FAV_MODE,   // reserved: Favourites returns with checklist item 33
     UDPFS_MODE, // reserved (item 6); appended last so existing mode values don't shift
     HTTP_MODE,  // games.csv catalog + byte-range ISO reads; appended for the same reason
+    MMCE_MODE1, // mmce1: (Slot 2); appended last so existing mode values don't shift
 
     MODE_COUNT
 };
 
+typedef struct
+{
+    int terminalCleanup;
+    int launchTransition;
+} opl_deinit_policy_t;
+
+static inline opl_deinit_policy_t oplDeinitPolicy(int modeSelected, int terminal)
+{
+    opl_deinit_policy_t policy = {modeSelected == IO_MODE_SELECTED_ALL || modeSelected == IO_MODE_SELECTED_NONE, !terminal};
+    return policy;
+}
+
 #define BDM_MODE_LAST  BDM_MODE7
 #define BDM_MODE_COUNT (BDM_MODE_LAST - BDM_MODE + 1)
+
+#define MMCE_MODE_COUNT 2
+static inline int isMmceMode(int mode)
+{
+    return mode == MMCE_MODE || mode == MMCE_MODE1;
+}
+static inline int mmceModeSlot(int mode)
+{
+    return (mode == MMCE_MODE1) ? 1 : 0;
+}
+static inline int mmceSlotToMode(int slot)
+{
+    return (slot == 1) ? MMCE_MODE1 : MMCE_MODE;
+}
 
 enum START_MODE {
     START_MODE_DISABLED = 0,
@@ -55,6 +82,7 @@ enum ERROR_CODE {
     ERROR_ETH_SMB_OPENSHARE,
     ERROR_ETH_SMB_LISTSHARES,
     ERROR_ETH_SMB_LISTGAMES,
+    ERROR_ETH_SMB_DIALECT, // 306: smb2man and the server share no SMB dialect (an SMB 3.1.1-only server)
     // Ethernet (hardware) error codes
     ERROR_ETH_LINK_FAIL = 310,
     ERROR_ETH_DHCP_FAIL,
@@ -88,22 +116,30 @@ enum ERROR_CODE {
 #define KEEP_PFS_FDS_EXCEPTION    0x08
 // A DVR launch keeps the DVRP's dvr_pfsN: mounts: Neutrino opens its image through them.
 #define KEEP_DVR_MOUNTS_EXCEPTION 0x10
+// Ordinary homebrew Apps can keep the IOP/mounts without inheriting OPL's active EE pad DMA session.
+// The SDK freepad RPC servers remain registered after padEnd(); the new ELF can initialize them.
+#define APP_PAD_END_EXCEPTION     0x20
+// NBD takes over the live TCP/IP stack. Shares still disconnect before the server starts.
+#define KEEP_NET_EXCEPTION        0x40
 
 #define MODE_FLAG_NO_COMPAT  0x01 // no compat support
 #define MODE_FLAG_COMPAT_DMA 0x02 // Supports DMA compat flags
 #define MODE_FLAG_NO_UPDATE  0x04 // Retired updater capability bit; keep the flag value stable for existing support definitions.
 #define MODE_FLAG_READ_ONLY  0x08 // The device does not keep what is written (a read-only UDPBD/UDPFS IMG server).
 
-#define COMPAT_MODE_1 0x01 // Accurate Reads
-#define COMPAT_MODE_2 0x02 // Alternative data read method (Synchronous)
-#define COMPAT_MODE_3 0x04 // Unhook Syscalls
-#define COMPAT_MODE_4 0x08 // Skip Videos: Apply 0 (zero) file size to PSS videos and also skip Bink (.BIK) ones
-#define COMPAT_MODE_5 0x10 // Emulate DVD-DL
-#define COMPAT_MODE_6 0x20 // Disable IGR
-#define COMPAT_MODE_7 0x40 // Neutrino only: fix game buffer overrun (-gc=7)
-#define COMPAT_MODE_8 0x80 // Slow Reads: Accurate Reads with DVD media at the CD rate (~900KB/s), OPL core only
+#define COMPAT_MODE_1 0x01  // Accurate Reads: OPL core only; Neutrino MODE1 is NOP
+#define COMPAT_MODE_2 0x02  // Synchronous Reads: OPL core only; Neutrino MODE2 is NOP
+#define COMPAT_MODE_3 0x04  // Unhook Syscalls: supported by both OPL and Neutrino
+#define COMPAT_MODE_4 0x08  // Skip Videos: OPL core only (PSS/Bink video skip)
+#define COMPAT_MODE_5 0x10  // Emulate DVD-DL: OPL core only; Neutrino MODE5 is NOP
+#define COMPAT_MODE_6 0x20  // Disable IGR: OPL core only
+#define COMPAT_MODE_7 0x40  // Neutrino only: fix game buffer overrun (-gc=7)
+#define COMPAT_MODE_8 0x80  // Slow Reads: Accurate Reads with DVD media at the CD rate (~900KB/s), OPL core only
+#define COMPAT_MODE_9 0x100 // Seek Delay: wait like a disc seek before a read that jumps (IOPCORE_COMPAT_SEEK_DELAY), OPL core only; not Neutrino MODE9
 
-#define COMPAT_MODE_COUNT 8 // only count modes in use
+#define COMPAT_MODE_10 0x200 // Neutrino only: fast reads (-gc=0, Neutrino MODE0)
+
+#define COMPAT_MODE_COUNT 10 // only count modes in use
 
 #define OPL_MOD_STORAGE 0x00097000 //(default) Address of the module storage region
 

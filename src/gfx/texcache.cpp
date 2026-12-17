@@ -18,17 +18,14 @@
 #include "include/appsupport.h" // appGetArtMode -- APP rows are proxies for another device
 #include "include/favsupport.h" // favGetArtMode -- so are FAV rows
 #include "include/hddsupport.h" // hddGetArtArchivePath -- exact HDD tar home
+#include <stdint.h> // uintptr_t
 #include <kernel.h>
 #include <delaythread.h> // DelayThread -- must be included explicitly, it is not pulled in by kernel.h
 
 void cacheClearItem(cache_entry_t *item, int freeTxt)
 {
-    if (freeTxt && item->texture.Mem) {
-        rmUnloadTexture(&item->texture);
-        free(item->texture.Mem);
-        if (item->texture.Clut)
-            free(item->texture.Clut);
-    }
+    if (freeTxt && item->texture.Mem)
+        rmReleaseTexture(&item->texture);
 
     memset(item, 0, sizeof(cache_entry_t));
     item->texture.Mem = NULL;
@@ -39,6 +36,12 @@ void cacheClearItem(cache_entry_t *item, int freeTxt)
     item->qr = NULL;
     item->lastUsed = -1;
     item->UID = 0;
+}
+
+static int cacheSameArt(const image_cache_t *a, const image_cache_t *b)
+{
+    const char *pa = a->prefix() != NULL ? a->prefix() : "", *pb = b->prefix() != NULL ? b->prefix() : "";
+    return a->isPrefixRelative() == b->isPrefixRelative() && strcmp(pa, pb) == 0 && strcmp(a->suffix(), b->suffix()) == 0;
 }
 
 image_cache_t *cacheInitCache(int userId, const char *prefix, int isPrefixRelative, const char *suffix, int count)
@@ -76,6 +79,14 @@ image_cache_t *cacheInitCache(int userId, const char *prefix, int isPrefixRelati
     for (i = 0; i < count; ++i)
         cacheClearItem(&cache->content_[i], 0);
 
+    if (userId >= 0) { // game art: cacheRehomeLoaded may fill it from a cache of the theme load before
+        cache->generation_ = image_cache_t::sGeneration_;
+        for (const image_cache_t *c = image_cache_t::sLive_; c != NULL; c = c->nextLive_)
+            cache->artRank_ += c->generation_ == cache->generation_ && cacheSameArt(c, cache);
+        cache->nextLive_ = image_cache_t::sLive_;
+        image_cache_t::sLive_ = cache;
+    }
+
     return cache;
 
 allocation_failed:
@@ -88,12 +99,112 @@ allocation_failed:
     return NULL;
 }
 
+void cacheNewGeneration(void)
+{
+    image_cache_t::sGeneration_++;
+}
+
+// A cache of an earlier theme load is being destroyed while the caches of the load that replaces it exist (a
+// layout switch, a theme reload): move its loaded pictures, most recently drawn first, into the new load's cache
+// that takes its place -- the same art at the same position (artRank_), so the Games page's covers go to the new
+// Games cover cache and not to the Apps one, which holds the same art and would hide them from the page on
+// screen. Rows find them by key (cacheGetTextureEx's reunion by value); their old slot numbers are reset by
+// cacheRowPairsReady. A picture with no free slot to go to is left for the caller to free. Caller:
+// cacheDestroyCache, once no art request references `from`.
+void cacheDropCoversOnNextLoad(void)
+{
+    image_cache_t::sDropCoversBefore_ = image_cache_t::sGeneration_ + 1; // the caches made before the next theme load
+}
+
+void cacheDropArtOnNextLoad(void)
+{
+    image_cache_t::sDropArtBefore_ = image_cache_t::sGeneration_ + 1; // the caches made before the next theme load
+}
+
+void cacheDropLoadedArt(void)
+{
+    for (image_cache_t *c = image_cache_t::sLive_; c != NULL; c = c->nextLive_)
+        for (int i = 0; i < c->count_; i++)
+            if (c->content_[i].qr == NULL && c->content_[i].texture.Mem != NULL)
+                cacheClearItem(&c->content_[i], 1); // GUI thread: gsKit contact is correct here
+}
+
+int cacheIsPsbbnArt(const GSTEXTURE *txt)
+{
+    if (txt == NULL)
+        return 0;
+    for (const image_cache_t *c = image_cache_t::sLive_; c != NULL; c = c->nextLive_) {
+        uintptr_t at = (uintptr_t)txt, first = (uintptr_t)c->content_, end = (uintptr_t)(c->content_ + c->count_);
+        if (at >= first && at < end) {
+            const cache_entry_t *e = &c->content_[(at - first) / sizeof(cache_entry_t)];
+            return &e->texture == txt && e->psbbn;
+        }
+    }
+    return 0;
+}
+
+void cacheRehomeLoaded(image_cache_t *from)
+{
+    if (from->userId_ < 0 || from->generation_ == image_cache_t::sGeneration_)
+        return;
+    if (from->generation_ < image_cache_t::sDropCoversBefore_ && from->suffix() != NULL && strcmp(from->suffix(), "COV") == 0)
+        return; // Cover Art changed: these came from the other folder
+    if (from->generation_ < image_cache_t::sDropArtBefore_)
+        return; // Apps Art Source changed: these may have come from the other device
+
+    image_cache_t *to = image_cache_t::sLive_;
+    while (to != NULL && (to->generation_ != image_cache_t::sGeneration_ || to->artRank_ != from->artRank_ || !cacheSameArt(from, to)))
+        to = to->nextLive_;
+    if (to == NULL)
+        return;
+
+    int last = 0x7fffffff; // the newest stamp not yet offered; each pass offers the slots stamped just below it
+    for (;;) {
+        int stamp = 0;
+        for (int i = 0; i < from->count_; i++) {
+            const cache_entry_t *e = &from->content_[i];
+            if (e->qr == NULL && e->texture.Mem != NULL && e->key[0] != '\0' && e->lastUsed < last && e->lastUsed > stamp)
+                stamp = e->lastUsed;
+        }
+        if (stamp == 0)
+            return;
+        last = stamp;
+
+        for (int i = 0; i < from->count_; i++) {
+            cache_entry_t *e = &from->content_[i];
+            if (e->qr != NULL || e->texture.Mem == NULL || e->key[0] == '\0' || e->lastUsed != stamp)
+                continue;
+            cache_entry_t *room = NULL;
+            int j;
+            for (j = 0; j < to->count_; j++) {
+                cache_entry_t *t = &to->content_[j];
+                if (t->sourceMode == e->sourceMode && t->key[0] != '\0' && strcmp(t->key, e->key) == 0)
+                    break; // it has this one already
+                if (room == NULL && t->qr == NULL && t->texture.Mem == NULL && t->lastUsed < 0)
+                    room = t;
+            }
+            if (j < to->count_ || room == NULL)
+                continue;
+            rmUnloadTexture(&e->texture); // the texture manager knows a texture by its address
+            *room = *e;
+            room->UID = to->nextUID_++;
+            cacheClearItem(e, 0); // moved: the pixels are room's now
+        }
+    }
+}
+
 void cacheDestroyCache(image_cache_t *cache)
 {
     int i, ms = ART_FOREGROUND_DRAIN_MS;
 
     if (cache == NULL)
         return;
+
+    for (image_cache_t **link = &image_cache_t::sLive_; *link != NULL; link = &(*link)->nextLive_)
+        if (*link == cache) {
+            *link = cache->nextLive_;
+            break;
+        }
 
     // Belt and braces on top of the drain the CALLER should have done. The dangerous caller is
     // exactly one: endMutableImage via thmFree, i.e. a theme switch. The others destroy a fresh
@@ -122,6 +233,8 @@ void cacheDestroyCache(image_cache_t *cache)
         return;
     }
 
+    cacheRehomeLoaded(cache);
+
     for (i = 0; i < cache->count_; ++i) {
         cacheClearItem(&cache->content_[i], 1); // GUI thread: gsKit contact is correct here
     }
@@ -141,7 +254,7 @@ void cacheDestroyCache(image_cache_t *cache)
 //
 // FAV and APP rows are PROXIES -- their art lives on whatever device the underlying entry came from,
 // not on the proxy tab -- so resolve through to the real mode first.
-static int cacheRequestIsSIO2(item_list_t *list, const char *value)
+int cacheRequestIsSIO2(item_list_t *list, const char *value)
 {
     int mode;
 
@@ -161,7 +274,7 @@ static int cacheRequestIsSIO2(item_list_t *list, const char *value)
             mode = src;
     }
 
-    if (mode == MMCE_MODE)
+    if (isMmceMode(mode))
         return 1;
 
     return bdmModeIsSIO2(mode);
@@ -195,14 +308,20 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
         if (src >= 0)
             mode = src;
     }
+    int appArtChosen = 0;
     if (mode == APP_MODE && value != NULL) {
-        int src = appGetArtMode(value);
+        int src = appGetArtMode(value, &appArtChosen);
         if (src >= 0)
             mode = src;
     }
 
     if (mode == HDD_MODE)
         return hddGetArtArchivePath(list, path, pathSize);
+
+    // Apps Art Source (#585): the generic sweep serves the first device that has an archive, which may not be the
+    // chosen one. App pictures are then read as files from the chosen device only.
+    if (appArtChosen)
+        return -1;
 
     return 0;
 }
@@ -216,14 +335,45 @@ void cacheAbortOtherBackgrounds(image_cache_t *cache, const char *value)
 {
     int i;
 
+    DIntr();
     for (i = 0; i < cache->count_; i++) {
         cache_entry_t *entry = &cache->content_[i];
         if (entry->qr != NULL && entry->key[0] != '\0' && strcmp(entry->key, value) != 0)
             ((load_image_request_t *)entry->qr)->abortRequested = 1;
     }
+    EIntr();
 }
 
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority)
+void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority)
+{
+    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
+        gArtW.updateFocus(list, name);
+}
+
+unsigned int cacheArtFocusEpoch(void)
+{
+    return gArtW.focusEpoch;
+}
+
+void cacheParkAbsent(int *cacheId, int *uid)
+{
+    *cacheId = -2;
+    *uid = (int)gArtW.failEpoch;
+}
+
+bool ImageCache::isKnownAbsent(int cacheId, int uid) const
+{
+    if (cacheId == -2)
+        return cacheAbsenceIsCurrent(uid);
+    if (cacheId == CACHE_ID_PS1_BOTH_ABSENT)
+        return cacheAbsenceEpochIsCurrent(uid);
+    if (cacheId < 0 || cacheId >= count_)
+        return false;
+    const cache_entry_t *entry = &content_[cacheId];
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
+}
+
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
@@ -232,7 +382,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // A priority request is the highlighted cover. Move the global focus before ANY cache fast-path
     // return so even a cover that is already resident immediately invalidates queued lookahead from
     // the selection we just left.
-    if (isPriority)
+    const bool lookahead = isPriority == ART_REQUEST_LOOKAHEAD;
+    if (lookahead)
+        isPriority = 0;
+    if (isPriority && updateFocus)
         gArtW.updateFocus(list, value);
 
     // NO memo lookup here. This function runs for EVERY art element on screen EVERY frame --
@@ -241,6 +394,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // calls per frame on a 294 MHz CPU); the fast path below must stay a couple of integer
     // compares, exactly what the hardware-validated builds did. The memo is consulted at the
     // ENQUEUE decision instead -- the only place it saves anything real (an IO attempt).
+
+    // A PS1 serial can change after disc verification. Keep its misses associated with a
+    // real keyed slot instead of a row-wide -2 sentinel, and reject slots for the old key.
+    if (keepMissKey && (*cacheId < -1 || cache->slotKeyedOther(*cacheId, value)))
+        *cacheId = -1;
 
     if (*cacheId == -2) {
         // Parked as absent. Honour it only while it belongs to the CURRENT fail generation, so
@@ -255,7 +413,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         // whose UID happened not to match often enough to be noticed.
         if (*cacheId >= 0 && *cacheId < cache->count_) {
             cache_entry_t *entry = &cache->content_[*cacheId];
-            if (entry->UID == *UID) {
+            if (entry->sourceMode == list->mode && entry->UID == *UID) {
                 if (entry->qr) {
                     // Still loading -- but mark it as still WANTED. This stamp is the only evidence
                     // the worker has that anyone is still looking at this row (see cacheLoadImage).
@@ -277,8 +435,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        *cacheId = -2;
-                        *UID = (int)gArtW.failEpoch;
+                        if (!keepMissKey) {
+                            *cacheId = -2;
+                            *UID = (int)gArtW.failEpoch;
+                        }
                         return NULL;
                     }
                 } else {
@@ -308,7 +468,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             for (i = 0; i < cache->count_; i++) {
                 cache_entry_t *entry = &cache->content_[i];
 
-                if (entry->key[0] == '\0' || strcmp(entry->key, value) != 0)
+                if (entry->sourceMode != list->mode || entry->key[0] == '\0' || strcmp(entry->key, value) != 0)
                     continue;
 
                 if (entry->qr) { // already being loaded FOR US -- adopt it, do not queue a duplicate
@@ -331,8 +491,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        *cacheId = -2;
-                        *UID = (int)gArtW.failEpoch;
+                        *cacheId = keepMissKey ? i : -2;
+                        *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;
                         return NULL;
                     }
                     break; // stale memo: fall through and re-probe
@@ -349,6 +509,9 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             }
         }
     }
+
+    if (gArtW.mustPause(cache, list->mode, value))
+        return NULL;
 
     // Which bus this cover lives on decides whether it may be asked for mid-scroll. Resolved HERE,
     // on the GUI thread -- see cacheRequestIsSIO2 for why it cannot be done on the worker.
@@ -382,7 +545,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // waits behind somebody else's scenery -- seconds, on the evidence above. The stale-stamp
     // cancellation in cacheLoadImage cannot help, because the row it belongs to may still be on
     // screen and still stamping.
-    if (cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
+    if (!lookahead && cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
         cacheAbortOtherBackgrounds(cache, value);
 
     cache_entry_t *currEntry, *oldestEntry = NULL;
@@ -395,6 +558,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
     for (i = 0; i < cache->count_; i++) {
         currEntry = &cache->content_[i];
+        if (currEntry->qr && lookahead)
+            return NULL;
         if (currEntry->qr)
             continue;
         if (navHoldsCache && currEntry->lastUsed > 0)
@@ -463,8 +628,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->prev = NULL;
         req->queueEpoch = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread
+        req->psbbn = 0;
 
         cacheClearItem(oldestEntry, 1);
+        oldestEntry->sourceMode = list->mode;
         oldestEntry->qr = req;
         oldestEntry->UID = cache->nextUID_;
 
@@ -536,10 +703,19 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 // The row has one (cacheId, UID) pair for both values.
 GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *cacheUid, char *id, char *name, int isPriority)
 {
+    // The serial and filename are alternative artwork keys for ONE selected game.
+    // Changing focus between them cancels useful requests without any cursor movement.
+    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
+        gArtW.updateFocus(list, name);
+
     // Both values asked and parked absent in this fail generation: nothing to ask, no slot held.
+    // The memo also names the id that was asked. When disc verification replaces that id, ask
+    // for the new one; the name's absence alone must not answer for it.
+    bool idChanged = false;
     if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
-        if (cacheAbsenceIsCurrent(*cacheUid))
+        if (cacheBothAbsentIsCurrent(*cacheUid, id))
             return NULL;
+        idChanged = cacheAbsenceEpochIsCurrent(*cacheUid);
         *cacheId = -1;
     }
 
@@ -551,9 +727,11 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // cover when it failed, over and over. Once the slot is evicted the row asks for the id again,
     // which is when id art added since shows up.
     if (cache->holdsFallback(*cacheId, *cacheUid, name)) {
-        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority);
-        if (*cacheId == -2)
+        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+        if (*cacheId == -2) {
             *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
+            *cacheUid = cacheBothAbsentUid(id);
+        }
         return nameTex;
     }
 
@@ -564,21 +742,35 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // that claim evicted a visible cover, after every rebuild.
     {
         GSTEXTURE *adopted;
-        if (cache->adoptFallback(name, cacheId, cacheUid, &adopted))
-            return adopted;
+        if (cache->adoptFallback(list->mode, name, cacheId, cacheUid, &adopted)) {
+            if (*cacheId == CACHE_ID_PS1_BOTH_ABSENT) {
+                // A parked name absence speaks for the id asked with it, not for a new id.
+                if (idChanged)
+                    *cacheId = -1;
+                else
+                    *cacheUid = cacheBothAbsentUid(id);
+            }
+            // Adopted pending work needs the same current focus generation and promotion
+            // as a normal cache hit. Otherwise the worker may cancel it before reading.
+            if (*cacheId != -1) {
+                if (adopted == NULL && *cacheId >= 0)
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+                return adopted;
+            }
+        }
     }
 
     // UID alone cannot tell which value owns the slot: when another value does (or an absence is
     // parked with no value attached), let reunion-by-value find the id's own slot.
     if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, id))
         *cacheId = -1;
-    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority);
+    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);
     if (idTex != NULL)
         return idTex;
     if (*cacheId != -2) {
         // The id art is still loading (a re-probe after the name slot was evicted, say). Keep drawing the name
         // art the cache still holds instead of flashing the placeholder; NULL when there is none.
-        return cache->residentByValue(name);
+        return cache->residentByValue(list->mode, name);
     }
 
     // The id art is parked absent for this fail generation. That memo belongs to the id value: set
@@ -586,12 +778,13 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // the slot untouched (a loading or resident name entry owns the slot).
     int parkId = *cacheId, parkUid = *cacheUid;
     *cacheId = -1;
-    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority);
+    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
     if (*cacheId == -1) {
         *cacheId = parkId;
         *cacheUid = parkUid;
     } else if (*cacheId == -2) {
-        *cacheId = CACHE_ID_PS1_BOTH_ABSENT; // cacheUid already holds the fail generation
+        *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
+        *cacheUid = cacheBothAbsentUid(id); // the fail generation and the id that was asked
     } else {
         cache->markFallback(*cacheId, *cacheUid);
     }

@@ -17,6 +17,31 @@ import publish_editions as publisher
 
 
 class PublicationTests(unittest.TestCase):
+    def test_check_renders_notes_for_the_full_modular_inventory(self):
+        sha = "a" * 40
+        version = "v1.2.0-Beta-4445"
+        lite = publisher.publish_lite
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            names = [publisher.versioned(name, version) for name in lite.expected_assets("full")]
+            for name in (*names, "SHA256SUMS.txt", lite.ALL_SUMS):
+                (stage / name).touch()
+            candidate = (publisher.LITE, {"tag": lite.TAG}, stage, {})
+
+            with patch.object(sys, "argv", ["publish_editions.py", temp, "--check", "--modular", "full"]), \
+                    patch.object(publisher, "git", side_effect=[sha, "b" * 40 + "\x00Add modular Lite"]), \
+                    patch.object(publisher, "bundle_configurations"), \
+                    patch.object(publisher, "verify", return_value=[]), \
+                    patch.object(publisher, "lite_candidates", return_value=[candidate]), \
+                    patch.object(publisher, "release_version", return_value=version), \
+                    patch.object(publisher, "name_assets"), \
+                    patch.object(lite, "split_checksums"), \
+                    patch.object(lite, "release_notes", wraps=lite.release_notes) as notes, \
+                    patch.object(publisher, "gh") as gh:
+                publisher.main()
+                notes.assert_called_once()
+                gh.assert_not_called()
+
     def test_concise_notes_for_all_three_editions(self):
         sha = "a" * 40
         history = "b" * 40 + "\x00Fix [launch] <edge>"
@@ -24,56 +49,68 @@ class PublicationTests(unittest.TestCase):
             if "into" in options:
                 continue  # a companion's links are in its parent's notes
             with patch.object(publisher, "git", return_value=history) as git:
-                body = publisher.release_notes(options, sha, "NULD-v1.2.12" if options["ra"] else "v1.8.0", "v1.2.0-Beta-3925")
+                pin = json.loads(publisher.ORBIT_PIN.read_text(encoding="utf-8"))
+                runtime = Path(pin["asset"]).stem if options["ra"] else "v1.8.0"
+                body = publisher.release_notes(options, sha, runtime, "v1.2.0-Beta-3925")
             git.assert_called_once_with("log", "--no-merges", "-10", "--format=%H%x00%s", sha, "--")
             self.assertIn("## Changes\n\n", body)
             self.assertIn(r"Fix \[launch\] \<edge\>", body)
             self.assertIn("/commit/" + "b" * 40, body)
             self.assertIn("/commits/" + sha, body)
-            self.assertIn(f"**RiptOPL {options['title']}** `v1.2.0-Beta-3925`", body)
-            # The standard full kit leads the notes, before the changelog.
-            kit = f"RIPTOPL-{options['title']}-v1.2.0-Beta-3925.zip"
-            self.assertIn(f"**Recommended download:** [{kit}](https://github.com/NathanNeurotic/RiptOPL/releases/download/"
-                          f"{options['tag']}/{kit}) - the standard full install kit.", body)
-            self.assertLess(body.index("**Recommended download:**"), body.index("## Changes"))
-            self.assertIn(f"/releases/download/{options['tag']}/RIPTOPL-{options['title']}-v1.2.0-Beta-3925.zip)", body)
+            display = publisher.edition_display_name(options)
+            self.assertIn(publisher.release_table.link_ra_mentions(f"**{display}** `v1.2.0-Beta-3925`"), body)
+            # The shared buttons lead, followed by the notice and regular kit.
+            regular = ("https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/"
+                       "RIPTOPL-v1.2.0-Beta-3925.zip")
+            self.assertTrue(body.startswith(publisher.release_table.download_buttons() +
+                "> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit Recommended "
+                f"for Best Reliability and Compatibility.\n>\n> Regular Build Kit: [RIPTOPL-v1.2.0-Beta-3925.zip]({regular})"
+                "\n\n"), body[:300])
+            kit = publisher.versioned(publisher.kit_archive_name(options), "v1.2.0-Beta-3925")
+            downloads = f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{options['tag']}"
+            label = "RetroAchievements install kit" if options["ra"] else "Full install kit"
+            self.assertIn(f"★ [{label}]({downloads}/{kit})", body)
+            self.assertLess(body.index("<details>"), body.index("## Changes"))
+            self.assertLess(body.index("## Changes"), body.index("</details>"))
+            self.assertLess(body.index("</details>"), body.index("## Downloads"))
+            self.assertLess(body.index("## Downloads"), body.index("### Loaders:"))
+            self.assertLess(body.index("### Loaders:"), body.index("### Other files:"))
+            self.assertEqual(body.count("<details>"), 1)
+            self.assertEqual(body.count("</details>"), 1)
+            self.assertTrue(body.rstrip().splitlines()[-1].startswith("|"))
+            # Every file of the channel has one link in the tables, and the tables link nothing else.
+            names = {publisher.versioned(n, "v1.2.0-Beta-3925")
+                     for n in publisher.channel_assets(next(e for e, o in publisher.EDITIONS.items() if o is options))}
+            names.add("SHA256SUMS.txt")
+            tables = body.split("## Downloads", 1)[1]
+            self.assertEqual(set(re.findall(re.escape(downloads) + r"/([^)\s]+)\)", tables)), names)
             elf = "RIPTOPL-RA.ELF" if options["ra"] else "RIPTOPL.ELF"
-            psu = "APP_RIPTOPL-RA.psu" if options["ra"] else "APP_RIPTOPL.psu"
-            self.assertIn(f"/{elf})", body)
-            self.assertIn(f"/{psu})", body)
-            self.assertIn(f"/releases/download/{options['tag']}/RIPTOPL-LANGS-v1.2.0-Beta-3925.zip)", body)
-            # The standalone ELF and PSU have no CREDITS beside them: the notes name usmb2 and its licence.
-            self.assertIn(f"- [usmb2 licence](https://github.com/NathanNeurotic/RiptOPL/releases/download/{options['tag']}"
-                          "/LICENSE-USMB2.txt) - every loader embeds [usmb2](https://github.com/sahlberg/usmb2) by "
-                          "[Ronnie Sahlberg](https://github.com/sahlberg), used under the MIT licence.\n", body)
-            self.assertLess(body.index(f"/{psu})"), body.index("/LICENSE-USMB2.txt)"))
-            # Every published loader links Mbed TLS: the notes link its licence at the built commit.
-            self.assertIn("/third_party/mbedtls/LICENSE) - every loader here links "
-                          "[Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the Apache-2.0 licence.\n", body)
-            # Every archive link ends with the version; the ELF and PSU links never change.
-            for link in re.findall(r"\]\((\S+?)\)", body.split("## Downloads", 1)[1]):
+            self.assertIn(f"[PSU]({downloads}/APP_{elf[:-4]}.psu)", body)
+            self.assertIn(f"[ELF]({downloads}/{elf[:-4]}-UNPAKT.ELF)", body)
+            for link in re.findall(r"\]\((\S+?)\)", tables):
                 if link.endswith(".zip"):
                     self.assertTrue(link.endswith("-v1.2.0-Beta-3925.zip"), link)
-            if options["tag"] == "rolling-ra":
-                for name in ("RIPTOPL-RetroAchievements-IncebtIon-v1.2.0-Beta-3925.zip", "RIPTOPL-RA-IncebtIon.ELF",
-                             "APP_RIPTOPL-RA-IncebtIon.psu", "RIPTOPL-RA-VARIANTS-IncebtIon-v1.2.0-Beta-3925.zip"):
-                    self.assertIn(f"/releases/download/rolling-ra/{name})", body)
-            if not options["ra"]:  # the bug-report build sits right under the kit
+            if options["ra"]:  # installed unpacked RA loaders keep their old name until they update
+                self.assertIn("RIPTOPL-RA-UNPACKED.ELF", tables)
+            # The notes name usmb2 and its licence, and link Mbed TLS's licence at the built commit.
+            self.assertIn(f"[LICENSE-USMB2.txt]({downloads}/LICENSE-USMB2.txt)", body)
+            self.assertIn("[usmb2](https://github.com/sahlberg/usmb2) by [Ronnie Sahlberg](https://github.com/sahlberg), "
+                          "used under the MIT licence", body)
+            self.assertIn("/third_party/mbedtls/LICENSE), and embeds", body)
+            if not options["ra"]:
                 self.assertIn(f"/releases/download/{options['tag']}/RIPTOPL-BUGREPORT-v1.2.0-Beta-3925.zip)", body)
-                self.assertLess(body.index("[Bug-report build]"), body.index("[Loader ELF]"))
             else:
                 self.assertNotIn("BUGREPORT", body)
-            self.assertEqual({"rolling-ra": 7}.get(options["tag"], 9), sum(line.startswith("- [") for line in body.split("## Downloads\n\n", 1)[1].splitlines()))
             if options["ra"]:  # the RA kits ship ORBIT's runtime, and their notes link its pinned release
-                self.assertIn("Included build: NULD-v1.2.12 -- [NULD (formerly ORBIT) Neutrino RA runtime v1.2.12]"
-                              "(https://github.com/danielnuld/nuld/releases/tag/v1.2.12)", body)
+                self.assertIn(f"Included build: {runtime} -- [NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}]"
+                              f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']})", body)
                 self.assertIn("by [danielnuld](https://github.com/danielnuld)", body)
             else:
                 self.assertIn("Included build: v1.8.0 -- Neutrino.", body)
                 self.assertNotIn("ORBIT", body)
             self.assertNotIn("Release compiler", body)
             self.assertNotIn("Imported production documentation", body)
-            self.assertLess(len(body), 2900)  # the RA notes link eight versioned downloads, ORBIT, the usmb2 and Mbed TLS licences and the recommended kit
+            self.assertLess(len(body), 125000)  # GitHub's release body limit
 
     def test_ra_notes_refuse_a_runtime_other_than_the_pin(self):
         with patch.object(publisher, "git", return_value="b" * 40 + "\x00Fix"), self.assertRaises(ValueError):
@@ -81,7 +118,7 @@ class PublicationTests(unittest.TestCase):
 
     def test_notes_refuse_empty_history(self):
         with patch.object(publisher, "git", return_value=""), self.assertRaises(ValueError):
-            publisher.release_notes(publisher.EDITIONS["korium"], "a" * 40, "v1", "v1.2.0-Beta-1")
+            publisher.release_notes(publisher.EDITIONS["riptopl"], "a" * 40, "v1", "v1.2.0-Beta-1")
 
     def test_only_matching_integration_push_or_dispatch_can_publish(self):
         environment = {
@@ -129,7 +166,7 @@ class PublicationTests(unittest.TestCase):
         environment = {"GITHUB_REPOSITORY": "NathanNeurotic/RiptOPL", "GITHUB_EVENT_NAME": "push",
                        "GITHUB_REF": "refs/heads/rebuild/main", "GITHUB_SHA": sha}
         for successor in ("https://example/run", None):
-            with patch.object(sys, "argv", ["publish_editions.py", "dist"]), \
+            with patch.object(sys, "argv", ["publish_editions.py", "dist", "--modular", "full"]), \
                     patch.dict(publisher.os.environ, environment, clear=True), \
                     patch.object(publisher, "git", return_value=sha), \
                     patch.object(publisher, "bundle_configurations"), \
@@ -148,10 +185,10 @@ class PublicationTests(unittest.TestCase):
                         publisher.main()
                 upload.assert_not_called()
 
-    def test_only_incebtion_is_designated_latest(self):
-        self.assertEqual(set(publisher.EDITIONS), {"korium", "ra", "incebtion", "ra_incebtion"})
+    def test_only_riptopl_is_designated_latest(self):
+        self.assertEqual(set(publisher.EDITIONS), {"riptopl", "ra"})
         for edition in publisher.EDITIONS:
-            expected = "--latest=true" if edition == "incebtion" else "--latest=false"
+            expected = "--latest=true" if edition == "riptopl" else "--latest=false"
             self.assertEqual(publisher.latest_release_arg(edition), expected)
 
     def test_first_draft_release_creates_missing_tag(self):
@@ -163,8 +200,8 @@ class PublicationTests(unittest.TestCase):
 
     def test_existing_tag_moves_and_api_errors_do_not_create_tags(self):
         with patch.object(publisher.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "{}", "")), patch.object(publisher, "gh") as gh:
-            publisher.update_tag("owner/repo", "rolling-korium", "commit")
-        gh.assert_called_once_with("api", "repos/owner/repo/git/refs/tags/rolling-korium", "-X", "PATCH",
+            publisher.update_tag("owner/repo", "rolling", "commit")
+        gh.assert_called_once_with("api", "repos/owner/repo/git/refs/tags/rolling", "-X", "PATCH",
                                    "-f", "sha=commit", "-F", "force=true")
         for error in ("HTTP 401", "HTTP 403", "HTTP 500", "connection failed"):
             with patch.object(publisher.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", error)), patch.object(publisher, "gh") as gh:
@@ -181,7 +218,7 @@ class PublicationTests(unittest.TestCase):
     def test_gh_retries_transient_failures_then_gives_up(self):
         calls = []
 
-        def flaky(command, text):
+        def flaky(command, text, **kwargs):
             calls.append(command)
             if len(calls) < 3:
                 raise subprocess.CalledProcessError(1, command)
@@ -195,6 +232,51 @@ class PublicationTests(unittest.TestCase):
         with patch.object(publisher.subprocess, "check_output", side_effect=subprocess.CalledProcessError(1, "gh")), \
                 patch.object(publisher.time, "sleep"), self.assertRaises(subprocess.CalledProcessError):
             publisher.gh("release", "upload", "rolling-ra", "x")
+
+    def test_gh_waits_out_a_used_up_api_quota(self):
+        # Two rolling-lite publications in one hour spend the job token's quota. gh then answers
+        # "rate limit exceeded" (and "release not found" for lookups) until the quota resets, which
+        # the short retries never reach: wait for the reset, without spending a retry on it.
+        calls, sleeps = [], []
+
+        def limited(command, text, **kwargs):
+            calls.append(command)
+            if len(calls) == 1:
+                raise subprocess.CalledProcessError(1, command, stderr="HTTP 403: API rate limit exceeded for installation")
+            if len(calls) == 2:
+                raise subprocess.CalledProcessError(1, command, stderr="release not found")
+            return "ok\n"
+
+        quota = [0, 0]
+
+        def rate_limit(command, capture_output, text):
+            self.assertEqual(command, ["gh", "api", "rate_limit"])
+            return subprocess.CompletedProcess(command, 0, json.dumps(
+                {"resources": {"core": {"remaining": quota.pop(0), "reset": 1000 + 600}}}), "")
+
+        with patch.object(publisher.subprocess, "check_output", side_effect=limited), \
+                patch.object(publisher.subprocess, "run", side_effect=rate_limit), \
+                patch.object(publisher.time, "time", return_value=1000), \
+                patch.object(publisher.time, "sleep", side_effect=sleeps.append):
+            self.assertEqual(publisher.gh("release", "view", "rolling-lite"), "ok")
+        self.assertEqual(sleeps, [610, 610])
+        self.assertEqual(quota, [])
+
+        # A failure while quota remains is an ordinary transient one; a --clobber upload (retry=False)
+        # is never re-issued here, whatever the error, since its caller verifies the remote first.
+        sleeps.clear()
+        with patch.object(publisher.subprocess, "check_output",
+                          side_effect=[subprocess.CalledProcessError(1, "gh", stderr="release not found"), "ok"]), \
+                patch.object(publisher.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    [], 0, json.dumps({"resources": {"core": {"remaining": 5, "reset": 0}}}), "")), \
+                patch.object(publisher.time, "sleep", side_effect=sleeps.append):
+            self.assertEqual(publisher.gh("release", "view", "rolling-lite"), "ok")
+        self.assertEqual(sleeps, [publisher.RETRY_DELAYS[0]])
+        with patch.object(publisher.subprocess, "check_output",
+                          side_effect=subprocess.CalledProcessError(1, "gh", stderr="API rate limit exceeded")), \
+                patch.object(publisher.subprocess, "run") as run, self.assertRaises(subprocess.CalledProcessError):
+            publisher.gh("release", "upload", "rolling-lite", "--clobber", "x", retry=False)
+        run.assert_not_called()
 
     def release(self, folder, names):
         assets = []
@@ -224,9 +306,9 @@ class PublicationTests(unittest.TestCase):
                 if args[:2] == ("release", "view"):
                     return json.dumps(dict(id=1, assets=list(remote.values())))
                 if args[:2] == ("release", "download"):
-                    name = args[args.index("--pattern") + 1]
-                    downloads.append(name)
-                    (Path(args[args.index("--dir") + 1]) / name).write_bytes(names[name])
+                    downloads.append([args[i + 1] for i, arg in enumerate(args) if arg == "--pattern"])
+                    for name in downloads[-1]:
+                        (Path(args[args.index("--dir") + 1]) / name).write_bytes(names[name])
                 elif args[:2] == ("release", "upload"):
                     self.assertEqual(len(args[args.index("--clobber") + 1:]), 1)
                     file = Path(args[-1])
@@ -238,7 +320,7 @@ class PublicationTests(unittest.TestCase):
                 publisher.upload_verified("owner/repo", "rolling-ra", "a" * 40,
                                           "RA", Path("notes"), assets, True)
             self.assertEqual(uploads, ["new.zip", "changed.txt"])
-            self.assertEqual(downloads, ["changed.txt"])
+            self.assertEqual(downloads, [["changed.txt"]])
             self.assertNotIn("unchanged.txt", uploads)
 
     def test_successful_remote_upload_after_http_error_is_verified_not_redeleted(self):
@@ -349,7 +431,9 @@ class PublicationTests(unittest.TestCase):
                                                     "digest": "sha256:" + hashlib.sha256(b"old").hexdigest()},
                                                    {"name": "old.txt"}]))
                 if args[:2] == ("release", "download"):
-                    (Path(args[args.index("--dir") + 1]) / args[args.index("--pattern") + 1]).write_bytes(b"old")
+                    for i, arg in enumerate(args):
+                        if arg == "--pattern":
+                            (Path(args[args.index("--dir") + 1]) / args[i + 1]).write_bytes(b"old")
                 elif args[:2] == ("release", "upload") and str(folder) in args[-1]:
                     raise subprocess.CalledProcessError(1, "gh")
                 return ""
@@ -479,13 +563,13 @@ class PublicationTests(unittest.TestCase):
     def test_release_version_drops_the_hash_and_build_label(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            found = self.candidates(root, {"korium": "v1.2.0-Beta-3925-151fc05-PS2BUILD-Korium-GCC",
-                                           "incebtion": "v1.2.0-Beta-3925-151fc05-PS2BUILD-IncebtIon-GCC"})
+            found = self.candidates(root, {"riptopl": "v1.2.0-Beta-3925-151fc05-PS2BUILD-RiptOPL-LLVM",
+                                           "ra": "v1.2.0-Beta-3925-151fc05-PS2BUILD-RetroAchievements-GCC"})
             self.assertEqual(publisher.release_version(found), "v1.2.0-Beta-3925")
         with tempfile.TemporaryDirectory() as temporary:  # a v* tag names the build
             self.assertEqual(publisher.release_version(self.candidates(Path(temporary), {"ra": "v1.3.0-PS2BUILD-RetroAchievements-GCC"})), "v1.3.0")
         with tempfile.TemporaryDirectory() as temporary, self.assertRaisesRegex(ValueError, "different versions"):
-            publisher.release_version(self.candidates(Path(temporary), {"korium": "v1.2.0-Beta-3925-151fc05-PS2BUILD-Korium-GCC",
+            publisher.release_version(self.candidates(Path(temporary), {"riptopl": "v1.2.0-Beta-3925-151fc05-PS2BUILD-RiptOPL-LLVM",
                                                                          "ra": "v1.2.0-Beta-3926-1234567-PS2BUILD-RetroAchievements-GCC"}))
 
     def test_every_archive_name_ends_with_the_version(self):
@@ -493,37 +577,92 @@ class PublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)
             names = ["RIPTOPL.ELF", "APP_RIPTOPL.psu", "BUILD-MANIFEST.json", "RIPTOPL-src.zip", "RIPTOPL-LANGS.zip",
-                     "RIPTOPL-Korium.zip", "RIPTOPL-VARIANTS.zip", "RIPTOPL-DEBUG.zip", "RIPTOPL-BUGREPORT.zip"]
+                     "RIPTOPL.zip", "RIPTOPL-VARIANTS.zip", "RIPTOPL-DEBUG.zip", "RIPTOPL-BUGREPORT.zip"]
             sums = "".join(f"{hashlib.sha256(n.encode()).hexdigest()}  {n}\n" for n in names)
             for name in names:
                 (path / name).write_bytes(name.encode())
             (path / "SHA256SUMS.txt").write_text(sums)
-            publisher.name_assets([("korium", publisher.EDITIONS["korium"], path, {})], version)
+            publisher.name_assets([("riptopl", publisher.EDITIONS["riptopl"], path, {})], version)
             expected = {"RIPTOPL.ELF", "APP_RIPTOPL.psu", "BUILD-MANIFEST.json", "SHA256SUMS.txt",
-                        *(f"RIPTOPL-{k}-{version}.zip" for k in ("src", "LANGS", "Korium", "VARIANTS", "DEBUG", "BUGREPORT"))}
+                        f"RIPTOPL-{version}.zip",
+                        *(f"RIPTOPL-{k}-{version}.zip" for k in ("src", "LANGS", "VARIANTS", "DEBUG", "BUGREPORT"))}
             self.assertEqual({p.name for p in path.iterdir()}, expected)
             for line in (path / "SHA256SUMS.txt").read_text().splitlines():
                 digest, name = line.split("  ", 1)
                 self.assertEqual(hashlib.sha256((path / name).read_bytes()).hexdigest(), digest)
-        self.assertEqual(publisher.versioned("RIPTOPL-RetroAchievements-IncebtIon.zip", version),
-                         "RIPTOPL-RetroAchievements-IncebtIon-v1.2.0-Beta-3925.zip")
-        self.assertEqual(publisher.versioned("RIPTOPL-RA-IncebtIon.ELF", version), "RIPTOPL-RA-IncebtIon.ELF")
+        self.assertEqual(publisher.versioned("RIPTOPL-RetroAchievements.zip", version),
+                         "RIPTOPL-RetroAchievements-v1.2.0-Beta-3925.zip")
+        self.assertEqual(publisher.versioned("RIPTOPL-RA.ELF", version), "RIPTOPL-RA.ELF")
 
     def test_previous_builds_archives_are_removed_after_publication(self):
+        expected = {"RIPTOPLITE-N.ELF", "RIPTOPLITE-RA-N-v1.2.0-Beta-3925.zip",
+                    "SHA256SUMS.txt", "LICENSE-USMB2.txt"}
+        stale = {"RIPTOPLITE-RA-N-v1.2.0-Beta-3924.zip", "RIPTOPLITE-RA-SMB-v1.2.0-Beta-3923.zip",
+                 "APP_RIPTOPLITE-OLD.psu", "RIPTOPLITE-OLD.ELF", "LICENSE-LIBSMB2.txt", "RIPTOPLITE.zip",
+                 "RIPTOPLITE-USB.ELF", "RIPTOPLITE-RA-HDD-UNPAKT.ELF"}
+        state = expected | stale
         calls = []
 
         def fake(*args, retry=True):
-            calls.append(args)
             if args[:2] == ("release", "view"):
-                return json.dumps(dict(assets=[{"name": n} for n in (
-                    "RIPTOPL.ELF", "RIPTOPL-Korium.zip", "RIPTOPL-Korium-v1.2.0-Beta-3924.zip",
-                    "RIPTOPL-Korium-v1.2.0-Beta-3925.zip", "notes.txt")]))
+                return json.dumps(dict(assets=[{"name": n} for n in state]))
+            if args[:2] == ("release", "delete-asset"):
+                self.assertFalse(retry)
+                calls.append(args[3])
+                state.remove(args[3])
             return ""
 
         with patch.object(publisher, "gh", side_effect=fake):
-            publisher.remove_stale_archives("owner/repo", "rolling-korium", ["RIPTOPL.ELF", "RIPTOPL-Korium-v1.2.0-Beta-3925.zip"])
-        deleted = [c[3] for c in calls if c[:2] == ("release", "delete-asset")]
-        self.assertEqual(deleted, ["RIPTOPL-Korium-v1.2.0-Beta-3924.zip", "RIPTOPL-Korium.zip"])
+            publisher.remove_stale_archives("owner/repo", "rolling-lite", expected)
+        self.assertEqual(calls, sorted(stale))
+        self.assertEqual(state, expected)
+
+    def test_cleanup_retries_only_remaining_assets_after_failed_responses(self):
+        expected = {"RIPTOPL.ELF"}
+        state = expected | {"RIPTOPL-a.zip", "RIPTOPL-b.zip"}
+        deletes = []
+
+        def fake(*args, retry=True):
+            if args[:2] == ("release", "view"):
+                return json.dumps(dict(assets=[{"name": n} for n in state]))
+            name = args[3]
+            deletes.append(name)
+            if name == "RIPTOPL-a.zip":
+                state.remove(name)  # GitHub committed DELETE despite returning a 502
+                raise subprocess.CalledProcessError(1, "gh")
+            if deletes.count(name) == 1:
+                raise subprocess.CalledProcessError(1, "gh")
+            state.remove(name)
+            return ""
+
+        with patch.object(publisher, "gh", side_effect=fake), patch.object(publisher.time, "sleep") as sleep:
+            publisher.remove_stale_archives("owner/repo", "rolling", expected)
+        self.assertEqual(deletes, ["RIPTOPL-a.zip", "RIPTOPL-b.zip", "RIPTOPL-b.zip"])
+        self.assertEqual(state, expected)
+        sleep.assert_called_once_with(publisher.RETRY_DELAYS[0])
+
+    def test_cleanup_fails_closed_on_missing_unrecognized_or_undeletable_assets(self):
+        expected = {"RIPTOPL.ELF"}
+        for state, error, attempts in (
+                ({"RIPTOPL-old.zip"}, "missing before cleanup", 0),
+                (expected | {"manual-notes.txt"}, "manual review", 0),
+                (expected | {"RIPTOPL-old.zip"}, "final inventory", 1 + len(publisher.RETRY_DELAYS))):
+            with self.subTest(state=state):
+                def fake(*args, retry=True):
+                    if args[:2] == ("release", "view"):
+                        return json.dumps(dict(assets=[{"name": n} for n in state]))
+                    raise subprocess.CalledProcessError(1, "gh")
+
+                with patch.object(publisher, "gh", side_effect=fake) as gh, patch.object(publisher.time, "sleep"):
+                    with self.assertRaisesRegex(ValueError, error):
+                        publisher.remove_stale_archives("owner/repo", "rolling", expected)
+                self.assertEqual(sum(c.args[:2] == ("release", "delete-asset") for c in gh.call_args_list), attempts)
+        with patch.object(publisher, "gh") as gh:
+            with self.assertRaisesRegex(ValueError, "non-rolling"):
+                publisher.remove_stale_archives("owner/repo", "v1.3.0", expected)
+            with self.assertRaisesRegex(ValueError, "empty publication"):
+                publisher.remove_stale_archives("owner/repo", "rolling", [])
+            gh.assert_not_called()
 
     def refresh(self, fail=None, stays_draft=False, moves=True):
         calls = self.calls = []
@@ -545,13 +684,13 @@ class PublicationTests(unittest.TestCase):
             return ""
 
         with patch.object(publisher, "gh", side_effect=fake), patch.object(publisher.time, "sleep"):
-            publisher.refresh_release_date("owner/repo", "rolling-incebtion", ("--prerelease=false", "--latest=true"))
+            publisher.refresh_release_date("owner/repo", "rolling", ("--prerelease=false", "--latest=true"))
         return [c for c in calls if c[:2] == ("release", "edit")], state
 
     def test_republished_channel_gets_a_new_date_and_keeps_its_flags(self):
         edits, state = self.refresh()
-        self.assertEqual(edits, [("release", "edit", "rolling-incebtion", "--repo", "owner/repo", "--draft=true"),
-                                 ("release", "edit", "rolling-incebtion", "--repo", "owner/repo", "--draft=false",
+        self.assertEqual(edits, [("release", "edit", "rolling", "--repo", "owner/repo", "--draft=true"),
+                                 ("release", "edit", "rolling", "--repo", "owner/repo", "--draft=false",
                                   "--prerelease=false", "--latest=true")])
         self.assertEqual(state, dict(isDraft=False, publishedAt="2026-10-30T06:00:00Z"))
         # GitHub ignoring the flip is reported, not fatal: the channel is still published.

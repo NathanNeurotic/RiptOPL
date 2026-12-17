@@ -36,6 +36,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_NAME             "#Name"
 #define CONFIG_ITEM_LONGNAME         "#LongName"
 #define CONFIG_ITEM_SIZE             "#Size"
+#define CONFIG_ITEM_PS1_CFG_ID       "#Ps1CfgId" // runtime: serial fallback used when this CFG was populated
 #define CONFIG_ITEM_FORMAT           "#Format"
 #define CONFIG_ITEM_MEDIA            "#Media"
 #define CONFIG_ITEM_SYSTEM           "#System"   // console axis (PS1/PS2); #Media stays the disc axis (CD/DVD) -- FR #49
@@ -48,6 +49,9 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_COMPAT           "$Compatibility"
 #define CONFIG_ITEM_DMA              "$DMA"
 #define CONFIG_ITEM_CORE_LOADER      "$CoreLoader"
+#define CONFIG_ITEM_RETROPLORE_CORE  "$retrOPLoreCore"
+#define CONFIG_ITEM_RETROPLORE_MODES "$retrOPLoreModes"
+#define CONFIG_ITEM_RETROPLORE_ARGS  "$retrOPLoreArgs"
 #define CONFIG_ITEM_NEUTRINO_ARGS    "$NeutrinoArgs"
 #define CONFIG_ITEM_NEUTRINO_VIDEO   "$NeutrinoVideo"
 #define CONFIG_ITEM_NEUTRINO_GSMCOMP "$NeutrinoGsmComp" // -gsm ":c" field-flip half (0=off, 1-3=type); only emitted when $NeutrinoVideo is set
@@ -58,6 +62,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_EMBER_CONTROLLER "$EmberController" // per-game Ember controller override; 0 = inherit global
 #define CONFIG_ITEM_ILINK_ID         "$ILinkID"         // Optional native-core console identity, 16 hex digits
 #define CONFIG_ITEM_DNAS             "$DNAS"
+#define CONFIG_ITEM_RA_DISABLE       "$RADisable" // RA builds: 1 = launch this game without RetroAchievements; absent = follow the global switch
 #define CONFIG_ITEM_CONFIGSOURCE     "$ConfigSource"
 
 #define CONFIG_ITEM_OSD_SETTINGS_LANGID "$CustomLanguageValue"
@@ -78,6 +83,7 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_ENABLECHEAT  "$EnableCheat"
 #define CONFIG_ITEM_CHEATMODE    "$CheatMode"
 #define CONFIG_ITEM_ENABLEIMAGE  "$EnableImage"
+#define CONFIG_ITEM_ENABLEPNACH  "$EnablePnach"
 
 // + NNN: the remembered Select-mode cheat picks (cheatconfig.cpp)
 #define CONFIG_ITEM_CHEAT_SELECTION_PREFIX "$CheatSel"
@@ -90,10 +96,12 @@ enum CONFIG_INDEX {
 
 // OPL config keys
 #define CONFIG_OPL_THEME                      "theme"
-#define CONFIG_OPL_THEME_VIEW                 "theme_view"   // list/coverflow/psbbn/grid; absent = the theme's default view
-#define CONFIG_OPL_THEME_ALT_BG               "theme_alt_bg" // 1 = the theme's alt= background (themeviews.h); absent = its default=
-#define CONFIG_OPL_SHOW_LEGEND                "show_legend"  // 0 = no button legend (HintText, InfoHintText); absent = shown
-#define CONFIG_OPL_WALLPAPER                  "wallpaper"    // 1 = wallpaper.png in the settings folder behind the menus; absent = the theme's
+#define CONFIG_OPL_THEME_VIEW                 "theme_view"      // list/coverflow/psbbn/grid; absent = the theme's default view
+#define CONFIG_OPL_THEME_ALT_BG               "theme_alt_bg"    // 1 = the theme's alt= background (themeviews.h); absent = its default=
+#define CONFIG_OPL_SHOW_LEGEND                "show_legend"     // 0 = no button legend (HintText, InfoHintText); absent = shown
+#define CONFIG_OPL_SEL_STYLE                  "sel_style"       // SEL_STYLE_* bits for the selected list row; absent = 7 (all)
+#define CONFIG_OPL_WALLPAPER                  "wallpaper"       // 1 = wallpaper.png in the settings folder behind the menus; absent = the theme's
+#define CONFIG_OPL_AMBIENT_EFFECTS            "ambient_effects" // 0 = no procedural ambient backdrop; absent = On
 // Boot Theme Wait: seconds the intro waits for the saved theme; 0 = off
 #define CONFIG_OPL_BOOT_THEME_WAIT            "boot_theme_wait"
 #define CONFIG_OPL_LANGUAGE                   "language_text"
@@ -104,6 +112,9 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_TITLECOLOR                 "title_color"
 #define CONFIG_OPL_SEL_TEXTCOLOR              "sel_text_color"
 #define CONFIG_OPL_PLAS_BLEND_COLOR           "plasma_blend_color" // plasma gradient LOW end (parity-audit #15); doubles as the theme-cfg key
+#define CONFIG_OPL_PANEL_COLOR                "panel_color"        // the boxes behind menus and lists; doubles as the theme-cfg key
+#define CONFIG_OPL_PANEL_COLOR_SET            "panel_color_set"    // 0: panel_color follows bg_color (the original look)
+#define CONFIG_OPL_PANEL_OPACITY              "panel_opacity"      // percent of the boxes' usual opacity; doubles as the theme-cfg key
 #define CONFIG_OPL_ENABLE_NOTIFICATIONS       "enable_notifications"
 #define CONFIG_OPL_ENABLE_COVERART            "enable_coverart"
 #define CONFIG_OPL_ENABLE_DISCART             "enable_discart"
@@ -113,8 +124,12 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_ENABLE_ART_TAR             "enable_art_tar"
 #define CONFIG_OPL_ENABLE_ANALOG_NAV          "enable_analog_nav"
 #define CONFIG_OPL_ART_DELAY                  "art_delay"
+#define CONFIG_OPL_COVER_SHAPE                "cover_shape" // COVER_SHAPE_*: 0 Mixed (absent), 1 PS2, 2 PS1, 3 APP
+#define CONFIG_OPL_PS1_ART_NAMING             "ps1_art_naming"
+#define CONFIG_OPL_COVER_ART                  "cover_art"       // COVER_ART_*: 0 Normal (absent), 1 PSBBN, 2 Crop
+#define CONFIG_OPL_APPS_ART_SOURCE            "apps_art_source" // APPS_ART_SRC_*: 0 the app's own device (absent)
 #define CONFIG_OPL_WIDESCREEN                 "wide_screen"
-#define CONFIG_OPL_FONT_SIZE                  "font_size" // FONT_SIZE_* (fntsys.h); absent = Default
+#define CONFIG_OPL_FONT_SIZE                  "font_size" // 50-150% in steps of 5; legacy 0/1/2 migrated (fntsys.h)
 #define CONFIG_OPL_GLYPH_SET                  "glyph_set" // GLYPH_SET_* (themes.h); absent = the theme's
 #define CONFIG_OPL_DEFAULT_GAME_VIEW          "default_game_view"
 #define CONFIG_OPL_APPS_DISPLAY               "apps_display"
@@ -161,8 +176,15 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_VCD_FIRST_DISC_ONLY  "vcd_first_disc_only" // #118: hide discs 2+ of a multi-disc PS1 set from the device VCD lists
 #define CONFIG_OPL_VCD_SHOW_PP_POPS     "vcd_show_pp_pops"    // enumeration-only: list strict PP.<ID>.POPS.<name> one-game HDD partitions as VCDs
 #define CONFIG_OPL_HDD_GAME_LIST_CACHE  "hdd_game_list_cache"
+#define CONFIG_OPL_GAME_LIST_CACHE      "game_list_cache" // Cache Game List for the other devices: one bit each (GLC_*)
 #define CONFIG_OPL_EXIT_PATH            "exit_path"
-#define CONFIG_OPL_EXIT_MENU            "exit_menu" // EXIT_MENU_*; default the console's own exit
+#define CONFIG_OPL_CLOCK_ZONE           "clock_zone"       // minutes east of UTC, or CLOCK_ZONE_CONSOLE (default)
+#define CONFIG_OPL_CLOCK_SUMMER         "clock_summer"     // 1 adds an hour; used only with a chosen clock_zone
+#define CONFIG_OPL_CLOCK_SYNC           "clock_sync"       // 1 sets the clock from the Internet at every start; default 0
+#define CONFIG_OPL_SHOW_CLOCK           "show_clock"       // 1 draws the theme's DateTimeText (main-menu clock); default 0
+#define CONFIG_OPL_SHOW_TEMPERATURE     "show_temperature" // 1 shows the console temperature (TemperatureText, Start menu); default 0
+#define CONFIG_OPL_CRT_FILTER           "crt_filter"       // 1 draws scanlines over the menu (never games); default 0
+#define CONFIG_OPL_EXIT_MENU            "exit_menu"        // EXIT_MENU_*; default the console's own exit
 // Opt-in user override for WHERE settings are stored. Empty = the normal boot-dir/discovery home.
 // Bootstrapped by the cwd "config.path" redirect, because this key lives INSIDE the config that
 // the path points at -- see readConfigPathRedirect() in opl.c.
@@ -171,7 +193,9 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_AUTO_REFRESH         "autorefresh"
 #define CONFIG_OPL_DEFAULT_DEVICE       "default_device"
 #define CONFIG_OPL_AUTO_CREATE_VMC      "auto_create_vmc"
-#define CONFIG_OPL_IGR_MENU             "igr_menu" // the in-game menu (ee_core igrmenu.c): 0 off, 1 on
+#define CONFIG_OPL_IGR_MENU             "igr_menu"        // the in-game menu (ee_core igrmenu.c): 0 off, 1 on
+#define CONFIG_OPL_IGR_POWER_COMBO      "igr_power_combo" // the user's own power-off combo (PAD_* bits); 0 none
+#define CONFIG_OPL_IGR_ALT_COMBO        "igr_alt_combo"   // the user's own IGR combo (PAD_* bits); 1: the old L1+L2+R1+R2+L3+R3 toggle (#416)
 #define CONFIG_OPL_ENABLE_WRITE         "enable_delete_rename"
 #define CONFIG_OPL_HDD_SPINDOWN         "hdd_spindown"
 #define CONFIG_OPL_BDM_PREFIX           "usb_prefix" // Leave this "usb" for compatibility
@@ -182,6 +206,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_AUTOSTART_LAST       "autostart_last"
 #define CONFIG_OPL_BDM_MODE             "usb_mode" // Leave this "usb" for compatibility
 #define CONFIG_OPL_HDD_MODE             "hdd_mode"
+#define CONFIG_OPL_LITE_START_MODE      "lite_start_mode" // RiptOPLite only: its own source, kept apart from the full build's
 #define CONFIG_OPL_ETH_MODE             "eth_mode"
 #define CONFIG_OPL_APP_MODE             "app_mode"
 #define CONFIG_OPL_FAV_MODE             "fav_mode"
@@ -195,6 +220,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_MMCE_SLOT            "mmce_slot"
 #define CONFIG_OPL_MMCEIGR_SLOT         "mmceigr_slot"
 #define CONFIG_OPL_MMCE_GAMEID          "mmce_gameid"
+#define CONFIG_OPL_MMCE_GAMEID_MIGR     "mmce_gameid_slot_migrated"
 #define CONFIG_OPL_APPLY_GAMEID         "apply_gameid"
 #define CONFIG_OPL_MMCE_WAIT_CYCLES     "mmce_wait_cycles"
 #define CONFIG_OPL_MMCE_USE_ALARMS      "mmce_use_alarms"
@@ -228,6 +254,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_COVERFLOW_ANIM       "coverflow_anim"
 #define CONFIG_OPL_COVERFLOW_DIM        "coverflow_dim"
 #define CONFIG_OPL_GRID_LAYOUT          "grid_layout"
+#define CONFIG_OPL_GRID_COMPACT         "grid_compact" // 1: the Grid view draws as Grid (7x2); absent = 0, the Grid pick
 
 // RetroAchievements keys. Placed AFTER the block above, not inside it: an #ifdef in the middle
 // of a run of #defines splits clang-format's alignment group and reflows every line above it.
@@ -238,6 +265,9 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_RA_MODE               "ra_mode"
 #define CONFIG_OPL_RA_HOST_IP            "ra_host_ip"
 #define CONFIG_OPL_RA_EXPERIMENTAL_CARDS "ra_experimental_cards"
+#define CONFIG_OPL_RA_NETPAD             "ra_netpad"
+#define CONFIG_OPL_RA_PCGAMES            "ra_pc_games"
+#define CONFIG_OPL_RA_FLUSH              "ra_flush"
 #endif
 
 // Network config keys
@@ -251,6 +281,7 @@ enum CONFIG_INDEX {
 #define CONFIG_NET_SMB_IP_ADDR        "smb_ip"
 #define CONFIG_NET_SMB_NBNS           "smb_share_use_nbns"
 #define CONFIG_NET_SMB_SHARE          "smb_share"
+#define CONFIG_NET_SMB_EMBER_SHARE    "smb_ember_share"
 #define CONFIG_NET_SMB_USER           "smb_user"
 #define CONFIG_NET_SMB_PASSW          "smb_pass"
 #define CONFIG_NET_SMB_PORT           "smb_port"
@@ -258,6 +289,7 @@ enum CONFIG_INDEX {
 #define CONFIG_NET_HTTP_PORT          "http_port"
 #define CONFIG_NET_HTTP_BASE_PATH     "http_base_path"
 #define CONFIG_NET_NFS_EXPORT         "nfs_export"
+#define CONFIG_NET_NFS_EMBER_EXPORT   "nfs_ember_export"
 #define CONFIG_NET_NFS_WRITES         "nfs_writes"
 #define CONFIG_NET_NBD_DEFAULT_EXPORT "nbd_default_export"
 
@@ -310,6 +342,8 @@ char *configGetDir(void);
 // Full settings-home directory, not just its device. See src/config.c.
 const char *configGetHomePath(void);
 char *configGetLoadDir(void);
+// Full folder of the last master read, before recovery moves the save home. Empty on a miss.
+const char *configGetLoadHome(void);
 void configPrepareNotifications(const char *prefix);
 
 

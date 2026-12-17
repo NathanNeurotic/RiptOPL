@@ -91,14 +91,32 @@ void rmInvalidateTexture(GSTEXTURE *txt);
 /** Unload texture from texture manager, performance optimization */
 void rmUnloadTexture(GSTEXTURE *txt);
 
+/** Release a texture's VRAM, pixels and CLUT. HIRES uses direct uploads, so source pixels are free after upload. */
+void rmReleaseTexture(GSTEXTURE *txt);
+
 
 void rmDrawQuad(rm_quad_t *q);
 
-/** Queues a specified pixmap (tinted with colour) to be rendered on specified position */
-void rmDrawPixmap(GSTEXTURE *txt, int x, int y, short aligned, int w, int h, short scaled, u64 color, int reflection);
+/** Queues a specified pixmap (tinted with colour) to be rendered on specified position.
+ * Place and size are in 640x480 design units. A fractional value lands on the nearest display pixel below it, so
+ * something moving in a 720p or 1080i mode steps one display pixel at a time instead of one design unit (2 or 3
+ * display pixels); whole values are drawn exactly where they always were. */
+void rmDrawPixmap(GSTEXTURE *txt, float x, float y, short aligned, float w, float h, short scaled, u64 color, int reflection);
 
-void rmDrawOverlayPixmap(GSTEXTURE *overlay, int x, int y, short aligned, int w, int h, short scaled, u64 color,
-                         GSTEXTURE *inlay, int ulx, int uly, int urx, int ury, int blx, int bly, int brx, int bry, int reflection);
+void rmDrawOverlayPixmap(GSTEXTURE *overlay, float x, float y, short aligned, float w, float h, short scaled, u64 color,
+                         GSTEXTURE *inlay, float ulx, float uly, float urx, float ury, float blx, float bly, float brx, float bry,
+                         int reflection);
+
+/** Cover Shape: crops the art of the cover texture `cover` in the draws that follow until rmSetCoverCrop(NULL, ...).
+ * trim = left, top, right, bottom fractions cut off the art, then the rest is centre-cropped to `aspect` (the box's
+ * width / height, 0 for none). Only that texture is cropped (as a plain pixmap or an overlay's inlay); frames and
+ * every other picture are drawn as before. Only texture coordinates change: no read, no copy, no allocation. The art
+ * always fills the whole box. */
+void rmSetCoverCrop(GSTEXTURE *cover, const float *trim, float aspect);
+
+/** Applies the current cover crop to uv (u0, v0, u1, v1 in texels) when txt is the cropped cover, fitted to the whole
+ * box; returns 1 if it did. */
+int rmCoverCropUV(GSTEXTURE *txt, float uv[4]);
 
 /** Vertical pixel offset applied to the coverflow reflection (0 = flush under the cover, - = up, + = down). */
 void rmSetReflectionYOffset(int yoff);
@@ -120,11 +138,15 @@ void rmDrawLine(int x1, int y1, int x2, int y2, u64 color);
 void rmDrawTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors);
 void rmDrawBlendedTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors);
 
+/** Fades everything drawn after this call to alpha (0x80 = opaque, as a colour's alpha) and draws it `rise` virtual
+ * pixels lower. rmSetFade(0x80, 0) turns it off. The hold L3 layout switch uses it on the page's content. */
+void rmSetFade(u8 alpha, float rise);
+
 /** Starts the frame - first to call every frame */
 void rmStartFrame(void);
 
 /** Ends the frame - last to call every frame */
-void rmEndFrame(void);
+void rmEndFrame(bool updaterWait = false);
 
 /** Retire the previous HIRES command queue before freeing its texture buffers.
  * Call between frames while holding the GUI lock. Other video modes are already drained by rmEndFrame. */
@@ -143,6 +165,9 @@ void rmSetOverscan(int overscan);
  * When set, it will treat all pixmap widths/heights (not positions) as scaled with the ratios provided */
 void rmSetAspectRatio(enum rm_aratio dar);
 
+/** 1 when the active HIRES framebuffer is 16-bit, so art can use CT16S without losing output precision. */
+int rmUse16BitArt(void);
+
 /** 1 when the screen is 16:9: the Widescreen setting is on, or the video mode is natively 16:9 (720p, 1080i) */
 int rmIsWideDisplay(void);
 
@@ -158,6 +183,9 @@ int rmScaleX(int x);
 
 /** Scale y from 480 to native resolution */
 int rmScaleY(int y);
+
+// True when adjacent scanlines are displayed in alternating fields without blending.
+bool rmUnfilteredFields(void);
 
 /** Scale x from native to 640 resolution */
 int rmUnScaleX(int x);

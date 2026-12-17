@@ -63,6 +63,7 @@ static struct
         QueryPathInformationResponse_t queryPathInformationResponse;
         FindFirstNext2Request_t findFirstNext2Request;
         FindFirstNext2Response_t findFirstNext2Response;
+        FindClose2Request_t findClose2Request;
         NTCreateAndXRequest_t ntCreateAndXRequest;
         NTCreateAndXResponse_t ntCreateAndXResponse;
         OpenAndXRequest_t openAndXRequest;
@@ -493,7 +494,7 @@ lbl_session_setup:
     SSR->smbAndxCmd    = SMB_COM_NONE; // no ANDX command
     SSR->MaxBufferSize = CLIENT_MAX_BUFFER_SIZE;
     SSR->MaxMpxCount   = server_specs.MaxMpxCount >= 2 ? 2 : (u16)server_specs.MaxMpxCount;
-    SSR->VCNumber      = 1;
+    SSR->VCNumber      = 0;
     SSR->SessionKey    = server_specs.SessionKey;
     SSR->Capabilities  = capabilities;
 
@@ -764,7 +765,7 @@ int smb_QueryInformationDisk(int UID, int TID, smbQueryDiskInfo_out_t *QueryInfo
 }
 
 //-------------------------------------------------------------------------
-int smb_QueryPathInformation(int UID, int TID, PathInformation_t *Info, char *Path)
+int smb_QueryPathInformation(int UID, int TID, PathInformation_t *Info, char *Path, int basicOnly)
 {
     int r, PathLen, queryType;
     QueryPathInformationRequest_t *QPIR    = &SMB_buf.smb.queryPathInformationRequest;
@@ -817,10 +818,16 @@ query:
         return -EIO;
 
     // check there's no error
-    switch (QPIRsp->smbH.Eclass | (QPIRsp->smbH.Ecode << 16)) {
+    switch ((u32)(u16)QPIRsp->smbH.Eclass | ((u32)(u16)QPIRsp->smbH.Ecode << 16)) {
         // check there's no error
         case STATUS_SUCCESS:
             break;
+        case STATUS_NO_SUCH_FILE:
+        case STATUS_OBJECT_NAME_NOT_FOUND:
+        case STATUS_OBJECT_PATH_NOT_FOUND:
+        case DOSERR_FILE_NOT_FOUND:
+        case DOSERR_PATH_NOT_FOUND:
+            return -ENOENT;
         // check if access denied
         case STATUS_ACCESS_DENIED:
             return -EACCES;
@@ -837,6 +844,10 @@ query:
         Info->LastWrite      = BFI->LastWrite;
         Info->Change         = BFI->Change;
         Info->FileAttributes = BFI->FileAttributes;
+
+        // dopen only needs the attributes: one request per folder instead of two
+        if (basicOnly)
+            return 0;
 
         // a 2nd query is done with SMB_QUERY_FILE_STANDARD_INFO LevelOfInterest to get a valid 64bit size
         queryType = SMB_QUERY_FILE_STANDARD_INFO;
@@ -912,10 +923,16 @@ int smb_NTCreateAndX(int UID, int TID, char *filename, s64 *filesize, int mode)
     if (NTCRsp->smbH.Magic != SMB_MAGIC)
         return -EIO;
 
-    switch (NTCRsp->smbH.Eclass | (NTCRsp->smbH.Ecode << 16)) {
+    switch ((u32)(u16)NTCRsp->smbH.Eclass | ((u32)(u16)NTCRsp->smbH.Ecode << 16)) {
         // check there's no error
         case STATUS_SUCCESS:
             break;
+        case STATUS_NO_SUCH_FILE:
+        case STATUS_OBJECT_NAME_NOT_FOUND:
+        case STATUS_OBJECT_PATH_NOT_FOUND:
+        case DOSERR_FILE_NOT_FOUND:
+        case DOSERR_PATH_NOT_FOUND:
+            return -ENOENT;
         // check if access denied
         case STATUS_ACCESS_DENIED:
             return -EACCES;
@@ -988,10 +1005,16 @@ static int smb_LegacyOpenAndX(int UID, int TID, char *filename, s64 *filesize, i
     if (ORsp->smbH.Magic != SMB_MAGIC)
         return -EIO;
 
-    switch (ORsp->smbH.Eclass | (ORsp->smbH.Ecode << 16)) {
+    switch ((u32)(u16)ORsp->smbH.Eclass | ((u32)(u16)ORsp->smbH.Ecode << 16)) {
         // check there's no error
         case STATUS_SUCCESS:
             break;
+        case STATUS_NO_SUCH_FILE:
+        case STATUS_OBJECT_NAME_NOT_FOUND:
+        case STATUS_OBJECT_PATH_NOT_FOUND:
+        case DOSERR_FILE_NOT_FOUND:
+        case DOSERR_PATH_NOT_FOUND:
+            return -ENOENT;
         // check if access denied
         case STATUS_ACCESS_DENIED:
             return -EACCES;
@@ -1001,7 +1024,7 @@ static int smb_LegacyOpenAndX(int UID, int TID, char *filename, s64 *filesize, i
 
     r = (int)ORsp->FID;
 
-    if (smb_QueryPathInformation(UID, TID, &info, filename) >= 0)
+    if (smb_QueryPathInformation(UID, TID, &info, filename, 0) >= 0)
         *filesize = info.EndOfFile;
     else
         r = -1;
@@ -1387,8 +1410,19 @@ int smb_Rename(int UID, int TID, char *oldPath, char *newPath)
     return 0;
 }
 
+// ERRDOS/ERRbadfile denotes an empty initial FIND_FIRST2 search on SMB1.
+// Unlike STATUS_NO_MORE_FILES it does not represent a normal FIND_NEXT2 EOF.
+static int smbFindFirstEmptyDosStatus(int cmd, u32 status)
+{
+    return cmd == TRANS2_FIND_FIRST2 && status == DOSERR_FILE_NOT_FOUND;
+}
+
 //-------------------------------------------------------------------------
-int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info)
+// Batched search: with a batch buffer the server is asked for as many entries as fit in it, and
+// the reply is kept there because the next request reuses SMB_buf. One round trip per entry made a
+// folder of N entries cost N requests. A server that still answers one entry at a time works as
+// before. Without a buffer (batch == NULL) one entry is asked for and returned in info.
+int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info, u8 *batch, int batchSize, int *count)
 {
     int r, PathLen, offset;
     FindFirstNext2Request_t *FFNR    = &SMB_buf.smb.findFirstNext2Request;
@@ -1411,7 +1445,7 @@ int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info
 
     FFNR->smbTrans.ParamOffset   = (sizeof(FindFirstNext2Request_t) + 3) & ~3; // Keep aligned to a 4-byte boundary as required.
     FFNR->smbTrans.MaxParamCount = 256;                                        // Max Parameters len in reply
-    FFNR->smbTrans.MaxDataCount  = MAX_SMB_BUF - FFNR->smbTrans.MaxParamCount; // Max Data len in reply
+    FFNR->smbTrans.MaxDataCount  = batch ? batchSize : MAX_SMB_BUF - FFNR->smbTrans.MaxParamCount; // Max Data len in reply
 
     // Zero Pad1.
     memset((void *)(FFNR + 1), 0, FFNR->smbTrans.ParamOffset - sizeof(FindFirstNext2Request_t));
@@ -1420,7 +1454,7 @@ int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info
         FindFirst2RequestParam_t *FFRParam = (FindFirst2RequestParam_t *)&SMB_buf.smb.u8buff[FFNR->smbTrans.ParamOffset];
 
         FFRParam->SearchAttributes = ATTR_READONLY | ATTR_HIDDEN | ATTR_SYSTEM | ATTR_DIRECTORY | ATTR_ARCHIVE;
-        FFRParam->SearchCount      = 1;
+        FFRParam->SearchCount      = batch ? SMB_FIND_BATCH_COUNT : 1;
         FFRParam->Flags            = CLOSE_SEARCH_IF_EOS | RESUME_SEARCH;
         FFRParam->LevelOfInterest  = SMB_FIND_FILE_BOTH_DIRECTORY_INFO;
         FFRParam->StorageType      = 0;
@@ -1433,7 +1467,7 @@ int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info
         FindNext2RequestParam_t *FNRParam = (FindNext2RequestParam_t *)&SMB_buf.smb.u8buff[FFNR->smbTrans.ParamOffset];
 
         FNRParam->SearchID        = (u16)info->SID;
-        FNRParam->SearchCount     = 1;
+        FNRParam->SearchCount     = batch ? SMB_FIND_BATCH_COUNT : 1;
         FNRParam->LevelOfInterest = SMB_FIND_FILE_BOTH_DIRECTORY_INFO;
         FNRParam->ResumeKey       = 0;
         FNRParam->Flags           = CLOSE_SEARCH_IF_EOS | RESUME_SEARCH | CONTINUE_SEARCH;
@@ -1459,11 +1493,24 @@ int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info
     if (FFNRsp->smbH.Magic != SMB_MAGIC)
         return -EIO;
 
+    // DOS ERRDOS/ERRbadfile is an empty *initial* search, but a path
+    // failure elsewhere must still propagate instead of hiding the error.
+    if (smbFindFirstEmptyDosStatus(cmd, (u32)(u16)FFNRsp->smbH.Eclass | ((u32)(u16)FFNRsp->smbH.Ecode << 16))) {
+        info->EOS = 1;
+        return 1;
+    }
     // check there's no error
-    switch (FFNRsp->smbH.Eclass | (FFNRsp->smbH.Ecode << 16)) {
+    switch ((u32)(u16)FFNRsp->smbH.Eclass | ((u32)(u16)FFNRsp->smbH.Ecode << 16)) {
         // check there's no error
         case STATUS_SUCCESS:
             break;
+        // Windows SMB1 (srv.sys) ends FIND_NEXT2 with STATUS_NO_MORE_FILES and empty
+        // FIND_FIRST2 with STATUS_NO_SUCH_FILE (or DOS ERRDOS/ERRnofiles). Report clean EOF.
+        case STATUS_NO_MORE_FILES:
+        case STATUS_NO_SUCH_FILE:
+        case DOSERR_NO_MORE_FILES:
+            info->EOS = 1;
+            return 1;
         // check if access denied
         case STATUS_ACCESS_DENIED:
             return -EACCES;
@@ -1483,19 +1530,91 @@ int smb_FindFirstNext2(int UID, int TID, char *Path, int cmd, SearchInfo_t *info
 
     info->EOS = FFNRspParam->EndOfSearch;
 
+    // Empty successful searches are normal. Return a distinct no-entry result
+    // instead of -EINVAL, which POSIX readdir mistakes for an incomplete scan.
     if (FFNRspParam->SearchCount == 0)
-        return -EINVAL;
+        return FFNRspParam->EndOfSearch ? 1 : -EIO;
+
+    if (batch != NULL) {
+        int n, off = 0, len = FFNRsp->smbTrans.DataCount;
+
+        if (len > batchSize || len != FFNRsp->smbTrans.TotalDataCount ||
+            FFNRsp->smbTrans.DataOffset + len > (int)sizeof(SMB_buf.smb) || FFNRsp->smbTrans.DataOffset + len > r)
+            return -EIO;
+        memcpy(batch, FFRspData, len);
+        // Walk the chain once here, so smb_dread can trust every offset it follows.
+        for (n = 0; n < FFNRspParam->SearchCount;) {
+            const FindFirst2ResponseData_t *e = (const FindFirst2ResponseData_t *)&batch[off];
+
+            // A zero name length would make the name decoder read up to the next NUL instead.
+            if (off + (int)sizeof(FindFirst2ResponseData_t) > len || e->FileNameLen == 0 ||
+                e->FileNameLen > (u32)(len - off - (int)sizeof(FindFirst2ResponseData_t)))
+                return -EIO;
+            n++;
+            if (e->NextEntryOffset == 0)
+                break;
+            if (e->NextEntryOffset > (u32)(len - off))
+                return -EIO;
+            off += e->NextEntryOffset;
+        }
+        if (n != FFNRspParam->SearchCount)
+            return -EIO;
+        *count = n;
+        return 0;
+    }
+
+    smb_FindEntry((const u8 *)FFRspData, info);
+
+    return 0;
+}
+
+//-------------------------------------------------------------------------
+// Fill info from one SMB_FIND_FILE_BOTH_DIRECTORY_INFO entry; returns the offset to the next one.
+int smb_FindEntry(const u8 *entry, SearchInfo_t *info)
+{
+    const FindFirst2ResponseData_t *FFRspData = (const FindFirst2ResponseData_t *)entry;
 
     info->fileInfo.Created        = FFRspData->Created;
     info->fileInfo.LastAccess     = FFRspData->LastAccess;
     info->fileInfo.LastWrite      = FFRspData->LastWrite;
     info->fileInfo.Change         = FFRspData->Change;
     info->fileInfo.FileAttributes = FFRspData->FileAttributes;
-    if (FFRspData->FileAttributes & EXT_ATTR_DIRECTORY)
-        info->fileInfo.IsDirectory = 1;
+    info->fileInfo.IsDirectory    = (FFRspData->FileAttributes & EXT_ATTR_DIRECTORY) ? 1 : 0;
     info->fileInfo.AllocationSize = FFRspData->AllocationSize;
     info->fileInfo.EndOfFile      = FFRspData->EndOfFile;
     getStringField(info->FileName, FFRspData->FileName, FFRspData->FileNameLen);
+
+    return FFRspData->NextEntryOffset;
+}
+
+//-------------------------------------------------------------------------
+int smb_FindClose2(int UID, int TID, int SID)
+{
+    int r;
+    FindClose2Request_t *FCR = &SMB_buf.smb.findClose2Request;
+    CloseResponse_t *FCRsp   = &SMB_buf.smb.closeResponse;
+
+    ZERO_PKT_ALIGNED(FCR, sizeof(FindClose2Request_t));
+
+    FCR->smbH.Magic   = SMB_MAGIC;
+    FCR->smbH.Cmd     = SMB_COM_FIND_CLOSE2;
+    FCR->smbH.Flags   = SMB_FLAGS_CANONICAL_PATHNAMES;
+    FCR->smbH.Flags2  = SMB_FLAGS2_KNOWS_LONG_NAMES | SMB_FLAGS2_32BIT_STATUS;
+    FCR->smbH.UID     = (u16)UID;
+    FCR->smbH.TID     = (u16)TID;
+    FCR->smbWordcount = 1;
+    FCR->SearchID     = (u16)SID;
+
+    nb_SetSessionMessage(sizeof(FindClose2Request_t));
+    r = GetSMBServerReply(0, NULL, 0);
+    if (r <= 0)
+        return -ETIMEDOUT;
+
+    if (FCRsp->smbH.Magic != SMB_MAGIC)
+        return -EIO;
+
+    if (((u32)(u16)FCRsp->smbH.Eclass | ((u32)(u16)FCRsp->smbH.Ecode << 16)) != STATUS_SUCCESS)
+        return -EIO;
 
     return 0;
 }
@@ -1632,6 +1751,18 @@ int smb_Disconnect(void)
         while (recv(main_socket, &dummy, sizeof(dummy), 0) > 0)
             ;
 
+        lwip_close(main_socket);
+        main_socket = -1;
+    }
+
+    return 0;
+}
+
+//-------------------------------------------------------------------------
+int smb_AbortConnection(void)
+{
+    if (main_socket != -1) {
+        shutdown(main_socket, SHUT_WR);
         lwip_close(main_socket);
         main_socket = -1;
     }

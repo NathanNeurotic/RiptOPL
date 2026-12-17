@@ -124,14 +124,14 @@ def icn_bytes():
     return out + rle(texture())
 
 
-def icon_sys_bytes():
+def icon_sys_bytes(title_lines=TITLE):
     data = bytearray(ICON_SYS.read_bytes())
     if len(data) != 964 or data[:4] != b"PS2D":
         sys.exit("misc/icon.sys is not a 964-byte PS2D file")
-    title = (TITLE[0] + TITLE[1]).encode("shift_jis")
+    title = "".join(title_lines).encode("shift_jis")
     if len(title) > 68:
         sys.exit("title too long")
-    data[6:8] = struct.pack("<H", len(TITLE[0].encode("shift_jis")))  # line break, in bytes
+    data[6:8] = struct.pack("<H", len(title_lines[0].encode("shift_jis")) if title_lines[1] else 0)
     data[0xC0:0xC0 + 68] = title.ljust(68, b"\0")
     return bytes(data)
 

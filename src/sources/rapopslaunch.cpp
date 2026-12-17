@@ -84,7 +84,7 @@ int raPopsPrepare(const char *root, const char *watchRoot, const char *vcdPath, 
     cfg->count = GetWatchCount();
     cfg->bytes = GetWatchBytes();
     cfg->node_count = GetNodeCount();
-    if (!cfg->count || cfg->count > RA_WATCH_MAX || cfg->node_count > RA_NODE_MAX ||
+    if (!cfg->count || cfg->count > RA_WATCH_MAX || cfg->node_count > RA_NODE_MAX_PS1 ||
         cfg->bytes + cfg->node_count * RA_NODE_PAIR_BYTES > RA_SNAP_MAX_BYTES)
         goto done;
     memcpy(cfg->list, GetWatchList(), cfg->count * sizeof(unsigned int));
@@ -103,6 +103,11 @@ int raPopsPrepare(const char *root, const char *watchRoot, const char *vcdPath, 
         snprintf(cfg->host, sizeof(cfg->host), "%u.%u.%u.%u", host[0], host[1], host[2], host[3]);
     } else if (cfg->host_pinned) {
         snprintf(cfg->host, sizeof(cfg->host), "%u.%u.%u.%u", gRAHostIp[0], gRAHostIp[1], gRAHostIp[2], gRAHostIp[3]);
+    }
+    /* xeRAbora 2.1.0: the list's image hash rides behind the host, for raudp's "RAI1 <serial> <hash>". */
+    if (GetWatchHash()[0] != '\0') {
+        const size_t used = strlen(cfg->host);
+        snprintf(cfg->host + used, sizeof(cfg->host) - used, ",%s", GetWatchHash());
     }
     /* Ownership/absence was checked before preparation. O_EXCL is only a supplementary guard on
        backends that implement it; PS2 FAT currently ignores that flag. */

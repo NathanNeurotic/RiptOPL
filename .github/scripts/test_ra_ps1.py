@@ -24,6 +24,8 @@ with tempfile.TemporaryDirectory(prefix='ra-ps1-') as directory:
             subprocess.run(['gcc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', '-I', str(root), '-c', e, '-o', o], check=True)
             objs.append(o)
         compiler = ['g++', '-std=gnu++17'] if cxx else ['gcc', '-std=gnu99', '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast']  # IOP addresses are 32-bit
+        if name == 'snapshot' and os.name != 'nt':
+            compiler += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
         subprocess.run(compiler + ['-Wall', '-Wextra', '-Werror', '-I', str(root), str(path), *objs, '-o', str(exe)], check=True)
         subprocess.run([str(exe)], cwd=tmp, check=True)
 
@@ -250,7 +252,7 @@ int main(void) {
     assert(access("POPS/MODULE_9.IRX",0)==0);
     f=fopen("POPS/MODULE_9.IRX","wb");
     for(int i=0;i<4093;i++) fputc(0,f);
-    fputs("RIPTRA01",f);fclose(f);
+    fputs("RIPTRA02",f);fclose(f);
     replies[0]=0;replies[1]=0;replypos=0;
     assert(vcdConfirmCleanLaunch("")==0 && access("POPS/MODULE_9.IRX",0)==0);
     replies[0]=0;replies[1]=1;replypos=0;
@@ -258,7 +260,7 @@ int main(void) {
     replies[0]=1;replypos=0;
     assert(vcdConfirmCleanLaunch("")==1);
     assert(access("POPS/MODULE_9.IRX",0)<0);
-    f=fopen("POPS/MODULE_9.IRX","wb");fputs("RIPTRA01",f);fclose(f);
+    f=fopen("POPS/MODULE_9.IRX","wb");fputs("RIPTRA02",f);fclose(f);
     fail_remove=1;replies[0]=1;replies[1]=0;replypos=0;
     assert(vcdConfirmCleanLaunch("")==0 && access("POPS/MODULE_9.IRX",0)==0);
     replies[0]=1;replies[1]=1;replypos=0;
@@ -292,7 +294,7 @@ int main(void) {
     forced_read_errno=EIO;
     assert(vcdRemoveRaModule("")==-2 && access("POPS/MODULE_9.IRX",0)==0);
     forced_read_errno=0;
-    f=fopen("POPS/MODULE_9.IRX","wb");fputs("RIPTRA01",f);fclose(f);
+    f=fopen("POPS/MODULE_9.IRX","wb");fputs("RIPTRA02",f);fclose(f);
     forced_open_errno=EINTR;
     assert(vcdRemoveRaModule("")==-2 && access("POPS/MODULE_9.IRX",0)==0);
     forced_open_errno=0;
@@ -337,6 +339,8 @@ static int GetWatchBytes(void) {return 4;}
 static int GetNodeCount(void) {return 0;}
 static unsigned int *GetWatchList(void) {static unsigned int w=RA_WATCH_PACK(15,4);return &w;}
 static struct ra_node *GetNodeList(void) {return NULL;}
+static const char *watch_hash="";
+static const char *GetWatchHash(void) {return watch_hash;}
 static unsigned int raNetPeerIP(void) {return 0;}
 static int ethGetNetConfig(unsigned char *ip,unsigned char *m,unsigned char *g) {
     ip[0]=192;ip[1]=168;ip[2]=1;ip[3]=2;memset(m,255,4);memset(g,0,4);return network ? 0 : -1;
@@ -383,6 +387,11 @@ int main(void) {
     read_back();
     assert(cfg.host_pinned==1 && cfg.client_mode==1 && cfg.count==1 && cfg.bytes==4 && !strcmp(cfg.game_id,"P123456789abcde"));
     assert(!strcmp(loaded_key,cfg.game_id) && !strcmp(cfg.host,"10.0.0.0"));
+    /* A list with an image hash hands it to raudp behind the host. */
+    unlink("POPS/MODULE_9.IRX");watch_hash="0123456789abcdef0123456789abcdef";
+    assert(raPopsPrepare("","","game.vcd",1)==0);
+    read_back();watch_hash="";
+    assert(!strcmp(cfg.host,"10.0.0.0,0123456789abcdef0123456789abcdef"));
     assert(!memcmp(cfg.ipcfg,"192.168.1.2\0" "255.255.255.255\0" "0.0.0.0",cfg.ipcfg_len));
     /* Every module present, in load order, 16-byte aligned and intact. */
     assert(cfg.blob_off[RAPOPS_DEV9]==0 && cfg.blob_size[RAPOPS_DEV9]==11);
@@ -458,6 +467,29 @@ int main(void) {
     fail=0;ram[15]=8;rp_frame_values(1);
     assert(rp_snap->seq==seq+1 && snap[RA_SNAP_HDR]==8);
     assert(*(u32 *)(snap+RA_SNAP_TRAILER_OFF(5))==rp_snap->seq);
+    // Production IOP sampler resolves indexed chains and a dependent node.
+    struct ra_node nodes[]={{RA_NODE_PACK(0,0,1,4,4),0x1000,4},
+                            {RA_NODE_PACK(0,1,1,0,0),0x2000,1}};
+    rp_node_count=2;rp_nodes=nodes;
+    FreeSysMemory(rp_win);FreeSysMemory(rp_entry_off);FreeSysMemory(rp_node_val);FreeSysMemory(rp_stage);
+    assert(rp_setup());
+    ram[15]=0x20;ram[16]=ram[17]=ram[18]=0;
+    ram[0x1008]=3;ram[0x2003]=0x55;
+    rp_frame_values(1);
+    u32 pairs[4];memcpy(pairs,snap+RA_SNAP_HDR+5,sizeof(pairs));
+    assert(pairs[0]==0x1008 && pairs[1]==3 && pairs[2]==0x2003 && pairs[3]==0x55);
+    ram[15]=0;ram[0x1000]=2;rp_frame_values(1);
+    memcpy(pairs,snap+RA_SNAP_HDR+5,8);assert(pairs[0]==0x1000 && pairs[1]==2);
+    nodes[0].offset=0x300000;nodes[1].offset=0x2000;ram[0x2000]=0xAA;
+    rp_frame_values(1);memcpy(pairs,snap+RA_SNAP_HDR+5,sizeof(pairs));
+    assert(pairs[0]==0 && pairs[1]==0 && pairs[2]==0 && pairs[3]==0);
+    nodes[0].offset=0x1000;ram[0x1000]=0;
+    rp_frame_values(1);memcpy(pairs,snap+RA_SNAP_HDR+5,sizeof(pairs));
+    assert(pairs[0]==0x1000 && pairs[1]==0 && pairs[2]==0x2000 && pairs[3]==0xAA);
+    nodes[0].w|=RA_NODE_LEGACY;nodes[0].offset=0x2000;
+    rp_frame_values(1);memcpy(pairs,snap+RA_SNAP_HDR+5,8);
+    assert(pairs[0]==0 && pairs[1]==0);
+    FreeSysMemory(rp_win);FreeSysMemory(rp_entry_off);FreeSysMemory(rp_node_val);FreeSysMemory(rp_stage);
     puts("PASS: PS1 read windows, unaligned and last-byte reads, failed read suppresses frame, recovery and trailer");
 }
 ''')
@@ -483,10 +515,10 @@ int main(void) {
 #define FAV_KIND_VCD 1
 struct item_list { int mode; };
 typedef struct item_list item_list_t;
-typedef struct { char extension[8]; } base_game_info_t;
+typedef struct { char extension[8]; unsigned char vcdFolder; } base_game_info_t;
 static int gRATelemetry=1, gRABadges=1, gRABadgeSuffix=0, view=1, favkind=1, favmode=0, gVcdHideGameId;
 static char name[32]="First", startup[32]="First", full[256], usbPrefix[]="mass0:/games/";
-static base_game_info_t game={".VCD"};
+static base_game_info_t game={".VCD",0};
 static item_list_t usb={0}, favorite={FAV_MODE};
 struct GameSource {
     bool hasPrefix() const {return this==&usbSource;}
@@ -503,6 +535,20 @@ struct FavSupport {
     item_list_t *ownerView(int i,item_list_t *v) {(void)i;v->mode=favmode;return v;}
 };
 static FavSupport gFavSupport;
+static int rowHidden=0, probedFolder=0;
+// The real lookup: the owner's row by name, else the folder probed on the disk (0 when none).
+static int vcdLaunchGameFolder(item_list_t *owner, const char *root, const char *n) {
+    if (owner==NULL || root==NULL || n==NULL) return -1;
+    if (gsOf(owner)->hasGame() && !rowHidden && !strcmp(n,name)) return game.vcdFolder;
+    return probedFolder;
+}
+static int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int size) {
+    if (folder < 0 || folder > 10) return 0;
+    char dir[6] = "POPS";
+    if (folder) dir[4] = (char)('0' + folder - 1);
+    int n = snprintf(out, size, "%s%s/%s%s", root, dir, name, ext);
+    return n >= 0 && n < size;
+}
 namespace host {
 struct Library { int listRowView(item_list_t *x,int i) {(void)x;(void)i;return view;} };
 static Library theLibrary;
@@ -515,6 +561,8 @@ static const char *vcdDisplayNameForRow(item_list_t *x,int i,const char *text) {
 static int favGetItemKind(int i){(void)i;return favkind;}
 static int favGetItemSourceMode(int i){(void)i;return favmode;}
 static int bdmModeIsUSB(int m){return m==0;}
+static int smb_connected=1;
+static int ethIsSMBShareConnected(void){return smb_connected;}
 static int raVcdWatchKey(const char *p,char *out,int sz) {
     snprintf(full,sizeof(full),"%s",p);
     return snprintf(out,sz,"P123456789abcde")==15?0:-1;
@@ -530,6 +578,20 @@ int main(void) {
     raBadgeRefresh(&usb,1);
     assert(raBadgeText(&usb,0) && !strcmp(raBadgeText(&usb,0),"RA First"));
     assert(!strcmp(full,"mass0:/POPS/First.VCD"));
+    game.vcdFolder=3;
+    raBadgeRefresh(&usb,1);
+    assert(!strcmp(full,"mass0:/POPS2/First.VCD"));
+    full[0]='\0';
+    raBadgeRefresh(&favorite,1);
+    assert(!strcmp(full,"mass0:/POPS2/First.VCD"));
+    assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
+    // First disc only hides the device row: the favourite's folder comes from the disk.
+    rowHidden=1; probedFolder=3; full[0]='\0';
+    raBadgeRefresh(&favorite,1);
+    assert(!strcmp(full,"mass0:/POPS2/First.VCD"));
+    assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
+    rowHidden=0; probedFolder=0;
+    game.vcdFolder=0;
 
     raBadgeRefresh(&favorite,1);
     assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
@@ -583,8 +645,16 @@ int main(void) {
     assert(unlink("mass0:/games/RA/SLUS_210.65.wl")==0);
     f=fopen("smb0:RA/SLUS_210.65.wl","wb");
     assert(f);fputs("remote",f);fclose(f);
+    smb_connected=0;
+    raBadgeRefresh(&usb,1);
+    assert(raBadgeText(&usb,0)==NULL);
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0)==NULL);
+    smb_connected=1;
     raBadgeRefresh(&usb,1);
     assert(raBadgeText(&usb,0) && !strcmp(raBadgeText(&usb,0),"RA First"));
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
 
     gRABadges=0;raBadgeRefresh(&usb,1);
     assert(raBadgeText(&usb,0)==NULL);

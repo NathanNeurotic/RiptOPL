@@ -23,10 +23,10 @@
 #include "include/dialogs.h"
 #include "include/menusys.h"
 #include "include/system.h"
+#include "include/netsupport.h" // netAllowResumeOnce
 #include "include/debug.h"
 #ifdef __OPLDIAG
 #include "include/fntsys.h"
-#include <delaythread.h>
 #endif
 #include "include/config.h"
 #include "include/util.h"
@@ -53,6 +53,8 @@
 #include "include/cheatman.h"
 #include "include/sound.h"
 #include "include/xparam.h"
+#include "include/selfupdate.h" // oplSwapNicForUpdate
+#include <delaythread.h>        // oplSwapNicForUpdate pad retry
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioDopen/fileXioIoctl2/fileXioDclose used by BDM autolaunch
@@ -91,47 +93,20 @@ static void shutdownLwnbdNetwork(void)
 static int loadLwnbdSvr(int *teardownStarted)
 {
     int ret, padStatus, padTries;
-    int ethWasLoadedBeforePreflight;
     struct lwnbd_config
     {
         char defaultexport[32];
         uint8_t readonly;
     };
-    struct lwnbd_config config;
+    struct lwnbd_config config = {};
 
     *teardownStarted = 0;
 
     /* compat stuff for user not providing name export (useless when there was only one export) */
-    ret = strlen(gExportName);
-    if (ret == 0)
-        strcpy(config.defaultexport, "hdd0");
-    else
-        strcpy(config.defaultexport, gExportName);
+    snprintf(config.defaultexport, sizeof(config.defaultexport), "%s",
+             gExportName[0] != '\0' ? gExportName : "hdd0");
 
     config.readonly = !gEnableWrite;
-
-    /*
-     * Prove that the NIC can establish link and configuration while the live menu
-     * is still intact. In particular, an unplugged cable must not send the failure
-     * path through audioEnd(), unloadPads(), or the IOP reset used to restore a
-     * successfully-started server -- that is the reported freeze at the
-     * "NBD Server unloading..." screen (#307).
-     */
-    ethWasLoadedBeforePreflight = ethGetModulesLoaded();
-    ret = ethLoadInitModules();
-    if (ret != 0) {
-        if (!ethWasLoadedBeforePreflight)
-            shutdownLwnbdNetwork();
-        return ret;
-    }
-
-    /*
-     * If preflight brought up the stack solely for this check, return DEV9 to its
-     * prior ownership state. The normal post-teardown load below then starts from
-     * the same clean state as every other NBD launch.
-     */
-    if (!ethWasLoadedBeforePreflight)
-        shutdownLwnbdNetwork();
 
     /*
      * Support cleanup invalidates device-owned lists used by art requests.
@@ -160,6 +135,19 @@ static int loadLwnbdSvr(int *teardownStarted)
         return -1;
     }
 
+    // Check link before dismantling the menu (#307), after all cancellable drains.
+    // Keep this DEV9 reference until server shutdown or menu exit: releasing the last
+    // reference powers DEV9 off without an IOP reset, leaving the resident drivers dead
+    // for any retry and breaking the SMAP interlock.
+    // A stack that stopped part-way on an earlier try (a module or RPC bind that failed) resumes here
+    // rather than failing every later start: nothing powers DEV9 off and resets the stack any more.
+    netAllowResumeOnce();
+    ret = ethLoadInitModules();
+    if (ret != 0) {
+        ioBlockOps(0);
+        return ret;
+    }
+
     *teardownStarted = 1;
 
     // deinit audio lib while nbd server is running
@@ -167,24 +155,19 @@ static int loadLwnbdSvr(int *teardownStarted)
 
     guiExecDeferredOps();
 
-    // Deinitialize all support without shutting down the HDD unit.
-    // NOTE(rebuild): the fork passes a 3rd "spare a second mode" argument here; this tree's
-    // deinitAllSupport is still the 2-arg form, so the call is adapted rather than copied.
-    deinitAllSupport(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+    deinitAllSupport(KEEP_NET_EXCEPTION, IO_MODE_SELECTED_ALL);
     clearErrorMessage(); /* At this point, an error might have been displayed (since background tasks were completed).
                             Clear it, otherwise it will get displayed after the server is closed. */
 
     unloadPads();
 
-    ret = ethLoadInitModules();
-    if (ret == 0) {
-        ret = sysLoadModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL); /* gHDDStartMode ? */
-        if (ret >= 0) {
-            ret = sysLoadModuleBuffer(&lwnbdsvr_irx, size_lwnbdsvr_irx, sizeof(config), (char *)&config);
-            if (ret >= 0)
-                ret = 0;
-        }
-    }
+    ret = sysLoadModuleBuffer(&bdm_irx, size_bdm_irx, 0, NULL);
+    if (ret >= 0)
+        ret = sysLoadModuleBuffer(&ps2atad_irx, size_ps2atad_irx, 0, NULL);
+    if (ret >= 0)
+        ret = sysLoadModuleBuffer(&lwnbdsvr_irx, size_lwnbdsvr_irx, sizeof(config), (char *)&config);
+    if (ret >= 0)
+        ret = 0;
 
     if (ret != 0)
         shutdownLwnbdNetwork();
@@ -197,7 +180,7 @@ static int loadLwnbdSvr(int *teardownStarted)
     while (!padStatus && padTries++ < 100) {
         padStatus = startPads();
         if (!padStatus)
-            delay(50);
+            DelayThread(50 * 1000); // 50 ms. delay(50) spun about 12.5 s a try.
     }
     if (!padStatus)
         LOG("loadLwnbdSvr: pads did not start after teardown (%d tries)\n", padTries);
@@ -218,6 +201,8 @@ static void unloadLwnbdSvr(void)
     unloadPads();
 
     reset();
+    artIndexInvalidate();
+    cacheInvalidateFailMemo();
 
     LOG_INIT();
     LOG_ENABLE();
@@ -233,7 +218,7 @@ static void unloadLwnbdSvr(void)
     while (!ret && tries++ < 100) {
         ret = startPads();
         if (!ret)
-            delay(50);
+            DelayThread(50 * 1000); // 50 ms, ~5 s in all. delay(50) spun about 12.5 s a try.
     }
     if (!ret)
         LOG("unloadLwnbdSvr: pads did not start after IOP reset (%d tries)\n", tries);
@@ -263,7 +248,11 @@ void handleLwnbdSrv()
     // prepare for lwnbd, display screen with info
     guiRenderTextScreen(_l(_STR_STARTINGNBD));
     if (loadLwnbdSvr(&teardownStarted) == 0) {
-        snprintf(temp, sizeof(temp), "%s", _l(_STR_RUNNINGNBD));
+        u8 ip[4], mask[4], gateway[4];
+        if (ethGetNetConfig(ip, mask, gateway) >= 0 && (ip[0] | ip[1] | ip[2] | ip[3]))
+            snprintf(temp, sizeof(temp), "%u.%u.%u.%u:10809\n%s", ip[0], ip[1], ip[2], ip[3], _l(_STR_RUNNINGNBD));
+        else
+            snprintf(temp, sizeof(temp), "%s", _l(_STR_RUNNINGNBD));
         guiMsgBox(temp, 0, NULL);
     } else
         guiMsgBox(_l(_STR_STARTFAILNBD), 0, NULL);
@@ -276,6 +265,68 @@ void handleLwnbdSrv()
         unloadLwnbdSvr();
     }
 }
+
+#ifdef RIPTOPL_UPDATER
+// Check for Updates while UDPBD or UDPFS is the network protocol (src/ui/selfupdate.cpp). Those transports
+// keep the network adapter for the whole boot and have no unload, so the IOP is reset to take it back, as
+// Launchstation does when it switches network stacks (init.c switchNetworkStack ->
+// resetRuntimeDeviceState). take: the menu comes back without the UDP transport, so the updater can load
+// the menu's own network stack. !take: that stack is released and the menu comes back as saved. The
+// teardown and the way back are the NBD server's above. 0, or -1 when the menu's work could not be
+// drained in time; then the IOP was not reset (and !take has still put the saved protocol back).
+static int nicSwapProtocol, nicSwapUdpbd;
+
+int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
+{
+    if (take) {
+        if (sysIsPccfOwned())
+            return -1;
+    } else {
+        gNetworkProtocol = nicSwapProtocol; // first, so no failure below can leave it Off for a save
+        gEnableUDPBD = nicSwapUdpbd;
+        if (restoreSettingsOnly)
+            return -1; // a download RPC still owns the live stack; the saved protocol comes back on reboot
+    }
+    if (!cacheAbortMmceImageLoadsTimed(LWNBD_ART_DRAIN_TICKS) || !cacheCancelPendingImageLoadsTimed(LWNBD_ART_DRAIN_TICKS))
+        return -1;
+    ioBlockOpsTimed(1, LWNBD_IO_DRAIN_TICKS);
+    if (ioHasPendingRequests()) {
+        ioBlockOps(0);
+        return -1;
+    }
+
+    guiRenderTextScreen(_l(_STR_PLEASE_WAIT));
+    audioEnd();
+    guiExecDeferredOps();
+    deinitAllSupport(NO_EXCEPTION, IO_MODE_SELECTED_ALL);
+    clearErrorMessage();
+    if (!take)
+        shutdownLwnbdNetwork(); // the updater's stack, released before the reset (#307)
+    unloadPads();
+    reset();
+    artIndexInvalidate();
+    cacheInvalidateFailMemo();
+    if (take) {
+        nicSwapProtocol = gNetworkProtocol;
+        nicSwapUdpbd = gEnableUDPBD;
+        gNetworkProtocol = NET_PROTO_OFF;
+        gEnableUDPBD = 0;
+    }
+
+    restoreUpdateBootDevice();
+
+    padInit(0);
+    for (int tries = 0; !startPads() && tries < 100; tries++) // bounded, as unloadLwnbdSvr (#307)
+        DelayThread(50 * 1000);                               // 50 ms; delay() is a long busy loop
+    ioBlockOps(0);
+    initAllSupport(1);
+    audioInit();
+    sfxInit(0);
+    if (gEnableBGM)
+        bgmStart();
+    return 0;
+}
+#endif
 
 // ----------------------------------------------------------
 // --------------------- Init/Deinit ------------------------

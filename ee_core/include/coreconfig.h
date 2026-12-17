@@ -11,6 +11,33 @@
 #define EE_CORE_MAGIC_1 (0x4D616731)
 // #include "ee_core.h"
 
+// Shared loader-to-EE-core mode values. The launcher's source IDs have
+// different values, so keep the two enums in separate scopes there.
+#ifdef __cplusplus
+namespace eeCore
+{
+#endif
+enum GAME_MODE {
+    BDM_ILK_MODE,
+    BDM_M4S_MODE,
+    BDM_USB_MODE,
+    BDM_HDD_MODE,
+    ETH_MODE,
+    HDD_MODE,
+    MMCE_MODE,
+    HTTP_MODE,
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    DISC_MODE,
+#endif
+    BDM_CF_MODE = 32,
+    BDM_UDP_MODE,    // OPL-core UDPBD game: smap_udpbd after the reset
+    BDM_UFS_MODE,    // OPL-core UDPFS (block) game: udpfs_smap + udpfs_ministack + udpfs_bd after the reset
+    UDPFS_FILE_MODE, // OPL-core UDPFS Files game: udpfs_smap + udpfs_ministack + udpfs_fhi after the reset
+};
+#ifdef __cplusplus
+}
+#endif
+
 struct GsmConfig_t
 {
     s16 interlace;
@@ -102,10 +129,13 @@ struct EECoreConfig_t
        device. Module storage is kept for the whole game: the kernel wipes
        user memory only from ModuleStorageEnd up. */
     void *raWorkArea;
-    u32 raWorkBytes;    /* Actual reserved capacity, including node scratch words. */
-    int raClientMode;   /* RA_MODE_*: 1 selects the Caduceus bridge */
-    int raHostPinned;   /* a companion IP was configured: discovery asks only it */
-    char raHost[16];    /* the companion's IPv4, dotted; raudp's passive and pinned target */
+    u32 raWorkBytes;  /* Actual reserved capacity, including node scratch words. */
+    int raClientMode; /* RA_MODE_*: 1 selects the Caduceus bridge */
+    int raHostPinned; /* a companion IP was configured: discovery asks only it */
+    /* raudp's host argument, copied as it is: the companion's IPv4, dotted (its passive and
+       pinned target), then ',' and the watch list's 32-digit image hash when it carries one, then
+       ',' and the hardcore mods (2 hex digits) and proof (32) in a build with a key. */
+    char raHost[16 + 1 + 32 + 1 + 2 + 32];
     void *raOverlayBuf; /* RA_CARD_PACKET_BYTES in the work area for Caduceus cards, or NULL */
 #endif
     /* The in-game menu (igrmenu.c; RIPPS2's, by akilluminati47). APPENDED, like the above.
@@ -116,6 +146,12 @@ struct EECoreConfig_t
     int IgrMenu;
     int IgrConfirmCircle;
     void *IgrCheats;
+    /* IgrAltCombo: the user's own IGR combo, as libpad PAD_* bits (at least 3 buttons). Holding exactly these
+       buttons leaves the game; the usual combos are then left to the game and the pad has no power off.
+       0: the usual combos. */
+    int IgrAltCombo;
+    /* IgrPowerCombo: the user's own power-off combo, PAD_* bits like IgrAltCombo; 0: none (the default). */
+    int IgrPowerCombo;
 #ifdef RETROACHIEVEMENTS
     /* The menu's ACHIEVEMENTS page (RIPPS2 build 94), RA editions: RA/<startup>.ach as the launch found it.
        IgrRaTotal achievements, IgrRaUnlocked of them unlocked (0 total: no list). IgrRaHunt: IgrRaHuntCount of the
@@ -130,7 +166,25 @@ struct EECoreConfig_t
        it blinks grey first, as for a menu that was not there to run (padhook.c IGR_Thread, docs/IGR.md). */
     int IgrMenuNoRoom;
 #endif
+    /* The launcher's module-storage stack, or NULL. Before the first SetupThread,
+       the EE core resolves NULL to its own fallback unless Mode 6 disables IGR. */
+    void *igrStack;
+#ifdef RETROACHIEVEMENTS
+    const struct ra_patch *raPatches;
+    u32 raPatchCount;
+    u32 raPatchOffset;
+    /* RA exact memory read (xeRAbora 2.5.0's ra_flush): write the data cache back before each snapshot. */
+    int raFlush;
+#endif
+    /* Packed per-ELF .pnach place=0/2 patch blob copied into ModuleStorage (#454), or NULL. */
+    const void *pnachBlob;
+#ifdef RETROACHIEVEMENTS
+    /* Network gamepad active (PADEMU_SOURCE_NET): load raudp/raudp_ms even with no watch list. */
+    int raNetPad;
+#endif
 };
+
+#define EECORE_IGR_STACK_BYTES (4 * 1024)
 
 #define USE_LOCAL_EECORE_CONFIG struct EECoreConfig_t *config = &g_ee_core_config;
 extern struct EECoreConfig_t g_ee_core_config;

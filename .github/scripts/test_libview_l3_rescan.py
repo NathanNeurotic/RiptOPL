@@ -35,16 +35,20 @@ def function_text(source, signature):
 
 
 toggle = function_text(opl, "void itemExecToggleView(")
+tap = function_text((ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8"), "static void menuL3Tap(")
+assert "else if (thmCanCycleView())" in tap, "hold tip must not replace the filter toast"
 reset = function_text(folder, "void FolderBrowse::resetToRoot(")
 needs = function_text(bdm, "int BdmSource::needsUpdate(")
 
 # The real root reset deliberately does not force an update; the L3 path must.
 assert "if (sub_[mode][0] != '\\0' || levels_[mode] != 0)" in reset
-assert "libViewMarkDirty(support->mode);" in toggle
-assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("libViewMarkDirty(support->mode);")
-assert toggle.index("libViewMarkDirty(support->mode);") < toggle.index("cacheDropQueuedArt();")
+libview = (ROOT / "src/ui/libview.cpp").read_text(encoding="utf-8")
+stage = function_text(libview, "int libViewStageAdvance(")
+assert "libDirty[mode] = 1;" in stage
+assert "libViewMarkDirty(support->mode);" not in toggle
+assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("cacheDropQueuedArt();")
 # The mode-dirty escape must stay ABOVE the otherwise-skipping generation gate.
-assert needs.index("if (host::library().consumeDirty(itemList->mode))") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
+assert needs.index("bdmModeMountedRoot(itemList->mode) && host::library().consumeDirty(itemList->mode)") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
 
 HARNESS = r"""
 #include <stdio.h>
@@ -84,6 +88,8 @@ static char sequence[64];
 static void record(char c) { size_t n = strlen(sequence); sequence[n] = c; sequence[n + 1] = 0; }
 static int libViewRingUsable(int mode) { (void)mode; return 1; }
 static int libViewPending(int mode) { (void)mode; return pending; }
+#define L3_ICON 42
+static int target = LIB_VIEW_PS1, caption;
 static int ioPutRequest(int type, void *data) {
     (void)data; if (type != IO_MENU_UPDATE_DEFFERED) return -1;
     record('Q'); queues++; return queueReject ? -1 : IO_OK;
@@ -95,17 +101,14 @@ static void folderReset(int mode) {
 static int libViewStageAdvance(int mode) {
     (void)mode; record('S');
     if (stageReject) return 0;
-    staged = 1; pending = 1; return 1;
-}
-static void libViewMarkDirty(int mode) {
-    (void)mode; record('D'); dirty++;
+    staged = 1; pending = 1; record('D'); dirty++; return 1;
 }
 static void cacheDropQueuedArt(void) { record('C'); cacheDrops++; }
 static void sfxPlay(int sound) { (void)sound; }
-static int libViewPendingTarget(int mode) { (void)mode; return LIB_VIEW_PS1; }
-static const char *_l(int id) { (void)id; return "PS1"; }
-static void guiWarning(const char *s, int duration) {
-    (void)s; (void)duration; warnings++;
+static int libViewPendingTarget(int mode) { (void)mode; return target; }
+static const char *_l(int id) { caption = id; return "caption"; }
+static void guiShowToast(const char *s, int icon) {
+    (void)s; if (icon == L3_ICON) warnings++;
 }
 @TOGGLE@
 
@@ -125,7 +128,7 @@ int main(void) {
     itemExecToggleView(&menu);
     consume_bdm_scan();
     if (!staged || queues != 1 || scans != 1 || cacheDrops != 1 ||
-        warnings != 1 || strcmp(sequence, "QFSDC"))
+        warnings != 1 || caption != _STR_VCD_ON || strcmp(sequence, "QFSDC"))
         { printf("FAIL root L3: %s scans=%d\n", sequence, scans); return 1; }
 
     reset_case();
@@ -142,7 +145,14 @@ int main(void) {
     if (staged || scans || cacheDrops || dirty || strcmp(sequence, "QFS"))
         { printf("FAIL rejected stage: %s\n", sequence); return 1; }
 
-    puts("L3: root switch scans once; rejected transitions do not scan");
+    if (warnings) return 1;
+    target = LIB_VIEW_MIXED; reset_case(); itemExecToggleView(&menu);
+    if (caption != _STR_VIEW_MIXED || warnings != 1) return 1;
+    target = LIB_VIEW_ISO; reset_case(); itemExecToggleView(&menu);
+    if (caption != _STR_VCD_OFF || warnings != 1) return 1;
+    list.mode = APP_MODE; reset_case(); itemExecToggleView(&menu);
+    if (caption != _STR_VIEW_APPS || warnings != 1) return 1;
+    puts("L3: root switch scans once, rejected transitions do not scan, toast names destination");
     return 0;
 }
 """.replace("@TOGGLE@", toggle)
@@ -159,3 +169,56 @@ with tempfile.TemporaryDirectory(prefix="opl-l3-scan-") as temp:
     print(run.stdout, end="")
     if run.returncode:
         sys.exit("L3 harness FAILED:\n" + run.stderr)
+
+
+# Exercise the production transition/dirty protocol itself, not just the UI mock.
+protocol = r'''
+#include <cassert>
+#define MODE_COUNT 8
+#define FAV_MODE 6
+#define APP_MODE 7
+enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_ELF, LIB_VIEW_ALL, LIB_VIEW_MIXED,
+       LIB_VIEW_PS1_ELF, LIB_VIEW_RECENT, LIB_VIEW_FAVS };
+enum { GAME_VIEW_BOTH, GAME_VIEW_MIXED };
+static int gAllGames, gDefaultGameView;
+static unsigned char libDirty[MODE_COUNT], pendingView[MODE_COUNT], pendingViewValid[MODE_COUNT],
+                     pendingViewReusable[MODE_COUNT], pendingViewUsesMixedRing[MODE_COUNT];
+static int libViewRingUsable(int mode) { return mode >= 0 && mode < MODE_COUNT; }
+static int libViewActive(int) { return LIB_VIEW_ISO; }
+''' + "\n".join(function_text(libview, sig) for sig in (
+    "int libViewStageAdvance(", "int libViewPending(", "int libViewCanReusePending(",
+    "void libViewFinishPending(", "int libViewConsumeDirty(",
+    "void libViewMarkDirty(", "void libViewMarkAllDirty(")) + r'''
+int main() {
+    const int mode = 2;
+    assert(!libViewCanReusePending(mode) && !libViewCanReusePending(-1));
+    assert(libViewStageAdvance(mode));
+    assert(libViewCanReusePending(mode) && libViewConsumeDirty(mode));
+    assert(libViewCanReusePending(mode) && !libViewConsumeDirty(mode));
+    libViewFinishPending(mode);
+    assert(!libViewCanReusePending(mode));
+    // SELECT already queued before the L3 transition: no reuse.
+    libViewMarkDirty(mode);
+    assert(libViewStageAdvance(mode) && !libViewCanReusePending(mode));
+    assert(libViewConsumeDirty(mode));
+    libViewFinishPending(mode);
+    // SELECT arrives after L3 is staged: also no reuse.
+    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    libViewMarkDirty(mode);
+    assert(!libViewCanReusePending(mode) && libViewConsumeDirty(mode));
+    libViewFinishPending(mode);
+    // Settings changes invalidate every pending page without discarding its target.
+    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    libViewMarkAllDirty();
+    assert(libViewPending(mode) && !libViewCanReusePending(mode));
+    for (int i = 0; i < MODE_COUNT; ++i) assert(libViewConsumeDirty(i));
+    libViewFinishPending(mode);
+    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+}
+'''
+with tempfile.TemporaryDirectory(prefix="opl-l3-dirty-") as temp:
+    src, exe = Path(temp) / "protocol.cpp", Path(temp) / "protocol"
+    src.write_text(protocol, encoding="utf-8")
+    subprocess.run(["c++", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+    print("L3: explicit refresh before/after staging and global settings changes prevent reuse")

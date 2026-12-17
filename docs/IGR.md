@@ -62,7 +62,7 @@ the menu to answer it: launch a game on the OPL core from the menu once, or copy
 yourself, before relying on a USB IGR Path there.
 
 If you use MMCE cards, **IGR Bootcard Slot(s)** (*Settings → Game Sources → MMCE Settings*) additionally sends a
-"switch to bootcard" command to slot 0, slot 1, both, or neither as the reset happens, so the card is
+"switch to bootcard" command to Slot 1, Slot 2, both, or neither as the reset happens, so the card is
 already back on its boot image by the time the next thing loads.
 
 ---
@@ -116,7 +116,7 @@ inside `RIPTOPL-VARIANTS-*.zip`, the variants named `-extra1` are built with `EX
 which turns IGS on. They come in `pademu0`/`pademu1` and optional `-ds5` flavours. Building from
 source with `make IGS=1` (or `EXTRA_FEATURES=1`) works too.
 
-One combination is not available: the **RetroAchievements** loader (`RIPTOPL-RetroAchievements-*.zip`) is
+One combination is not available: the **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** loader (`RIPTOPL-RetroAchievements-*.zip`) is
 deliberately built without `EXTRA_FEATURES`, because GSM 1080p plus IGS and RA cannot both fit in
 the `ram84` region — you can have achievements or in-game screenshots, not both.
 
@@ -131,13 +131,14 @@ Start + Select** no longer leaves the game at once: it **pauses** the game under
 |---|---|
 | **Resume** | Back to the game, exactly where it stopped. Start or the back button also resume. |
 | **Cheats** | Only when the game was started with cheats on. Every cheat of the game's `.cht` file, **ON** or **OFF**; the confirm button switches one, the back button returns. Changes apply when you resume. |
-| **Achievements** | RetroAchievements editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens **Left To Hunt**: the locked ones one at a time, with points and how to earn each; Up and Down page through them. |
+| **Achievements** | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions only. How many of the game's achievements you have unlocked and how many are left. The confirm button opens **Left To Hunt**: the locked ones one at a time, with points and how to earn each; Up and Down page through them. |
+| **Screen Position** | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions only, and only when the game runs with **GSM** on, GSM's breakpoint is on and the game has set its picture's position (otherwise the row is not listed). The confirm button starts moving the picture: the D-pad moves it (4 units across, 2 lines down per press) and you see it move at once; Square puts it back where it launched; confirm or back ends. Up to 160 units each way. The change lasts until the game ends and is **not saved**; set it for good in the game's GSM settings. |
 | **Exit Game** | What the combo always did: leave for the **IGR Path** (or the PS2 browser). Press confirm twice. |
 | **Power Off** | Turns the console off. Press confirm twice. |
 
 Up and Down move; the confirm and back buttons are the ones RiptOPL's own menus use.
 The console's power button still works while the menu is open: once powers off, twice exits.
-In RetroAchievements editions the PC's reset (**RAR1**, see [RetroAchievements](RETROACHIEVEMENTS.md)) leaves the
+In [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions the PC's reset (**RAR1**, see [RetroAchievements](RETROACHIEVEMENTS.md)) leaves the
 game at once, as before, and does not open the menu.
 
 **Cheats, live.** The game's `.cht` file is read when the game starts (*Cheats* on in the game's
@@ -156,7 +157,7 @@ you play, without a restart. Things to know:
 * *Not applied yet* means the engine was in the middle of applying codes when you paused; resume and
   open the menu again.
 
-**Achievements, Left To Hunt.** RetroAchievements editions, *xeRAbora* mode. The menu cannot ask the PC while
+**Achievements, Left To Hunt.** [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions, *xeRAbora* mode. The menu cannot ask the PC while
 the game is paused, so it shows the list as the loader last saw it: open the game's achievements in the
 loader (*View achievements* in the game's menu) and the set it reads from the xeRAbora PC is also saved as
 `RA/<game ID>.ach` beside the game's watch list. The next launch of that game takes it into the menu.
@@ -166,6 +167,12 @@ loader (*View achievements* in the game's menu) and the set it reads from the xe
   games and PS1 games have no image the page can read, so they have no list either.
 * Up to 8 KB of descriptions travel with the game (several hundred achievements); a set bigger than that
   shows the counts without *Left To Hunt*. Titles and descriptions are shown in capitals, wrapped to the panel.
+
+**Screen Position** (issue 722, suggested by septo, with TnA's lead on GSM). GSM adds its X and Y offset each time the
+game sets the picture's position, and most games set it once, so the menu sets it again for the game, with the
+game's own last values, and GSM moves it by the new offset. Only the position: GSM's field flip and the video mode
+itself stay as launched (switching modes live needs a new timing setup and can lose the signal). The standard
+editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
 **Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
 UDPBD/UDPFS). Neutrino has no IGR at all, and PS1 games use POPStarter's or Ember's own. The menu draws
@@ -184,6 +191,11 @@ into the picture the game is showing, which it finds through the same GS write b
   drew there until the game draws that part of the picture again.
 * A game whose picture is in a format the menu cannot draw leaves at once, as before. Nothing is lost
   compared with the menu off.
+* **Known game where the menu does not open: Dirge of Cerberus.** On a console the screen blinks mint green
+  three times and the combination does the plain reset back to the loader, so IGR still works there. Why the
+  menu cannot draw in it is not known: test builds that also waited for VIF1 and the GIF to be at rest before
+  drawing changed nothing. Other games may do the same; report them with the blink's colour (see
+  [Troubleshooting](#troubleshooting)).
 * **The game goes quiet while the menu is open** and its sound goes on where it stopped when you resume:
   a small IOP module (`igrmbox.irx`) turns the SPU2's volume down and holds every voice. It cannot hold a
   game that streams PCM straight to the sound cores; that stream keeps running, silently, while you are paused.
@@ -192,24 +204,19 @@ into the picture the game is showing, which it finds through the same GS write b
   that leaves the IOP too little free memory (up to 315 KB for a 640-wide picture) gets the old behaviour:
   the panel stays until the game draws over it. If the IOP has no room for `igrmbox.irx` itself, the
   menu still opens, but with neither the silent pause nor the exact picture.
-* With *In-Game Menu* off, `igrmbox.irx` is not packed or loaded at all, so a game sees exactly the modules
-  and memory it always did.
-* In the **RetroAchievements** editions `ee_core` has no room for the menu beside RA, so there the menu is a
+* With *In-Game Menu* off, `igrmbox.irx` is left out of the game's module set.
+* In the **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** editions `ee_core` has no room for the menu beside RA, so there the menu is a
   small program of its own, `igrovl.elf`, that the loader copies into the top 16 KB of the module area
-  (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. With the menu off nothing is copied and the
-  module area is what it always was. A game whose modules are moved elsewhere (`mod_storage_location_list`),
-  or run past 0xCC000, gets the plain combo in those editions, and with **Debug Colors** on the combo blinks
-  grey first. The modules run past it when a launch carries many of them beside RetroAchievements telemetry
-  (212 KB lie below the menu; the experimental achievement cards alone take 30 KB of them).
+  (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. A game whose modules are moved elsewhere
+  (`mod_storage_location_list`), or whose launch data runs past 0xCC000, gets the plain combo in those
+  editions. With **Debug Colors** on, the combo blinks grey first.
 * Not in the IGS (`-extra1`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
   keep the plain combo and have no *In-Game Menu* row.
-* The CHEATS page needs a game whose modules sit at the usual address; a few games moved elsewhere
-  (`mod_storage_location_list`) get the menu without it, and their cheats run as ticked before launch.
+* The CHEATS page needs a game whose modules sit at the usual address. The games moved elsewhere
+  (`mod_storage_location_list`) get the menu without this page in editions that embed it in the EE core.
+  Their cheats run as ticked before launch.
 
-The menu is **[RIPPS2](https://github.com/akilluminati47/RIPPS2)'s** (by **[akilluminati47](https://github.com/akilluminati47)**), itself built on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu
-(danielnuld/ps2-launcher, AFL-3.0); the silent pause and the exact picture are RIPPS2's too (build 108,
-here as a module of their own instead of inside CDVDMAN), and so is Achievements with Left To Hunt (build 94).
-RIPPS2's Screenshot page is not ported yet; the Cheats page is new here. **NOT TESTED on hardware** yet: please report games where pausing misbehaves.
+Credit for the menu, silent pause, framebuffer restore (implemented here as its own module instead of inside CDVDMAN) and Achievements with Left To Hunt belongs to **[akilluminati47](https://gitlab.com/akilluminati247)**, building on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu (danielnuld/ps2-launcher, AFL-3.0); the Cheats page is new here. **NOT TESTED on hardware** yet: please report games where pausing misbehaves.
 
 ---
 
@@ -233,32 +240,35 @@ in normal play can trigger IGR by accident. Set **Mode 6 — Disable IGR** for t
 
 **In-Game Menu is on, but the combination leaves the game instead of pausing it.** The menu only opens
 when it can draw into the picture the game is showing; when it cannot, the combination falls back to the
-plain reset, as described above. To see which step refused, turn on **Debug Colors** for that game
-(*Game Settings*), start it, and press the combination. The screen blinks the reason three times before
-the usual reset colours:
+plain reset, as described above. The screen blinks the reason (three times) near the end of that reset, just
+before the loader comes back. Every colour but grey shows with or without **Debug Colors**:
 
 | Blink | Meaning |
 |---|---|
 | **Purple** | The game's picture is in a format or size the panel cannot use |
 | **Mint green** | The first page was composed but VIF1 did not take it |
-| **Grey** | The menu itself was not there to run (RetroAchievements editions: this launch had no room for it, see *Where it works* above) |
+| **Yellow** | A transfer of the game's on channel 1 (VIF1) or channel 2 (GIF) did not finish while it was paused, or its MFIFO did not empty |
+| **Red** | Both channels finished, but VIF1's status alone refused the menu |
+| **Grey** | The menu itself was not there to run ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions: this launch had no room for it, see *Where it works* above). Only with **Debug Colors** on, and before the reset, not at its end |
 
-**In-Game Menu is on, and pressing the combination does nothing, or the picture freezes for a moment and the game goes on.**
+**In-Game Menu is on, the picture freezes for a moment and the game resets (yellow or red blinks).**
 The game's channel 1 or 2 transfers did not finish while it was paused, or its VIF1 stayed stopped (on a VIF
-code's interrupt bit, a stop or a break) or reading back, so the menu will not draw over them. The pause lasts a
-sixteenth of a second, the game gets everything back untouched, and the next frame the combination is still held
-pauses it again, up to eight times; the last pause waits two seconds. If that finds the game busy too, the game is
-given back and the menu stays shut: nothing is reset under a game that never went idle. Let the combination go and
-press it again: that second press skips the menu and the pause and resets the game exactly as the combination does
-with In-Game Menu off. A VIF1 interrupt flag the game never clears (it stalls nothing), a GIF path left active (a
-packet that ends without EOP) and a FIFO that does not drain do not count: the menu's own packets start with FLUSHA,
-and a draw that cannot get through ends in mint green. Every interrupt of the game is held for the pause (its GS,
-VIF1 and DMA completions too, as RIPPS2 holds them), so a game whose handlers start one transfer after another cannot
-keep the channels busy while the menu waits.
+code's interrupt bit, a stop or a break) or reading back, so the menu will not draw over them and the combination
+does what it does with In-Game Menu off. This check is made once per press, inside the menu.
+One case is treated apart: a game that sends its drawing through a MFIFO (Dirge of Cerberus does) keeps the
+channel that empties it started for as long as it runs, so that channel never "finishes". It passes the check once
+the MFIFO is empty. The menu then borrows channel 1 for its own lines (stopped with the DMAC suspended, the MFIFO
+taken out of `D_CTRL`) and puts the channel, `D_CTRL` and the two interrupt flags it raised back as they were before
+the game goes on.
+Every interrupt of the game is held for the pause (its GS, VIF1, DMA completion and MFIFO-empty interrupts), so a
+transfer that needs one of them to go on cannot end once the game is paused. The pause is therefore taken, with the
+game still running and the combination held, on a frame at which channels 1 and 2 are stopped, after 2 seconds at most (a MFIFO's emptying channel is not waited for, the other one is);
+a game that is never idle in that time is paused anyway and the check decides. Keep the combination held until the
+menu shows.
 
-Report the colour with the game's ID and the device it runs from. No blink at all with Debug Colors on
-means the combination never reached the menu (check the list under *Nothing happens* first), or the game's
-transfers stayed busy and the game was given back, as the entry above describes: press the combination again to reset.
+Report the colour with the game's ID and the device it runs from. No blink at all means the combination
+never reached the menu: the launch had In-Game Menu off (or Mode 6 set) for that game, or, in a [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))
+edition with **Debug Colors** off, had no room for the menu.
 
 ---
 
@@ -277,8 +287,17 @@ transfers stayed busy and the game was given back, as the entry above describes:
 | `src/core/cheatman.cpp` | `igrCheatsPack` / `set_cheats_list_live`: the launcher's side of live cheats |
 | `include/iosupport.h` | `COMPAT_MODE_6` — the Disable IGR flag |
 
-IOP-reset interception in `ee_core/src/syshook.c` ensures the existing IGR
-worker/handler is installed whenever Mode 6 is off. A retained PadOpen patch
+With Mode 6 off, the launcher places the 4 KiB IGR worker stack after the game
+modules, the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) work area and the menu's page data. It uses only
+spare room below 0xD0000 or below a loaded menu overlay. When that space is full
+or the modules have moved, as in Virtua Quest and Virtua Fighter Cyber
+Generation, the EE core gives the worker the bottom 4 KiB of its own stack
+region at startup. Its linker keeps at least 3 KiB for the main stack in that
+case. The Exit ELF entry switches to the main stack before wiping module storage.
+
+IOP-reset interception in `ee_core/src/syshook.c` ensures the IGR worker and
+handler are installed whenever Mode 6 is off. In Mode 6, a tracked
+[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) game gets a VBLANK handler of its own for snapshots. A retained PadOpen patch
 is not proof that those kernel objects survived. The installer is idempotent;
 the pad-memory scan still runs only when the patch is missing. This follows
 original `dc04f59c`; migration console verification remains separate.

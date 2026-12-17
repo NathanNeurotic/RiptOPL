@@ -1327,15 +1327,62 @@ static DWORD find_bitmap (	/* 0:Not found, 2..:Cluster block found, 0xFFFFFFFF:D
 	BYTE bm, bv;
 	UINT i;
 	DWORD val, scl, ctr;
+	/* RiptOPL: see the block at the top of the loop. One buffer for every volume: all calls into
+	   this file are made under the driver's single lock (src/fs_driver.c _fs_lock). */
+	static DWORD bulk[16 * FF_MAX_SS / 4];
+	UINT hold = 0, n, k, w;
+	DWORD lim;
 
 
 	clst -= 2;	/* The first bit in the bitmap corresponds to cluster #2 */
 	if (clst >= fs->n_fatent - 2) clst = 0;
 	scl = val = clst; ctr = 0;
 	for (;;) {
+		/* RiptOPL: at the start of a bitmap sector, read up to 16 sectors in one request and pass
+		   every leading sector whose clusters are all in use. The window below is one sector per
+		   request, which on a large, mostly full volume is thousands of requests before the first
+		   free cluster. Like the byte step below, this never crosses the wrap or the cluster the
+		   scan started from, and a sector that is not full is left to the plain scan. After such a
+		   sector the next ones in that read go to the plain scan too, so a fragmented stretch is
+		   not read twice over. A failed read here is not an error: the plain scan repeats it. */
+		if (hold) {
+			hold--;
+		} else {
+			while (val % (8 * SS(fs)) == 0) {
+				lim = (fs->n_fatent - 2 - val - 1) / (8 * SS(fs));
+				n = (lim > 16) ? 16 : (UINT)lim;
+				if (clst > val) {
+					lim = (clst - val - 1) / (8 * SS(fs));
+					if (lim < n) n = (UINT)lim;
+				}
+				if (n == 0) break;
+				if (sync_window(fs) != FR_OK) return 0xFFFFFFFF;
+				if (disk_read(fs->pdrv, (BYTE*)bulk, fs->bitbase + val / 8 / SS(fs), n) != RES_OK) break;
+				for (k = 0; k < n; k++) {
+					for (w = 0; w < SS(fs) / 4 && bulk[k * (SS(fs) / 4) + w] == 0xFFFFFFFF; w++) ;
+					if (w < SS(fs) / 4) break;
+				}
+				if (k) {
+					val += (DWORD)k * 8 * SS(fs); scl = val; ctr = 0;
+				}
+				if (k < n) {
+					hold = n - k - 1;
+					break;
+				}
+			}
+		}
 		if (move_window(fs, fs->bitbase + val / 8 / SS(fs)) != FR_OK) return 0xFFFFFFFF;
 		i = val / 8 % SS(fs); bm = 1 << (val % 8);
 		do {
+			/* RiptOPL: a byte whose eight clusters are all in use can neither start nor extend a
+			   free run, so pass it in one step. Testing it bit by bit kept the IOP busy for seconds
+			   on a large, mostly full volume, and the first allocation after a mount scans from the
+			   start of the bitmap. The step never crosses the wrap or the cluster the scan started
+			   from, so both termination tests below still see them. */
+			if (bm == 1 && fs->win[i] == 0xFF && val + 8 < fs->n_fatent - 2 && (clst <= val || clst > val + 8)) {
+				val += 8; scl = val; ctr = 0;
+				continue;
+			}
 			do {
 				bv = fs->win[i] & bm; bm <<= 1;		/* Get bit value */
 				if (++val >= fs->n_fatent - 2) {	/* Next cluster (with wrap-around) */
@@ -1345,6 +1392,9 @@ static DWORD find_bitmap (	/* 0:Not found, 2..:Cluster block found, 0xFFFFFFFF:D
 					if (++ctr == ncl) return scl + 2;	/* Check if run length is sufficient for required */
 				} else {
 					scl = val; ctr = 0;		/* Encountered a cluster in-use, restart to scan */
+				}
+				if (val == 0) {	/* RiptOPL: wrapped. The last cluster and the first are not neighbours (ORIGIN.txt 7) */
+					scl = 0; ctr = 0;
 				}
 				if (val == clst) return 0;	/* All cluster scanned? */
 			} while (bm != 0);
@@ -4667,6 +4717,15 @@ FRESULT f_lseek (
 				fp->clust = clst;
 			}
 			if (clst != 0) {
+#if FF_FS_EXFAT
+				if (fs->fs_type == FS_EXFAT && fp->obj.stat == 2 && !(fp->flag & FA_WRITE) && ofs > bcs) {	/* Contiguous file (no FAT chain) in read mode: */
+					DWORD n = (DWORD)((ofs - 1) / bcs);	/* jump straight to the target cluster instead of following it one by one */
+					clst += n;
+					if (clst <= 1 || clst >= fs->n_fatent) ABORT(fs, FR_INT_ERR);
+					ofs -= (FSIZE_t)n * bcs; fp->fptr += (FSIZE_t)n * bcs;
+					fp->clust = clst;
+				}
+#endif
 				while (ofs > bcs) {						/* Cluster following loop */
 					ofs -= bcs; fp->fptr += bcs;
 #if !FF_FS_READONLY
@@ -5783,6 +5842,9 @@ FRESULT f_expand (
 				if (++ncl == tcl) break;	/* Break if a contiguous cluster block is found */
 			} else {
 				scl = clst; ncl = 0;		/* Not a free cluster */
+			}
+			if (clst == 2) {	/* RiptOPL: wrapped. The last cluster and the first are not neighbours (ORIGIN.txt 7) */
+				scl = 2; ncl = 0;
 			}
 			if (clst == stcl) {		/* No contiguous cluster? */
 				res = FR_DENIED; break;

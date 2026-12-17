@@ -247,6 +247,29 @@ int SMAPTxInit(void)
 
     return smap_tx_sema < 0 ? -1 : 0;
 }
+
+/* Two threads share the transmitter under smap_tx_sema, so its holder must not spin forever on a
+   controller that never finishes the previous frame: the other sender would block on the semaphore
+   just as long. A frame clears GNP_0 within its wire time (about 1.2 ms at 10 Mbit/s); after
+   100 ms this frame is dropped instead, which both callers already tolerate. Normal frames see the
+   same plain register spin as before. */
+#define SMAP_TX_WAIT_TICKS (36864 * 100) /* 100 ms of the 36.864 MHz IOP system clock */
+static int SMAPWaitTxIdle(volatile u8 *emac3_regbase)
+{
+    iop_sys_clock_t start, now;
+    int spins;
+
+    for (spins = 0; spins < 256; spins++)
+        if (!(SMAP_EMAC3_GET(SMAP_R_EMAC3_TxMODE0) & SMAP_E3_TX_GNP_0))
+            return 0;
+    GetSystemTime(&start);
+    while (SMAP_EMAC3_GET(SMAP_R_EMAC3_TxMODE0) & SMAP_E3_TX_GNP_0) {
+        GetSystemTime(&now);
+        if (now.lo - start.lo >= SMAP_TX_WAIT_TICKS)
+            return -1;
+    }
+    return 0;
+}
 #endif
 
 int SMAPSendPacket(const void *data, unsigned int length)
@@ -269,8 +292,16 @@ int SMAPSendPacket(const void *data, unsigned int length)
         smap_regbase = SmapDriverData.smap_regbase;
         emac3_regbase = SmapDriverData.emac3_regbase;
 
+#ifdef RETROACHIEVEMENTS
+        if (SMAPWaitTxIdle(emac3_regbase) < 0) {
+            if (smap_tx_sema >= 0)
+                SignalSema(smap_tx_sema);
+            return -1;
+        }
+#else
         while (SMAP_EMAC3_GET(SMAP_R_EMAC3_TxMODE0) & SMAP_E3_TX_GNP_0) {
         };
+#endif
 
         // The descriptor takes the TX buffer address, not the FIFO write offset, as in every other SMAP
         // driver (zokzot, xeRAbora OPL 205223e2).

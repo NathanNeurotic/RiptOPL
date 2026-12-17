@@ -16,6 +16,7 @@
 #include "include/fontsystem.h"
 #include "include/textshape.h"
 
+#include <algorithm>
 #include <sys/types.h>
 #include <time.h> // clock(): fntRenderStringFit's scroll timing
 #include <ft2build.h>
@@ -86,6 +87,8 @@ typedef FontSystem::fnt_glyph_cache_entry_t fnt_glyph_cache_entry_t;
 
 extern void *poeveticanew_raw;
 extern int size_poeveticanew_raw;
+extern void *ripps2roboto_raw;
+extern int size_ripps2roboto_raw;
 
 
 static const float fDPI = 72.0f;
@@ -125,18 +128,15 @@ void FontSystem::unlock(void)
    the GUI thread inside gsKit and could leave it spinning in a corrupted block list with the GUI lock
    held -- a plausible, not console-confirmed, way for the splash to freeze on its last status line.
    Either way the race is real, so a flush is frame work, done the way thmLoad
-   publishes a theme: GUI lock, retire the in-flight frame, then the font lock -- the order
-   renderString establishes (frame lock first, font lock inside). Entry points that may flush take
+   publishes a theme: GUI lock, then the font lock -- the order renderString establishes (frame lock
+   first, font lock inside). The atlas pixels a frame still uploads (under HIRES, its replay) are kept
+   by rmReleaseTexture until that frame is retired, so the picture on screen stays up meanwhile. Entry points that may flush take
    one of these; their callers (thmLoadFonts, lngSetGuiValue, Gui::updateScreenScale) hold no GUI lock.
-   release() does not: thmFree calls it already under the lock, after its own rmDiscardFrame. Before
+   release() does not: thmFree calls it already under the lock. Before
    guiInit the GUI lock is a no-op and the renderer has nothing in flight. */
 struct FontFrameScope
 {
-    FontFrameScope()
-    {
-        host::ui().lock();
-        rmDiscardFrame();
-    }
+    FontFrameScope() { host::ui().lock(); }
     ~FontFrameScope() { host::ui().unlock(); }
     FontFrameScope(const FontFrameScope &) = delete;
     FontFrameScope &operator=(const FontFrameScope &) = delete;
@@ -240,8 +240,12 @@ void FontSystem::prepareCLUT()
 
 void FontSystem::destroyCLUT()
 {
-    free(clut_.Clut);
-    clut_.Clut = NULL;
+    if (clut_.Clut != NULL) {
+        GSTEXTURE release = {};
+        release.Clut = clut_.Clut;
+        clut_.Clut = NULL;
+        rmReleaseTexture(&release);
+    }
 }
 
 // A face drawn at a weight (RIPPS2 build 114, akilluminati47). A variable face (a wght axis) takes it as designed,
@@ -374,7 +378,7 @@ static void *fntReadData(char *path, int *bufferSize, int *owned)
 
     *owned = 0;
     *bufferSize = -1; // readFile() takes a positive incoming size as the exact expected file size
-    if (path == NULL) {
+    if (path == NULL || strcmp(path, "builtin") == 0) {
         *bufferSize = size_poeveticanew_raw;
         return &poeveticanew_raw;
     }
@@ -388,6 +392,18 @@ static void *fntReadData(char *path, int *bufferSize, int *owned)
     *owned = 1;
     return buffer;
 }
+
+static void *fntReadFontData(char *path, int *bufferSize, int *owned)
+{
+    if (path != NULL && (!strcmp(path, "builtin:roboto") || !strcmp(path, "builtin:ripflow") || !strcmp(path, "builtin:ripflowbold"))) {
+        *owned = 0;
+        *bufferSize = size_ripps2roboto_raw;
+        return &ripps2roboto_raw;
+    }
+    return fntReadData(path, bufferSize, owned);
+}
+
+#define fntReadData fntReadFontData
 
 // Lock held. Takes ownership of an owned buffer (freed with the slot, including on failure).
 int FontSystem::loadSlotLocked(font_t *font, void *buffer, int bufferSize, int owned, int fontSize)
@@ -589,6 +605,12 @@ fnt_glyph_cache_entry_t *FontSystem::cacheGlyph(font_t *font, uint32_t gid)
         font->face != NULL && FT_Get_Char_Index(font->face, gid) == 0 &&
         FT_Get_Char_Index(fonts_[fallbackFontId_].face, gid) != 0)
         font = &fonts_[fallbackFontId_];
+    // Then the menu font, which a translation replaces with its own: theme fonts (the built-in theme
+    // draws the title bar and tabs in Roboto) have no Japanese, so a Japanese UI showed boxes there.
+    else if (gid >= 0x80 && font != &fonts_[FNT_DEFAULT] && fonts_[FNT_DEFAULT].isValid &&
+             fonts_[FNT_DEFAULT].face != NULL && font->face != NULL && FT_Get_Char_Index(font->face, gid) == 0 &&
+             FT_Get_Char_Index(fonts_[FNT_DEFAULT].face, gid) != 0)
+        font = &fonts_[FNT_DEFAULT];
 
     // calc page id and in-page index from glyph id
     int pageid = gid / GLYPH_CACHE_PAGE_SIZE;
@@ -625,12 +647,11 @@ fnt_glyph_cache_entry_t *FontSystem::cacheGlyph(font_t *font, uint32_t gid)
         return NULL;
 
     FT_GlyphSlot slot = font->face->glyph;
-    glyph->width = slot->bitmap.width;
-    glyph->height = slot->bitmap.rows;
-    glyph->shx = slot->advance.x;
-    glyph->shy = slot->advance.y;
-    glyph->ox = slot->bitmap_left;
-    glyph->oy = -slot->bitmap_top;
+    glyph->width = static_cast<uint16_t>(slot->bitmap.width);
+    glyph->height = static_cast<uint16_t>(slot->bitmap.rows);
+    glyph->shx = static_cast<int32_t>(slot->advance.x);
+    glyph->ox = static_cast<int16_t>(slot->bitmap_left);
+    glyph->oy = static_cast<int16_t>(-slot->bitmap_top);
 
     glyph->isValid = 1;
 
@@ -705,6 +726,39 @@ void FontSystem::renderGlyph(GlyphRun &run, fnt_glyph_cache_entry_t *glyph, int 
     }
 }
 
+static int fntTopAlignedBaseline(int fontSize)
+{
+    return rmScaleY(fontSize - 2);
+}
+
+int FontSystem::lineBottom(int id)
+{
+    if (id < 0 || id >= FNT_MAX_COUNT)
+        return 0;
+
+    lock();
+    const int fontSize = fntScaleFontSize(fonts_[id].fontSize);
+    int descent = 0;
+    const int slots[] = {id, FNT_DEFAULT, fallbackFontId_};
+    for (int slot : slots) {
+        if (slot < 0 || slot >= FNT_MAX_COUNT || !fonts_[slot].isValid)
+            continue;
+        const FT_Face face = fonts_[slot].face;
+        if (face != NULL && face->size != NULL)
+            descent = std::max(descent, (int)((63 - face->size->metrics.descender) >> 6));
+    }
+    unlock();
+
+    int w, height;
+    rmGetScreenExtents(&w, &height);
+    const int nativeHeight = rmScaleY(height);
+    if (nativeHeight <= 0)
+        return 0;
+    // Round up when returning to UI units, leaving one display pixel below the glyphs.
+    const int bottom = fntTopAlignedBaseline(fontSize) + descent + 1;
+    return (bottom * height + nativeHeight - 1) / nativeHeight;
+}
+
 
 #ifndef __RTL
 int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)
@@ -734,7 +788,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
     if (aligned & ALIGN_VCENTER) {
         y += rmScaleY(fontSize - 4) >> 1;
     } else {
-        y += rmScaleY(fontSize - 2);
+        y += fntTopAlignedBaseline(fontSize);
     }
 
     run.quad.color = colour;
@@ -875,7 +929,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
     if (aligned & ALIGN_VCENTER) {
         y += rmScaleY(fontSize - 4) >> 1;
     } else {
-        y += rmScaleY(fontSize - 2);
+        y += fntTopAlignedBaseline(fontSize);
     }
 
     run.quad.color = colour;
@@ -1273,13 +1327,10 @@ void fntEnd()
 
 int fntScaleFontSize(int baseSize)
 {
-    // Themes can deliberately use larger titles or smaller labels. Preserve those sizes.
-    if (baseSize == FNTSYS_DEFAULT_SIZE) {
-        if (gFontSize == FONT_SIZE_SMALL)
-            return 15;
-        if (gFontSize == FONT_SIZE_LARGE)
-            return 19;
-    }
+    // Only the standard-size menu font scales, including translation and CJK
+    // fallback slots. Respect explicit point sizes in custom themes.
+    if (baseSize == FNTSYS_DEFAULT_SIZE)
+        return (baseSize * fntValidFontSize(gFontSize) + 50) / 100;
     return baseSize;
 }
 
@@ -1321,4 +1372,9 @@ int fntRenderString(int id, int x, int y, short aligned, size_t width, size_t he
 int fntCalcDimensions(int id, const char *str)
 {
     return gFonts.calcDimensions(id, str);
+}
+
+int fntLineBottom(int id)
+{
+    return gFonts.lineBottom(id);
 }

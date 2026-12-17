@@ -7,12 +7,13 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 source = (root / 'src/sources/bdmsupport.cpp').read_text(encoding='utf-8')
-start = source.index('    static int ilinkProbeDone = 0;')
+assert 'static int ilinkProbeDone = 0;' in source
+start = source.index('    if (!gEnableILK)\n        ilinkProbeDone = 0;')
 probe = source[start:source.index('\n}', start)]
 program = r'''
 #include <assert.h>
 #include <stdio.h>
-static int gEnableILK, iLinkModLoaded, delays, refreshes, ready_after, bdmAutoLaunch;
+static int gEnableILK, iLinkModLoaded, delays, refreshes, ready_after, bdmAutoLaunch, ilinkProbeDone;
 #define BDM_TYPE_ILINK 1
 #define LOG(...) ((void)0)
 static int bdmGetDeviceRootByType(int type, char *root, unsigned int size) {
@@ -22,7 +23,7 @@ static int bdmGetDeviceRootByType(int type, char *root, unsigned int size) {
     return 1;
 }
 static void DelayThread(int usec) { assert(usec == 250000); delays++; }
-static void bdmForceDeviceRefresh(void) { refreshes++; }
+static void bdmReprobeDevices(void) { refreshes++; }
 static void run_probe(void) {
 ''' + probe + r'''
 }

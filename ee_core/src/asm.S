@@ -62,6 +62,7 @@
 .extern Install_PadOpen_Hook
 .extern Reset_Padhook
 .extern Install_IGR
+.extern IGR_LoadExitElf
 
 .globl  g_argbuf
 .globl  Hook_SifSetDma
@@ -69,6 +70,7 @@
 .globl  Hook_ExecPS2
 .globl  Hook_CreateThread
 .globl  Hook_Exit
+.globl  IGR_ExitElfEntry
 .globl  CleanExecPS2
 .globl  iResetEE
 
@@ -386,6 +388,15 @@ Hook_Exit:
     sw      $v1, 0x0008($sp)
 
 .end    Hook_Exit
+
+.ent    IGR_ExitElfEntry
+IGR_ExitElfEntry:
+    /* ExecPS2 can retain the worker's stack. The exit loader wipes it,
+       so switch to the EE core stack before entering C. */
+    la      $sp, _end
+    j       IGR_LoadExitElf
+    nop
+.end    IGR_ExitElfEntry
 
 .ent CleanExecPS2
 CleanExecPS2:

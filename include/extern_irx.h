@@ -61,9 +61,9 @@ IMPORT_BIN2C(hdpro_atad_irx);
 
 IMPORT_BIN2C(httpclient_irx);
 
-IMPORT_BIN2C(IEEE1394_bd_irx);
+IMPORT_BIN2C(IEEE1394_bd_sdk_irx);
 
-IMPORT_BIN2C(iLinkman_irx);
+IMPORT_BIN2C(iLinkman_sdk_irx);
 
 IMPORT_BIN2C(imgdrv_irx);
 
@@ -146,8 +146,9 @@ IMPORT_BIN2C(udpfs_fhi_irx);
 IMPORT_BIN2C(smap_ingame_irx);
 
 #ifdef RETROACHIEVEMENTS
-/* RetroAchievements telemetry sender, and the POPStarter pair (rapops, rapull); RA flavour only. */
+/* RetroAchievements telemetry senders (lwIP + UDPFS ministack) and the POPStarter pair (rapops, rapull); RA flavour only. */
 IMPORT_BIN2C(raudp_irx);
+IMPORT_BIN2C(raudp_ms_irx);
 IMPORT_BIN2C(rapops_irx);
 IMPORT_BIN2C(rapull_irx);
 #endif
@@ -184,6 +185,7 @@ IMPORT_BIN2C(usbhdfsd_irx);
 IMPORT_BIN2C(usbmass_bd_irx);
 
 IMPORT_BIN2C(usb_pademu_irx);
+IMPORT_BIN2C(net_pademu_irx);
 
 IMPORT_BIN2C(xhdd_irx);
 

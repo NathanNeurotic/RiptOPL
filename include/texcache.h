@@ -60,6 +60,11 @@ typedef struct
     // long as the list was on screen. Like any resident cover it holds until the slot is evicted;
     // cacheClearItem zeroes it with the rest of the entry.
     unsigned char nameFallback;
+
+    // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
+    // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
+    unsigned char psbbn;
+    short sourceMode; // the same filename can be present on one page and absent on another
 } cache_entry_t;
 
 // A PS1 row's cache_id when its disc-id art AND its name art are both parked absent in the current
@@ -82,16 +87,18 @@ public:
     /// 1 when slot `i` holds another value than `value` (one short enough to be keyed). A row that
     /// probes two values through one slot (PS1 id art, then its name) re-finds its own by value.
     int slotKeyedOther(int i, const char *value) const;
+    // True only for a confirmed absence in the current fail generation (including keyed misses).
+    bool isKnownAbsent(int cacheId, int uid) const;
     /// 1 when slot `i` is still this row's (UID matches), keyed `value`, and marked as its name fallback.
     int holdsFallback(int i, int uid, const char *value) const;
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.
     void markFallback(int i, int uid);
     /// The decoded texture of any slot keyed `value`, or NULL. Never claims a slot or queues a load.
-    GSTEXTURE *residentByValue(const char *value);
+    GSTEXTURE *residentByValue(short mode, const char *value);
     /// A row that holds no live slot (a list rebuild, an ISO/VCD toggle) re-finds a slot keyed `name`
     /// that some row already settled on as its name fallback, and takes it over: 1 when it did, with
     /// *tex the art (NULL while it is still loading, or when *cacheId became CACHE_ID_PS1_BOTH_ABSENT).
-    int adoptFallback(const char *name, int *cacheId, int *uid, GSTEXTURE **tex);
+    int adoptFallback(short mode, const char *name, int *cacheId, int *uid, GSTEXTURE **tex);
     /// directory prefix for this cache (if any)
     char *prefix() const { return prefix_; }
     int isPrefixRelative() const { return isPrefixRelative_; }
@@ -109,7 +116,13 @@ public:
 private:
     friend image_cache_t *cacheInitCache(int, const char *, int, const char *, int);
     friend void cacheDestroyCache(image_cache_t *);
-    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int);
+    friend void cacheNewGeneration(void);
+    friend void cacheRehomeLoaded(image_cache_t *);
+    friend void cacheDropCoversOnNextLoad(void);
+    friend void cacheDropArtOnNextLoad(void);
+    friend void cacheDropLoadedArt(void);
+    friend int cacheIsPsbbnArt(const GSTEXTURE *);
+    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, bool);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
     friend void cacheAbortOtherBackgrounds(image_cache_t *, const char *);
 
@@ -132,6 +145,21 @@ private:
     /// use-after-free, so cacheDestroyCache now waits on this and leaks rather than frees if the
     /// wait expires.
     volatile int activeRequests_;
+
+    /// The game art caches alive now (userId >= 0), newest first, and the theme load each was made for. A
+    /// theme reload builds the new theme's caches before the old theme's are destroyed, so a destroyed cache
+    /// hands its loaded pictures to the new load's cache that takes its place (cacheRehomeLoaded) instead of
+    /// freeing them. artRank_: how many caches of the same art (folder and suffix) its load made before it; a
+    /// theme makes its Games cover cache before its Apps one in every layout.
+    image_cache_t *nextLive_;
+    unsigned int generation_;
+    int artRank_;
+    inline static image_cache_t *sLive_ = nullptr;
+    inline static unsigned int sGeneration_ = 0;
+    // cacheDropCoversOnNextLoad: the covers of caches made before this generation are not carried over.
+    inline static unsigned int sDropCoversBefore_ = 0;
+    // cacheDropArtOnNextLoad: nothing loaded by caches made before this generation is carried over.
+    inline static unsigned int sDropArtBefore_ = 0;
 };
 
 /** Initializes the cache subsystem.
@@ -163,6 +191,13 @@ image_cache_t *cacheInitCache(int userId, const char *prefix, int isPrefixRelati
  */
 void cacheDestroyCache(image_cache_t *cache);
 
+/** A theme load starts making its caches: the caches made from now on belong to it. When a cache of an earlier
+ * load is destroyed, its loaded pictures move to this load's cache of the same art (same folder and suffix,
+ * made in the same order),
+ * so a layout switch or a theme reload does not read every cover from the device again. GUI lock or pre-GUI.
+ */
+void cacheNewGeneration(void);
+
 /** A game row's (slot, UID) pairs, one per cache of the theme on screen, made ready for that theme: `count`
  * pairs (theme_t::gameCacheCount) made for load `generation` (theme_t::artGeneration). Pairs from another load
  * are reset to -1, and grown when that load has more caches -- a view switch reloads the theme without
@@ -172,7 +207,13 @@ void cacheDestroyCache(image_cache_t *cache);
 int cacheRowPairsReady(int **ids, int **uids, int *capacity, unsigned int *rowGeneration, int count, unsigned int generation);
 
 GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value);
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority);
+// Speculative loads leave the selected game's focus intact and allow one pending load per cache.
+constexpr int ART_REQUEST_LOOKAHEAD = 2;
+// Publish the selected game independently of its artwork filename (also used by game BGM).
+void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority);
+unsigned int cacheArtFocusEpoch(void);
+int cacheRequestIsSIO2(item_list_t *list, const char *value);
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus = true, bool keepMissKey = false);
 
 /** PS1 rows: probe `id` first and fall back to `name`, through the row's single (cacheId, UID) pair.
  * Once the id is parked absent and the name owns a slot, the row stays on that slot for as long as
@@ -190,6 +231,7 @@ GSTEXTURE *cacheLookupTexture(image_cache_t *cache, int *cacheId, int *UID);
  */
 void cacheDebugCounters(int *queued, int *active, int *refused, int *done);
 int cacheDebugDropped(void);
+const char *cacheDebugStage(unsigned int *elapsedMs);
 
 /** Debug HUD: rows whose value did not fit cache_entry_t.key, and which therefore get none of the
  * reunion or the absence memo. Should be 0; see the field comment for what a non-zero value costs. */
@@ -207,14 +249,40 @@ void cacheDebugLastLoad(int *lastMs, int *lastOkMs, int *width, int *height);
 
 void cacheInvalidateFailMemo(void);
 
+/** Cover Art changed: the next theme load does not carry the covers already loaded over to its caches
+ * (cacheRehomeLoaded), so every cover is read again from the folder now chosen. GUI thread. */
+void cacheDropCoversOnNextLoad(void);
+
+/** Apps Art Source changed: the next theme load carries no loaded picture of any kind over (covers,
+ * backgrounds, discs, logos, screenshots), so each is read again from the device now chosen. GUI thread. */
+void cacheDropArtOnNextLoad(void);
+
+/** Explicit Refresh: forget every game picture already loaded (covers, backgrounds, discs...), so a picture that was
+ * removed from the device stops showing and a replaced one is read again. Slots with a load in flight are left to it.
+ * Rows ask for their art again on the next frame. GUI thread.
+ */
+void cacheDropLoadedArt(void);
+
+/** 1 when txt is a cover the cache loaded from ART/PSBBN (cache_entry_t::psbbn). GUI thread, as the draws. */
+int cacheIsPsbbnArt(const GSTEXTURE *txt);
+
 /** 1 when `uid` (a parked row's cache_uid) is the current fail generation, i.e. the absence still holds. */
 int cacheAbsenceIsCurrent(int uid);
+/** CACHE_ID_PS1_BOTH_ABSENT's uid: the current fail generation and a table slot holding the exact disc id asked. */
+int cacheBothAbsentUid(const char *id);
+/** 1 when a CACHE_ID_PS1_BOTH_ABSENT uid belongs to the current fail generation, whatever its id. */
+int cacheAbsenceEpochIsCurrent(int uid);
+/** 1 when a CACHE_ID_PS1_BOTH_ABSENT uid is current and was parked for this disc id. */
+int cacheBothAbsentIsCurrent(int uid, const char *id);
+// Park a row with no usable artwork key in the current fail generation.
+void cacheParkAbsent(int *cacheId, int *uid);
 
 /** Nonzero while any cover art is queued for, or currently being, read+decoded by the IO worker.
  * menuUpdateHook uses it to keep background device rescans out of the shared queue until the art
  * the user is waiting on has arrived.
  */
 int cacheHasPendingArt(void);
+int cacheRequestIsSIO2(struct item_list *list, const char *value);
 
 // NO LONGER STUBS. Both were `static inline { return 1; }` for as long as art rode the shared IO
 // worker, which quietly disarmed FIVE call sites that were written expecting them to work:
@@ -246,18 +314,15 @@ static inline void cacheCancelPendingImageLoads(void)
 {
 }
 
-// Abandon every cover ALREADY QUEUED, because the view they belong to is being thrown away.
-//
-// Distinct from the per-row cancellation inside the loader, which keys on a row having scrolled away
-// (its lastUsed stamp going stale). A view toggle discards every row at once WITHOUT any of them
-// scrolling, so the stamps stay fresh and not one of those covers is cancelled -- they sit FIFO
-// ahead of the list rebuild on the single shared IO worker, and the page cannot become correct until
-// the device has served every cover for the view being discarded.
-//
-// Re-armable, unlike cacheShutdownArtLoads() below: this is a normal in-session event. Cheap, and
-// safe from the GUI thread -- it takes no lock and touches one counter. Each dropped request
-// releases its cache slot properly on the way out.
+// Drop queued covers on a page change. The worker retains ownership of a
+// running read and observes the abort at the next safe boundary.
 void cacheDropQueuedArt(void);
+// Prune queued art requests belonging to earlier selections on the same list and
+// abort stale in-flight reads (non-covers immediately, slow covers after the grace window).
+void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
+// Abort any in-flight art read from an earlier selection immediately (including covers),
+// used when switching to the Info screen so Info artwork does not wait behind a scrolled-past cover.
+void cacheAbortStaleFocusArt(void);
 
 // Stop servicing queued cover art for the rest of the process. TEARDOWN ONLY.
 //
@@ -276,5 +341,10 @@ void cacheShutdownArtLoads(void);
 // but nothing is released, so the fade's menu frames still see valid requests. deinit()/deinitEx()
 // call it before the fade and cacheShutdownArtLoads() after the last menu frame.
 void cacheHoldArtStarts(void);
+
+// Check for Updates: the same hold for a wait that returns to a live menu. The menu keeps drawing behind the
+// opaque wait screen, so without it covers kept loading from the drive the update writes to, into the memory the
+// download needs. cacheResumeArtStarts() lets the queued covers load again.
+void cacheResumeArtStarts(void);
 
 #endif

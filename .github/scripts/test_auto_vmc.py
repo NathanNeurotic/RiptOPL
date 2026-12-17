@@ -21,7 +21,7 @@ def run(name, program):
     with tempfile.TemporaryDirectory(dir=directory) as temp:
         cpp, exe = Path(temp) / (name+'.cpp'), Path(temp) / name
         cpp.write_text(program, encoding='utf-8')
-        flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror']
+        flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror', '-I', str(root)]
         if os.name != 'nt':
             flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined']
         subprocess.run(['c++', *flags, str(cpp), '-o', str(exe)], check=True)
@@ -46,6 +46,7 @@ static int completionError,cancelAt= -1,completeAt=2,chain=1,contiguous= -1;
 static int completedSize=8,rowCount=3,mutation;
 static bool active=true,ownerPresent=true,cap=true,saveOk=true,statusFails,assignOk=true;
 static bool jobStarted,initialBusy,initialFailure,udpbd;
+static bool raUdpfsDefault;
 static const char *title="SLUS_123.45";
 struct statusVMCparam_t {int VMC_status,VMC_error,VMC_progress;char VMC_msg[64];};
 class GameSource {
@@ -72,12 +73,12 @@ static int libListRowView(item_list_t*,int) {return rowView;}
 [[maybe_unused]] static int bdmSupportIsUDPBD(const item_list_t*) {return udpbd;}
 [[maybe_unused]] static int bdmModeIsUDPBD(int) {return udpbd;}
 [[maybe_unused]] static int bdmModeIsPCCF(int) {return 0;}
+static int bdmDefaultCoreForMode(int mode) {return raUdpfsDefault && mode==UDPFS_MODE ? 1 : gDefaultCoreLoader;}
 static int readOnlyMode;
 static int bdmModeIsReadOnly(int m) {return m==readOnlyMode;}
 static int ethIsReadOnly() {return 0;}
 static int guiIsActive() {return active;}
 static void configGetInt(config_set_t *c,int,int *out) {*out=c->loader;}
-[[maybe_unused]] static int bdmNetBlockCoreLoader(config_set_t *c) {return c->loader==0?0:1;}
 static void configGetVMC(config_set_t *c,char *out,int,int) {strcpy(out,c->assigned);}
 static void configGetVMCDisable(config_set_t *c,int,int *out) {*out=c->disabled;}
 static void configSetVMC(config_set_t *c,const char *name,int) {if(assignOk)strcpy(c->assigned,name);}
@@ -117,6 +118,7 @@ static void reset() {
     probes=creates=polls=aborts=writes=dialogs=contiguity=completionError=0;contiguous= -1;
     completeAt=2;cancelAt=-1;chain=1;active=ownerPresent=cap=saveOk=assignOk=true;
     statusFails=jobStarted=initialBusy=initialFailure=udpbd=false;readOnlyMode=-1;title="SLUS_123.45";owner={};
+    raUdpfsDefault=false;
     completedSize=8;rowCount=3;mutation=0;
 }
 static void noCard(config_set_t &c) {assert(!c.assigned[0] && !creates && !writes);}
@@ -173,9 +175,9 @@ int main() {
     }
     for(int transport : {0,1,2,3}) {
         reset();cfg={};list={};probe=0;
-        if(transport==0)cfg.loader=1;
+        cfg.loader=1; // Neutrino takes the odd-size card on every transport
         if(transport==1)list.mode=UDPFS_MODE;
-        if(transport==2){udpbd=true;cfg.loader=2;} // UDPBD on Default: Neutrino whatever the global
+        if(transport==2){udpbd=true;cfg.loader=2;gDefaultCoreLoader=1;} // UDPBD on Default follows a Neutrino global
         if(transport==3){list.mode=FAV_MODE;owner.mode=UDPFS_MODE;}
         assert(guiGameAutoCreateVmc(&list,1,&cfg));
         assert(writes==1 && !creates && !contiguity && !strcmp(cfg.assigned,"GROUP_0"));
@@ -184,10 +186,17 @@ int main() {
         reset();cfg={};list={};cfg.loader=1;probe=size;
         assert(guiGameAutoCreateVmc(&list,1,&cfg) && writes==1 && !creates);
     }
+    reset();cfg={};list.mode=FAV_MODE;owner.mode=UDPFS_MODE;raUdpfsDefault=true;probe=4;
+    assert(guiGameAutoCreateVmc(&list,1,&cfg) && writes==1 && !creates);
     reset();cfg={};list={};list.mode=ETH_MODE;cfg.loader=1;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
     // UDPBD with its own <OPL> key launches native, which refuses the odd-size card like SMB does.
     reset();cfg={};list={};udpbd=true;cfg.loader=0;probe=0;
+    assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
+    // UDPFS and UDPBD on Default follow the global core: <OPL> out of the box, so the same refusal.
+    reset();cfg={};list={};list.mode=UDPFS_MODE;probe=0;
+    assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
+    reset();cfg={};list={};udpbd=true;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
     reset();cfg={};list={};char longStartup[257];memset(longStartup,'x',256);longStartup[256]=0;title=longStartup;
     assert(!guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
@@ -197,6 +206,7 @@ run('auto_vmc_launch', r'''
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include "include/raii.h"
 enum {SFX_CONFIRM,BDM_MODE,BDM_MODE_LAST=7,IO_MENU_UPDATE_DEFFERED};
 @STARTUP_LIMIT@
 static int gAutoCreateVmc=1;
@@ -208,14 +218,24 @@ struct opl_io_module_t {item_list_t *support;};
 static config_set_t config,replacement,*itemConfig;
 static item_list_t support,*itemConfigList;
 static unsigned int itemConfigGeneration;
+static bool itemConfigBorrowed;
+static bool menuResumeInfoSize() { return false; }
+static void menuRequestInfoSize() { assert(false); }
 static int itemConfigId,menuSemaId=1,sema=1,launches,autoCalls,autoResult=1,mutation,gameIds;
 static menu_item menu;
 static row selected;
 static const char *name="SLUS_123.45";
 static int WaitSema(int) {assert(sema==1);sema=0;return 0;}
 static int SignalSema(int) {assert(sema==0);sema=1;return 0;}
+namespace raii {
+struct SemaLock {
+    int id;
+    explicit SemaLock(int id) : id(id) {WaitSema(id);}
+    ~SemaLock() {SignalSema(id);}
+};
+}
 static void configFree(config_set_t *cfg) {assert(cfg && !cfg->freed);cfg->freed++;}
-static config_set_t *menuLoadConfig() {return &config;}
+static config_set_t *menuLoadConfig() {itemConfigBorrowed=itemConfig==&config;return &config;}
 static struct {
     char *startup(item_list_t*,int) {return const_cast<char *>(name);}
     void launch(item_list_t*,int id,config_set_t *cfg) {assert(id==4 && cfg==&config && !cfg->freed);launches++;}
@@ -232,7 +252,7 @@ static void guiLock() {}
 static void guiUnlock() {}
 static int menuCheckGameParentalLock(config_set_t*) {return 0;}
 static int guiGameAutoCreateVmc(item_list_t*,int,config_set_t *cfg) {
-    autoCalls++;assert(cfg==&config && itemConfig==nullptr && !cfg->freed);
+    autoCalls++;assert(cfg==&config && itemConfig==nullptr && !itemConfigBorrowed && !cfg->freed);
     // Simulate background cache replacement while the progress screen yields.
     itemConfig=&replacement;
     if(mutation==1)selected.item.id=7;
@@ -241,30 +261,47 @@ static int guiGameAutoCreateVmc(item_list_t*,int,config_set_t *cfg) {
     if(mutation==4)menu.current=nullptr;
     return autoResult;
 }
+static int held, played, transitions, warnings, sio2, abortOk = 1;
+static const int _STR_ERR_FILE_INVALID = 99;
+static const char *_l(int) { return "err"; }
+static void guiWarning(const char *, int) { warnings++; }
+static int cacheRequestIsSIO2(item_list_t *, const char *) { return sio2; }
+static int cacheAbortMmceImageLoadsTimed(int) { return abortOk; }
+static void cacheHoldArtStarts() {assert(!held);held=1;}
+static void cacheResumeArtStarts() {assert(held);held=0;}
+static void guiPlayLaunchTransition(void) {assert(held);transitions++;}
+static void guiMarkLaunchTransitionPlayed(int value) {played=value;}
 static void guiShowGameID(const char*) {gameIds++;if(mutation==5)selected.item.id=8;}
 // Recents are recorded only after every identity check, right before the handoff.
 static int recents;
 template <class S, class I> static void itemRecordRecent(S*, I*) {recents++;}
 ''' + function(read('src/ui/menusys.cpp'),'config_set_t *menuTakeLaunchConfig(')
     + '\n' + function(read('src/ui/menusys.cpp'),'void menuInvalidateConfig(')
+    + '\n' + function(read('src/ui/menusys.cpp'),'void menuReleaseConfig(')
     + '\n' + function(read('src/ui/menuitems.cpp'),'static void itemExecSelect(') + r'''
 static void reset() {
     config={};replacement={};support={};selected={};menu={&support,&selected};
     itemConfig=&config;itemConfigId=4;itemConfigList=&support;
-    gAutoCreateVmc=1;name="SLUS_123.45";launches=autoCalls=gameIds=mutation=0;autoResult=1;
+    itemConfigBorrowed=false;
+    gAutoCreateVmc=1;name="SLUS_123.45";launches=autoCalls=gameIds=mutation=transitions=warnings=sio2=0;autoResult=1;abortOk=1;
 }
 int main() {
     recents=0;reset();itemExecSelect(&menu);assert(launches==1 && recents==1 && config.freed==1 && !replacement.freed);
     for(int value=1;value<=5;value++) {
+        assert(!held && !played);
         recents=0;reset();mutation=value;itemExecSelect(&menu);assert(!launches && !recents && config.freed==1 && !replacement.freed);
     }
+    assert(!held && !played);
     reset();autoResult=0;itemExecSelect(&menu);assert(!launches && !gameIds && config.freed==1);
     reset();itemConfig=&replacement;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed && !replacement.freed);
-    reset();gAutoCreateVmc=0;itemExecSelect(&menu);assert(launches==1 && !autoCalls && !config.freed);
+    reset();gAutoCreateVmc=0;itemExecSelect(&menu);assert(launches==1 && !autoCalls && !config.freed && !itemConfigBorrowed);
     reset();assert(menuTakeLaunchConfig(&replacement,&support,4)==nullptr && itemConfig==&config);
-    reset();itemConfigId=8;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed);
+    reset();itemConfigId=8;itemExecSelect(&menu);assert(!autoCalls && !launches && !config.freed && !itemConfigBorrowed);
     char longPath[256];memset(longPath,'x',255);longPath[255]='\0';
     reset();name=longPath;itemExecSelect(&menu);assert(launches==1 && config.freed==1);
+    /* SIO2 art drain failure refuses launch BEFORE transition or GameID barcode. */
+    recents=0;reset();sio2=1;abortOk=0;itemExecSelect(&menu);
+    assert(warnings==1 && transitions==0 && gameIds==0 && recents==0 && launches==0 && !held && !played && config.freed==1);
 }
 ''')
 print('Automatic VMC: effective loader, verified card, slow jobs/cancel, owned config and changed-row refusal pass')

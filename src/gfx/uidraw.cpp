@@ -4,7 +4,6 @@
 #include "include/opl.h"
 #include "include/uidraw.h"
 #include "include/renderman.h"
-#include "include/menusys.h"
 #include "include/fntsys.h"
 #include "include/lang.h"
 #include "include/themes.h"

@@ -18,6 +18,7 @@
 #include "include/pad.h"
 #include "include/sound.h" // sfxGetPlayDiag/sfxGetDropDiag -- SFX RPC cost + silent-drop counters for the debug HUD
 #include "include/texcache.h"
+#include "include/bdmsupport.h"
 #include "include/artindex.h"
 #include "include/util.h"
 
@@ -32,10 +33,12 @@ Overlays gOverlays;
 
 void Overlays::draw()
 {
-    // are there any pending operations?
-    int pending = ioHasPendingRequests();
+    // Idle CFG reads run one title at a time for the whole library. Keep
+    // counting them for launch and shutdown, but show busy for user work.
+    const int pending = ioHasPendingRequests();
+    const bool foreground = ioGetPending(IO_CUSTOM_SIMPLEACTION) || ioGetPending(IO_MENU_UPDATE_DEFFERED);
 
-    if (!pending) {
+    if (!foreground) {
         // Fade out
         if (busyAlpha_ > 0x00)
             busyAlpha_ -= 0x02;
@@ -50,19 +53,13 @@ void Overlays::draw()
 
     drawDebugHud();
     drawAutoStart(pending != 0);
-    if (gEnableDebug)
+    if (gEnableDebug && !oplIsBootInProgress() && !gSplash.active())
         drawArtHud();
 }
 
 void Overlays::drawBusy(int alpha)
 {
-    if (gTheme->loadingIcon) {
-        GSTEXTURE *texture = thmGetTexture(LOAD0_ICON + (guiFrameId >> 1) % gTheme->loadingIconCount);
-        if (texture && texture->Mem) {
-            u64 mycolor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
-            rmDrawPixmap(texture, gTheme->loadingIcon->posX, gTheme->loadingIcon->posY, gTheme->loadingIcon->aligned, gTheme->loadingIcon->width, gTheme->loadingIcon->height, gTheme->loadingIcon->scaled, mycolor, 0);
-        }
-    }
+    guiDrawLoadingIcon((guiFrameId >> 1), alpha);
 }
 
 void Overlays::drawSubMenuHints()
@@ -208,13 +205,18 @@ void Overlays::drawArtHud()
     snprintf(actBuf, sizeof(actBuf), "ACT%d%s/%d%s",
              padAct0, (padAct0 > 0 ? (padAln0 ? "a" : "u") : ""),
              padAct1, (padAct1 > 0 ? (padAln1 ? "a" : "u") : ""));
-    snprintf(artdbg, sizeof(artdbg), "Q%d A%d D%d X%d %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u IO%d/%d",
-             q, a, d, cacheDebugDropped(), lastMs, okMs, w, h,
+    char scan[32];
+    bdmScanStatus(scan, sizeof(scan));
+    unsigned int stageMs;
+    const char *stage = cacheDebugStage(&stageMs);
+    snprintf(artdbg, sizeof(artdbg), "%sIO%d/%d T%d Q%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u",
+             scan, ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED), ioGetPending(IO_IDLE_TITLE),
+             q, a, d, cacheDebugDropped(), stage, stageMs, lastMs, okMs, w, h,
              gTexLastOpenMs, gTexLastMissOpenMs, wOpen, wPend, wMenu, wBgm, wMiss ? 'm' : 'h', gTexStagedOpenNonEnoent, ixDirs, ixAbsent, ixFailed, cacheDebugKeyTooLong(), cacheDebugTransientFail(), sxStale, sxFull, spLastMs, spMaxMs,
              (unsigned)(fLast / 1000), (unsigned)(fWorst / 1000),
-             actBuf, (unsigned)padNR, (unsigned)padEmpty,
-             ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED));
-    fntRenderString(gTheme->fonts[0], 8, gGuiScreenHeight - 24, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
+             actBuf, (unsigned)padNR, (unsigned)padEmpty);
+    const int hudY = guiScreenInInfo() ? (gGuiScreenHeight - 76) : (gGuiScreenHeight - 48);
+    fntRenderString(gTheme->fonts[0], 8, hudY, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
 }
 
 // The C-style entry points other files use.
@@ -226,6 +228,25 @@ void guiDrawOverlays(void)
 void guiDrawBusy(int alpha)
 {
     gOverlays.drawBusy(alpha);
+}
+
+// The menu busy overlay respects the theme; the launch/exit handoff may use the embedded fallback.
+void guiDrawLoadingIcon(int frame, int alpha, bool handoff)
+{
+    if (!gTheme || gTheme->loadingIconCount <= 0 || (gTheme->loadingIconHandoffOnly && !handoff))
+        return;
+
+    GSTEXTURE *texture = thmGetTexture(LOAD0_ICON + frame % gTheme->loadingIconCount);
+    if (!texture || !texture->Mem)
+        return;
+
+    u64 mycolor = GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha);
+    if (gTheme->loadingIconHandoffOnly) {
+        // Same bottom-right placement as the built-in OPL theme.
+        rmDrawPixmap(texture, gGuiScreenWidth - 60, gGuiScreenHeight - 44, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, mycolor, 0);
+    } else if (gTheme->loadingIcon) {
+        rmDrawPixmap(texture, gTheme->loadingIcon->posX, gTheme->loadingIcon->posY, gTheme->loadingIcon->aligned, gTheme->loadingIcon->width, gTheme->loadingIcon->height, gTheme->loadingIcon->scaled, mycolor, 0);
+    }
 }
 
 void guiDrawSubMenuHints(void)

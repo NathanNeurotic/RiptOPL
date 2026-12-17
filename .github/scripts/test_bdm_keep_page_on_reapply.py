@@ -58,6 +58,9 @@ typedef struct {
     int bdmDeviceType;
     int bdmULSizePrev;
     int bdmDeviceTick;
+    unsigned int ps2RowsGeneration, ps1RowsGeneration;
+    unsigned int identifiedUnmountSeq, volumeId;
+    int identityPending;
 } bdm_device_data_t;
 
 static item_list_t bdmDeviceList[MAX_BDM_DEVICES];
@@ -69,6 +72,12 @@ static int bdmDeviceModeStarted;
 static int effectiveMode;
 
 static int bdmEffectiveStartMode(void) { return effectiveMode; }
+static int menuUpdates;
+static void moduleUpdateMenu(int mode, int themeChanged, int langChanged)
+{
+    (void)mode; (void)themeChanged; (void)langChanged;
+    menuUpdates++;
+}
 static void initSupport(item_list_t *itemList, int mode, int force)
 {
     (void)force;
@@ -126,9 +135,20 @@ int main(void)
     for (m = 0; m < 2; m++) {
         char what[64];
         setup(modes[m], 1);
+        slot(0)->ps2RowsGeneration = slot(0)->ps1RowsGeneration = 5; /* rows read from the stick */
+        slot(1)->ps2RowsGeneration = slot(1)->ps1RowsGeneration = 5;
         bdmInitDevicesData(); /* the settings re-apply */
         snprintf(what, sizeof(what), "%s: identified USB page", names[m]);
         expect(what, 0, 1, 1);
+        if (slot(0)->ps2RowsGeneration != 5 || slot(0)->ps1RowsGeneration != 5) {
+            printf("FAIL %s: a settings apply undated the identified page's rows (%u/%u)\n", names[m],
+                   slot(0)->ps2RowsGeneration, slot(0)->ps1RowsGeneration);
+            fails++;
+        }
+        if (slot(1)->ps2RowsGeneration != 0 || slot(1)->ps1RowsGeneration != 0) {
+            printf("FAIL %s: an unidentified page kept row dates\n", names[m]);
+            fails++;
+        }
         snprintf(what, sizeof(what), "%s: failed-first-scan page", names[m]);
         expect(what, 1, 0, 1);
         snprintf(what, sizeof(what), "%s: never-connected page", names[m]);
@@ -168,7 +188,7 @@ if not failures:
 
 # The reappearance path and the re-apply must share one identity test.
 update = function_text('int bdmUpdateDeviceData(')
-if update and 'if (dir >= 0 && visible == 0 && bdmSlotIdentified(pDeviceData)) {' not in update:
+if update and 'if (dir >= 0 && visible == 0 && !swapped && bdmSlotIdentified(pDeviceData)) {' not in update:
     failures.append('bdmUpdateDeviceData: the intact-reappearance branch must use bdmSlotIdentified')
 
 if failures:

@@ -23,8 +23,13 @@
 // loaded" flag; that is precisely what would make two drivers fight over the EMAC.
 
 // Bring the stack up and apply the current network configuration (link mode, IP/DHCP).
-// 0 on success. Sets gNetworkStartup on failure.
-int netLoadInitModules(int protocol);
+// NET_PROTO_OFF loads the stack for no games-list protocol (Set from Internet, Check for Updates):
+// the first real protocol claims it without reloading IRXs. 0 on success. Sets gNetworkStartup on failure.
+int netLoadInitModules(int protocol, int waitSeconds = 30);
+// The next load may resume a stack that stopped part-way (a module or RPC bind that failed this session):
+// the steps already done are kept and the failed one is tried again. Only for a start the user asked for
+// (NBD): other callers keep the latch, because a failed PS2IPS bind waits ~3 s every time it is tried.
+void netAllowResumeOnce(void);
 
 // Protocol that first made the shared stack resident; independent of mutable settings.
 int netGetResidentProtocol(void);
@@ -32,12 +37,24 @@ int netGetResidentProtocol(void);
 // Bring the stack up WITHOUT applying the network configuration. Only for a protocol that applies
 // it later as part of its own connect sequence, which is what SMB does. Everything else wants
 // netLoadInitModules().
-int netEnsureModules(int protocol); // SMB or NFS: the protocol the stack is resident for
+// SMB or NFS: the protocol the stack is resident for. NET_PROTO_OFF: for none (clocksync.cpp). The stack then
+// keeps the NIC from UDPBD and UDPFS like any other, until the first real protocol takes it over.
+int netEnsureModules(int protocol);
 
 // 1 once the stack is resident, whichever protocol asked for it. This is the interlock predicate:
 // UDPBD and the UDPFS filesystem must not load on top of it. It says nothing about whether any
 // share, server or session is reachable.
 int netGetModulesLoaded(void);
+
+// A partial load still owns the NIC but must never be used for TCP/IP RPC. 0 also while the stack is there for no
+// protocol: its address may not be the saved one, so a client brings the network up as if nothing was loaded.
+int netGetTcpipReady(void);
+
+// 1 once PS2IPS is bound and usable, including an unclaimed NET_PROTO_OFF stack (0 after a partial load).
+int netGetStackReady(void);
+
+// 1 while the stack is resident and the Ethernet link is up. A cheap check, no waiting.
+int netGetLinkUp(void);
 
 // Tear the stack down. protocolTeardown, when non-NULL, runs inside the init lock at the point
 // the SMB path has always run its own teardown -- after the HTTP RPC client is released and
@@ -45,7 +62,12 @@ int netGetModulesLoaded(void);
 void netDeinitModules(void (*protocolTeardown)(void));
 
 // Re-apply the current network configuration to a stack that is already up.
-int netApplyConfig(void);
+int netApplyConfig(int waitSeconds = 30);
+
+// One step towards a link and an address, without waiting and without touching gNetworkStartup or the saved
+// settings: 1 when both are there, 0 to ask again later. With lease set the address comes from the router (DHCP)
+// in place of the saved one: only while the stack is there for no protocol, -1 otherwise.
+int netPollConfig(int lease);
 
 // Cached-if-down copy of the live address. Returns <0 when the stack is not loaded, in which case
 // the outputs hold the last values read before teardown.
@@ -70,31 +92,40 @@ public:
     NetSupport &operator=(const NetSupport &) = delete;
 
     int initSema();
-    int applyNetConfig();
+    int applyNetConfig(int waitSeconds);
     int modulesLoaded() const { return modulesLoaded_; }
+    void allowResumeOnce() { resumeOnce_ = true; }
+    int tcpipReady() const { return tcpipReady_; }
     int residentProtocol() const { return residentProtocol_; }
     void deinitModules(void (*protocolTeardown)(void));
-    int loadInitModules(int protocol);
+    int loadInitModules(int protocol, int waitSeconds);
     int ensureModules(int protocol);
+    int pollConfig(bool lease);
     int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
     int dhcpStatus();
+    int linkUp();
 
 private:
     static int netGetNetIFLinkStatus(void);
 
-    void lockInit();
-    void unlockInit();
-    int waitValidState(int (*checkingFunction)(void));
-    int waitValidLinkState();
-    int waitValidDhcpState();
-    int initApplyConfig();
+    int waitValidState(int (*checkingFunction)(void), int waitSeconds);
+    int waitValidLinkState(int waitSeconds);
+    int waitValidDhcpState(int waitSeconds);
+    int initApplyConfig(int waitSeconds);
     int loadModules(int protocol);
     int readNetConfig();
     int applyNetifConfig();
     int netifLinkStatus();
-    int applyIpConfig();
+    int applyIpConfig(int useDhcp = ps2_ip_use_dhcp);
+
+    bool startStack();
 
     unsigned char modulesLoaded_ = 0;
+    bool resumeOnce_ = false;
+    // Steps of startStack() done this session (until deinitModules), so a resume never loads one twice.
+    bool netmanIrx_ = false, smsutilsIrx_ = false, smapIrx_ = false, ps2ipIrx_ = false, ps2ipsIrx_ = false, httpIrx_ = false;
+    bool netmanReady_ = false;
+    bool tcpipReady_ = false;
     int residentProtocol_ = NET_PROTO_OFF;
     struct ip4_addr lastIP_ = {};
     struct ip4_addr lastNM_ = {};

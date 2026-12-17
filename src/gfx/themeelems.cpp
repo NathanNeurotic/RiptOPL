@@ -3,7 +3,6 @@
 #include "include/themes.h"
 #include "include/themeint.h"
 #include "include/themecatalog.h"
-#include "include/themeint.h"
 #include "include/util.h"
 #include "include/gui.h"
 #include "include/renderman.h"
@@ -14,8 +13,10 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
+#include "include/coverglide.h"
 #include "include/favsupport.h"
 #include "include/gamesource.h"
+#include "include/grid.h"
 #include "include/vcdsupport.h" // vcdDisplayName -- display-only VCD game-ID prefix hide
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/saveicon.h"   // SaveIcon: the selected game's 3D save icon
@@ -332,10 +333,19 @@ static int thmTextRoom(int sx, int ry0, int ry1, int centred, const thm_box_t *b
     return right;
 }
 
+// DateTimeText's own data: the last clock text drawn (empty until the first draw, or with the clock off).
+typedef struct
+{
+    char text[24];
+    int format;
+    int read;
+    clock_t lastRead;
+} date_time_text_t;
+
 static int thmIsTextElem(int type)
 {
     return type == ELEM_TYPE_ATTRIBUTE_TEXT || type == ELEM_TYPE_STATIC_TEXT || type == ELEM_TYPE_ITEM_TEXT ||
-           type == ELEM_TYPE_GAME_COUNT_TEXT;
+           type == ELEM_TYPE_GAME_COUNT_TEXT || type == ELEM_TYPE_DATE_TIME_TEXT || type == ELEM_TYPE_TEMPERATURE_TEXT;
 }
 
 // The row a single line of text occupies (fntRenderString's vertical placement, one MENU_ITEM_HEIGHT line).
@@ -351,6 +361,22 @@ static int thmElemBox(const theme_element_t *elem, thm_box_t *box)
 {
     int w = elem->width, h = elem->height;
 
+    const char *shown = NULL;
+    if (elem->type == ELEM_TYPE_STATIC_TEXT && elem->extended != NULL)
+        shown = ((const mutable_text_t *)elem->extended)->value;
+    else if ((elem->type == ELEM_TYPE_DATE_TIME_TEXT || elem->type == ELEM_TYPE_TEMPERATURE_TEXT) && elem->extended != NULL)
+        shown = ((const date_time_text_t *)elem->extended)->text;
+    if (shown != NULL) {
+        int sw = shown[0] != '\0' ? rmUnScaleX(fntCalcDimensions(elem->font, shown)) : 0;
+        if (sw > 0) {
+            box->x0 = (elem->aligned & ALIGN_HCENTER) ? elem->posX - sw / 2 :
+                      (elem->aligned & ALIGN_RIGHT)   ? elem->posX - sw :
+                                                        elem->posX;
+            box->x1 = box->x0 + sw;
+            thmTextRow(elem, &box->y0, &box->y1);
+            return 1;
+        }
+    }
     if (thmIsTextElem(elem->type) || elem->type == ELEM_TYPE_MENU_TEXT || elem->type == ELEM_TYPE_HINT_TEXT ||
         elem->type == ELEM_TYPE_INFO_HINT_TEXT) {
         box->x0 = box->x1 = elem->posX;
@@ -408,7 +434,8 @@ void thmComputeTextRooms(theme_elems_t *elems)
             ry1 = elem->posY + elem->height;
         } else if (thmIsTextElem(elem->type)) {
             // Word-wrapped text already fits its box by wrapping.
-            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->extended != NULL &&
+            if (elem->type != ELEM_TYPE_ITEM_TEXT && elem->type != ELEM_TYPE_DATE_TIME_TEXT && elem->type != ELEM_TYPE_TEMPERATURE_TEXT &&
+                elem->extended != NULL &&
                 ((const mutable_text_t *)elem->extended)->sizingMode == SIZING_WRAP)
                 continue;
             sx = elem->posX;
@@ -427,6 +454,8 @@ void thmComputeTextRooms(theme_elems_t *elems)
             if (other->deviceFilter && (other->type == ELEM_TYPE_MENU_ICON || other->type == ELEM_TYPE_ITEMS_LIST ||
                                         other->type == ELEM_TYPE_HINT_TEXT))
                 continue;
+            if (other->type == ELEM_TYPE_ITEMS_LIST && other->extended != NULL && ((const items_list_t *)other->extended)->hidden)
+                continue;
             if (thmElemBox(other, &boxes[count]))
                 count++;
         }
@@ -443,6 +472,17 @@ void thmComputeTextRooms(theme_elems_t *elems)
 // otherwise exactly as before. Returns the end x.
 static int thmDrawElemText(theme_element_t *elem, int sizingMode, const char *text, int scroll)
 {
+    if ((elem->aligned & ALIGN_RIGHT) && !(elem->aligned & ALIGN_HCENTER) && sizingMode != SIZING_WRAP && text != NULL) {
+        int textW = rmUnScaleX(fntCalcDimensions(elem->font, text));
+        int maxW = (sizingMode != SIZING_NONE && elem->width > 0) ? elem->width : elem->posX;
+        int clipW = (sizingMode != SIZING_NONE && elem->width > 0) ? elem->width : 0;
+        int clipH = (sizingMode != SIZING_NONE && elem->height > 0) ? elem->height : 0;
+        if (maxW > 0 && textW > maxW) {
+            textW = maxW;
+            clipW = maxW;
+        }
+        return fntRenderString(elem->font, elem->posX - textW, elem->posY, elem->aligned & ~ALIGN_RIGHT, clipW, clipH, text, elem->color);
+    }
     if (elem->textRoom > 0 && sizingMode != SIZING_WRAP)
         return fntRenderStringFit(elem->font, elem->posX, elem->posY, elem->aligned, elem->textRoom, text, elem->color, scroll);
     if (sizingMode == SIZING_NONE)
@@ -523,12 +563,166 @@ void initGameCountText(const char *themePath, config_set_t *themeConfig, theme_t
     elem->drawElem = &drawGameCountText;
 }
 
+// DateTimeText //////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Settings > Interface > Clock (and Console Temperature). The clock is read at most every 2 s, never per frame, and never
+// from the network: the Date and Time page's zone gives local time. Unreadable clock: nothing is drawn.
+enum { DATE_TIME_BOTH = 0,
+       DATE_TIME_TIME,
+       DATE_TIME_DATE };
+
+static void endDateTimeText(theme_element_t *elem)
+{
+    free(elem->extended);
+    free(elem);
+}
+
+static int (*sClockSource)(int t[6]);
+static int (*sTemperatureSource)(int *tenths);
+
+void thmSetClockSource(int (*source)(int t[6]))
+{
+    sClockSource = source;
+}
+
+void thmSetTemperatureSource(int (*source)(int *tenths))
+{
+    sTemperatureSource = source;
+}
+
+// One reading shared by every clock and temperature on screen (theme elements and the Start menu), so the console's
+// clock and sensor are asked at most every 2 s (1/4 s while the clock shows seconds) and 5 s.
+static struct
+{
+    int t[6], ok;
+    clock_t at;
+} sClockNow;
+static struct
+{
+    char text[12];
+    clock_t at;
+    int read;
+} sTemperatureNow;
+
+static int thmClockRead(int t[6])
+{
+    const clock_t now = clock(), every = gShowClock == SHOW_CLOCK_SECONDS ? CLOCKS_PER_SEC / 4 : 2 * CLOCKS_PER_SEC;
+    if (!gShowClock)
+        return 0;
+    if (sClockNow.at == 0 || now < sClockNow.at || now - sClockNow.at >= every) {
+        sClockNow.at = now | 1;
+        sClockNow.ok = sClockSource != NULL && sClockSource(sClockNow.t);
+    }
+    memcpy(t, sClockNow.t, sizeof(sClockNow.t));
+    return sClockNow.ok;
+}
+
+static void thmClockFormat(char *text, int size, int format)
+{
+    int t[6];
+    text[0] = '\0';
+    if (!thmClockRead(t))
+        return;
+    char time[12];
+    if (gShowClock == SHOW_CLOCK_SECONDS)
+        snprintf(time, sizeof(time), "%02d:%02d:%02d", t[3], t[4], t[5]);
+    else
+        snprintf(time, sizeof(time), "%02d:%02d", t[3], t[4]);
+    if (format == DATE_TIME_TIME)
+        snprintf(text, size, "%s", time);
+    else if (format == DATE_TIME_DATE)
+        snprintf(text, size, "%04d-%02d-%02d", t[0], t[1], t[2]);
+    else
+        snprintf(text, size, "%04d-%02d-%02d %s", t[0], t[1], t[2], time);
+}
+
+const char *thmClockText(void)
+{
+    static char text[24];
+    thmClockFormat(text, sizeof(text), DATE_TIME_TIME);
+    return text;
+}
+
+const char *thmTemperatureText(void)
+{
+    const clock_t now = clock();
+    int tenths;
+    if (!gShowTemperature)
+        return "";
+    if (!sTemperatureNow.read || now < sTemperatureNow.at || now - sTemperatureNow.at >= 5 * CLOCKS_PER_SEC) {
+        sTemperatureNow.read = 1;
+        sTemperatureNow.at = now;
+        // A failed read keeps the last good one, so the text does not blink away.
+        if (sTemperatureSource != NULL && sTemperatureSource(&tenths))
+            snprintf(sTemperatureNow.text, sizeof(sTemperatureNow.text), "%d.%dC", tenths / 10, tenths % 10);
+    }
+    return sTemperatureNow.text;
+}
+
+static void drawDateTimeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+
+    if (dt == NULL || !gShowClock)
+        return;
+    thmClockFormat(dt->text, sizeof(dt->text), dt->format);
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+// TemperatureText: the console's temperature (Interface > Console Temperature, off by default).
+static void drawTemperatureText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt == NULL)
+        return;
+    snprintf(dt->text, sizeof(dt->text), "%s", thmTemperatureText());
+    if (dt->text[0] != '\0')
+        thmDrawElemText(elem, SIZING_NONE, dt->text, 0);
+}
+
+// While the setting is on, a wide sample until the first draw, so the text rooms worked out at load (and on
+// a change of the setting, thmRefreshFontSize) leave space for it. Off: no space.
+void thmTemperatureReserve(theme_element_t *elem)
+{
+    date_time_text_t *dt = (date_time_text_t *)elem->extended;
+    if (dt != NULL)
+        snprintf(dt->text, sizeof(dt->text), "%s", gShowTemperature ? "88.8C" : "");
+}
+
+void initTemperatureText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    elem->extended = calloc(1, sizeof(date_time_text_t)); // thmElemBox reads its text
+    thmTemperatureReserve(elem);
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawTemperatureText;
+}
+
+
+void initDateTimeText(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
+{
+    date_time_text_t *dt = (date_time_text_t *)calloc(1, sizeof(date_time_text_t));
+    char key[64];
+    const char *format = NULL;
+
+    snprintf(key, sizeof(key), "%s_format", name);
+    if (dt != NULL && configGetStr(themeConfig, key, &format) && format != NULL) {
+        if (!strcasecmp(format, "time"))
+            dt->format = DATE_TIME_TIME;
+        else if (!strcasecmp(format, "date"))
+            dt->format = DATE_TIME_DATE;
+    }
+    elem->extended = dt;
+    elem->endElem = &endDateTimeText;
+    elem->drawElem = &drawDateTimeText;
+}
+
 // AttributeText ////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static int thmElemIsInfo(theme_element_t *elem); // the info-page families, defined with the cover redirect below
 
 // Settings > Interface > List Title and Description (RIPPS2 build 126). Theme follows the theme's list_cfg_text key.
-static int thmListCfgTextShown(int mode, int themeHides)
+int thmListCfgTextShown(int mode, int themeHides)
 {
     return mode == LIST_CFG_TEXT_ON || (mode == LIST_CFG_TEXT_THEME && !themeHides);
 }
@@ -586,7 +780,7 @@ static void drawAttributeText(struct menu_list *menu, struct submenu_list *item,
         // A size of 0 means "not measured" (size reading off, a device that gave none, a row with no image
         // file): show nothing rather than a wrong "0 MiB" (from RIPPS2 build 126).
         if (mutableText->currentValue && !strcmp(mutableText->value, CONFIG_ITEM_SIZE) &&
-        (!strcmp(mutableText->currentValue, "0") || !strcmp(mutableText->currentValue, "0.00")))
+            (!strcmp(mutableText->currentValue, "0") || !strcmp(mutableText->currentValue, "0.00")))
             return;
         if (mutableText->currentValue) {
             char result[300];
@@ -604,6 +798,13 @@ static void drawAttributeText(struct menu_list *menu, struct submenu_list *item,
                     snprintf(result, sizeof(result), "%s%s", mutableText->alias, mutableText->currentValue);
                 thmDrawElemText(elem, mutableText->sizingMode, result, 1);
             }
+            return;
+        }
+    }
+    if (thmElemIsInfo(elem) && !strcmp(mutableText->value, "Title")) {
+        const char *title = submenuItemGetText(&item->item);
+        if (title != NULL && title[0] != '\0') {
+            thmDrawElemText(elem, mutableText->sizingMode, title, 1);
             return;
         }
     }
@@ -626,6 +827,74 @@ void initAttributeText(const char *themePath, config_set_t *themeConfig, theme_t
         ((mutable_text_t *)elem->extended)->cfgText = !strcmp(attribute, "Title") || !strcmp(attribute, "Description");
     } else
         LOG("THEMES AttributeText %s: NO attribute, elem disabled !!\n", name);
+}
+
+void drawNameAttributeText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
+{
+    if (item == NULL)
+        return;
+    if (!thmElemIsInfo(elem) && psbbnFlowIsMoving())
+        return;
+    mutable_text_t *mutableText = (mutable_text_t *)elem->extended;
+    item_list_t *list = (menu && menu->item) ? static_cast<item_list_t *>(menu->item->userdata) : NULL;
+    const char *raw = submenuItemGetText(&item->item);
+    const char *disp = NULL;
+    if (!item->item.isFolder && config != NULL && (thmElemIsInfo(elem) || thmListCfgTextShown(gListCfgText, gTheme->hideListCfgText))) {
+        const char *cfgTitle = NULL;
+        if (configGetStr(config, "Title", &cfgTitle) && cfgTitle != NULL && cfgTitle[0] != '\0')
+            disp = cfgTitle;
+    }
+    if (disp == NULL)
+        disp = item->item.isFolder ? raw : (list ? host::library().listDisplayName(list, item->item.id, raw) : raw);
+    if (disp) {
+        char wrapped[300];
+        char formatted[300];
+        // Include the alias in width fitting; appending it after wrapping can
+        // clip the last part of the first line.
+        if (mutableText->displayMode != DISPLAY_NEVER && mutableText->alias != NULL) {
+            snprintf(formatted, sizeof(formatted), "%s%s", mutableText->alias, disp);
+            disp = formatted;
+        }
+        if (mutableText->sizingMode == SIZING_WRAP) {
+            snprintf(wrapped, sizeof(wrapped), "%s", disp);
+            fntFitString(elem->font, wrapped, elem->width);
+            disp = wrapped;
+        }
+        GSTEXTURE *favTex = (!thmElemIsInfo(elem) && gFAVStartMode && item->item.favourited) ? thmGetTexture(FAV_MARK) : NULL;
+        if (favTex != NULL && favTex->Mem != NULL) {
+            int favRoom = MENU_ITEM_HEIGHT + 4;
+            theme_element_t tmp = *elem;
+            int starX = elem->posX;
+            if (tmp.textRoom > 0) {
+                if (tmp.aligned & ALIGN_HCENTER) {
+                    if (tmp.textRoom > 2 * favRoom)
+                        tmp.textRoom -= 2 * favRoom;
+                } else if (tmp.aligned & ALIGN_RIGHT) {
+                    if (tmp.textRoom > favRoom)
+                        tmp.textRoom -= favRoom;
+                } else if (tmp.textRoom > favRoom) {
+                    tmp.posX += favRoom;
+                    tmp.textRoom -= favRoom;
+                }
+            }
+            thmDrawElemText(&tmp, mutableText->sizingMode, disp, 1);
+            int room = tmp.textRoom > 0 ? tmp.textRoom : tmp.width;
+            int labelW = rmUnScaleX(fntCalcDimensions(elem->font, disp));
+            if (room > 0 && labelW > room)
+                labelW = room;
+            if (tmp.aligned & ALIGN_HCENTER)
+                starX = tmp.posX - labelW / 2 - favRoom;
+            else if (tmp.aligned & ALIGN_RIGHT)
+                starX = tmp.posX - labelW - favRoom;
+            else if (tmp.posX == elem->posX)
+                starX = elem->posX + labelW + 4;
+            rmDrawPixmap(favTex, starX, elem->posY, elem->aligned & ALIGN_VCENTER, MENU_ITEM_HEIGHT, MENU_ITEM_HEIGHT, elem->scaled, gDefaultCol, 0);
+        } else {
+            thmDrawElemText(elem, mutableText->sizingMode, disp, 1);
+        }
+    } else if (mutableText->displayMode == DISPLAY_ALWAYS && mutableText->alias != NULL) {
+        thmDrawElemText(elem, mutableText->sizingMode, mutableText->alias, 1);
+    }
 }
 
 // Common functions for Image ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -679,15 +948,8 @@ void findDuplicate(theme_element_t *first, int type, const char *cachePattern, c
 static void freeImageTexture(image_texture_t *texture)
 {
     if (texture) {
-        if (texture->source.Mem) {
-            rmUnloadTexture(&texture->source);
-            free(texture->source.Mem);
-            texture->source.Mem = NULL;
-        }
-        if (texture->source.Clut) {
-            free(texture->source.Clut);
-            texture->source.Clut = NULL;
-        }
+        if (texture->source.Mem)
+            rmReleaseTexture(&texture->source);
         if (texture->name) {
             free(texture->name);
             texture->name = NULL;
@@ -696,7 +958,19 @@ static void freeImageTexture(image_texture_t *texture)
     }
 }
 
-static image_texture_t *initImageTexture(const char *themePath, config_set_t *themeConfig, const char *name, const char *imgName, int isOverlay)
+static int thmInternalIdFor(const char *imgName)
+{
+    char alt[64];
+    const char *slash, *under;
+    int id = texLookupInternalTexId(imgName);
+
+    if (id >= 0 || (slash = strchr(imgName, '/')) == NULL || (under = strrchr(slash, '_')) == NULL || under == slash + 1)
+        return id;
+    snprintf(alt, sizeof(alt), "%s_%.*s", under + 1, (int)(under - slash - 1), slash + 1);
+    return texLookupInternalTexId(alt);
+}
+
+static image_texture_t *initImageTexture(const char *themePath, config_set_t *themeConfig, const char *name, const char *imgName, int isOverlay, int useDefault)
 {
     // calloc so omitted overlay coordinate keys default to 0 instead of
     // uninitialized heap garbage that would feed rmDrawOverlayPixmap.
@@ -713,8 +987,12 @@ static image_texture_t *initImageTexture(const char *themePath, config_set_t *th
         char path[256];
         snprintf(path, sizeof(path), "%s%s", themePath, imgName);
         result = (texDiscoverLoad(&texture->source, path, texId) >= 0);
+        if (!result && (texId = thmInternalIdFor(imgName)) >= 0) {
+            if (useDefault)
+                result = (texLoadInternal(&texture->source, texId) >= 0);
+        }
     } else {
-        texId = texLookupInternalTexId(imgName);
+        texId = thmInternalIdFor(imgName);
         result = (texLoadInternal(&texture->source, texId) >= 0);
     }
 
@@ -763,7 +1041,7 @@ static image_texture_t *initImageInternalTexture(config_set_t *themeConfig, cons
 {
     // calloc so the embedded source GSTEXTURE is zeroed: if texLookupInternalTexId
     // fails below, freeImageTexture() reads texture->source.Mem/.Clut and must not
-    // see uninitialized garbage (which it would rmUnloadTexture()/free()).
+    // see uninitialized garbage (which it would rmReleaseTexture()).
     image_texture_t *texture = (image_texture_t *)calloc(1, sizeof(image_texture_t));
     texture->name = NULL;
     int result;
@@ -812,6 +1090,8 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
     mutableImage->currentUid = -1;
     mutableImage->lastCacheId = -1;
     mutableImage->lastUid = -1;
+    mutableImage->lastMode = -1;
+    mutableImage->lastItemId = -1;
     mutableImage->currentConfigId = 0;
     mutableImage->currentValue = NULL;
     mutableImage->cache = NULL;
@@ -835,8 +1115,10 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         configGetStr(themeConfig, elemProp, &cachePattern);
         LOG("THEMES MutableImage %s: type: %s using cache pattern: %s\n", name, elementsType[type], cachePattern);
     } else if ((type == ELEM_TYPE_GAME_IMAGE) || (type == ELEM_TYPE_BACKGROUND)) {
+        const char *cfgPattern = NULL;
         snprintf(elemProp, sizeof(elemProp), "%s_pattern", name);
-        configGetStr(themeConfig, elemProp, &cachePattern);
+        if (configGetStr(themeConfig, elemProp, &cfgPattern) && cfgPattern != NULL && strcmp(cfgPattern, "SCRn") != 0)
+            cachePattern = cfgPattern;
         snprintf(elemProp, sizeof(elemProp), "%s_count", name);
         configGetInt(themeConfig, elemProp, &cacheCount);
         // Floor EVERY per-game art cache at 2 slots, not just COV.
@@ -851,6 +1133,9 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         // when a load actually succeeds.
         if (cachePattern != NULL && cacheCount < 2)
             cacheCount = 2;
+        // One visible capture, one arriving capture and one neighbour can overlap in Info.
+        if (cachePattern != NULL && !strncmp(cachePattern, "SCR", 3) && cacheCount < 3)
+            cacheCount = 3;
         LOG("THEMES MutableImage %s: type: %s using cache pattern: %s count: %d\n", name, elementsType[type], cachePattern, cacheCount);
     }
 
@@ -894,16 +1179,18 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         if (defaultTexture && !mutableImage->defaultTexture)
             mutableImage->defaultTexture = initImageInternalTexture(themeConfig, defaultTexture);
 
+    int useDefault = theme ? theme->useDefault : 1;
+
     if (defaultTexture && !mutableImage->defaultTexture)
-        mutableImage->defaultTexture = initImageTexture(themePath, themeConfig, name, defaultTexture, 0);
+        mutableImage->defaultTexture = initImageTexture(themePath, themeConfig, name, defaultTexture, 0, useDefault);
 
     if (overlayTexture && !mutableImage->overlayTexture)
-        mutableImage->overlayTexture = initImageTexture(themePath, themeConfig, name, overlayTexture, 1);
+        mutableImage->overlayTexture = initImageTexture(themePath, themeConfig, name, overlayTexture, 1, useDefault);
 
     // overlay2 is drawn over the cover composite (plain rmDrawPixmap), so it needs no cover-window
     // corners -- load it as a plain texture (isOverlay=0).
     if (overlayTexture2 && !mutableImage->overlayTexture2)
-        mutableImage->overlayTexture2 = initImageTexture(themePath, themeConfig, name, overlayTexture2, 0);
+        mutableImage->overlayTexture2 = initImageTexture(themePath, themeConfig, name, overlayTexture2, 0, useDefault);
 
     return mutableImage;
 }
@@ -924,10 +1211,14 @@ static int sWallpaperShown;
 static void drawStaticImage(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     mutable_image_t *staticImage = (mutable_image_t *)elem->extended;
+    bool ambientBackdrop = staticImage->defaultTexture != NULL && !strcmp(staticImage->defaultTexture->name, "psbbn_bg");
     if (staticImage->wallpaper != NULL)
         sWallpaperShown = 1; // the Background of a main page in place of the theme picture or the plasma
-    else if (staticImage->backdropLayer && sWallpaperShown)
+    else if (staticImage->backdropLayer && sWallpaperShown) {
+        if (ambientBackdrop)
+            host::ui().drawAmbientEffects();
         return;
+    }
     if (staticImage->overlayTexture) {
         rmDrawOverlayPixmap(&staticImage->overlayTexture->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol,
                             &staticImage->defaultTexture->source, staticImage->overlayTexture->upperLeft_x, staticImage->overlayTexture->upperLeft_y, staticImage->overlayTexture->upperRight_x, staticImage->overlayTexture->upperRight_y,
@@ -936,6 +1227,8 @@ static void drawStaticImage(struct menu_list *menu, struct submenu_list *item, c
             rmDrawPixmap(&staticImage->overlayTexture2->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
     } else
         rmDrawPixmap(&bgPicture(staticImage)->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+    if (ambientBackdrop)
+        host::ui().drawAmbientEffects();
 }
 
 void initStaticImage(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name, const char *imageName)
@@ -962,6 +1255,54 @@ int isHiddenArtworkCache(const image_cache_t *cache)
            (!gEnableLogoArt && strcmp(cache->suffix(), "LGO") == 0);
 }
 
+void thmInitElemDiscCache(config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name, int slots)
+{
+    if (theme == NULL || themeConfig == NULL || name == NULL)
+        return;
+    char prop[64];
+    int want = 0;
+    snprintf(prop, sizeof(prop), "%s_disc", name);
+    if (!configGetInt(themeConfig, prop, &want) || !want) {
+        if (elem != NULL)
+            elem->drawDisc = 0;
+        return;
+    }
+    if (elem != NULL)
+        elem->drawDisc = 1;
+    if (theme->discCache != NULL)
+        return;
+    if (slots < GRID_MAX_CELLS)
+        slots = GRID_MAX_CELLS;
+    theme->discCache = cacheInitCache(theme->gameCacheCount++, "ART", 1, "ICO", slots);
+}
+
+void thmDrawDiscDecorator(const theme_element_t *elem, struct menu_list *menu, struct submenu_list *item, float x, float y, int coverW, int coverH, int inset, u64 color)
+{
+    if (gTheme == NULL || gTheme->discCache == NULL || menu == NULL || menu->item == NULL || item == NULL)
+        return;
+    if (elem != NULL && !elem->drawDisc)
+        return;
+    if (item->item.isFolder || !gEnableArt || !gEnableDiscArt)
+        return;
+    GSTEXTURE *disc = getGameImageTexture(gTheme->discCache, thmGetItemSource(menu, item), &item->item);
+    if (disc == NULL || disc->Mem == NULL)
+        return;
+    int side = coverW / 4;
+    if (side < 16)
+        side = 16;
+    if (side > 32)
+        side = 32;
+    if (side > coverH / 2)
+        side = coverH / 2;
+    if (side < 4)
+        return;
+    float left = x - rmWideScale(coverW) / 2; // a moving cover's fractions kept: the disc stays on its case
+    float bottom = y + coverH / 2;
+    float cx = left + rmWideScale(side) / 2 + rmWideScale(inset);
+    float cy = bottom - side / 2 - inset;
+    rmDrawPixmap(disc, cx, cy, ALIGN_CENTER, side, side, SCALING_RATIO, color, 0);
+}
+
 // The row's art pairs, ready for the theme on screen. The rows outlive a theme load: a view switch (Settings or
 // hold-L3) reloads the theme without rebuilding them, and Grid has more caches than List, so indexing a row's
 // pairs by the new theme's cache ids wrote past them (#211, a crash a few view switches later).
@@ -984,13 +1325,13 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
     if (isHiddenArtworkCache(cache))
         return NULL;
 
+    if (cache->suffix() != NULL && !strcmp(cache->suffix(), "BG") && !gEnableBGArt)
+        return NULL;
+
     if (gTheme == NULL || cache->userId() >= gTheme->gameCacheCount || !thmItemArtPairsReady(item))
         return NULL;
 
     if (gEnableArt) {
-        if (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt)
-            return NULL;
-
         item_list_t *list = (item_list_t *)support;
         if (list == NULL)
             return NULL;
@@ -1003,14 +1344,29 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         int *cacheUid = &item->cache_uid[cache->userId()];
         char id[VCD_ID_MAX];
 
-        // PS1 rows on device pages (original #1049): the RetroGEM disc id is the PRIMARY art key --
-        // ART/<id>_COV.png, the rule a PS2 title gets from its disc id -- so PSBBN/RetroGEM packs
-        // work without renaming a library. The row name stays the fallback, so existing name art
-        // keeps showing. Favourites/Apps are excluded: favGetArtMode matches this value against fav
-        // identities. The id resolves off-thread into the memo; the request makes that happen even
-        // without an ItemText element. This only changes which file a cover is READ from.
-        if (gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id)))
-            return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+        // Favourites and Apps have their own name-based artwork routing.
+        if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
+            libListRowView(list, item->id) == LIB_VIEW_PS1) {
+            const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
+            const bool selected = isPriority == 1;
+            // Both draws name art at once while the serial is unknown. Read disc IDs only for the
+            // selected game there: on UDPFS each read is many small round trips that starve art.
+            const bool requestId = selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
+            cacheUpdateSelectedFocus(list, startup, isPriority);
+            const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
+            if (state > 0) {
+                if (idOnly)
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);
+                return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+            }
+            if (idOnly) {
+                if (state < 0)
+                    cacheParkAbsent(cacheId, cacheUid);
+                else
+                    *cacheId = -1;
+                return NULL;
+            }
+        }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
     }
 
@@ -1036,10 +1392,31 @@ static GSTEXTURE *getGameImageCached(image_cache_t *cache, struct submenu_item *
     if (isHiddenArtworkCache(cache))
         return NULL;
 
+    if (cache->suffix() != NULL && !strcmp(cache->suffix(), "BG") && !gEnableBGArt)
+        return NULL;
+
     if (gTheme == NULL || cache->userId() >= gTheme->gameCacheCount || !thmItemArtPairsReady(item))
         return NULL;
 
     return cacheLookupTexture(cache, &item->cache_id[cache->userId()], &item->cache_uid[cache->userId()]);
+}
+
+GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
+{
+    struct submenu_item *item = &row->item;
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        const mutable_image_t *image = NULL;
+        if (elem->type == ELEM_TYPE_GAME_IMAGE || elem->type == ELEM_TYPE_COVERFLOW || elem->type == ELEM_TYPE_PSBBN_FLOW || elem->type == ELEM_TYPE_GRID)
+            image = (const mutable_image_t *)thmGetElemForItem(menu, row, elem)->extended; // the row's own cover, as drawn
+        else if (elem->type == ELEM_TYPE_ITEMS_LIST && elem->extended != NULL)
+            image = ((const items_list_t *)elem->extended)->decoratorImage;
+        if (image == NULL || image->cache == NULL || image->cache->suffix() == NULL || strcmp(image->cache->suffix(), "COV") != 0)
+            continue;
+        GSTEXTURE *cover = getGameImageCached(image->cache, item);
+        if (cover != NULL && cover->Mem != NULL)
+            return cover;
+    }
+    return NULL;
 }
 
 // Frames past the art delay that a Background keeps showing the previous game's art while the selected one has not
@@ -1055,6 +1432,70 @@ static void keepLastBackground(mutable_image_t *gameImage)
         return;
     int lastId = gameImage->lastCacheId, lastUid = gameImage->lastUid;
     cacheLookupTexture(cache, &lastId, &lastUid);
+}
+
+static mutable_image_t *viewArtwork(theme_element_t *elem, struct menu_list *menu, struct submenu_list *row, bool info)
+{
+    if (elem->drawElem != drawGameImage)
+        return NULL;
+    theme_element_t *drawElem = thmGetElemForItem(menu, row, elem);
+    mutable_image_t *image = static_cast<mutable_image_t *>(drawElem->extended);
+    if (image == NULL || image->cache == NULL || isHiddenArtworkCache(image->cache))
+        return NULL;
+    const char *suffix = image->cache->suffix();
+    if (suffix == NULL)
+        return NULL;
+    if (info) {
+        if (!strcmp(suffix, "BG"))
+            return gEnableBGArt ? image : NULL;
+        return !strncmp(suffix, "SCR", 3) ? image : NULL;
+    }
+    return (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) ? image : NULL;
+}
+
+static bool thmCoverPending(const mutable_image_t *img, const struct submenu_item *item, GSTEXTURE *coverTexture)
+{
+    if (!gEnableArt || coverTexture != NULL || img == NULL || img->cache == NULL || item == NULL || isHiddenArtworkCache(img->cache))
+        return false;
+    const int uid = img->cache->userId();
+    if (uid < 0 || uid >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
+        return false;
+    return !img->cache->isKnownAbsent(item->cache_id[uid], item->cache_uid[uid]);
+}
+
+bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
+{
+    if (!gEnableArt || row == NULL || row->item.isFolder || !thmItemArtPairsReady(&row->item))
+        return false;
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    if (list == NULL)
+        return false;
+    const char *startup = gsOf(list)->startup(list, row->item.id);
+    if (startup == NULL || startup[0] == '\0')
+        return false;
+
+    // Request screenshots first with priority (pushFront), then queue Info BG (push back)
+    // right away so it begins after screenshots without stalling behind missing-screenshot gaps.
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, row, true);
+        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
+            continue;
+        const char *suffix = image->cache->suffix();
+        if (suffix == NULL || strncmp(suffix, "SCR", 3) != 0)
+            continue;
+        getGameImageTextureEx(image->cache, list, &row->item, 1);
+    }
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        mutable_image_t *image = viewArtwork(elem, menu, row, true);
+        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
+            continue;
+        const char *suffix = image->cache->suffix();
+        if (suffix != NULL && strcmp(suffix, "BG") == 0) {
+            keepLastBackground(image);
+            getGameImageTextureEx(image->cache, list, &row->item, 0);
+        }
+    }
+    return false;
 }
 
 // A Background keeps the last game art it drew on screen while the selected game's art is still coming, instead of
@@ -1073,23 +1514,33 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
         cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
         return texture;
 
+    const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int userId = cache->userId();
     if (texture != NULL && texture->Mem != NULL) {
         gameImage->lastCacheId = item->cache_id[userId];
         gameImage->lastUid = item->cache_uid[userId];
+        gameImage->lastMode = list ? list->mode : -1;
+        gameImage->lastItemId = item->id;
         return texture;
     }
 
     // Art switched off (or BG art off), a folder, or art known to be absent: nothing is coming, so nothing is held. The
     // default is what is on screen now, so the kept entry is dropped too: the next pending game must not bring back an
     // older game's art.
-    const item_list_t *list = (const item_list_t *)menu->item->userdata;
     const int state = item->cache_id[userId];
     // A request Coverflow is still holding back (state -1 while its selected cover settles) is coming too, however long
-    // the cover takes; the known-absent states (-2, -3) are not.
-    const int pending = state >= 0 ||
-                        (state == -1 && (requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES)));
-    if (!gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
+    // the cover takes; a confirmed absence (including a keyed miss) is not pending.
+    const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
+                        (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
+    // A background may bridge a transition. Covers, icons and screenshots identify a
+    // specific game, so never substitute the last game's picture while its replacement waits.
+    const char *suffix = cache->suffix();
+    // A pending PS1 ID reread clears only the slot. The retained UID distinguishes
+    // this selection from a rebuilt list that reused the same row number.
+    const bool sameSelection = list && list->mode == gameImage->lastMode && item->id == gameImage->lastItemId;
+    const bool wrongGame = suffix && (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO") || !strncmp(suffix, "SCR", 3)) &&
+                           (!sameSelection || item->cache_uid[userId] != gameImage->lastUid || (state != -1 && state != gameImage->lastCacheId));
+    if (wrongGame || !gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt) ||
         !pending) {
         gameImage->lastCacheId = -1;
         gameImage->lastUid = -1;
@@ -1228,15 +1679,25 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         // cached, which keeps a background that IS loaded on screen instead of flickering to the
         // default. Nothing is lost but the order.
         int isBackground = (drawElem->type == ELEM_TYPE_BACKGROUND);
+        const char *suffix = gameImage->cache != NULL ? gameImage->cache->suffix() : NULL;
+        const bool keepArtwork = isBackground || (suffix != NULL && (!strcmp(suffix, "COV") ||
+            !strcmp(suffix, "ICO") || !strcmp(suffix, "BG") || !strncmp(suffix, "SCR", 3)));
         GSTEXTURE *texture;
         int coverflowCoverSettled = 1;
 
-        if (isBackground) {
+        if (keepArtwork)
             keepLastBackground(gameImage);
+        if (isBackground)
             sWallpaperShown = 0; // until the fallback below draws it instead of game art
-        }
 
-        if (isBackground) {
+        if (isBackground && suffix != NULL && !strcmp(suffix, "BG") && thmElemIsInfo(elem)) {
+            const item_list_t *infoList = (const item_list_t *)menu->item->userdata;
+            if (infoList == NULL || infoList->mode != gameImage->lastMode || item->item.id != gameImage->lastItemId) {
+                gameImage->lastCacheId = -1;
+                gameImage->lastUid = -1;
+            }
+            texture = getGameImageCached(gameImage->cache, &item->item);
+        } else if (isBackground) {
             // Prioritize the highlighted game's cover before the background so the small cover
             // is read and displayed first before starting the larger background read.
             if (gTheme != NULL && !item->item.isFolder) {
@@ -1246,11 +1707,16 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                         struct theme_element *covElem = thmGetElemForItem(menu, item, itemsList->coverElem);
                         if (covElem != NULL && covElem->extended != NULL) {
                             mutable_image_t *selImg = (mutable_image_t *)covElem->extended;
-                            if (selImg != NULL && selImg->cache != NULL)
-                                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
+                            if (selImg != NULL && selImg->cache != NULL) {
+                                GSTEXTURE *coverTexture = getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
+                                if (thmCoverPending(selImg, &item->item, coverTexture))
+                                    coverflowCoverSettled = 0;
+                            }
                         }
                     } else if (itemsList->decoratorImage != NULL && itemsList->decoratorImage->cache != NULL) {
-                        getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
+                        GSTEXTURE *coverTexture = getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
+                        if (thmCoverPending(itemsList->decoratorImage, &item->item, coverTexture))
+                            coverflowCoverSettled = 0;
                     }
                 } else if (gTheme->coverflow != NULL) {
                     struct theme_element *cfElem = thmGetElemForItem(menu, item, gTheme->coverflow);
@@ -1264,31 +1730,31 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             // the carousel gets to enqueue its visible neighbours. Hold only this background
                             // request for that short window. A loaded cover, disabled art, or a confirmed
                             // absent cover (-2, or -3 for a PS1 row with neither art) releases the gate immediately.
-                            if (gEnableArt && coverTexture == NULL && cfImg->cache->userId() >= 0 &&
-                                cfImg->cache->userId() < item->item.cache_count && item->item.cache_id != NULL &&
-                                item->item.cache_id[cfImg->cache->userId()] >= -1)
+                            if (thmCoverPending(cfImg, &item->item, coverTexture))
                                 coverflowCoverSettled = 0;
                         }
                     }
                 }
             }
 
-            // List mode keeps master's immediate background request. Coverflow is different: its
-            // Background element is painted before the carousel, so on a cold selection the large BG read
-            // could start before the side covers even reach the queue. Draw an already-cached background
-            // while the selected cover settles; the same frame's Coverflow draw then gets first claim on
-            // visible-neighbour reads. This is admission ordering, not an artificial frame delay.
+            // Draw an already-cached background while the selected cover settles; the cover and
+            // Coverflow's visible neighbours get first claim before a large BG read starts.
             if (coverflowCoverSettled)
                 texture = getGameImageTexture(gameImage->cache, menu->item->userdata, &item->item);
             else
                 texture = getGameImageCached(gameImage->cache, &item->item);
         } else {
-            // PRIORITY: the highlighted game's own cover, the one image the user is looking for.
-            texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, 1);
+            // Only the highlighted game's cover and Info screenshots preempt the queue;
+            // smaller decorators (ICO, LGO) must not jump ahead of the cover.
+            const int isPriority = (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3))) ? 1 : 0;
+            texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, isPriority);
         }
 
-        if (isBackground)
-            texture = holdLastBackground(gameImage, menu, &item->item, texture, !coverflowCoverSettled);
+        if (keepArtwork)
+            texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);
+        // Cover Shape crops a game's cover art (COV), not its placeholder and not its other pictures.
+        int isCover = !isBackground && texture != NULL && texture->Mem != NULL && gameImage->cache->suffix() != NULL &&
+                      !strcmp(gameImage->cache->suffix(), "COV");
 
         if (!texture || !texture->Mem) {
             // Keep the configured/default cover visible when art is absent. This is also the
@@ -1304,6 +1770,42 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
             }
         }
 
+        if (isCover)
+            thmCoverCropBegin(menu, item, texture, thmCoverAspect(drawElem));
+
+        // The game's cover picture (a list layout's) takes part in a hold L3 layout switch (coverglide.h): while it is on
+        // its way it is drawn at its box, centred, the case frame's corners scaled with it.
+        if (!isBackground && drawElem->type == ELEM_TYPE_GAME_IMAGE && gameImage->cache->suffix() != NULL &&
+            !strcmp(gameImage->cache->suffix(), "COV") && drawElem->width > 0 && drawElem->height > 0) {
+            int ratio = drawElem->scaled & SCALING_RATIO, dw = ratio ? rmWideScale(drawElem->width) : drawElem->width, dh = drawElem->height;
+            float cx = drawElem->posX, cy = drawElem->posY;
+            if (!(drawElem->aligned & ALIGN_HCENTER))
+                cx += (drawElem->aligned & ALIGN_RIGHT) ? -dw / 2 : dw / 2;
+            if (!(drawElem->aligned & ALIGN_VCENTER))
+                cy += (drawElem->aligned & ALIGN_BOTTOM) ? -dh / 2 : dh / 2;
+            glide_box_t at = {cx, cy, ratio ? (float)drawElem->width : (float)drawElem->width * 1000 / rmWideScale(1000), (float)dh};
+            glide_box_t to = at;
+            int alpha = coverGlide(item->item.text, item->item.id, 0, &at);
+            if (alpha < 0x80 || at.x != to.x || at.y != to.y || at.w != to.w || at.h != to.h) {
+                // Drawn at its box as it is, fractions included: the renderer puts it on whole display pixels.
+                float x = at.x, y = at.y, w = at.w, h = at.h;
+                int ew = drawElem->width, eh = drawElem->height;
+                u64 color = (gDefaultCol & ~(0xffULL << 24)) | ((u64)alpha << 24);
+                image_texture_t *ov = gameImage->overlayTexture;
+                if (ov) {
+                    rmDrawOverlayPixmap(&ov->source, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, texture, glideCorner(ov->upperLeft_x, w, ew),
+                                        glideCorner(ov->upperLeft_y, h, eh), glideCorner(ov->upperRight_x, w, ew), glideCorner(ov->upperRight_y, h, eh),
+                                        glideCorner(ov->lowerLeft_x, w, ew), glideCorner(ov->lowerLeft_y, h, eh), glideCorner(ov->lowerRight_x, w, ew),
+                                        glideCorner(ov->lowerRight_y, h, eh), 0);
+                    if (gameImage->overlayTexture2)
+                        rmDrawPixmap(&gameImage->overlayTexture2->source, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, 0);
+                } else
+                    rmDrawPixmap(texture, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, 0);
+                thmCoverCropEnd();
+                return;
+            }
+        }
+
         if (gameImage->overlayTexture) {
             rmDrawOverlayPixmap(&gameImage->overlayTexture->source, drawElem->posX, drawElem->posY, drawElem->aligned, drawElem->width, drawElem->height, drawElem->scaled, gDefaultCol,
                                 texture, gameImage->overlayTexture->upperLeft_x, gameImage->overlayTexture->upperLeft_y, gameImage->overlayTexture->upperRight_x, gameImage->overlayTexture->upperRight_y,
@@ -1312,6 +1814,7 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                 rmDrawPixmap(&gameImage->overlayTexture2->source, drawElem->posX, drawElem->posY, drawElem->aligned, drawElem->width, drawElem->height, drawElem->scaled, gDefaultCol, 0);
         } else
             rmDrawPixmap(texture, drawElem->posX, drawElem->posY, drawElem->aligned, drawElem->width, drawElem->height, drawElem->scaled, gDefaultCol, 0);
+        thmCoverCropEnd();
 
 #ifdef RETROACHIEVEMENTS
         /* The RA mark over the cover of a tracked game. Only elements whose pattern is
@@ -1336,6 +1839,26 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
 
 void initGameImage(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name, const char *pattern, int count, const char *texture, const char *overlay)
 {
+    static const char *const scrnPatterns[] = {"SCR", "SCR2", "SCR3", "SCR4", "SCR5", "SCR6", "SCR7", "SCR8", "SCR9"};
+    char elemProp[64];
+    const char *cfgPattern = NULL;
+    snprintf(elemProp, sizeof(elemProp), "%s_pattern", name);
+    if (configGetStr(themeConfig, elemProp, &cfgPattern) && cfgPattern != NULL) {
+        if (!strcmp(cfgPattern, "SCRn")) {
+            int scrIdx = 0;
+            for (theme_element_t *e = elem->family ? elem->family->first : NULL; e != NULL; e = e->next) {
+                if (e->type == ELEM_TYPE_GAME_IMAGE && e->extended != NULL) {
+                    mutable_image_t *img = (mutable_image_t *)e->extended;
+                    if (img->cache != NULL && img->cache->suffix() != NULL && !strncmp(img->cache->suffix(), "SCR", 3))
+                        scrIdx++;
+                }
+            }
+            if (scrIdx < (int)(sizeof(scrnPatterns) / sizeof(scrnPatterns[0])))
+                pattern = scrnPatterns[scrIdx];
+        } else {
+            pattern = cfgPattern;
+        }
+    }
     mutable_image_t *mutableImage = initMutableImage(themePath, themeConfig, theme, name, elem->type, pattern, count, texture, overlay);
     elem->extended = mutableImage;
     elem->endElem = &endMutableImage;
@@ -1430,6 +1953,50 @@ static theme_elems_t *thmFavKindFamily(theme_element_t *elem, int isApp)
     return family->first != NULL ? family : NULL;
 }
 
+// The art a row's cover is: ART_PS2, ART_PS1 or ART_APP, or -1 for a folder or no list.
+enum { ART_PS2 = 0,
+       ART_PS1,
+       ART_APP };
+static int thmRowArt(struct menu_list *menu, struct submenu_list *item)
+{
+    if (item == NULL || item->item.isFolder)
+        return -1;
+    item_list_t *menuList = (item_list_t *)menu->item->userdata;
+    if (menuList == NULL)
+        return -1;
+    // Favourites also consults the record's SOURCE device: an app favourite stored before the ELF
+    // shelf existed still resolves to the apps box, exactly as it did when this hook was apps-only.
+    int rowView = libListRowView(menuList, item->item.id);
+    if (rowView == LIB_VIEW_ELF || rowView == LIB_VIEW_PS1_ELF || (menuList->mode == FAV_MODE && favGetItemSourceMode(item->item.id) == APP_MODE))
+        return ART_APP;
+    return rowView == LIB_VIEW_PS1 ? ART_PS1 : ART_PS2;
+}
+
+// The box every cover takes under Cover Shape (ART_*), or -1 for Mixed: each cover its own kind's. Cover Art Crop
+// draws every cover in the PS2 box (thmCoverCropBegin), whatever Cover Shape says.
+static int thmShapeArt(void)
+{
+    if (gCoverArt == COVER_ART_CROP)
+        return ART_PS2;
+    return gCoverShape >= COVER_SHAPE_PS2 && gCoverShape <= COVER_SHAPE_APP ? gCoverShape - COVER_SHAPE_PS2 : -1;
+}
+
+// The PS2 family on the same screen half for an element of a PS1 or app family, or NULL when the element is in a
+// PS2 one already (Cover Shape PS2 then has nothing to redirect).
+static theme_elems_t *thmPs2Family(theme_element_t *elem)
+{
+    theme_elems_t *f = elem->family;
+    if (f == &gTheme->vcdMainElems || f == &gTheme->appsMainElems)
+        return &gTheme->mainElems;
+    if (f == &gTheme->vcdInfoElems || f == &gTheme->appsInfoElems)
+        return &gTheme->infoElems;
+    if (f == &gTheme->favsVcdMainElems || f == &gTheme->favsAppsMainElems)
+        return &gTheme->favsMainElems;
+    if (f == &gTheme->favsVcdInfoElems || f == &gTheme->favsAppsInfoElems)
+        return &gTheme->favsInfoElems;
+    return NULL;
+}
+
 // Element to DRAW a submenu item's COVER with. A page as a whole renders with one family
 // (menuRenderMain / menuGetInfoElems switch the element set per mode), which is right for the
 // background, the texts and the items list -- they belong to the page, not to any one row. The
@@ -1445,25 +2012,35 @@ static theme_elems_t *thmFavKindFamily(theme_element_t *elem, int isApp)
 // are unchanged. Matching is by cover-cache suffix, so a family that defines no counterpart element
 // (or a theme using a different pattern) falls through to the caller's element as before.
 //
+// Cover Shape other than Mixed puts every row in that one kind's box instead, its art cropped to the box at draw
+// time (thmCoverCropBegin): PS2 sends PS1 and app rows to the PS2 family, PS1 or APP sends every row to that family.
+//
 // Single chokepoint for the selected-cover panel (drawGameImage), the coverflow carousel and the
 // items-list cover warming. Only the ELEMENT is redirected -- geometry, case overlay, placeholder
 // and cover cache; the texture lookup stays on the page's own list, so art resolution, the
 // Favourites index proxying and per-row art gating are all untouched.
 theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem)
 {
-    if (item == NULL || elem == NULL || item->item.isFolder)
+    if (elem == NULL)
+        return elem;
+    int art = thmRowArt(menu, item), shape = thmShapeArt();
+    if (art < 0)
         return elem;
     item_list_t *menuList = (item_list_t *)menu->item->userdata;
-    if (menuList == NULL)
-        return elem;
-
-    // Favourites also consults the record's SOURCE device: an app favourite stored before the ELF
-    // shelf existed still resolves to the apps box, exactly as it did when this hook was apps-only.
-    int rowView = libListRowView(menuList, item->item.id);
-    int isApp = rowView == LIB_VIEW_ELF || rowView == LIB_VIEW_PS1_ELF ||
-                (menuList->mode == FAV_MODE && favGetItemSourceMode(item->item.id) == APP_MODE);
-    if (!isApp && rowView != LIB_VIEW_PS1)
-        return elem;
+    mutable_image_t *cimg = (mutable_image_t *)elem->extended;
+    if (cimg == NULL || cimg->cache == NULL || cimg->cache->suffix() == NULL || strcmp(cimg->cache->suffix(), "COV") != 0)
+        shape = -1; // Cover Shape moves covers only: a disc icon, logo or screenshot keeps its row kind's element
+    if (shape >= 0)
+        art = shape;
+    if (art == ART_PS2) {
+        theme_elems_t *ps2 = shape >= 0 ? thmPs2Family(elem) : NULL; // Mixed: a PS2 row keeps the page's element
+        mutable_image_t *pimg = (mutable_image_t *)elem->extended;
+        if (ps2 == NULL || pimg == NULL || pimg->cache == NULL)
+            return elem;
+        theme_element_t *ps2Elem = thmFindElemBySuffix(ps2, pimg->cache->suffix(), elem);
+        return ps2Elem != NULL ? ps2Elem : elem;
+    }
+    int isApp = art == ART_APP;
 
     mutable_image_t *img = (mutable_image_t *)elem->extended;
 
@@ -1497,6 +2074,48 @@ theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *
     return (kindElem != NULL) ? kindElem : elem;
 }
 
+// The box's width / height an element draws a cover in: its case overlay's cover window, else the element; 0 unknown.
+float thmCoverAspect(const theme_element_t *coverElem)
+{
+    const mutable_image_t *image = (const mutable_image_t *)coverElem->extended;
+    const image_texture_t *ov = image != NULL ? image->overlayTexture : NULL;
+    int w = coverElem->width, h = coverElem->height;
+    if (ov != NULL) {
+        int l = ov->upperLeft_x < ov->lowerLeft_x ? ov->upperLeft_x : ov->lowerLeft_x;
+        int r = ov->upperRight_x > ov->lowerRight_x ? ov->upperRight_x : ov->lowerRight_x;
+        int t = ov->upperLeft_y < ov->upperRight_y ? ov->upperLeft_y : ov->upperRight_y;
+        int b = ov->lowerLeft_y > ov->lowerRight_y ? ov->lowerLeft_y : ov->lowerRight_y;
+        w = r - l, h = b - t;
+    }
+    return w > 0 && h > 0 ? (float)w / (float)h : 0.0f;
+}
+
+// Cover Shape's crop for one row: in PS2, PS1 art loses the logo strip on its left; in PS1, PS2 art the logo band on
+// its top; then the art is centre-cropped to the box. A cover already of the shape's kind is drawn as under Mixed.
+// Cover Art Crop (FifthFox): PS1 art loses its strip and PS2 art its band, and every cover fills the PS2 box, the art
+// centre-cropped to it. A PSBBN Art Database picture (Cover Art PSBBN)
+// is square key art with no logo: never trimmed, and centre-cropped to its box under every shape, Mixed too.
+void thmCoverCropBegin(struct menu_list *menu, struct submenu_list *item, GSTEXTURE *art, float aspect)
+{
+    int shape = thmShapeArt(), kind = thmRowArt(menu, item), crop = gCoverArt == COVER_ART_CROP;
+    if (kind < 0 || art == NULL)
+        return;
+    int psbbn = gCoverArt == COVER_ART_PSBBN && cacheIsPsbbnArt(art);
+    if (!psbbn && (shape < 0 || (kind == shape && !crop)))
+        return;
+    float trim[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    if (!psbbn && shape == ART_PS2 && kind == ART_PS1)
+        trim[0] = gTheme->coverSpine / 100.0f;
+    else if (!psbbn && (shape == ART_PS1 || crop) && kind == ART_PS2)
+        trim[1] = gTheme->coverBand / 100.0f;
+    rmSetCoverCrop(art, trim, aspect);
+}
+
+void thmCoverCropEnd(void)
+{
+    rmSetCoverCrop(NULL, NULL, 0.0f);
+}
+
 // AttributeImage ///////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // Maps an AttributeImage's current value to the embedded internal glyph texId, including the
@@ -1506,12 +2125,25 @@ theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *
 static int thmAttributeTexId(mutable_image_t *attributeImage)
 {
     char *seppos = strchr(attributeImage->currentValue, '/');
-    if (!seppos)
-        return texLookupInternalTexId(attributeImage->currentValue);
+    if (!seppos) {
+        int id = texLookupInternalTexId(attributeImage->currentValue);
+        if (id >= 0)
+            return id;
+        char imgName[32];
+        snprintf(imgName, sizeof(imgName), "%s_%s", attributeImage->cache->suffix(), attributeImage->currentValue);
+        return texLookupInternalTexId(imgName);
+    }
 
     char imgName[32];
     snprintf(imgName, sizeof(imgName), "%s_%s", attributeImage->cache->suffix(), &seppos[1]);
     return texLookupInternalTexId(imgName);
+}
+
+static const char *fallbackDiscAttribute(item_list_t *list, const submenu_list_t *item, const char *attr)
+{
+    if (list == NULL || item == NULL || item->item.isFolder || attr == NULL)
+        return NULL;
+    return gsOf(list)->fallbackAttribute(list, item->item.id, libListRowView(list, item->item.id), attr);
 }
 
 void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
@@ -1521,6 +2153,7 @@ void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, confi
     if (item == NULL)
         return;
     mutable_image_t *attributeImage = (mutable_image_t *)elem->extended;
+    item_list_t *list = (menu != NULL && menu->item != NULL) ? static_cast<item_list_t *>(menu->item->userdata) : NULL;
     if (config) {
         if (attributeImage->currentConfigId != config->uid()) {
             // A -2 cache id is a genuine-absence memo for the old value. Clear
@@ -1531,44 +2164,59 @@ void drawAttributeImage(struct menu_list *menu, struct submenu_list *item, confi
             attributeImage->currentValue = NULL;
             configGetStr(config, attributeImage->cache->suffix(), (const char **)&attributeImage->currentValue);
         }
-        if (attributeImage->currentValue) {
-            if (thmGetFilePath(thmGetGuiValue()) == NULL) { // a built-in theme: embedded glyphs
-                GSTEXTURE *texture = thmGetTexture(thmAttributeTexId(attributeImage));
-                if (texture && texture->Mem)
-                    rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-
+        if (attributeImage->currentValue == NULL)
+            attributeImage->currentValue = const_cast<char *>(fallbackDiscAttribute(list, item, attributeImage->cache->suffix()));
+    } else {
+        const char *fallback = fallbackDiscAttribute(list, item, attributeImage->cache->suffix());
+        if (attributeImage->currentConfigId != (u32)-1 || attributeImage->currentValue != fallback) {
+            attributeImage->currentCacheId = -1;
+            attributeImage->currentUid = -1;
+            attributeImage->currentConfigId = (u32)-1;
+            attributeImage->currentValue = const_cast<char *>(fallback);
+        }
+    }
+    if (attributeImage->currentValue) {
+        int isBuiltin = (thmGetFilePath(thmGetGuiValue()) == NULL);
+        if (isBuiltin || (gTheme != NULL && gTheme->badgeSet)) { // built-in theme or badge_set=ripps2
+            int badgeId = thmAttributeTexId(attributeImage);
+            if (gTheme != NULL && gTheme->badgeSet && badgeId >= 0 && badgeId < TEXTURES_COUNT && gTheme->textures[badgeId].Mem == NULL)
+                texLoadInternal(&gTheme->textures[badgeId], badgeId);
+            GSTEXTURE *texture = thmGetTexture(badgeId);
+            if (texture && texture->Mem) {
+                rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
                 return;
-            } else {
-                // Keep the cache identity persistent so a missing optional glyph
-                // is memoized instead of being reopened every frame.
-                GSTEXTURE *texture = cacheGetTexture(attributeImage->cache, static_cast<item_list_t *>(menu->item->userdata), &attributeImage->currentCacheId, &attributeImage->currentUid, attributeImage->currentValue);
-                if (texture && texture->Mem) {
-                    if (attributeImage->overlayTexture) {
-                        rmDrawOverlayPixmap(&attributeImage->overlayTexture->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol,
-                                            texture, attributeImage->overlayTexture->upperLeft_x, attributeImage->overlayTexture->upperLeft_y, attributeImage->overlayTexture->upperRight_x, attributeImage->overlayTexture->upperRight_y,
-                                            attributeImage->overlayTexture->lowerLeft_x, attributeImage->overlayTexture->lowerLeft_y, attributeImage->overlayTexture->lowerRight_x, attributeImage->overlayTexture->lowerRight_y, 0);
-                        if (attributeImage->overlayTexture2)
-                            rmDrawPixmap(&attributeImage->overlayTexture2->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-                    } else
-                        rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+            }
+            if (isBuiltin)
+                return;
+        }
+        // Keep the cache identity persistent so a missing optional glyph
+        // is memoized instead of being reopened every frame.
+        GSTEXTURE *texture = list != NULL ? cacheGetTexture(attributeImage->cache, list, &attributeImage->currentCacheId, &attributeImage->currentUid, attributeImage->currentValue) : NULL;
+        if (texture && texture->Mem) {
+            if (attributeImage->overlayTexture) {
+                rmDrawOverlayPixmap(&attributeImage->overlayTexture->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol,
+                                    texture, attributeImage->overlayTexture->upperLeft_x, attributeImage->overlayTexture->upperLeft_y, attributeImage->overlayTexture->upperRight_x, attributeImage->overlayTexture->upperRight_y,
+                                    attributeImage->overlayTexture->lowerLeft_x, attributeImage->overlayTexture->lowerLeft_y, attributeImage->overlayTexture->lowerRight_x, attributeImage->overlayTexture->lowerRight_y, 0);
+                if (attributeImage->overlayTexture2)
+                    rmDrawPixmap(&attributeImage->overlayTexture2->source, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+            } else
+                rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
 
-                    return;
-                }
-                // Embedded-glyph fallback: BUILT-IN theme only (#213). Attribute caches carry
-                // prefix = themePath, so a NULL prefix is exactly the built-in path -- there the
-                // baked glyph fills NULL frames while nothing else can. On a DISK theme this
-                // fallback made our baked art FLASH before the theme's own glyph finished its async
-                // load (and stand in permanently when the theme ships none) -- violating the rule
-                // that a custom theme uses its OWN assets entirely. Disk themes now fall through to
-                // the element's own _default (or draw nothing). thmLoad also no longer decodes the
-                // baked set for disk themes, so this gate is double-covered.
-                if (attributeImage->cache->prefix() == NULL) {
-                    texture = thmGetTexture(thmAttributeTexId(attributeImage));
-                    if (texture && texture->Mem) {
-                        rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
-                        return;
-                    }
-                }
+            return;
+        }
+        // Embedded-glyph fallback: BUILT-IN theme only (#213). Attribute caches carry
+        // prefix = themePath, so a NULL prefix is exactly the built-in path -- there the
+        // baked glyph fills NULL frames while nothing else can. On a DISK theme this
+        // fallback made our baked art FLASH before the theme's own glyph finished its async
+        // load (and stand in permanently when the theme ships none) -- violating the rule
+        // that a custom theme uses its OWN assets entirely. Disk themes now fall through to
+        // the element's own _default (or draw nothing). thmLoad also no longer decodes the
+        // baked set for disk themes, so this gate is double-covered.
+        if (attributeImage->cache->prefix() == NULL) {
+            texture = thmGetTexture(thmAttributeTexId(attributeImage));
+            if (texture && texture->Mem) {
+                rmDrawPixmap(texture, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
+                return;
             }
         }
     }
@@ -1614,7 +2262,8 @@ theme_element_t *initBasic(const char *themePath, config_set_t *themeConfig, the
     elem->deviceFilter = 0;   // malloc'd without memset: MUST be zeroed explicitly (0 = unfiltered)
     elem->deviceCoverage = 0; // filled at validateGUIElems for unfiltered MenuIcon/ItemsList/HintText
     elem->inherited = 0;      // set by the Favourites per-kind family parse for fallback-block copies
-    elem->family = NULL;      // set by whoever chains the element into a family (addGUIElem, below)
+    elem->style = THM_MENU_STYLE_DEFAULT;
+    elem->family = NULL; // set by whoever chains the element into a family (addGUIElem, below)
     elem->extended = NULL;
     elem->drawElem = NULL;
     elem->endElem = &endBasic;
@@ -1774,6 +2423,58 @@ image_texture_t *thmWallpaperLoad(void)
     return wallpaper;
 }
 
+// A picture laid over the whole screen at its origin: part of the page's background when it follows the Background.
+static int thmFullScreenImage(const theme_element_t *e)
+{
+    int originX = e->aligned ? gThmScreenWidth / 2 : 0, originY = e->aligned ? gThmScreenHeight / 2 : 0;
+    return e->type == ELEM_TYPE_STATIC_IMAGE && e->extended != NULL && e->posX == originX && e->posY == originY &&
+           e->width >= gThmScreenWidth && e->height >= gThmScreenHeight;
+}
+
+int thmIsBackdropElem(const theme_elems_t *family, const theme_element_t *elem)
+{
+    return (elem == family->first && elem->type == ELEM_TYPE_BACKGROUND) || thmFullScreenImage(elem);
+}
+
+static int thmSameTexture(const image_texture_t *a, const image_texture_t *b)
+{
+    if (a == b)
+        return 1;
+    return a != NULL && b != NULL && a->name != NULL && b->name != NULL && !strcmp(a->name, b->name) &&
+           a->upperLeft_x == b->upperLeft_x && a->upperLeft_y == b->upperLeft_y && a->upperRight_x == b->upperRight_x &&
+           a->upperRight_y == b->upperRight_y && a->lowerLeft_x == b->lowerLeft_x && a->lowerLeft_y == b->lowerLeft_y &&
+           a->lowerRight_x == b->lowerRight_x && a->lowerRight_y == b->lowerRight_y;
+}
+
+int thmSameBackdrop(const theme_elems_t *a, const theme_elems_t *b)
+{
+    if (a == NULL || b == NULL)
+        return 0;
+    const theme_element_t *ea = a->first, *eb = b->first;
+    for (; ea != NULL && thmIsBackdropElem(a, ea); ea = ea->next, eb = eb->next) {
+        if (eb == NULL || !thmIsBackdropElem(b, eb) || ea->type != eb->type || ea->drawElem != eb->drawElem ||
+            ea->posX != eb->posX || ea->posY != eb->posY || ea->width != eb->width || ea->height != eb->height ||
+            ea->aligned != eb->aligned || ea->scaled != eb->scaled)
+            return 0;
+        const mutable_image_t *ia = (const mutable_image_t *)ea->extended, *ib = (const mutable_image_t *)eb->extended;
+        if (ia == NULL || ib == NULL) {
+            if (ia != ib)
+                return 0;
+            continue;
+        }
+        const char *sa = ia->cache ? ia->cache->suffix() : NULL, *sb = ib->cache ? ib->cache->suffix() : NULL;
+        if (!thmSameTexture(ia->defaultTexture, ib->defaultTexture) || !thmSameTexture(ia->overlayTexture, ib->overlayTexture) ||
+            !thmSameTexture(ia->overlayTexture2, ib->overlayTexture2) || ia->wallpaper != ib->wallpaper ||
+            ia->backdropLayer != ib->backdropLayer || (sa == NULL) != (sb == NULL) || (sa != NULL && strcmp(sa, sb)))
+            return 0;
+        // Game art: each page holds the last picture it drew (holdLastBackground), so both must hold the same one.
+        if (ia->cache != NULL && (ia->lastCacheId != ib->lastCacheId || ia->lastUid != ib->lastUid))
+            return 0;
+    }
+    // a's backdrop has ended (at its content or its end): b's must end here too.
+    return eb == NULL || !thmIsBackdropElem(b, eb);
+}
+
 void thmWallpaperApply(theme_elems_t *family, image_texture_t *wallpaper, int builtInTheme)
 {
     // Validation put a Background first in every main family that has elements. Per-game BG art (Background Art)
@@ -1790,12 +2491,8 @@ void thmWallpaperApply(theme_elems_t *family, image_texture_t *wallpaper, int bu
     // foreground art (panels, labels), so disk themes keep every layer.
     if (!builtInTheme)
         return;
-    for (theme_element_t *e = bg->next; e != NULL && e->type == ELEM_TYPE_STATIC_IMAGE && e->extended != NULL; e = e->next) {
-        int originX = e->aligned ? gThmScreenWidth / 2 : 0, originY = e->aligned ? gThmScreenHeight / 2 : 0;
-        if (e->posX != originX || e->posY != originY || e->width < gThmScreenWidth || e->height < gThmScreenHeight)
-            break;
+    for (theme_element_t *e = bg->next; e != NULL && thmFullScreenImage(e); e = e->next)
         ((mutable_image_t *)e->extended)->backdropLayer = 1;
-    }
 }
 
 void thmWallpaperFree(image_texture_t *wallpaper)
@@ -1835,6 +2532,7 @@ int menuItemShown(const menu_item_t *item)
     switch (support->mode) {
         case HDD_MODE:
         case MMCE_MODE:
+        case MMCE_MODE1:
         case UDPFS_MODE:
         case HTTP_MODE:
         case APP_MODE:
@@ -1846,31 +2544,159 @@ int menuItemShown(const menu_item_t *item)
     }
 }
 
-static int findMenuNext(struct menu_list *menu)
+static struct menu_list *findMenuStep(struct menu_list *menu, int forward)
 {
-    struct menu_list *next = menu->next;
-    while (next != NULL && !menuItemShown(next->item))
-        next = next->next;
+    struct menu_list *cur = forward ? menu->next : menu->prev;
+    while (cur != NULL && !menuItemShown(cur->item))
+        cur = forward ? cur->next : cur->prev;
 
-    return next != NULL;
+    return cur;
 }
 
-static int findMenuPrev(struct menu_list *menu)
+// Use the horizontal alignment bits, not any nonzero alignment flag:
+// right and centered menus have different left-edge positions.
+static int thmMenuStyleStartX(int posX, int width, int aligned)
 {
-    struct menu_list *prev = menu->prev;
-    while (prev != NULL && !menuItemShown(prev->item))
-        prev = prev->prev;
-
-    return prev != NULL;
+    if (aligned & ALIGN_RIGHT)
+        return posX - width;
+    if (aligned & ALIGN_HCENTER)
+        return posX - width / 2;
+    return posX;
 }
 
 void drawMenuText(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
-    GSTEXTURE *leftIconTex = NULL, *rightIconTex = NULL;
-    if (findMenuPrev(menu) != 0)
-        leftIconTex = thmGetTexture(LEFT_ICON);
-    if (findMenuNext(menu) != 0)
-        rightIconTex = thmGetTexture(RIGHT_ICON);
+    struct menu_list *prev = findMenuStep(menu, 0);
+    struct menu_list *next = findMenuStep(menu, 1);
+
+    if (elem->style == THM_MENU_STYLE_PSBBN) {
+        int rowStep = elem->height > 24 ? elem->height / 3 : 20;
+        if (rowStep < 18)
+            rowStep = 18;
+        int maxW = elem->width > 0 ? elem->width : 160;
+        int leftX = thmMenuStyleStartX(elem->posX, maxW, elem->aligned);
+        int dotX = leftX + 2;
+        int textX = leftX + 12;
+        int textRoom = maxW - 12;
+        int cy = elem->aligned ? elem->posY : (elem->posY + elem->height / 2);
+        u64 dim = (elem->color & ~(0xffULL << 24)) | (0x40ULL << 24);
+        if (prev != NULL)
+            fntRenderStringFit(elem->font, textX, cy - rowStep, ALIGN_VCENTER, textRoom, menuItemGetText(prev->item), dim, 0);
+        rmDrawRect(dotX, cy - 2, 4, 4, GS_SETREG_RGBA(0x58, 0x98, 0xff, 0x80));
+        fntRenderStringFit(elem->font, textX, cy, ALIGN_VCENTER, textRoom, menuItemGetText(menu->item), elem->color, 0);
+        if (next != NULL)
+            fntRenderStringFit(elem->font, textX, cy + rowStep, ALIGN_VCENTER, textRoom, menuItemGetText(next->item), dim, 0);
+        return;
+    }
+
+    if (elem->style == THM_MENU_STYLE_PSBBN_ACTIVE) {
+        int maxW = elem->width > 0 ? elem->width : 160;
+        const char *label = menuItemGetText(menu->item);
+        int textW = rmUnScaleX(fntCalcDimensions(elem->font, label));
+        int textRoom = maxW - 12;
+        if (textW > textRoom)
+            textW = textRoom;
+        int cy = elem->aligned ? elem->posY : (elem->posY + elem->height / 2);
+        int startX = thmMenuStyleStartX(elem->posX, textW + 12, elem->aligned);
+        rmDrawRect(startX, cy - 2, 4, 4, GS_SETREG_RGBA(0x58, 0x98, 0xff, 0x80));
+        fntRenderStringFit(elem->font, startX + 12, cy, ALIGN_VCENTER, textRoom, label, elem->color, 0);
+        return;
+    }
+
+    if (elem->style == THM_MENU_STYLE_PSBBN_BAR) {
+        if (gTheme != NULL && gTheme->coverflow != NULL && gTheme->psbbnFlow == NULL &&
+            (elem->family == NULL || !elem->family->hasGrid)) {
+            gridDrawDeviceSidebar(menu, gTheme->usedHeight > 0 ? gTheme->usedHeight / 2 : 240, 0, menu);
+            return;
+        }
+        struct menu_list *pages[16];
+        const char *labels[16];
+        int widths[16];
+        int count = 0, current = 0;
+        struct menu_list *head = menu;
+        while (head->prev != NULL)
+            head = head->prev;
+        int glyphSize = 12;
+        int glyphW = rmWideScale(glyphSize);
+        int iconTextGap = rmWideScale(3);
+        int itemGap = rmWideScale(10);
+        int maxW = elem->width > 0 ? elem->width : 540;
+        for (struct menu_list *m = head; m != NULL && count < 16; m = m->next) {
+            if (!menuItemShown(m->item))
+                continue;
+            if (m == menu)
+                current = count;
+            pages[count] = m;
+            labels[count] = menuItemGetText(m->item);
+            widths[count] = glyphW + iconTextGap + rmUnScaleX(fntCalcDimensions(elem->font, labels[count]));
+            if (widths[count] > maxW)
+                widths[count] = maxW;
+            count++;
+        }
+        if (count == 0)
+            return;
+
+        int totalW = 0;
+        for (int i = 0; i < count; i++)
+            totalW += widths[i] + (i + 1 < count ? itemGap : 0);
+
+        int start = 0, end = count - 1;
+        if (totalW > maxW) {
+            int arrowW = rmWideScale(10);
+            int budget = maxW - 2 * arrowW;
+            start = current;
+            end = current;
+            if (budget > 0 && widths[current] > budget)
+                widths[current] = budget;
+            totalW = widths[current];
+            while (start > 0 || end < count - 1) {
+                int addRight = (end < count - 1) ? (widths[end + 1] + itemGap) : 0;
+                int addLeft = (start > 0) ? (widths[start - 1] + itemGap) : 0;
+                int did = 0;
+                if (end < count - 1 && (start == 0 || (current - start) >= (end - current)) && totalW + addRight <= budget) {
+                    end++;
+                    totalW += addRight;
+                    did = 1;
+                } else if (start > 0 && totalW + addLeft <= budget) {
+                    start--;
+                    totalW += addLeft;
+                    did = 1;
+                } else if (end < count - 1 && totalW + addRight <= budget) {
+                    end++;
+                    totalW += addRight;
+                    did = 1;
+                }
+                if (!did)
+                    break;
+            }
+        }
+
+        int cy = elem->aligned ? elem->posY : (elem->posY + elem->height / 2);
+        int x = thmMenuStyleStartX(elem->posX, totalW, elem->aligned);
+        u64 dimText = (elem->color & ~(0xffULL << 24)) | (0x48ULL << 24);
+        u64 dimGlyph = GS_SETREG_RGBA(0x55, 0x5E, 0x76, 0x58);
+        u64 litGlyph = GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80);
+
+        if (start > 0)
+            fntRenderString(elem->font, x - rmWideScale(10), cy, ALIGN_VCENTER, 0, 0, "<", dimText);
+        for (int i = start; i <= end; i++) {
+            int lit = (i == current);
+            int entryW = widths[i];
+            gridDrawPageGlyph(pages[i], x + glyphW / 2, cy, glyphSize, lit ? litGlyph : dimGlyph);
+            fntRenderStringFit(elem->font, x + glyphW + iconTextGap, cy, ALIGN_VCENTER,
+                               entryW - glyphW - iconTextGap, labels[i],
+                               lit ? elem->color : dimText, 0);
+            if (lit)
+                rmDrawRect(x, cy + 8, entryW, 2, GS_SETREG_RGBA(0x58, 0x98, 0xff, 0x70));
+            x += entryW + itemGap;
+        }
+        if (end < count - 1)
+            fntRenderString(elem->font, x - itemGap + rmWideScale(4), cy, ALIGN_VCENTER, 0, 0, ">", dimText);
+        return;
+    }
+
+    GSTEXTURE *leftIconTex = prev != NULL ? thmGetTexture(LEFT_ICON) : NULL;
+    GSTEXTURE *rightIconTex = next != NULL ? thmGetTexture(RIGHT_ICON) : NULL;
 
     if (elem->aligned) {
         int offset = elem->width >> 1;
@@ -1944,70 +2770,22 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // List admission mirrors Coverflow: selected first, then center-out warming sized by
-        // the actual resolved cover cache. Merely being visible is not enough to start a read; the
-        // warm radius is bounded by cache capacity, so the selected cover keeps a reserved slot and
-        // loose PNG users regain the deep lookahead older fast builds provided. Games, APPS,
-        // Favourites and VCD all pass through this one scheduler.
-        image_cache_t *selectedCache = NULL;
+        // Like official OPL, ask only for the selected row's cover. Neighbour warming queued a
+        // cache's worth of speculative reads per selection on the one device channel the list,
+        // music and the selected game's own art share.
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
             !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
-            selectedCache = itemsList->decoratorImage->cache;
-            getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
+            getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
         } else if (itemsList->coverElem != NULL && !item->item.isFolder) {
             mutable_image_t *selImg = (mutable_image_t *)thmGetElemForItem(menu, item, itemsList->coverElem)->extended;
-            if (selImg != NULL && selImg->cache != NULL) {
-                selectedCache = selImg->cache;
-                getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
-            }
-        }
-
-        int warmRadius = (selectedCache != NULL && selectedCache->count() > 1) ? selectedCache->count() - 1 : 0;
-        struct
-        {
-            image_cache_t *cache;
-            int left;
-        } listWarm[2] = {{NULL, 0}, {NULL, 0}};
-        submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] previous
-        for (int step = 0; step < warmRadius; step++) {
-            for (int side = 0; side < 2; side++) {
-                submenu_list_t *walk = walkSide[side];
-                submenu_list_t *next = side ? walk->prev : walk->next;
-                if (next == NULL || next == walk)
-                    continue;
-                walkSide[side] = next;
-                if (next->item.isFolder)
-                    continue;
-
-                image_cache_t *warmCache = NULL;
-                if (itemsList->decoratorImage != NULL) {
-                    warmCache = itemsList->decoratorImage->cache;
-                } else if (itemsList->coverElem != NULL) {
-                    mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, next, itemsList->coverElem)->extended;
-                    if (warmImg != NULL)
-                        warmCache = warmImg->cache;
-                }
-                if (warmCache == NULL || warmCache->count() < 2)
-                    continue;
-
-                int b;
-                for (b = 0; b < 2 && listWarm[b].cache != NULL && listWarm[b].cache != warmCache; b++)
-                    ;
-                if (b == 2)
-                    continue;
-                if (listWarm[b].cache == NULL) {
-                    listWarm[b].cache = warmCache;
-                    listWarm[b].left = warmCache->count() - 1; // selected's slot remains reserved
-                }
-                if (listWarm[b].left > 0) {
-                    listWarm[b].left--;
-                    getGameImageTexture(warmCache, list, &next->item);
-                }
-            }
+            if (selImg != NULL && selImg->cache != NULL)
+                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
         }
 
         // PSBBN shows the title only once the covers come to rest.
         submenu_list_t *ps = psbbnFlowIsMoving() ? NULL : menu->item->pagestart;
+        if (itemsList->hidden)
+            ps = NULL;
         int others = 0;
         u64 color;
         // A fixed leading column keeps stars and titles aligned on ordinary lists. Centered
@@ -2032,9 +2810,23 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             textRoom = rowRoom > favRoom ? rowRoom - favRoom : 1;
         }
         while (ps && (others++ < itemsList->displayedItems)) {
-            if (ps == item)
-                color = gTheme->selTextColor;
-            else
+            if (ps == item) {
+                // Theme Settings -> Selection: each piece can be turned off; all on is the original look.
+                color = (gSelStyle & SEL_STYLE_COLOR) ? gTheme->selTextColor : elem->color;
+                if (!(elem->aligned & ALIGN_HCENTER)) {
+                    int hlX = elem->posX;
+                    if (elem->aligned & ALIGN_RIGHT)
+                        hlX -= elem->width;
+                    if (itemsList->highlight == THM_HL_BAR) {
+                        if (gSelStyle & SEL_STYLE_HIGHLIGHT)
+                            rmDrawRect(hlX - 12, posY + 1, elem->width + 12, MENU_ITEM_HEIGHT - 2, GS_SETREG_RGBAQ(0x1E, 0x3C, 0x9C, 0x5C, 0x00));
+                        if (gSelStyle & SEL_STYLE_CURSOR)
+                            rmDrawRect(hlX - 12, posY + 1, 3, MENU_ITEM_HEIGHT - 2, GS_SETREG_RGBAQ(0xB4, 0xC8, 0xFF, 0x80, 0x00));
+                    } else if (itemsList->highlight == THM_HL_LINE && (gSelStyle & SEL_STYLE_HIGHLIGHT)) {
+                        rmDrawRect(hlX - 12, posY + MENU_ITEM_HEIGHT - 3, elem->width + 12, 2, GS_SETREG_RGBAQ(0xB4, 0xC8, 0xFF, 0x80, 0x00));
+                    }
+                }
+            } else
                 color = elem->color;
 
             const char *dispText = ps->item.isFolder ? submenuItemGetText(&ps->item) :
@@ -2139,6 +2931,18 @@ void initItemsList(const char *themePath, config_set_t *themeConfig, theme_t *th
 
     itemsList->decoratorImage = NULL;
     itemsList->coverElem = NULL;
+    itemsList->hidden = 0;
+    snprintf(elemProp, sizeof(elemProp), "%s_hidden", name);
+    configGetInt(themeConfig, elemProp, &itemsList->hidden);
+    itemsList->highlight = THM_HL_BAR;
+    const char *hlValue = NULL;
+    snprintf(elemProp, sizeof(elemProp), "%s_highlight", name);
+    if (configGetStr(themeConfig, elemProp, &hlValue) && hlValue != NULL) {
+        if (!strcasecmp(hlValue, "line"))
+            itemsList->highlight = THM_HL_LINE;
+        else if (!strcasecmp(hlValue, "none") || !strcmp(hlValue, "0"))
+            itemsList->highlight = THM_HL_NONE;
+    }
     elem->extended = itemsList;
     // elem->endElem = &endBasic; does the job
 
@@ -2222,15 +3026,16 @@ void drawItemText(struct menu_list *menu, struct submenu_list *item, config_set_
                 // menusys.c), so a slow device never blocks here; until it lands, the name's own id
                 // prefix is shown, then the title as before.
                 if (libListRowView(support, item->item.id) == LIB_VIEW_PS1) {
+                    // No "[PS1]" tag: the caption shows the bare id, as a PS2 row does (CosmicScale).
                     char vcdId[VCD_ID_MAX];
-                    char labelledText[256];
                     const char *text = vcdDisplayNameForRow(support, item->item.id, startup);
                     int ember = 0;
                     gsOf(support)->ps1RowKind(support, item->item.id, &ember);
-                    if (ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD, vcdId, sizeof(vcdId)))
+                    char partition[64];
+                    const char *root = gsOf(support)->ps1IdRoot(support, item->item.id, partition, sizeof(partition));
+                    if (root != NULL && ps1RowIdCached(startup, ember ? PS1_ROW_CUE : PS1_ROW_VCD, vcdId, sizeof(vcdId), root))
                         text = vcdId;
-                    snprintf(labelledText, sizeof(labelledText), "[PS1] %s", text);
-                    thmDrawElemText(elem, SIZING_NONE, labelledText, 1);
+                    thmDrawElemText(elem, SIZING_NONE, text, 1);
                     return;
                 }
                 thmDrawElemText(elem, SIZING_NONE, vcdDisplayNameForRow(support, item->item.id, startup), 1);

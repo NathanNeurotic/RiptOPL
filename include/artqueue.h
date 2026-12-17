@@ -49,6 +49,8 @@ typedef struct load_image_request
     //   1 = read artArchivePath and nothing else   0 = ordinary multi-device sweep
     //  -1 = this row's source has no archive home; probe no archive at all
     signed char artArchive;
+    // 1 once the picture was loaded from ART/PSBBN (Cover Art PSBBN), published into entry->psbbn
+    unsigned char psbbn;
     // Trails value in the SAME allocation (NULL unless artArchive == 1), so a request costs nothing
     // extra on the common path. Art has no queue-depth cap, so a fixed 256-byte field here would be
     // paid hundreds of times over on a slow device.
@@ -85,9 +87,11 @@ public:
     int active() const { return active_; }
     bool navActive() const { return navActive_ != 0; }
     void setNavActive(bool held) { navActive_ = held ? 1 : 0; }
-    // Launch/exit only: from here on pop() starts nothing, while every queued request stays valid
-    // (the menu's last frames may still reference them). Cleared only by reset().
+    // From here on pop() starts nothing, while every queued request stays valid (the menu's last
+    // frames may still reference them). Launch/exit hold until reset(); Check for Updates lets go
+    // with resumeStarts() when it returns to the menu.
     void holdStarts() { holdStarts_ = 1; }
+    void resumeStarts() { holdStarts_ = 0; }
     bool holding() const { return holdStarts_ != 0; }
 
 private:

@@ -1,6 +1,11 @@
 name: Rolling Release
 
-# PRs are previews. Integration pushes publish all four verified channels (rolling-lite: RiptOPLite).
+# PRs are previews. Integration pushes publish all three verified channels:
+#   rolling      (RiptOPL, LLVM, Latest)
+#   rolling-ra   (RetroAchievements, GCC)
+#   rolling-lite (RiptOPLite, GCC)
+# A dispatch with stable_version (1.3.0) and publish=true instead cuts one stable release, v1.3.0, holding every
+# build above, whose Check for Updates reads only stable releases (tools/publish_stable.py, ROLLING_RELEASE.md).
 on:
   push:
     branches: [rebuild/main]
@@ -8,9 +13,13 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the four verified release channels
+        description: Publish the three verified release channels (or, with stable_version, the stable release)
         type: boolean
         default: false
+      stable_version:
+        description: Cut a stable release instead, e.g. 1.3.0 (empty = rolling). Builds every variant as stable.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -20,68 +29,76 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  modular-matrix:
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.plan.outputs.include }}
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          MODULAR_MODE: ${{ github.event_name == 'pull_request' && 'preview' || 'full' }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, sys
+          from itertools import batched
+          sys.path.insert(0, 'tools')
+          from lite_devices import modular_release_builds
+
+          mode = os.environ['MODULAR_MODE']
+          variants = list(modular_release_builds(mode))
+          include = []
+          for ra, edition in ((False, 'lite'), (True, 'lite_ra')):
+              devices = [device for uses_ra, device in variants if uses_ra == ra]
+              for index, batch in enumerate(batched(devices, 4), 1):
+                  include.append({'target': {'edition': edition, 'configuration': 'standard',
+                                              'toolchain': 'gcc', 'batch': f'{edition}-{index}',
+                                              'devices': ' '.join(batch)}})
+          print('include=' + json.dumps(include))
+          print('mode=' + mode)
+          PY
+
   build:
+    needs: modular-matrix
+    name: ${{ matrix.target.edition }} / ${{ matrix.target.configuration }}${{ (matrix.target.device || matrix.target.batch) && format(' / {0}', matrix.target.device || matrix.target.batch) || '' }} (${{ matrix.target.toolchain }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        # Each channel's kit, plus the configurations for every theme's VARIANTS, DEBUG, BUGREPORT (diag, unpacked) and RA-VARIANTS bundles.
+        # Each channel's kit, plus the configurations for RiptOPL's VARIANTS, DEBUG, BUGREPORT (diag, unpacked)
+        # and RetroAchievements' RA-VARIANTS bundles.
         target:
-          - {edition: korium, configuration: standard}
-          - {edition: ra, configuration: standard}
-          - {edition: incebtion, configuration: standard}
-          - {edition: ra_incebtion, configuration: standard}
-          - {edition: korium, configuration: pademu0}
-          - {edition: korium, configuration: ds5}
-          - {edition: korium, configuration: extras}
-          - {edition: korium, configuration: extras_ds5}
-          - {edition: korium, configuration: dtl}
-          - {edition: korium, configuration: diag}
-          - {edition: korium, configuration: debug}
-          - {edition: korium, configuration: debug_uart}
-          - {edition: korium, configuration: ingame_debug}
-          - {edition: korium, configuration: iopcore_debug}
-          - {edition: korium, configuration: eesio_debug}
-          - {edition: korium, configuration: ingame_debug_uart}
-          - {edition: korium, configuration: iopcore_debug_uart}
-          - {edition: korium, configuration: ingamediag}
-          - {edition: ra, configuration: pademu0}
-          - {edition: incebtion, configuration: pademu0}
-          - {edition: incebtion, configuration: ds5}
-          - {edition: incebtion, configuration: extras}
-          - {edition: incebtion, configuration: extras_ds5}
-          - {edition: incebtion, configuration: dtl}
-          - {edition: incebtion, configuration: diag}
-          - {edition: incebtion, configuration: debug}
-          - {edition: incebtion, configuration: debug_uart}
-          - {edition: incebtion, configuration: ingame_debug}
-          - {edition: incebtion, configuration: iopcore_debug}
-          - {edition: incebtion, configuration: eesio_debug}
-          - {edition: incebtion, configuration: ingame_debug_uart}
-          - {edition: incebtion, configuration: iopcore_debug_uart}
-          - {edition: incebtion, configuration: ingamediag}
-          - {edition: ra_incebtion, configuration: pademu0}
-          # rolling-lite: one RiptOPLite build per game device, Korium and RetroAchievements (tools/lite_devices.py).
-          - {edition: lite, configuration: standard, device: usb}
-          - {edition: lite, configuration: standard, device: mx4sio}
-          - {edition: lite, configuration: standard, device: ilink}
-          - {edition: lite, configuration: standard, device: hdd}
-          - {edition: lite, configuration: standard, device: smb}
-          - {edition: lite, configuration: standard, device: udpbd}
-          - {edition: lite, configuration: standard, device: udpfs}
-          - {edition: lite, configuration: standard, device: mmce}
-          - {edition: lite_ra, configuration: standard, device: usb}
-          - {edition: lite_ra, configuration: standard, device: mx4sio}
-          - {edition: lite_ra, configuration: standard, device: ilink}
-          - {edition: lite_ra, configuration: standard, device: hdd}
-          - {edition: lite_ra, configuration: standard, device: smb}
-          - {edition: lite_ra, configuration: standard, device: udpbd}
-          - {edition: lite_ra, configuration: standard, device: udpfs}
-          - {edition: lite_ra, configuration: standard, device: mmce}
+          # rolling: RiptOPL (LLVM)
+          - {edition: riptopl, configuration: standard, toolchain: llvm}
+          - {edition: riptopl, configuration: pademu0, toolchain: llvm}
+          - {edition: riptopl, configuration: ds5, toolchain: llvm}
+          - {edition: riptopl, configuration: extras, toolchain: llvm}
+          - {edition: riptopl, configuration: extras_ds5, toolchain: llvm}
+          - {edition: riptopl, configuration: dtl, toolchain: llvm}
+          - {edition: riptopl, configuration: diag, toolchain: llvm}
+          - {edition: riptopl, configuration: debugupdater, toolchain: llvm}
+          - {edition: riptopl, configuration: debug, toolchain: llvm}
+          - {edition: riptopl, configuration: debug_uart, toolchain: llvm}
+          - {edition: riptopl, configuration: ingame_debug, toolchain: llvm}
+          - {edition: riptopl, configuration: iopcore_debug, toolchain: llvm}
+          - {edition: riptopl, configuration: eesio_debug, toolchain: llvm}
+          - {edition: riptopl, configuration: ingame_debug_uart, toolchain: llvm}
+          - {edition: riptopl, configuration: iopcore_debug_uart, toolchain: llvm}
+          - {edition: riptopl, configuration: ingamediag, toolchain: llvm}
+          # rolling-ra: RetroAchievements (GCC)
+          - {edition: ra, configuration: standard, toolchain: gcc}
+          - {edition: ra, configuration: pademu0, toolchain: gcc}
+          # rolling-lite: modular GCC batches from modular-matrix above.
+        include: ${{ fromJSON(needs.modular-matrix.outputs.include) }}
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
       PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
-      PS2BUILD_TOOLCHAIN: gcc
+      PS2BUILD_TOOLCHAIN: ${{ matrix.target.toolchain }}
+      # Set only by a stable dispatch: the version string and Check for Updates of every build (tools/stable_channel.py).
+      RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}
       GODEBUG: http2client=0
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -102,18 +119,18 @@ jobs:
         env:
           PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
         id: sdk
-        run: sh tools/ps2build_sdk.sh --resolve "$RUNNER_TEMP/ps2build-sdk.env"
+        run: sh tools/ps2build_sdk.sh --resolve ${{ matrix.target.toolchain == 'llvm' && '--llvm' || '' }} "$RUNNER_TEMP/ps2build-sdk.env"
       - name: Restore the ps2build SDK
         id: sdk-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/.ps2dev
-          key: ps2build-sdk-${{ runner.os }}-gcc-${{ steps.sdk.outputs.key }}
-          restore-keys: ps2build-sdk-${{ runner.os }}-gcc-
+          key: ps2build-sdk-${{ runner.os }}-${{ matrix.target.toolchain }}-${{ steps.sdk.outputs.key }}
+          restore-keys: ps2build-sdk-${{ runner.os }}-${{ matrix.target.toolchain }}-
       - name: Install the ps2build SDK
         env:
           PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        run: sh tools/ps2build_sdk.sh "$PS2BUILD_HOME"
+        run: sh tools/ps2build_sdk.sh ${{ matrix.target.toolchain == 'llvm' && '--llvm' || '' }} "$PS2BUILD_HOME"
       - name: Install matching audio packages and fetch assets
         env:
           PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
@@ -122,35 +139,75 @@ jobs:
           python tools/assets.py fetch
           python tools/assets.py lang
       - name: Cache the ps2build SDK
-        if: ${{ steps.sdk-cache.outputs.cache-hit != 'true' && env.PS2BUILD_SDK_STALE != 'true' }}
+        # Saved only from rebuild/main: a pull request that misses the cache must not add a second, different
+        # SDK under the same key, which later jobs of that pull request would restore instead.
+        if: ${{ github.ref == 'refs/heads/rebuild/main' && steps.sdk-cache.outputs.cache-hit != 'true' && env.PS2BUILD_SDK_STALE != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/.ps2dev
-          key: ps2build-sdk-${{ runner.os }}-gcc-${{ steps.sdk.outputs.key }}
-      - name: Build the edition (GCC)
+          key: ps2build-sdk-${{ runner.os }}-${{ matrix.target.toolchain }}-${{ steps.sdk.outputs.key }}
+      - name: Build the edition
+        if: '!matrix.target.batch'
         shell: bash
+        env:
+          # xeRAbora 2.5.0 hardcore key, "<name>:<secret>", issued privately for RiptOPL. Only the RA editions use it
+          # (tools/assets.py writes it to the ignored asm/ra_build_key.h); pull requests never see it. Unset: no proof.
+          RA_BUILD_KEY: ${{ github.event_name != 'pull_request' && secrets.XERABORA_BUILD_KEY || '' }}
         run: |
           mkdir -p build
           device=()
           if [ -n '${{ matrix.target.device }}' ]; then device=(--device '${{ matrix.target.device }}'); fi
-          python tools/build_edition.py '${{ matrix.target.edition }}' --configuration '${{ matrix.target.configuration }}' "${device[@]}" 2>&1 | tee build/edition.log
+          python tools/build_edition.py '${{ matrix.target.edition }}' --configuration '${{ matrix.target.configuration }}' --toolchain '${{ matrix.target.toolchain }}' "${device[@]}" 2>&1 | tee build/edition.log
+      - name: Build the modular Lite batch
+        if: matrix.target.batch
+        shell: bash
+        env:
+          LITE_EDITION: ${{ matrix.target.edition }}
+          LITE_DEVICES: ${{ matrix.target.devices }}
+          RA_BUILD_KEY: ${{ github.event_name != 'pull_request' && secrets.XERABORA_BUILD_KEY || '' }}
+        run: |
+          set -euo pipefail
+          mkdir -p build dist/modular
+          read -ra devices <<< "$LITE_DEVICES"
+          prefix=""
+          if [[ "$LITE_EDITION" == 'lite_ra' ]]; then prefix='ra-'; fi
+          for device in "${devices[@]}"; do
+            python tools/build_edition.py "$LITE_EDITION" --device "$device" --toolchain gcc 2>&1 | tee -a build/edition.log
+            mv "dist/lite/${prefix}${device}-gcc" "dist/modular/${LITE_EDITION}-${device}"
+          done
+      - name: Reject mixed GCC and LLVM objects in the linked loader
+        if: matrix.target.toolchain == 'llvm'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t linked < <(find build -type f -path '*/obj/riptopl/riptopl.unstripped.elf')
+          test "${#linked[@]}" -eq 1
+          python tools/check_llvm_purity.py "$PS2BUILD_HOME/llvm-toolchain/llvm/bin/llvm-readobj" "${linked[0]}"
       - name: Retain the configuration build
         if: matrix.target.configuration != 'standard'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: variant-${{ matrix.target.edition }}-${{ matrix.target.configuration }}
-          path: dist/configurations/${{ matrix.target.edition }}-${{ matrix.target.configuration }}-gcc/
+          name: variant-${{ matrix.target.edition }}-${{ matrix.target.configuration }}-attempt${{ github.run_attempt }}
+          path: dist/configurations/${{ matrix.target.edition }}-${{ matrix.target.configuration }}-${{ matrix.target.toolchain }}/
           if-no-files-found: error
-      - name: Retain the RiptOPLite build
-        if: matrix.target.device
+      - name: Retain the standard build for its unpacked loader
+        # RIPTOPL-VARIANTS and RIPTOPL-RA-VARIANTS carry the standard loader unpacked beside the variants (publish_editions.py).
+        if: matrix.target.configuration == 'standard' && !matrix.target.device && (matrix.target.edition == 'riptopl' || matrix.target.edition == 'ra')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.target.edition }}-${{ matrix.target.device }}
-          path: dist/lite/${{ matrix.target.edition == 'lite_ra' && 'ra-' || '' }}${{ matrix.target.device }}-gcc/
+          name: variant-${{ matrix.target.edition }}-standard
+          path: dist/editions/${{ matrix.target.edition }}/
+          if-no-files-found: error
+      - name: Retain the modular Lite batch
+        if: matrix.target.batch
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lite-batch-${{ matrix.target.batch }}-attempt${{ github.run_attempt }}
+          path: dist/modular/
           if-no-files-found: error
       - name: Download the official companion core
         # RA packaging uses its pinned ORBIT ZIP; the upstream .7z is not read.
-        if: matrix.target.configuration == 'standard' && !matrix.target.device && !startsWith(matrix.target.edition, 'ra')
+        if: matrix.target.configuration == 'standard' && matrix.target.edition == 'riptopl'
         timeout-minutes: 7
         shell: bash
         run: |
@@ -160,46 +217,43 @@ jobs:
             timeout 120s sudo apt-get update -qq
             timeout 120s sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq p7zip-full
           fi
-          mkdir -p build/companion
-          echo "Downloading upstream Neutrino core"
-          timeout 120s gh release download latest --repo ps2max32/neutrino --dir build/companion --pattern '*.7z'
+          archive="$(timeout 120s bash .github/scripts/neutrino_release.sh build/companion)"
+          echo "NEUTRINO_ARCHIVE=$archive" >> "$GITHUB_ENV"
       - name: Package and verify the full install kit
-        if: matrix.target.configuration == 'standard' && !matrix.target.device
+        if: matrix.target.configuration == 'standard' && (matrix.target.edition == 'riptopl' || matrix.target.edition == 'ra')
         timeout-minutes: 8
         shell: bash
         run: |
           set -euo pipefail
           if [[ '${{ matrix.target.edition }}' == ra* ]]; then
             # The RA kit independently downloads and verifies the pinned ORBIT runtime.
-            python tools/package_edition.py '${{ matrix.target.edition }}'
+            python tools/package_edition.py '${{ matrix.target.edition }}' --compiler '${{ matrix.target.toolchain }}'
           else
-            mapfile -t cores < <(find build/companion -maxdepth 1 -name 'neutrino_*.7z' -type f)
-            test "${#cores[@]}" -eq 1
-            python tools/package_edition.py '${{ matrix.target.edition }}' --neutrino-archive "${cores[0]}"
+            python tools/package_edition.py '${{ matrix.target.edition }}' --neutrino-archive "$NEUTRINO_ARCHIVE" --compiler '${{ matrix.target.toolchain }}'
           fi
       - name: Retain verified release candidate
-        if: matrix.target.configuration == 'standard' && !matrix.target.device
+        if: matrix.target.configuration == 'standard' && (matrix.target.edition == 'riptopl' || matrix.target.edition == 'ra')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-${{ matrix.target.edition }}
+          name: release-${{ matrix.target.edition }}-attempt${{ github.run_attempt }}
           path: dist/releases/${{ matrix.target.edition }}/
           if-no-files-found: error
       - name: Retain compiler log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-log-${{ matrix.target.edition }}-${{ matrix.target.configuration }}${{ matrix.target.device && format('-{0}', matrix.target.device) || '' }}
+          name: release-log-${{ matrix.target.edition }}-${{ matrix.target.configuration }}${{ (matrix.target.device || matrix.target.batch) && format('-{0}', matrix.target.device || matrix.target.batch) || '' }}
           path: build/edition.log
 
-  publish:
-    needs: build
-    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && github.ref == 'refs/heads/rebuild/main' && github.repository == 'NathanNeurotic/RiptOPL'
+  verify:
+    name: Verify all three release channels (never publishes)
+    needs: [build, modular-matrix]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
-      actions: read # an overtaken run looks up the newer head's run
+      contents: read
     env:
-      GH_TOKEN: ${{ github.token }}
+      RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}
+      MODULAR_MODE: ${{ needs.modular-matrix.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -212,14 +266,74 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
-          path: dist/downloaded
+          path: dist/attempts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: variant-*
-          path: dist/downloaded
+          path: dist/attempts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: lite*-*
-          path: dist/downloaded
-      - name: Verify and publish the four channels
-        run: python tools/publish_editions.py dist/downloaded
+          path: dist/attempts
+      - name: Keep each build's newest run attempt
+        run: python -S tools/newest_attempts.py dist/attempts dist/downloaded
+      - name: Verify channel provenance, checksums and archive integrity
+        if: env.RIPTOPL_STABLE_VERSION == ''
+        run: python tools/publish_editions.py dist/downloaded --modular "$MODULAR_MODE" --check
+      - name: Verify the stable release
+        if: env.RIPTOPL_STABLE_VERSION != ''
+        run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular "$MODULAR_MODE" --check
+      - name: Audit documentation links before stable publication
+        if: env.RIPTOPL_STABLE_VERSION != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/release-site"
+          git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/release-wiki"
+          python tools/audit_release_links.py --version "$RIPTOPL_STABLE_VERSION" --stage dist/downloaded/release-stable --roots . "$RUNNER_TEMP/release-site" "$RUNNER_TEMP/release-wiki"
+
+  publish:
+    needs: [build, verify]
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && github.ref == 'refs/heads/rebuild/main' && github.repository == 'NathanNeurotic/RiptOPL'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read # an overtaken run looks up the newer head's run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: dist/attempts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: variant-*
+          path: dist/attempts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lite*-*
+          path: dist/attempts
+      - name: Keep each build's newest run attempt
+        run: python -S tools/newest_attempts.py dist/attempts dist/downloaded
+      - name: Verify and publish the three channels
+        if: env.RIPTOPL_STABLE_VERSION == ''
+        run: python tools/publish_editions.py dist/downloaded --modular full
+      - name: Verify and publish the stable release (makes it Latest, the rolling channels pre-releases)
+        if: env.RIPTOPL_STABLE_VERSION != ''
+        run: python tools/publish_stable.py dist/downloaded --version "$RIPTOPL_STABLE_VERSION" --modular full
+      - name: Audit published stable and documentation links
+        if: env.RIPTOPL_STABLE_VERSION != ''
+        run: |
+          git clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/release-site"
+          git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/release-wiki"
+          python tools/audit_release_links.py --version "$RIPTOPL_STABLE_VERSION" --roots . "$RUNNER_TEMP/release-site" "$RUNNER_TEMP/release-wiki"

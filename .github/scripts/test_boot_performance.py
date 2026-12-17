@@ -58,7 +58,9 @@ themes = read("src/gfx/themes.cpp")
 themes_code = strip_comments(themes)
 assert "LOGO6_PICTURE" not in themes_code, "themes.cpp should not eagerly decode unused LOGO1..LOGO6 frames"
 thm_load = extract_function(themes, "static int thmLoad(const char *themePath)")
-assert "for (i = ELF_FORMAT; i <= VMODE_PAL; i++)" not in thm_load, "attribute badges must not be eagerly decoded in thmLoad()"
+assert "if (themePath && newT->badgeSet)" in thm_load, "disk badge_set themes should still load badges eagerly"
+assert "if (!themePath || newT->badgeSet)" not in thm_load, "built-in attribute badges must not be eagerly decoded in thmLoad()"
+assert "if (!themePath) {\n        for (i = ELF_FORMAT;" not in thm_load, "built-in attribute badges must not be eagerly decoded in thmLoad()"
 
 # 3. Compiled host test for thmIsLazyAttributeTex + thmGetTexture
 lazy_fn = extract_function(themes, "static int thmIsLazyAttributeTex(unsigned int id)")
@@ -143,13 +145,12 @@ int main(void)
     assert(thmGetTexture(ELF_FORMAT) == NULL);
     assert(loadCalls == 2);
 
-#ifdef BUILTIN_KORIUM
+    // Built-in full theme lazily decodes Players badges too.
     memset(&t, 0, sizeof(t));
     t.isBuiltin = 1;
     t.isSplashOnly = 0;
     assert(thmGetTexture(PLAYERS_1) == &t.textures[PLAYERS_1]);
     assert(loadCalls == 3);
-#endif
     return 0;
 }
 """
@@ -158,10 +159,9 @@ with tempfile.TemporaryDirectory(prefix="boot-perf-test-") as td:
     tmp = Path(td)
     src = tmp / "lazy_tex.cpp"
     src.write_text(harness, encoding="utf-8")
-    for flags in ([], ["-DBUILTIN_KORIUM"]):
-        exe = tmp / ("lazy_tex_korium.exe" if flags else "lazy_tex.exe")
-        subprocess.run(["c++", *flags, str(src), "-o", str(exe)], check=True)
-        subprocess.run([str(exe)], check=True)
+    exe = tmp / "lazy_tex.exe"
+    subprocess.run(["c++", str(src), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
 
 # 4. Lazy IOP module loading
 system_cpp = read("src/platform/system.cpp")

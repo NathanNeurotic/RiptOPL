@@ -77,11 +77,17 @@ The `TRANSLATIONS` list in the `Makefile` decides which `lang_<Language>.lng` fi
 language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name to that list.
 
 - **Fonts.** A language that needs glyphs the built-in font lacks has a `font_<Language>.ttf` (or
-  `.otf`) in the upstream repo's `thirdparty/` folder. `tools/lng_pack.sh` copies it beside the
-  `.lng` in the `RIPTOPL-LANGS` pack, and the loader picks it up from the same folder.
+  `.otf`) in the upstream repo's `thirdparty/` folder. `tools/package_edition.py` copies it beside the
+  `.lng` in the `RIPTOPL-LANGS` pack, and the loader picks it up from the same folder. (The old
+  `tools/lng_pack.sh` is no longer run by any build and does not carry the Japanese font below.)
 - **Serbian** has no font upstream, and the built-in font has no `č`, `ć` or `đ`. Serbian Latin uses
-  exactly Croatian's letters, so `lng_pack.sh` ships `font_Croatian.ttf` as `font_Serbian.ttf`.
+  exactly Croatian's letters, so the pack ships `font_Croatian.ttf` as `font_Serbian.ttf`.
   Check a new language's characters against the built-in font before assuming it needs no font.
+- **Japanese** ships `third_party/fonts/MPLUS1p-Regular-JIS.ttf` (M PLUS 1p, SIL OFL 1.1, licence in
+  `MPLUS1P-OFL.txt`, packed beside it) as `font_Japanese.ttf`, not upstream's `font_Japanese.otf`: that one
+  holds only the 325 characters the menu uses, so game titles drew boxes. It covers all of JIS X 0208 (about
+  1.3 MB; the Chinese fonts are 5.4 MB) and is rebuilt by `tools/japanese_font_subset.py`. The loader tries
+  `.ttf` before `.otf`, so an old `font_Japanese.otf` left in `LNG/` is not used.
 - **Fork strings.** A language with no `lng/fork/<Language>.yml` shows
   the fork's own strings in English until someone adds that file.
 
@@ -111,14 +117,19 @@ Only files named `lang_<Name>.lng` (any case) count. A name appears once in the 
 higher-priority copy wins, including one whose folder only becomes readable after the storage
 drivers mount. A matching `font_<Name>.ttf`/`.otf` beside the file is loaded with it.
 
+The settings folder (and its `LNG/`) counts like the ELF's folder. When you pick a language under
+Settings > Language (or confirm the one already showing) whose file was found only on a game device or server (USB, SMB, UDPFS and so on), RiptOPL offers to keep an offline copy. Declining never changes the selected language. Accepting copies `lang_<Name>.lng` (up to 256 KiB) into the settings folder. If a matching custom font exists, a separate prompt lets you include it (up to 1 MiB) or save space with a text-only cache. Some characters may be missing without the custom font. If the translation cannot be cached there, it tries the already available boot ELF directory, which is also searched at startup. It does not start any additional device.
+
+On a PS2 memory card, the cache checks free clusters before each new file and leaves at least 64 KiB plus directory overhead for settings. Existing files are never overwritten or deleted to make room; identical copies need no new space. A failed new write removes only its own incomplete file. If there is no space or the file cannot be written, RiptOPL reports that the language was not cached without changing the current selection. If only its font cannot be cached, it warns that some glyphs may be missing offline. A language with no matching custom font needs only the small translation file. You can also place the translation and font manually beside the ELF or in its LNG folder on an accessible boot device.
+
 ## Right-to-left and CJK text
 
-Ported from [RIPPS2](https://github.com/akilluminati47/RIPPS2) build 104 by [akilluminati47](https://github.com/akilluminati47) (`src/gfx/textshape.cpp`). NOT TESTED on hardware.
+Credit: [akilluminati47](https://gitlab.com/akilluminati247) (`src/gfx/textshape.cpp`). NOT TESTED on hardware.
 
 - **Arabic and Persian** letters are joined into their presentation forms (lam-alef as one
   letter), and each line is laid out right to left. Latin words and numbers keep their own order,
   and brackets are turned round. Centred Arabic stays centred, and zero-width marks draw nothing.
-  The forms table is RIPPS2's, generated from Unicode 16.0.0.
+  The forms table is generated from Unicode 16.0.0.
 - **CJK, Thai and Lao** lines may break between letters, but never before closing punctuation or
   before a vowel that belongs to the letter in front of it.
 - The settings hint box and message boxes wrap with these rules, break an over-wide word anywhere,
@@ -148,3 +159,14 @@ For **UDPFS Files**, language files on the PC belong directly in the served root
 once the server answers, including while a remembered PS1 page is shown. Copy the files out of the
 release pack's language subfolder rather than placing the whole pack directory under `LNG/`. This
 does not apply to UDPFS IMG or UDPBD disk-image roots.
+
+To keep the menu language available while changing game sources, put the
+language file and its matching font beside the RiptOPL ELF or in its `LNG/`
+folder. If the saved translation is only on an unavailable device, the menu
+can show English until that device answers. Saving other settings preserves
+the selected translation.
+
+**Check for Updates** can refresh the language files it has found from the
+matching release pack. For files on UDPFS Files, keep the server running
+and the files writable through the update. RiptOPL reconnects after the
+download to write them to their original locations.

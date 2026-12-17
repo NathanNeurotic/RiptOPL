@@ -50,7 +50,7 @@ typedef struct submenu_item {
     int *cache_id, *cache_uid;
     int cache_count;
     unsigned int cache_gen;
-    int favourited, isFolder, lastPlayed;
+    int favourited, isFolder, lastPlayed, hideState;
 } submenu_item_t;
 typedef struct submenu_list {
     struct submenu_list *prev, *next;

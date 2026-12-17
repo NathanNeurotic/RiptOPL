@@ -22,11 +22,13 @@ typedef enum {
 struct gui_update_t
 {
     gui_op_type_t type;
+    struct gui_update_t *next;
 
     struct
     {
         menu_item_t *menu;
         submenu_list_t **subMenu;
+        bool preserveSelection; // late CFG title sort must keep the current row
     } menu;
 
     union
@@ -42,6 +44,7 @@ struct gui_update_t
             int isFolder;   // folder-browse row marker (checklist item 34)
             int lastPlayed; // recents rank for Sort Games: Last played, resolved on the I/O thread
             int favourited; // All Games row that is also a favourite (its star)
+            int hideState;  // the game menu's Hide Game entry, resolved on the I/O thread, see submenu_item_t
 #ifdef RETROACHIEVEMENTS
             int raBadged; // RA watch list present -- resolved on the I/O thread, see submenu_item_t
             char *raText; // owned badge snapshot until transferred to the row
@@ -71,6 +74,8 @@ constexpr int GUI_SCREEN_ACHIEVEMENTS = 5;
 #endif
 
 void guiSwitchScreen(int target);
+// The fade for the page's content this frame (0x80 = none) and its offset below its place in virtual pixels.
+u8 guiContentFade(float *rise);
 
 void guiReloadScreenExtents();
 
@@ -129,7 +134,8 @@ int guiCancelIcon(void);
 void guiUpdateScrollSpeed(void);
 void guiUpdateScreenScale(void);
 
-void guiDrawBGPlasma();
+void guiDrawBGPlasma(bool animate = true);
+void guiDrawAmbientEffects();
 #include "include/uidraw.h" // the hint helpers moved out of gui.cpp
 void guiDrawSubMenuHints(void);
 
@@ -145,7 +151,15 @@ int guiNeutrinoPathHandler(char *text, int maxLen);
 int guiPopstarterPathHandler(char *text, int maxLen);
 int guiExitPathHandler(char *text, int maxLen);
 int guiNfsExportHandler(char *text, int maxLen);
+int guiNfsEmberExportHandler(char *text, int maxLen);
 int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize); // 1 when the saved args changed
+// The usual IGR combo as PAD_* bits: L1 + L2 + R1 + R2 + Start + Select.
+#define IGR_COMBO_DEFAULT_MASK 0x0F09
+// The user's own IGR combo (gIgrAltCombo): 0 = the usual combos, 1 = the old L3 + R3 toggle, else libpad PAD_* bits.
+int guiIgrComboMask(int value);                       // the PAD_* bits ee_core gets (0: the usual combos)
+void guiIgrComboName(int value, char *buf, int size); // "L1+L2+R1+R2+Start+Select"
+void guiIgrPowerLabel(char *buf, int size);           // gIgrPowerCombo's name, or "Off"
+int guiIgrComboCapture(int promptId, int defaultId);  // hold-to-record screen: the new value, or -1 (cancelled)
 int guiNeutrinoArgsCwdHandler(char *text, int maxLen);
 int guiNeutrinoArgsCfgHandler(char *text, int maxLen);
 int guiNeutrinoArgsElfHandler(char *text, int maxLen);
@@ -154,6 +168,13 @@ int guiNeutrinoArgsAta0idHandler(char *text, int maxLen);
 int guiNeutrinoArgsAta1Handler(char *text, int maxLen);
 int guiNeutrinoArgsExtraHandler(char *text, int maxLen);
 int guiShowNetConfig(void);
+int guiShowDateTime(void); // 1 when the console clock was set
+// Sets the console clock to the UTC time {year, month, day, hour, minute, second}. 1 when it took it.
+int guiClockWriteUtc(const int utc[6]);
+// Local {year, month, day, hour, minute, second} from the console clock and the Date and Time zone. 0 when unreadable.
+int guiClockLocalNow(int t[6]);
+// The console's temperature in tenths of a degree Celsius, from the CD/DVD controller's sensor. 0 when unreadable.
+int guiConsoleTemperature(int *tenths);
 
 
 // 1 when a network stack is resident and the saved protocol is NOT the one running -- i.e. the
@@ -174,7 +195,9 @@ void guiCheckNotifications(int checkTheme, int checkLang);
 
 // GUI thread only, outside a frame bracket. Draws immediately before a synchronous action,
 // then keeps the feedback visible for three seconds, independently of courtesy notifications.
-void guiShowToast(const char *text);
+void guiShowToast(const char *text, int iconId = -1);
+// Localize a notice on the GUI thread. Automatic notices wait for the main loop.
+void guiShowToastId(int strId);
 // Draws the current toast, if its three seconds are not up, inside a frame (dialogs call it so a toast raised from a
 // settings page stays readable).
 void guiDrawToast(void);
@@ -192,17 +215,30 @@ void guiDrawToast(void);
 // write; only a genuinely stuck device (which would otherwise freeze the GUI forever on "Saving...")
 // reaches it, after which the caller falls into its normal failure path ("Error saving settings").
 constexpr int OPL_DEFERRED_IO_TIMEOUT_MS = 30000;
-void guiHandleDeferedIO(int *ptr, const char *message, int type, void *data, int timeoutMs);
+// updateStatus supplies the text for a plain status frame. Returning false leaves the wait;
+// the worker still clears *ptr.
+// A status callback for guiHandleDeferedIO that shows message with the seconds waited so far.
+// Call guiWaitSecondsBegin(message) just before the wait.
+void guiWaitSecondsBegin(const char *message);
+bool guiWaitSecondsStatus(char *text, int size);
+enum class DeferredIoStart;
+DeferredIoStart guiHandleDeferedIO(volatile int *ptr, const char *message, int type, void *data, int timeoutMs,
+                                   bool (*updateStatus)(char *, int) = nullptr, bool updaterWait = false);
 
-void guiGameHandleDeferedIO(int *ptr, struct UIItem *ui, int type, void *data);
 
 /** Renders a single frame with a specified message on the screen
  */
-void guiRenderTextScreen(const char *message);
-/* VBLANK-paced status fade, called only after the launch I/O drain. */
-void guiFadeOutForHandoff(const char *message);
+void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updaterWait = false);
+/* Preserve the launch frame or draw the stepped loading icon when no frame is held. */
+void guiRenderHandoffStep(int step, int frames);
 /* Main-thread-only fade before an explicit display-mode change. */
 void guiFadeCurrentScreenToBlack(void);
+/* Fade the menu behind the game, then hold the rendered frame through launch. */
+void guiPlayLaunchTransition(void);
+void guiMarkLaunchTransitionPlayed(int played);
+bool guiLaunchTransitionPlayed(void);
+bool guiLaunchFrameHeld(void);
+void guiFadeViewContent(int fadeOut);
 
 /** Display the visual GameID barcode (CosmicScale scheme) for Pixel FX / RetroGEM / PS2Digital
  *  HDMI auto-profiles. No-op unless gApplyGameID is set. Call just before launching a game.

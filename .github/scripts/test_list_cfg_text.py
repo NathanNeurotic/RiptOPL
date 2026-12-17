@@ -83,7 +83,9 @@ program = r'''
 enum { LIST_CFG_TEXT_THEME = 0, LIST_CFG_TEXT_ON, LIST_CFG_TEXT_OFF };
 static int gListCfgText;
 struct menu_list { int unused; };
-struct submenu_list { int unused; };
+struct submenu_item { const char *text; };
+struct submenu_list { struct submenu_item item; };
+static const char *submenuItemGetText(const struct submenu_item *i) { return i ? i->text : NULL; }
 typedef struct { const char *key, *value; } kv_t;
 @CONFIG@
 typedef struct {

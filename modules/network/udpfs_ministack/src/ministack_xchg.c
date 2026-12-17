@@ -61,7 +61,7 @@ static int xchg_rx_handler(udp_socket_t *socket, void *arg, const uint8_t *hdr, 
 
     udplen = ntohs(pkt->udp.len);
     /* The UDP length must fit the IP packet that carries it, or the FIFO read below would run
-       past this frame into stale data or the next frame. */
+       past this frame into stale data or the next frame (handle_rx_eth fits the packet to the frame). */
     if (udplen < sizeof(udp_header_t) || ntohs(pkt->ip.len) < sizeof(ip_header_t) ||
         udplen > ntohs(pkt->ip.len) - sizeof(ip_header_t))
         return -1;

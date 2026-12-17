@@ -23,8 +23,8 @@ def function(source, signature):
 needs = function(eth, 'int EthSource::needsUpdate(').replace('EthSource::needsUpdate', 'ethNeedsUpdate')
 start = eth.index('            const int nfs = gEthSupport.nfs();')
 publish = eth[start:eth.index('            // NULL sub', start)]
-start = udp.index('        int r = ps1FillGameList(')
-udp_publish = udp[start:udp.index('\n    }', start)]
+start = udp.index('    const int reusePs1 =')
+udp_publish = udp[start:udp.index('\n    const int reuseIso =', start)]
 start = udp.index('    if (host::library().consumeDirty(itemList->mode))', udp.index('int UdpfsSource::needsUpdate('))
 udp_retry = udp[start:udp.index('\n    if (!gUdpfsSupport.isoScanned_)', start)]
 # Use the real session declaration, including its default initialization and accessors.
@@ -43,16 +43,20 @@ program = r'''
 #include <ctime>
 #include <sys/stat.h>
 struct base_game_info_t { int tag; };
-struct item_list_t { int mode; };
+struct item_list_t { int mode, flags; };
+#define GLC_ETH 7
+#define GLC_UDPFS 8
+#define MODE_FLAG_READ_ONLY 8
 enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_MIXED };
-static int view, dirty, gNetworkStartup, scanResult, incomplete;
+static int view, dirty, gNetworkStartup, scanResult, incomplete, reusePending, scanCalls;
 static char gPCShareName[16] = "games";
 #define LITE_HAS_NFS 1
 @LIMIT@
 @SESSION@
 EthSupport gEthSupport;
-static int ps1FillGameList(const char*, base_game_info_t **rows, int previousCount) {
+static int ps1FillGameList(const char*, base_game_info_t **rows, int previousCount, const char * = nullptr) {
     (void)previousCount;
+    scanCalls++;
     static base_game_info_t data[2];
     if (scanResult >= 0) *rows = scanResult ? data : nullptr;
     return scanResult;
@@ -60,8 +64,12 @@ static int ps1FillGameList(const char*, base_game_info_t **rows, int previousCou
 static int ps1GameListNeedsRetry() { return incomplete; }
 // NFS lists Ember only (cueFillGameList); the SMB session under test takes the union scanner.
 static int cueFillGameList(const char*, base_game_info_t **) { assert(!"NFS scan on an SMB session"); return -1; }
+static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int, int emberOnly = 0, const char *cuePrefix = nullptr, int = -1) {
+    return emberOnly ? cueFillGameList(root, rows) : ps1FillGameList(root, rows, count, cuePrefix);
+}
 struct Library {
     int consumeDirty(int) { int value = dirty; dirty = 0; return value; }
+    int viewCanReusePending(int) { return reusePending; }
     int listViewActive(item_list_t*) { return view; }
 };
 namespace host { static Library &library() { static Library instance; return instance; } }
@@ -70,17 +78,26 @@ static int mock_stat(const char*, struct stat *st) { memset(st, 0, sizeof(*st));
 static int sbIsSameSize(const char*, int) { return 1; }
 @NEEDS@
 static void publishEth() {
+    item_list_t list{}, *itemList = &list;
 @PUBLISH@
 }
 static int udpfsPs1Scanned;
 static int udpfsPs1ScanRetries, udpfsWaitingForServer, serverAnswers = 1;
 @UDP_LIMIT@
-static int folderConsumeDirty(int) { return 0; }
+static int folderDirty;
+static int folderConsumeDirty(int) { int value = folderDirty; folderDirty = 0; return value; }
 static int udpfsServerAnswers() { return serverAnswers; }
-struct { base_game_info_t *ps1Games_; int ps1GameCount_; } gUdpfsSupport;
+struct {
+    base_game_info_t *ps1Games_; int ps1GameCount_, isoScanned_;
+    void invalidateIsoScan() { isoScanned_ = 0; }
+    int activeGameCount(item_list_t*) { return ps1GameCount_; }
+} gUdpfsSupport;
 static const char *udpfsPrefix = "udpfs:/";
-static void publishUdp(int answeredBefore) {
+static int publishUdp(int answeredBefore) {
+    const int knownPops = -1;
+    item_list_t list{}, *itemList = &list;
 @UDP_PUBLISH@
+    return gUdpfsSupport.ps1GameCount_;
 }
 static int retryUdp(item_list_t *itemList) {
 @UDP_RETRY@
@@ -157,7 +174,29 @@ int main() {
         serverAnswers = 1; assert(retryUdp(&list) && !udpfsPs1ScanRetries);
         udpfsWaitingForServer = 0;
     }
-    puts("PASS: SMB partial/full scan recovery, retry limits, refresh and session/view guards; UDPFS rescans after prior success in PS1 and mixed views");
+    view = LIB_VIEW_PS1;
+    scanResult = 2; incomplete = 0;
+    publishUdp(1);
+    int before = scanCalls;
+    reusePending = 1; dirty = 1;
+    assert(retryUdp(&list)); publishUdp(1);
+    assert(scanCalls == before && gUdpfsSupport.ps1GameCount_ == 2);
+    dirty = folderDirty = gUdpfsSupport.isoScanned_ = 1;
+    assert(retryUdp(&list) && !folderDirty && !gUdpfsSupport.isoScanned_ && udpfsPs1Scanned);
+    reusePending = 0; dirty = gUdpfsSupport.isoScanned_ = 1;
+    assert(retryUdp(&list) && !gUdpfsSupport.isoScanned_);
+    publishUdp(1); assert(scanCalls == ++before);
+    // Manual refresh while browsing ISO invalidates the old PS1 scan.
+    view = LIB_VIEW_ISO; reusePending = 0; dirty = 1;
+    assert(retryUdp(&list) && !udpfsPs1Scanned);
+    view = LIB_VIEW_PS1; reusePending = 1;
+    publishUdp(1); assert(scanCalls == ++before);
+    udpfsWaitingForServer = 1;
+    publishUdp(1); assert(scanCalls == ++before);
+    udpfsWaitingForServer = 0;
+    publishUdp(0); assert(scanCalls == ++before && !udpfsPs1Scanned);
+    reusePending = 0;
+    puts("PASS: SMB/UDPFS scan recovery, retry limits, view reuse and refresh/reconnect guards");
 }
 '''
 for key, value in {'LIMIT': limit, 'SESSION': session, 'NEEDS': needs, 'PUBLISH': publish,

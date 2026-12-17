@@ -30,12 +30,6 @@
 
 extern const char conf_theme_OPL_cfg;
 extern u16 size_conf_theme_OPL_cfg;
-extern const char theme_coverflow_cfg;
-extern u16 size_theme_coverflow_cfg;
-extern const char theme_psbbn_flow_cfg;
-extern u16 size_theme_psbbn_flow_cfg;
-extern const char theme_grid_cfg;
-extern u16 size_theme_grid_cfg;
 
 theme_t *gTheme;
 
@@ -93,7 +87,9 @@ const char *const elementsType[ELEM_TYPE_COUNT] = {
     "Coverflow",
     "PSBBNFlow",
     "SaveIcon",
-    "Grid"};
+    "Grid",
+    "DateTimeText",
+    "TemperatureText"};
 
 static void validateBackgroundElems(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_elems_t *mainElems, theme_elems_t *infoElems)
 {
@@ -190,6 +186,7 @@ static int thmIsFavKindFamily(theme_t *theme, theme_elems_t *elems)
 }
 
 static int loadedFontSize = FONT_SIZE_DEFAULT; // the size gTheme's list geometry was computed for
+static int loadedShowTemperature;              // the Console Temperature setting gTheme's text rooms were computed for
 
 static int isFilteredDecoratorCoverImage(theme_t *theme, mutable_image_t *gameImage)
 {
@@ -643,7 +640,7 @@ static void thmAutoFitElem(config_set_t *themeConfig, theme_element_t *elem, con
 {
     static const int selfPlaced[] = {ELEM_TYPE_BACKGROUND, ELEM_TYPE_COVERFLOW, ELEM_TYPE_PSBBN_FLOW, ELEM_TYPE_GRID};
     // The renderer narrows these elements' glyphs, not their boxes: narrow the box to match.
-    static const int textBoxes[] = {ELEM_TYPE_ATTRIBUTE_TEXT, ELEM_TYPE_STATIC_TEXT, ELEM_TYPE_GAME_COUNT_TEXT, ELEM_TYPE_MENU_TEXT, ELEM_TYPE_ITEMS_LIST, ELEM_TYPE_ITEM_TEXT};
+    static const int textBoxes[] = {ELEM_TYPE_ATTRIBUTE_TEXT, ELEM_TYPE_STATIC_TEXT, ELEM_TYPE_GAME_COUNT_TEXT, ELEM_TYPE_DATE_TIME_TEXT, ELEM_TYPE_TEMPERATURE_TEXT, ELEM_TYPE_MENU_TEXT, ELEM_TYPE_ITEMS_LIST, ELEM_TYPE_ITEM_TEXT};
     char key[64];
     const char *value;
 
@@ -683,22 +680,41 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
         configGetStr(themeConfig, elemProp, &type);
         if (type) {
             if (!strcmp(elementsType[ELEM_TYPE_ATTRIBUTE_TEXT], type)) {
-                elems->needsItemConfig = 1;
-                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                const char *attr = NULL;
+                snprintf(elemProp, sizeof(elemProp), "%s_attribute", name);
+                int hasAttr = configGetStr(themeConfig, elemProp, &attr) && attr != NULL;
+                int isName = hasAttr && !strcmp(attr, CONFIG_ITEM_NAME);
+                int isCfgText = isName || (hasAttr && (!strcmp(attr, "Title") || !strcmp(attr, "Description")));
+                // Keep list-gated CFG text (#Name, Title, Description) separate from unconditional
+                // AttributeText metadata so stock/list screens skip per-row CFG/ lookups when List
+                // Title and Description is off, while Info pages and enabled list titles still load.
+                if (isCfgText)
+                    elems->needsCfgTextConfig = 1;
+                else
+                    elems->needsItemConfig = 1;
+                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, isName ? theme->titleColor : theme->textColor, theme->fonts[0]);
                 initAttributeText(themePath, themeConfig, theme, elem, name);
+                if (isName && elem->drawElem != NULL)
+                    elem->drawElem = &drawNameAttributeText;
             } else if (!strcmp(elementsType[ELEM_TYPE_STATIC_TEXT], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_STATIC_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
                 initStaticText(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_GAME_COUNT_TEXT], type)) {
-                elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_STATIC_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
                 initGameCountText(themePath, themeConfig, theme, elem, name);
+            } else if (!strcmp(elementsType[ELEM_TYPE_DATE_TIME_TEXT], type)) {
+                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_DATE_TIME_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                initDateTimeText(themePath, themeConfig, theme, elem, name);
+            } else if (!strcmp(elementsType[ELEM_TYPE_TEMPERATURE_TEXT], type)) {
+                elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_TEMPERATURE_TEXT, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                initTemperatureText(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_ATTRIBUTE_IMAGE], type)) {
                 elems->needsItemConfig = 1;
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_ATTRIBUTE_IMAGE, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, gDefaultCol, theme->fonts[0]);
                 initAttributeImage(themePath, themeConfig, theme, elem, name);
             } else if (!strcmp(elementsType[ELEM_TYPE_GAME_IMAGE], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_GAME_IMAGE, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, gDefaultCol, theme->fonts[0]);
+                elem->family = elems;
                 initGameImage(themePath, themeConfig, theme, elem, name, NULL, 1, NULL, NULL);
             } else if (!strcmp(elementsType[ELEM_TYPE_STATIC_IMAGE], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_STATIC_IMAGE, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, gDefaultCol, theme->fonts[0]);
@@ -713,6 +729,19 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
                 elem->drawElem = &drawMenuIcon;
             } else if (!strcmp(elementsType[ELEM_TYPE_MENU_TEXT], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_MENU_TEXT, gThmScreenWidth >> 1, 20, ALIGN_CENTER, 200, 20, SCALING_RATIO, theme->textColor, theme->fonts[0]);
+                char styleProp[64];
+                const char *styleVal;
+                snprintf(styleProp, sizeof(styleProp), "%s_style", name);
+                if (configGetStr(themeConfig, styleProp, &styleVal)) {
+                    if (!strcasecmp(styleVal, "psbbn"))
+                        elem->style = THM_MENU_STYLE_PSBBN;
+                    else if (!strcasecmp(styleVal, "psbbn_active") || !strcasecmp(styleVal, "psbbn_pill"))
+                        elem->style = THM_MENU_STYLE_PSBBN_ACTIVE;
+                    else if (!strcasecmp(styleVal, "psbbn_bar")) {
+                        elem->style = THM_MENU_STYLE_PSBBN_BAR;
+                        elems->hasDeviceBar = 1;
+                    }
+                }
                 elem->drawElem = &drawMenuText;
             } else if (!strcmp(elementsType[ELEM_TYPE_ITEMS_LIST], type)) {
                 // A devices=-filtered ItemsList is a per-device OVERRIDE: it joins its family's
@@ -753,9 +782,11 @@ static int addGUIElem(const char *themePath, config_set_t *themeConfig, theme_t 
                 }
             } else if (!strcmp(elementsType[ELEM_TYPE_ITEM_ICON], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_GAME_IMAGE, 0, 0, ALIGN_CENTER, 64, 64, SCALING_RATIO, gDefaultCol, theme->fonts[0]);
+                elem->family = elems;
                 initGameImage(themePath, themeConfig, theme, elem, name, "ICO", 20, NULL, NULL);
             } else if (!strcmp(elementsType[ELEM_TYPE_ITEM_COVER], type)) {
                 elem = initBasic(themePath, themeConfig, theme, name, ELEM_TYPE_GAME_IMAGE, 0, 0, ALIGN_CENTER, DIM_UNDEF, DIM_UNDEF, SCALING_RATIO, gDefaultCol, theme->fonts[0]);
+                elem->family = elems;
                 initGameImage(themePath, themeConfig, theme, elem, name, "COV", COVER_CACHE_SLOTS, NULL, NULL);
             } else if (!strcmp(elementsType[ELEM_TYPE_ITEM_TEXT], type)) {
                 elems->needsVcdDisplayId = 1;
@@ -941,10 +972,8 @@ static int thmIsLazyAttributeTex(unsigned int id)
 {
     if (id >= ELF_FORMAT && id <= VMODE_PAL)
         return 1;
-#ifdef BUILTIN_KORIUM
     if (id >= PLAYERS_1 && id <= PLAYERS_4)
         return 1;
-#endif
     return 0;
 }
 
@@ -1001,16 +1030,16 @@ static void thmFree(theme_t *theme)
         freeGUIElems(&theme->favsAppsMainElems);
         freeGUIElems(&theme->favsAppsInfoElems);
         thmWallpaperFree(theme->wallpaper); // after the elements: only they draw it
+        if (theme->discCache)
+            cacheDestroyCache(theme->discCache);
 
         // free textures
         GSTEXTURE *texture;
         int id = 0;
         for (; id < TEXTURES_COUNT; id++) {
             texture = &theme->textures[id];
-            if (texture->Mem != NULL) {
-                rmUnloadTexture(texture);
-                texFree(texture);
-            }
+            if (texture->Mem != NULL)
+                rmReleaseTexture(texture);
         }
 
         // free fonts
@@ -1117,7 +1146,7 @@ static void thmRecolorFollowers(theme_elems_t *elems, u64 oldText, u64 oldTitle,
         if (elem->type == ELEM_TYPE_ATTRIBUTE_IMAGE || elem->type == ELEM_TYPE_GAME_IMAGE || elem->type == ELEM_TYPE_STATIC_IMAGE ||
             elem->type == ELEM_TYPE_BACKGROUND || elem->type == ELEM_TYPE_MENU_ICON || elem->type == ELEM_TYPE_BDM_INDEX)
             continue;
-        if (elem->color == oldTitle && (elem->type == ELEM_TYPE_ITEMS_LIST || elem->type == ELEM_TYPE_ITEM_TEXT))
+        if (elem->color == oldTitle && (elem->type == ELEM_TYPE_ITEMS_LIST || elem->type == ELEM_TYPE_ITEM_TEXT || elem->drawElem == &drawNameAttributeText))
             elem->color = theme->titleColor;
         else if (elem->color == oldText)
             elem->color = theme->textColor;
@@ -1130,6 +1159,8 @@ static void thmSetColors(theme_t *theme)
 
     memcpy(theme->bgColor, gDefaultBgColor, 3);
     memcpy(theme->plasBlendColor, gDefaultPlasBlendColor, 3);
+    memcpy(theme->panelColor, gDefaultPanelColor, 3);
+    theme->panelColorSet = gPanelColorSet;
     theme->textColor = GS_SETREG_RGBA(gDefaultTextColor[0], gDefaultTextColor[1], gDefaultTextColor[2], 0x80);
     theme->uiTextColor = GS_SETREG_RGBA(gDefaultUITextColor[0], gDefaultUITextColor[1], gDefaultUITextColor[2], 0x80);
     theme->titleColor = GS_SETREG_RGBA(gDefaultTitleColor[0], gDefaultTitleColor[1], gDefaultTitleColor[2], 0x80);
@@ -1149,7 +1180,7 @@ static void thmSetColors(theme_t *theme)
        Coverflow. Both ARE the game title, so both follow the title picker. */
     theme_element_t *elem = theme->mainElems.first;
     while (elem) {
-        elem->color = (elem->type == ELEM_TYPE_ITEMS_LIST || elem->type == ELEM_TYPE_ITEM_TEXT) ? theme->titleColor : theme->textColor;
+        elem->color = (elem->type == ELEM_TYPE_ITEMS_LIST || elem->type == ELEM_TYPE_ITEM_TEXT || elem->drawElem == &drawNameAttributeText) ? theme->titleColor : theme->textColor;
         elem = elem->next;
     }
 
@@ -1178,7 +1209,12 @@ static void thmLoadFonts(config_set_t *themeConfig, const char *themePath, theme
         char fullPath[128];
         const char *fntFile;
         if (configGetStr(themeConfig, fntKey, &fntFile)) {
-            snprintf(fullPath, sizeof(fullPath), "%s%s", themePath, fntFile);
+            if (!strcmp(fntFile, "builtin") || !strncmp(fntFile, "builtin:", 8))
+                snprintf(fullPath, sizeof(fullPath), "%s", fntFile);
+            else if (themePath && themePath[0] != '\0')
+                snprintf(fullPath, sizeof(fullPath), "%s%s", themePath, fntFile);
+            else
+                continue;
 
             int fontSize;
             char sizeKey[64];
@@ -1195,12 +1231,13 @@ static void thmLoadFonts(config_set_t *themeConfig, const char *themePath, theme
             if (fntHandle != FNT_ERROR) {
                 theme->fonts[fntID] = fntHandle;
                 // <font>_weight=100..900, the weight it is drawn at (RIPPS2 build 114, akilluminati47)
-                int weight = 0;
+                int weight = !strcmp(fntFile, "builtin:ripflowbold") ? 700 : 0;
                 if (fntID == 0)
                     snprintf(sizeKey, sizeof(sizeKey), "default_font_weight");
                 else
                     snprintf(sizeKey, sizeof(sizeKey), "font%d_weight", fntID);
-                if (configGetInt(themeConfig, sizeKey, &weight) && weight >= 100 && weight <= 900)
+                configGetInt(themeConfig, sizeKey, &weight);
+                if (weight >= 100 && weight <= 900)
                     fntSetWeight(fntHandle, weight);
             }
         }
@@ -1284,8 +1321,9 @@ static void thmGlyphSetLoad(theme_t *theme, int set, int onGui)
         GSTEXTURE *tex = &theme->textures[glyphSlots[i]];
         if (tex->Mem != NULL) {
             if (onGui)
-                rmUnloadTexture(tex);
-            texFree(tex);
+                rmReleaseTexture(tex);
+            else
+                texFree(tex);
         }
         if (set == GLYPH_SET_STANDARD || set == GLYPH_SET_WHITE)
             texLoadFromMemory(tex, glyphSetPng[set - GLYPH_SET_STANDARD][i].png, *glyphSetPng[set - GLYPH_SET_STANDARD][i].size);
@@ -1371,20 +1409,20 @@ int thmHintRank(const theme_t *theme, int token)
     return THM_HINT_COUNT;
 }
 
-// The built-in <OPL> theme's cfg for a view: the template a fallback view takes its presenter from.
-static void thmReadViewTemplate(config_set_t *cfg, int view)
+// The built-in <OPL> theme's unified cfg: holds all views so fallback synthesis reads any view from it.
+static void thmReadViewTemplate(config_set_t *cfg)
 {
-    if (view == THM_VIEW_COVERFLOW)
-        configReadBuffer(cfg, &theme_coverflow_cfg, size_theme_coverflow_cfg);
-    else if (view == THM_VIEW_PSBBN)
-        configReadBuffer(cfg, &theme_psbbn_flow_cfg, size_theme_psbbn_flow_cfg);
-    else if (view == THM_VIEW_GRID)
-        configReadBuffer(cfg, &theme_grid_cfg, size_theme_grid_cfg);
-    else
-        configReadBuffer(cfg, &conf_theme_OPL_cfg, size_conf_theme_OPL_cfg);
+    configReadBuffer(cfg, &conf_theme_OPL_cfg, size_conf_theme_OPL_cfg);
 }
 
 // The caller holds thmSwitchSema.
+// Whether List Title and Description shows the game CFG's text on this theme's list pages (themeelems.cpp draws
+// by the same rule): On, or Theme unless the theme's list_cfg_text=0 hides it.
+static int thmListDescShown(int themeHides)
+{
+    return gListCfgText == LIST_CFG_TEXT_ON || (gListCfgText == LIST_CFG_TEXT_THEME && !themeHides);
+}
+
 static int thmLoad(const char *themePath)
 {
     LOG("THEMES Load theme path=%s\n", themePath);
@@ -1403,6 +1441,7 @@ static int thmLoad(const char *themePath)
     newT->isSplashOnly = 0;
     newT->useDefault = 1;
     newT->usedHeight = 480;
+    newT->panelOpacity = 100;
     thmSetColors(newT);
     newT->mainElems.first = NULL;
     newT->mainElems.last = NULL;
@@ -1431,6 +1470,7 @@ static int thmLoad(const char *themePath)
     newT->parsingFavKindFamily = 0;
     newT->gameCacheCount = 0;
     newT->artGeneration = ++thmLoadCount;
+    cacheNewGeneration(); // the old theme's loaded covers move to this load's caches when it is freed
     newT->wallpaperWanted = gThemeWallpaper != 0;
     newT->wallpaper = NULL;
     newT->itemsList = NULL;
@@ -1458,22 +1498,11 @@ static int thmLoad(const char *themePath)
         tarThemeReset(); // after the drain: an archive replaced since the last load is read again, as a folder's files are
 
     config_set_t *themeConfig = NULL;
-    // The built-in <OPL> theme offers its List, Coverflow, PSBBN Flow and Grid looks as views (Coverflow and
-    // PSBBN Flow were the separate <Coverflow> and <PSBBN Flow> themes). Each view is its own embedded cfg, because an edition
-    // such as Korium replaces some of them, so the view picks the buffer.
-    int builtinView = -1;
+    // The built-in <OPL> theme is a single multi-view cfg (List base + coverflow/psbbn/grid view
+    // overrides), resolved by thmViewScan/thmViewChoose on the same path as external disk themes.
     if (!themePath) {
-        // No theme specified. Prepare and load the default theme.
         themeConfig = configAlloc(0, NULL, NULL);
-        builtinView = (gThemeViewRequest >= 0 && gThemeViewRequest < THM_VIEW_COUNT) ? gThemeViewRequest : THM_VIEW_LIST;
-        if (builtinView == THM_VIEW_COVERFLOW)
-            configReadBuffer(themeConfig, &theme_coverflow_cfg, size_theme_coverflow_cfg);
-        else if (builtinView == THM_VIEW_PSBBN)
-            configReadBuffer(themeConfig, &theme_psbbn_flow_cfg, size_theme_psbbn_flow_cfg);
-        else if (builtinView == THM_VIEW_GRID)
-            configReadBuffer(themeConfig, &theme_grid_cfg, size_theme_grid_cfg);
-        else
-            configReadBuffer(themeConfig, &conf_theme_OPL_cfg, size_conf_theme_OPL_cfg);
+        configReadBuffer(themeConfig, &conf_theme_OPL_cfg, size_conf_theme_OPL_cfg);
     } else {
         snprintf(path, sizeof(path), "%sconf_theme.cfg", themePath);
         themeConfig = configAlloc(0, NULL, path);
@@ -1502,6 +1531,15 @@ static int thmLoad(const char *themePath)
     // alt keys are untouched.
     newT->altBackground = gThemeAltBackground != 0;
     newT->altDeclared = thmApplyAltBackground(themeConfig, newT->altBackground);
+    // List with descriptions (_desc keys): the layout for the List Title and Description setting it is shown with.
+    // The key as the view this load will show reads it (a "<view>.list_cfg_text" beats the base one), the same
+    // value hideListCfgText takes below: the layout, the refresh check and the drawing must agree on it.
+    int listCfgText = 1;
+    thm_view_info_t descViews;
+    thmViewScan(themeConfig, &descViews);
+    newT->descThemeHides = thmViewGetInt(themeConfig, thmViewPrefix(&descViews, thmViewChoose(&descViews, gThemeViewRequest)), "list_cfg_text", &listCfgText) && listCfgText == 0;
+    newT->descShown = thmListDescShown(newT->descThemeHides);
+    newT->descDeclared = thmApplyListDescLayout(themeConfig, newT->descShown);
 
     // Pick the view to build (docs/MULTI-VIEW-THEMES-PLAN.md). Only that view is parsed; switching views
     // reloads the theme. A theme that declares no "<view>." keys parses exactly as before.
@@ -1520,7 +1558,7 @@ static int thmLoad(const char *themePath)
             int built = 0;
             config_set_t *tmpl = configAlloc(0, NULL, NULL);
             if (tmpl != NULL) {
-                thmReadViewTemplate(tmpl, requested);
+                thmReadViewTemplate(tmpl);
                 // The template's own SD/HD keys (the built-in Grid's columns_hd) resolve for this picture too.
                 if (thmApplyDisplayLayout(tmpl, newT->layoutWide))
                     newT->layoutDependsOnWide = 1;
@@ -1536,11 +1574,6 @@ static int thmLoad(const char *themePath)
             }
         }
         newT->viewMask = offered;
-    }
-    if (builtinView >= 0) {
-        newT->view = builtinView;
-        newT->viewMask = (1u << THM_VIEW_LIST) | (1u << THM_VIEW_COVERFLOW) | (1u << THM_VIEW_PSBBN) | (1u << THM_VIEW_GRID);
-        newT->defaultView = THM_VIEW_LIST;
     }
     const char *viewPrefix = thmViewPrefix(&viewInfo, newT->view);
     thmParseViewPrefix = viewPrefix;
@@ -1577,6 +1610,12 @@ static int thmLoad(const char *themePath)
     thmViewGetColor(themeConfig, viewPrefix, "bg_color", newT->bgColor);
     // absent key leaves the thmSetColors default (settings picker value; black out of the box)
     thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PLAS_BLEND_COLOR, newT->plasBlendColor);
+    // The boxes behind menus and lists: a colour of the theme's own, and how solid they are. The user's
+    // Menu Box Opacity applies on top of the theme's.
+    if (thmViewGetColor(themeConfig, viewPrefix, CONFIG_OPL_PANEL_COLOR, newT->panelColor))
+        newT->panelColorSet = 1;
+    if (thmViewGetInt(themeConfig, viewPrefix, CONFIG_OPL_PANEL_OPACITY, &intValue))
+        newT->panelOpacity = intValue < 0 ? 0 : (intValue > 100 ? 100 : intValue);
 
     unsigned char color[3];
     if (thmViewGetColor(themeConfig, viewPrefix, "text_color", color))
@@ -1608,8 +1647,7 @@ static int thmLoad(const char *themePath)
 
     // before loading the element definitions, we have to have the fonts prepared
     // for that, we load the fonts and a translation table
-    if (themePath)
-        thmLoadFonts(themeConfig, themePath, newT);
+    thmLoadFonts(themeConfig, themePath ? themePath : "", newT);
     THEME_BOOT_TRACE("theme load: fonts ready");
 
     // Every family resolves block j through its fallback chain, the active view's "<view>." blocks first
@@ -1719,20 +1757,41 @@ static int thmLoad(const char *themePath)
     // LOGO, loaded here to avoid flickering during startup with device in AUTO + theme set
     thmLoadBootLogos(newT);
 
-    // First start with busy icon
-    const char *themePath_temp = themePath;
-    int customBusy = 0;
-    for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-        if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
-            customBusy = 1;
-        else {
-            if (customBusy)
+    // Keep the theme's busy icon when it has a drawable animation.
+    newT->loadingIconCount = 0;
+    if (newT->loadingIcon) {
+        const char *themePath_temp = themePath;
+        int customBusy = 0;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
+                customBusy = 1;
+            else {
+                if (customBusy)
+                    break;
+                else
+                    themePath_temp = NULL;
+            }
+        }
+        // Count only the contiguous drawable frames, not failed texture loads.
+        for (int id = LOAD0_ICON; id < i && newT->textures[id].Mem != NULL; id++)
+            newT->loadingIconCount++;
+    }
+
+    // Handoff must remain visible even if the theme omits LoadingIcon or disables default pictures.
+    // Load the embedded frames now, not while tearing down devices. The theme owns these slots as usual.
+    if (newT->loadingIconCount == 0) {
+        newT->loadingIconHandoffOnly = true;
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (newT->textures[i].Mem != NULL)
+                rmReleaseTexture(&newT->textures[i]);
+            memset(&newT->textures[i], 0, sizeof(newT->textures[i]));
+        }
+        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+            if (texLoadInternal(&newT->textures[i], i) < 0 || newT->textures[i].Mem == NULL)
                 break;
-            else
-                themePath_temp = NULL;
+            newT->loadingIconCount++;
         }
     }
-    newT->loadingIconCount = i;
 
     // Customizable icons
     int customIndex = 0, customIndexCount = 0;
@@ -1804,10 +1863,22 @@ static int thmLoad(const char *themePath)
             newT->hintsColumn = !strcasecmp(v, "column");
         if (configGetInt(themeConfig, "hints_spacing", &k) && k >= 12 && k <= 96)
             newT->hintsSpacing = k;
+        newT->badgeSet = configGetStr(themeConfig, "badge_set", &v) && v != NULL && !strcasecmp(v, "ripps2");
+        // Cover Shape's logo trims (percent, 0 to 40): cover_ps1_spine=13 cover_ps2_band=11
+        newT->coverSpine = configGetInt(themeConfig, "cover_ps1_spine", &k) && k >= 0 && k <= 40 ? k : 13;
+        newT->coverBand = configGetInt(themeConfig, "cover_ps2_band", &k) && k >= 0 && k <= 40 ? k : 11;
     }
 
-    // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode, plus Korium Players)
-    // are built-in ONLY (#213) and decoded lazily in thmGetTexture() on first Info-page lookup.
+    // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode and Players) are
+    // decoded lazily in thmGetTexture() for the built-in theme (!themePath). Disk themes
+    // opting into badge_set still load eagerly here on the loader thread so thmGetTexture()
+    // never blocks the GUI thread on disk I/O.
+    if (themePath && newT->badgeSet) {
+        for (i = ELF_FORMAT; i <= VMODE_PAL; i++)
+            thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, 1);
+        for (i = PLAYERS_1; i <= PLAYERS_4; i++)
+            thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, 1);
+    }
 
     // Optional settings/menu background (guiDrawBGSettings draws it instead of the plasma).
     // Theme-supplied only for now: a disk theme opts in with use_settings_bg=1 and ships its
@@ -1840,12 +1911,17 @@ static int thmLoad(const char *themePath)
     // holds thmSwitchSema, though, so curT is still the published theme here: no other load has freed it meanwhile.
     THEME_BOOT_TRACE("theme load: waiting for GUI publish");
     host::ui().lock();
-    // The GUI lock excludes CPU drawing, but HIRES still replays the previous frame's inline
-    // texture uploads. Retire that queue before freeing the theme whose buffers it references.
+    // The GUI lock excludes CPU drawing. HIRES keeps replaying the last frame's inline uploads, and the old theme's
+    // pixels stay allocated until that frame is retired (rmReleaseTexture), so its picture stays on screen until the
+    // new theme's first frame replaces it. Flipping to an empty frame here left HIRES black for the
+    // whole load.
     if (curT != NULL)
-        rmDiscardFrame();
+        gridReleaseGlyphs();
     gTheme = newT;
     loadedFontSize = gFontSize;
+    loadedShowTemperature = gShowTemperature;
+    gGridSidebarOpen = 0;
+    gGridSidebarCursor = NULL;
     psbbnFlowReset();
     thmFree(curT);
     host::ui().unlock();
@@ -1855,7 +1931,7 @@ static int thmLoad(const char *themePath)
 
 int thmRefreshFontSize(void)
 {
-    if (gTheme == NULL || loadedFontSize == gFontSize)
+    if (gTheme == NULL || (loadedFontSize == gFontSize && loadedShowTemperature == gShowTemperature))
         return 0;
 
     // Font changes only alter geometry. Keep artwork and disk-theme resources in place.
@@ -1867,10 +1943,13 @@ int thmRefreshFontSize(void)
         for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
             if (elem->type == ELEM_TYPE_ITEMS_LIST && elem->extended != NULL)
                 itemsListFit((items_list_t *)elem->extended, elem->height);
+            else if (elem->type == ELEM_TYPE_TEMPERATURE_TEXT)
+                thmTemperatureReserve(elem);
         }
         thmComputeTextRooms(family);
     }
     loadedFontSize = gFontSize;
+    loadedShowTemperature = gShowTemperature;
     return 1;
 }
 
@@ -1881,7 +1960,7 @@ int ThemeCatalog::readEntryCallback(int index, const char *path, const char *sep
 
 // Callers MUST hold guiLock (except pre-GUI single-threaded init, where the lock is a not-ready
 // no-op): this free()s the list the UI-Settings dialog may be handed via thmGetGuiList, and it
-// runs on the IO worker for device-triggered rebuilds. guiSettingsShowInterface snapshots the list under
+// runs on the IO worker for device-triggered rebuilds. guiSettingsShowTheme snapshots the list under
 // the same lock. NOT self-locking: thmReinit must hold the lock across its name-string frees AND
 // this rebuild as ONE critical section (between the two, the published list points at freed
 // strings), and the sema is not recursive.
@@ -2016,7 +2095,7 @@ void ThemeCatalog::reinit(const char *path)
 
     // One guiLock section across the removal loop AND the rebuild: the frees below invalidate
     // strings the CURRENTLY PUBLISHED names_ points at, so the GUI-side readers
-    // (frame-locked renders, guiSettingsShowInterface's snapshot) must not run between free and swap.
+    // (frame-locked renders, guiSettingsShowTheme's snapshot) must not run between free and swap.
     host::ui().lock();
     int i = 0;
     while (i < count_) {
@@ -2040,8 +2119,10 @@ void ThemeCatalog::reinit(const char *path)
         // The displayed theme's files just went away with its device: drop to the built-in default.
         // Honor thmLoad's abandon-and-retry (#120): commit the default id only if the swap happened,
         // else keep the old id so the still-displayed theme and the saved config stay consistent.
-        if (thmLoad(NULL) == 0)
+        if (thmLoad(NULL) == 0) {
             themeId_ = 0;
+            bgmInvalidateDefault();
+        }
     } else if (themeId_ != 0) {
         // Active theme untouched (a theme on another device): keep it. gTheme
         // needs no reload -- its loaded resources are unaffected by the removed entries.
@@ -2076,7 +2157,10 @@ int ThemeCatalog::setGuiValueLocked(int themeID, int reload)
             if (loadResult != 0)
                 return 0;
 
-            themeId_ = themeID;
+            if (themeId_ != themeID) {
+                themeId_ = themeID;
+                bgmInvalidateDefault();
+            }
             return 1;
         } else if (themeId_ == 0) {
             /* Re-apply the edited gDefault*Color values to the LIVE theme when the theme itself is
@@ -2167,6 +2251,13 @@ int thmSetGuiValue(int themeID, int reload)
 
 // The view functions below read gTheme to decide on a reload. Only a theme switch replaces gTheme, so they hold
 // thmSwitchSema across the read and the reload, and reload the id selected at that moment.
+// Grid and Grid (7x2) are two picks of one view, but a page of another size needs another cover cache: the
+// grid on screen was built for the other pick.
+static int thmGridShapeChanged(void)
+{
+    return gTheme->grid != NULL && gTheme->gridCompact != (gGridCompact != 0);
+}
+
 static int thmSetViewLocked(int view)
 {
     if (view < 0 || view >= THM_VIEW_COUNT)
@@ -2178,7 +2269,7 @@ static int thmSetViewLocked(int view)
 
     // The view the active theme would load for this request; nothing to do when it is already showing.
     int target = (view >= 0 && (gTheme->viewMask & (1u << view))) ? view : gTheme->defaultView;
-    if (target == gTheme->view)
+    if (target == gTheme->view && !thmGridShapeChanged())
         return 0;
     if (!gCatalog.setGuiValueLocked(gCatalog.guiValue(), 1)) {
         gThemeViewRequest = previous; // abandoned load (#120): the old view is still on screen
@@ -2201,9 +2292,15 @@ int thmRefreshDisplayLayout(void)
     int wideChanged = gTheme->layoutDependsOnWide && gTheme->layoutWide != rmIsWideDisplay();
     int altChanged = gTheme->altDeclared && gTheme->altBackground != (gThemeAltBackground != 0);
     int wallpaperChanged = gTheme->wallpaperWanted != (gThemeWallpaper != 0);
-    if (!wideChanged && !altChanged && !wallpaperChanged)
+    int descChanged = gTheme->descDeclared && gTheme->descShown != thmListDescShown(gTheme->descThemeHides);
+    int gridChanged = thmGridShapeChanged();
+    if (!wideChanged && !altChanged && !wallpaperChanged && !descChanged && !gridChanged)
         return 0;
-    return gCatalog.setGuiValueLocked(gCatalog.guiValue(), 1);
+    if (gCatalog.setGuiValueLocked(gCatalog.guiValue(), 1))
+        return 1;
+    if (gridChanged)
+        gGridCompact = gTheme->gridCompact; // abandoned load (#120): the grid on screen keeps its shape
+    return 0;
 }
 
 int thmRefreshGridLayout(void)
@@ -2227,6 +2324,15 @@ int thmIsSplashOnly(void)
     return gTheme != NULL && gTheme->isSplashOnly;
 }
 
+int thmCanCycleView(void)
+{
+    if (gTheme == NULL)
+        return 0;
+    if ((gTheme->viewMask & (gTheme->viewMask - 1)) != 0)
+        return 1;
+    return (gTheme->viewMask & ((1u << THM_VIEW_COVERFLOW) | (1u << THM_VIEW_GRID))) != 0;
+}
+
 int thmCycleView(void)
 {
     raii::SemaLock lock(thmSwitchSema);
@@ -2234,18 +2340,21 @@ int thmCycleView(void)
         return 0;
     // Coverflow (3) and Coverflow (5) are two stops of one theme view: the count is read at draw time, so
     // moving between them needs no reload.
-    int covers = gCoverflowCount;
-    int v = thmViewCycleNext(gTheme->viewMask, gTheme->view, &covers);
-    if (v == gTheme->view) {
+    int covers = gCoverflowCount, compact = gGridCompact;
+    int v = thmViewCycleNext(gTheme->viewMask, gTheme->view, &covers, &compact);
+    if (v == gTheme->view && compact == gGridCompact) {
         if (covers == gCoverflowCount)
             return 0; // the theme offers a single view
         gCoverflowCount = covers;
         return 1;
     }
-    int previousCovers = gCoverflowCount;
+    // A new view, or Grid <-> Grid (7x2): thmSetViewLocked reloads for either.
+    int previousCovers = gCoverflowCount, previousCompact = gGridCompact;
     gCoverflowCount = covers;
-    if (!thmSetViewLocked(v) && gTheme->view != v) {
+    gGridCompact = compact;
+    if (!thmSetViewLocked(v) && (gTheme->view != v || thmGridShapeChanged())) {
         gCoverflowCount = previousCovers; // abandoned load: the old view is still on screen
+        gGridCompact = previousCompact;
         return 0;
     }
     return 1;
@@ -2286,6 +2395,8 @@ char *thmGetFilePath(int themeID)
 
 void thmEnd(void)
 {
+    rmDiscardFrame();
+    gridReleaseGlyphs();
     thmFree(gTheme);
     gCatalog.end();
 }

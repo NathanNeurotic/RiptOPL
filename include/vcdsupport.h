@@ -16,9 +16,8 @@
 #include "include/supportbase.h" // base_game_info_t (for vcdFillGameList)
 #include "include/opl.h"         // gPopstarterPath (sizes VcdSupport::customPopsFor_)
 
-constexpr int VCD_NAME_MAX = 256;   // VCD basename without ".VCD" (incl NUL); becomes the selector game name
-constexpr int VCD_ID_MAX = 16;      // optional extracted PS1 disc ID, e.g. "SCUS_123.45"
-constexpr int VCD_MAX_ITEMS = 2048; // hard cap on VCDs scanned from one folder
+constexpr int VCD_NAME_MAX = 256; // VCD basename without ".VCD" (incl NUL); becomes the selector game name
+constexpr int VCD_ID_MAX = 16;    // optional extracted PS1 disc ID, e.g. "SCUS_123.45"
 
 // POPStarter access-type prefix, prepended to the selector .ELF token per device class.
 #define VCD_PREFIX_MASS "XX." // USB / MX4SIO / iLink (local block devices)
@@ -29,6 +28,8 @@ typedef struct
 {
     char name[VCD_NAME_MAX]; // VCD basename WITHOUT ".VCD" (the POPSTARTER selector game name)
     u32 sizeMB;              // vcdScanDirRoot only (0 otherwise): the file size, read while mounted
+    unsigned char folder;    // filesystem VCD: 0 = POPS, 1..10 = POPS0..9
+    unsigned char cue;       // 1: listed from a UDPFS POPS/<name>.cue with no real .VCD beside it (#Format CUE)
 } vcd_entry_t;
 
 
@@ -37,8 +38,9 @@ typedef struct
 // entry's sizeMB: the container is only mounted during the scan, so the info screen cannot stat later.
 int vcdScanDirRoot(const char *dirPath, vcd_entry_t **outList);
 
-// Extract a strict leading PS1 ID from "SXXX_NNN.NN.Title" or "XX.SXXX_NNN.NN.Title" for same-folder CFG/art fallback.
-// Returns 1 and writes the 11-character ID on success; otherwise returns 0 and writes an empty string.
+// Extract a strict leading PS1 ID from "SXXX_NNN.NN.Title", "XX.SXXX_NNN.NN.Title" or the Lightspan
+// "LSPNNNNN.NNN.Title" for same-folder CFG/art fallback. Returns the ID's length (11, or 12 for
+// Lightspan) and writes it on success; otherwise returns 0 and writes an empty string.
 int vcdExtractGameId(const char *name, char *idOut, int idSize);
 
 // Strict one-game POPS HDD partition label PP.<DISC-ID>.POPS.<NAME>: returns the offset of <NAME>
@@ -61,18 +63,24 @@ enum {
 //   ps1RowIdRequest -- queue a background disc verify (the caption's one-slot worker). Call on the
 //     render path; the answer lands in the memo and the next lookup upgrades. Never opens the image
 //     synchronously, and verifies a parsed name too, so art matches the id the barcode reports.
-int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize);
-void ps1RowIdRequest(const char *name, int kind);
+int ps1RowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
+void ps1RowIdRequest(const char *name, int kind, const char *sourceRoot = NULL, bool foreground = false);
+//   ps1RowIdResolve -- read the disc id NOW for a row whose name carries none (memoised, hit and miss).
+//     I/O thread only: the opt-in CFG Titles pass, so a CFG/<id>.cfg title shows from the first build.
+//   Returns true if a tracked ID is still eligible for retry. A filesystem scanDir can restore a
+//   missing memo for an already listed row without evicting another game's ID.
+bool ps1RowIdResolve(const char *name, int kind, const char *sourceRoot = NULL, const char *scanDir = NULL);
 
 // Ask for a settled PS1 row's id (kind: PS1_ROW_*) to be resolved off-thread for the caption (one
 // queued resolve per row per session, memo-deduped, only under explicit ItemText demand; a name that
 // already parses as an id costs nothing). Called per frame from the menu render path; the caption
-// reads the answer back with ps1RowIdCached.
-void vcdRequestDisplayId(const char *name, int kind);
+// reads the answer back with ps1RowIdCached. sourceRoot keeps same-named rows on separate devices apart.
+void vcdRequestDisplayId(const char *name, int kind, const char *sourceRoot = NULL);
 
 // Forget every remembered id and scan directory, so swapped media is not described by the previous
 // disc. Cheap: ids re-resolve lazily as rows are settled on.
 void vcdInvalidateGameIds(void);
+void vcdInvalidateBdmGameIds(void);
 
 // Resolve only the final memory-card POPSTARTER.ELF tier. This performs no custom-path or
 // game-device probing, so callers that already attempted those tiers can fall back without
@@ -111,12 +119,22 @@ const char *vcdDisplayName(int mode, const char *text);
 const char *vcdDisplayNameForRow(item_list_t *itemList, int id, const char *text);
 
 // Fill a base_game_info_t list (memalign'd like sbReadList; frees *outGames first) from
-// <devPrefix>POPS/*.VCD. Returns the count. name/startup = VCD basename without the extension.
-int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames);
+// <devPrefix>POPS and POPS0..9. Returns the count. name/startup = VCD basename without extension.
+// knownPops is a complete same-pass root listing (bit 0 POPS, bits 1..10 POPS0..9), or -1 to discover.
+int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames, int knownPops = -1);
 // Rename one VCD in a device's POPS/ directory. The old entry is matched with the exact filename
 // spelling returned by the scan, so case-sensitive PFS/SMB filesystems retain their extension case.
 // Returns 0 on success; no list ownership is changed here.
-int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName);
+int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder = 0);
+// Compose the exact POPS/POPS0..9 directory for a scanned row. No device IO.
+int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize);
+// Build a path to a scanned VCD (or its save directory, with ext = ""). No device IO.
+int vcdBuildGamePath(const char *root, const char *name, int folder, const char *ext, char *out, int outSize);
+// Find the scanned row on its PS1 source, or -1 if the row is unavailable.
+int vcdFolderForGame(item_list_t *source, const char *name);
+// On-demand fallback for name-addressed launches/checks without a scanned row. No runtime changes.
+int vcdLocateGameFolder(const char *root, const char *name);
+int vcdLaunchGameFolder(item_list_t *source, const char *root, const char *name);
 // As vcdRenameFile, but `dirPath` is already the directory containing the VCD (APA/PFS pooled
 // partitions use their mounted root, rather than a POPS/ child).
 int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *newName);
@@ -273,6 +291,10 @@ int vcdReadPopsPathmap(void);
 int vcdWritePopsPathmap(int bits);
 // Copy optional game-device POPS/*.DAT only when absent from both cards.
 int vcdInstallPopsUdpfsNet(const char *popsDir);
+// Before a UDPFS launch: the files above must suit the network RiptOPL is on (its own PS2 address, netmask and
+// gateway) and not name another server than the one it is connected to (0.0.0.0 = unknown, not compared), or the
+// driver never reaches the server. Asks before changing them; 0 stops the launch.
+int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4]);
 
 // ---- POPStarter SMB auto-provisioning (RiptOPL launch helper) ----
 // Ensures the two required network files for SMB VCD launches exist at the validated resolved
@@ -321,18 +343,23 @@ public:
     // Scan-side hook: remember which directory a scanned PS1 row lives in (STRING WORK ONLY -- the
     // scan path must never touch the device). A .VCD row passes its directory, a .CUE row the device
     // root (PS1_ROW_CUE).
-    void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD);
+    void noteScanDir(const char *name, const char *dirPath, int kind = PS1_ROW_VCD, bool recoverSelected = false, unsigned int recoveryEpoch = 0);
     // Forget every remembered id and scan directory, so swapped media is not described by the
     // previous disc. Cheap: ids re-resolve lazily as rows are settled on.
-    void invalidateGameIds();
+    void invalidateGameIds(bool bdmOnly = false);
     // Render-thread half: returns the ALREADY-resolved id from the memo, 0 if not yet resolved.
     // Never touches the device, never queues -- safe to call every frame.
     // Ask for a row's id to be resolved off-thread (one queued resolve per row per session,
     // memo-deduped). A cold memo with a request already in flight is a no-op. verifyParsedName=0
     // keeps the caption's zero-IO contract for well-named rows; the metadata path passes 1.
-    void requestRowId(const char *name, int kind, int verifyParsedName);
-    // ps1RowIdCached's body: memo hit or free filename parse, never device IO.
-    int rowIdCached(const char *name, int kind, char *idOut, int idSize);
+    bool requestRowId(const char *name, int kind, int verifyParsedName, const char *sourceRoot = NULL, bool foreground = false, const char *selectedDir = NULL);
+    // Memo hit or free filename parse, never device IO. Detailed art status: -2 untracked
+    // (eligible for selected recovery), -1 terminal absence, 0 pending, 1 known.
+    // Existing metadata callers retain the 0/1 result.
+    int rowIdCached(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL, bool reportUnavailable = false);
+    // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss. I/O thread
+    // only (the queued resolve, and ps1RowIdResolve for the CFG Titles pass).
+    int resolveRowId(const char *name, int kind, char *idOut, int idSize, const char *sourceRoot = NULL);
 
     // ---- tier-1 custom POPSTARTER.ELF cache ----
     // Resolve gPopstarterPath to a file, remembering the value last resolved and the file it
@@ -348,14 +375,30 @@ private:
     // a plain function pointer, so the request is handed in through this static thunk.
     static void resolveQueuedDisplayIdThunk();
     void resolveQueuedDisplayId();
-    struct vcd_id_memo *idMemoFind(const char *name, int kind);
-    // The device IO behind the memo: resolves one row's disc id, memoizing hit AND miss.
-    int resolveRowId(const char *name, int kind, char *idOut, int idSize);
+    struct vcd_id_memo *idMemoFind(const char *name, int kind, const char *sourceRoot = NULL);
 
-    struct vcd_id_memo *memoHead_ = NULL;
-    int memoCount_ = 0;
+    static constexpr unsigned int MemoBuckets = 128;
+    static unsigned int memoBucket(const char *name);
+    // Separate massN: media so hotplug can detach its whole list in constant
+    // time under the interrupt guard. Both tables share one 512-row budget.
+    struct IdTable
+    {
+        struct vcd_id_memo *buckets[MemoBuckets] = {};
+        struct vcd_id_memo *head = NULL;
+        struct vcd_id_memo **append = &head;
+        unsigned int epoch = 0;
+        int count = 0;
+    };
+    IdTable massIds_, otherIds_;
+    unsigned int insertionOrder_ = 0;
+    IdTable &idsFor(const char *root);
+    unsigned int recoverRetryFrame_ = 0;               // allocation/enqueue failure backoff
+    unsigned int bgmDeferredFocus_ = 0;                // selection whose ID read already yielded to BGM once
+    bool idReqRecover_ = false;                        // selected row supplied its own exact scan directory
     char idReqName_[256] = {};                         // one-slot request: the GUI writes it, the io worker reads + clears
+    char idReqRoot_[256] = {};                         // the queued row's source root: same names on two cards stay apart
     volatile int idReqPending_ = 0;                    // DIntr/EIntr-guarded, like the SFX dispatch ring
+    unsigned int idReqForegroundEpoch_ = 0;            // nonzero only for the selected artwork dependency
     volatile unsigned char idReqKind_ = PS1_ROW_VCD;   // the queued row's core: same-named rows never cross
     char customPopsFor_[sizeof(gPopstarterPath)] = {}; // gPopstarterPath value the cache resolved for
     char customPopsElf_[256] = {};                     // the file it resolved to ("" on a miss)

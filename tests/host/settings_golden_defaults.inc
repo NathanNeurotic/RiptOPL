@@ -15,17 +15,20 @@ CHECK(gRABadges == (1));
 CHECK(gRABadgeSuffix == (0));
 CHECK(gRAMode == (RA_MODE_XERABORA));
 CHECK(gRAExperimentalCards == (0));
+CHECK(gRANetPad == (0));
 #endif
 CHECK(gEnableArt == (1));
 CHECK(gEnableDiscArt == (1));
 CHECK(gEnableLogoArt == (1));
 CHECK(gWideScreen == (0));
 CHECK(gFontSize == (FONT_SIZE_DEFAULT));
-CHECK(gGlyphSet == (0)); // GLYPH_SET_THEME
+CHECK(gGlyphSet == (3)); // GLYPH_SET_WHITE
 CHECK(gThemeAltBackground == (0)); // the theme's default= pictures
 CHECK(gBootThemeWait == (0)); // off: the intro does not wait for the saved theme
 CHECK(gShowLegend == (1)); // the legend is drawn, as before
 CHECK(gThemeWallpaper == (0)); // the theme's own background
+CHECK(gEnableAmbientEffects == (1)); // the built-in ambient backdrop is live
+CHECK(gSelStyle == (SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT)); // the selected row looks as before
 CHECK(gVMode == (0));
 CHECK(gXOff == (0));
 CHECK(gYOff == (0));
@@ -40,6 +43,8 @@ CHECK(gAutoRefresh == (0));
 CHECK(gDefaultDevice == (APP_MODE));
 CHECK(gAutoCreateVmc == (0));
 CHECK(gIgrMenu == (0));
+CHECK(gIgrAltCombo == (0));
+CHECK(gIgrPowerCombo == (0));
 CHECK(gEnableWrite == (1));
 CHECK(gHDDSpindown == (20));
 CHECK(gBDMPrefix[0] == '\0');
@@ -83,11 +88,15 @@ CHECK(gEnableArtTar == (0));
 CHECK(gArtDelay == (0));
 CHECK(gEnableFolderNav == (0));
 CHECK(gDefaultPlasBlendColor[0] == RIPTOPL_PLASMA_BLEND_R && gDefaultPlasBlendColor[1] == RIPTOPL_PLASMA_BLEND_G && gDefaultPlasBlendColor[2] == RIPTOPL_PLASMA_BLEND_B);
+// gDefaultPanelColor: no default in setDefaults (setDefaultColors owns it)
+CHECK(gPanelColorSet == (0)); // the menu boxes follow the background colour
+CHECK(gPanelOpacity == (100));
 // gCoverflowCount: no default in setDefaults (initialiser / another routine owns it)
 // gCoverflowCenterScale: no default in setDefaults (initialiser / another routine owns it)
 // gCoverflowAnimSpeed: no default in setDefaults (initialiser / another routine owns it)
 // gCoverflowDimCovers: no default in setDefaults (initialiser / another routine owns it)
 // gGridLayout: no default in setDefaults (initialiser owns it: 0, the theme's layout)
+// gGridCompact: no default in setDefaults (initialiser owns it: 0, the Grid pick)
 CHECK(gEnableILK == (0));
 CHECK(gEnableMX4SIO == (0));
 CHECK(gEnablePCCF == (0));
@@ -106,3 +115,13 @@ CHECK(gXSensitivity == (1));
 CHECK(gYSensitivity == (1));
 CHECK(gAppHandoffPath == (0));
 CHECK(gExitMenu == (0));
+CHECK(gClockZone == (CLOCK_ZONE_CONSOLE));
+CHECK(gClockSummer == (0));
+CHECK(gClockSync == (0));
+CHECK(gShowClock == (0));
+CHECK(gCrtFilter == (0));
+CHECK(gShowTemperature == (0));
+CHECK(gGameListCache == (0));
+CHECK(gCoverShape == (0));
+CHECK(gPs1ArtNaming == (PS1_ART_AUTO));
+CHECK(gAppsArtSource == (APPS_ART_SRC_APP)); // Apps Art Source: the app's own device, no other device started

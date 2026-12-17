@@ -53,6 +53,40 @@ class OrbitStagingTests(unittest.TestCase):
         self.assertIn("Neutrino v1.8.0", label)
         self.assertIn(f"https://github.com/{self.pin['repository']}/releases/tag/{self.pin['tag']}", label)
 
+    def test_install_built_agent(self):
+        package_edition.stage_orbit(self.archive(), self.destination, self.pin)
+        agent = b"\x7fELF RAI1"
+        manifest = {"source_commit": "abc", "raagent_sha256": hashlib.sha256(agent).hexdigest()}
+        staged = self.destination / "modules/raagent.irx"
+        (self.root / "raagent.irx").write_bytes(agent + b"stale")
+        with self.assertRaisesRegex(ValueError, "raagent"):
+            package_edition.install_raagent(self.root, self.destination, manifest)
+        self.assertEqual(staged.read_bytes(), b"payload")
+        (self.root / "raagent.irx").write_bytes(agent)
+        package_edition.install_raagent(self.root, self.destination, manifest)
+        self.assertEqual(staged.read_bytes(), agent)
+        marker = (self.destination / "ORBIT-RA.txt").read_text()
+        self.assertTrue(marker.startswith("RiptOPL ORBIT RA handoff v1\n"))
+        self.assertIn("abc/third_party/orbit-neutrino/raagent", marker)
+
+    def test_ilink_pair_is_required_and_preserved(self):
+        package_edition.stage_orbit(self.archive(), self.destination, self.pin)
+        paths = [self.destination / "modules" / name
+                 for name in ("IEEE1394_bd_mini.irx", "iLinkman.irx")]
+        original = {path: path.read_bytes() for path in paths}
+        package_edition.validate_neutrino_ilink_pair(self.destination)
+        self.assertEqual({path: path.read_bytes() for path in paths}, original)
+        for path in paths:
+            for missing in (True, False):
+                with self.subTest(path=path, missing=missing):
+                    if missing:
+                        path.unlink()
+                    else:
+                        path.write_bytes(b"")
+                    with self.assertRaisesRegex(ValueError, path.name):
+                        package_edition.validate_neutrino_ilink_pair(self.destination)
+                    path.write_bytes(original[path])
+
     def test_marker_is_what_the_loader_compares(self):
         package_edition.stage_orbit(self.archive(), self.destination, self.pin)
         source = (ROOT / "src/platform/sysneutrino.cpp").read_text()
@@ -86,10 +120,14 @@ class OrbitStagingTests(unittest.TestCase):
                 package_edition.stage_orbit(self.archive(**kwargs), self.destination, self.pin)
             self.assertFalse(self.destination.exists())
 
-    def test_pin_is_the_reviewed_release(self):
+    def test_pin_is_well_formed(self):
+        # NULD Neutrino RA Watch moves the pin by itself, so check its shape rather than one release.
         self.assertEqual(self.pin["repository"], "danielnuld/nuld")
-        self.assertEqual(self.pin["tag"], "v1.2.12")
-        self.assertEqual(self.pin["sha256"], "2d06857af13647cba8ea93b9548e47cb79534781b14e21398fc2194a5bac9523")
+        self.assertRegex(self.pin["tag"], r"^v\d+(\.\d+)*$")
+        self.assertEqual(self.pin["asset"], "NULD-" + self.pin["tag"] + ".zip")
+        self.assertRegex(self.pin["sha256"], r"^[0-9a-f]{64}$")
+        self.assertRegex(self.pin["source_commit"], r"^[0-9a-f]{40}$")
+        self.assertEqual(self.pin["snapshot_bytes_max"], 1216)
 
 
 if __name__ == "__main__":

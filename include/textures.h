@@ -61,6 +61,9 @@ enum INTERNAL_TEXTURE {
     VCD_FORMAT, // VCD (PS1-via-POPSTARTER) format glyph -- the VCD equivalent of ISO
     ZSO_FORMAT,
     UL_FORMAT,
+    CUE_FORMAT, // Ember PS1 images: the file a game boots (cue > exe > bin)
+    EXE_FORMAT,
+    BIN_FORMAT,
     APP_MEDIA,
     CD_MEDIA,
     DVD_MEDIA,
@@ -121,14 +124,12 @@ enum INTERNAL_TEXTURE {
     L1_ICON,          // Settings peer-page navigation hint
     R1_ICON,          // Settings peer-page navigation hint
     PSBBN_BACKGROUND, // <PSBBN Flow> nebula stage (theme override "psbbn_bg")
-#ifdef BUILTIN_KORIUM
-    CASE_PS1,
-    DISC_PS1,
     PLAYERS_1,
     PLAYERS_2,
     PLAYERS_3,
     PLAYERS_4,
-#endif
+    BEZEL_TOP,
+    BEZEL_BOTTOM,
     TECHWRITESCODE_LOGO, // boot-splash credit mark, embedded techwritescode_png
     // BdmIndex dots for 2-4 visible mass devices (dot <p> of <n>); five use INDEX_0..INDEX_4.
     // Appended, not placed after INDEX_4: texture ids are positional.
@@ -210,11 +211,13 @@ int texLookupInternalTexId(const char *name);
 int texLoadInternal(GSTEXTURE *texture, int texId);
 int texLoadFromMemory(GSTEXTURE *texture, const void *buf, u32 size);
 int texDiscoverLoad(GSTEXTURE *texture, const char *path, int texId);
-// Game art for itemGetImage: <path> as PNG, JPG or JPEG in any letter case, then OPL Manager's name for it.
+// The art suffix Cover Art PSBBN asks a source for: texDiscoverArt reads "<folder>/<id>_PSBBN" as
+// "<folder>/PSBBN/<id>", the PSBBN Art Database picture (LUNA's ART/PSBBN/<TITLE_ID>.png).
+#define ART_PSBBN_SUFFIX "PSBBN"
+// Game art for itemGetImage: <path> as PNG in any letter case, then OPL Manager's name for it.
 int texDiscoverArt(GSTEXTURE *texture, const char *path);
-// A PNG or JPG game art picture already in RAM (an ART .tar member); a JPG is shrunk to a full screen when
-// background is set, to 512 on a side otherwise.
-int texLoadArtFromMemory(GSTEXTURE *texture, const void *buf, u32 size, int background);
+// Worker-side HIRES background preparation: smooth bounded resize and CT24/CT32 to CT16S on 16-bit displays; indexed T4/T8 stay native.
+void texPrepareArtForDisplay(GSTEXTURE *texture, int background);
 // OPL Manager's other name for a piece of art in an ART folder (_BG <-> _BG_00, _SCR <-> _SCR_00,
 // _SCR2 <-> _SCR_01) into out. 1 when there is one.
 int texArtAlias(const char *stem, char *out, int outSize);
@@ -232,7 +235,13 @@ extern int gTexLastMissOpenMs;
  * depth sampled AT that open and whether it was a miss. Answers the one question the last-value
  * fields cannot: is a multi-second open contending with the io worker, or alone on the device? */
 void texDebugWorstOpen(int *ms, int *pending, int *wasMiss, int *menu, int *bgm);
+
+/* Debug HUD stage (the "png1234" field): name the phase the art worker is in now -- "read" while a staged
+ * file is copied off the device, "dec" while the PNG decodes. A string literal; ignored on any other
+ * thread (theme loads decode PNGs on the GUI thread). Defined in artload.cpp. */
+void cacheDebugArtPhase(const char *phase);
 void texSetLoadAbortFlag(volatile int *abortRequested);
+void texSetLoadBackground(bool background);
 void texFree(GSTEXTURE *texture);
 
 #endif

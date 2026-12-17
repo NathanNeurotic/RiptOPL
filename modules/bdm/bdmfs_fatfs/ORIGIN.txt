@@ -26,7 +26,12 @@ SHA-256 of the files as fetched, before the changes below (FatFs ships CRLF; git
 LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
 1. src/fs_driver.c get_frag_list: the original's guarded FAT-chain walker (original #991). Failed
    reads, invalid links, early end of chain and cycles are errors, never a contiguous layout, and
-   USBMASS_IOCTL_CHECK_CHAIN passes the error on. Tests: test_bdmfs_frag_walk.py.
+   USBMASS_IOCTL_CHECK_CHAIN passes the error on. The error says which: -EIO only when a read of the
+   table failed, -EBADMSG when the table does not describe the file (free, bad or out-of-range
+   cluster, repeated cluster within the file, early end, file bigger than the volume). The map ends
+   with the file's last cluster without reading that cluster's FAT entry. Allocated clusters beyond
+   the file's size are ignored. Tests:
+   test_bdmfs_frag_walk.py.
 2. src/fs_driver.c: the versioned contiguous-reservation contract (original #994,
    ../../vmc/genvmc/vmc_alloc.h): VMC_ALLOC_CAPS devctl, VMC_ALLOC_RESERVE / VMC_ALLOC_VERIFY ioctl2
    through vmc_allocate_contiguous, and FIO_O_EXCL opening with FA_CREATE_NEW.
@@ -37,5 +42,31 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
 5. src/fs_driver.c BDM_DEVCTL_VOLINFO (Drive Status, ported from RIPPS2 build 114): free and total
    clusters, cluster bytes and FatFs type. Clusters, not KB, so a drive over 4 TB shows its full
    size. Tests: test_ripps2_drive_status.py.
+6. fatfs/ff.c find_bitmap: a bitmap byte whose eight clusters are all in use is passed in one step.
+   The first allocation after a mount scans from the start of the exFAT bitmap, and doing that one
+   bit at a time held the IOP for seconds on a large, mostly full volume. Same result as the plain
+   scan. Tests: test_exfat_bitmap_scan.py.
+7. fatfs/ff.c find_bitmap and f_expand: the search for a free run walks the volume in a circle,
+   and counted free clusters at the end of the volume and free clusters at its start as one run
+   although they are not neighbours. On exFAT the run then ran past the last cluster; on FAT the
+   chain write failed partway and left clusters marked with no owner. The count now restarts
+   where the walk wraps; a run that ends on the last cluster is still found. Reachable only when
+   the volume's first clusters are free. Tests: test_fatfs_free_run_wrap.py, test_exfat_bitmap_scan.py.
+8. fatfs/ff.c find_bitmap: at the start of a bitmap sector the scan reads up to 16 sectors in one request
+   and passes every leading sector whose clusters are all in use. The window is one sector per request,
+   which on a large, mostly full volume was thousands of requests before the first free cluster, on the
+   first allocation after a mount. The window is written out first if it was changed, a failed read
+   leaves the work to the plain scan, and the step stops short of the wrap and of the cluster the scan
+   started from. Same result as the plain scan. Tests: test_exfat_bitmap_scan.py.
+
+9. fatfs/include/ffconf.h FF_LFN_UNICODE 0 -> 2: long names cross the API as UTF-8, the encoding the
+   menu and every other device already use. Before, a name with a character outside code page 869
+   was listed as "?" and could not be opened (RiptOPL #594). The code page still serves FAT short
+   names. src/fs_driver.c fs_dread terminates a name of the full 255 bytes. A name longer than 255
+   UTF-8 bytes is still listed as "?". FF_SFN_BUF 12 -> 34: a FAT short name of
+   11 code page characters is up to 33 UTF-8 bytes and a dot; at 12 an entry with no long name
+   and non-ASCII letters was listed as "?". Test: test_ember_fatfs_images.py. POPSTARTER loads
+   its own FatFs in code page 869, so the name handed to it is converted back
+   (include/fatoemname.h, test_fat_oem_name.py).
 
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.

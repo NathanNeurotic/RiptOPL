@@ -56,6 +56,8 @@ struct SmapDriverData SmapDriverData;
 static unsigned int EnableAutoNegotiation = 1;
 static unsigned int EnablePinStrapConfig = 0;
 static unsigned int SmapConfiguration = 0x5E0;
+// Only set by the local-game RA loader; storage/debug networking keeps its existing policy.
+static int OptionalRALink;
 
 static void _smap_write_phy(volatile u8 *emac3_regbase, unsigned int address, u16 value)
 {
@@ -118,6 +120,7 @@ static inline void RestartAutoNegotiation(volatile u8 *emac3_regbase, unsigned s
 static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
 {
     int i, result;
+    int recoveryAttempted = 0;
     unsigned int LinkSpeed100M, LinkFDX, FlowControlEnabled, AutoNegoRetries;
     u32 emac3_value;
     u16 RegDump[6], value, value2;
@@ -160,6 +163,8 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
                 break;
             if (i >= 5)
                 SmapDrivPrivData->LinkStatus = 0;
+            if (OptionalRALink && i >= 20)
+                return -1;
         }
 
         SmapDrivPrivData->LinkStatus = 1;
@@ -253,9 +258,13 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
                         break;
                 }
 
-                if (i >= 0x1E)
+                if (i >= 0x1E) {
+                    if (OptionalRALink) {
+                        SmapDrivPrivData->LinkStatus = 0;
+                        return -1;
+                    }
                     goto RepeatAutoNegoProcess;
-                else
+                } else
                     SmapDrivPrivData->LinkStatus = 1;
             } else
                 SmapDrivPrivData->LinkStatus = 1;
@@ -276,6 +285,10 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
             value2 = _smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_RECR);
             if ((value2 != 0) || (value >= 0x11)) {
                 // DEBUG_PRINTF("smap: FCSCR=%d RECR=%d\n", value, value2);
+                if (OptionalRALink && recoveryAttempted++) {
+                    SmapDrivPrivData->LinkStatus = 0;
+                    return -1;
+                }
                 _smap_write_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMCR, 0);
                 goto WaitLink;
             }
@@ -338,14 +351,14 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
     return 0;
 }
 
-// Checks the status of the Ethernet link
+/* Checks the status of the Ethernet link. This runs from the link-check alarm, in interrupt context,
+   where DelayThread fails at once. Calling InitPHY here turned its waits into busy loops that held
+   the whole IOP (the game's disc reads included) until a link came back, and its PHY reset made a
+   short dropout into a full renegotiation. The PHY keeps negotiating on its own, so only the state
+   is recorded. */
 static void CheckLinkStatus(struct SmapDriverData *SmapDrivPrivData)
 {
-    if (!(_smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK)) {
-        // Link lost
-        SmapDrivPrivData->LinkStatus = 0;
-        InitPHY(SmapDrivPrivData);
-    }
+    SmapDrivPrivData->LinkStatus = (_smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK) ? 1 : 0;
 }
 
 // This timer callback starts the Ethernet link check event.
@@ -434,7 +447,8 @@ int SMAPStart(void)
         SpdIntrEnable(DEV9_SMAP_INTR_MASK2);
 
         // Initialize the PHY, only if there's no valid link status. It should have already been previously initialized successfully by the previous instance of SMAP.
-        result = (!(_smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK)) ? InitPHY(&SmapDriverData) : 0;
+        // Optional RA already checked/initialized the PHY before registering callbacks.
+        result = (!OptionalRALink && !(_smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK)) ? InitPHY(&SmapDriverData) : 0;
         if (result == 0 && !SmapDriverData.NetDevStopFlag) {
             SMAP_EMAC3_SET32(SMAP_R_EMAC3_MODE0, SMAP_E3_TXMAC_ENABLE | SMAP_E3_RXMAC_ENABLE);
             DelayThread(10000);
@@ -522,6 +536,8 @@ int smap_init(int argc, char *argv[])
             EnablePinStrapConfig = 1;
         } else if (strcmp("-no_strap", *argv) == 0) {
             EnablePinStrapConfig = 0;
+        } else if (strcmp("-ra_optional", *argv) == 0) {
+            OptionalRALink = 1;
         } else {
             if (ParseSmapConfiguration(*argv, &SmapConfiguration) != 0)
                 return -1;
@@ -620,6 +636,17 @@ int smap_init(int argc, char *argv[])
     SMAP_EMAC3_SET32(SMAP_R_EMAC3_INTER_FRAME_GAP, 4);
     SMAP_EMAC3_SET32(SMAP_R_EMAC3_TX_THRESHOLD, 12 << SMAP_E3_TX_THRESHLD_BITSFT);
     SMAP_EMAC3_SET32(SMAP_R_EMAC3_RX_WATERMARK, 16 << SMAP_E3_RX_LO_WATER_BITSFT | 128 << SMAP_E3_RX_HI_WATER_BITSFT);
+
+    // A failed optional PHY must return before registering any callbacks into this IRX:
+    // _start will decline residency, and DEV9 must not retain pointers into unloaded code.
+    if (OptionalRALink) {
+        SmapDriverData.LinkStatus = 0;
+        if (!(_smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK) && InitPHY(&SmapDriverData) < 0)
+            return -1;
+        if (SmapDriverData.NetDevStopFlag || !(_smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMSR) & SMAP_PHY_BMSR_LINK))
+            return -1;
+        SmapDriverData.LinkStatus = 1;
+    }
 
     // Unlike the SONY original, register the interrupt handler for only RXEND and EMAC3.
     SpdRegisterIntrHandler(5, &Dev9IntrCb); /* RXEND */

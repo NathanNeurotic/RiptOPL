@@ -38,7 +38,12 @@
 #include "include/ps2sdkapi_compat.h"
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioIoctl, fileXioDevctl
+#ifdef __OPLDIAG
+#include <smem.h> // smem_read: the iLink driver's bring-up readout
+#include <smod.h>
+#endif
 #include <delaythread.h>
+#include <time.h>
 #include <sys/stat.h> // mkdir() -- create the config folder before a BDM save probe
 
 int iUSBModLoaded = 0;
@@ -54,6 +59,11 @@ static int bdmAutoLaunch; // Auto Loading waits for its own mass device; skip me
 int hddModLoaded = 0;
 static int udpbdModLoaded = 0;
 static int udpbdNicClaimed = 0; // SMAP resident, even if later block modules failed; only an IOP reset frees it
+static int moduleLoadFirstPassDone = 0;
+static int udpbdSecondProbeDone = 0;
+static int mx4sioSecondProbeDone = 0;
+static int usbSecondProbeDone = 0;
+static int ilinkProbeDone = 0;
 
 // An in-menu IOP reset (reset(), e.g. after the NBD server stops) unloads every module, but these
 // latches kept reading "loaded", so iLink, MX4SIO, ATA, PCCF and UDPBD were never loaded again until
@@ -65,7 +75,12 @@ void bdmIopWasReset(void)
         pccfProbeGeneration++; // CF only retries on an explicit probe; a reset that unloaded it is one
     iUSBModLoaded = iLinkModLoaded = iLinkManModLoaded = ieee1394ModLoaded = mx4sioModLoaded = 0;
     pccfModLoaded = hddModLoaded = udpbdModLoaded = udpbdNicClaimed = 0;
+    moduleLoadFirstPassDone = udpbdSecondProbeDone = mx4sioSecondProbeDone = usbSecondProbeDone = ilinkProbeDone = 0;
     gBdmSupport.setLoadedNetProtocol(-1);
+    // BDM Manual: "started" is forgotten too. The reset freed every page (cleanUp) and Manual never
+    // starts a page by itself, so with this left set bdmInitDevicesData hid them all, the start page
+    // with them, until a reboot (Set from Internet or Check for Updates with UDPFS, NBD server stop).
+    bdmDeviceModeStarted = 0;
 }
 /*
   udpbdModLoaded alone is protocol-agnostic: both branches of the loader set it to 1, so once
@@ -85,6 +100,9 @@ item_list_t bdmDeviceList[MAX_BDM_DEVICES];
 int bdmDeviceListInitialized = 0;
 
 unsigned int BdmGeneration = 0;
+volatile unsigned int BdmUnmountSeq = 0;
+// The generation the last bdmForceDeviceRefresh (a settings apply) produced; hotplugs leave it.
+static unsigned int BdmForcedGeneration = 0;
 
 BdmSupport gBdmSupport;
 
@@ -609,6 +627,46 @@ static int bdmLoadOptionalModuleArgs(const char *name, void *module, int moduleS
     return result;
 }
 
+/* DIAGNOSTIC BUILD: the last iLink start-up results. Each boot stage line is replaced by the next one
+ * at once, so "END iLinkman result=" was on screen for a moment only; the MASS line and the iLink line
+ * below are the ones that stay long enough to read. 1 means not tried (iLink off or already loaded). */
+static int bdmDiagIlinkManResult = 1;
+static int bdmDiagIlinkBdResult = 1;
+#ifdef __OPLDIAG
+static int bdmDiagIlinkFailShown = 0;
+
+/* Where the iLink drivers' search for a drive stopped. Each driver keeps a small block for this that starts with
+ * two tag words, "RILK" and its own: IEEE1394_bd's struct SBP2Diag (modules/ilink/IEEE1394_bd/src/include/sbp2_disk.h,
+ * "DIAG") and iLinkman's struct iLinkDiag (modules/ilink/iLinkman/src/include/iLink_internal.h, "ANSW"). The block
+ * is found by its tags in the loaded module and read straight from IOP memory: d receives the n words after the
+ * tags. Returns 0 when the module or the block is not there. */
+static int bdmDiagIlinkBlock(const char *module, u32 tag1, int *d, u32 n)
+{
+    smod_mod_info_t mod;
+    u32 chunk[128];
+    const u32 blockBytes = (2 + n) * sizeof(u32);
+
+    if (!smod_get_mod_by_name(module, &mod))
+        return 0;
+    u32 addr = mod.text_start;
+    u32 end = mod.text_start + mod.text_size + mod.data_size;
+    if (addr >= end || end > 0x200000)
+        return 0;
+    // Chunks overlap by the block's size, so a block that crosses one chunk's end is whole in the next.
+    for (; addr + blockBytes <= end; addr += sizeof(chunk) - blockBytes) {
+        u32 len = end - addr < sizeof(chunk) ? end - addr : sizeof(chunk);
+        smem_read((void *)addr, chunk, len);
+        for (u32 i = 0; i + 2 + n <= len / sizeof(u32); i++) {
+            if (chunk[i] == 0x4B4C4952 && chunk[i + 1] == tag1) { // "RILK", then the block's own tag
+                memcpy(d, &chunk[i + 2], n * sizeof(int));
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+#endif
+
 /* OPEN EVERY massN: ROOT ONCE, AND SAY WHAT WAS THERE.
  *
  * The probe is FUNCTIONAL and always compiled; only the on-screen report is diagnostic-only.
@@ -636,6 +694,10 @@ static int bdmProbeMassSlots(const char *when)
     int absent = 0;
 
     len = snprintf(summary, sizeof(summary), "MASS %s:", when);
+#ifdef __OPLDIAG
+    if (gEnableILK)
+        len = snprintf(summary, sizeof(summary), "MASS %s: ilk=%d/%d", when, bdmDiagIlinkManResult, bdmDiagIlinkBdResult);
+#endif
 
     for (i = 0; i < MAX_BDM_DEVICES && len > 0 && len < (int)sizeof(summary); i++) {
         char root[16];
@@ -841,17 +903,35 @@ int bdmEnsureTypedSource(int bdmType, u32 timeoutMs)
     return bdmEnsureSourceModules(bdmType, timeoutMs);
 }
 
-// The core a UDPBD / UDPFS game (block, or UDPFS Files) launches with: 1 = Neutrino, 0 = the OPL core.
-// These games booted only through Neutrino until the OPL core learned to reload their network chain, so
-// Neutrino stays their default whatever the global core is; only the game's own Loader Core set to
-// <OPL> picks the OPL core. Before that, a "Default" game here was always a Neutrino game.
-int bdmNetBlockCoreLoader(config_set_t *configSet)
+// NULD supplies in-game achievement telemetry for UDPFS; native OPL cannot share the adapter with it.
+bool bdmNetRequiresExplicitOpl(int protocol)
 {
-    int coreLoader = 1;
+#ifdef RETROACHIEVEMENTS
+    return protocol == NET_BOOT_UDPFS;
+#else
+    (void)protocol;
+    return false;
+#endif
+}
 
-    if (configSet != NULL && configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader) && coreLoader == 0)
-        return 0;
-    return 1;
+int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol)
+{
+    int coreLoader = 2; // Default
+
+    if (configSet != NULL)
+        configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &coreLoader);
+    if (coreLoader == 2)
+        return bdmNetRequiresExplicitOpl(protocol) || gDefaultCoreLoader == 1;
+    return coreLoader == 1;
+}
+
+int bdmDefaultCoreForMode(int mode)
+{
+    if (mode == UDPFS_MODE)
+        return bdmNetBlockCoreLoader(NULL, NET_BOOT_UDPFS);
+    if (bdmModeIsUDPBD(mode))
+        return bdmNetBlockCoreLoader(NULL, bdmGetLoadedNetProtocol());
+    return gDefaultCoreLoader;
 }
 
 // True when this support's device is the UDPBD block device (UDPBD or UDPFS block protocol).
@@ -935,6 +1015,8 @@ void BdmSupport::handleEvent(void *packet, void *opt)
     BdmDiagEventCause = event != NULL ? event->cause : -1;
     BdmDiagEventReceivedCount++;
 #endif
+    if (event != NULL && event->kind == BDMEVENT_PACKET_EVENT && event->cause == 0)
+        BdmUnmountSeq++; // a device went away: identified slots check who they hold (bdmUpdateDeviceData)
     BdmGeneration++;
 #ifdef __DEBUG
     BdmDiagEventGeneration = BdmGeneration;
@@ -983,6 +1065,18 @@ void bdmDiagFlushPendingIopState(item_list_t *itemList)
 }
 #endif
 
+static void bdmReprobeDevices(void)
+{
+#ifdef __DEBUG
+    unsigned int previousGeneration = BdmGeneration;
+#endif
+    BdmGeneration++;
+#ifdef __DEBUG
+    LOG("[BDM DIAG] event=generation-change source=forced-refresh generation=%u->%u itemList=%p mode=-1\n",
+        previousGeneration, BdmGeneration, NULL);
+#endif
+}
+
 // Bump the device generation the per-device refresh latch keys off, exactly as a real hotplug event
 // (bdmEventHandler) does. This invalidates every device's bdmDeviceTick so the next bdmNeedsUpdate
 // pass re-evaluates presence + page visibility instead of short-circuiting on the latch. Called when
@@ -995,19 +1089,14 @@ void bdmRequestPccfProbe(void)
         return;
     // A request during an in-flight attempt stays pending for the next worker pass.
     pccfProbeGeneration++;
-    bdmForceDeviceRefresh();
+    bdmReprobeDevices();
 }
 
 void bdmForceDeviceRefresh(void)
 {
-#ifdef __DEBUG
-    unsigned int previousGeneration = BdmGeneration;
-#endif
-    BdmGeneration++;
-#ifdef __DEBUG
-    LOG("[BDM DIAG] event=generation-change source=forced-refresh generation=%u->%u itemList=%p mode=-1\n",
-        previousGeneration, BdmGeneration, NULL);
-#endif
+    // A settings apply can change non-BDM roots. A late transport probe cannot.
+    bdmReprobeDevices();
+    BdmForcedGeneration = BdmGeneration;
 }
 
 // Read-only accessor so the menu hook can detect a real BDM device change (hotplug via bdmEventHandler
@@ -1016,6 +1105,19 @@ void bdmForceDeviceRefresh(void)
 unsigned int bdmGetGeneration(void)
 {
     return BdmGeneration;
+}
+
+unsigned int bdmGetForcedGeneration(void)
+{
+    return BdmForcedGeneration;
+}
+
+// 1 when the pass just run on this BDM page was only the PS1 retry (see BdmSource::needsUpdate):
+// it cannot have changed APPS, so menuDeferredUpdate skips the APPS rescan of every device.
+int bdmLastPassWasPs1Retry(const item_list_t *itemList)
+{
+    const bdm_device_data_t *pDeviceData = itemList != NULL ? (const bdm_device_data_t *)itemList->priv : NULL;
+    return pDeviceData != NULL && pDeviceData->ps1RetryPass;
 }
 
 // Runs UNDER the caller's menu lock: pure value copies, no I/O, no allocation. Everything the
@@ -1242,6 +1344,14 @@ int bdmModeIsUSB(int mode)
     return data != NULL && data->bdmDeviceType == BDM_TYPE_USB;
 }
 
+int bdmModeIsATA(int mode)
+{
+    if (mode < BDM_MODE || mode > BDM_MODE_LAST)
+        return 0;
+    bdm_device_data_t *data = (bdm_device_data_t *)bdmDeviceList[mode - BDM_MODE].priv;
+    return data != NULL && data->bdmDeviceType == BDM_TYPE_ATA;
+}
+
 static void bdmLoadPccfModule(void)
 {
     if (gEnablePCCF && !pccfModLoaded && pccfAttemptGeneration != pccfProbeGeneration) {
@@ -1264,6 +1374,13 @@ void bdmLoadBlockDeviceModules(void)
     // (brenotomaz exFAT-USB boot hang investigation.)
     host::ui().bootStatusSticky(_l(_STR_BOOT_LOADING_DRIVERS));
 
+    // Every driver below imports bdm, so the core has to be resident first. Only a started device page
+    // loads it (bdmInit), and with the start mode on Manual or Off none is started at boot: this pass
+    // then loaded iLinkman and had IEEE1394_bd refused with a link error (-200), and nothing retried.
+    // Same order and placement as ensureNetworkSourceModules: before the lock, already-loaded is a no-op.
+    if (bdmShouldQueueModuleLoad())
+        bdmLoadCoreModules(0);
+
     WaitSema(bdmLoadModuleLock);
 
     // Snapshot, compared after the loads below. See the refresh at the end of this function for why
@@ -1278,10 +1395,16 @@ void bdmLoadBlockDeviceModules(void)
     }
 
     if (gEnableILK && !iLinkModLoaded) {
-        // Load iLink Block Device drivers
-        if (!iLinkManModLoaded && bdmDiagLoadOptionalModule("iLinkman", "ILINKMAN", &iLinkman_irx, size_iLinkman_irx) >= 0)
+#ifdef __OPLDIAG
+        bdmDiagIlinkFailShown = 0; // each load attempt that fails gets its own on-screen line
+#endif
+        // Load iLink Block Device drivers. The menu loads the PS2SDK's own pair (iLinkman, IEEE1394_bd_mini),
+        // the pair Launchstation build 972 has: the only one that finds FifthFox's drive (SCPH-39001).
+        // Ember keeps these. Games that reset the IOP load RiptOPL's pair (system.cpp), which waits out
+        // the drive's login hold after the reset (modules/ilink/IEEE1394_bd/ORIGIN.txt).
+        if (!iLinkManModLoaded && (bdmDiagIlinkManResult = bdmDiagLoadOptionalModule("iLinkman", "ILINKMAN", &iLinkman_sdk_irx, size_iLinkman_sdk_irx)) >= 0)
             iLinkManModLoaded = 1;
-        if (iLinkManModLoaded && !ieee1394ModLoaded && bdmDiagLoadOptionalModule("IEEE1394_bd", "IEEE1394_BD", &IEEE1394_bd_irx, size_IEEE1394_bd_irx) >= 0)
+        if (iLinkManModLoaded && !ieee1394ModLoaded && (bdmDiagIlinkBdResult = bdmDiagLoadOptionalModule("IEEE1394_bd", "IEEE1394_BD", &IEEE1394_bd_sdk_irx, size_IEEE1394_bd_sdk_irx)) >= 0)
             ieee1394ModLoaded = 1;
 
         iLinkModLoaded = iLinkManModLoaded && ieee1394ModLoaded;
@@ -1381,7 +1504,6 @@ void bdmLoadBlockDeviceModules(void)
     // The case that actually needed the bump is a LATE load: the user enabling a transport in Game
     // Sources, where the generation is bumped before the driver exists. Late passes are exactly the
     // non-first ones.
-    static int moduleLoadFirstPassDone = 0;
     int wasFirstPass = !moduleLoadFirstPassDone;
     moduleLoadFirstPassDone = 1;
 
@@ -1403,16 +1525,28 @@ void bdmLoadBlockDeviceModules(void)
     // nothing ever asked again.
     //
     // Bumping on a load that actually SUCCEEDED closes the window for every transport, not just SDC.
-    // Safe from this thread: bdmForceDeviceRefresh only increments the generation counter, and it is
+    // Safe from this thread: bdmReprobeDevices only increments the generation counter, and it is
     // called after SignalSema so it never runs under bdmLoadModuleLock.
     if (modsNow != modsWere && !wasFirstPass)
-        bdmForceDeviceRefresh();
+        bdmReprobeDevices();
+
+    // Recheck late UDPBD roots once per enabled session on the IO worker.
+    if (!udpbdModLoaded)
+        udpbdSecondProbeDone = 0;
+    else if (!udpbdSecondProbeDone && !bdmAutoLaunch) {
+        char udpbdRoot[16];
+        int waitedMs;
+        udpbdSecondProbeDone = 1;
+        for (waitedMs = 0; waitedMs < 1500 && !bdmGetDeviceRootByType(BDM_TYPE_UDPBD, udpbdRoot, sizeof(udpbdRoot)); waitedMs += 100)
+            DelayThread(100 * 1000);
+        bdmProbeMassSlots("after-udpbd-settle");
+        bdmReprobeDevices();
+    }
 
     // MX4SIO initial discovery ("double tap"): the SIO2 SD card may still be completing its
     // internal power-up / SPI handshake after mx4sio_bd_irx links. If MX4SIO is enabled and loaded,
     // check if it was immediately found. If not, perform one bounded settle (~600ms) on this IO worker
     // thread and issue exactly one second refresh. Strictly one-shot so an absent card never delays later calls.
-    static int mx4sioSecondProbeDone = 0;
     if (!gEnableMX4SIO)
         mx4sioSecondProbeDone = 0;
     else if (mx4sioModLoaded && !mx4sioSecondProbeDone && !bdmAutoLaunch) {
@@ -1420,56 +1554,34 @@ void bdmLoadBlockDeviceModules(void)
         if (!bdmGetDeviceRootByType(BDM_TYPE_SDC, sdcRoot, sizeof(sdcRoot))) {
             mx4sioSecondProbeDone = 1;
             DelayThread(600 * 1000); // bounded settle for SIO2 SPI init
-            bdmForceDeviceRefresh(); // exactly one second probe
+            bdmReprobeDevices(); // exactly one second probe
         } else {
             mx4sioSecondProbeDone = 1; // found immediately -> done
         }
     }
 
-    // USB initial discovery -- the SAME double tap, for the same reason, and USB needs it MORE than
-    // MX4SIO does since fa1a18d4.
-    //
-    // USBMASS_BD is now loaded in bdmLoadCoreModules(), i.e. BEFORE this function runs. So
-    // iUSBModLoaded is already set on entry, USB is counted in both modsWere and modsNow, and the
-    // "a driver that arrived late needs one more look" refresh above can NEVER fire for it. USB
-    // silently lost the mechanism every other transport still has.
-    //
-    // A stick has real enumeration latency of its own -- bus reset, SET_ADDRESS, descriptors, SCSI
-    // INQUIRY/READ CAPACITY, then the FAT mount. The failure this produces is counter-intuitive and
-    // matches the hardware report exactly: a SLOW stick finishes late, its mount event lands while
-    // the device list and menu loop are up, and it publishes normally. A FAST stick finishes during
-    // early init -- its event is spent before anything can act on it -- and then nothing ever asks
-    // again, so it stays invisible until the user physically replugs it to manufacture a new event.
-    //
-    // One bounded settle and exactly one refresh, one-shot, so an absent or already-found stick
-    // never costs a later call anything.
-    // UNCONDITIONAL, unlike the MX4SIO probe above, and the difference is deliberate. MX4SIO asks
-    // "did any card show up?" because there is only ever one. USB can have SEVERAL sticks, and the
-    // reported failure is one of two going missing while the other is present -- so a
-    // "did any USB root answer?" guard would find the working stick, conclude all is well, and skip
-    // the very refresh the missing one needs. Ask again regardless of what is already mounted.
-    /* ONE settle, one probe, one refresh -- deliberately NOT a retry loop.
-     *
-     * A four-pass version (4 x 700 ms) was tried and did not help: the stick that needs a replug
-     * still needed one. That result matters more than the theory behind it, which was that a modern
-     * high-speed stick negotiating down to the PS2's USB 1.1 controller simply needed longer. If
-     * extra time were the missing ingredient, four passes would have found it.
-     *
-     * So do not reintroduce a loop or raise a pass count here. Up to 2.8 s of io-worker sleep at
-     * every boot, on every console, is a real cost paid by everyone -- and it bought nothing. The
-     * remaining fault is something other than "not enough time", and adding delay only hides how
-     * little is understood about it. */
-    static int usbSecondProbeDone = 0;
+    // Initial USB enumeration may finish before the menu can publish the attach event.
+    // Wait for the USB filesystem to answer, with the same two-second startup budget
+    // as Launchstation. Leave the later mount events and normal device refresh in charge.
     if (iUSBModLoaded && !usbSecondProbeDone && !bdmAutoLaunch) {
         usbSecondProbeDone = 1;
-        DelayThread(600 * 1000);               // bounded settle for USB enumeration + FAT mount
+        for (int waited = 0; waited < 2000; waited += 100) {
+            int dir = fileXioDopen("usb0:/");
+            if (dir >= 0) {
+                fileXioDclose(dir);
+                // Preserve the short window for a second USB volume to enumerate.
+                if (waited < 600)
+                    DelayThread((600 - waited) * 1000);
+                break;
+            }
+            DelayThread(100 * 1000);
+        }
         bdmProbeMassSlots("after-usb-settle"); // forces FatFs's lazy mount on every slot
-        bdmForceDeviceRefresh();               // exactly one second probe, covering every slot
+        bdmReprobeDevices();               // exactly one second probe, covering every slot
     }
 
     // Recheck late iLink roots once per enabled session on the IO worker.
     // Refresh even for immediate readiness or absence; mount events may precede the menu.
-    static int ilinkProbeDone = 0;
     if (!gEnableILK)
         ilinkProbeDone = 0;
     else if (iLinkModLoaded && !ilinkProbeDone && !bdmAutoLaunch) {
@@ -1481,8 +1593,47 @@ void bdmLoadBlockDeviceModules(void)
             DelayThread(250 * 1000);
         if (waitedMs > 0)
             LOG("[BDM] iLink root %s after ~%d ms\n", waitedMs < 3000 ? "appeared" : "not found", waitedMs);
-        bdmForceDeviceRefresh(); // publish either a newly ready root or the final absent result
+#ifdef __OPLDIAG
+        {
+            char status[64];
+            int d[8], m[4];
+            const char *found = waitedMs < 3000 ? "ok" : "NO";
+
+            // The drivers' own account of the search, when they have one: r bus resets, n nodes on the bus,
+            // u SBP-2 units, s the step the last unit reached and e its result (SBP2_DIAG_* in sbp2_disk.h);
+            // t answers to the drivers' requests, f errors the link controller reported (InvAck, RetEx, UResp),
+            // o requests that timed out. Before LOGIN, c finished searches and x the controller's interrupt
+            // bits at the last of those errors (struct iLinkDiag in iLink_internal.h);
+            // from LOGIN on, w the LOGIN pointer write's result and st the LOGIN status quadlet. The line stays
+            // short enough for the screen. waitedMs counts the 250 ms sleeps only, not the root checks between them.
+            if (!bdmDiagIlinkBlock("iLINK_HW_Manager", 0x57534E41, m, 4)) // ILINK_DIAG_TAG1
+                memset(m, 0, sizeof(m));
+            if (!bdmDiagIlinkBlock("IEEE1394_bd", 0x47414944, d, 8)) // SBP2_DIAG_TAG1
+                snprintf(status, sizeof(status), "ILINK man=%d bd=%d drive %s, slept %d ms", bdmDiagIlinkManResult,
+                         bdmDiagIlinkBdResult, waitedMs < 3000 ? "found" : "NOT found", waitedMs);
+            else if (d[3] < 6) // SBP2_DIAG_LOGIN not reached
+                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d c%d t%d f%d o%d x%08x", found, d[0], d[1],
+                         d[2], d[3], d[4], d[7], m[0], m[1], m[2], (unsigned int)m[3]);
+            else
+                snprintf(status, sizeof(status), "ILINK %s r%d n%d u%d s%d e%d w%d st%08x t%d f%d o%d", found, d[0],
+                         d[1], d[2], d[3], d[4], d[5], (unsigned int)d[6], m[0], m[1], m[2]);
+            host::ui().bootStatusStickyCopy(status);
+        }
+#endif
+        bdmReprobeDevices(); // publish either a newly ready root or the final absent result
     }
+#ifdef __OPLDIAG
+    else if (!iLinkModLoaded && !bdmDiagIlinkFailShown) {
+        // A driver that failed to load skips the wait above; the MASS line needs USB. Say it here,
+        // once, without touching ilinkProbeDone, so a later successful load still gets its wait.
+        char status[64];
+
+        bdmDiagIlinkFailShown = 1;
+        snprintf(status, sizeof(status), "ILINK man=%d bd=%d drivers did NOT load", bdmDiagIlinkManResult,
+                 bdmDiagIlinkBdResult);
+        host::ui().bootStatusStickyCopy(status);
+    }
+#endif
 }
 
 // Auto Loading retries its own mass device. The menu discovery settles above must not delay its IO
@@ -1591,6 +1742,7 @@ public:
     int checkVmc(item_list_t *itemList, char *name, int createSize) override;
     int createVmc(item_list_t *itemList, char *name, int createSize, int requireContiguous) override;
     char *prefix(item_list_t *itemList) override;
+    unsigned int listStamp(item_list_t *itemList) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
@@ -1622,15 +1774,15 @@ void BdmSource::init(item_list_t *itemList)
         return;
     }
     pDeviceData->bdmULSizePrev = -2;
-    pDeviceData->bdmModifiedCDPrev = 0;
-    pDeviceData->bdmModifiedDVDPrev = 0;
     pDeviceData->bdmGameCount = 0;
     pDeviceData->bdmGames = NULL;
     pDeviceData->bdmPs1GameCount = 0; // #120: separate VCD store (see bdm_device_data_t)
     pDeviceData->bdmPs1Games = NULL;
+    pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
     pDeviceData->ps1ScanFailed = 0;
     pDeviceData->ps1ScanRetries = 0;
     pDeviceData->FoldersCreated = 0;
+    pDeviceData->connectScanPending = 0;
     pDeviceData->bdmDeviceType = BDM_TYPE_UNKNOWN;
     pDeviceData->bdmHddIsLBA48 = -1;
     pDeviceData->ataHighestUDMAMode = -1;
@@ -1676,6 +1828,16 @@ int bdmTransportEnabled(int bdmDeviceType)
     }
 }
 
+// Whether a mounted device of this type gets no page: its transport is switched off, or BDM is. UDPBD and an
+// opted-in CF card keep BDM running under an explicit Off (bdmEffectiveStartMode), but only so that THEIR tabs can
+// exist: every other page stays hidden exactly as the user asked.
+int bdmPageWithheld(int bdmDeviceType)
+{
+    if (bdmTransportEnabled(bdmDeviceType) == 0)
+        return 1;
+    return gBDMStartMode == START_MODE_DISABLED && bdmDeviceType != BDM_TYPE_UDPBD && bdmDeviceType != BDM_TYPE_PCCF;
+}
+
 // Once per rise in the number of refused drives: plugging one in says why it will not appear, and
 // unplugging it re-arms the message (and withdraws it if it has not been shown yet).
 void BdmSupport::reportUnsupportedDrives()
@@ -1695,11 +1857,33 @@ static void bdmReportUnsupportedDrives(void)
     gBdmSupport.reportUnsupportedDrives();
 }
 
+// Keep storage setup with the library scan, after the other slots have been identified.
+static int bdmPrepareLibrary(item_list_t *itemList, bdm_device_data_t *device)
+{
+    if (!device->bdmPrefix[0])
+        return 0;
+    if (!device->FoldersCreated) {
+        if (!(itemList->flags & MODE_FLAG_READ_ONLY))
+            sbCreateFolders(device->bdmPrefix, 1);
+        device->FoldersCreated = 1;
+    }
+    if (host::library().listViewActive(itemList) != LIB_VIEW_PS1) {
+        char path[256];
+        if (!device->ThemesLoaded) {
+            snprintf(path, sizeof(path), "%sTHM", device->bdmPrefix);
+            device->ThemesLoaded = thmAddElements(path, "/", 1) > 0;
+        }
+        if (!device->LanguagesLoaded) {
+            snprintf(path, sizeof(path), "%sLNG", device->bdmPrefix);
+            device->LanguagesLoaded = lngAddLanguages(path, "/", itemList->mode) > 0;
+        }
+    }
+    return 1;
+}
+
 int BdmSource::needsUpdate(item_list_t *itemList)
 {
-    char path[256];
     int result = 0;
-    struct stat st;
 
     // If we made it here then BDM device mode has been started.
     bdmDeviceModeStarted = 1;
@@ -1711,20 +1895,47 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     bdmReportUnsupportedDrives();
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    pDeviceData->ps1RetryPass = 0;
+    if (pDeviceData->bdmDeviceTick < 0 || (unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount)
+        pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
+
+    // A published slot can still be waiting for its first list. If storage
+    // changed in between, check presence before touching any game folders.
+    opl_io_module_t *pOwner = (opl_io_module_t *)itemList->owner;
+    if (pDeviceData->connectScanPending) {
+        pDeviceData->connectScanPending = 0;
+        if (pOwner && pOwner->menuItem.visible && !bdmPageWithheld(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
+            if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount) {
+                pDeviceData->bdmDeviceTick = BdmGeneration;
+                result = bdmUpdateDeviceData(itemList);
+                if (result < 0) {
+                    sfxPlay(SFX_BD_DISCONNECT);
+                    return result;
+                }
+                if (pDeviceData->bdmMissCount) {
+                    pDeviceData->connectScanPending = 1;
+                    return 0;
+                }
+            }
+            pDeviceData->ForceRefresh = 0;
+            host::library().consumeDirty(itemList->mode);
+            return bdmPrepareLibrary(itemList, pDeviceData);
+        }
+    }
 
     // Check for forced refresh from deleting or renaming a game.
     if (pDeviceData->ForceRefresh != 0) {
         pDeviceData->ForceRefresh = 0;
+        pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
 
     // If the device menu is visible double check the device type and if support for this device type is enabled. If the user switches device support
     // to off for a bdm device we want to hide the menu even though the drivers are still loaded and the device is being detected by bdm.
-    opl_io_module_t *pOwner = (opl_io_module_t *)itemList->owner;
     if (pOwner != NULL && pOwner->menuItem.visible == 1) {
         // If the device page is visible but the device support is not enabled, hide the device page.
-        if (bdmTransportEnabled(pDeviceData->bdmDeviceType) == 0) {
+        if (bdmPageWithheld(pDeviceData->bdmDeviceType)) {
             pOwner->menuItem.visible = 0;
             host::app().moduleUpdateMenu(itemList->mode, 0, 0);
             // All Games may have gathered this page's rows while it was still shown (a Game Sources
@@ -1739,7 +1950,15 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // mmceNeedsUpdate checks it first). Otherwise a device already scanned this BdmGeneration -- which
     // every USB stick is, the moment its ISO list loads -- short-circuits at the gate and never
     // rescans, leaving the VCD (PS1/POPSTARTER) list permanently empty on USB/BDM while MMCE worked.
-    if (host::library().consumeDirty(itemList->mode)) {
+    // Manual start can inherit a pending view before the slot has an identity (#775).
+    // Only an already published device can rebuild without a presence check.
+    if (pOwner && pOwner->menuItem.visible && bdmModeMountedRoot(itemList->mode) && host::library().consumeDirty(itemList->mode)) {
+        // L3 also returns to the root. Retire the subfolder's rows even when the
+        // destination is PS1 only, and consume the reset in this same rebuild.
+        if (folderConsumeDirty(itemList->mode))
+            pDeviceData->ps2Scanned = 0;
+        if (!host::library().viewCanReusePending(itemList->mode))
+            pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
         pDeviceData->ps1ScanRetries = 0;
         return 1;
     }
@@ -1770,9 +1989,15 @@ int BdmSource::needsUpdate(item_list_t *itemList)
                pDeviceData->bdmMissCount == 0 &&
                (host::library().listViewActive(itemList) == LIB_VIEW_PS1 || host::library().listViewActive(itemList) == LIB_VIEW_MIXED)) {
         pDeviceData->ps1ScanRetries++;
+        pDeviceData->ps1RetryPass = 1 + host::library().listViewActive(itemList); // the view it was meant for
         return 1;
     }
-    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration && pDeviceData->bdmULSizePrev != -2) {
+    // A PS1-first boot never scans CD/DVD, so its PS2 size sentinel stays at -2.
+    // Only spare a published complete page. Hidden slots and disconnect retries still probe.
+    const bool ps1Ready = pOwner && pOwner->menuItem.visible && pDeviceData->ps1Scanned && !pDeviceData->ps1ScanFailed &&
+                          host::library().listViewActive(itemList) == LIB_VIEW_PS1;
+    if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration &&
+        !pDeviceData->identityPending && (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
         if (pOwner != NULL && pOwner->menuItem.visible == 0)
             return 0;
         // While a network page is inside its disconnect grace window (bdmMissCount > 0, set by the
@@ -1783,6 +2008,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
             return 0;
     }
     pDeviceData->bdmDeviceTick = BdmGeneration;
+    const unsigned int probeGeneration = BdmGeneration; // the probe below speaks for this generation only
 
     // ONE module-load attempt per device GENERATION, not one per rescan pass.
     //
@@ -1814,6 +2040,24 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // Check if the device has been connected or removed. "No change" means nothing to do, including
     // for a page whose first scan failed (see the -2 note above).
     result = bdmUpdateDeviceData(itemList);
+    if (result != 0 || pDeviceData->bdmMissCount)
+        pDeviceData->ps1Scanned = pDeviceData->ps2Scanned = 0;
+    // The probe found the same device with nothing changed: the rows shown are this generation's. Anything
+    // else leaves them unconfirmed until update() publishes the rescan.
+    // A new identity: the rows shown are not dated until update() reads them. An identity still unproven (the
+    // check could not read the volume) keeps the dates but confirms nothing, and listStamp refuses the page
+    // meanwhile; when the check reads the volume again and finds it unchanged, the rows read from it are
+    // confirmed as before, and a different volume comes back as result 1. The same device answering with
+    // nothing changed confirms rows that were read from it. A miss or a disconnect leaves the date as it
+    // was: older than the generation, so nothing saves through those rows meanwhile.
+    if (result == 1) {
+        pDeviceData->ps2RowsGeneration = pDeviceData->ps1RowsGeneration = 0;
+    } else if (result == 0 && !pDeviceData->bdmMissCount && !pDeviceData->identityPending) {
+        if (pDeviceData->ps2RowsGeneration != 0)
+            pDeviceData->ps2RowsGeneration = probeGeneration + 1;
+        if (pDeviceData->ps1RowsGeneration != 0)
+            pDeviceData->ps1RowsGeneration = probeGeneration + 1;
+    }
     if (result == 0)
         return 0;
 
@@ -1821,60 +2065,42 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     if (result == -1) {
         sfxPlay(SFX_BD_DISCONNECT);
         return result;
-    } else if (result == 1)
+    } else if (result == 1) {
         sfxPlay(SFX_BD_CONNECT);
-
-    // Belt-and-suspenders: never create the library tree at an empty prefix (= the CWD/boot folder).
-    // A read-only server would acknowledge the folders and drop them.
-    if (!pDeviceData->FoldersCreated && pDeviceData->bdmPrefix[0] != '\0') {
-        if (!(itemList->flags & MODE_FLAG_READ_ONLY))
-            sbCreateFolders(pDeviceData->bdmPrefix, 1);
-        pDeviceData->FoldersCreated = 1;
+        host::library().consumeDirty(itemList->mode); // the connect scan includes the pending view
     }
 
-    // VCD view: while this device shows its VCD list, skip the disc-folder heuristics (it refreshes on
-    // L3 toggle / manual refresh only). The toggle's forced rescan is consumed ABOVE the device-tick
-    // gate (see libViewConsumeDirty near the top) so the per-generation cache can't swallow it.
-    // Return `result`, not 0: on the connect pass it is 1, and that pass is what builds a newly
-    // attached device's first list. Returning 0 left a page whose remembered view was PS1 blank until
-    // L3 or a view change forced a rescan (found while investigating FifthFox's empty BDM pages).
-    if (host::library().listViewActive(itemList) == LIB_VIEW_PS1)
-        return result;
-
-    snprintf(path, sizeof(path), "%sCD", pDeviceData->bdmPrefix);
-    if (stat(path, &st) != 0)
-        st.st_mtime = 0;
-    if (pDeviceData->bdmModifiedCDPrev != st.st_mtime) {
-        pDeviceData->bdmModifiedCDPrev = st.st_mtime;
-        result = 1;
+    // The single worker counts this request until it returns. Publish the slot
+    // now and put the library walk behind the remaining probes. Never defer a
+    // second time, and scan inline if the queue cannot accept the continuation.
+    if (result == 1 && bdmModeMountedRoot(itemList->mode) && ioGetPending(IO_MENU_UPDATE_DEFFERED) > 1 &&
+        ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode) == IO_OK) {
+        pDeviceData->connectScanPending = 1;
+        return 0;
     }
 
-    snprintf(path, sizeof(path), "%sDVD", pDeviceData->bdmPrefix);
-    if (stat(path, &st) != 0)
-        st.st_mtime = 0;
-    if (pDeviceData->bdmModifiedDVDPrev != st.st_mtime) {
-        pDeviceData->bdmModifiedDVDPrev = st.st_mtime;
-        result = 1;
-    }
+    return bdmPrepareLibrary(itemList, pDeviceData);
+}
 
-    if (!sbIsSameSize(pDeviceData->bdmPrefix, pDeviceData->bdmULSizePrev))
-        result = 1;
+// Single list worker. Keep only numbers here, never a pointer into a slot
+// that may have gone away by the time the debug HUD paints the next frame.
+static volatile int scanSlot, scanSystem;
+static volatile clock_t scanStart;
 
-    // update Themes
-    if (!pDeviceData->ThemesLoaded) {
-        snprintf(path, sizeof(path), "%sTHM", pDeviceData->bdmPrefix);
-        if (thmAddElements(path, "/", 1) > 0)
-            pDeviceData->ThemesLoaded = 1;
-    }
+static void bdmScanStage(int mode, int system)
+{
+    scanSlot = mode - BDM_MODE;
+    scanStart = clock();
+    scanSystem = system;
+}
 
-    // update Languages
-    if (!pDeviceData->LanguagesLoaded) {
-        snprintf(path, sizeof(path), "%sLNG", pDeviceData->bdmPrefix);
-        if (lngAddLanguages(path, "/", itemList->mode) > 0)
-            pDeviceData->LanguagesLoaded = 1;
-    }
-
-    return result;
+void bdmScanStatus(char *out, int size)
+{
+    const int system = scanSystem;
+    if (system)
+        snprintf(out, size, "m%d/PS%d %ums ", scanSlot, system, (unsigned int)(clock() - scanStart) / 1000);
+    else
+        out[0] = 0;
 }
 
 int BdmSource::update(item_list_t *itemList)
@@ -1882,41 +2108,93 @@ int BdmSource::update(item_list_t *itemList)
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     int view = host::library().listViewActive(itemList);
     int result = 0;
+    bool rowsReplaced = false;
+    // The generation these reads belong to: a device event while they block must not date them later.
+    const unsigned int scanGeneration = BdmGeneration;
+
+    // An L3 committed between needsUpdate and here changed the view: this is a full pass for that view.
+    if (pDeviceData->ps1RetryPass != 0 && pDeviceData->ps1RetryPass != 1 + view)
+        pDeviceData->ps1RetryPass = 0;
 
     // #120: each view scans into its OWN array (see bdm_device_data_t). Previously both shared
     // bdmGames, so a VCD scan reporting failure (r < 0) left the ISO list published under the VCD
     // view -- the L3 toggle then "never changed the list" (Nathan, HW, ATA/HDD_BD), and a device with
     // no POPS folder hit that on every single toggle.
     // CF games are native PS2 only: no PS1 core can restore the PC CARD transport.
-    if (pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED)) {
+    const int wantsPs1 = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED);
+    const int reusePs1 = host::library().viewCanReusePending(itemList->mode) && pDeviceData->ps1Scanned &&
+                         !pDeviceData->ps1ScanFailed && !pDeviceData->ForceRefresh && !pDeviceData->bdmMissCount &&
+                         (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
+    if (wantsPs1 && !reusePs1) {
         char ps1Prefix[BDM_DEVICE_ROOT_MAX + 2];
         bdmBuildPs1Prefix(ps1Prefix, sizeof(ps1Prefix), itemList->mode); // device root, NOT gBDMPrefix
         // Ordinary BDM devices merge both cores. UDPBD deliberately publishes Ember ONLY:
         // POPSTARTER resets the IOP and cannot restore that network block device, while Ember keeps
         // the live mount. A listed row must never be a title this transport cannot launch.
-        int r = (pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD) ?
-                    cueFillGameList(ps1Prefix, &pDeviceData->bdmPs1Games) :
-                    ps1FillGameList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount);
-        if (r >= 0) // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
+        bdmScanStage(itemList->mode, 1);
+        const int rowsBefore = pDeviceData->bdmPs1GameCount;
+        int r = ps1ReadCachedList(ps1Prefix, &pDeviceData->bdmPs1Games, pDeviceData->bdmPs1GameCount,
+                                  itemList->mode, pDeviceData->bdmDeviceType,
+                                  (itemList->flags & MODE_FLAG_READ_ONLY) != 0,
+                                  pDeviceData->bdmDeviceType == BDM_TYPE_UDPBD);
+        scanSystem = 0;
+        if (r >= 0) { // r < 0: transient scan failure -> keep THIS view's last-good (empty if never scanned)
             pDeviceData->bdmPs1GameCount = r;
+            rowsReplaced = true;
+        }
         // UDPBD scans Ember alone; ignore the union scanner's previous-device retry flag.
         pDeviceData->ps1ScanFailed = r < 0 || (pDeviceData->bdmDeviceType != BDM_TYPE_UDPBD && ps1GameListNeedsRetry());
+        pDeviceData->ps1Scanned = !pDeviceData->ps1ScanFailed;
+        // A failed or partial read may keep rows from before (another device's, after a swap): date the list
+        // only when it was read whole, or when it held no rows to keep.
+        if ((!pDeviceData->ps1ScanFailed || rowsBefore == 0) && !pDeviceData->identityPending)
+            pDeviceData->ps1RowsGeneration = scanGeneration + 1;
         if (!pDeviceData->ps1ScanFailed)
             pDeviceData->ps1ScanRetries = 0;
-        result += pDeviceData->bdmPs1GameCount;
     }
-    if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
+    if (wantsPs1)
+        result += pDeviceData->bdmPs1GameCount;
+    // A PS1 retry pass re-reads only the PS1 folders. Nothing told us the PS2 folders changed, and
+    // rescanning them on every retry (up to BDM_PS1_SCAN_RETRY_MAX, one every ~2 s of idle) kept the
+    // I/O worker busy long enough to stall covers, music and the settings save.
+    // An L3 switch back to PS2 or Mixed keeps the CD/DVD list read in this device generation,
+    // as the PS1 list above does. Official OPL never rereads a list just to change what is shown.
+    const int reusePs2 = host::library().viewCanReusePending(itemList->mode) && pDeviceData->ps2Scanned &&
+                         !pDeviceData->bdmMissCount && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
+    if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && !reusePs2) {
         const char *sub = folderGetSub(itemList->mode);
+        sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
+        bdmScanStage(itemList->mode, 2);
+        // On failure sbReadList returns the previous count but leaves the size untouched.
+        int size = -2;
         sbListCacheReadOnly = (itemList->flags & MODE_FLAG_READ_ONLY) != 0;
-        sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &pDeviceData->bdmULSizePrev, &pDeviceData->bdmGameCount);
+        sbReadList(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, sub, &size, &pDeviceData->bdmGameCount);
         sbListCacheReadOnly = 0;
+        pDeviceData->ps2Scanned = size != -2;
+        if (pDeviceData->ps2Scanned) {
+            pDeviceData->bdmULSizePrev = size;
+            rowsReplaced = true;
+        }
+        // sbReadList keeps the previous rows when it fails: date the list only when it was read, or is empty.
+        if ((pDeviceData->ps2Scanned || pDeviceData->bdmGameCount == 0) && !pDeviceData->identityPending)
+            pDeviceData->ps2RowsGeneration = scanGeneration + 1;
+        scanSystem = 0;
         // Still -2 after a root scan = neither CD nor DVD would open and there is no ul.cfg. Say where
         // it looked rather than leave a silently empty page. Only a connect, SELECT, L3 or
         // delete/rename pass scans, so this cannot repeat on its own.
         if (pDeviceData->bdmULSizePrev == -2 && sub[0] == '\0' && pDeviceData->bdmPrefix[0] != '\0')
             host::app().setErrorPath(_STR_BDM_PS2_FOLDERS_UNREADABLE, pDeviceData->bdmPrefix, sbGetReadListError());
-        result += pDeviceData->bdmGameCount;
     }
+    if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
+        result += pDeviceData->bdmGameCount;
+    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
+    // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
+    //
+    // Rows read while the slot's identity is unproven (Menu > Refresh reads without a probe) may be another
+    // volume's, and their list still carries the old date. The volume the slot was identified as must not confirm
+    // them when it answers again, so it is forgotten: the next answer identifies the slot and reads the rows anew.
+    if (rowsReplaced && pDeviceData->identityPending)
+        pDeviceData->volumeId = BDM_VOLUME_ID_UNKNOWN;
     return result;
 }
 
@@ -2025,7 +2303,7 @@ void BdmSource::rename(item_list_t *itemList, int id, char *newName)
         // so the rename would quietly do nothing; and where a .VCD of the same name exists (a game
         // held for BOTH cores, which the merged list makes an ordinary case) it would rename the
         // POPSTARTER file instead. Renaming the wrong file is the worse half of that.
-        if ((cueIsCueEntry(game) ? cueRenameGame(vcdPrefix, game->name, newName) : vcdRenameFile(vcdPrefix, game->name, newName)) == 0)
+        if ((cueIsCueEntry(game) ? cueRenameGame(vcdPrefix, game->name, newName) : vcdRenameFile(vcdPrefix, game->name, newName, game->vcdFolder)) == 0)
             pDeviceData->ForceRefresh = 1; // the queued menu update re-scans both libraries
         return;
     }
@@ -2056,19 +2334,11 @@ config_set_t *BdmSource::config(item_list_t *itemList, int id)
         size_t len = strlen(home);
         static char madeCfgDir[256];
         snprintf(cfgDir, sizeof(cfgDir), "%s%sCFG/", home, (home[len - 1] == '/' || home[len - 1] == ':') ? "" : "/");
-        // A memory card home has no CFG folder, and saving the settings does not create one. Once per folder.
-        if (strcmp(madeCfgDir, cfgDir) != 0) {
-            char dir[256];
-            snprintf(dir, sizeof(dir), "%s", cfgDir);
-            dir[strlen(dir) - 1] = '\0';
-            if (mkdir(dir, 0777) == 0) // a failure is tried again on the next selection
-                snprintf(madeCfgDir, sizeof(madeCfgDir), "%s", cfgDir);
-        }
+        sbMakeCfgDirOnce(cfgDir, madeCfgDir, sizeof(madeCfgDir));
         useCfgDir = 1;
     }
-    config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL);
+    config = sbPopulateConfigIn(game, pDeviceData->bdmPrefix, "/", useCfgDir ? cfgDir : NULL, pDeviceData->bdmPrefix);
     ps1Size(itemList, game, config);
-    bdmLogIdentityDiagnosticLive("config-create", itemList, config);
     return config;
 }
 
@@ -2102,6 +2372,10 @@ int BdmSource::textId(item_list_t *itemList)
     int mode = _STR_BDM_GAMES;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    // A page whose device data was released (NBD teardown) and not allocated again keeps the generic
+    // label: menu refreshes still reach it while it stays hidden.
+    if (pDeviceData == NULL)
+        return _STR_BDM_GAMES;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = _STR_USB_GAMES;
@@ -2124,6 +2398,10 @@ int BdmSource::iconId(item_list_t *itemList)
     int mode = BDM_ICON;
 
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    // A page whose device data was released (NBD teardown) and not allocated again keeps the generic
+    // icon: menu refreshes still reach it while it stays hidden.
+    if (pDeviceData == NULL)
+        return BDM_ICON;
 
     if (bdmDriverIsUSB(pDeviceData->bdmDriver))
         mode = USB_ICON;
@@ -2152,6 +2430,7 @@ void BdmSource::cleanUp(item_list_t *itemList, int exception)
         free(pDeviceData->bdmPs1Games); // #120: free the separate VCD store too
         free(pDeviceData);
         itemList->priv = NULL;
+        itemList->enabled = 0;
 
         //      if ((exception & UNMOUNT_EXCEPTION) == 0)
         //          ...
@@ -2215,6 +2494,27 @@ char *BdmSource::prefix(item_list_t *itemList)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
     return pDeviceData != NULL ? pDeviceData->bdmPrefix : NULL;
+}
+
+// The BDM generation every list the page shows was read or confirmed in. A list undated (not read whole since
+// a reset or device change), or two lists dated apart, answer a value no generation takes.
+unsigned int BdmSource::listStamp(item_list_t *itemList)
+{
+    bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    if (pDeviceData == NULL || pDeviceData->identityPending) // whose volume this is is not yet known
+        return 0xFFFFFFFFu;
+    const int view = host::library().listViewActive(itemList);
+    const bool showsPs2 = view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED;
+    const bool showsPs1 = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED);
+    unsigned int date = 0;
+    if (showsPs2)
+        date = pDeviceData->ps2RowsGeneration;
+    if (showsPs1) {
+        if (showsPs2 && pDeviceData->ps1RowsGeneration != date)
+            return 0xFFFFFFFFu;
+        date = pDeviceData->ps1RowsGeneration;
+    }
+    return date != 0 ? date - 1 : 0xFFFFFFFFu;
 }
 
 // The launch and row-view entry points live in bdmlaunch.cpp / below as free functions other code calls directly;
@@ -2392,7 +2692,8 @@ int BdmSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
         return 0;
     partition[0] = '\0';
     bdmBuildPs1Prefix(root, sizeof(root), itemList->mode);
-    return saveIconPs1Directory(root, name, *ember, directory, directorySize);
+    return *ember ? saveIconPs1Directory(root, name, 1, directory, directorySize)
+                  : vcdBuildGamePath(root, name, bdmActiveGame(itemList, id)->vcdFolder, "", directory, directorySize);
 }
 
 int BdmSource::saveCueSettings(item_list_t *itemList, int id, const char *name, config_set_t *configSet)

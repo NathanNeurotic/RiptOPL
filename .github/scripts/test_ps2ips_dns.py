@@ -22,7 +22,7 @@ harness = r'''
 typedef short s16;
 typedef int s32;
 typedef struct { unsigned int addr; } ip_addr_t;
-struct hostent_res { s16 h_addrtype; s16 h_length; ip_addr_t h_addr; };
+struct hostent_res { s16 h_addrtype; s16 h_length; ip_addr_t address; };
 typedef struct { s32 result; struct hostent_res hostent; } gethostbyname_res_pkt;
 struct hostent { char *h_name; char **h_aliases; int h_addrtype; int h_length; char **h_addr_list; };
 static char _rpc_buffer[128];
@@ -30,8 +30,17 @@ static char _rpc_buffer[128];
 static ip_addr_t s_hostent_addr = {0x0401a8c0}; /* 192.168.1.4 */
 static char *s_phostent_addr[2] = {(char *)&s_hostent_addr, NULL};
 static struct hostent s_hostent = {"retroachievements.org", NULL, 2, 4, s_phostent_addr};
-static int fail;
-static struct hostent *gethostbyname(const char *name) { (void)name; return fail ? NULL : &s_hostent; }
+static int mode;
+static struct hostent *gethostbyname(const char *name)
+{
+    (void)name;
+    if (mode == 1)
+        return NULL;
+    s_hostent.h_addr_list = (mode == 2) ? NULL : s_phostent_addr;
+    s_phostent_addr[0] = (mode == 3) ? NULL : (char *)&s_hostent_addr;
+    s_hostent.h_length = (mode == 4) ? 6 : 4;
+    return &s_hostent;
+}
 @FUNCTION@
 int main(void)
 {
@@ -40,10 +49,12 @@ int main(void)
     strcpy(_rpc_buffer, "retroachievements.org");
     do_gethostbyname(&pkt, sizeof(pkt));
     assert(pkt.result == 0 && pkt.hostent.h_length == 4);
-    assert(pkt.hostent.h_addr.addr == 0x0401a8c0); /* the address, not &s_hostent_addr */
-    fail = 1;
-    do_gethostbyname(&pkt, sizeof(pkt));
-    assert(pkt.result == -1);
+    assert(pkt.hostent.address.addr == 0x0401a8c0); /* the address, not &s_hostent_addr */
+    for (mode = 1; mode <= 4; mode++) {
+        memset(&pkt, 0xAA, sizeof(pkt));
+        do_gethostbyname(&pkt, sizeof(pkt));
+        assert(pkt.result == -1);
+    }
     puts("ok");
     return 0;
 }

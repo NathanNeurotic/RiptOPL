@@ -27,9 +27,24 @@ void artIndexSetOwnerThread(int threadId)
     gArtIndex.setOwnerThread(threadId);
 }
 
+void artIndexSetAbortFlag(volatile int *abortRequested)
+{
+    gArtIndex.setAbortFlag(abortRequested);
+}
+
 int artIndexMayExist(const char *fullPath)
 {
     return gArtIndex.mayExist(fullPath);
+}
+
+int artIndexMayExistCached(const char *fullPath)
+{
+    return gArtIndex.mayExistCached(fullPath);
+}
+
+void artIndexNoteAbsent(const char *fullPath)
+{
+    gArtIndex.noteAbsent(fullPath);
 }
 
 int artIndexFindPicture(const char *stemPath, char *out, int outSize)
@@ -40,6 +55,11 @@ int artIndexFindPicture(const char *stemPath, char *out, int outSize)
 void artIndexInvalidate(void)
 {
     gArtIndex.invalidate();
+}
+
+void artIndexInvalidateDevice(const char *prefix)
+{
+    gArtIndex.invalidateDevice(prefix);
 }
 
 void artIndexDebug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed)
@@ -66,14 +86,14 @@ unsigned int ArtIndex::hashName(const char *s, size_t n)
     return h;
 }
 
-// Where a picture's extension starts (its last '.') when it is .png, .jpg or .jpeg in any letter case; -1 otherwise.
+// Where a picture's extension starts (its last '.') when it is .png in any letter case; -1 otherwise.
 int ArtIndex::pictureExt(const char *name)
 {
     const char *dot = strrchr(name, '.');
 
     if (dot == NULL || dot == name)
         return -1;
-    if (strcasecmp(dot, ".png") && strcasecmp(dot, ".jpg") && strcasecmp(dot, ".jpeg"))
+    if (strcasecmp(dot, ".png"))
         return -1;
     return (int)(dot - name);
 }
@@ -91,14 +111,26 @@ int ArtIndex::picCmp(const void *a, const void *b)
 // Owner thread only (see build()).
 void ArtIndex::release(Dir *slot)
 {
+    unsigned int *hashes;
+    Pic *pics;
+    char *names;
+
+    // Detach buffers under DIntr() so GUI-thread mayExistCached() cannot observe valid == 1
+    // alongside freed pointers or reordered writes.
+    DIntr();
     slot->valid = 0;
-    free(slot->hashes);
-    free(slot->pics);
-    free(slot->names);
+    hashes = slot->hashes;
+    pics = slot->pics;
+    names = slot->names;
     slot->hashes = NULL;
     slot->pics = NULL;
     slot->names = NULL;
     slot->count = slot->picCount = 0;
+    EIntr();
+
+    free(hashes);
+    free(pics);
+    free(names);
 }
 
 int ArtIndex::hashCmp(const void *a, const void *b)
@@ -146,8 +178,18 @@ int ArtIndex::splitPath(const char *fullPath, char *dirOut, int dirMax, const ch
 // every single probe.
 ArtIndex::Dir *ArtIndex::build(const char *dir)
 {
-    Dir *slot = &slots_[next_];
-    next_ = (next_ + 1) % kSlots;
+    const unsigned int generation = gen_;
+    // An empty slot first: a hotplug leaves the BDM ones empty, and an aborted sweep its own. Only when
+    // every slot holds a folder is the next in turn replaced, whichever device it was read from.
+    Dir *slot = NULL;
+    for (int i = 0; i < kSlots && slot == NULL; i++) {
+        if (slots_[i].dir[0] == '\0')
+            slot = &slots_[i];
+    }
+    if (slot == NULL) {
+        slot = &slots_[next_];
+        next_ = (next_ + 1) % kSlots;
+    }
 
     // Safe to free here and ONLY here: this runs on the owner thread, which is the only thread that
     // ever reads these buffers. invalidate() deliberately does not free for exactly this reason.
@@ -188,15 +230,18 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         return slot;
     }
 
-    unsigned int *hashes = (unsigned int *)malloc(kMaxEntries * sizeof(unsigned int));
+    const bool hashOnly = !strncmp(dir, "mass", 4); // mmce never reaches here: see notIndexed
+    const int capacity = hashOnly ? kMaxHashes : kMaxEntries;
+    unsigned int *hashes = (unsigned int *)malloc(capacity * sizeof(unsigned int));
     if (hashes == NULL) {
         closedir(d);
         return slot;
     }
 
-    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for any letter case and for .jpg.
+    // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case
+    // on case-sensitive mounts. FAT/exFAT ("mass*") is case-insensitive and uses hash-only indexing.
     // Best effort: if either buffer cannot be had, or the names outgrow kNamesMax, the slot keeps no names.
-    Pic *pics = (Pic *)malloc(kMaxEntries * sizeof(Pic));
+    Pic *pics = hashOnly ? NULL : (Pic *)malloc(kMaxEntries * sizeof(Pic));
     int picCount = 0, namesUsed = 0, namesSize = 16 * 1024;
     char *names = pics != NULL ? (char *)malloc(namesSize) : NULL;
 
@@ -207,8 +252,16 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     // POSIX readdir returns NULL for BOTH end-of-directory and an I/O error. UDPFS can lose a
     // session halfway through this sweep: publishing the entries collected before that failure as a
     // complete index would hide every omitted cover. Only a completed listing may answer "absent".
+    // No time limit: a listing reads what ONE missing name reads, plus a call per entry, so a folder that is slow
+    // to list is one where every missing picture costs seconds (2.9 s and 4.4 s measured on hardware). Given up at
+    // 1.5 s, exactly those folders stayed unlisted. MMCE, where a listing took 35 s and then failed, has none.
+    int aborted = 0;
     int readError = 0;
     for (;;) {
+        if ((abortFlag_ != NULL && *abortFlag_ != 0) || gen_ != generation) {
+            aborted = 1;
+            break;
+        }
         errno = 0;
         if ((e = readdir(d)) == NULL) {
             readError = errno;
@@ -217,7 +270,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         if (e->d_name[0] == '\0' || e->d_name[0] == '.')
             continue;
 
-        if (n >= kMaxEntries) {
+        if (n >= capacity) {
             overflowed = 1;
             break;
         }
@@ -245,7 +298,17 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         }
     }
 
-    closedir(d);
+    if (aborted) {
+        closedir(d);
+        free(hashes);
+        free(pics);
+        free(names);
+        slot->dir[0] = '\0';
+        return slot;
+    }
+
+    if (closedir(d) < 0 && !readError)
+        readError = errno ? errno : EIO;
 
     if (names == NULL) {
         free(pics);
@@ -265,7 +328,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     if (overflowed) {
         // A partial listing is the one thing that could make this answer "absent" about a file that
         // exists. Throw it away rather than hold a truthful-looking half-index.
-        LOG("ARTINDEX: '%s' has more than %d entries -- not indexing\n", dir, kMaxEntries);
+        LOG("ARTINDEX: '%s' has more than %d entries -- not indexing\n", dir, capacity);
         free(hashes);
         free(pics);
         free(names);
@@ -276,20 +339,47 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     if (pics != NULL)
         qsort(pics, picCount, sizeof(Pic), &picCmp);
 
-    // Publish order matters even on one thread: valid LAST, so the slot is never readable with a
-    // count that does not match its buffer.
+    // Give back what the folder did not use: the buffers above are sized for the directory limit, so an
+    // untrimmed slot holds ~64 KiB whatever the folder size. Trimmed, a slot costs what its folder
+    // holds, which is what lets kSlots cover every device at once. An empty list keeps one element:
+    // pics must stay non-NULL (NULL means "names not kept, probe the device"), and a POPS folder
+    // usually has VCDs but no pictures. A failed shrink keeps the block.
+    unsigned int *fit = (unsigned int *)realloc(hashes, (n > 0 ? n : 1) * sizeof(unsigned int));
+    if (fit != NULL)
+        hashes = fit;
+    if (pics != NULL) {
+        Pic *fitPics = (Pic *)realloc(pics, (picCount > 0 ? picCount : 1) * sizeof(Pic));
+        if (fitPics != NULL)
+            pics = fitPics;
+        char *fitNames = (char *)realloc(names, namesUsed > 0 ? namesUsed : 1);
+        if (fitNames != NULL)
+            names = fitNames;
+    }
+
+    // A hotplug or settings apply may have invalidated the index during the sweep. Publish
+    // only if the device generation still matches, and set valid after all its data is in place.
+    DIntr();
+    if (gen_ != generation) {
+        slot->dir[0] = '\0';
+        EIntr();
+        free(hashes);
+        free(pics);
+        free(names);
+        return slot;
+    }
     slot->hashes = hashes;
     slot->count = n;
     slot->pics = pics;
     slot->picCount = picCount;
     slot->names = names;
     slot->valid = 1;
+    EIntr();
 
     LOG("ARTINDEX: '%s' indexed, %d entries (%d pictures%s)\n", dir, n, picCount, pics != NULL ? "" : ", names not kept");
     return slot;
 }
 
-ArtIndex::Dir *ArtIndex::slotFor(const char *dir)
+ArtIndex::Dir *ArtIndex::cachedSlotFor(const char *dir)
 {
     int i;
 
@@ -298,7 +388,96 @@ ArtIndex::Dir *ArtIndex::slotFor(const char *dir)
             return &slots_[i];
     }
 
-    return build(dir);
+    return NULL;
+}
+
+ArtIndex::Dir *ArtIndex::slotFor(const char *dir)
+{
+    Dir *slot = cachedSlotFor(dir);
+    return slot != NULL ? slot : build(dir);
+}
+
+bool ArtIndex::contains(const Dir &slot, unsigned int hash)
+{
+    return bsearch(&hash, slot.hashes, slot.count, sizeof(hash), &hashCmp) != NULL;
+}
+
+// Paths this index must never list, so every probe for them is a direct open.
+//
+// SMB / backslash paths: splitPath expects '/' directory separators.
+//
+// UDPFS (original #1070): listing a folder costs one network round trip per entry, and an ART folder
+// holds several files per game, so the sweep held the art worker for seconds before the first cover --
+// and again after ART discovery invalidated it. A missing cover there is one fast open. The listing is
+// also only as complete as the server says: PS2-Servers ends a listing early when it cannot stat one
+// entry, which this index would take as "every later cover is absent".
+//
+// MMCE ("mmce0:", "mmce1:") for the same reason, only worse: mmceman serves each readdir entry as its own
+// SIO2 transaction with a 1 s timeout, on the bus the pad and the music also use. Hardware (build
+// 123b39e, MMCE Games page): the art worker sat in one cover for ~35 s with no file opened, the HUD's
+// failed-sweep count then went 0 -> 1, and the covers loaded at once from direct opens (7-61 ms). A big
+// ART folder cannot be listed in any time a user will wait for, and a listing that ends in a timeout
+// answers nothing. So a missing picture on MMCE is one open for each NAME it could have (1.2-1.5 s each on
+// that card, same recording): a game with no background and no screenshots is asked for six, with the OPL
+// Manager names. noteAbsent() is what makes each of them once per card. The card's art lives on a FAT/exFAT SD
+// card, whose name lookup ignores letter case, so a direct open of "SLUS_123.45_COV.png" also finds
+// "Slus_123.45_cov.PNG".
+bool ArtIndex::notIndexed(const char *path)
+{
+    return strchr(path, '\\') != NULL || !strncmp(path, "smb", 3) || !strncmp(path, "udpfs", 5) || !strncmp(path, "mmce", 4);
+}
+
+// FNV-1a again, over the whole uppercased path and in 64 bits: unlike a listing's hash, which only ever sends a
+// probe to the device, a match here IS the answer, so two paths must not share one.
+unsigned long long ArtIndex::hashPath(const char *path)
+{
+    unsigned long long h = 14695981039346656037ULL;
+
+    for (; *path != '\0'; path++) {
+        unsigned char c = (unsigned char)*path;
+        if (c >= 'a' && c <= 'z')
+            c = (unsigned char)(c - 'a' + 'A');
+        h ^= c;
+        h *= 1099511628211ULL;
+    }
+
+    return h != 0 ? h : 1; // 0 marks a free entry
+}
+
+// No generation check, unlike build(): a sweep describes a folder as it was seconds ago, while this is the
+// answer of the one open that has just ended.
+void ArtIndex::noteAbsent(const char *fullPath)
+{
+    if (fullPath == NULL || strncmp(fullPath, "mmce", 4) != 0)
+        return;
+
+    const unsigned long long key = hashPath(fullPath);
+    const int set = (int)(key % kAbsentSets);
+    int way = 0;
+
+    DIntr();
+    while (way < kAbsentWays && absent_[set][way] != key)
+        way++;
+    if (way == kAbsentWays)
+        absent_[set][absentNext_[set]++ % kAbsentWays] = key;
+    EIntr();
+}
+
+bool ArtIndex::knownAbsent(const char *fullPath) const
+{
+    if (strncmp(fullPath, "mmce", 4) != 0)
+        return false;
+
+    const unsigned long long key = hashPath(fullPath);
+    const unsigned long long *set = absent_[key % kAbsentSets];
+    bool known = false;
+
+    DIntr();
+    for (int way = 0; way < kAbsentWays; way++)
+        known |= set[way] == key;
+    EIntr();
+
+    return known;
 }
 
 int ArtIndex::mayExist(const char *fullPath)
@@ -309,25 +488,28 @@ int ArtIndex::mayExist(const char *fullPath)
     if (fullPath == NULL || fullPath[0] == '\0')
         return 1;
 
-    // Reject SMB / backslash paths: splitPath expects '/' directory separators.
-    // Returning 1 ("uncertain; perform real open") guarantees SMB art is never falsely declared absent.
-    //
-    // UDPFS is skipped too (original #1070). Listing a folder costs one network round trip per entry, and
-    // an ART folder holds several files per game, so the sweep held the art worker for seconds before the
-    // first cover -- and again after ART discovery invalidated it. A missing cover there is one fast open.
-    // The listing is also only as complete as the server says: PS2-Servers ends a listing early when it
-    // cannot stat one entry, which this index would take as "every later cover is absent".
-    if (strchr(fullPath, '\\') != NULL || !strncmp(fullPath, "smb", 3) || !strncmp(fullPath, "udpfs", 5))
-        return 1;
+    const bool owner = ownerThread_ >= 0 && GetThreadId() == ownerThread_;
+
+    // Devices this index never lists (see notIndexed): "uncertain; perform the real open", which can
+    // never declare existing art absent -- unless an MMCE card has already said this very file is not there.
+    // The art worker only: a theme load, on the GUI thread, always looks.
+    if (notIndexed(fullPath)) {
+        if (!owner || !knownAbsent(fullPath))
+            return 1;
+        absentAnswered_++;
+        return 0;
+    }
 
     // Not the owner thread: never touch the slots at all. See ownerThread_.
-    if (ownerThread_ < 0 || GetThreadId() != ownerThread_) {
+    if (!owner) {
         wrongThread_++; // HUD: if this climbs, confinement is rejecting the art worker itself
         return 1;
     }
 
     if (!splitPath(fullPath, dir, sizeof(dir), &base))
         return 1; // cannot even name the directory: go and look
+    if (base[0] == '.')
+        return 1; // the directory sweep ignores dot-prefixed files (an app's BOOT=.demo.elf art), as mayExistCached
 
     unsigned int genBefore = gen_;
 
@@ -335,20 +517,8 @@ int ArtIndex::mayExist(const char *fullPath)
     if (slot == NULL || !slot->valid || slot->hashes == NULL)
         return 1;
 
-    unsigned int want = hashName(base);
-    int lo = 0, hi = slot->count - 1;
-
-    while (lo <= hi) {
-        int mid = lo + ((hi - lo) >> 1);
-        unsigned int got = slot->hashes[mid];
-
-        if (got == want)
-            return 1; // a hash match is only a MAYBE -- collisions exist, so confirm on the device
-        if (got < want)
-            lo = mid + 1;
-        else
-            hi = mid - 1;
-    }
+    if (contains(*slot, hashName(base)))
+        return 1; // a hash match is only a MAYBE -- collisions exist, so confirm on the device
 
     // Someone invalidated while we were searching, so this listing may describe a device that has
     // since changed. Downgrade to "go and look" rather than report an absence we are no longer sure
@@ -360,6 +530,27 @@ int ArtIndex::mayExist(const char *fullPath)
     return 0; // not in the listing, and the listing was complete: genuinely not there
 }
 
+int ArtIndex::mayExistCached(const char *fullPath)
+{
+    char dir[kDirMax];
+    const char *base;
+    if (fullPath == NULL)
+        return 1;
+    if (notIndexed(fullPath))
+        return !knownAbsent(fullPath); // never listed: only what an MMCE card itself said
+    if (!splitPath(fullPath, dir, sizeof(dir), &base) || base[0] == '.')
+        return 1; // the directory sweep ignores dot-prefixed files
+
+    const unsigned int hash = hashName(base);
+    // The EE has one core. No syscalls or I/O in this bracket, so the art worker cannot
+    // reclaim the hash array and invalidate() cannot change the listing while we search it.
+    DIntr();
+    const Dir *slot = cachedSlotFor(dir);
+    const bool mayExist = slot == NULL || !slot->valid || contains(*slot, hash);
+    EIntr();
+    return mayExist;
+}
+
 int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
 {
     char dir[kDirMax];
@@ -368,12 +559,12 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
     if (stemPath == NULL || stemPath[0] == '\0' || out == NULL || outSize <= 0)
         return -1;
     // The same "go and look" cases as mayExist.
-    if (strchr(stemPath, '\\') != NULL || !strncmp(stemPath, "smb", 3) || !strncmp(stemPath, "udpfs", 5))
+    if (notIndexed(stemPath))
         return -1;
     if (ownerThread_ < 0 || GetThreadId() != ownerThread_)
         return -1;
-    if (!splitPath(stemPath, dir, sizeof(dir), &base))
-        return -1;
+    if (!splitPath(stemPath, dir, sizeof(dir), &base) || base[0] == '.')
+        return -1; // the sweep ignores dot-prefixed files: let the caller open it
 
     unsigned int genBefore = gen_;
 
@@ -399,8 +590,8 @@ int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
         // A hash match is only a maybe: the name must be exactly base plus one picture extension.
         if (strncasecmp(name, base, baseLen) != 0 || name[baseLen] != '.' || strchr(&name[baseLen + 1], '.') != NULL)
             continue;
-        if (best == NULL || !strcasecmp(&name[baseLen], ".png")) // a PNG first, as the probes always went
-            best = name;
+        best = name; // pictureExt admitted only PNG entries
+        break;
     }
 
     if (gen_ != genBefore)
@@ -425,13 +616,43 @@ void ArtIndex::invalidate()
     // Callable from ANY thread, so it deliberately does NOT free: the owner thread may be searching a
     // buffer right now, and releasing it underneath would be a use-after-free. Marking the slots
     // unusable is enough -- the next build on the owner thread reclaims the memory, and the bounded
-    // three slots cap what can be held meanwhile.
+    // kSlots slots cap what can be held meanwhile.
+    DIntr();
     gen_++;
 
     for (i = 0; i < kSlots; i++) {
         slots_[i].valid = 0;
         slots_[i].dir[0] = '\0';
     }
+    memset(absent_, 0, sizeof(absent_));
+    EIntr();
+}
+
+void ArtIndex::invalidateDevice(const char *prefix)
+{
+    if (prefix == NULL || prefix[0] == '\0') {
+        invalidate();
+        return;
+    }
+
+    const size_t n = strlen(prefix);
+    int i;
+
+    // As invalidate(), but only the listings read from one device family. gen_ still moves, so a sweep
+    // in flight for ANY directory publishes nothing and a search in flight answers "go and look": the
+    // only cost of that is one re-listing, and it keeps the one guarantee that matters (no stale "absent").
+    DIntr();
+    gen_++;
+
+    for (i = 0; i < kSlots; i++) {
+        if (strncmp(slots_[i].dir, prefix, n) == 0) {
+            slots_[i].valid = 0;
+            slots_[i].dir[0] = '\0';
+        }
+    }
+    if (strncmp("mmce", prefix, n < 4 ? n : 4) == 0) // either slot's change forgets both slots' names
+        memset(absent_, 0, sizeof(absent_));
+    EIntr();
 }
 
 void ArtIndex::debug(int *dirsHeld, unsigned int *absentAnswered, unsigned int *sweepsFailed)

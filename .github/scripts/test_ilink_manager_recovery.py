@@ -15,7 +15,6 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--source-dir', type=Path)
 args = parser.parse_args()
 managers = [args.source_dir] if args.source_dir else [
-    ROOT / 'modules/ilink/iLinkman/src',
     ROOT / 'modules/bdmassault/ilink_bd_assault/src/iLinkman/src',
 ]
 
@@ -35,10 +34,18 @@ typedef struct { unsigned int lo,hi; } iop_sys_clock_t;
 struct TransactionContextData { int GenerationNumber; unsigned short NodeID; unsigned char speed; };
 struct ieee1394_TrPacketHdr { unsigned int header,offset_high,offset_low,misc; };
 static unsigned char NextRequestLabel;
+static volatile unsigned char SplitAlarmFired;
+static int responsePending=1,controllerFlag,controllerWakes,clears;
+static void CpuSuspendIntr(int *state) { *state=0; }
+static void CpuResumeIntr(int state) { (void)state; }
+static int iLinkResponsePending(void) { return responsePending; }
+static unsigned int TimeoutCallbackFunction(void *argv);
 enum { IEEE1394_TCODE_READQ=4, IEEE1394_TCODE_READQ_RESPONSE=6, IEEE1394_TCODE_WRITEQ=0, IEEE1394_TCODE_WRITE_RESPONSE=2 };
+static unsigned char preparedLabel;
 static void iLinkPrepareResponse(struct TransactionContextData *ctx,unsigned char label,unsigned char code,void *buffer,unsigned int length) {
-    (void)ctx;(void)label;(void)code;(void)buffer;(void)length;
+    (void)ctx;(void)code;(void)buffer;(void)length;preparedLabel=label;
 }
+struct iLinkDiag { unsigned int tag[2],taken,dropped,timeouts,last; } iLinkDiag;
 struct Registers { unsigned int ubufTransmitClear,ubufTransmitNext,ubufTransmitLast; };
 static struct Registers regs;
 static struct Registers *ILINKRegisterBase=&regs;
@@ -62,19 +69,31 @@ static int WaitSema(int id) {
 }
 static int SignalSema(int id) { (void)id;signals++;available=1;return 0; }
 static int ClearEventFlag(int id,unsigned int bits) {
-    (void)id;(void)bits;
+    (void)id;(void)bits;clears++;
     if(changeOnClear) GenerationNumber++;
     return 0;
 }
 static int WaitEventFlag(int id,int bits,int mode,u32 *out) {
     (void)id;(void)bits;(void)mode;
+    if(controllerWakes && (bits&iLinkEventRequestError)) {
+        controllerWakes--;LocalCachedIntr0Register|=controllerFlag;
+        *out=iLinkEventRequestError;return 0;
+    }
+    if(earlyError==1) responsePending=0;
+    if(earlyError==2 && (bits&iLinkEventRequestError)) TimeoutCallbackFunction(0);
     if(changeOnResponse && (bits&iLinkEventRequestError)) GenerationNumber++;
     *out=(earlyError && (earlyError==1 || (bits&iLinkEventRequestError))) ? (bits&iLinkEventRequestError ? iLinkEventRequestError : iLinkEventError) : iLinkEventDataSent|iLinkEventDataReceived;
     return 0;
 }
 static int iSetEventFlag(int id,int bits) { (void)id;(void)bits;return 0; }
+static int lateAnswer,alarmFails;
+static int PollEventFlag(int id,int bits,int mode,u32 *out) {
+    (void)id;(void)mode;
+    if(lateAnswer && (bits&iLinkEventDataReceived)) { *out=iLinkEventDataReceived;return 0; }
+    *out=0;return -421;
+}
 static int SetAlarm(iop_sys_clock_t *clock,unsigned int (*fn)(void *),void *arg) {
-    (void)clock;(void)fn;(void)arg;alarms++;return 0;
+    (void)clock;(void)fn;(void)arg;if(alarmFails) return -1;alarms++;return 0;
 }
 static int CancelAlarm(unsigned int (*fn)(void *),void *arg) {
     (void)fn;(void)arg;cancels++;alarms=0;return 0;
@@ -84,6 +103,7 @@ static unsigned int read_rx(volatile unsigned int *buffer) { rxReads++;return *b
 #define CHECK(c,msg) do { if(!(c)) { printf("FAIL: %s\n",msg);failures++; } } while(0)
 static void reset(void) {
     available=1;waits=signals=blocks=alarms=cancels=earlyError=rxReads=changeOnClear=changeOnResponse=0;
+    responsePending=1;controllerFlag=controllerWakes=clears=lateAnswer=alarmFails=0;SplitAlarmFired=0;
     GenerationNumber=1;LocalCachedIntr0Register=0;memset(&regs,0,sizeof(regs));
 }
 static void stale(int headerLength,int payloadLength,int atClear) {
@@ -112,9 +132,25 @@ int main(void) {
     reset();earlyError=1;
     CHECK(iLinkSendData(NULL,data,3,NULL,0)<0 && available,"response TX error unlocks");
     reset();earlyError=1;
-    CHECK(iLinkSync(12)<0,"early response error is reported");
+    CHECK(iLinkSync(&ctx,12)<0,"early response error is reported");
     CHECK(alarms==0 && cancels==1,"early error cancels its alarm before a retry");
-    reset();CHECK(iLinkSync(12)==12 && alarms==0,"successful response cancels alarm");
+    reset();CHECK(iLinkSync(&ctx,12)==12 && alarms==0,"successful response cancels alarm");
+    for(int flag=0;flag<2;flag++) {
+        unsigned int intr0=flag ? iLink_INTR0_UResp : iLink_INTR0_STO;
+        reset();controllerFlag=intr0;controllerWakes=2;
+        CHECK(iLinkSync(&ctx,12)==12,"controller STO/UResp does not end a request whose answer then arrives");
+        CHECK(clears==2 && alarms==0 && cancels==1,"each controller flag is cleared once and the alarm retired");
+        reset();controllerFlag=intr0;controllerWakes=1;earlyError=2;
+        CHECK(iLinkSync(&ctx,12)==-1024,"unanswered request still ends on its own alarm");
+    }
+    reset();controllerFlag=iLink_INTR0_RetEx;controllerWakes=1;
+    CHECK(iLinkSync(&ctx,12)==-1026 && clears==0,"RetEx still ends the request");
+    reset();controllerFlag=iLink_INTR0_STO;controllerWakes=1;responsePending=0;
+    CHECK(iLinkSync(&ctx,12)<0 && clears==0,"a refused answer still ends the request");
+    reset();controllerFlag=iLink_INTR0_STO;controllerWakes=1;responsePending=0;lateAnswer=1;
+    CHECK(iLinkSync(&ctx,12)==12,"an answer accepted just after a controller STO is taken");
+    reset();controllerFlag=iLink_INTR0_STO;controllerWakes=1;alarmFails=1;
+    CHECK(iLinkSync(&ctx,12)==-1024 && clears==0,"without an alarm the controller STO ends the request");
     for(int write=0;write<2;write++) {
         reset();earlyError=2;changeOnResponse=1;
         CHECK((write ? iLinkWriteReq(&ctx,0,0,data,4) : iLinkReadReq(&ctx,0,0,data,4))==-1021,
@@ -129,6 +165,37 @@ int main(void) {
     }
     reset();NoResponseHandler(0,data,3);
     CHECK(rxReads==3,"unhandled packet is drained with current TTY configuration");
+#ifdef RETRY_LABEL
+    {
+        /* A retry keeps its label, so the drive's late answer to the earlier try still answers it (the SDK
+         * gives every request label 1); any other request takes a new one. */
+        unsigned char first,again;
+        unsigned int one[]={1},two[]={2};
+        reset();iLinkReadReq(&ctx,0xffff,0xf0000414,data,4);first=preparedLabel;
+        reset();iLinkReadReq(&ctx,0xffff,0xf0000414,data,4);again=preparedLabel;
+        CHECK(again==first,"a retried read keeps its label");
+        reset();iLinkReadReq(&ctx,0xffff,0xf0000418,data,4);
+        CHECK(preparedLabel!=again,"a read of another address takes a new label");first=preparedLabel;
+        reset();struct TransactionContextData other={.GenerationNumber=1,.NodeID=1};
+        iLinkReadReq(&other,0xffff,0xf0000418,data,4);
+        CHECK(preparedLabel!=first,"the same read of another node takes a new label");first=preparedLabel;
+        reset();GenerationNumber=2;struct TransactionContextData later={.GenerationNumber=2,.NodeID=1};
+        iLinkReadReq(&later,0xffff,0xf0000418,data,4);
+        CHECK(preparedLabel!=first,"the same read after a bus reset takes a new label");first=preparedLabel;
+        reset();iLinkWriteReq(&ctx,0xffff,0xf0000418,one,4);
+        CHECK(preparedLabel!=first,"a write to the address just read takes a new label");first=preparedLabel;
+        reset();iLinkWriteReq(&ctx,0xffff,0xf0000418,one,4);
+        CHECK(preparedLabel==first,"a retried write keeps its label");
+        reset();iLinkWriteReq(&ctx,0xffff,0xf0000418,two,4);
+        CHECK(preparedLabel!=first,"a write of other data takes a new label");
+        for(int i=0;i<70;i++) { reset();iLinkReadReq(&ctx,0xffff,0xf0000400+4*(unsigned int)i,data,4);
+            CHECK(preparedLabel<63,"label 63 stays with PHT 00"); }
+        iLinkDiag.timeouts=0;reset();earlyError=2;iLinkReadReq(&ctx,0,0,data,4);
+        CHECK(iLinkDiag.timeouts==1,"a request whose alarm ran out is counted for the diagnostic line");
+        iLinkDiag.timeouts=0;reset();responsePending=0;TimeoutCallbackFunction(0);
+        CHECK(iLinkDiag.timeouts==0,"an alarm that runs out after the answer was taken is not counted");
+    }
+#endif
     return failures ? 1 : 0;
 }
 '''
@@ -137,9 +204,10 @@ failed = False
 for manager in managers:
     tx = (manager / 'iLink_TxRx.c').read_text(encoding='utf-8')
     intr = (manager / 'iLink_intr.c').read_text(encoding='utf-8')
+    retryLabel = 'static unsigned char iLinkRequestLabel(' in tx
     functions = '\n'.join(function(tx, s) for s in (
         'static int iLinkSendData(', 'static unsigned int TimeoutCallbackFunction(', 'static int iLinkSync(',
-        'int iLinkReadReq(', 'int iLinkWriteReq('))
+        *(('static unsigned char iLinkRequestLabel(',) if retryLabel else ()), 'int iLinkReadReq(', 'int iLinkWriteReq('))
     functions = 'static iop_sys_clock_t Timeout={0,0};\n' + functions
     functions += '\n' + function(intr, 'static void NoResponseHandler(').replace('data = *buffer;', 'data = read_rx(buffer);')
     with tempfile.TemporaryDirectory() as directory:
@@ -147,9 +215,10 @@ for manager in managers:
         source.write_text(HARNESS.replace('@FUNCTIONS@', functions), encoding='utf-8')
         exe = Path(directory) / 'manager.exe'
         for flags in ([], ['-DDEBUG_TTY_FEEDBACK']):
+            flags = flags + (['-DRETRY_LABEL'] if retryLabel else [])
             subprocess.run(['gcc','-std=c99','-Wall','-Wextra','-Werror',*flags,str(source),'-o',str(exe)],check=True)
             run = subprocess.run([str(exe)],capture_output=True,text=True)
-            print(str(manager), 'TTY on' if flags else 'TTY off')
+            print(str(manager), 'TTY on' if '-DDEBUG_TTY_FEEDBACK' in flags else 'TTY off', '(retry label checked)' if retryLabel else '')
             print(run.stdout,end='')
             failed |= run.returncode != 0
 if failed:

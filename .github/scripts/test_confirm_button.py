@@ -35,6 +35,7 @@ def function_text(source, where, signature):
 
 gui_c = read('src/ui/gui.cpp') + read('src/ui/guisettings.cpp') + read('src/ui/guimodal.cpp') + read('src/ui/guiwait.cpp') + read('src/ui/guigameid.cpp')
 dia_c = read('src/ui/dia.cpp')
+nav_c = read('src/ui/settingsnav.cpp')
 
 HARNESS = r'''
 #include <stdio.h>
@@ -89,9 +90,9 @@ if not failures:
 # here; these screens take both from the helpers (CodeRabbit #818).
 HARDWIRED = re.compile(r'\bKEY_(?:CROSS|CIRCLE)\b|\b(?:CROSS|CIRCLE)_ICON\b')
 for where, source, signature in (
-    ('src/ui/guisettings.cpp', gui_c, 'int SettingsShell::promptSave('),
-    ('src/ui/guisettings.cpp', gui_c, 'static void guiDrawSettingsIndexHints('),
-    ('src/ui/guisettings.cpp', gui_c, 'int SettingsShell::showIndex('),
+    ('src/ui/settingsnav.cpp', nav_c, 'int SettingsShell::promptSave('),
+    ('src/ui/settingsnav.cpp', nav_c, 'static void navDrawHints('),
+    ('src/ui/settingsnav.cpp', nav_c, 'static int navChrome('),
     ('src/ui/guimodal.cpp', gui_c, 'bool RebootIopPrompt::onKeys('),
     ('src/ui/guimodal.cpp', gui_c, 'void RebootIopPrompt::draw('),
     ('src/ui/guisettings.cpp', gui_c, 'static int guiReadPopsNet('),
@@ -105,11 +106,11 @@ for where, source, signature in (
                         % (where, signature, hit.group(0)))
 
 render = function_text(dia_c, 'src/ui/dia.cpp', 'void diaRenderUI(')
-settings_hints = render.split('if (settingsContext) {', 1)[1].split('} else {', 1)[0] if 'if (settingsContext) {' in render else ''
-if not settings_hints:
-    failures.append('diaRenderUI: the Settings hint bar block was not found')
-elif re.search(r'\b(?:CROSS|CIRCLE)_ICON\b', settings_hints):
-    failures.append('diaRenderUI: the Settings hint bar must draw guiConfirmIcon()/guiCancelIcon(), not fixed icons')
+# One hint bar for every dialog (setuiHints): its icons follow the Select Button.
+if 'int uiIcons[3] = {guiConfirmIcon(), guiCancelIcon(), TRIANGLE_ICON};' not in render:
+    failures.append('diaRenderUI: the hint bar block was not found')
+elif re.search(r'\b(?:CROSS|CIRCLE)_ICON\b', render):
+    failures.append('diaRenderUI: the hint bar must draw guiConfirmIcon()/guiCancelIcon(), not fixed icons')
 
 if failures:
     print('Confirm button checks FAILED:')

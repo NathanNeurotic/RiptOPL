@@ -7,7 +7,8 @@
   PS1 list out of both cores' libraries. See include/cuesupport.h for the measured Ember contract
   this implements, and docs/EMBER-INTEGRATION-PLAN.md for its derivation.
 
-  POSIX IO only -- the newlib port rejects direct fileXio use here, same rule as vcdsupport.c.
+  POSIX I/O for ordinary paths. UDPFS uses its raw directory records for sizes
+  that POSIX readdir does not expose.
 */
 
 #include <ctype.h>
@@ -24,11 +25,15 @@
 #include "include/ioman.h"      // LOG
 #include "include/textures.h"   // texDiscoverLoad + ERR_BAD_FILE (folder cover fallback)
 #include "include/vcdsupport.h" // vcdFillGameList + vcdSortKey -- the POPSTARTER half of the union
+#include "include/system.h"     // POPS_FOLDER for restoring cached row directories
 #include "include/cuesupport.h"
 #include "include/host.h"
 #include "include/lang.h"
 #include "include/retrogem.h"
 #include "include/saveicon.h"
+
+#define NEWLIB_PORT_AWARE
+#include <fileXio_rpc.h>
 
 // The one CUE support instance (declared in include/cuesupport.h). Constant-initialized: it owns
 // only the extension table the launch-path image probe matches against.
@@ -208,45 +213,81 @@ static int cueAppendDiscLine(cue_disc_list_t *list, char *line, int first, const
     return 1;
 }
 
-// Stock mmceman answers a bare -1 for a missing file too. A complete listing of the folder proves the
-// manifest absent; an unreadable one is never mistaken for "not present".
-static int cueConfirmDiscListAbsent(const char *manifest)
+// Ember's image preference, shared by the scan and fallback resolver.
+static const char *const cueDiscExts[] = {".cue", ".exe", ".bin"};
+
+// When checking for an ambiguous manifest miss, continue to EOF even after a
+// CUE is found. Never publish a candidate from a partial or unreadable listing.
+static int cueScanImageDirectory(const char *directory, char sep, char *out, int outSize, int confirmAbsent)
+{
+    DIR *dir = opendir(directory);
+    if (out != NULL && outSize > 0)
+        out[0] = '\0';
+    if (dir == NULL)
+        return -1;
+
+    int best = (int)(sizeof(cueDiscExts) / sizeof(cueDiscExts[0]));
+    int result = 0;
+    const size_t length = strlen(directory);
+    const char separator[2] = {sep, '\0'};
+    const char *join = length > 0 && directory[length - 1] == sep ? "" : separator;
+    while (confirmAbsent || best != 0) {
+        errno = 0;
+        struct dirent *entry = readdir(dir);
+        if (entry == NULL) {
+            if (errno != 0)
+                result = -1;
+            break;
+        }
+        if (confirmAbsent && !strcasecmp(entry->d_name, "discs.txt")) {
+            result = -1;
+            break;
+        }
+        if (out == NULL || outSize <= 0)
+            continue;
+        const size_t len = strlen(entry->d_name);
+        if (len < 5)
+            continue;
+        for (int i = 0; i < best; i++) {
+            if (!strcasecmp(entry->d_name + len - 4, cueDiscExts[i])) {
+                if (length + strlen(join) + len < (size_t)outSize) {
+                    snprintf(out, outSize, "%s%s%s", directory, join, entry->d_name);
+                    best = i;
+                    result = 1;
+                }
+                break;
+            }
+        }
+    }
+    closedir(dir);
+    if (result < 0 && out != NULL && outSize > 0)
+        out[0] = '\0';
+    return result;
+}
+
+// Stock mmceman may report an ambiguous open failure. A complete directory
+// listing proves absence; reuse that listing for image selection if requested.
+static int cueConfirmDiscListAbsent(const char *manifest, char sep, char *out, int outSize)
 {
     char parent[640];
-    DIR *dir;
-    struct dirent *entry;
-    int length = (int)strlen(manifest) - 9; // strip the known "discs.txt" suffix
-    int error;
-
+    int length = (int)strlen(manifest) - 9;
     if (length <= 0 || length >= (int)sizeof(parent))
         return -1;
     memcpy(parent, manifest, length);
     parent[length] = '\0';
-    dir = opendir(parent);
-    if (dir == NULL)
-        return -1;
-    for (;;) {
-        errno = 0;
-        entry = readdir(dir);
-        if (entry == NULL) {
-            error = errno;
-            closedir(dir);
-            return error == 0 ? 0 : -1;
-        }
-        if (strcasecmp(entry->d_name, "discs.txt") == 0) {
-            closedir(dir);
-            return -1;
-        }
-    }
+    return cueScanImageDirectory(parent, sep, out, outSize, 1) < 0 ? -1 : 0;
 }
 
-int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t **outList)
+static int cueReadDiscListWithImage(const char *devPrefix, const char *folder, cue_disc_list_t **outList,
+                                    char *out, int outSize, int *scanned)
 {
     char games[288], path[640], line[CUE_NAME_MAX + 3];
     cue_disc_list_t *list;
     FILE *file;
     int c, length = 0, first = 1, bytes = 0, result;
 
+    if (scanned != NULL)
+        *scanned = 0;
     if (outList == NULL)
         return -1;
     *outList = NULL;
@@ -256,11 +297,20 @@ int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t *
     result = snprintf(path, sizeof(path), "%s%c%s%cdiscs.txt", games, cueSep(devPrefix), folder, cueSep(devPrefix));
     if (result < 0 || result >= (int)sizeof(path))
         return -1;
+    errno = 0;
     file = fopen(path, "rb");
     if (file == NULL) {
-        if (errno == ENOENT || errno == ENOTDIR)
+        const int error = errno;
+        // BDM exposes raw FatFs FRESULT values, not POSIX errno.
+        // FR_INT_ERR (2) is NOT ENOENT on mass devices. FatFs dread can mask
+        // read errors as EOF, so never use a listing to excuse another FatFs error.
+        if (!strncmp(path, "mass", 4))
+            return (error == 4 || error == 5) ? 0 : -1;
+        if (error == ENOENT || error == ENOTDIR)
             return 0;
-        return cueConfirmDiscListAbsent(path);
+        if (scanned != NULL)
+            *scanned = 1;
+        return cueConfirmDiscListAbsent(path, cueSep(devPrefix), out, outSize);
     }
     list = (cue_disc_list_t *)calloc(1, sizeof(*list));
     if (list == NULL) {
@@ -297,6 +347,11 @@ invalid:
     return -1;
 }
 
+int cueReadDiscList(const char *devPrefix, const char *folder, cue_disc_list_t **outList)
+{
+    return cueReadDiscListWithImage(devPrefix, folder, outList, NULL, 0, NULL);
+}
+
 int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *emberElf, char *argument, int argumentSize)
 {
     cue_disc_list_t *list = NULL;
@@ -309,31 +364,33 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
     if (length < 0 || length >= argumentSize)
         return 0;
     count = cueReadDiscList(devPrefix, folder, &list);
-    if (count == 0)
-        return 1; // no manifest: the folder launch, unchanged
     if (count < 0) {
         host::ui().missingFile(_l(_STR_EMBER_DISCS_INVALID), folder);
         return 0;
     }
-    if (count > 1)
-        selected = host::ui().pickEmberDisc(folder, list);
-    if (selected < 0) {
+    if (count > 0) {
+        if (count > 1)
+            selected = host::ui().pickEmberDisc(folder, list);
+        if (selected < 0) {
+            free(list);
+            return 0;
+        }
+        if (!cueBuildDiscArgument(folder, list->names[selected], argument, argumentSize) ||
+            !cueBuildDiscPath(devPrefix, folder, list->names[selected], path, sizeof(path))) {
+            free(list);
+            host::ui().msgBox(_l(_STR_EMBER_DISC_ARGS_TOO_LONG), 0, NULL);
+            return 0;
+        }
         free(list);
-        return 0;
     }
-    if (!cueBuildDiscArgument(folder, list->names[selected], argument, argumentSize) ||
-        !cueBuildDiscPath(devPrefix, folder, list->names[selected], path, sizeof(path))) {
-        free(list);
-        host::ui().msgBox(_l(_STR_EMBER_DISC_ARGS_TOO_LONG), 0, NULL);
-        return 0;
-    }
-    free(list);
-    // The keep-IOP child also receives the ELF path as its own argv[0]: check the whole 256-byte
-    // string pool while the GUI and the device mounts are still live.
+    // Both a bare folder and a selected-disc launch must fit the child loader's 256-byte
+    // argument pool BEFORE tearing down the UI and the live network/device stack.
     if (2 * strlen(emberElf) + strlen(argument) + 3 > 256) {
         host::ui().msgBox(_l(_STR_EMBER_DISC_ARGS_TOO_LONG), 0, NULL);
         return 0;
     }
+    if (count == 0)
+        return 1; // no manifest: use the folder argument, after the same budget check
     fd = open(path, O_RDONLY);
     if (fd < 0) {
         host::ui().missingFile(_l(_STR_ERR_FILE_INVALID), path);
@@ -343,13 +400,9 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
     return 1;
 }
 
-// The extensions Ember's io_find_disc accepts, in ITS priority order (.cue beats .exe beats .bin).
-// The scan tests presence; cueResolveGameImage follows the order to pick the image Ember will use.
-// A folder holding just a .bin is still a valid game. Case-insensitive, as io_find_disc's own
-// strcasecmp is.
-static const char *const cueDiscExts[] = {".cue", ".exe", ".bin"};
-
-// 1 when d_name (length len) carries one of Ember's launchable image extensions.
+// A folder holding just a .bin is still a valid game. Case-insensitive, like Ember.
+// CUE_IMAGE_* when d_name (length len) carries one of Ember's launchable image extensions, else 0.
+// cueDiscExts is in CUE_IMAGE_* order, so a lower value is the image Ember prefers.
 static int cueNameIsDiscImage(const char *name, int len)
 {
     unsigned int i;
@@ -358,12 +411,12 @@ static int cueNameIsDiscImage(const char *name, int len)
         return 0; // shortest possible match is "x.cue"
     for (i = 0; i < sizeof(cueDiscExts) / sizeof(cueDiscExts[0]); i++) {
         if (strcasecmp(name + len - 4, cueDiscExts[i]) == 0)
-            return 1;
+            return (int)i + 1;
     }
     return 0;
 }
 
-// Is this directory entry a game folder? Settled by opening it, never by d_type: d_type is not
+// Confirm candidate game folders by opening them. On local devices d_type is not
 // dependable across this project's drivers (the MMCE theme scan learned that the hard way --
 // mmceman on some clones reports a d_type that does not describe the entry), and a driver that
 // mislabels a FILE as DT_DIR would put a stray file in the PS1 list with an X button that cannot
@@ -372,14 +425,19 @@ static int cueNameIsDiscImage(const char *name, int len)
 // And being a folder is not enough. An Ember game is a folder holding a *.cue / *.exe / *.bin at
 // its TOP level -- io_find_disc does not recurse -- so a folder without one is a row whose X button
 // cannot work: an empty folder, or the group-VMC folders game installers drop into EMBER/games/
-// (reported by CosmicScale, October 2026). The image test rides the same opendir the dir probe
-// already pays for and stops at the first match, so the scan costs no extra directory opens.
+// (reported by CosmicScale, October 2026). One supported image proves membership.
+// A CUE also proves the preferred format; after a BIN or EXE, defer the format lookup to Info.
 static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const struct dirent *de)
 {
     char probe[320];
     struct dirent *sub;
     DIR *d;
     int found = 0;
+
+    // UDPFS DREAD carries the server's mode. Avoid a failed network open on a
+    // known regular file. Unknown entries and local drivers still need the probe.
+    if (!strncmp(devPrefix, "udpfs:", 6) && de->d_type == DT_REG)
+        return 0;
 
     // Separator comes from the DEVICE, not a hardcoded slash. cueBuildGamesDir already builds
     // gamesDir with cueSep(), so a prefix ending in a backslash would otherwise be probed as
@@ -391,13 +449,15 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
     if (d == NULL) {
         if (errno == 0 || errno == ENOENT || errno == ENOTDIR || errno == EPERM)
             return 0;
-        // BDM FatFs answers a regular file with -FR_NO_PATH, which newlib turns into EIO. Only a
-        // confirmed file is "not a game"; a real folder read failure keeps the last-good list.
+        // BDM FatFs answers a regular file with -FR_NO_PATH, which newlib turns into EIO, and lists
+        // an exFAT name outside its code page as "?", which it then refuses to open. Neither is a
+        // game, and one such entry must not empty the whole list (RiptOPL #594). Only a confirmed
+        // folder that would not open is a read failure, which keeps the last-good list.
         LOG("[CUE] cannot open '%s' (errno %d)\n", probe, errno);
         struct stat st;
-        if (stat(probe, &st) == 0 && S_ISREG(st.st_mode))
-            return 0;
-        return -1;
+        if (stat(probe, &st) == 0 && S_ISDIR(st.st_mode))
+            return -1;
+        return 0;
     }
 
     while (!found) {
@@ -416,7 +476,7 @@ static int cueEntryIsGame(const char *devPrefix, const char *gamesDir, const str
 
     if (!found)
         LOG("[CUE] skip (folder holds no .cue/.exe/.bin): %s\n", de->d_name);
-    return found;
+    return found > CUE_IMAGE_CUE ? CUE_IMAGE_PENDING : found;
 }
 
 int cueScanDir(const char *devPrefix, cue_entry_t **outList)
@@ -433,30 +493,11 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
     if (devPrefix == NULL)
         return 0;
 
-    // Probe core availability to interpret ambiguous directory-not-found errors, not to hide games.
-    //
-    // The absent-vs-contended split below reads errno to tell "this folder isn't here" (fine, 0 rows)
-    // from "this device wouldn't answer" (a failure the caller must not mistake for emptiness). That
-    // works only on drivers that actually report ENOENT, and this very file documents one that does
-    // not: stock mmceman collapses every failure, including the card's own not-found reply, into a
-    // bare -1 (the embedded fork reports ENOENT, see modules/mmce/mmceman/ORIGIN.txt).
-    // There was never any reason to assume other block drivers are better behaved.
-    //
-    // The cost of getting it wrong is severe and was reported from hardware (FifthFox, iLink): a
-    // device with a POPS library and NO EMBER folder returned -1 from this scan, ps1FillGameList
-    // treated that as "device unreadable", and the ENTIRE PS1 list -- including the POPSTARTER
-    // titles that had scanned perfectly -- stayed empty. USB and APA were fine because their driver
-    // does report ENOENT.
-    //
-    // Keep valid game folders visible without a readable core. The launch path can explain the
-    // missing ELF/BIOS and name its expected path instead of silently hiding the whole library.
-    // gamesDir is scratch for the probe here -- cueResolveEmber writes the ELF path into it and we
-    // discard that, then rebuild it as the games directory below. One buffer, not two, on a stack
-    // this platform keeps small.
-    int coreReadable = cueResolveEmber(devPrefix, gamesDir, sizeof(gamesDir));
-    if (!coreReadable)
-        LOG("[CUE] no readable ember.elf at '%s' -- listing games anyway\n", gamesDir);
-
+    // List games independently of the core. Probe ember.elf only when a legacy
+    // driver returns an ambiguous directory-open error: a missing core AND an
+    // ambiguous missing games folder must still allow the POPS library to load.
+    // Successful directory opens, definite absence, and explicit I/O failures
+    // need no extra storage access.
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0')
         return 0;
@@ -469,17 +510,25 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
         // here"), not a failure -- ps1FillGameList treats a failure from either half as a reason to
         // keep the whole last-good list, so getting this wrong would freeze the PS1 page of every
         // device that only uses one core.
-        if (errno == ENOENT || (!coreReadable && (errno == 0 || errno == EPERM)))
+        const int openError = errno;
+        // BDM returns raw FatFs FRESULTs: 4/5 mean absence, 1/2 mean errors.
+        if (!strncmp(gamesDir, "mass", 4))
+            return (openError == 4 || openError == 5) ? 0 : -1;
+        if (openError == ENOENT || openError == ENOTDIR)
             return 0;
-        // Anything else: the directory could not be READ (bus contended, device mid-detach). Signal
-        // failure so the caller preserves its last-good list rather than blanking the page.
-        LOG("[CUE] cannot read '%s' (errno %d)\n", gamesDir, errno);
+        if (openError == 0 || openError == EPERM) {
+            char corePath[sizeof(gamesDir)];
+            if (!cueResolveEmber(devPrefix, corePath, sizeof(corePath)))
+                return 0;
+        }
+        // Explicit or unresolved I/O failure: preserve the last-good list.
+        LOG("[CUE] cannot read '%s' (errno %d)\n", gamesDir, openError);
         return -1;
     }
 
-    // Grow as rows are found instead of reserving CUE_MAX_ITEMS rows (several hundred KiB) for
-    // every scan: that allocation can fail on a full EE heap and leave the PS1 page unscanned.
-    while (count < CUE_MAX_ITEMS) {
+    // Grow as rows are found. Use an arithmetic bound rather than a fixed title ceiling.
+    const int maxEntries = (int)((~0u >> 1) / sizeof(cue_entry_t));
+    while (1) {
         errno = 0;
         de = readdir(dir);
         if (de == NULL) {
@@ -510,9 +559,9 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
             continue; // only folders with a top-level image Ember accepts are game rows
 
         if (count == capacity) {
-            int grown = capacity ? capacity * 2 : 8;
-            if (grown > CUE_MAX_ITEMS)
-                grown = CUE_MAX_ITEMS;
+            if (capacity == maxEntries)
+                goto scan_failed;
+            int grown = capacity == 0 ? 8 : (capacity > maxEntries / 2 ? maxEntries : capacity * 2);
             cue_entry_t *next = (cue_entry_t *)realloc(list, (size_t)grown * sizeof(cue_entry_t));
             if (next == NULL)
                 goto scan_failed; // OOM: preserve the caller's current list rather than blank it
@@ -520,6 +569,7 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList)
             capacity = grown;
         }
         snprintf(list[count].name, sizeof(list[count].name), "%s", de->d_name);
+        list[count].image = (u8)isGame;
         count++;
     }
     closedir(dir);
@@ -865,50 +915,18 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
 // Ember's own choice of image for a folder, in io_find_disc's priority (.cue, then .exe, then .bin).
 int cueResolveGameImage(const char *devPrefix, const char *name, char *out, int outSize)
 {
-    char gamesDir[288];
-    char gameDir[320];
-    struct dirent *de;
-    DIR *dir;
-    int best = (int)(sizeof(cueDiscExts) / sizeof(cueDiscExts[0]));
-    int found = 0;
-
+    char gamesDir[288], gameDir[320];
     if (out == NULL || outSize <= 0)
         return 0;
     out[0] = '\0';
     if (devPrefix == NULL || name == NULL || name[0] == '\0')
         return 0;
-
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
-    if (gamesDir[0] == '\0')
+    if (gamesDir[0] == '\0' ||
+        snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name) >= (int)sizeof(gameDir))
         return 0;
-    snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name);
-
-    dir = opendir(gameDir);
-    if (dir == NULL) {
-        LOG("[CUE] cannot probe '%s' while resolving Ember disc image\n", gameDir);
-        return -1;
-    }
-
-    while ((de = readdir(dir)) != NULL) {
-        int len = (int)strlen(de->d_name);
-
-        if (len < 5)
-            continue; // shortest possible match is "x.cue"
-        for (int i = 0; i < best; i++) {
-            if (strcasecmp(de->d_name + len - 4, cueDiscExts[i]) == 0) {
-                int n = snprintf(out, outSize, "%s%c%s", gameDir, cueSep(devPrefix), de->d_name);
-                if (n > 0 && n < outSize) {
-                    best = i;
-                    found = 1;
-                }
-                break;
-            }
-        }
-    }
-    closedir(dir);
-    return found;
+    return cueScanImageDirectory(gameDir, cueSep(devPrefix), out, outSize, 0);
 }
-
 int CueSupport::gameHasImage(const char *devPrefix, const char *name)
 {
     char imagePath[640];
@@ -926,15 +944,18 @@ int CueSupport::gameHasImage(const char *devPrefix, const char *name)
 int cueResolveFirstDiscImage(const char *devPrefix, const char *name, char *out, int outSize)
 {
     cue_disc_list_t *list = NULL;
-    int count, resolved;
+    int count, resolved, scanned = 0;
+    if (out == NULL || outSize <= 0)
+        return 0;
+    out[0] = '\0';
 
     // A multi-disc folder is identified by disc 1 -- the first discs.txt entry -- whichever disc
     // starts, matching the RetroGEM convention instead of whichever CUE readdir lists first.
-    count = cueReadDiscList(devPrefix, name, &list);
+    count = cueReadDiscListWithImage(devPrefix, name, &list, out, outSize, &scanned);
     if (count > 0)
         resolved = cueBuildDiscPath(devPrefix, name, list->names[0], out, outSize);
     else
-        resolved = count == 0 && cueResolveGameImage(devPrefix, name, out, outSize) == 1;
+        resolved = count == 0 && (scanned ? out[0] != '\0' : cueResolveGameImage(devPrefix, name, out, outSize) == 1);
     free(list);
     return resolved;
 }
@@ -960,31 +981,96 @@ int cueGameHasImage(const char *devPrefix, const char *name)
 
 // Info-screen #Size of an Ember row: the sum of the .bin tracks at the top of the game folder (a
 // multi-track .cue names several, so the .cue alone says nothing). Top level only, as Ember reads.
-unsigned int cueGameSizeMB(const char *devPrefix, const char *name)
+unsigned int cueGameSizeMB(const char *devPrefix, const char *name, u8 &image, bool &measured)
 {
     char gamesDir[288], gameDir[320], filePath[640];
     struct dirent *de;
     struct stat st;
     u64 total = 0;
+    int best = CUE_IMAGE_PENDING, uncertain = CUE_IMAGE_PENDING;
+    bool complete = true;
+    measured = false;
 
     if (devPrefix == NULL || name == NULL || name[0] == '\0')
         return 0;
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0' || snprintf(gameDir, sizeof(gameDir), "%s%c%s", gamesDir, cueSep(devPrefix), name) >= (int)sizeof(gameDir))
         return 0;
+    // UDPFS and BDM DREAD already return file mode and the complete 64-bit size. Do not issue
+    // a GETSTAT RPC for every track. Keep a separate raw directory handle (never mix
+    // it with a POSIX DIR), and reject a failed listing rather than caching a partial size.
+    if (!strncmp(devPrefix, "udpfs:", 6) || !strncmp(devPrefix, "mass", 4)) {
+        int fd = fileXioDopen(gameDir);
+        if (fd < 0)
+            return 0;
+        iox_dirent_t entry;
+        int result;
+        while ((result = fileXioDread(fd, &entry)) > 0) {
+            entry.name[sizeof(entry.name) - 1] = '\0';
+            const int kind = cueNameIsDiscImage(entry.name, (int)strlen(entry.name));
+            const unsigned int mode = entry.stat.mode & 0xf000;
+            if (!kind || mode == FIO_S_IFDIR || (kind != CUE_IMAGE_BIN && kind >= best))
+                continue;
+            if (mode == FIO_S_IFREG) {
+                if (kind == CUE_IMAGE_BIN)
+                    total += ((u64)entry.stat.hisize << 32) | (u32)entry.stat.size;
+            } else {
+                if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), entry.name) >= (int)sizeof(filePath) ||
+                    stat(filePath, &st) != 0) {
+                    if (kind == CUE_IMAGE_BIN)
+                        complete = false;
+                    if (kind < uncertain)
+                        uncertain = kind;
+                    continue;
+                }
+                if (!S_ISREG(st.st_mode))
+                    continue;
+                if (kind == CUE_IMAGE_BIN)
+                    total += (u64)st.st_size;
+            }
+            if (kind < best)
+                best = kind;
+        }
+        fileXioDclose(fd);
+        measured = result == 0 && complete;
+        if (result == 0 && best != CUE_IMAGE_PENDING && best <= uncertain)
+            image = (u8)best;
+        return measured ? (unsigned int)(total >> 20) : 0;
+    }
+
     DIR *dir = opendir(gameDir);
     if (dir == NULL)
         return 0;
-    while ((de = readdir(dir)) != NULL) {
-        int len = (int)strlen(de->d_name);
-        if (len < 5 || strcasecmp(de->d_name + len - 4, ".bin") != 0)
+    int readError;
+    for (;;) {
+        errno = 0;
+        de = readdir(dir);
+        readError = errno;
+        if (de == NULL)
+            break;
+        const int kind = cueNameIsDiscImage(de->d_name, (int)strlen(de->d_name));
+        if (!kind || (kind != CUE_IMAGE_BIN && kind >= best))
             continue;
-        if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), de->d_name) < (int)sizeof(filePath) &&
-            stat(filePath, &st) == 0 && S_ISREG(st.st_mode))
+        if (snprintf(filePath, sizeof(filePath), "%s%c%s", gameDir, cueSep(devPrefix), de->d_name) >= (int)sizeof(filePath) ||
+            stat(filePath, &st) != 0) {
+            if (kind == CUE_IMAGE_BIN)
+                complete = false;
+            if (kind < uncertain)
+                uncertain = kind;
+            continue;
+        }
+        if (!S_ISREG(st.st_mode))
+            continue;
+        if (kind < best)
+            best = kind;
+        if (kind == CUE_IMAGE_BIN)
             total += (u64)st.st_size;
     }
     closedir(dir);
-    return (unsigned int)(total >> 20);
+    measured = readError == 0 && complete;
+    if (readError == 0 && best != CUE_IMAGE_PENDING && best <= uncertain)
+        image = (u8)best;
+    return measured ? (unsigned int)(total >> 20) : 0;
 }
 
 int cueRenameGame(const char *devPrefix, const char *oldName, const char *newName)
@@ -1025,6 +1111,20 @@ int cueRenameGame(const char *devPrefix, const char *oldName, const char *newNam
         return -1;
     }
     return 0;
+}
+
+const char *cueImageFormat(u8 image)
+{
+    static const char *const formats[] = {"CUE", "EXE", "BIN"};
+
+    if (image < CUE_IMAGE_CUE || image > CUE_IMAGE_BIN)
+        return NULL;
+    return formats[image - CUE_IMAGE_CUE];
+}
+
+const char *cueImageFormat(const base_game_info_t *game)
+{
+    return cueIsCueEntry(game) ? cueImageFormat(game->media) : NULL;
 }
 
 int cueIsCueEntry(const base_game_info_t *game)
@@ -1085,6 +1185,7 @@ static int cueFillGameListUnsorted(const char *devPrefix, base_game_info_t **out
         snprintf(games[i].extension, sizeof(games[i].extension), "%s", CUE_ROW_EXTENSION);
         games[i].parts = 1;
         games[i].format = GAME_FORMAT_ISO; // harmless; the row's extension gates the launch path
+        games[i].media = entries[i].image; // CUE_IMAGE_*: unused by PS1 rows otherwise (see cuesupport.h)
         // Share the PS1-row id memo the VCD rows use: name + device root, string work only -- the
         // RetroGEM art/CFG id for this row resolves lazily from here, never on the scan path.
         gVcdSupport.noteScanDir(entries[i].name, devPrefix, PS1_ROW_CUE);
@@ -1141,30 +1242,39 @@ static const char *ps1TwinKey(const char *name)
 
 // rows holds vcdCount VCD rows, then cueCount Ember rows. Returns the number of rows kept, packed at
 // the front in their order; `parallel` (stride bytes per row, may be NULL) is packed the same way.
-// Out of memory keeps every row (the setting is cosmetic, the list is not).
+// On allocation failure leave the arrays untouched and signal an incomplete scan.
 int ps1DropTwins(base_game_info_t *rows, void *parallel, size_t stride, int vcdCount, int cueCount, int prefer)
 {
-    int i, j, out = 0, total = vcdCount + cueCount;
-    unsigned char *drop;
+    int out = 0, total = vcdCount + cueCount;
 
     if (prefer == PS1_DUP_BOTH || vcdCount <= 0 || cueCount <= 0)
         return total;
-    drop = (unsigned char *)calloc(total, 1);
-    if (drop == NULL)
-        return total;
-    for (i = 0; i < vcdCount; i++) {
-        const char *key = ps1TwinKey(rows[i].name);
-        for (j = vcdCount; j < total; j++) {
-            if (!drop[j] && !strcasecmp(key, ps1TwinKey(rows[j].name))) {
-                if (prefer == PS1_DUP_EMBER) {
-                    drop[i] = 1; // one Ember twin is enough to hide this VCD
-                    break;
-                }
-                drop[j] = 1; // POPSTARTER: hide every Ember copy of it
-            }
-        }
+
+    // Index only the preferred core's keys. Keep the row order and partition
+    // metadata untouched until every lookup is complete; keys point into rows.
+    const int preferredStart = prefer == PS1_DUP_EMBER ? vcdCount : 0;
+    const int preferredCount = prefer == PS1_DUP_EMBER ? cueCount : vcdCount;
+    const char **keys = (const char **)calloc((size_t)preferredCount, sizeof(*keys));
+    unsigned char *drop = (unsigned char *)calloc(total, 1);
+    if (keys == NULL || drop == NULL) {
+        free(keys);
+        free(drop);
+        return -1;
     }
-    for (i = 0; i < total; i++) {
+    for (int i = 0; i < preferredCount; i++)
+        keys[i] = ps1TwinKey(rows[preferredStart + i].name);
+    auto compare = [](const void *a, const void *b) -> int {
+        return strcasecmp(*(const char *const *)a, *(const char *const *)b);
+    };
+    qsort(keys, preferredCount, sizeof(*keys), compare);
+    const int first = prefer == PS1_DUP_EMBER ? 0 : vcdCount;
+    const int end = prefer == PS1_DUP_EMBER ? vcdCount : total;
+    for (int i = first; i < end; i++) {
+        const char *key = ps1TwinKey(rows[i].name);
+        drop[i] = bsearch(&key, keys, preferredCount, sizeof(*keys), compare) != NULL;
+    }
+    free(keys);
+    for (int i = 0; i < total; i++) {
         if (!drop[i]) {
             if (out != i) {
                 rows[out] = rows[i];
@@ -1183,7 +1293,7 @@ int ps1GameListNeedsRetry(void)
     return ps1ScanIncomplete;
 }
 
-int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount)
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix, int knownPops)
 {
     base_game_info_t *vcdGames = NULL, *cueGames = NULL, *merged = NULL;
     int vcdCount, cueCount, retainedVcd = 0, retainedCue = 0, total, i;
@@ -1192,8 +1302,8 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
     if (outGames == NULL)
         return 0;
 
-    vcdCount = vcdFillGameList(devPrefix, &vcdGames);
-    cueCount = cueFillGameListUnsorted(devPrefix, &cueGames);
+    vcdCount = vcdFillGameList(devPrefix, &vcdGames, knownPops);
+    cueCount = cueFillGameListUnsorted(cuePrefix != NULL ? cuePrefix : devPrefix, &cueGames);
     ps1ScanIncomplete = vcdCount < 0 || cueCount < 0;
     if (vcdCount < 0 && cueCount < 0) {
         // No new data from either core; do not churn the old allocation.
@@ -1238,6 +1348,15 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
         cueCount = 0;
     }
 
+    const int maxEntries = (int)((~0u >> 1) / sizeof(base_game_info_t));
+    if (vcdCount > maxEntries || cueCount > maxEntries - vcdCount ||
+        retainedVcd > maxEntries - vcdCount - cueCount ||
+        retainedCue > maxEntries - vcdCount - cueCount - retainedVcd) {
+        free(vcdGames);
+        free(cueGames);
+        ps1ScanIncomplete = 1;
+        return -1;
+    }
     total = vcdCount + cueCount + retainedVcd + retainedCue;
     if (total == 0) {
         // Both cores scanned successfully and neither has PS1 titles.
@@ -1246,6 +1365,18 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
         free(vcdGames);
         free(cueGames);
         return 0;
+    }
+
+    // Each half already owns a suitably aligned row array. With a single contributing
+    // core and no retained rows there are no cross-core duplicates or copies to make.
+    if (!retainedVcd && !retainedCue && (!vcdCount || !cueCount)) {
+        merged = vcdCount ? vcdGames : cueGames;
+        free(vcdCount ? cueGames : vcdGames);
+        if (gAutosort && total > 1)
+            qsort(merged, total, sizeof(base_game_info_t), &ps1RowCmp);
+        free(*outGames);
+        *outGames = merged;
+        return total;
     }
 
     // Allocate the replacement before releasing any published rows. If allocation fails, keep
@@ -1277,7 +1408,11 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
     free(cueGames);
     free(*outGames);
 
-    total = ps1DropTwins(merged, NULL, 0, vcdTotal, cueTotal, gPs1Duplicates);
+    const int filtered = ps1DropTwins(merged, NULL, 0, vcdTotal, cueTotal, gPs1Duplicates);
+    if (filtered < 0)
+        ps1ScanIncomplete = 1;
+    else
+        total = filtered;
 
     // As before, keep the two cores' scan order when sorting is disabled.
     if (gAutosort && total > 1)
@@ -1285,4 +1420,203 @@ int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int prev
 
     *outGames = merged;
     return total;
+}
+
+// Filesystem counterpart to the APA vcdgames.bin cache. This is opt-in via
+// the existing Remember Game List bit, and trusted only on a page's first
+// PS1 read of the session. The file lives on the actual game source.
+struct Ps1CacheHeader {
+    u32 magic, recordSize, count, filters, checksum;
+};
+
+// Version 2 rejects old snapshots and detects damaged records. Rows are zero-initialized
+// by the live scanners; the checksum includes every serialized byte and the filter signature.
+static constexpr u32 PS1_CACHE_MAGIC = 0x32535052u;
+
+static u32 ps1CacheChecksum(const base_game_info_t *rows, u32 count, u32 filters)
+{
+    u32 hash = 2166136261u ^ filters;
+    const unsigned char *bytes = (const unsigned char *)rows;
+    for (size_t i = 0; i < (size_t)count * sizeof(*rows); i++) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+// UI requests are sticky for the session: an explicit refresh must never be
+// satisfied from the first-read snapshot, even if the device is still offline.
+// Separate per-mode bytes avoid a shared read/modify/write with the IO worker.
+static volatile unsigned char ps1CacheRefreshRequested[32];
+static volatile u32 ps1CacheFilterGeneration;
+
+void ps1CacheForceRefresh(int mode)
+{
+    if (mode >= 0 && mode < 32)
+        ps1CacheRefreshRequested[mode] = 1;
+}
+
+void ps1CacheFiltersChanged(void)
+{
+    ps1CacheFilterGeneration = ps1CacheFilterGeneration + 1;
+}
+
+static u32 ps1CacheFilters(int emberOnly)
+{
+    return (gVcdFirstDiscOnly ? 1u : 0u) | (gAutosort ? 2u : 0u) |
+           (gVcdHideGameId ? 4u : 0u) | (emberOnly ? 8u : 0u) |
+           ((u32)gPs1Duplicates << 4);
+}
+
+static int ps1LoadCache(const char *path, const char *root, base_game_info_t **outGames, u32 filters)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return -1;
+    Ps1CacheHeader h;
+    const u32 maxCount = (0x7fffffffu - sizeof(h)) / sizeof(base_game_info_t);
+    if (fread(&h, sizeof(h), 1, file) != 1 || h.magic != PS1_CACHE_MAGIC ||
+        h.recordSize != sizeof(base_game_info_t) || h.filters != filters ||
+        h.count == 0 || h.count > maxCount ||
+        fseek(file, 0, SEEK_END) != 0 ||
+        ftell(file) != (long)(sizeof(h) + h.count * sizeof(base_game_info_t)) ||
+        fseek(file, sizeof(h), SEEK_SET) != 0) {
+        fclose(file);
+        return -1;
+    }
+    base_game_info_t *rows = (base_game_info_t *)memalign(64, h.count * sizeof(*rows));
+    int ok = rows != NULL && fread(rows, sizeof(*rows), h.count, file) == h.count &&
+             ps1CacheChecksum(rows, h.count, h.filters) == h.checksum;
+    fclose(file);
+    for (u32 i = 0; ok && i < h.count; i++) {
+        const base_game_info_t &row = rows[i];
+        ok = memchr(row.name, 0, sizeof(row.name)) != NULL &&
+             memchr(row.startup, 0, sizeof(row.startup)) != NULL &&
+             memchr(row.extension, 0, sizeof(row.extension)) != NULL &&
+             row.name[0] && row.format == GAME_FORMAT_ISO && row.parts == 1;
+        if (!ok)
+            break;
+        if (cueIsCueEntry(&row))
+            ok = cueNameLaunchable(row.name) && row.media >= CUE_IMAGE_CUE && row.media <= CUE_IMAGE_PENDING;
+        else
+            ok = !(filters & 8u) && !strcmp(row.extension, ".VCD") &&
+                 row.vcdFolder <= 10 && !strpbrk(row.name, ":/\\") &&
+                 strcasecmp(row.name, "POPSTARTER") != 0;
+    }
+    if (!ok) {
+        free(rows);
+        return -1;
+    }
+    // Restore the string-only side effect of the live enumeration for lazy ID resolution.
+    for (u32 i = 0; i < h.count; i++) {
+        if (cueIsCueEntry(&rows[i]))
+            gVcdSupport.noteScanDir(rows[i].name, root, PS1_ROW_CUE);
+        else {
+            char dir[256];
+            if (rows[i].vcdFolder == 0)
+                snprintf(dir, sizeof(dir), "%s%s", root, POPS_FOLDER);
+            else
+                snprintf(dir, sizeof(dir), "%s%s%d", root, POPS_FOLDER, rows[i].vcdFolder - 1);
+            gVcdSupport.noteScanDir(rows[i].name, dir);
+        }
+    }
+    free(*outGames);
+    *outGames = rows;
+    return (int)h.count;
+}
+
+// SELECT bypasses the cache loader. Verify the body too before skipping a write.
+static int ps1CacheUnchanged(const char *path, const Ps1CacheHeader &expected, const base_game_info_t *rows)
+{
+    FILE *file = fopen(path, "rb");
+    if (file == NULL)
+        return 0;
+    Ps1CacheHeader h;
+    int same = fread(&h, sizeof(h), 1, file) == 1 &&
+               h.magic == expected.magic && h.recordSize == expected.recordSize &&
+               h.count == expected.count && h.filters == expected.filters &&
+               h.checksum == expected.checksum;
+    const unsigned char *data = reinterpret_cast<const unsigned char *>(rows);
+    size_t remaining = (size_t)expected.count * sizeof(*rows);
+    unsigned char buffer[512];
+    while (same && remaining > 0) {
+        const size_t bytes = remaining < sizeof(buffer) ? remaining : sizeof(buffer);
+        same = fread(buffer, 1, bytes, file) == bytes && !memcmp(buffer, data, bytes);
+        data += bytes;
+        remaining -= bytes;
+    }
+    same = same && fgetc(file) == EOF && !ferror(file);
+    fclose(file);
+    return same;
+}
+
+static void ps1SaveCache(const char *path, const base_game_info_t *rows, int count, u32 filters, int repair)
+{
+    if (count <= 0) {
+        remove(path);
+        return;
+    }
+    if (rows == NULL || (u32)count > (0x7fffffffu - sizeof(Ps1CacheHeader)) / sizeof(*rows))
+        return;
+    Ps1CacheHeader h = {PS1_CACHE_MAGIC, sizeof(base_game_info_t), (u32)count, filters,
+                        ps1CacheChecksum(rows, (u32)count, filters)};
+    if (!repair && ps1CacheUnchanged(path, h, rows))
+        return;
+
+    // One aligned write from offset zero, rather than separate header/row writes.
+    // The optional cache must never make listing fail under memory pressure.
+    size_t bytes = sizeof(h) + (size_t)count * sizeof(*rows);
+    unsigned char *buffer = (unsigned char *)memalign(64, bytes);
+    if (buffer == NULL)
+        return;
+    memcpy(buffer, &h, sizeof(h));
+    memcpy(buffer + sizeof(h), rows, bytes - sizeof(h));
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd >= 0) {
+        int ok = write(fd, buffer, bytes) == (ssize_t)bytes;
+        if (close(fd) < 0) // success is the IOP's descriptor, not 0
+            ok = 0;
+        if (!ok)
+            remove(path); // a short write never leaves a trusted snapshot
+    }
+    free(buffer);
+}
+
+int ps1ReadCachedList(const char *root, base_game_info_t **outGames, int previousCount,
+                      int mode, int bit, int readOnly, int emberOnly, const char *cuePrefix, int knownPops)
+{
+    // Separate from the PS2 first-read latch: either view may be opened first.
+    static u32 usedModes;
+    const u32 mask = mode >= 0 && mode < 32 ? 1u << mode : 0;
+    const int first = mask && !(usedModes & mask) && !ps1CacheRefreshRequested[mode];
+    // An unavailable source has not had its first usable read yet.
+    if (bit >= 0 && bit < 32)
+        usedModes |= mask;
+    ps1ScanIncomplete = 0;
+    // A split SMB Ember share cannot be identified by its mount alias alone.
+    if (outGames == NULL || bit < 0 || bit >= 32 || !(gGameListCache & (1u << bit)) ||
+        root == NULL || root[0] == '\0' || (cuePrefix != NULL && strcmp(root, cuePrefix) != 0))
+        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix, knownPops);
+
+    char path[256];
+    const int n = snprintf(path, sizeof(path), "%sps1games.bin", root);
+    if (n < 0 || n >= (int)sizeof(path))
+        return emberOnly ? cueFillGameList(root, outGames) : ps1FillGameList(root, outGames, previousCount, cuePrefix, knownPops);
+    const u32 filterGeneration = ps1CacheFilterGeneration;
+    const u32 filters = ps1CacheFilters(emberOnly);
+    int repair = 0;
+    if (first && previousCount == 0) {
+        int count = ps1LoadCache(path, root, outGames, filters);
+        if (count >= 0) {
+            ps1ScanIncomplete = 0;
+            return count;
+        }
+        repair = 1; // even a same-length corrupt file must be replaced after a successful scan
+    }
+    int count = emberOnly ? cueFillGameList(root, outGames) :
+                            ps1FillGameList(root, outGames, previousCount, cuePrefix, knownPops);
+    if (!readOnly && count >= 0 && !ps1ScanIncomplete &&
+        filters == ps1CacheFilters(emberOnly) && filterGeneration == ps1CacheFilterGeneration)
+        ps1SaveCache(path, *outGames, count, filters, repair);
+    return count;
 }

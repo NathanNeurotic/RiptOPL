@@ -63,6 +63,7 @@ functions = ''.join(function(dia, sig) for sig in (
     'static int diaSpacerWidth(',
     'static const char *diaLabelText(',
     'static int diaMeasure(',
+    'static int diaVisible(',
     'static int diaWrapRoom(',
     'static int diaWrapLines(',
     'static int diaWrapExtra(',
@@ -89,7 +90,10 @@ enum { _STR_NOT_SET, _STR_ON, _STR_OFF, _STR_NO_ITEMS };
 static const char *strings[] = {"<not set>", "On", "Off", "<no values>"};
 static const char *_l(int id) { return strings[id]; }
 static struct { int fonts[1]; } theme, *gTheme = &theme;
-static int diaScreenWidth = 640, diaScreenHeight = 480;
+static int diaScreenHeight = 480;
+/* The area rows are laid out in (diaSetView): the screen inside its 20 margins here, the panel in the Settings layout */
+static int diaViewRight = 620, diaViewW = 640;
+static int diaPaneOn; /* the Settings layout's panel: not here */
 /* A fixed 8-wide font: every character, a space included, is 8 */
 static int fntCalcDimensions(int id, const char *s) { (void)id; int n = 0; for (; *s; s++) n += ((*s & 0xC0) != 0x80); return 8 * n; }
 static int rmUnScaleX(int x) { return x; }
@@ -209,6 +213,12 @@ if not failures:
 # --- what diaRenderItem draws -------------------------------------------------------------------------------------
 
 render = function(dia, 'static void diaRenderItem(')
+# #743: the full row highlight is drawn before the value. The editing marker must not fill over its text.
+if 'diaDrawBoundingBox(' in render or \
+        'std::max(*h + 4, fntLineBottom(gTheme->fonts[0]))' not in render or \
+        'rmDrawRect(x - 2, y + underlineOffset, *w + 4, haveFocus ? 2 : 1,' not in render or \
+        'haveFocus || diaRowBarShown ? setuiAccent(0x80) : setuiInk(0x80)' not in render:
+    failures.append('diaRenderItem: editing must mark the value below its text, using theme contrast')
 for kind, call in (('UI_OK', 'diaRenderValue(x, y, txt, txtcol, selected)'),
                    ('UI_INT', 'diaRenderValue(x, y, tmp, txtcol, selected)'),
                    ('UI_BOOL', 'diaRenderValue(x, y, txtval, txtcol, selected)'),
@@ -219,9 +229,9 @@ for kind, call in (('UI_OK', 'diaRenderValue(x, y, txt, txtcol, selected)'),
         failures.append('diaRenderItem: %s must fit the room left (%s)' % (kind, call))
 # The one unbounded draw left is a label already known to end by mid-screen
 if render.count('fntRenderString(gTheme->fonts[0], x, y, ALIGN_NONE, 0, 0,') != 1 or \
-        'x + diaMeasure(txt) <= diaScreenWidth / 2' not in render:
+        'x + diaMeasure(txt) <= diaViewMid' not in render:
     failures.append('diaRenderItem: only a label that ends by mid-screen may draw without a bound')
-if 'diaScreenWidth - DIA_VALUE_MARGIN - x - diaRowTailWidth(item)' not in render or \
+if 'diaViewRight - x - diaRowTailWidth(item)' not in render or \
         'fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_NONE, room, txt, txtcol, 0)' not in render:
     failures.append('diaRenderItem: a long label must leave its row room and end in "..."')
 if 'diaWrapBuf' not in render or '*h = spacingH + (lines - 1) * MENU_ITEM_HEIGHT;' not in render:
@@ -264,6 +274,14 @@ for row in re.findall(r'\{UI_(?:STRING|PASSWORD)\s*,[\s\S]*?(?=\{UI_|\Z)', dialo
 stores = re.findall(r'DIA_STRING\(diaStr_(\w+),', dialogs)
 if len(stores) != len(set(stores)):
     failures.append('dialogs.cpp: two text rows share one struct UIString')
+
+# Game Settings' last mode row (V3ditata, rolling 4502): with Mode 7 greyed for the OPL core, Mode 8 was its row's
+# only selectable control, so the "one value ends at the right edge" rule moved it far right of Modes 1-6. The rule
+# counts every control drawn on the row, greyed ones too; Left/Right still count only the selectable ones.
+if 'diaRowControls(diaRowFirst(ui, rc), 1) == 1' not in dia:
+    failures.append('diaRenderUI: the right-edge rule must count greyed controls (Mode 8 column)')
+if 'shown ? (diaVisible(it) && it->type >= UI_OK) : diaIsControllable(it)' not in function(dia, 'static int diaRowControls('):
+    failures.append('diaRowControls: shown=1 must count visible controls whether enabled or not')
 
 if failures:
     print('dia text room checks FAILED:')

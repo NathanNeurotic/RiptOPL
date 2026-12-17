@@ -56,6 +56,12 @@
 #if defined(RETROACHIEVEMENTS) || defined(IGR_MENU_HOST_TEST)
 #define IGRM_ACH // the ACHIEVEMENTS page
 #endif
+// SCREEN POSITION: moves the picture of a game GSM runs (issue 722). Only where the menu has room: the overlay
+// (RA editions); ee_core's own copy has none left.
+#if defined(IGR_OVERLAY_SIDE) || defined(IGR_MENU_HOST_TEST)
+#define IGRM_GSM
+#define IGRM_GSM_MAX 160 // how far from the launch position, in GS DISPLAY units (DX: VCK, DY: raster lines)
+#endif
 
 #define PW          160
 #define PH          126
@@ -122,6 +128,10 @@ typedef struct
     const u8 *hunt;          // LEFT TO HUNT, raHuntBlob's entries, or NULL
     int huntCount;
 #endif
+#ifdef IGRM_GSM
+    s32 *gsmXY;       // GSM's live X and Y offsets (GSMFlags), or NULL: GSM is off for this game (no SCREEN POSITION)
+    s32 gsmX0, gsmY0; // the offsets the game launched with
+#endif
 } igrm_info_t;
 
 #define IGRM_LINES 24
@@ -135,6 +145,7 @@ typedef struct
 static igrm_line_t *igrmLine; // on the IGR thread's stack while the menu is open
 static int igrmLines;
 static int igrmBarY;                // the selected row's bar, in panel units
+static int igrmBarH = 11;           // its height
 static int igrmSep2 = ROW_SEP2;     // the second separator's row (-1: none, as the CHEATS page has)
 static int igrmSx, igrmSy, igrmBpp; // scale, and the shown frame's bytes per pixel
 
@@ -192,6 +203,19 @@ static char *igrmCat(char *d, const char *s)
     *d = '\0';
     return d;
 }
+
+static char *igrmNum(char *d, int n);
+#ifdef IGRM_GSM
+static char *igrmSigned(char *d, const char *name, int n) // "X -12"
+{
+    d = igrmCat(d, name);
+    if (n < 0) {
+        *d++ = '-';
+        n = -n;
+    }
+    return igrmNum(d, n);
+}
+#endif
 
 static char *igrmNum(char *d, int n)
 {
@@ -265,12 +289,18 @@ enum { IT_RESUME,
 #ifdef IGRM_ACH
        IT_ACH,
 #endif
+#ifdef IGRM_GSM
+       IT_SCREEN,
+#endif
        IT_EXIT,
        IT_POWER };
 #define IGRM_ITEMS_MAX (IT_POWER + 1)
 static const char *const igrmName[IGRM_ITEMS_MAX] = {"RESUME", "CHEATS",
 #ifdef IGRM_ACH
                                                      "ACHIEVEMENTS",
+#endif
+#ifdef IGRM_GSM
+                                                     "SCREEN POSITION",
 #endif
                                                      "EXIT GAME", "POWER OFF"};
 static u8 igrmIds[IGRM_ITEMS_MAX];
@@ -286,7 +316,10 @@ static void igrmListItems(const igrm_info_t *in)
 #ifdef IGRM_ACH
             if (i != IT_ACH || in->raBuilt)
 #endif
-                igrmIds[igrmItems++] = i;
+#ifdef IGRM_GSM
+                if (i != IT_SCREEN || in->gsmXY != NULL)
+#endif
+                    igrmIds[igrmItems++] = i;
 }
 
 static int igrmCheatsOn(const igr_cheats_t *b)
@@ -306,53 +339,75 @@ static void igrmTitle(const char *left, const char *right)
     igrmRight(ROW_TITLE, C_DIM, right);
 }
 
+// the pad's confirm and back buttons as glyphs (\x01 cross, \x02 circle), for the hints
+#define IGRM_OK(in)   ((in)->confirmCircle ? "\x02" : "\x01")
+#define IGRM_BACK(in) ((in)->confirmCircle ? "\x01" : "\x02")
+
+// Fixed lines of a page, from ROW_INFO0 at TEXT_X: each one byte (its row, 0 to 3, times 16, plus its colour),
+// then its text; the list ends with an empty string. One call instead of one per line.
+static void igrmInfo(const char *b)
+{
+    while (*b) {
+        int k = (unsigned char)*b++;
+        igrmText(ROW_INFO0 + (k >> 4) * INFO_STEP, TEXT_X, k & 15, b);
+        b += igrmLen(b) + 1;
+    }
+}
+// the head bytes igrmInfo reads: row 0 to 3, then colour
+#define I0_TEXT  "\x08"
+#define I1_TEXT  "\x18"
+#define I2_TEXT  "\x28"
+#define I1_WARN  "\x1a"
+#define I2_WARN  "\x2a"
+#define I1_DIM   "\x15"
+#define I1_TITLE "\x14"
+#define I2_DIM   "\x25"
+#define I3_DIM   "\x35"
+#define I3_WARN  "\x3a"
+static const char igrmUnsaved[] = I3_WARN "UNSAVED PROGRESS IS LOST\0"; // EXIT GAME and POWER OFF
+
 static void igrmCompose(const igrm_info_t *in, int sel, int armed)
 {
-    char s[40], *p, ok[2] = {(char)(in->confirmCircle ? 2 : 1), 0}, back[2] = {(char)(in->confirmCircle ? 1 : 2), 0};
-    int i, y = ROW_INFO0, id;
+    char s[40], *p;
+    const char *ok = IGRM_OK(in), *back = IGRM_BACK(in);
+    int i, y = ROW_INFO0, id, step;
 
     igrmLines = 0;
     igrmTitle("PAUSED", in->gameId);
     igrmListItems(in);
-    igrmBarY = ROW_ITEM0 + sel * ITEM_STEP - 2;
+    step = igrmItems > 5 ? ITEM_STEP - 2 : ITEM_STEP; // six rows fit above the second separator 8 apart
+    igrmBarY = ROW_ITEM0 + sel * step - (step == ITEM_STEP ? 2 : 1);
+    igrmBarH = step + 1;
     for (i = 0; i < igrmItems; i++) {
         if (i == sel)
-            igrmText(ROW_ITEM0 + i * ITEM_STEP, TEXT_X, C_SEL, "\x03");
-        igrmText(ROW_ITEM0 + i * ITEM_STEP, ITEM_X, i == sel ? C_SEL : C_ITEM, igrmName[igrmIds[i]]);
+            igrmText(ROW_ITEM0 + i * step, TEXT_X, C_SEL, "\x03");
+        igrmText(ROW_ITEM0 + i * step, ITEM_X, i == sel ? C_SEL : C_ITEM, igrmName[igrmIds[i]]);
     }
     id = igrmIds[sel];
 
     switch (id) {
         case IT_RESUME:
-            igrmText(y, TEXT_X, C_TEXT, "BACK TO THE GAME");
-            igrmText(y + 2 * INFO_STEP, TEXT_X, C_DIM, "L1+L2+R1+R2+SELECT+START");
-            igrmText(y + 3 * INFO_STEP, TEXT_X, C_DIM, "OPENS THIS MENU AGAIN");
+            igrmInfo(I0_TEXT "BACK TO THE GAME\0" I2_DIM "L1+L2+R1+R2+SELECT+START\0" I3_DIM "OPENS THIS MENU AGAIN\0");
             break;
         case IT_CHEATS:
             p = igrmNum(s, igrmCheatsOn(in->cheats));
             p = igrmCat(p, " OF ");
             igrmCat(igrmNum(p, in->cheats->count), " ON");
             igrmText(y, TEXT_X, C_TEXT, s);
-            if (in->cheatsIdle) {
-                igrmText(y + INFO_STEP, TEXT_X, C_WARN, "THE CHEAT ENGINE HAS NOT");
-                igrmText(y + 2 * INFO_STEP, TEXT_X, C_WARN, "RUN IN THIS GAME YET");
-                igrmText(y + 3 * INFO_STEP, TEXT_X, C_DIM, "(CHECK THE MASTER CODE)");
-            } else if (in->cheatsBusy) {
-                igrmText(y + INFO_STEP, TEXT_X, C_WARN, "NOT APPLIED YET:");
-                igrmText(y + 2 * INFO_STEP, TEXT_X, C_WARN, "RESUME, THEN TRY AGAIN");
-            } else {
-                igrmText(y + INFO_STEP, TEXT_X, C_DIM, "CHANGES APPLY ON RESUME");
-                igrmText(y + 2 * INFO_STEP, TEXT_X, C_DIM, "OFF STOPS NEW WRITES,");
-                igrmText(y + 3 * INFO_STEP, TEXT_X, C_DIM, "WRITTEN VALUES STAY");
-            }
+            if (in->cheatsIdle)
+                igrmInfo(I1_WARN "THE CHEAT ENGINE HAS NOT\0" I2_WARN "RUN IN THIS GAME YET\0" I3_DIM
+                                 "(CHECK THE MASTER CODE)\0");
+            else if (in->cheatsBusy)
+                igrmInfo(I1_WARN "NOT APPLIED YET:\0" I2_WARN "RESUME, THEN TRY AGAIN\0");
+            else
+                igrmInfo(I1_DIM "CHANGES APPLY ON RESUME\0" I2_DIM "OFF STOPS NEW WRITES,\0" I3_DIM
+                                "WRITTEN VALUES STAY\0");
             break;
 #ifdef IGRM_ACH
         case IT_ACH:
             if (in->raTotal <= 0) {
-                igrmText(y, TEXT_X, C_TEXT, "NO LIST FOR THIS GAME:");
-                igrmText(y + INFO_STEP, TEXT_X, C_TEXT, "OPEN ITS ACHIEVEMENTS");
-                igrmText(y + 2 * INFO_STEP, TEXT_X, C_TEXT, "IN THE LOADER FIRST");
-                igrmText(y + 3 * INFO_STEP, TEXT_X, C_DIM, "(XERABORA MODE)");
+                igrmInfo(I0_TEXT "NO LIST FOR THIS GAME:\0" I1_TEXT "OPEN ITS ACHIEVEMENTS\0" I2_TEXT
+                                 "IN THE LOADER FIRST\0" I3_DIM "(XERABORA MODE)\0");
                 break;
             }
             p = igrmNum(s, in->raUnlocked);
@@ -368,36 +423,53 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
             igrmText(y + 3 * INFO_STEP, TEXT_X, C_DIM, "AS THE LOADER LAST SAW");
             break;
 #endif
+#ifdef IGRM_GSM
+        case IT_SCREEN:
+            igrmSigned(igrmSigned(s, "X ", in->gsmXY[0] - in->gsmX0), "   Y ", in->gsmXY[1] - in->gsmY0);
+            igrmText(y, TEXT_X, armed ? C_GOLD : C_TEXT, s);
+            if (armed)
+                igrmInfo(I1_TEXT "D-PAD MOVES THE PICTURE\0" I2_DIM "SQUARE: AS LAUNCHED\0");
+            else
+                igrmInfo(I1_TEXT "MOVE THE PICTURE (GSM)\0");
+            igrmInfo(I3_DIM "FOR THIS RUN, NOT SAVED\0");
+            break;
+#endif
         case IT_POWER:
             if (!in->canPowerOff) {
-                igrmText(y, TEXT_X, C_TEXT, "A DISC GAME TURNS OFF");
-                igrmText(y + INFO_STEP, TEXT_X, C_TEXT, "WITH THE POWER BUTTON");
+                igrmInfo(I0_TEXT "A DISC GAME TURNS OFF\0" I1_TEXT "WITH THE POWER BUTTON\0");
                 break;
             }
             if (armed) {
                 igrmCat(igrmCat(igrmCat(s, "PRESS "), ok), " AGAIN");
                 igrmText(y, TEXT_X, C_WARN, s);
-                igrmText(y + INFO_STEP, TEXT_X, C_WARN, "TO TURN THE PS2 OFF");
+                igrmInfo(I1_WARN "TO TURN THE PS2 OFF\0");
             } else
-                igrmText(y, TEXT_X, C_TEXT, "TURN THE PS2 OFF HERE");
-            igrmText(y + 3 * INFO_STEP, TEXT_X, C_WARN, "UNSAVED PROGRESS IS LOST");
+                igrmInfo(I0_TEXT "TURN THE PS2 OFF HERE\0");
+            igrmInfo(igrmUnsaved);
             break;
         default: // EXIT GAME
             if (armed) {
                 igrmCat(igrmCat(igrmCat(s, "PRESS "), ok), " AGAIN TO LEAVE");
                 igrmText(y, TEXT_X, C_WARN, s);
             } else
-                igrmText(y, TEXT_X, C_TEXT, "LEAVE THE GAME FOR");
+                igrmInfo(I0_TEXT "LEAVE THE GAME FOR\0");
             if (!in->exitPath[0])
-                igrmText(y + INFO_STEP, TEXT_X, C_TITLE, "THE PS2 BROWSER");
+                igrmInfo(I1_TITLE "THE PS2 BROWSER\0");
             else if (igrmEndsWith(in->exitPath, "RIPTOPL.ELF") || igrmEndsWith(in->exitPath, "OPNPS2LD.ELF"))
-                igrmText(y + INFO_STEP, TEXT_X, C_TITLE, "THE LOADER");
+                igrmInfo(I1_TITLE "THE LOADER\0");
             else
                 igrmPath(y + INFO_STEP, in->exitPath);
-            igrmText(y + 3 * INFO_STEP, TEXT_X, C_WARN, "UNSAVED PROGRESS IS LOST");
+            igrmInfo(igrmUnsaved);
             break;
     }
 
+#ifdef IGRM_GSM
+    if (id == IT_SCREEN && armed) { // either button ends the adjusting
+        igrmCat(igrmCat(igrmCat(s, ok), back), " DONE");
+        igrmText(ROW_HINT, TEXT_X, C_DIM, s);
+        return;
+    }
+#endif
 #ifdef IGRM_ACH
     if (id == IT_ACH)
         p = in->huntCount > 0 ? igrmCat(igrmCat(s, ok), " SEE THEM   ") : igrmCat(s, "");
@@ -416,7 +488,8 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
 // ended, in TEXT_CHARS. RIPPS2 build 94.
 static void igrmComposeHunt(const igrm_info_t *in, int at)
 {
-    char s[40], *p, back[2] = {(char)(in->confirmCircle ? 1 : 2), 0};
+    char s[40], *p;
+    const char *back = IGRM_BACK(in);
     const u8 *e = in->hunt;
     const char *l;
     int i, k, y = ROW_ITEM0;
@@ -457,7 +530,8 @@ static void igrmComposeHunt(const igrm_info_t *in, int at)
 static void igrmComposeCheats(const igrm_info_t *in, int top, int sel, int full)
 {
     const igr_cheat_t *row = IGR_CHEATS_ROWS(in->cheats);
-    char s[40], *p, ok[2] = {(char)(in->confirmCircle ? 2 : 1), 0}, back[2] = {(char)(in->confirmCircle ? 1 : 2), 0};
+    char s[40], *p;
+    const char *ok = IGRM_OK(in), *back = IGRM_BACK(in);
     int i, y;
 
     igrmLines = 0;
@@ -467,6 +541,7 @@ static void igrmComposeCheats(const igrm_info_t *in, int top, int sel, int full)
     igrmTitle("CHEATS", s);
     igrmSep2 = -1;
     igrmBarY = ROW_ITEM0 + (sel - top) * ITEM_STEP - 2;
+    igrmBarH = 11;
     for (i = 0; i < CHEAT_ROWS && top + i < (int)in->cheats->count; i++) {
         const igr_cheat_t *c = &row[top + i];
         y = ROW_ITEM0 + i * ITEM_STEP;
@@ -491,7 +566,7 @@ static int igrmBase(int ux, int uy)
         return C_PANEL;
     if (uy == ROW_SEP1 || uy == igrmSep2)
         return C_SEP;
-    if (uy >= igrmBarY && uy < igrmBarY + 11)
+    if (uy >= igrmBarY && uy < igrmBarY + igrmBarH)
         return C_BAR;
     return C_PANEL;
 }
@@ -623,13 +698,13 @@ static int igrmFindFrame(void)
         if ((smode2 & 1) && dh > ((((u32)(disp >> 12) & 0x7ff) >= 64) ? 576u : 480u))
             dh = (((u32)(disp >> 12) & 0x7ff) >= 64) ? 576 : 480;
         if (dh > 0 && dh <= 1024)
-            h = dh;
+            h = (smode2 & 3) == 3 ? dh / 2 : dh; // interlaced FRAME mode: the buffer holds one field of DH
     } else if (own) {
         // how wide the game shows its frame is unknown: a panel that fits a 320 wide picture fits any
         w = 320;
     }
-    if ((smode2 & 3) == 3) // interlaced FRAME mode: the buffer holds one field
-        h /= 2;
+    // with no DISPLAY recorded h stays 224, one field already: halving that too left 112 lines, less than the panel,
+    // so a FRAME mode game whose DISPLAY write was not seen (the own frame above) never got the menu
     x = (fb >> 32) & 0x7ff;
     y = (fb >> 43) & 0x7ff;
     if (w < PW + 8 || h < PH + 4)
@@ -672,11 +747,18 @@ int igrmTestPage(const igrm_info_t *in, int page, int sel, int armed, int sx, in
 #define IGRM_D1_MADR   ((vu32 *)0x10009010)
 #define IGRM_D1_QWC    ((vu32 *)0x10009020)
 #define IGRM_D1_TADR   ((vu32 *)0x10009030)
+#define IGRM_D_CTRL    ((vu32 *)0x1000e000)
 #define IGRM_D_STAT    ((vu32 *)0x1000e010)
 #define IGRM_GIF_STAT  ((vu32 *)0x10003020)
 #define IGRM_VIF1_STAT ((vu32 *)0x10003c00)
 #define CHCR_STR       0x100
+#define IGRM_D2_CHCR   ((vu32 *)0x1000a000)
+#define IGRM_D8_MADR   ((vu32 *)0x1000d010)
+#define IGRM_D_RBSR    ((vu32 *)0x1000e040)
+#define IGRM_D_ENABLER ((vu32 *)0x1000f520)
+#define IGRM_D_ENABLEW ((vu32 *)0x1000f590)
 #define VIF_FQC        0x1f000000
+#define VIF_STALLED    0x00800f00 // FDR (the FIFO turned towards the EE), VSS, VFS, VIS, INT
 #define GIF_BUSY       0x1f000c00 // FQC and APATH
 
 #define VIF_NOP                       0
@@ -691,11 +773,18 @@ int igrmTestPage(const igrm_info_t *in, int page, int sel, int armed, int sx, in
 
 #define PAD_START  0x0008
 #define PAD_UP     0x0010
+#define PAD_RIGHT  0x0020
 #define PAD_DOWN   0x0040
+#define PAD_LEFT   0x0080
+#define PAD_SQUARE 0x8000
 #define PAD_CIRCLE 0x2000
 #define PAD_CROSS  0x4000
 
-#define IGRM_SECOND    294912000u // COP0 Count ticks: the EE's clock
+#define IGRM_SECOND 294912000u // COP0 Count ticks: the EE's clock
+#ifdef IGRM_GSM
+static s32 igrmGsm0[2]; // SCREEN POSITION's launch offsets
+static int igrmGsmSet;
+#endif
 static int igrmPending; // ticks the engine has not taken yet (CheatLiveApply was busy): tried again at every open
 
 static inline u32 igrmCount(void)
@@ -706,12 +795,31 @@ static inline u32 igrmCount(void)
     return c;
 }
 
-static int igrmWaitClear(vu32 *reg, u32 bits) // bounded: a stuck path must not hold the pause forever
+// Wait until reg's bits read as want. bounded: a stuck path must not hold the pause forever
+// drain: reg is the CHCR of the channel D_CTRL names as the one that empties the game's MFIFO. Such a channel does
+// not stop when it has taken all the MFIFO holds: it stays started and waits for channel 8 to add more, which only
+// the paused game does. So it also counts as clear once the MFIFO is empty, by the DMAC's own test: the drain's tag
+// address has caught up with channel 8's write address in the ring (D_RBSR), with nothing left of the last tag's data
+static int igrmWaitFor(vu32 *reg, u32 bits, u32 want, int drain)
 {
     int i;
     for (i = 0; i < 10000000; i++)
-        if (!(*reg & bits))
+        if ((*reg & bits) == want || (drain && !reg[8] && !((reg[12] ^ *IGRM_D8_MADR) & *IGRM_D_RBSR)))
             return 1;
+    return 0;
+}
+
+// Channel 1 (VIF1) from or to memory at p, normal mode, until it is done; stopped when it does not finish, so a
+// VIF1 that will not take data does not keep our transfer
+static int igrmKick(void *p, u32 qwc, u32 chcr)
+{
+    *IGRM_D1_QWC = qwc;
+    *IGRM_D1_MADR = (u32)p;
+    *IGRM_D1_CHCR = chcr;
+    asm volatile("sync.l");
+    if (igrmWaitFor(IGRM_D1_CHCR, CHCR_STR, 0, 0))
+        return 1;
+    *IGRM_D1_CHCR = 0;
     return 0;
 }
 
@@ -739,11 +847,7 @@ static int igrmSendLine(u32 *pkt, int line)
     q[11] = 0;
 
     FlushCache(0);
-    *IGRM_D1_QWC = 7 + qw;
-    *IGRM_D1_MADR = (u32)pkt;
-    *IGRM_D1_CHCR = 0x101; // from memory, normal mode, start
-    asm volatile("sync.l");
-    return igrmWaitClear(IGRM_D1_CHCR, CHCR_STR);
+    return igrmKick(pkt, 7 + qw, 0x101); // from memory, normal mode, start
 }
 
 // The page composed last, from igrmY
@@ -753,10 +857,8 @@ static int igrmDraw(u32 *pkt)
 
     for (line = 0; line < PH * igrmSy; line++) {
         igrmRenderLine((u8 *)(pkt + 28), line);
-        if (!igrmSendLine(pkt, line)) {
-            *IGRM_D1_CHCR = 0; // stop it: a VIF1 that will not take data must not keep our transfer
+        if (!igrmSendLine(pkt, line)) // stopped: a VIF1 that will not take data must not keep our transfer
             return 0;
-        }
     }
     return 1;
 }
@@ -770,15 +872,6 @@ static int igrmDraw(u32 *pkt)
 #define VIF_FDR        0x00800000
 #define CSR_FINISH     2
 #define IMR_FINISH     0x200
-
-static int igrmWaitFor(vu32 *reg, u32 bits, u32 want)
-{
-    int i;
-    for (i = 0; i < 10000000; i++)
-        if ((*reg & bits) == want)
-            return 1;
-    return 0;
-}
 
 static int igrmRead(void *buf, u32 x, u32 y, u32 w)
 {
@@ -809,22 +902,12 @@ static int igrmRead(void *buf, u32 x, u32 y, u32 w)
     *IGRM_GS_CSR = CSR_FINISH;
 
     FlushCache(0); // the packet out to memory, and no dirty line of buf left to land on the DMA's data
-    *IGRM_D1_QWC = 7;
-    *IGRM_D1_MADR = (u32)pkt;
-    *IGRM_D1_CHCR = 0x101; // from memory, normal mode, start
-    asm volatile("sync.l");
-    ok = igrmWaitFor(IGRM_D1_CHCR, CHCR_STR, 0) && igrmWaitFor((vu32 *)IGRM_GS_CSR, CSR_FINISH, CSR_FINISH) &&
-         igrmWaitFor(IGRM_VIF1_STAT, VIF_FQC, 0);
+    ok = igrmKick(pkt, 7, 0x101) && igrmWaitFor((vu32 *)IGRM_GS_CSR, CSR_FINISH, CSR_FINISH, 0) &&
+         igrmWaitFor(IGRM_VIF1_STAT, VIF_FQC, 0, 0); // from memory, normal mode, start
     if (ok) {
-        *IGRM_VIF1_STAT = VIF_FDR; // the FIFO towards the EE
-        *IGRM_GS_BUSDIR = 1;       // and the GS bus towards the host
-        *IGRM_D1_QWC = w * igrmBpp / 16;
-        *IGRM_D1_MADR = (u32)buf;
-        *IGRM_D1_CHCR = 0x100; // to memory, normal mode, start
-        asm volatile("sync.l");
-        ok = igrmWaitFor(IGRM_D1_CHCR, CHCR_STR, 0);
-        if (!ok)
-            *IGRM_D1_CHCR = 0;
+        *IGRM_VIF1_STAT = VIF_FDR;                   // the FIFO towards the EE
+        *IGRM_GS_BUSDIR = 1;                         // and the GS bus towards the host
+        ok = igrmKick(buf, w * igrmBpp / 16, 0x100); // to memory, normal mode, start
         *IGRM_VIF1_STAT = 0;
         *IGRM_GS_BUSDIR = 0;
     } else
@@ -864,8 +947,7 @@ static int igrmHoldBack(u32 *pkt)
     int ok = 1;
 
     for (y = 0; y < h && IGR_MboxSend(y * lb, pkt + 28, lb) == (int)lb; y++)
-        if (!igrmSendLine(pkt, y)) {
-            *IGRM_D1_CHCR = 0;
+        if (!igrmSendLine(pkt, y)) { // stopped
             ok = 0;
             break;
         }
@@ -914,19 +996,56 @@ static int igrmPowerButton(int *latched)
     return pressed;
 }
 
+#ifdef IGRM_GSM
+// One D-pad step: 4 VCK across (one pixel at 640 wide), 2 raster lines down, each kept within IGRM_GSM_MAX of the
+// launch position.
+static void igrmGsmMove(s32 *xy, const igrm_info_t *in, u16 pressed)
+{
+    int x = xy[0] - in->gsmX0, y = xy[1] - in->gsmY0;
+
+    if (pressed & PAD_LEFT)
+        x -= 4;
+    if (pressed & PAD_RIGHT)
+        x += 4;
+    if (pressed & PAD_UP)
+        y -= 2;
+    if (pressed & PAD_DOWN)
+        y += 2;
+    if (x >= -IGRM_GSM_MAX && x <= IGRM_GSM_MAX)
+        xy[0] = in->gsmX0 + x;
+    if (y >= -IGRM_GSM_MAX && y <= IGRM_GSM_MAX)
+        xy[1] = in->gsmY0 + y;
+}
+
+// GSM adds the offsets when the game writes DISPLAY1/2, and most games write them once. So the game's own last
+// values are written again, with the breakpoint on for those two stores only: GSM's handler adapts them as it
+// does every write of the game's. Nothing is written for a register the game never set.
+static void igrmGsmApply(u32 bpc)
+{
+    u64 d1 = GSMSourceGSRegs[SRC_DISPLAY1], d2 = GSMSourceGSRegs[SRC_DISPLAY2];
+
+    igrmBpcBack(bpc);
+    if (d1)
+        *(vu64 *)0x12000080 = d1;
+    if (d2)
+        *(vu64 *)0x120000a0 = d2;
+    asm volatile("sync.l");
+    igrmBpcOff();
+}
+#endif
+
 int IGR_MenuRun(u16 (*buttons)(void))
 {
     USE_LOCAL_EECORE_CONFIG;
     u32 raw[(112 + PW * 2 * 4 + 64) / 4]; // one line of the panel at its widest (the IGR thread's stack)
     u32 *pkt = (u32 *)(((u32)raw + 63) & ~63);
-    u32 d1chcr, d1madr, d1qwc, d1tadr, gameDone, t, firstT = 0, bpc;
+    u32 d1chcr, d1madr, d1qwc, d1tadr, gameDone, t, firstT = 0, bpc, dctrl, mfd;
     u16 held, now, pressed, ok, back;
-    int sel = 0, armed = 0, result = IGR_MENU_RESUME, presses = 0, power = 1, powerLatched = 0, i;
+    int sel = 0, armed = 0, result = IGR_MENU_RESUME, presses = 0, power = 1, powerLatched = 0;
     int page = 0, csel = 0, ctop = 0, full = 0, changed = 0, frameHeld;
 #ifdef IGRM_ACH
     int hunt = -1;
 #endif
-    char gameId[CORE_GAME_ID_MAX_LEN + 1];
     igrm_line_t lines[IGRM_LINES];
     igrm_info_t info;
     igr_cheat_t *row = NULL;
@@ -943,22 +1062,42 @@ int IGR_MenuRun(u16 (*buttons)(void))
     frameHeld = igrmFindFrame();
     if (!frameHeld)
         return IGR_MENU_NO_FRAME;
-    // the game's own transfers already finished: the IGR thread waited for them (padhook.c IGR_WaitIdle)
+    // the game's own transfers finish first; a VIF1 stalled on an interrupt the pause holds cannot take ours
+    // (RIPPS2 build 129's check: channel 1, channel 2, then VIF1's status). A channel that drains a MFIFO counts as
+    // finished once it has drained it (igrmWaitFor). The answer is the blink's colour (igrmenu.h)
+    dctrl = *IGRM_D_CTRL;
+    mfd = (dctrl >> 2) & 3; // D_CTRL MFD: 2 channel 1 (VIF1) drains a MFIFO, 3 channel 2 (GIF) does
+    if (!igrmWaitFor(IGRM_D1_CHCR, CHCR_STR, 0, mfd == 2) || !igrmWaitFor(IGRM_D2_CHCR, CHCR_STR, 0, mfd == 3))
+        return IGR_MENU_GS_BUSY;
+    if (*IGRM_VIF1_STAT & VIF_STALLED)
+        return IGR_MENU_VIF_STALLED;
     bpc = igrmBpcOff();
     // the menu's own frame, written now the breakpoint is off, so the tracker does not record it as the game's
     if (frameHeld == 2) {
         *(vu64 *)0x12000070 = IGRM_OWN_DISPFB; // DISPFB1
         *(vu64 *)0x12000090 = IGRM_OWN_DISPFB; // DISPFB2
     }
-    gameDone = *IGRM_D_STAT & 2; // a channel 1 completion the game has not handled yet stays for its handler
+    // Channel 1 still started: it drains the game's MFIFO, which is empty, and waits there for the game to add to it
+    // (Dirge of Cerberus keeps it so all through play). The menu borrows the channel: stopped as the EE manual
+    // asks, with the DMAC suspended round the write (CHCR may not take it otherwise), and the MFIFO taken out of
+    // D_CTRL so that the panel's lines go from memory. All of it is put back at the end, and the channel waits again.
+    // Suspended before its registers are read: channel 8 may still be adding to the ring, and a drain that moved on
+    // between the reads and the stop would be put back where it had been, to take the same data twice
+    if (mfd == 2) {
+        t = *IGRM_D_ENABLER;
+        *IGRM_D_ENABLEW = t | 0x10000;
+    }
+    // a channel 1 completion or a MFIFO-empty the game has not handled yet stays for its handler
+    gameDone = *IGRM_D_STAT & 0x4002;
     d1chcr = *IGRM_D1_CHCR;
     d1madr = *IGRM_D1_MADR;
     d1qwc = *IGRM_D1_QWC;
     d1tadr = *IGRM_D1_TADR;
-
-    for (i = 0; i < CORE_GAME_ID_MAX_LEN && config->GameID[i]; i++)
-        gameId[i] = config->GameID[i];
-    gameId[i] = '\0';
+    if (mfd == 2) {
+        *IGRM_D1_CHCR = d1chcr & ~CHCR_STR;
+        *IGRM_D_ENABLEW = t;
+        *IGRM_D_CTRL = dctrl & ~0xc;
+    }
 
     // silence first, then the pixels the panel will cover, so RESUME gives back the frame and the sound as they were
     IGR_MboxHush();
@@ -969,10 +1108,10 @@ int IGR_MenuRun(u16 (*buttons)(void))
 
     config->ExitPath[CORE_EXIT_PATH_MAX_LEN - 1] = '\0';
     info.confirmCircle = config->IgrConfirmCircle;
-    info.gameId = gameId;
+    info.gameId = config->GameID; // the launcher's snprintf always ends it inside the field
     info.exitPath = config->ExitPath;
-#ifdef RETROACHIEVEMENTS
-    info.canPowerOff = config->GameMode != DISC_MODE; // physical discs launch only in RA builds
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    info.canPowerOff = config->GameMode != DISC_MODE; // ROM CDVDMAN has no OPL power-off RPC in DISC_MODE
 #else
     info.canPowerOff = 1;
 #endif
@@ -989,6 +1128,23 @@ int IGR_MenuRun(u16 (*buttons)(void))
             info.cheatsIdle = codeentry == NULL;
         }
     }
+#ifdef IGRM_GSM
+    // Only where a replay moves the picture: GSM's write breakpoint was on when the menu opened (DWE, BED off), and
+    // the game set DISPLAY1 or DISPLAY2 for it to adapt.
+    info.gsmXY = config->EnableGSMOp && (bpc & 0x20008000) == 0x20000000 &&
+                         (GSMSourceGSRegs[SRC_DISPLAY1] | GSMSourceGSRegs[SRC_DISPLAY2]) ?
+                     GSMOffsets :
+                     NULL;
+    if (info.gsmXY != NULL) {
+        if (!igrmGsmSet) { // the offsets this game launched with, kept from the first opening (the overlay stays)
+            igrmGsm0[0] = info.gsmXY[0];
+            igrmGsm0[1] = info.gsmXY[1];
+            igrmGsmSet = 1;
+        }
+        info.gsmX0 = igrmGsm0[0];
+        info.gsmY0 = igrmGsm0[1];
+    }
+#endif
 #ifdef IGRM_ACH
     info.raBuilt = 1;
     info.raTotal = config->IgrRaTotal;
@@ -1048,6 +1204,23 @@ int IGR_MenuRun(u16 (*buttons)(void))
             } else if (pressed & PAD_START)
                 break;
 #endif
+#ifdef IGRM_GSM
+        } else if (id == IT_SCREEN && armed) { // the D-pad moves the picture, live
+            s32 *xy = info.gsmXY;
+            if (pressed & (PAD_LEFT | PAD_RIGHT | PAD_UP | PAD_DOWN | PAD_SQUARE)) {
+                if (pressed & PAD_SQUARE) {
+                    xy[0] = info.gsmX0;
+                    xy[1] = info.gsmY0;
+                } else
+                    igrmGsmMove(xy, &info, pressed);
+                igrmGsmApply(bpc);
+                dirty = 1;
+            } else if (pressed & (ok | back)) {
+                armed = 0;
+                dirty = 1;
+            } else if (pressed & PAD_START)
+                break;
+#endif
         } else if (pressed & (PAD_UP | PAD_DOWN)) {
             sel = (sel + ((pressed & PAD_UP) ? igrmItems - 1 : 1)) % igrmItems;
             armed = 0;
@@ -1065,6 +1238,10 @@ int IGR_MenuRun(u16 (*buttons)(void))
                     hunt = 0;
                     dirty = 1;
                 }
+#endif
+#ifdef IGRM_GSM
+            } else if (id == IT_SCREEN) {
+                armed = dirty = 1;
 #endif
             } else if (id == IT_EXIT || (id == IT_POWER && info.canPowerOff)) { // a second press: progress is lost
                 if (armed) {
@@ -1116,18 +1293,20 @@ int IGR_MenuRun(u16 (*buttons)(void))
 
 done:
     // DMA done is not the end: the VIF1 FIFO and the GIF may still be moving the last line
-    igrmWaitClear(IGRM_VIF1_STAT, VIF_FQC);
-    igrmWaitClear(IGRM_GIF_STAT, GIF_BUSY);
+    igrmWaitFor(IGRM_VIF1_STAT, VIF_FQC, 0, 0);
+    igrmWaitFor(IGRM_GIF_STAT, GIF_BUSY, 0, 0);
     *IGRM_D1_MADR = d1madr;
     *IGRM_D1_QWC = d1qwc;
     *IGRM_D1_TADR = d1tadr;
+    *IGRM_D_CTRL = dctrl;
     *IGRM_D1_CHCR = d1chcr;
-    // our transfers flagged channel 1 done; left set, the game's VIF1 handler would run for a transfer it
-    // never started. Write 1 clears it (the mask bits stay)
-    if (!gameDone)
-        *IGRM_D_STAT = 2;
     asm volatile("sync.l");
     igrmBpcBack(bpc);
+    // our transfers flagged channel 1 done, and a drain started again on its empty MFIFO flags that (after
+    // igrmBpcBack: the DMAC has seen it by now); left set, the game's handlers would run for what it never did.
+    // Write 1 clears a flag (the mask bits stay); the ones that were already there are not written
+    *IGRM_D_STAT = gameDone ^ 0x4002;
+    asm volatile("sync.l");
     return result;
 }
 #endif

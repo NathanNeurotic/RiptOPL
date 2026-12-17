@@ -4,6 +4,8 @@
  Review OpenPS2Loader README & LICENSE files for further details.
  */
 
+#include <kernel.h>
+#include <stdio.h>
 #include <audsrv.h>
 #include <timer.h>
 #include <vorbis/vorbisfile.h>
@@ -17,6 +19,11 @@
 #include "include/themes.h"
 #include "include/tar.h"
 #include "include/pad.h"
+#include "include/gui.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 /*--    Theme Sound Effects    ----------------------------------------------------------------------------------------------
 ---------------------------------------------------------------------------------------------------------------------------*/
@@ -28,17 +35,26 @@
 
 constexpr int BGM_RING_BUFFER_COUNT = 192;  // 768 KB buffer (~4.35s): extra headroom for long device/list bursts (#364)
 #define BGM_RING_BUFFER_SIZE       4096
-constexpr int BGM_STOP_WAIT_SLICES = 16;
+// stop() looks every 16 H-syncs (about 1 ms) whether the music threads have left, 3200 times at most for each
+// (about 3.2 s). They leave a few ms after they are asked to, so a stop no longer waits out a 200 ms slice: a
+// per-game music switch runs it on the I/O worker, a launch and a theme change on the menu thread.
+constexpr int BGM_STOP_SLICE_HSYNCS = 16;
+constexpr int BGM_STOP_WAIT_SLICES = 3200;
 constexpr int BGM_MAX_EMPTY_READS = 64; // ov_read calls in a row that give no PCM before the music stops
 constexpr int BGM_IO_LOW_WATER_CHUNKS = 48;  // ~1.1 s: stop STARTING discretionary device reads
 constexpr int BGM_IO_RESUME_WATER_CHUNKS = 80;  // ~1.8 s: hysteresis before artwork/cosmetic IO resumes
+constexpr int BGM_IO_YIELD_MIN_CHUNKS = 24;     // ~0.55 s: safe cushion before yielding between prio-31 refill chunks
+constexpr int BGM_IO_YIELD_US = 2000;           // 2 ms slice for lower-priority art decode / ioman while refilling
 // EE priorities are strict (lower number wins): playback=30, Vorbis I/O/decode=31. Playback is
 // tiny and normally asleep between audsrv room polls; decode now outranks the background I/O worker (32) while
 // sharing the GUI/pad tier (31), whose vsync wait yields naturally. This prevents a long runnable
 // background queue from starving refills; the larger ring also covers stalls that are IOP-bound,
 // where EE thread priority cannot help.
 constexpr int BGM_THREAD_BASE_PRIO = 0x1E;
-constexpr int BGM_THREAD_STACK_SIZE = 0x1000;
+constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) and art (34) once audio cushion is primed
+// bgmIoThread runs libvorbis ov_read (MDCT/synthesis), stdio reopen/setvbuf, and fileXio SIF RPCs.
+// 4 KiB left almost no headroom above adjacent .bss; 32 KiB lives in .bss (zero ELF size cost).
+constexpr int BGM_THREAD_STACK_SIZE = 0x8000;
 // Sleep bounds while audsrv's ring has no room for the next piece (see bgmWaitForRoom). The sleep is the
 // time the missing room takes to play out, but never under one SPU2 block -- 512 samples at 48 kHz,
 // 10.7 ms -- because the IOP frees room a block at a time and a shorter sleep only re-reads the same
@@ -67,13 +83,12 @@ static void bgmIoThreadEntry(void *arg)
 
 static_assert(BGM_RING_BUFFER_SIZE == 4096, "BgmPlayer::roomTarget_ starts at the chunk size");
 
-// Shared between the BGM playback thread and the main thread; volatile so updates
-// are observed across threads rather than cached in a register.
-static char bgmBuffer[BGM_RING_BUFFER_COUNT][BGM_RING_BUFFER_SIZE]; // file-static: inside the object it would drag 768 KB into .data
+// Lazy-allocated in start() and freed in teardown() so menus without BGM save 768 KiB.
 volatile unsigned char bgmThreadRunning, bgmIoThreadRunning;
 
 // Nonzero while bgmIoThread may be inside a device read. Read by the art worst-open latch.
 volatile int gBgmInRead = 0;
+static volatile int gBgmArtPending = 0;
 
 void BgmPlayer::adjustBufferedChunks(int delta)
 {
@@ -198,7 +213,11 @@ void BgmPlayer::threadMain(void *arg)
             break;
 
         adjustBufferedChunks(-1);
-        if (!queueChunk(bgmBuffer[rdPtr_]))
+        if (ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ <= BGM_IO_LOW_WATER_CHUNKS) {
+            ioLowPrio_ = 0;
+            ChangeThreadPriority(ioThreadId_, BGM_THREAD_BASE_PRIO + 1);
+        }
+        if (!queueChunk(bgmBuffer_[rdPtr_]))
             break;
         rdPtr_ = (rdPtr_ + 1) % BGM_RING_BUFFER_COUNT;
 
@@ -237,9 +256,8 @@ void BgmPlayer::ioThreadMain(void *arg)
 
         decodeTotal = BGM_RING_BUFFER_SIZE;
         int bufferPtr = 0;
-        gBgmInRead = 1;
         do {
-            int ret = ov_read(vorbisFile_, bgmBuffer[wrPtr_] + bufferPtr, decodeTotal, 0, 2, 1, &bitStream);
+            int ret = ov_read(vorbisFile_, bgmBuffer_[wrPtr_] + bufferPtr, decodeTotal, 0, 2, 1, &bitStream);
             if (ret > 0) {
                 bufferPtr += ret;
                 decodeTotal -= ret;
@@ -273,7 +291,6 @@ void BgmPlayer::ioThreadMain(void *arg)
                 }
             }
         } while (decodeTotal > 0);
-        gBgmInRead = 0;
 
         if (terminate_)
             break;
@@ -281,6 +298,15 @@ void BgmPlayer::ioThreadMain(void *arg)
         wrPtr_ = (wrPtr_ + 1) % BGM_RING_BUFFER_COUNT;
         adjustBufferedChunks(1);
         SignalSema(outSema_);
+        if (!ioLowPrio_ && ioThreadId_ >= 0 && bufferedChunks_ >= BGM_IO_RESUME_WATER_CHUNKS) {
+            ioLowPrio_ = 1;
+            ChangeThreadPriority(ioThreadId_, BGM_IO_CUSHION_PRIO);
+        } else if (!ioLowPrio_ && bufferedChunks_ >= BGM_IO_YIELD_MIN_CHUNKS &&
+                   (gBgmArtPending || ioHasPendingRequests())) {
+            // While refilling at priority 31 (above ioman 32 and art 34), yield a short slice once
+            // a safe audio cushion is buffered so Vorbis synthesis does not starve art PNG decode.
+            DelayThread(BGM_IO_YIELD_US);
+        }
     } while (!terminate_ && gEnableBGM);
 
     bgmIoThreadRunning = 0;
@@ -316,9 +342,19 @@ static int bgmSourceReopen(bgm_source_t *src)
     int tries;
 
     for (tries = 0; tries < BGM_REOPEN_TRIES; tries++) {
-        FILE *f = fopen(src->path, "rb");
+        FILE *f;
+        gBgmInRead = gBgmInRead + 1;
+        f = fopen(src->path, "rb");
+        gBgmInRead = gBgmInRead - 1;
         if (f != NULL) {
-            if (fseek(f, src->base + src->pos, SEEK_SET) == 0) {
+#ifndef fopen
+            setvbuf(f, NULL, _IOFBF, 32 * 1024);
+#endif
+            int seekOk;
+            gBgmInRead = gBgmInRead + 1;
+            seekOk = fseek(f, src->base + src->pos, SEEK_SET) == 0;
+            gBgmInRead = gBgmInRead - 1;
+            if (seekOk) {
                 // Only now close the dead handle: the open above left the card's descriptor state
                 // whole, so this close reaches the right file instead of leaking it.
                 fclose(src->f);
@@ -470,7 +506,10 @@ static size_t bgmSourceRawRead(void *ptr, size_t size, size_t nmemb, void *datas
     if (nmemb == 0)
         return 0;
     while (1) {
-        size_t r = fread(ptr, size, nmemb, src->f);
+        size_t r;
+        gBgmInRead = gBgmInRead + 1;
+        r = fread(ptr, size, nmemb, src->f);
+        gBgmInRead = gBgmInRead - 1;
         if (r > 0) {
             src->pos += (long)(r * size);
             return r;
@@ -518,7 +557,11 @@ static int bgmSourceSeek(void *datasource, ogg_int64_t offset, int whence)
     if (target < 0)
         return -1;
 
-    if (fseek(src->f, src->base + target, SEEK_SET) != 0) {
+    int seekRet;
+    gBgmInRead = gBgmInRead + 1;
+    seekRet = fseek(src->f, src->base + target, SEEK_SET);
+    gBgmInRead = gBgmInRead - 1;
+    if (seekRet != 0) {
         keep = src->pos;
         src->pos = target;
         if (!bgmSourceReopen(src)) {
@@ -565,6 +608,9 @@ int BgmPlayer::tryLoadPath(const char *bgmPath, const char *source)
         LOG("BGM: %s BGM not found: %s\n", source, bgmPath);
         return 0;
     }
+#ifndef fopen
+    setvbuf(bgmFile, NULL, _IOFBF, 32 * 1024);
+#endif
 
     src = static_cast<bgm_source_t*>(malloc(sizeof(bgm_source_t)));
     if (src == NULL) {
@@ -603,10 +649,37 @@ int BgmPlayer::tryLoadPath(const char *bgmPath, const char *source)
     return 0;
 }
 
+// Per-game music (see bgmFocusGame in sound.h). sGamePath is the game file the player plays instead of
+// the theme music, "" for none; it changes only under the BGM lock, once the old player has stopped.
+// sWantPath/sWantAlt/sWantFrame/sWantDirty are the highlighted game's candidate files, GUI thread only.
+static char sGamePath[256];
+static char sWantPath[256];
+static char sWantAlt[256]; // tried when sWantPath is not there, "" for none
+static int sWantFrame;
+static unsigned char sWantDirty;
+// Record the generation sampled before loading, so a concurrent change cannot cache an old miss
+// against the new settings. Only the BGM lock owner writes the failed generation.
+static volatile unsigned int sDefaultGeneration = 1;
+static unsigned int sMissingDefaultGeneration;
+
+void bgmInvalidateDefault(void)
+{
+    DIntr();
+    sDefaultGeneration++;
+    EIntr();
+}
+
+// How long the highlight must rest on a game before its music starts (~0.75 s at 60 Hz), so scrolling
+// through a list does not restart the player on every row. An MMCE card is asked later (~2 s): it is never
+// listed, so only an open can say whether a game has a track, and while the card looks for one it does not have
+// (1.3 to 2.5 s with a large ART folder) it holds the bus the pads are read over.
+constexpr int BGM_FOCUS_SETTLE_FRAMES = 45;
+constexpr int BGM_FOCUS_SETTLE_FRAMES_MMCE = 120;
+
 int BgmPlayer::load(void)
 {
     char bgmPath[256];
-    int themeID;
+    const unsigned int generation = sDefaultGeneration;
 
     vorbisFile_ = static_cast<OggVorbis_File*>(malloc(sizeof(OggVorbis_File)));
     if (vorbisFile_ == NULL)
@@ -614,8 +687,19 @@ int BgmPlayer::load(void)
 
     memset(vorbisFile_, 0, sizeof(OggVorbis_File));
 
-    themeID = thmGetGuiValue();
-    char *thmPath = thmGetFilePath(themeID);
+    if (sGamePath[0] != '\0') {
+        if (tryLoadPath(sGamePath, "game"))
+            return 0;
+        sGamePath[0] = '\0'; // unreadable: fall back to the theme music below
+    }
+
+    if (sMissingDefaultGeneration == generation) {
+        free(vorbisFile_);
+        vorbisFile_ = NULL;
+        return -ENOENT;
+    }
+
+    char *thmPath = thmGetFilePath(thmGetGuiValue());
     if (thmPath != NULL) { // NULL for <OPL> + the built-in <Coverflow>
         snprintf(bgmPath, sizeof(bgmPath), "%ssound/bgm.ogg", thmPath);
         if (tryLoadPath(bgmPath, "theme"))
@@ -636,6 +720,7 @@ int BgmPlayer::load(void)
     }
 
     LOG("BGM: No usable theme, configured, or built-in BGM available.\n");
+    sMissingDefaultGeneration = generation;
     free(vorbisFile_);
     vorbisFile_ = NULL;
 
@@ -646,8 +731,6 @@ int BgmPlayer::init(void)
 {
     ee_thread_t thread;
     ee_sema_t sema;
-    int result;
-
     terminate_ = 0;
     rdPtr_ = 0;
     wrPtr_ = 0;
@@ -656,6 +739,7 @@ int BgmPlayer::init(void)
     bufferedChunks_ = 0;
     bufferPrimed_ = 0;
     ioThrottle_ = 0;
+    ioLowPrio_ = 0;
 
     sema.max_count = BGM_RING_BUFFER_COUNT;
     sema.init_count = BGM_RING_BUFFER_COUNT;
@@ -663,19 +747,14 @@ int BgmPlayer::init(void)
     sema.option = (u32) "bgm-in-sema";
     inSema_ = CreateSema(&sema);
 
-    if (inSema_ >= 0) {
-        sema.max_count = BGM_RING_BUFFER_COUNT;
-        sema.init_count = 0;
-        sema.attr = 0;
-        sema.option = (u32) "bgm-out-sema";
-        outSema_ = CreateSema(&sema);
-
-        if (outSema_ < 0) {
-            DeleteSema(inSema_);
-            return outSema_;
-        }
-    } else
+    if (inSema_ < 0)
         return inSema_;
+
+    sema.init_count = 0;
+    sema.option = (u32) "bgm-out-sema";
+    outSema_ = CreateSema(&sema);
+    if (outSema_ < 0)
+        return outSema_;
 
     thread.func = reinterpret_cast<void *>(&bgmThreadEntry);
     thread.stack = bgmThreadStack;
@@ -687,49 +766,44 @@ int BgmPlayer::init(void)
 
     // BGM thread will start in DORMANT state.
     threadId_ = CreateThread(&thread);
+    if (threadId_ < 0)
+        return threadId_;
 
-    if (threadId_ >= 0) {
-        thread.func = reinterpret_cast<void *>(&bgmIoThreadEntry);
-        thread.stack = bgmIoThreadStack;
-        thread.stack_size = sizeof(bgmIoThreadStack);
-        thread.gp_reg = &_gp;
-        thread.initial_priority = BGM_THREAD_BASE_PRIO + 1;
-        thread.attr = 0;
-        thread.option = 0;
+    thread.func = reinterpret_cast<void *>(&bgmIoThreadEntry);
+    thread.stack = bgmIoThreadStack;
+    thread.stack_size = sizeof(bgmIoThreadStack);
+    thread.initial_priority = BGM_THREAD_BASE_PRIO + 1;
+    ioThreadId_ = CreateThread(&thread);
+    if (ioThreadId_ < 0)
+        return ioThreadId_;
 
-        // BGM I/O thread will start in DORMANT state.
-        ioThreadId_ = CreateThread(&thread);
-        if (ioThreadId_ >= 0) {
-            result = 0;
-            live_ = 1;
-        } else {
-            DeleteSema(inSema_);
-            DeleteSema(outSema_);
-            DeleteThread(threadId_);
-            result = ioThreadId_;
-        }
-    } else {
-        result = threadId_;
-        DeleteSema(inSema_);
-        DeleteSema(outSema_);
-    }
-
-    return result;
+    live_ = 1;
+    return 0;
 }
 
 void BgmPlayer::teardown(void)
 {
     live_ = 0;
-    DeleteSema(inSema_);
-    DeleteSema(outSema_);
-    DeleteThread(threadId_);
-    DeleteThread(ioThreadId_);
+    playing_ = 0;
+    if (threadId_ >= 0)
+        DeleteThread(threadId_);
+    if (ioThreadId_ >= 0)
+        DeleteThread(ioThreadId_);
+    if (inSema_ >= 0)
+        DeleteSema(inSema_);
+    if (outSema_ >= 0)
+        DeleteSema(outSema_);
+    threadId_ = ioThreadId_ = inSema_ = outSema_ = -1;
 
     if (vorbisFile_ != NULL) {
         // Vorbisfile takes care of fclose for file-backed sources.
         ov_clear(vorbisFile_);
         free(vorbisFile_);
         vorbisFile_ = NULL;
+    }
+    if (bgmBuffer_ != NULL) {
+        free(bgmBuffer_);
+        bgmBuffer_ = NULL;
     }
 }
 
@@ -756,8 +830,9 @@ void BgmPlayer::start(void)
             return;
     }
 
-    int ret = init();
-    if (ret >= 0) {
+    if (init() < 0) {
+        teardown();
+    } else {
         if (load() != 0) {
             teardown();
             return;
@@ -793,6 +868,13 @@ void BgmPlayer::start(void)
         LOG("BGM: %ld Hz, %d ch, audsrv ring %d bytes, queue up to %d at a time\n", vi->rate, vi->channels, ring, roomTarget_);
         audsrv_set_volume(gBGMVolume);
 
+        bgmBuffer_ = static_cast<char (*)[BGM_RING_BUFFER_SIZE]>(malloc(BGM_RING_BUFFER_COUNT * BGM_RING_BUFFER_SIZE));
+        if (bgmBuffer_ == NULL) {
+            LOG("BGM: out of memory allocating ring buffer\n");
+            teardown();
+            return;
+        }
+
         playing_ = 1;
 
         StartThread(ioThreadId_, NULL);
@@ -817,9 +899,26 @@ void BgmPlayer::start(void)
     }
 }
 
+void BgmPlayer::requestStop(void)
+{
+    // Quiesce can run without the BGM lock. Keep the ownership check and the non-dispatching
+    // signals together so teardown cannot release or recycle these IDs in between.
+    DIntr();
+    if (live_) {
+        terminate_ = 1;
+        if (inSema_ >= 0)
+            iSignalSema(inSema_);
+        if (outSema_ >= 0)
+            iSignalSema(outSema_);
+        if (threadId_ >= 0)
+            iWakeupThread(threadId_);
+    }
+    EIntr();
+}
+
 void BgmPlayer::quiesce(void)
 {
-    if (!gAudioInitialized)
+    if (!live_ || !gAudioInitialized)
         return;
 
     // MUTE FIRST, then ask the threads to wind down. Setting terminate_ only stops the FEEDER;
@@ -834,50 +933,55 @@ void BgmPlayer::quiesce(void)
     // teardown race that produced the old exit-hang. Muting touches no state the thread owns, and
     // the real stop still happens in audioEnd() where it always did.
     bgmMute();
-
-    terminate_ = 1;
-    SignalSema(inSema_);
-    SignalSema(outSema_);
-    WakeupThread(threadId_);
+    requestStop();
 }
 
-void BgmPlayer::stop(void)
+static bool bgmThreadStopped(int id)
+{
+    // A worker can clear its running flag before returning to the kernel. Only a dormant
+    // thread can be deleted, and the decoder may still be finishing its last semaphore signal.
+    ee_thread_status_t status;
+    return id < 0 || (ReferThreadStatus(id, &status) >= 0 && status.status == THS_DORMANT);
+}
+
+int BgmPlayer::stop(void)
 {
     int threadId;
 
+    if (!live_)
+        return 0;
+
     if (!gAudioInitialized) {
         LOG("BGM: %s: ERROR: not initialized!\n", __FUNCTION__);
-        return;
+        return 0;
     }
 
     LOG("BGM: terminating threads...\n");
 
-    terminate_ = 1;
-    SignalSema(inSema_);
-    SignalSema(outSema_);
-    WakeupThread(threadId_);
+    requestStop();
 
     threadId = GetThreadId();
     int waits = BGM_STOP_WAIT_SLICES;
-    while (bgmIoThreadRunning && waits-- > 0) {
-        SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
+    while (!bgmThreadStopped(ioThreadId_) && waits-- > 0) {
+        SetAlarm(BGM_STOP_SLICE_HSYNCS, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
     waits = BGM_STOP_WAIT_SLICES;
-    while (bgmThreadRunning && waits-- > 0) {
-        SetAlarm(200 * 16, &bgmShutdownDelayCallback, (void *)threadId);
+    while (!bgmThreadStopped(threadId_) && waits-- > 0) {
+        SetAlarm(BGM_STOP_SLICE_HSYNCS, &bgmShutdownDelayCallback, (void *)threadId);
         SleepThread();
     }
 
-    if (bgmIoThreadRunning || bgmThreadRunning) {
+    if (!bgmThreadStopped(ioThreadId_) || !bgmThreadStopped(threadId_)) {
         LOG("BGM: threads did not stop (io=%d play=%d) -- abandoning\n",
             (int)bgmIoThreadRunning, (int)bgmThreadRunning);
-        return;
+        return -1;
     }
 
     teardown();
 
     LOG("BGM: stopped.\n");
+    return 0;
 }
 
 int BgmPlayer::isPlaying(void)
@@ -907,19 +1011,306 @@ int bgmDiscretionaryIoAllowed(void)
     return gBgm.discretionaryIoAllowed();
 }
 
+void bgmSetArtPending(int pending)
+{
+    gBgmArtPending = pending ? 1 : 0;
+}
+
+// Serialises gBgm.start()/stop() between the GUI thread (bgmStart/bgmStop) and the IO worker
+// (bgmFocusSwitch). A per-game switch holds it for as long as one stop + start takes, so a GUI-thread
+// bgmStart/bgmStop that collides with one waits that long, once. bgmQuiesce never takes it: the launch
+// path must not wait, and it only signals.
+static int sBgmLock = -1;
+
+void bgmInitLock(void)
+{
+    if (sBgmLock >= 0)
+        return;
+    ee_sema_t sema;
+    memset(&sema, 0, sizeof(sema));
+    sema.init_count = 1;
+    sema.max_count = 1;
+    sema.option = (u32) "bgm-lock";
+    sBgmLock = CreateSema(&sema);
+}
+
+constexpr int BGM_STOP_LOCK_WAITS = 300; // x 10 ms: how long bgmStop waits for a running switch
+
+static void bgmLock(void)
+{
+    if (sBgmLock >= 0)
+        WaitSema(sBgmLock);
+}
+
+static void bgmUnlock(void)
+{
+    if (sBgmLock >= 0)
+        SignalSema(sBgmLock);
+}
+
+// Set by bgmQuiesce (a launch is on its way), cleared by bgmStart. A per-game switch that is still queued
+// when the launch drains the IO worker must not start the music again behind the quiesce.
+static volatile unsigned char sBgmQuiesced;
+// Set by a bgmStop() that gave up waiting for a running switch: the switch holds the lock and may be inside
+// start()/load(), so the stop is left to it rather than tearing the player down underneath it.
+static volatile unsigned char sBgmStopDeferred;
+
 void bgmStart(void)
 {
+    bgmLock();
+    sBgmQuiesced = 0;
+    sBgmStopDeferred = 0;
+    bgmInvalidateDefault();
     gBgm.start();
+    bgmUnlock();
 }
 
 void bgmQuiesce(void)
 {
+    sBgmQuiesced = 1;
     gBgm.quiesce();
+}
+
+// The switch request handed from the GUI thread to the IO worker. The GUI thread writes sReqPath and then
+// sets sReqPending; it does not touch either again until the worker has cleared sReqPending. sReqFailed
+// asks the GUI thread to try the same selection again later.
+static char sReqPath[256];
+static char sReqAlt[256];
+static volatile unsigned char sReqPending, sReqFailed;
+
+// Per-game music files the device said are not there, for this sDefaultGeneration. Without it every rest on a
+// game with no <id>_BGM.ogg queued one open() per candidate again, on every visit, on any device whose ART
+// folder is not listed at that moment. MMCE's never is, and there a missing file cost 1.2-1.5 s per open in the
+// hardware recording of build 123b39e, on the I/O worker and the SIO2 bus the covers and the pads also use; its
+// names are handed to the art index as well (sArtAbsent), which holds more of them and keeps them through a USB
+// hotplug. Hashes, not paths: the IO worker writes and the GUI thread reads, and a word store is atomic on the
+// EE. The hash is written last, so a reader that matches it also sees its generation. A collision can only
+// silence one game's music until the next generation (hotplug, Refresh, settings or theme change), never play a
+// wrong one.
+constexpr int BGM_MISS_MEMO = 64;
+static volatile unsigned int sMissHash[BGM_MISS_MEMO];
+static volatile unsigned int sMissGeneration[BGM_MISS_MEMO];
+static unsigned int sMissNext; // IO worker only
+
+static unsigned int bgmPathHash(const char *path)
+{
+    unsigned int h = 2166136261u;
+    while (*path) {
+        h ^= (unsigned char)*path++;
+        h *= 16777619u;
+    }
+    return h != 0 ? h : 1; // 0 marks a free or half-written slot
+}
+
+static bool bgmKnownMissing(const char *path)
+{
+    const unsigned int h = bgmPathHash(path);
+    const unsigned int generation = sDefaultGeneration;
+    for (int i = 0; i < BGM_MISS_MEMO; i++) {
+        if (sMissHash[i] == h && sMissGeneration[i] == generation)
+            return true;
+    }
+    return false;
+}
+
+// Only "no such file" is remembered: a bus error or a busy card says nothing about the file. BDM's FAT driver
+// reports FatFs codes in errno (FR_NO_FILE 4, FR_NO_PATH 5, FR_INVALID_NAME 6), as texStagedOpenIsAbsence reads
+// them; its 2 is FR_INT_ERR, so ENOENT counts only off mass.
+// true when the error says the file is not there (and it is remembered); false for any other failure.
+static bool bgmRememberMissing(const char *path, int err, unsigned int generation)
+{
+    // Device first: on mass, errno 2 is FatFs FR_INT_ERR (an internal error), not ENOENT.
+    const bool absent = !strncmp(path, "mass", 4) ? (err == 4 || err == 5 || err == 6) : (err == ENOENT);
+    if (!absent)
+        return false;
+    const unsigned int slot = sMissNext++ % BGM_MISS_MEMO;
+    sMissHash[slot] = 0;
+    sMissGeneration[slot] = generation;
+    sMissHash[slot] = bgmPathHash(path);
+    return true;
+}
+static int (*sArtBusy)(void); // these three are set by bgmFocusTick before it queues a switch
+static int (*sArtMayExist)(const char *);
+static void (*sArtAbsent)(const char *);
+
+// Whether only the device can say if path is there: false for no path, and for one RAM already knows is missing.
+static bool bgmMustAsk(const char *path, int (*artMayExist)(const char *))
+{
+    return path[0] != '\0' && !bgmKnownMissing(path) && (artMayExist == NULL || artMayExist(path));
+}
+
+// IO worker (IO_CUSTOM_SIMPLEACTION): the existence check and the track switch, off the GUI thread. Running
+// on the shared worker also keeps the open on the same queue as every other device read, and lets the
+// launch path's ioBlockOps drain it.
+static void bgmFocusSwitch(void)
+{
+    char next[sizeof(sGamePath)] = "";
+
+    // The GUI checked the gate when it queued this, but the worker may have run other requests since,
+    // and covers load on their own thread. Check again before the open, as vcdsupport.cpp does; if the
+    // channel is busy now, change nothing and let the GUI try again after another settle period.
+    if (!bgmDiscretionaryIoAllowed() || (sArtBusy != NULL && sArtBusy())) {
+        sReqFailed = 1;
+        sReqPending = 0;
+        return;
+    }
+
+    const char *candidates[2] = {sReqPath, sReqAlt};
+    const unsigned int generation = sDefaultGeneration; // before the opens: a miss is only as current as this
+    bool playingUnsure = false; // the track playing now failed to open for a reason other than absence
+    for (int c = 0; c < 2 && next[0] == '\0'; c++) {
+        const char *want = candidates[c];
+        if (bgmMustAsk(want, sArtMayExist)) {
+            int fd = open(want, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                snprintf(next, sizeof(next), "%s", want);
+            } else if (bgmRememberMissing(want, errno, generation)) {
+                if (sArtAbsent != NULL && generation == sDefaultGeneration)
+                    sArtAbsent(want);
+            } else if (!strcmp(want, sGamePath))
+                playingUnsure = true;
+        }
+    }
+
+    // A Refresh asks again for the track already playing; one failed open (a busy card, a read error) is no
+    // reason to stop it. It stops only for another track, or when its file is known to be gone.
+    if (next[0] == '\0' && playingUnsure)
+        snprintf(next, sizeof(next), "%s", sGamePath);
+
+    bgmLock();
+    const bool fallbackMissing = next[0] == '\0' && sMissingDefaultGeneration == sDefaultGeneration;
+    if (gEnableBGM && gAudioInitialized && !sBgmQuiesced && !sBgmStopDeferred &&
+        !(strcmp(next, sGamePath) == 0 && (gBgm.isPlaying() || fallbackMissing))) {
+        LOG("BGM: switching to %s\n", next[0] != '\0' ? next : "theme music");
+        bgmMute();
+        if (gBgm.stop() == 0) {
+            snprintf(sGamePath, sizeof(sGamePath), "%s", next);
+            if (next[0] != '\0' || sMissingDefaultGeneration != sDefaultGeneration)
+                gBgm.start(); // start() sets the volume again
+            if (sBgmQuiesced) // a launch began while this was starting
+                gBgm.quiesce();
+        } else {
+            // The old threads are still alive: keep the selection, and the GUI thread tries again later.
+            // Stay muted if a launch has quiesced the music meanwhile.
+            if (!sBgmQuiesced)
+                bgmUnMute();
+            sReqFailed = 1;
+        }
+    }
+    if (sBgmStopDeferred) { // a bgmStop() timed out while this held the lock: do its stop now
+        gBgm.stop();
+        sBgmStopDeferred = 0;
+    }
+    bgmUnlock();
+    // A bgmStop() can set the flag after the check above and then find the lock still held, so it
+    // returns without stopping. Take the lock back and do that stop. If bgmStop() got the lock instead,
+    // it stops by itself and the poll here fails.
+    if (sBgmStopDeferred && PollSema(sBgmLock) >= 0) {
+        if (sBgmStopDeferred) {
+            gBgm.stop();
+            sBgmStopDeferred = 0;
+        }
+        bgmUnlock();
+    }
+    sReqPending = 0;
+}
+
+void bgmFocusGame(const char *path, const char *altPath)
+{
+    const char *p = path != NULL ? path : "";
+    const char *a = path != NULL && altPath != NULL ? altPath : "";
+    if (strcmp(p, sWantPath) == 0 && strcmp(a, sWantAlt) == 0)
+        return;
+    snprintf(sWantPath, sizeof(sWantPath), "%s", p);
+    snprintf(sWantAlt, sizeof(sWantAlt), "%s", a);
+    sWantFrame = guiFrameId;
+    sWantDirty = 1;
+}
+
+void bgmRefreshFocus(void)
+{
+    if (sWantPath[0] == '\0' && sWantAlt[0] == '\0')
+        return; // no game highlighted: the theme music is already what is wanted
+    sWantFrame = guiFrameId;
+    sWantDirty = 1;
+}
+
+void bgmFocusTick(int (*artBusy)(void), int (*artMayExist)(const char *), void (*artAbsent)(const char *))
+{
+    if (sReqPending)
+        return; // the IO worker has the previous request
+    if (sReqFailed) {
+        // The last switch could not stop the old player: wait another settle period, then try again.
+        sReqFailed = 0;
+        sWantDirty = 1;
+        sWantFrame = guiFrameId;
+    }
+    if (!sWantDirty || !gEnableBGM || !gAudioInitialized)
+        return;
+    if (guiFrameId - sWantFrame < BGM_FOCUS_SETTLE_FRAMES)
+        return;
+
+    // Theme music wanted and theme music playing: nothing to check, nothing to switch.
+    if (sWantPath[0] == '\0' && sGamePath[0] == '\0' && isBgmPlaying()) {
+        sWantDirty = 0;
+        return;
+    }
+
+    // Skip queuing an ioman request when theme music (or confirmed missing theme music)
+    // is already active and the RAM directory index confirms no per-game BGM exists.
+    // A file already found missing this generation answers the same, on any device.
+    const bool mustAsk = bgmMustAsk(sWantPath, artMayExist) || bgmMustAsk(sWantAlt, artMayExist);
+    if (sGamePath[0] == '\0' && (isBgmPlaying() || sMissingDefaultGeneration == sDefaultGeneration) && !mustAsk) {
+        sWantDirty = 0;
+        return;
+    }
+    if (mustAsk && !strncmp(sWantPath, "mmce", 4) && guiFrameId - sWantFrame < BGM_FOCUS_SETTLE_FRAMES_MMCE)
+        return;
+
+    // Stay off the shared fileXio channel while the music is refilling or art is loading, the same gate
+    // vcdsupport.cpp uses; the request stays pending and is tried again on a later frame.
+    if (!bgmDiscretionaryIoAllowed() || (artBusy != NULL && artBusy()))
+        return;
+    sArtBusy = artBusy;
+    sArtMayExist = artMayExist;
+    sArtAbsent = artAbsent;
+
+    snprintf(sReqPath, sizeof(sReqPath), "%s", sWantPath);
+    snprintf(sReqAlt, sizeof(sReqAlt), "%s", sWantAlt);
+    sReqPending = 1;
+    if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&bgmFocusSwitch)) != IO_OK) {
+        sReqPending = 0; // IO blocked (a launch or a device reset): keep the selection pending
+        return;
+    }
+    sWantDirty = 0;
 }
 
 void bgmStop(void)
 {
+    // Bounded: audioEnd() calls this on the way out, after a launch drain that may have given up on an IO
+    // worker stuck inside a switch's device read. Never hang the exit on that. Never stop without the lock
+    // either: the switch may be inside start()/load(), and teardown() would free the decoder under it.
+    // Leave the stop to the switch instead, which does it before it lets the lock go.
+    int locked = 0;
+    for (int waits = 0; sBgmLock >= 0 && waits < BGM_STOP_LOCK_WAITS; waits++) {
+        if (PollSema(sBgmLock) >= 0) {
+            locked = 1;
+            break;
+        }
+        DelayThread(10 * 1000);
+    }
+    if (sBgmLock >= 0 && !locked) {
+        LOG("BGM: stop: per-game switch still busy -- leaving the stop to it\n");
+        sBgmStopDeferred = 1;
+        if (PollSema(sBgmLock) < 0)
+            return; // still held: the switch sees the flag before it unlocks
+        locked = 1; // it let go between the last poll and the flag: stop here after all
+    }
+    sBgmStopDeferred = 0;
     gBgm.stop();
+    if (locked)
+        bgmUnlock();
 }
 
 int isBgmPlaying(void)

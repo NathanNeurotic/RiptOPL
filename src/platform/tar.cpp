@@ -6,9 +6,8 @@
 // boots skip the scan); file bodies are read open->seek->read->close per request, keeping NO fds
 // open (avoids the EE/IOP fd-desync wOPL hit). POSIX IO only -- matches the EE-side newlib convention.
 //
-// RiptOPL wires only TAR_KIND_ART, gated by the user toggle gEnableArtTar (default OFF); when the
-// toggle is off the engine is never called, and even when on a device with no ART/art.tar is marked
-// inactive and costs nothing.
+// ART is gated by gEnableArtTar (default OFF). THM, CHT and PATCHES also use this engine;
+// CFG retains its index/read support. An absent archive is marked inactive to avoid repeat probes.
 
 #include "include/ps2sdkapi_compat.h"
 #include <stdio.h>
@@ -60,15 +59,27 @@ static const TarKindInfo gTarInfo[TAR_KIND_MAX] = {
     {"ART/art.tar", "art_cache.bin", sizeof(TarEntryArt)},
     {"CFG/cfg.tar", "cfg_cache.bin", sizeof(TarEntryCfg)},
     {"CHT/cht.tar", "cht_cache.bin", sizeof(TarEntryCht)},
-    {NULL, NULL, sizeof(TarEntryArt)}}; // THM: loaded by path only (tarLoadFile), no cache
+    {NULL, NULL, sizeof(TarEntryTheme)}, // THM: loaded by path only (tarLoadFile), no cache
+    {"PATCHES/patches.tar", "patches_cache.bin", sizeof(TarEntryPatch)}};
 
-static void *s_index[TAR_KIND_MAX] = {NULL, NULL, NULL};
-static u32 s_count[TAR_KIND_MAX] = {0, 0, 0};
-static u32 s_cap[TAR_KIND_MAX] = {0, 0, 0};
-static const TarDevice *s_dev[TAR_KIND_MAX] = {NULL, NULL, NULL};
-static int s_inactive[TAR_KIND_MAX] = {0, 0, 0};
-static char s_exactPath[TAR_KIND_MAX][256] = {{0}, {0}, {0}};
-static int s_isExact[TAR_KIND_MAX] = {0, 0, 0};
+static void *s_index[TAR_KIND_MAX] = {};
+static u32 s_count[TAR_KIND_MAX] = {};
+static u32 s_cap[TAR_KIND_MAX] = {};
+static const TarDevice *s_dev[TAR_KIND_MAX] = {};
+static int s_inactive[TAR_KIND_MAX] = {};
+static char s_exactPath[TAR_KIND_MAX][256] = {};
+static int s_isExact[TAR_KIND_MAX] = {};
+
+static const char *stripFolderPrefix(const char *name)
+{
+    if (!strncasecmp(name, "./", 2))
+        name += 2;
+    if (!strncasecmp(name, "ART/", 4) || !strncasecmp(name, "CFG/", 4) || !strncasecmp(name, "CHT/", 4))
+        name += 4;
+    else if (!strncasecmp(name, "PATCHES/", 8))
+        name += 8;
+    return name;
+}
 
 static const unsigned char s_zeroBlock[TAR_BLOCK_SIZE] __attribute__((aligned(64))) = {0};
 
@@ -126,17 +137,15 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
     if (fileSize < (int)sizeof(TarCacheHeader))
         return -1;
 
-    raii::UniqueMalloc<void> buf(memalign(64, fileSize));
-    if (!buf)
+    // Read the header on its own, then the entries straight into the block that becomes the index.
+    // (This used to read the whole file into one block, allocate a second and copy across, so both
+    // were held at once.)
+    TarCacheHeader header;
+    if (read(fd.get(), &header, sizeof(header)) != (int)sizeof(header))
         return -1;
+    const TarCacheHeader *hdr = &header;
 
-    if (read(fd.get(), buf.get(), fileSize) != fileSize)
-        return -1;
-    fd.reset();
-
-    TarCacheHeader *hdr = (TarCacheHeader *)buf.get();
-
-    if (memcmp(hdr->magic, ARC_MAGIC, 4) != 0 || hdr->version != ARC_VERSION)
+    if (memcmp(hdr->magic, ARC_MAGIC, 4) != 0 || hdr->version != (kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION))
         return -1;
 
     struct stat stTar;
@@ -146,17 +155,22 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
     u32 entrySize = gTarInfo[kind].entrySize;
     // Guard a corrupt/hostile entryCount: validate by DIVISION so entryCount * entrySize can
     // never overflow u32. Without this an overflowed product slips past the size check, malloc
-    // and memcpy use the wrapped (small) size, yet s_count keeps the huge original count -- and
+    // and read use the wrapped (small) size, yet s_count keeps the huge original count -- and
     // tarFind then walks that many entrySize-strides off the small allocation (OOB read).
+    if (entrySize == 0)
+        return -1;
     u32 maxEntries = (u32)(fileSize - (int)sizeof(TarCacheHeader)) / entrySize;
-    if (entrySize == 0 || hdr->entryCount > maxEntries)
+    if (hdr->entryCount > maxEntries)
         return -1;
 
-    raii::UniqueMalloc<void> entries(malloc(hdr->entryCount * entrySize));
+    int entryBytes = (int)(hdr->entryCount * entrySize);
+    raii::UniqueMalloc<void> entries(memalign(64, entryBytes > 0 ? entryBytes : 1)); // an empty index is still a valid cache
     if (!entries)
         return -1;
 
-    memcpy(entries.get(), (unsigned char *)buf.get() + sizeof(TarCacheHeader), hdr->entryCount * entrySize);
+    if (read(fd.get(), entries.get(), entryBytes) != entryBytes)
+        return -1;
+    fd.reset();
 
     // The live parser caps every rawSize at MAX_FILE_SIZE (the tar.h invariant); a corrupt cache could
     // carry a larger value. Reject such a cache so the caller re-parses the tar (which re-caps and
@@ -181,7 +195,7 @@ static int tarWriteCache(const char *cachePath, const char *tarPath, TarKind kin
 
     TarCacheHeader hdr;
     memcpy(hdr.magic, ARC_MAGIC, 4);
-    hdr.version = ARC_VERSION;
+    hdr.version = kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION;
     hdr.tarSize = stTar.st_size;
     hdr.entryCount = s_count[kind];
 
@@ -342,15 +356,23 @@ static int tarParseFile(TarKind kind, const char *path)
         fullPath[sizeof(fullPath) - 1] = '\0';
 
         // Canonical filename normalization: strip leading directory prefixes
-        const char *cleanName = fullPath;
-        if (!strncasecmp(cleanName, "./", 2))
-            cleanName += 2;
-        if (!strncasecmp(cleanName, "ART/", 4) || !strncasecmp(cleanName, "CFG/", 4) || !strncasecmp(cleanName, "CHT/", 4))
-            cleanName += 4;
+        const char *cleanName = stripFolderPrefix(fullPath);
         // A theme archive made from the folder itself ("tar cf thm_X.tar thm_X"): its files as if at the top.
         if (kind == TAR_KIND_THM && !strncasecmp(cleanName, "thm_", 4) && strchr(cleanName, '/') != NULL)
             cleanName = strchr(cleanName, '/') + 1;
 
+        // ART requests use a basename. Preserve a complete supported name instead of
+        // truncating it into a different key (which could produce an incorrect exact match).
+        if (kind == TAR_KIND_ART && strlen(cleanName) > nameMax) {
+            const char *basename = strrchr(cleanName, '/');
+            if (basename != NULL)
+                cleanName = basename + 1;
+            if (strlen(cleanName) > nameMax) {
+                if (lseek64(fd.get(), paddedSize, SEEK_CUR) < 0)
+                    return -1;
+                continue;
+            }
+        }
         char *fname = entry + sizeof(TarEntryBase);
         strncpy(fname, cleanName, nameMax);
         fname[nameMax] = '\0'; // the name field is nameMax + 1 bytes (see TarEntry*::filename)
@@ -361,6 +383,12 @@ static int tarParseFile(TarKind kind, const char *path)
             return -1;
     }
 
+    // A successfully scanned empty archive is still a valid index, just like an empty sidecar.
+    if (s_index[kind] == NULL) {
+        s_index[kind] = malloc(1);
+        if (s_index[kind] == NULL)
+            return -1;
+    }
     indexed = true;
     fd.reset();
     if (cacheName)
@@ -385,7 +413,7 @@ static int tarParseFile(TarKind kind, const char *path)
 //     exact load. Only tarClose()/tarInvalidate() may clear it.
 int tarLoadFile(TarKind kind, const char *path)
 {
-    if (s_isExact[kind] && s_index[kind] != NULL && s_count[kind] > 0 &&
+    if (s_isExact[kind] && s_index[kind] != NULL &&
         strcmp(s_exactPath[kind], path) == 0)
         return 0;
 
@@ -469,15 +497,11 @@ TarEntryBase *tarFind(TarKind kind, const char *filename)
     if (s_inactive[kind])
         return NULL;
 
-    if (!s_index[kind] || s_count[kind] == 0)
+    if (!s_index[kind])
         if (tarLoadFromAnyDevice(kind) < 0)
             return NULL;
 
-    const char *queryClean = filename;
-    if (!strncasecmp(queryClean, "./", 2))
-        queryClean += 2;
-    if (!strncasecmp(queryClean, "ART/", 4) || !strncasecmp(queryClean, "CFG/", 4) || !strncasecmp(queryClean, "CHT/", 4))
-        queryClean += 4;
+    const char *queryClean = stripFolderPrefix(filename);
 
     u32 entrySize = gTarInfo[kind].entrySize;
     char *base = (char *)s_index[kind];
@@ -506,7 +530,7 @@ TarEntryBase *tarFindPrefix(TarKind kind, const char *prefix)
     if (s_inactive[kind])
         return NULL;
 
-    if (!s_index[kind] || s_count[kind] == 0)
+    if (!s_index[kind])
         if (tarLoadFromAnyDevice(kind) < 0)
             return NULL;
 
@@ -532,11 +556,7 @@ TarEntryBase *tarFindExact(TarKind kind, const char *filename)
 {
     if (!s_isExact[kind] || !s_index[kind] || s_count[kind] == 0)
         return NULL;
-    const char *queryClean = filename;
-    if (!strncasecmp(queryClean, "./", 2))
-        queryClean += 2;
-    if (!strncasecmp(queryClean, "ART/", 4) || !strncasecmp(queryClean, "CFG/", 4) || !strncasecmp(queryClean, "CHT/", 4))
-        queryClean += 4;
+    const char *queryClean = stripFolderPrefix(filename);
     u32 entrySize = gTarInfo[kind].entrySize;
     char *base = (char *)s_index[kind];
     for (u32 i = 0; i < s_count[kind]; i++) {

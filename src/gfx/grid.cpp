@@ -13,6 +13,7 @@
 #include "include/saveicon.h"
 #include "include/pad.h"
 #include "include/grid.h"
+#include "include/coverglide.h"
 #include "include/lang.h"
 
 #include <math.h>
@@ -29,7 +30,9 @@
  * the right stick turns over to its back cover, and the devices in a sidebar on the left. */
 
 int gGridLayout = 0;      // Settings > Interface > Coverflow Settings > Grid Layout (grid.h, gridLayoutPreset)
+int gGridCompact = 0;     // the Grid (7x2) view pick (themeviews.h, gridCompactShape); Grid Layout leaves it alone
 int gGridSidebarOpen = 0; // menusys gives the device sidebar the pad; only set while a Grid page with a sidebar is on screen
+struct menu_list *gGridSidebarCursor = NULL;
 
 #define GRID_SLIDE_SCALE 8 // the page slide lasts Coverflow's Animation Speed x 8/5 (Normal: 320 ms, RIPPS2's)
 #define GRID_FLIP_HOLD_S 0.42f
@@ -46,17 +49,41 @@ static void gridCellSize(theme_element_t *elem, int *w, int *h)
     *h = gTheme->gridCellH > 0 ? gTheme->gridCellH : elem->height;
 }
 
-// The size a cover takes in a cell: the cell, or, for a cover of another shape (a preset cell, or a square
-// app or PS1 cover another family draws on a mixed page), that cover's shape fitted into the cell.
+// The cover window of a family's case picture, in its element's space: the whole element, or the part
+// the overlay corners give the cover when the case art is a larger canvas (Korium: its PS2 case is the
+// left 181 of a 256 by 256 picture, its PS1 jewel case the top left 172 by 161).
+static void gridCoverWindow(theme_element_t *coverElem, int *left, int *top, int *right, int *bottom)
+{
+    mutable_image_t *image = (mutable_image_t *)coverElem->extended;
+    image_texture_t *ov = image != NULL ? image->overlayTexture : NULL;
+    *left = 0, *top = 0, *right = coverElem->width, *bottom = coverElem->height;
+    if (ov == NULL)
+        return;
+    int l = ov->upperLeft_x < ov->lowerLeft_x ? ov->upperLeft_x : ov->lowerLeft_x;
+    int r = ov->upperRight_x > ov->lowerRight_x ? ov->upperRight_x : ov->lowerRight_x;
+    int t = ov->upperLeft_y < ov->upperRight_y ? ov->upperLeft_y : ov->upperRight_y;
+    int b = ov->lowerLeft_y > ov->lowerRight_y ? ov->lowerLeft_y : ov->lowerRight_y;
+    if (r > l && b > t)
+        *left = l, *top = t, *right = r, *bottom = b;
+}
+
+// The size a cover takes in a cell: the cell, or, for a cover of another shape (a preset cell, a square
+// app or PS1 cover another family draws on a mixed page, or a cover window smaller than its case
+// picture), that cover's shape fitted into the cell.
 static void gridCoverSize(theme_element_t *elem, theme_element_t *coverElem, int *w, int *h)
 {
     gridCellSize(elem, w, h);
-    if ((coverElem == elem && gTheme->gridCellW <= 0) || coverElem->width <= 0 || coverElem->height <= 0)
+    if (coverElem->width <= 0 || coverElem->height <= 0)
         return;
-    if (coverElem->width * *h > *w * coverElem->height)
-        *h = coverElem->height * *w / coverElem->width; // wider than the cell
+    int left, top, right, bottom;
+    gridCoverWindow(coverElem, &left, &top, &right, &bottom);
+    int cw = right - left, ch = bottom - top;
+    if (coverElem == elem && gTheme->gridCellW <= 0 && cw == coverElem->width && ch == coverElem->height)
+        return;
+    if (cw * *h > *w * ch)
+        *h = ch * *w / cw; // wider than the cell
     else
-        *w = coverElem->width * *h / coverElem->height;
+        *w = cw * *h / ch;
 }
 
 // ---- back covers (COV2), a small cache of their own for each Grid element ------------------------------
@@ -227,10 +254,10 @@ static float gridSlideUpdate(const void *menu, int page)
 static void drawVignette(int cx, int cy, int w, int h, int strength)
 {
     float f = strength >= 2 ? 1.0f : 0.5f;
-    float x0 = cx - w / 2.0f - 1.0f, y0 = cy - h / 2.0f - 1.0f, x1 = x0 + w + 2.0f, y1 = y0 + h + 2.0f;
+    float x0 = cx - w / 2.0f, y0 = cy - h / 2.0f, x1 = x0 + w, y1 = y0 + h;
     float fx = w * 0.34f, fy = h * 0.30f;
     u64 dark = GS_SETREG_RGBA(0x00, 0x00, 0x00, (int)(0x58 * f)), clear = GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x00);
-    rmDrawRect((int)x0, (int)y0, w + 2, h + 2, GS_SETREG_RGBA(0x00, 0x00, 0x00, (int)(0x14 * f)));
+    rmDrawRect((int)x0, (int)y0, w, h, GS_SETREG_RGBA(0x00, 0x00, 0x00, (int)(0x14 * f)));
 
     // four bands, each two triangles: (ax0, ay0)-(ax1, ay1) with the dark side given by dx/dy
     const float bands[4][4] = {{x0, y0, x1, y0 + fy}, {x0, y1 - fy, x1, y1}, {x0, y0, x0 + fx, y1}, {x1 - fx, y0, x1, y1}};
@@ -260,11 +287,11 @@ static void drawVignette(int cx, int cy, int w, int h, int strength)
 
 // A cover with no art, when the theme asks for it (<block>_coverless=name or serial; RIPPS2 build 79/92): a
 // clear glass tile with the game's name, or the serial its case prints (the name when it has none).
-static void drawCoverlessTile(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem, int x, int y, int w, int h, int selected)
+static void drawCoverlessTile(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem, int x, int y, int w, int h, int selected, int alpha)
 {
     int tw = rmWideScale(w);
-    rmDrawRect(x - tw / 2, y - h / 2, tw, h, GS_SETREG_RGBA(0x04, 0x0C, 0x2E, selected ? 0x60 : 0x48));
-    u64 edge = GS_SETREG_RGBA(0x80, 0xA0, 0xFF, selected ? 0x30 : 0x18);
+    rmDrawRect(x - tw / 2, y - h / 2, tw, h, GS_SETREG_RGBA(0x04, 0x0C, 0x2E, (selected ? 0x60 : 0x48) * alpha / 0x80));
+    u64 edge = GS_SETREG_RGBA(0x80, 0xA0, 0xFF, (selected ? 0x30 : 0x18) * alpha / 0x80);
     rmDrawRect(x - tw / 2, y - h / 2, tw, 1, edge);
     rmDrawRect(x - tw / 2, y + h / 2 - 1, tw, 1, edge);
     rmDrawRect(x - tw / 2, y - h / 2, 1, h, edge);
@@ -278,15 +305,18 @@ static void drawCoverlessTile(struct menu_list *menu, struct submenu_list *item,
         if (saveIconSerialForStartup(startup, serial, sizeof(serial)))
             text = serial;
     }
-    if (text != NULL && tw > 16)
-        fntRenderStringFit(elem->font, x, y, ALIGN_CENTER, tw - 10, text,
-                           selected ? gTheme->selTextColor : gTheme->textColor, selected);
+    if (text != NULL && tw > 16) {
+        u64 tcol = selected ? gTheme->selTextColor : gTheme->textColor;
+        tcol = (tcol & ~(0xffULL << 24)) | ((u64)(((tcol >> 24) & 0xff) * alpha / 0x80) << 24);
+        fntRenderStringFit(elem->font, x, y, ALIGN_CENTER, tw - 10, text, tcol, selected);
+    }
 }
 
 // One cover. turn: the case flip (0 its front; past pi/2 its back, drawn plain); w/h the cover's size before
-// the turn narrows it.
-static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem, int x, int y, u64 color, int scale,
-                     float turn, GSTEXTURE *back, int vignette)
+// the turn narrows it. x/y may be fractional while it moves (a page turn, a layout switch): the cover is then drawn
+// on the display pixel it has reached, not on the last whole design unit (rmDrawPixmap).
+static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem, float x, float y, u64 color, int scale,
+                     float turn, GSTEXTURE *back, int vignette, int steps)
 {
     theme_element_t *coverElem = thmGetElemForItem(menu, item, elem);
     mutable_image_t *image = (mutable_image_t *)coverElem->extended;
@@ -296,6 +326,25 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
     gridCoverSize(elem, coverElem, &w, &h);
     w = w * scale / 100;
     h = h * scale / 100;
+    if (steps >= 0) { // a cover on the page now (not the one sliding out) takes part in a layout switch
+        // It flies as the whole case, as the other layouts draw it, and its cover window is found from that.
+        int ow = w, oh = h, dx = 0, dy = 0;
+        if (image->overlayTexture && coverElem->width > 0 && coverElem->height > 0) {
+            int left, top, right, bottom;
+            gridCoverWindow(coverElem, &left, &top, &right, &bottom);
+            gridCaseRect(w, h, coverElem->width, coverElem->height, left, top, right, bottom, &ow, &oh, &dx, &dy);
+        }
+        if (ow < 1)
+            ow = 1;
+        if (oh < 1)
+            oh = 1;
+        glide_box_t box = {(float)(x + rmWideScale(dx)), (float)(y + dy), (float)ow, (float)oh};
+        int a = coverGlide(item->item.text, item->item.id, steps, &box);
+        float kw = box.w / ow, kh = box.h / oh;
+        w = (int)(w * kw + 0.5f), h = (int)(h * kh + 0.5f);
+        x = box.x - rmWideScale((int)(dx * kw)), y = box.y - (int)(dy * kh);
+        color = (color & ~(0xffULL << 24)) | ((((color >> 24) & 0xff) * a >> 7) << 24);
+    }
     float squash = fabsf(cosf(turn));
     int tw = (int)(w * squash + 0.5f);
     if (tw < 1)
@@ -306,46 +355,69 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
         return;
     }
     GSTEXTURE *texture = getGameImageTexture(image->cache, thmGetItemSource(menu, item), &item->item);
+    GSTEXTURE *art = texture != NULL && texture->Mem != NULL ? texture : NULL; // Cover Shape crops art only
     if (texture == NULL || texture->Mem == NULL) {
         if (gTheme->gridCoverless) {
-            drawCoverlessTile(menu, item, elem, x, y, tw, h, color == gDefaultCol);
+            drawCoverlessTile(menu, item, elem, (int)x, (int)y, tw, h, (color & 0xFFFFFF) == (gDefaultCol & 0xFFFFFF), (color >> 24) & 0xFF);
+            if (fabsf(turn) < 0.2f)
+                thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
             return;
         }
         texture = image->defaultTexture ? &image->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
     }
-    if (texture == NULL || texture->Mem == NULL)
+    if (texture == NULL || texture->Mem == NULL) {
+        if (fabsf(turn) < 0.2f)
+            thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
         return;
+    }
 
-    // Frame insets scale from the element that owns the overlay to the size drawn here.
+    thmCoverCropBegin(menu, item, art, h > 0 ? (float)w / (float)h : 0.0f); // the cell's box, before a turn squashes it
+
+    // The case picture is drawn so its cover window lands on the cover's place in the cell (w by h): the
+    // whole picture when the window is the whole element, a larger one round it when it is not. Frame
+    // insets scale from the element that owns the overlay to the size drawn here.
     if (image->overlayTexture) {
         image_texture_t *ov = image->overlayTexture;
         int cw = coverElem->width > 0 ? coverElem->width : 1;
         int ch = coverElem->height > 0 ? coverElem->height : 1;
-        rmDrawOverlayPixmap(&ov->source, x, y, ALIGN_CENTER, tw, h, SCALING_RATIO, color,
-                            texture, ov->upperLeft_x * tw / cw, ov->upperLeft_y * h / ch,
-                            ov->upperRight_x * tw / cw, ov->upperRight_y * h / ch,
-                            ov->lowerLeft_x * tw / cw, ov->lowerLeft_y * h / ch,
-                            ov->lowerRight_x * tw / cw, ov->lowerRight_y * h / ch, 0);
+        int left, top, right, bottom, ow, oh, dx, dy;
+        gridCoverWindow(coverElem, &left, &top, &right, &bottom);
+        gridCaseRect(tw, h, cw, ch, left, top, right, bottom, &ow, &oh, &dx, &dy);
+        float ox = x + rmWideScale(dx), oy = y + dy;
+        rmDrawOverlayPixmap(&ov->source, ox, oy, ALIGN_CENTER, ow, oh, SCALING_RATIO, color,
+                            texture, ov->upperLeft_x * ow / cw, ov->upperLeft_y * oh / ch,
+                            ov->upperRight_x * ow / cw, ov->upperRight_y * oh / ch,
+                            ov->lowerLeft_x * ow / cw, ov->lowerLeft_y * oh / ch,
+                            ov->lowerRight_x * ow / cw, ov->lowerRight_y * oh / ch, 0);
         if (image->overlayTexture2)
-            rmDrawPixmap(&image->overlayTexture2->source, x, y, ALIGN_CENTER, tw, h, SCALING_RATIO, color, 0);
+            rmDrawPixmap(&image->overlayTexture2->source, ox, oy, ALIGN_CENTER, ow, oh, SCALING_RATIO, color, 0);
     } else {
         rmDrawPixmap(texture, x, y, ALIGN_CENTER, tw, h, SCALING_RATIO, color, 0);
     }
+    thmCoverCropEnd();
     if (vignette)
-        drawVignette(x, y, rmWideScale(tw), h, vignette);
+        drawVignette((int)x, (int)y, rmWideScale(tw), h, vignette);
+    if (fabsf(turn) < 0.2f)
+        thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
 }
 
 // The selection's frame, after RIPPS2's (build 79): three soft rings in the selected-text colour, wider and
-// fainter outwards, breathing over 2.4 s, round a crisp 2-pixel frame. w/h are the cover as drawn.
-static void drawFrame(int x, int y, int w, int h, u64 color)
+// fainter outwards, breathing over 2.4 s, round a crisp 2-pixel frame. The outer glow draws under the cover;
+// the crisp 2-pixel border draws over it, overlapping the cover edge by 1 pixel so subpixel seams disappear.
+static float gridFrameBreath(void)
 {
     float t = (float)(clock() % (CLOCKS_PER_SEC * 12)) / (float)CLOCKS_PER_SEC;
-    float breath = 0.5f + 0.5f * sinf(t * 2.0f * 3.14159265f / 2.4f);
+    return 0.5f + 0.5f * sinf(t * 2.0f * 3.14159265f / 2.4f);
+}
+
+static void drawFrameGlow(int x, int y, int w, int h, u64 color)
+{
+    float breath = gridFrameBreath();
     int r = color & 0xFF, g = (color >> 8) & 0xFF, b = (color >> 16) & 0xFF;
     int left = x - w / 2, top = y - h / 2, right = left + w, bottom = top + h;
 
     for (int i = 3; i >= 1; i--) {
-        int grow = 2 + i * 3 + (int)(breath * 3.0f), t2 = i + 1;
+        int grow = 1 + i * 3 + (int)(breath * 3.0f), t2 = i + 1;
         u64 ring = GS_SETREG_RGBA(r, g, b, (int)((0x10 + 0x10 * breath) / i));
         int x0 = left - grow, y0 = top - grow, x1 = right + grow, y1 = bottom + grow;
         rmDrawRect(x0, y0, x1 - x0, t2, ring);
@@ -353,16 +425,28 @@ static void drawFrame(int x, int y, int w, int h, u64 color)
         rmDrawRect(x0, y0 + t2, t2, y1 - y0 - 2 * t2, ring);
         rmDrawRect(x1 - t2, y0 + t2, t2, y1 - y0 - 2 * t2, ring);
     }
+}
+
+static void drawFrameBorder(int x, int y, int w, int h, u64 color)
+{
+    float breath = gridFrameBreath();
+    int r = color & 0xFF, g = (color >> 8) & 0xFF, b = (color >> 16) & 0xFF;
+    int left = x - w / 2, top = y - h / 2, right = left + w, bottom = top + h;
     u64 frame = GS_SETREG_RGBA(r, g, b, 0x60 + (int)(0x20 * breath));
-    rmDrawRect(left - 2, top - 2, w + 4, 2, frame);
-    rmDrawRect(left - 2, bottom, w + 4, 2, frame);
-    rmDrawRect(left - 2, top, 2, h, frame);
-    rmDrawRect(right, top, 2, h, frame);
+    if (w > 4 && h > 4) {
+        rmDrawRect(left - 1, top - 1, w + 2, 2, frame);
+        rmDrawRect(left - 1, bottom - 1, w + 2, 2, frame);
+        rmDrawRect(left - 1, top + 1, 2, h - 2, frame);
+        rmDrawRect(right - 1, top + 1, 2, h - 2, frame);
+    } else {
+        rmDrawRect(left - 1, top - 1, w + 2, h + 2, frame);
+    }
 }
 
 // ---- the device sidebar (RIPPS2 build 113's category sidebar, by akilluminati47): the device pages as glyphs
 // in a slim bar on the grid's left, the one on screen lit. Left from the grid's first column opens it into a
-// drawer with the devices' names; Up/Down there switch device, Right, Cross or Circle go back to the covers.
+// drawer with the devices' names; Up/Down there pick a device, Right or Cross open it, Circle goes back to the
+// covers. The highlighted name ends in "->" to say Right works.
 // The glyphs are RIPPS2's atlas (its elf/theme/make_sidebar_icons.py): 32 px cells, row 0 the lines, row 1
 // their glow.
 extern unsigned char grid_devices_png[];
@@ -407,6 +491,7 @@ static int gridGlyphFor(struct menu_list *m)
         case HDD_MODE:
             return GRID_GLYPH_HDD;
         case MMCE_MODE:
+        case MMCE_MODE1:
             return GRID_GLYPH_MMCE;
         case ETH_MODE:
         case UDPFS_MODE:
@@ -440,22 +525,18 @@ static void drawGlyph(GSTEXTURE *tex, int cell, int row, int cx, int cy, int siz
     rmDrawBlendedTriangles(tex, 2, xy, uv, col);
 }
 
-static void drawDeviceSidebar(struct menu_list *menu, int centerY)
+void gridDrawDeviceSidebar(struct menu_list *menu, int centerY, int open, struct menu_list *highlight)
 {
     struct menu_list *head = menu, *m;
     while (head->prev != NULL)
         head = head->prev;
-    int count = 0, current = 0;
+    int count = 0;
     for (m = head; m != NULL; m = m->next)
-        if (menuItemShown(m->item)) {
-            if (m == menu)
-                current = count;
+        if (menuItemShown(m->item))
             count++;
-        }
     if (count == 0)
         return;
 
-    int open = gGridSidebarOpen;
     u64 sel = gTheme->selTextColor;
     int sr = sel & 0xFF, sg = (sel >> 8) & 0xFF, sb = (sel >> 16) & 0xFF;
     int barW = rmWideScale(open ? GRID_DRAWER_W : GRID_BAR_W), screenH = gTheme->usedHeight > 0 ? gTheme->usedHeight : 480;
@@ -467,26 +548,42 @@ static void drawDeviceSidebar(struct menu_list *menu, int centerY)
     for (m = head; m != NULL; m = m->next) {
         if (!menuItemShown(m->item))
             continue;
-        int y = top + i * GRID_GLYPH_PITCH, lit = (i == current);
-        if (open && lit) // the drawer's cursor, across the row
+        int y = top + i * GRID_GLYPH_PITCH;
+        int active = m == menu, cursor = m == highlight;
+        if (open && cursor)
             rmDrawRect(rmWideScale(3), y - GRID_GLYPH_PITCH / 2 + 3, barW - rmWideScale(6), GRID_GLYPH_PITCH - 6, GS_SETREG_RGBA(sr, sg, sb, 0x50));
-        else if (lit) // the page on screen: an accent at the bar's edge
+        else if (active)
             rmDrawRect(0, y - GRID_GLYPH_SIZE / 2, 3, GRID_GLYPH_SIZE, GS_SETREG_RGBA(sr, sg, sb, 0x70));
         int glyph = gridGlyphFor(m);
         if (tex != NULL) {
-            if (lit)
+            if (active || cursor)
                 drawGlyph(tex, glyph, 1, glyphX, y, GRID_GLYPH_SIZE * 13 / 10, GS_SETREG_RGBA(0x24, 0x58, 0x80, 0x40));
-            drawGlyph(tex, glyph, 0, glyphX, y, GRID_GLYPH_SIZE, lit ? GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80) : GS_SETREG_RGBA(0x55, 0x5E, 0x76, 0x60));
+            drawGlyph(tex, glyph, 0, glyphX, y, GRID_GLYPH_SIZE, active || cursor ? GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x80) : GS_SETREG_RGBA(0x55, 0x5E, 0x76, 0x60));
         }
         if (open) {
             const char *name = m->item->text_id >= 0 ? _l(m->item->text_id) : m->item->text;
-            int x = rmWideScale(GRID_BAR_W + 4);
+            int x = rmWideScale(GRID_BAR_W + 4), end = barW - rmWideScale(6);
+            if (cursor) { // the D-pad hint: Right leaves the drawer onto this device
+                end -= rmUnScaleX(fntCalcDimensions(gTheme->fonts[0], "->"));
+                fntRenderString(gTheme->fonts[0], end, y, ALIGN_VCENTER, 0, 0, "->", gTheme->selTextColor);
+                end -= rmWideScale(4);
+            }
             if (name != NULL)
-                fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_VCENTER, barW - x - rmWideScale(6), name,
-                                   lit ? gTheme->selTextColor : gTheme->textColor, 0);
+                fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_VCENTER, end - x, name,
+                                   cursor ? gTheme->selTextColor : gTheme->textColor, 0);
         }
         i++;
     }
+}
+
+void gridDrawPageGlyph(struct menu_list *page, int cx, int cy, int size, u64 color)
+{
+    if (page == NULL)
+        return;
+    GSTEXTURE *tex = gridGlyphTexture();
+    if (tex == NULL)
+        return;
+    drawGlyph(tex, gridGlyphFor(page), 0, cx, cy, size, color);
 }
 
 static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
@@ -496,7 +593,7 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
         return;
     if (item == NULL) { // an empty device page: no covers, but the sidebar may hold the pad and must show
         if (gTheme->gridDevices && gTheme->grid != NULL)
-            drawDeviceSidebar(menu, elem->posY);
+            gridDrawDeviceSidebar(menu, elem->posY, gGridSidebarOpen, gGridSidebarCursor);
         return;
     }
 
@@ -528,30 +625,41 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
     int x0 = elem->posX - (columns * stepX - spacing) / 2 + drawnW / 2;
     int y0 = elem->posY - (rows * stepY - spacing) / 2 + cellH / 2;
 
-    // Whole pages; turning to another one slides the old page away and the new one in.
+    // Whole pages, stacked vertically; turning to another one glides vertically and crossfades smoothly.
     float slide = gridSlideUpdate(menu, first);
-    int slideW = columns * stepX + 2 * spacing; // a page and a gap: the old page clears as the new arrives
-    int shift = gridSlideFrom >= 0 ? (int)(gridSlideDir * slideW * (1.0f - slide)) : 0;
+    int slideH = stepY / 3;
+    float shiftY = gridSlideFrom >= 0 ? gridSlideDir * slideH * (1.0f - slide) : 0.0f;
 
     u64 dim = GS_SETREG_RGBA(vignette ? 0x78 : 0x70, vignette ? 0x78 : 0x70, vignette ? 0x78 : 0x70, 0x80); // the others a step back
-    if (gridSlideFrom >= 0) {                                                                               // the old page on its way out
-        struct submenu_list *old = menu->item->submenu;
-        for (int i = 0; i < gridSlideFrom && old != NULL; i++)
-            old = old->next;
-        int oshift = shift - gridSlideDir * slideW;
-        for (int slot = 0; slot < perPage && old != NULL; slot++, old = old->next) {
-            float turn = gridFlipTurn(old);
-            drawCell(menu, old, elem, x0 + (slot % columns) * stepX + oshift, y0 + (slot / columns) * stepY, dim, 100, turn,
-                     turn != 0.0f ? gridBackTexture(menu, old, elem, 0) : NULL, vignette);
+    if (gridSlideFrom >= 0) {                                                                               // the old page gliding out vertically
+        float outFactor = (1.0f - slide) * (1.0f - slide);
+        int outAlpha = (int)(0x80 * outFactor);
+        if (outAlpha > 2) {
+            u64 outDim = (dim & ~(0xffULL << 24)) | ((u64)outAlpha << 24);
+            struct submenu_list *old = menu->item->submenu;
+            for (int i = 0; i < gridSlideFrom && old != NULL; i++)
+                old = old->next;
+            float oshiftY = shiftY - gridSlideDir * slideH;
+            for (int slot = 0; slot < perPage && old != NULL; slot++, old = old->next) {
+                float turn = gridFlipTurn(old);
+                drawCell(menu, old, elem, x0 + (slot % columns) * stepX, y0 + (slot / columns) * stepY + oshiftY, outDim, 100, turn,
+                         turn != 0.0f ? gridBackTexture(menu, old, elem, 0) : NULL, 0, -1);
+            }
         }
     }
+
+    int inAlpha = gridSlideFrom >= 0 ? (int)(0x80 * slide) : 0x80;
+    u64 inDim = (dim & ~(0xffULL << 24)) | ((u64)inAlpha << 24);
+    u64 inSel = GS_SETREG_RGBA(0x80, 0x80, 0x80, inAlpha);
+    int activeVignette = gridSlideFrom >= 0 ? 0 : vignette;
 
     struct submenu_list *cell = menu->item->submenu;
     for (int i = 0; i < first && cell != NULL; i++)
         cell = cell->next;
-    int selX = 0, selY = 0, shown = 0;
+    float selX = 0.0f, selY = 0.0f;
+    int shown = 0;
     for (int slot = 0; slot < perPage && cell != NULL; slot++, cell = cell->next) {
-        int x = x0 + (slot % columns) * stepX + shift, y = y0 + (slot / columns) * stepY;
+        float x = x0 + (slot % columns) * stepX, y = y0 + (slot / columns) * stepY + shiftY;
         if (cell == item) {
             selX = x;
             selY = y;
@@ -559,7 +667,8 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
             continue; // drawn last, larger, over its neighbours
         }
         float turn = gridFlipTurn(cell); // a case left turned keeps its back
-        drawCell(menu, cell, elem, x, y, dim, 100, turn, turn != 0.0f ? gridBackTexture(menu, cell, elem, 0) : NULL, vignette);
+        drawCell(menu, cell, elem, x, y, inDim, 100, turn, turn != 0.0f ? gridBackTexture(menu, cell, elem, 0) : NULL, activeVignette,
+                 abs(first + slot - index));
     }
     if (shown) {
         float turn = gridFlipTurn(item);
@@ -570,9 +679,14 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
         coverW = coverW * GRID_SELECTED_SCALE / 100;
         coverH = coverH * GRID_SELECTED_SCALE / 100;
         int frameW = (int)(coverW * fabsf(cosf(turn)) + 0.5f);
-        if (focused)
-            drawFrame(selX, selY, rmWideScale(frameW > 1 ? frameW : 1), coverH, gTheme->selTextColor);
-        drawCell(menu, item, elem, selX, selY, gDefaultCol, GRID_SELECTED_SCALE, turn, selBack, 0);
+        int drawnSelW = rmWideScale(frameW > 1 ? frameW : 1);
+        // The selection frame waits for a layout switch's covers to land.
+        int frame = focused && gridSlideFrom < 0 && !coverGlideActive();
+        if (frame)
+            drawFrameGlow((int)selX, (int)selY, drawnSelW, coverH, gTheme->selTextColor);
+        drawCell(menu, item, elem, selX, selY, inSel, GRID_SELECTED_SCALE, turn, selBack, 0, 0);
+        if (frame)
+            drawFrameBorder((int)selX, (int)selY, drawnSelW, coverH, gTheme->selTextColor);
     }
 
     // Under the grid, clear of the selected cover's growth on the bottom row.
@@ -598,7 +712,14 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
     }
 
     if (sidebar)
-        drawDeviceSidebar(menu, elem->posY);
+        gridDrawDeviceSidebar(menu, elem->posY, gGridSidebarOpen, gGridSidebarCursor);
+}
+
+void gridReleaseGlyphs(void)
+{
+    if (gridGlyphs.Mem != NULL)
+        rmReleaseTexture(&gridGlyphs);
+    gridGlyphsTried = 0;
 }
 
 static void endGrid(struct theme_element *elem)
@@ -614,13 +735,6 @@ static void endGrid(struct theme_element *elem)
     gridSlideFrom = -1;
     memset(gridFlips, 0, sizeof(gridFlips));
     gridFlipHoldItem = NULL;
-    // The theme loads again after a video-mode change, on a new GS context: drop the sidebar glyphs (and their
-    // VRAM binding) so the next draw uploads them afresh instead of reading the old mode's VRAM.
-    if (gridGlyphs.Mem != NULL) {
-        rmUnloadTexture(&gridGlyphs);
-        texFree(&gridGlyphs);
-    }
-    gridGlyphsTried = 0;
     endMutableImage(elem);
 }
 
@@ -644,9 +758,13 @@ void initGrid(const char *themePath, config_set_t *themeConfig, theme_t *theme, 
         rows = gridKeyInt(themeConfig, name, "rows", rows);
         columns = gridKeyInt(themeConfig, name, "columns", columns);
         spacing = gridKeyInt(themeConfig, name, "spacing", spacing);
-        // Grid Layout: RIPPS2's pages of covers in place of the theme's, a wider twin on a 16:9 picture.
+        // Grid (7x2): its own fixed shape. Else Grid Layout: RIPPS2's pages of covers in place of the theme's, a
+        // wider twin on a 16:9 picture.
         grid_layout_t preset;
-        if (gridLayoutPreset(gGridLayout, theme->layoutWide, &preset)) {
+        theme->gridCompact = gGridCompact != 0;
+        if (theme->gridCompact)
+            gridCompactShape(theme->layoutWide, &preset);
+        if (theme->gridCompact || gridLayoutPreset(gGridLayout, theme->layoutWide, &preset)) {
             rows = preset.rows;
             columns = preset.columns;
             spacing = preset.spacing;
@@ -654,8 +772,11 @@ void initGrid(const char *themePath, config_set_t *themeConfig, theme_t *theme, 
             theme->gridCellH = preset.height;
             theme->layoutDependsOnWide = 1; // the preset changes with the picture
         } else {
-            theme->gridCellW = 0;
-            theme->gridCellH = 0;
+            // The theme's own cell (<block>_cell_width/_cell_height), else the element's size.
+            theme->gridCellW = gridKeyInt(themeConfig, name, "cell_width", 0);
+            theme->gridCellH = gridKeyInt(themeConfig, name, "cell_height", 0);
+            if (theme->gridCellW <= 0 || theme->gridCellH <= 0)
+                theme->gridCellW = theme->gridCellH = 0;
         }
         gridClamp(&rows, &columns);
     }
@@ -665,8 +786,10 @@ void initGrid(const char *themePath, config_set_t *themeConfig, theme_t *theme, 
     // slots, never for fewer than two pages.
     int cells = rows * columns, count = 2 * cells > COVER_CACHE_SLOTS ? 2 * cells : COVER_CACHE_SLOTS;
     snprintf(key, sizeof(key), "%s_count", name);
-    if (configGetInt(themeConfig, key, &count) && count < 2 * cells)
-        configSetInt(themeConfig, key, 2 * cells);
+    if (configGetInt(themeConfig, key, &count) && count < 2 * cells) {
+        count = 2 * cells;
+        configSetInt(themeConfig, key, count);
+    }
 
     mutable_image_t *image = initMutableImage(themePath, themeConfig, theme, name, elem->type, "COV", count, NULL, NULL);
     elem->extended = image;
@@ -676,6 +799,7 @@ void initGrid(const char *themePath, config_set_t *themeConfig, theme_t *theme, 
         return;
     }
     elem->drawElem = &drawGrid;
+    thmInitElemDiscCache(themeConfig, theme, elem, name, count);
 
     // The back covers (COV2) for the case flip, a few slots of their own.
     if (gridKeyInt(themeConfig, name, "flip", 1)) {

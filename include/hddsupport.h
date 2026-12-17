@@ -8,6 +8,10 @@ int hddEquipPopstarterBdmaFromCommon(int mode, char *diag, int diagSize);
 // Hand visit() __common/POPS/, read only, when the HDD stack is already up (nothing is started for it).
 // Returns what visit() returned, 0 when the folder could not be reached.
 int hddVisitCommonPops(int (*visit)(const char *folder, void *arg), void *arg);
+// Exact APA owner of a published PS1 row (string work under the GUI frame lock).
+int hddPs1IdPartition(item_list_t *itemList, int id, char *out, int outSize);
+// IO worker only: read a PS1 ID on its recorded partition using a read-only scratch mount.
+int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out, int outSize);
 
 #define HDD_MODE_UPDATE_DELAY MENU_UPD_DELAY_NOUPDATE
 
@@ -30,6 +34,10 @@ typedef struct
     u32 start_sector;
     u32 total_size_in_kb;
 } hdl_game_info_t;
+
+#ifdef RETROACHIEVEMENTS
+const hdl_game_info_t *hddRaHdlGame(item_list_t *itemList, int id);
+#endif
 
 typedef struct
 {
@@ -108,11 +116,16 @@ int hddGetPopsPartitionList(hdd_pops_list_t *list);
 // hddFreePopsPartitionList as the POPS list above -- the list type is a plain name array, not a
 // POPS-specific one.
 int hddGetEmberPartitionList(hdd_pops_list_t *list);
+// Both lists above from ONE APA walk (each walk seeks to every partition header on the disk).
+// Returns the POPS count, or a negative error (then neither list is filled).
+int hddGetPs1PartitionLists(hdd_pops_list_t *pops, hdd_pops_list_t *ember);
 void hddFreePopsPartitionList(hdd_pops_list_t *list);
 
 // Drop the once-per-session HDD VCD list cache so the next VCD-view update re-walks the partitions.
 // Needed only when a SCAN-TIME filter changes (gVcdFirstDiscOnly); view flips reuse the built list.
 void hddVcdInvalidateCache(void);
+// Explicit Refresh: the next PS2-list update walks the APA table instead of reusing the live list.
+void hddRequestHdlRescan(void);
 
 void hddInit(item_list_t *itemList);
 item_list_t *hddGetObject(int initOnly);

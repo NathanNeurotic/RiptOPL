@@ -9,7 +9,7 @@ Neutrino, POPStarter, Ember or an achievements runtime on that transport.
 | Installation | What to preserve and check |
 | --- | --- |
 | Standard complete kit | Keep its supplied `neutrino/`, `EMBER/`, POPS support files and notices together. The loose loader ELF alone does not refresh them |
-| RetroAchievements complete kit | Use its paired companion and pinned NULD (formerly ORBIT) Neutrino runtime; see [RA setup](RETROACHIEVEMENTS.md). A newer companion release is not automatically the tested pairing |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) complete kit | Use its paired companion and pinned NULD (formerly ORBIT) Neutrino runtime; see [RA setup](RETROACHIEVEMENTS.md). A newer companion release is not automatically the tested pairing |
 | PR/Actions artifact | Record PR, commit, workflow, edition, configuration and artifact name. Read the artifact's contents rather than assuming it is a full install kit; see [test builds](TEST-BUILDS.md) |
 | External or older runtime | Record the runtime version and actual path. RiptOPL's argument-length checks do not establish that an arbitrary runtime recognizes every option |
 
@@ -45,19 +45,23 @@ First reproduce with a known complete card and record firmware/device state. A r
 comparison is more useful than repeatedly recreating cards. For POPStarter and Ember, follow
 [PS1 core and device restrictions](VCD.md) rather than applying PS2-core options.
 
-### MMCE Game ID: waiting for the card
+### When RiptOPL waits for the card
 
-With Game ID on, sd2psXtd starts the card switch a moment after it is asked, so a launch could
-read "not busy" before the switch began and start the game mid-switch ([RIPPS2](https://github.com/akilluminati47/RIPPS2)'s report: Burnout 3
-hung). The launch now waits up to 2 seconds to see the card go busy, then shows
-*The MMCE is getting this game's memory card ready (N s)* until it is done, up to 180 seconds.
-**START** launches at once. A failed busy query never counts as ready; three in a row end the wait
-unconfirmed, and the launch goes ahead. Ported from RIPPS2 by [akilluminati47](https://github.com/akilluminati47). NOT TESTED on
-hardware: it needs an SD2PSX with sd2psXtd firmware.
+A game and Neutrino both on the internal exFAT drive can start immediately after
+the GameID command. If Neutrino loads from the targeted card's own filesystem
+(`mmce0:` or `mmce1:`), RiptOPL watches for the switch for up to 3.5 seconds.
+It can then wait up to 180 seconds for a busy card and check that the filesystem
+is accessible again. An MX4SIO game has a separate settle check of about five
+seconds because it shares the bus with the card. **START** can shorten the
+interactive card wait. Direct game launches run without a controller prompt.
+
+[akilluminati47](https://gitlab.com/akilluminati247) added the busy wait after a
+Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
+Confirm the active card on the device before saving.
 
 ## Bug-report build
 
-The Korium and IncebtIon releases carry `RIPTOPL-BUGREPORT-<version>.zip`. It holds
+The standard RiptOPL channel carries `RIPTOPL-BUGREPORT-<version>.zip`. It holds
 `RIPTOPL-BUGREPORT.ELF`, the release's `diag` build, a README on what to send, and the licences
 (`LICENSE`, `CREDITS`, `licenses/usmb2/` for the embedded smb2man driver). Use it when
 RiptOPL will not start, stops on a black screen or freezes in the menu:
@@ -75,7 +79,7 @@ The ELF is not compressed and its program starts 0x80 bytes into the file, like 
 link. Volventura's console starts that layout from uLaunchELF on `mmce0:` where the compressed
 builds showed a black screen; the bug-report build has the same layout but has not been tried
 there yet, so its README asks the tester to say if it does not start. Copy it next to the normal
-`RIPTOPL.ELF`; both share settings. The RetroAchievements channel has none: RA builds have no
+`RIPTOPL.ELF`; both share settings. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) channel has none: RA builds have no
 `diag` configuration. Requested by Volventura on 2026-11-01. NOT TESTED on hardware.
 
 ## Drive Status and DIAG.TXT
@@ -92,9 +96,21 @@ RiptOPL keeps a 16 KB log in RAM of pad reads long enough to swallow a press, th
 switch and its wait, each launch, the boot, and failed settings saves. **Save Diagnostics** on the
 Drive Status page writes it to `DIAG.TXT` in the settings folder. Attach that file to a bug report
 with the steps above. With **Debug** on, an MMCE launch saves `DIAG.TXT` before the game starts
-and again after the Game ID wait, never to a memory card or an MMCE card.
+and again after the Game ID wait. An internal exFAT HDD game launched from the
+RiptOPL menu with Neutrino and **Debug** on also saves the log after the GameID
+attempt. Look for the history path and result (0 means success), the MMCE target
+and any driver, ping, VMC or send messages. A sent command does not confirm a
+card change. These automatic saves skip memory card and MMCE destinations.
 
-Drive Status and the log are ported from [RIPPS2](https://github.com/akilluminati47/RIPPS2) builds 114 and 115 by [akilluminati47](https://github.com/akilluminati47). NOT TESTED
+The header keeps the launcher's `argv[0]`, initial directory, HDD hybrid probe result,
+boot home selection reason, resolved settings home, folder that supplied the master
+settings and boot-time MMCE Game ID. The current Game ID can differ after editing.
+For example, settings carried over from `pfs0:/OPL/` can have a save home on `mass0:/`.
+A missing master means defaults were used. "Hybrid not detected" can also mean
+the probe failed. These lines survive log rollover and require no extra disk probe.
+Check paths for personal information before sharing a log.
+
+Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
 on hardware.
 
 ## A useful controlled comparison
@@ -115,8 +131,8 @@ confirms the affected setup, unless the maintainer explicitly decides otherwise.
 
 The [fork-gap report](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html)
 tracks source mechanisms, release descriptions, development work and design alternatives.
-[RIPPS2](https://github.com/akilluminati47/RIPPS2)'s Recent Games, artwork aliases, MMCE Game ID wait, Drive Status and DIAG.TXT were ported
-on 2026-10-28 (RiptOPL #99, Open-PS2-Loader #1084) with credit to [akilluminati47](https://github.com/akilluminati47); see
-[Game library](GAME-LIBRARY.md) and the sections above. RIPPS2's Trust Cache was not ported.
+Recent Games, artwork aliases, MMCE Game ID wait, Drive Status and DIAG.TXT were merged
+on 2026-10-28 (RiptOPL #99, Open-PS2-Loader #1084) with credit to [akilluminati47](https://gitlab.com/akilluminati247); see
+[Game library](GAME-LIBRARY.md) and the sections above.
 See the [collaboration review practice](FORK-COLLABORATION.md)
 for how candidates become small, credited changes with appropriate checks.

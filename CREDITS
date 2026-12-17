@@ -88,18 +88,18 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
     core. Bundled as a ready-to-use neutrino/ folder under the AFL-3.0 licence.
     Deliberately UI-agnostic -- having no interface of its own is precisely what
     lets a front-end drive it. RiptOPL adds config/bsd-udpfsbd.toml, so that
-    UDPFS can be launched as -bsd=udpfsbd, and replaces the i.LINK pair
-    (modules/IEEE1394_bd_mini.irx and modules/iLinkman.irx) with its own builds
-    of the same ps2sdk modules, which keep the login across an IOP reset.
-    Launching an SMB game on Neutrino writes the menu's network and share
-    settings into config/bsd-smb.toml on the user's device. Nothing else
-    upstream is altered.
+    UDPFS can be launched as -bsd=udpfsbd, and keeps Neutrino's own i.LINK
+    pair (modules/IEEE1394_bd_mini.irx and modules/iLinkman.irx) unchanged
+    (earlier kits replaced those two files). Launching an SMB or NFS game on
+    Neutrino writes the menu's network and share settings into
+    config/bsd-smb.toml or config/bsd-nfs.toml on the user's device. Nothing
+    else upstream is altered.
 
   - Ember, by Gageformer             https://github.com/Gageformer/Ember
     An independent PS1 emulator written from scratch for the PS2, and RiptOPL's
     second PS1 core alongside POPSTARTER. Bundled unmodified with the author's
-    permission under the Ember Public Beta Testing Licence, shipped in the
-    package as EMBER/LICENSE-BETA.txt.
+    permission under the Ember Licence 1.0, shipped in the package as
+    EMBER/LICENSE.txt.
 
   - RetroAchievements support, by hacan359 (yoba)
                                      https://github.com/hacan359/Open-PS2-Loader/pull/1
@@ -142,7 +142,7 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
   - unfs4, by Ronnie Sahlberg (sahlberg)   https://github.com/sahlberg/unfs4
     The NFSv4 client under nfsman.irx, the menu's NFS browse driver, which
     every loader except the lite ones embeds. Vendored at upstream commit
-    449ba4e with the two fixes listed in modules/network/nfsman/unfs4/VENDORED.txt,
+    9c5f5f5, unchanged (modules/network/nfsman/unfs4/VENDORED.txt),
     and used under the BSD 2-Clause licence, reproduced here:
 
       BSD 2-Clause License
@@ -173,7 +173,7 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
   - NULD (formerly ORBIT) Neutrino RA runtime, by Daniel (danielnuld)   https://github.com/danielnuld/nuld
     The RetroAchievements kit's neutrino/: Neutrino by Maximus32 with an
     achievement agent speaking xeRAbora's protocol (hacan359). AFL-3.0; the
-    pinned v1.2.12 release, source commit and archive digest ship as
+    pinned release, source commit and archive digest ship as
     neutrino/ORBIT-RA.json (third_party/orbit-neutrino). Not in the other kits.
 
   - POPStarter, by krHACKen          https://www.psx-place.com/resources/popstarter.683/
@@ -210,6 +210,11 @@ Maintained companion PC & mobile tools:
     Cross-platform desktop library manager for importing discs, cover art,
     screenshots, ZSO compression, per-game settings and VMC management.
 
+  - PFS2 HDD Manager, by GDX-X
+    https://github.com/GDX-X/PFS2-HDD-Manager
+    Windows tool for installing games and managing partitions and OPL resources
+    on PFS-formatted PS2 hard drives. Kits include a PFS2-HDD-Manager.url shortcut.
+
   - OPL PS1 AIO Converter GUI, by shaan (shaanhomebrew-cloud)
     https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI
     Windows all-in-one PS1/POPStarter preparation tool for converting BIN/CUE
@@ -230,23 +235,10 @@ Contributor:
     contributes to RiptOPL directly: PR #733 brings LUNA's Collection cover-art
     screen to RiptOPL's renderer. Thank you for sharing your work with us.
 
-Partnership and collaboration:
-
-  RiptOPL is developed in partnership and collaboration with the RIPPS2 Project
-  by Akilluminati47.
-
-  - RIPPS2, by Akilluminati47
-    https://github.com/akilluminati47/RIPPS2
-    Web-theme beta: https://akilluminati47.github.io/RIPPS2/
-    PS2-inspired front end that now offers a downloadable PS2 ELF; see its own
-    releases and compatibility notes for current builds.
-    The project is still alpha.
-    RiptOPL carries fixes and features ported from RIPPS2 (each commit names the RIPPS2 build):
-    the IOP-reset module latches, the MMCE Game ID card wait, the POPS files check, the
-    FreeType module trim, JPG game art with OPL Manager art names in any letter case, the
-    recently played list, Sort Games: Last played, Random Game, the All Games list, Hide Game,
-    Delete everything, Arabic and Persian letter joining with right-to-left lines, CJK, Thai and
-    Lao line breaks, and the Drive Status page with DIAG.TXT.
+  - Launchstation, by NathanNeurotic and contributors
+    The ambient background's orb, crystal-cap and star geometry is adapted from
+    Launchstation's Crystal theme (`src/dash_bg.c`, BSD Zero Clause License). The
+    seamless timing and launch convergence are implemented for RiptOPL's renderer.
 
 ps2build C++ edition:
 
@@ -289,6 +281,8 @@ Special and sincere thanks to:
     The unchanged driver pair, archive hash and complete upstream license/credit
     notices are preserved under ship/POPS/UDPFS-NOTICES/.
   - pcm720 - for udpfsd and nhddl, key foundations for modern PS2 streaming.
+  - Daniel (danielnuld) - creator of NULD (https://github.com/danielnuld/nuld).
+    The hold-L3 layout switch is modelled on NULD's view switch.
   - Ronnie Sahlberg (sahlberg) - for usmb2, the base of the fork's SMB2
     driver (https://github.com/sahlberg/usmb2), for libsmb2, which it used
     before, for unfs4, the NFS client under the NFS browse driver
@@ -301,11 +295,33 @@ Special and sincere thanks to:
 
 Testing, bug reports and real-hardware feedback:
 by eliminator1403, lucaslmgv, AndrewBento, AcidReach, bodvenomz, nuno6573, Blade1984,
-zackcage6, Vapor, V3ditata and Aislinn🏳️‍⚧️
+zackcage6, Vapor, V3ditata, Aislinn🏳️‍⚧️, Aerosol, FifthFox, jennyjan107-web, Ethyls,
+Davood TiTaN, Volventura, Windows10User2 and Rmarinho01
 
-The RiptOPL name:
-by Akilluminati47 (https://github.com/akilluminati47)
-who coined it before the project existed
+Windows10User2 - extensive real-hardware testing, regression reports and follow-up
+verification of network loaders, language updates, settings and device discovery.
+
+Code credit:
+  - GDX-X - artwork lookahead and Info screen artwork loading (PR #703).
+  - zokzot - the in-game SMAP TX descriptor fix, from xeRAbora OPL (205223e2).
+  - classiphil - found why the MMCE Game ID was skipped with Neutrino on the card's own
+    mmceN: storage, and wrote and tested on a real PS2 the fix in issue #570 (PRs #571, #572).
+  - WizardDeliki (Wizard Deliki) - traced the Tales of the Abyss freeze on the internal HDD
+    and found and tested on a real PS2 the fix: a disc-like wait before non-contiguous reads
+    (issue #185, PR #673).
+  - mistys13 - made RetroAchievements telemetry strictly opt-in and gated polling and card
+    updates on a valid runtime (PR #596).
+  - Pentaa555 - wired Xbox One and Xbox Series controller support in the menu and in-game
+    PADEMU, plus PADEMU for physical PS2 discs (PR #619, merged through #670).
+  - Fgr-35 (freergam3r) - wired Xbox 360 controller support in the menu and in-game PADEMU,
+    from his OPL fork (github.com/Fgr-35/opl-with-shanwan-x360-one-support-and-fix-for-gt4-IGR),
+    and the ShanWan 2563:0575 pad findings (github.com/Fgr-35/Modified-drivers-for-usb-controller-in-opl).
+
+Cheat pack (the standard kit's CHT/cht.tar, tools/cheat_pack.py):
+  - El_isra and the OPL-Widescreen-Cheats contributors - master codes and widescreen codes
+    (https://github.com/PS2-Widescreen/OPL-Widescreen-Cheats, CONTRIBUTORS.MD).
+  - The PCSX2 team and the pcsx2_patches contributors - the game patches
+    (https://github.com/PCSX2/pcsx2_patches), as compiled by hacan359's xeRAbora 2.4.
 
 If you want the canonical, actively-maintained project, it lives at
 https://github.com/ps2homebrew/Open-PS2-Loader - please support it. This fork is a
@@ -356,7 +372,7 @@ row has no confirmed public profile):
   shaan                https://github.com/shaanhomebrew-cloud
   TheRealNextria       https://github.com/TheRealNextria
   darkladark           https://github.com/dnunezx
-  Akilluminati47       https://github.com/akilluminati47
+  Akilluminati47       https://gitlab.com/akilluminati247
   saildot4k            https://github.com/saildot4k
   Okeanos              https://github.com/Okeanos86
   israpps              https://github.com/israpps
@@ -368,3 +384,10 @@ row has no confirmed public profile):
   zackcage6            https://github.com/zackcage6
   mihhru               https://github.com/mihhru
   Ronnie Sahlberg      https://github.com/sahlberg
+  classiphil           https://github.com/classiphil
+  seaweedflow          https://github.com/seaweedflow
+  WizardDeliki         https://github.com/WizardDeliki
+  mistys13             https://github.com/mistys13
+  Pentaa555            https://github.com/Pentaa555
+  Windows10User2       https://github.com/Windows10User2
+  Rmarinho01           https://github.com/Rmarinho01

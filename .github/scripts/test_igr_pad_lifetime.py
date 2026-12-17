@@ -16,7 +16,8 @@ def function(signature):
 # Stop before physical-button registers and teardown; execute the actual input reads the VBLANK_END
 # handler makes (IGR_CheckInputs). The handler's own RA snapshot call is covered by test_igr_polling.py.
 handler = function("static void IGR_CheckInputs(")
-handler = handler[:handler.index("#ifdef RETROACHIEVEMENTS", handler.index("if (Pad_Data.pad_buf"))]
+disc_guard = handler.index("    // ROM CDVDMAN", handler.index("if (Pad_Data.pad_buf"))
+handler = handler[:handler.rindex("\n#if", 0, disc_guard) + 1]
 handler = handler.replace("static void IGR_CheckInputs(void)", "static int IGR_Intc_Handler(int cause)")
 handler = handler.replace("    int intr = DI();", "    (void)cause;")
 handler += "    return Pad_Data.combo_type;\n}\n"
@@ -33,7 +34,9 @@ typedef unsigned short u16;
 #define IGR_COMBO_R1_L1_R2_L2 0xf0
 #define IGR_COMBO_START_SELECT 0xf6
 #define IGR_COMBO_R3_L3 0xf9
-#define USE_LOCAL_EECORE_CONFIG
+struct cfg { int IgrAltCombo; int IgrPowerCombo; void *igrStack; };
+static struct cfg g_cfg;
+#define USE_LOCAL_EECORE_CONFIG struct cfg *config = &g_cfg;
 #define kINTC_VBLANK_END 3
 #define PADOPEN_CHECK 1
 #define DPRINTF(...) ((void)0)
@@ -59,7 +62,7 @@ static int creates, starts, handlers, enables, deletes;
 static int createResult=5, startResult=0, handlerResult=7;
 static int _gp;
 static u8 IGR_Stack[4096];
-#define IGR_STACK_SIZE sizeof(IGR_Stack)
+#define EECORE_IGR_STACK_BYTES sizeof(IGR_Stack)
 typedef struct { void *gp_reg;void (*func)(void *);void *stack;
  unsigned stack_size;int initial_priority; unsigned attr,option; int current_priority; } ee_thread_t;
 static void IGR_Thread(void *p) {(void)p;}
@@ -81,6 +84,7 @@ static int tick(void) {
 }
 int main(void) {
  u8 old[128]={0}, fresh[128]={0};
+ g_cfg.igrStack = IGR_Stack;
  createResult=-1;Install_IGR();
  assert(IGR_Thread_ID<0 && !starts && !handlers && !enables && !deletes);
  createResult=5;startResult=-1;Install_IGR();
@@ -131,6 +135,29 @@ int main(void) {
  memset(fresh,0,sizeof(fresh));Pad_Data.combo_type=0;
  fresh[4]=IGR_PAD_STABLE_V2;fresh[29]=IGR_COMBO_R1_L1_R2_L2;fresh[28]=IGR_COMBO_START_SELECT;
  assert(tick()==IGR_COMBO_START_SELECT && intrEnabled);
+ /* The user's own combo (PAD_* bits): here the old L3 + R3 toggle, so Start + Select is the game's and
+    R3 + L3 leaves the game. */
+ g_cfg.IgrAltCombo=0x0F06;Pad_Data.combo_type=0;
+ assert(tick()==0);
+ fresh[28]=IGR_COMBO_R3_L3;Pad_Data.combo_type=0;
+ assert(tick()==IGR_COMBO_START_SELECT);
+ /* A combo without L1 + L2 + R1 + R2 (Triangle + Start + Select): exactly those buttons, nothing more. */
+ g_cfg.IgrAltCombo=0x1009;Pad_Data.combo_type=0;
+ assert(tick()==0);
+ fresh[29]=0xEF;fresh[28]=IGR_COMBO_START_SELECT;Pad_Data.combo_type=0;
+ assert(tick()==IGR_COMBO_START_SELECT);
+ fresh[29]=0x6F;Pad_Data.combo_type=0; /* plus Square: not the combo */
+ assert(tick()==0);
+ /* The user's own power-off combo (Square + Triangle + Start + Select) powers off; off by default (0). */
+ g_cfg.IgrPowerCombo=0x9009;Pad_Data.combo_type=0;
+ assert(tick()==IGR_COMBO_R3_L3);
+ fresh[29]=0xEF;Pad_Data.combo_type=0; /* the reset combo still resets */
+ assert(tick()==IGR_COMBO_START_SELECT);
+ g_cfg.IgrPowerCombo=0;
+ fresh[29]=IGR_COMBO_R1_L1_R2_L2;fresh[28]=IGR_COMBO_R3_L3;
+ g_cfg.IgrAltCombo=0;Pad_Data.combo_type=0;
+ assert(tick()==IGR_COMBO_R3_L3);
+ fresh[28]=IGR_COMBO_START_SELECT;Pad_Data.combo_type=0;
  padOpen_hooked=0;Pad_Data.combo_type=0;
  assert(Hook_scePadPortOpen(0,0,fresh)==1 && padOpen_hooked==1 && Pad_Data.pad_buf==fresh);
  padOpen_hooked=0;Invalidate_PadBuffer();

@@ -16,27 +16,42 @@ def function(signature):
     return source[start:source.index('\n}', start) + 2]
 
 
+for action in ('static void menuRenameGame(', 'static void menuHideGame(', 'static int menuDeleteEverything(', 'static void menuDeleteGame('):
+    assert 'menuCloseItemMenu(submenu);' in function(action), action
+assert 'elem->drawElem(selected_item, row, rowConfig, elem);' in function('static void menuRenderElements(')
+
 functions = '\n'.join(function(signature) for signature in (
+    'static bool menuSerialConfigRefreshPending()', 'static bool menuSerialConfigReadSucceeded(',
     'static void menuFolderResetLeaving(', 'static void menuNextH()',
     'static void menuPrevH()', 'static void _menuLoadConfigAsync()',
+    'static void menuCloseItemMenu(', 'static config_set_t *menuConfigForRow(',
 ))
 program = r'''
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-typedef struct { int serial; } config_set_t;
+struct config_set_t { int serial; bool modified() const { return false; } };
+#define CONFIG_ITEM_PS1_CFG_ID "#Ps1CfgId"
+static int configGetStr(config_set_t *, const char *, const char **) { return 0; }
 typedef struct item_list item_list_t;
 struct item_list { int mode; config_set_t *(*itemGetConfig)(item_list_t *,int); int (*itemTextId)(item_list_t *); };
-typedef struct { struct { int id; } item; } Row;
+struct Row { struct { int id; bool isFolder=false; } item; };
 typedef struct { int visible; item_list_t *userdata; Row *current; char *text; int text_id; } Item;
 typedef struct menu_list { Item *item; struct menu_list *next,*prev; } menu_list_t;
 static int menuItemShown(const Item *item) { return item != NULL && item->visible; }
 static menu_list_t *selected_item, *replaceOnLock;
-static int itemConfigId=-1, menuSemaId=1, depth, waits, signals, sounds, resets, queues;
-static unsigned int itemConfigGeneration;
+static int itemConfigId=-1, menuSemaId=1, depth, waits, signals, sounds, resets, queues, guiFrameId;
+static bool itemConfigBorrowed;
+static unsigned int itemConfigGeneration, itemConfigRetryFrame, itemConfigSerialRefreshGeneration;
 static item_list_t *itemConfigList;
 static config_set_t *itemConfig;
 static unsigned char itemConfigWorkerPending;
+using submenu_list_t = Row;
+static submenu_list_t *gameMenu;
+enum { GUI_SCREEN_MAIN = 0 };
+static void guiSwitchScreen(int screen) { assert(screen==GUI_SCREEN_MAIN); }
+static void submenuDestroy(submenu_list_t **s) { *s=NULL; }
+static void menuReleaseConfig(config_set_t *cfg) { assert(cfg==itemConfig); itemConfigBorrowed=false; }
 static int levels[3], reads, frees, switchDuringRead, refuseQueue;
 static menu_list_t *targetOnUnlock;
 #define IO_MENU_UPDATE_DEFFERED 2
@@ -114,6 +129,17 @@ int main(void) {
   assert(reads==2 && frees==1 && itemConfig && itemConfig->serial==2);
   assert(itemConfigList==selected_item->item->userdata && itemConfigId==7);
   assert(!itemConfigWorkerPending && !depth && waits==signals);
+  assert(menuConfigForRow(itemConfigList,&row)==itemConfig);
+  row.item.isFolder=true;
+  assert(!menuConfigForRow(itemConfigList,&row));
+  row.item.isFolder=false;
+  assert(!menuConfigForRow(&sources[1],&row));
+  gameMenu=&row; itemConfigBorrowed=true;
+  submenu_list_t *appMenu=&row;
+  menuCloseItemMenu(&appMenu);
+  assert(!appMenu && itemConfigBorrowed);
+  menuCloseItemMenu(&gameMenu);
+  assert(!gameMenu && !itemConfigBorrowed);
   configFree(itemConfig);itemConfig=NULL;
  }
  puts("menu selection: locked traversal/invalidation, hidden tabs, folder reset, no-op/null moves and stale async reads passed");

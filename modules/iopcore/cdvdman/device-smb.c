@@ -89,13 +89,39 @@ int DeviceReady(void)
 }
 
 /**
+ * Open every file of the image with open_file, each path built in path (CDVDMAN_SMB_PATH_MAX bytes) and
+ * each FID (two bytes) put in fids. DeviceFSInit's opens, and those of a reader that reconnects (smb.c).
+ * Returns the number of files, or the failed open's result (<= 0).
+ */
+int DeviceSmbOpenImage(int (*open_file)(char *filename, u8 *FID, int Write), char *path, u8 *fids)
+{
+    const char *prefix = cdvdman_settings.smb_prefix, *sep = prefix[0] ? "\\" : "";
+    int i, result;
+
+    if (!(cdvdman_settings.common.flags & IOPCORE_SMB_FORMAT_USBLD)) {
+        sprintf(path, "%s%s\\%s\\%s", sep, prefix, cdvdman_settings.common.media == 0x12 ? "CD" : "DVD", cdvdman_settings.filename);
+        result = open_file(path, fids, 0);
+        return result > 0 ? 1 : result;
+    }
+    // Open all parts files
+    for (i = 0; i < cdvdman_settings.common.NumParts; i++) {
+        sprintf(path, "%s%s\\%s.%02x", sep, prefix, cdvdman_settings.filename, i);
+        result = open_file(path, fids + 2 * i, 0);
+        if (result <= 0)
+            return result;
+    }
+
+    return i;
+}
+
+/**
  * Open the complete image before allowing CDVDMAN to initialize the ISO filesystem.
  * A failed attempt is terminal until a fresh IOP/device initialization: the FIDs
- * overlay the server settings, so a blind same-IOP reconnect is not safe.
+ * overlay the server settings, so they cannot be read again here. (smb.c keeps what it needs to
+ * reconnect a session that is lost later.)
  */
 void DeviceFSInit(void)
 {
-    int i = 0;
     char tmp_str[CDVDMAN_SMB_PATH_MAX];
 
     if (smb_mount_state != 0)
@@ -118,30 +144,9 @@ void DeviceFSInit(void)
         goto failed;
     }
 
-    if (!(cdvdman_settings.common.flags & IOPCORE_SMB_FORMAT_USBLD)) {
-        if (cdvdman_settings.smb_prefix[0]) {
-            sprintf(tmp_str, "\\%s\\%s\\%s", cdvdman_settings.smb_prefix, cdvdman_settings.common.media == 0x12 ? "CD" : "DVD", cdvdman_settings.filename);
-        } else {
-            sprintf(tmp_str, "\\%s\\%s", cdvdman_settings.common.media == 0x12 ? "CD" : "DVD", cdvdman_settings.filename);
-        }
-
-        if (smb_OpenAndX(tmp_str, (u8 *)&cdvdman_settings.FIDs[i++], 0) <= 0) {
-            printf("DeviceFSInit: image open failed\n");
-            goto failed;
-        }
-    } else {
-        // Open all parts files
-        for (i = 0; i < cdvdman_settings.common.NumParts; i++) {
-            if (cdvdman_settings.smb_prefix[0])
-                sprintf(tmp_str, "\\%s\\%s.%02x", cdvdman_settings.smb_prefix, cdvdman_settings.filename, i);
-            else
-                sprintf(tmp_str, "\\%s.%02x", cdvdman_settings.filename, i);
-
-            if (smb_OpenAndX(tmp_str, (u8 *)&cdvdman_settings.FIDs[i], 0) <= 0) {
-                printf("DeviceFSInit: image part %d open failed\n", i);
-                goto failed;
-            }
-        }
+    if (DeviceSmbOpenImage(&smb_OpenAndX, tmp_str, (u8 *)cdvdman_settings.FIDs) <= 0) {
+        printf("DeviceFSInit: image open failed\n");
+        goto failed;
     }
 
     smb_mount_state = 1;

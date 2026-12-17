@@ -13,15 +13,17 @@ root = Path(__file__).resolve().parents[2]
 cue = (root / 'src/sources/cuesupport.cpp').read_text(encoding='utf-8')
 mmce = (root / 'src/sources/mmcesupport.cpp').read_text(encoding='utf-8')
 
-# Source reinitialization must not inherit a completed scan or exhausted retry budget.
-mmce_init = mmce[mmce.index('void MmceSource::init('):mmce.index('item_list_t *mmceGetObject(', mmce.index('void MmceSource::init('))]
+# Source reinitialization must reset slot state without inheriting a completed scan or exhausted retry budget.
+mmce_init = mmce[mmce.index('void MmceSource::init('):mmce.index('item_list_t *mmceGetSlotObject(', mmce.index('void MmceSource::init('))]
+assert 'slot->resetState(slotIdx);' in mmce_init
+mmce_reset = mmce[mmce.index('void MmceSlotState::resetState('):mmce.index('void MmceSlotState::probePresence(', mmce.index('void MmceSlotState::resetState('))]
 for state in ('ps1Scanned', 'ps1ScanFailed', 'ps1ScanRetries'):
-    assert f'gMmceSupport.{state} = 0;' in mmce_init
+    assert f'{state} = 0;' in mmce_reset
 
 # Exercise the caller as well as the merge: a positive count can still need recovery.
-start = mmce.index('        int r = ps1FillGameList(ps1Root, &gMmceSupport.ps1Games, gMmceSupport.ps1GameCount);')
-publish = mmce[start:mmce.index('        result += gMmceSupport.ps1GameCount;', start)]
-start = mmce.index('        if (!gMmceSupport.ps1Scanned')
+start = mmce.index('    const int reusePs1 =')
+publish = mmce[start:mmce.index('\n    // An L3 switch back keeps the CD/DVD list', start)]
+start = mmce.index('        if (!slot->ps1Scanned')
 retry = mmce[start:mmce.index('        if (host::library().viewActive', start)]
 retry_max = re.search(r'^constexpr int MMCE_VCD_SCAN_RETRY_MAX = (\d+);', mmce, re.M).group(1)
 
@@ -45,20 +47,31 @@ static int half(int count,base_game_info_t **out,int tag,const char *ext) {
     for (int i=0;i<count;i++) { (*out)[i].tag=tag; snprintf((*out)[i].name,sizeof((*out)[i].name),"game %d",tag); snprintf((*out)[i].extension,sizeof((*out)[i].extension),"%s",ext); }
     return count;
 }
-static int vcdFillGameList(const char *p,base_game_info_t **out) { (void)p;return half(vc,out,11,".VCD"); }
+static int vcdFillGameList(const char *p,base_game_info_t **out, int) { (void)p;return half(vc,out,11,".VCD"); }
 static int cueFillGameListUnsorted(const char *p,base_game_info_t **out) { (void)p;return half(cc,out,22,".CUE"); }
-''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):] + '''
-struct {
+int ps1FillGameList(const char *devPrefix, base_game_info_t **outGames, int previousCount, const char *cuePrefix = NULL, int knownPops = -1); // as cuesupport.h
+''' + cue[cue.index('int cueIsCueEntry('):cue.index('\n}', cue.index('int cueIsCueEntry(')) + 2] + '\n' + cue[cue.index('static int ps1ScanIncomplete;'):cue.index('// Filesystem counterpart')] + '''
+static int scanCalls, reusePending;
+static int ps1ReadCachedList(const char *root, base_game_info_t **rows, int count, int, int, int) { scanCalls++; return ps1FillGameList(root, rows, count); }
+namespace host { struct Library { int viewCanReusePending(int) { return reusePending; } }; static Library &library() { static Library l; return l; } }
+enum { LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_MIXED };
+#define GLC_MMCE 6
+#define MODE_FLAG_READ_ONLY 8
+struct MmceSlotState {
     base_game_info_t *ps1Games;
     int ps1GameCount, ps1Scanned, ps1ScanFailed, ps1ScanRetries;
-} gMmceSupport;
-struct MmceInstance { int updateDelay; } instance;
-static MmceInstance *mmceInstance(void) { return &instance; }
+    char prefix[16];
+    void getDeviceRoot(char *out, int size) { snprintf(out, size, "mmce0:/"); }
+} gMmceSlot, *slot = &gMmceSlot;
+struct item_list_t { int updateDelay, mode, flags; } itemListInstance;
+static item_list_t *itemList = &itemListInstance;
+#define gMmceSupport gMmceSlot
 #define MMCE_MODE_UPDATE_DELAY 2
 #define MMCE_VCD_SCAN_RETRY_MAX ''' + retry_max + '''
 static void publishMmce(void) {
-    const char *ps1Root = "mmce0:/";
+    int view = LIB_VIEW_PS1, result = 0;
 ''' + publish + '''
+    assert(result == slot->ps1GameCount);
 }
 static int retryMmce(void) {
     int result = 0;
@@ -121,7 +134,19 @@ int main(void) {
     vc=cc=0; publishMmce();
     assert(!gMmceSupport.ps1Games && gMmceSupport.ps1GameCount==0);
     assert(!gMmceSupport.ps1ScanFailed && !retryMmce());
-    puts("PASS: MMCE retries either missing core, bounds partial/full failures, and settles on complete or empty scans");
+    // Empty complete lists are reusable too, but not unscanned or failed ones.
+    int before = scanCalls;
+    reusePending = 1;
+    publishMmce(); assert(scanCalls == before);
+    slot->ps1Scanned = 0; vc = cc = 1;
+    publishMmce(); assert(scanCalls == ++before);
+    publishMmce(); assert(scanCalls == before);
+    slot->ps1ScanFailed = 1;
+    publishMmce(); assert(scanCalls == ++before);
+    reusePending = 0;
+    publishMmce(); assert(scanCalls == ++before);
+    free(slot->ps1Games);
+    puts("PASS: MMCE scan recovery, retry budgets and safe L3 reuse");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='pr894-') as tmp:

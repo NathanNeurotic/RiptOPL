@@ -9,8 +9,6 @@ import os
 from pathlib import Path, PurePosixPath
 import shutil
 import stat
-import struct
-import subprocess
 import tempfile
 import time
 import urllib.error
@@ -68,16 +66,42 @@ def select_asset(release, package, toolchain):
     raise ValueError(f"{package} {tag} has no unique {toolchain} package archive")
 
 
-def unpack(data, destination, package):
+def unpack(data, destination, package, toolchain="gcc"):
+    """Extract one package. Older archives hold it at their root; the official GitHub releases (from
+    v2026.11.11) lay it out from the SDK root (packages[-llvm]/world/<package>/...), as ps2build update
+    extracts them. Either way only that package's own files land in destination."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        required = {"package.yaml", *(f"lib/{lib}" for lib in LIBRARIES[package])}
-        if not required.issubset(archive.namelist()):
-            raise ValueError(f"{package} archive is missing its manifest or libraries")
         for entry in archive.infolist():
             path = PurePosixPath(entry.filename.replace("\\", "/"))
             if path.is_absolute() or ".." in path.parts or ":" in entry.filename or stat.S_ISLNK(entry.external_attr >> 16):
                 raise ValueError(f"unsafe package member: {entry.filename}")
-        archive.extractall(destination)
+        names = {entry.filename.replace("\\", "/") for entry in archive.infolist()}
+        prefix = f"{'packages-llvm' if toolchain == 'llvm' else 'packages'}/world/{package}/"
+        if not any(name.startswith(prefix) for name in names):
+            prefix = ""
+        required = {prefix + "package.yaml", *(f"{prefix}lib/{lib}" for lib in LIBRARIES[package])}
+        if not required.issubset(names):
+            raise ValueError(f"{package} archive is missing its manifest or libraries")
+        if not prefix:
+            archive.extractall(destination)
+            return
+        for entry in archive.infolist():
+            name = entry.filename.replace("\\", "/")
+            if not name.startswith(prefix):
+                if prefix.startswith(name) and entry.is_dir():
+                    continue  # a parent folder of the package
+                raise ValueError(f"package member outside {prefix}: {entry.filename}")
+            relative = name[len(prefix):]
+            # "<prefix>/tmp/x" leaves "/tmp/x", and Path(destination, "/tmp/x") IS "/tmp/x": a rooted rest
+            # would write outside destination. Require the target to resolve inside it.
+            target = Path(destination, relative)
+            if relative.startswith("/") or not target.resolve().is_relative_to(Path(destination).resolve()):
+                raise ValueError(f"unsafe package member: {entry.filename}")
+            if entry.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(entry))
 
 
 def mirror_file(repo, release, name):
@@ -221,7 +245,7 @@ def install(sdk, package, toolchain):
         if scratch.parent != world:
             raise ValueError("package staging directory escaped the SDK packages root")
         staged.mkdir()
-        unpack(data, staged, package)
+        unpack(data, staged, package, toolchain)
         (staged / ".release").write_text(f"{release['tag_name']} {source}\n")
         if target.exists():
             target.rename(backup)
@@ -238,84 +262,6 @@ def install(sdk, package, toolchain):
             shutil.rmtree(scratch)
     print(f"installed {package} {release['tag_name']} ({toolchain}) from {url}")
     print(f"  SHA256 {hashlib.sha256(data).hexdigest()}")
-
-
-# ps2build's jpeg package used to ship objects whose symbol tables list some local symbols after the first
-# global one, under a .symtab sh_info that says otherwise. GNU ld accepts that; ld.lld rejects every such object
-# ("symbol (N) has invalid binding: 0"), so the LLVM link of riptopl failed as soon as JPG art pulled libjpeg in.
-# The official sdk-world v2026.10.28 ships a clean LLVM jpeg (checked 2026-10-31: 0 of 101 members bad), but an
-# older SDK can still arrive (a cached one, or the NathanNeurotic/old-ps2build-mirror fallback, from
-# v2026.10.15). So each library is checked first and llvm-objcopy rewrites it (locals first; no code or data
-# changes) only when it really has the fault. Remove this once no pinned SDK can arrive with the fault.
-LLVM_REPAIRS = ("jpeg/lib/libjpeg.a", "jpeg_ps2_addons/lib/libjpeg_ps2_addons.a")
-
-
-def _archive_objects(data):
-    """The ELF members of a GNU ar archive."""
-    if data[:8] != b"!<arch>\n":
-        return
-    at = 8
-    while at + 60 <= len(data):
-        header = data[at:at + 60]
-        size = int(header[48:58].decode().strip())
-        body = data[at + 60:at + 60 + size]
-        if body[:4] == b"\x7fELF":
-            yield body
-        at += 60 + size + (size & 1)
-
-
-def _locals_after_globals(elf):
-    """1 when .symtab's sh_info (the first non-local) is wrong either way, as ld.lld refuses both: a local symbol
-    at or after it, or a non-local one before it."""
-    is64, endian = elf[4] == 2, "<" if elf[5] == 1 else ">"
-    shoff = struct.unpack_from(endian + ("Q" if is64 else "I"), elf, 0x28 if is64 else 0x20)[0]
-    shentsize, shnum = struct.unpack_from(endian + "HH", elf, 0x3A if is64 else 0x2E)
-    for i in range(shnum):
-        sh = shoff + i * shentsize
-        if struct.unpack_from(endian + "I", elf, sh + 4)[0] != 2:  # SHT_SYMTAB
-            continue
-        if is64:
-            offset, size = struct.unpack_from(endian + "QQ", elf, sh + 0x18)
-            info, = struct.unpack_from(endian + "I", elf, sh + 0x2C)
-            entsize, bind_at = struct.unpack_from(endian + "Q", elf, sh + 0x38)[0], 4
-        else:
-            offset, size = struct.unpack_from(endian + "II", elf, sh + 0x10)
-            info, = struct.unpack_from(endian + "I", elf, sh + 0x1C)
-            entsize, bind_at = struct.unpack_from(endian + "I", elf, sh + 0x24)[0], 12
-        binds = [elf[offset + k * entsize + bind_at] >> 4 for k in range(size // entsize)]
-        return any(b == 0 for b in binds[info:]) or any(b != 0 for b in binds[1:info])  # [0] is the null symbol
-    return False
-
-
-def needs_symtab_repair(library):
-    """True unless every member could be read and none has the fault: a library this cannot read (a cut-short
-    member, a thin or BSD archive, no ELF members at all) is rewritten anyway, as before this check existed.
-    llvm-objcopy leaves a clean library as it was."""
-    try:
-        objects = list(_archive_objects(Path(library).read_bytes()))
-        return not objects or any(_locals_after_globals(obj) for obj in objects)
-    except (ValueError, struct.error, IndexError):
-        return True
-
-
-def repair_llvm_symtabs(sdk):
-    world = sdk / "packages-llvm" / "world"
-    candidates = [sdk / "llvm-toolchain" / "llvm" / "bin" / "llvm-objcopy", shutil.which("llvm-objcopy")]
-    objcopy = next((str(c) for c in candidates if c and Path(c).is_file()), None)
-    for relative in LLVM_REPAIRS:
-        library = world / relative
-        if not library.is_file():
-            continue
-        if not needs_symtab_repair(library):
-            print(f"symbol tables already in order in {library}; no repair needed")
-            continue
-        if objcopy is None:
-            print(f"warning: no llvm-objcopy; {library} keeps symbol tables ld.lld rejects", flush=True)
-            return
-        repair_env = os.environ.copy()
-        repair_env.pop("PS2BUILD_SDK_MIRROR_TOKEN", None)
-        subprocess.run([objcopy, str(library)], check=True, env=repair_env)
-        print(f"repaired symbol tables in {library}")
 
 
 def main():
@@ -337,8 +283,6 @@ def main():
     for compiler in compilers:
         for package in LIBRARIES:
             install(sdk, package, compiler)
-        if compiler == "llvm":
-            repair_llvm_symtabs(sdk)
 
 
 if __name__ == "__main__":

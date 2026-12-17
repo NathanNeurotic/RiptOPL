@@ -27,10 +27,12 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <dirent.h>
+#include <kernel.h>
 #include <libmc.h>
 #include <fileXio_rpc.h>
 
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/gui.h"
 #include "include/dia.h"
 #include "include/lang.h"
@@ -56,6 +58,7 @@
 static char fmDir[FM_PATH_LEN];      // "" is the drive list
 static fm_entry_t *fmList_;          // the folder's entries (or the drives, by their roots)
 static char (*fmLabel)[FM_ROW_TEXT]; // a drive's words, or a card save's title ("" for none)
+#define FM_TITLE_UNREAD '\x01'      // fmLabel: a card save whose title is read when its row is shown
 static unsigned char *fmMarked;
 static int fmCount, fmPage, fmOpenFailed;
 
@@ -111,26 +114,31 @@ static void fmPath(char *out, int size, int i)
         out[0] = '\0';
 }
 
-static const char *fmErrText(int err)
+static int fmErrStrId(int err)
 {
     switch (err) {
         case FM_ERR_EXISTS:
-            return _l(_STR_FM_ERR_EXISTS);
+            return _STR_FM_ERR_EXISTS;
         case FM_ERR_INSIDE:
-            return _l(_STR_FM_ERR_INSIDE);
+            return _STR_FM_ERR_INSIDE;
         case FM_ERR_NAME:
-            return _l(_STR_FM_ERR_NAME);
+            return _STR_FM_ERR_NAME;
         case FM_ERR_READ:
-            return _l(_STR_FM_ERR_READ);
+            return _STR_FM_ERR_READ;
         case FM_ERR_DELETE:
-            return _l(_STR_FM_ERR_DELETE);
+            return _STR_FM_ERR_DELETE;
         case FM_ERR_DEEP:
-            return _l(_STR_FM_ERR_DEEP);
+            return _STR_FM_ERR_DEEP;
         case FM_ERR_MEMORY:
-            return _l(_STR_FM_ERR_MEMORY);
+            return _STR_FM_ERR_MEMORY;
         default:
-            return _l(_STR_FM_ERR_WRITE);
+            return _STR_FM_ERR_WRITE;
     }
+}
+
+static const char *fmErrText(int err)
+{
+    return _l(fmErrStrId(err));
 }
 
 static void fmShowFailure(const char *name, const char *why)
@@ -162,6 +170,7 @@ static int fmAddDrive(const char *root, const char *label)
     return 1;
 }
 
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA || LITE_HAS_MMCE_TOOLS || LITE_HAS_TCPIP
 static int fmDirOpens(const char *root)
 {
     DIR *d = opendir(root);
@@ -170,13 +179,13 @@ static int fmDirOpens(const char *root)
     closedir(d);
     return 1;
 }
+#endif
 
 static void fmScanDrives(void)
 {
-    char root[16], driver[32], words[FM_ROW_TEXT], a[24], b[24];
+    char root[16], driver[32], words[FM_ROW_TEXT];
     int i;
 
-    guiRenderTextScreen(_l(_STR_DRIVE_STATUS_SCANNING));
     fmCount = 0;
     for (i = 0; i < MAX_BDM_DEVICES; i++) {
         const char *label;
@@ -190,11 +199,13 @@ static void fmScanDrives(void)
         label = driver[0] ? dsDriverLabel(driver) : _l(_STR_DRIVE_STATUS_UNKNOWN);
         fmAddDrive(root, label != NULL ? label : _l(_STR_DRIVE_STATUS_EXFAT_HDD));
     }
+#if LITE_HAS_MMCE_TOOLS
     for (i = 0; i < 2; i++) {
         snprintf(root, sizeof(root), "mmce%d:/", i);
         if (fmDirOpens(root))
             fmAddDrive(root, "MMCE");
     }
+#endif
     for (i = 0; i < 2; i++) {
         int type = 0, freeClusters = -1, format = 0, result = -1;
         mcGetInfo(i, 0, &type, &freeClusters, &format);
@@ -205,9 +216,11 @@ static void fmScanDrives(void)
         snprintf(words, sizeof(words), _l(_STR_DRIVE_STATUS_MC), i + 1, freeClusters < 0 ? 0 : freeClusters);
         fmAddDrive(root, words);
     }
+#if !defined(RIPTOPLITE_MODULAR) || LITE_HAS_APA
     if (hddModulesAreLoaded() && fmDirOpens("pfs0:/")) { // the OPL partition, mounted; APA itself is never listed
         u32 total = 0, freeS = 0;
         if (hddGetSpace(&total, &freeS)) {
+            char a[24], b[24];
             dsSizeText(freeS / 2, a, sizeof(a));
             dsSizeText(total / 2, b, sizeof(b));
             snprintf(words, sizeof(words), _l(_STR_DRIVE_STATUS_HDD), a, b);
@@ -215,10 +228,13 @@ static void fmScanDrives(void)
             snprintf(words, sizeof(words), "HDD");
         fmAddDrive("pfs0:/", words);
     }
+#endif
+#if LITE_HAS_TCPIP
     if (udpfsGetModulesLoaded() && fmDirOpens("udpfs:/"))
         fmAddDrive("udpfs:/", "UDPFS");
     if (ethIsSMBShareConnected() && fmDirOpens("smb0:\\"))
         fmAddDrive("smb0:\\", "SMB");
+#endif
 }
 
 // A memory card save folder's title, from its icon.sys ("" when it has none)
@@ -245,7 +261,7 @@ static void fmLoad(void)
     fmOpenFailed = 0;
     memset(fmMarked, 0, FM_MAX);
     if (!fmInFolder()) {
-        fmScanDrives();
+        dsRunScan(&fmScanDrives);
         return;
     }
     fmCount = fmList(fmDir, fmList_, FM_MAX);
@@ -253,10 +269,12 @@ static void fmLoad(void)
         fmCount = 0;
         fmOpenFailed = 1;
     }
+    // A save's title is read from its icon.sys when its row is first shown (fmFill), not for every save on the
+    // card here: a full card took seconds to open, and again on the way back out of a save.
     for (i = 0; i < fmCount; i++) {
         fmLabel[i][0] = '\0';
         if (fmList_[i].isDir && fmIsMcPath(fmDir) && strlen(fmDir) == 5) // saves live in a card's root
-            fmCardTitle(fmList_[i].name, fmLabel[i], FM_ROW_TEXT);
+            fmLabel[i][0] = FM_TITLE_UNREAD;
     }
 }
 
@@ -327,10 +345,12 @@ static void fmFill(void)
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s", _l(_STR_FM_UP));
         else if (!fmInFolder())
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s", fmLabel[e]);
-        else if (fmList_[e].isDir)
+        else if (fmList_[e].isDir) {
+            if (fmLabel[e][0] == FM_TITLE_UNREAD)
+                fmCardTitle(fmList_[e].name, fmLabel[e], FM_ROW_TEXT);
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s%.60s/%s%s%s", fmMarked[e] ? "* " : "", fmList_[e].name,
                      fmLabel[e][0] ? "   (" : "", fmLabel[e], fmLabel[e][0] ? ")" : "");
-        else {
+        } else {
             fmSizeText(fmList_[e].size, size, sizeof(size));
             snprintf(fmRowText[r], FM_ROW_TEXT, "%s%.60s   %s", fmMarked[e] ? "* " : "", fmList_[e].name, size);
         }
@@ -344,6 +364,60 @@ static void fmFill(void)
 
 // ---- doing ----
 
+// File writes, copies, deletes and PSU ops run on the IO worker through guiHandleDeferedIO so the
+// GUI thread keeps rendering frames at VSync instead of stalling menuwatch on slow USB/MC I/O.
+static void (*fmWorkJob)(void);
+static volatile int fmWorkBusy, fmWorkDone, fmWorkAsync;
+static const char *fmWorkFmt;
+static char fmWorkText[128];
+
+static void fmSetWorkStatus(const char *text)
+{
+    size_t len = strlen(text);
+    if (len >= sizeof(fmWorkText))
+        len = sizeof(fmWorkText) - 1;
+    DIntr();
+    memcpy(fmWorkText, text, len);
+    fmWorkText[len] = '\0';
+    EIntr();
+}
+
+static bool fmWorkStatusCallback(char *text, int size)
+{
+    if (size <= 0)
+        return true;
+    char snap[sizeof(fmWorkText)];
+    DIntr();
+    memcpy(snap, fmWorkText, sizeof(snap));
+    EIntr();
+    snap[sizeof(snap) - 1] = '\0';
+    snprintf(text, size, "%s", snap);
+    return true;
+}
+
+static void fmWorkWorker(void)
+{
+    fmWorkJob();
+    fmWorkDone = 1;
+    fmWorkBusy = 0;
+}
+
+static void fmRunWork(void (*job)(void), const char *initialText)
+{
+    fmWorkJob = job;
+    fmWorkDone = 0;
+    fmWorkBusy = 1;
+    fmWorkAsync = 1;
+    fmSetWorkStatus(initialText);
+    guiHandleDeferedIO(&fmWorkBusy, initialText, IO_CUSTOM_SIMPLEACTION,
+                       reinterpret_cast<void *>(&fmWorkWorker), 0, &fmWorkStatusCallback);
+    fmWorkAsync = 0;
+    if (!fmWorkDone) { // request could not be queued: run inline as fallback
+        guiRenderTextScreen(initialText);
+        job();
+    }
+}
+
 static int fmLastPercent;
 
 static void fmProgressShow(const char *name, unsigned long long done, unsigned long long total)
@@ -353,8 +427,11 @@ static void fmProgressShow(const char *name, unsigned long long done, unsigned l
     if (percent == fmLastPercent)
         return; // one frame a percent: drawing each 64 KB would slow the copy
     fmLastPercent = percent;
-    snprintf(text, sizeof(text), _l(_STR_FM_WORKING), name, percent);
-    guiRenderTextScreen(text);
+    snprintf(text, sizeof(text), fmWorkFmt != NULL ? fmWorkFmt : "%s %d%%", name, percent);
+    if (fmWorkAsync)
+        fmSetWorkStatus(text);
+    else
+        guiRenderTextScreen(text);
 }
 
 // The marked entries, or entry e if none are marked; how many
@@ -415,41 +492,45 @@ static void fmDirSlash(char *out, int size, const char *dir)
         snprintf(out, size, "%s%c", dir, fmSep(dir));
 }
 
+// A vmcsaves result (1 done, -1 already there, 0 failed) as a string id (0 for done)
+static int fmPsuErrStrId(int r)
+{
+    if (r == 1)
+        return 0;
+    return r < 0 ? _STR_FM_ERR_EXISTS : guiGameVMCSavesErrorText();
+}
+
 // A vmcsaves result (1 done, -1 already there, 0 failed) as the words a failure shows; NULL for done
 static const char *fmPsuWhy(int r)
 {
-    if (r == 1)
-        return NULL;
-    return r < 0 ? _l(_STR_FM_ERR_EXISTS) : _l(guiGameVMCSavesErrorText());
+    int id = fmPsuErrStrId(r);
+    return id == 0 ? NULL : _l(id);
 }
 
-// Paste here (asPsu 0) or Paste as PSU (1): every clipboard entry into this folder. A failure is named and the
-// rest still go; a name already here is never replaced.
-static void fmPaste(int asPsu)
-{
-    char target[FM_PATH_LEN], parent[FM_PATH_LEN], failedName[FM_NAME];
-    const char *why = NULL, *firstWhy = NULL;
-    int i, failed = 0, done = 0, ok, keep = 0;
+static int fmPasteAsPsu, fmPasteFailed, fmPasteDone, fmPasteFirstErrStr;
+static char fmPasteFailedName[FM_NAME];
 
-    if (!fmCanWrite() || fmClipCount == 0)
-        return;
-    failedName[0] = '\0';
+static void fmPasteWork(void)
+{
+    char target[FM_PATH_LEN], parent[FM_PATH_LEN];
+    int i, errStr, ok, keep = 0;
+
     for (i = 0; i < fmClipCount; i++) {
         const char *name = fmBaseName(fmClip[i]);
         fmLastPercent = -1;
         fmProgressShow(name, 0, 1);
-        why = NULL;
-        if (asPsu) {
+        errStr = 0;
+        if (fmPasteAsPsu) {
             // Paste as PSU: a save folder becomes <here>/<save>.psu (RIPPS2's PASTE AS PSU)
             if (!fmClipIsDir[i] || !fmIsSaveFolder(fmClip[i]) || !fmParent(parent, sizeof(parent), fmClip[i]))
                 continue; // only save folders turn into PSUs
             fmDirSlash(parent, sizeof(parent), strcpy(target, parent));
             fmDirSlash(target, sizeof(target), fmDir);
-            why = fmPsuWhy(vmcSavesFolderToPsu(parent, name, target));
+            errStr = fmPsuErrStrId(vmcSavesFolderToPsu(parent, name, target));
         } else if (!fmClipIsDir[i] && fmIsMcPath(fmDir) && fmHasSuffix(name, ".psu")) {
             // a .psu pasted onto a memory card unpacks into its save, in the card's root (RIPPS2)
             fmDirSlash(target, sizeof(target), fmDir);
-            why = fmPsuWhy(vmcSavesPsuToFolder(fmClip[i], target));
+            errStr = fmPsuErrStrId(vmcSavesPsuToFolder(fmClip[i], target));
         } else {
             fmPasteTarget(fmClip[i], fmClipIsDir[i], target, sizeof(target));
             if (fmClipCut)
@@ -457,16 +538,16 @@ static void fmPaste(int asPsu)
             else
                 ok = fmCopy(fmClip[i], fmClipIsDir[i], target, &fmProgressShow);
             if (!ok)
-                why = fmErrText(fmError());
+                errStr = fmErrStrId(fmError());
         }
-        if (why == NULL)
-            done++;
+        if (errStr == 0)
+            fmPasteDone++;
         else {
-            if (failed++ == 0) {
-                firstWhy = why;
-                snprintf(failedName, sizeof(failedName), "%s", name);
+            if (fmPasteFailed++ == 0) {
+                fmPasteFirstErrStr = errStr;
+                snprintf(fmPasteFailedName, sizeof(fmPasteFailedName), "%s", name);
             }
-            if (fmClipCut && !asPsu) { // not moved: kept for another paste
+            if (fmClipCut && !fmPasteAsPsu) { // not moved: kept for another paste
                 if (keep != i) {
                     strcpy(fmClip[keep], fmClip[i]);
                     fmClipIsDir[keep] = fmClipIsDir[i];
@@ -475,42 +556,79 @@ static void fmPaste(int asPsu)
             }
         }
     }
-    if (fmClipCut && !asPsu)
+    if (fmClipCut && !fmPasteAsPsu)
         fmClipCount = keep; // what moved is gone from its old place; what did not stays on the clipboard
+}
+
+// Paste here (asPsu 0) or Paste as PSU (1): every clipboard entry into this folder. A failure is named and the
+// rest still go; a name already here is never replaced.
+static void fmPaste(int asPsu)
+{
+    char initText[FM_PATH_LEN];
+
+    if (!fmCanWrite() || fmClipCount == 0)
+        return;
+    fmWorkFmt = _l(_STR_FM_WORKING);
+    fmPasteAsPsu = asPsu;
+    fmPasteFailed = 0;
+    fmPasteDone = 0;
+    fmPasteFirstErrStr = 0;
+    fmPasteFailedName[0] = '\0';
+    snprintf(initText, sizeof(initText), fmWorkFmt, fmBaseName(fmClip[0]), 0);
+    fmRunWork(&fmPasteWork, initText);
     fmLoad();
-    if (failed)
-        fmShowFailure(failedName, firstWhy);
-    else if (done == 0)
+    if (fmPasteFailed)
+        fmShowFailure(fmPasteFailedName, _l(fmPasteFirstErrStr));
+    else if (fmPasteDone == 0)
         fmShowFailure(_l(_STR_FM_PASTE_PSU), _l(_STR_FM_NO_SAVES));
+}
+
+static int fmDelSel[FM_MAX];
+static int fmDelCount, fmDelFailed, fmDelFirstErr;
+static char fmDelFailedName[FM_NAME];
+
+static void fmDeleteWork(void)
+{
+    char msg[FM_PATH_LEN + 100], path[FM_PATH_LEN];
+    int i;
+
+    for (i = 0; i < fmDelCount; i++) {
+        fmPath(path, sizeof(path), fmDelSel[i]);
+        snprintf(msg, sizeof(msg), fmWorkFmt, fmList_[fmDelSel[i]].name);
+        if (fmWorkAsync)
+            fmSetWorkStatus(msg);
+        else
+            guiRenderTextScreen(msg);
+        if ((path[0] == '\0' || !fmDelete(path, fmList_[fmDelSel[i]].isDir)) && fmDelFailed++ == 0) {
+            fmDelFirstErr = path[0] == '\0' ? FM_ERR_NAME : fmError();
+            snprintf(fmDelFailedName, sizeof(fmDelFailedName), "%s", fmList_[fmDelSel[i]].name);
+        }
+    }
 }
 
 static void fmDeleteSelection(int e)
 {
-    static int sel[FM_MAX];
-    char msg[FM_PATH_LEN + 100], path[FM_PATH_LEN], failedName[FM_NAME];
-    int n = fmSelection(e, sel), i, failed = 0, firstErr = FM_OK;
+    char msg[FM_PATH_LEN + 100];
+    int n = fmSelection(e, fmDelSel);
 
     if (n == 0 || !fmCanWrite())
         return;
     if (n == 1)
-        snprintf(msg, sizeof(msg), _l(_STR_FM_DELETE_CONFIRM), fmList_[sel[0]].name);
+        snprintf(msg, sizeof(msg), _l(_STR_FM_DELETE_CONFIRM), fmList_[fmDelSel[0]].name);
     else
         snprintf(msg, sizeof(msg), _l(_STR_FM_DELETE_MARKED_CONFIRM), n);
     if (!guiMsgBox(msg, 1, NULL))
         return;
-    failedName[0] = '\0';
-    for (i = 0; i < n; i++) {
-        fmPath(path, sizeof(path), sel[i]);
-        snprintf(msg, sizeof(msg), _l(_STR_FM_DELETING), fmList_[sel[i]].name);
-        guiRenderTextScreen(msg);
-        if ((path[0] == '\0' || !fmDelete(path, fmList_[sel[i]].isDir)) && failed++ == 0) {
-            firstErr = path[0] == '\0' ? FM_ERR_NAME : fmError();
-            snprintf(failedName, sizeof(failedName), "%s", fmList_[sel[i]].name);
-        }
-    }
+    fmWorkFmt = _l(_STR_FM_DELETING);
+    fmDelCount = n;
+    fmDelFailed = 0;
+    fmDelFirstErr = FM_OK;
+    fmDelFailedName[0] = '\0';
+    snprintf(msg, sizeof(msg), fmWorkFmt, fmList_[fmDelSel[0]].name);
+    fmRunWork(&fmDeleteWork, msg);
     fmLoad();
-    if (failed)
-        fmShowFailure(failedName, fmErrText(firstErr));
+    if (fmDelFailed)
+        fmShowFailure(fmDelFailedName, fmErrText(fmDelFirstErr));
 }
 
 static void fmRenameEntry(int e)
@@ -545,21 +663,30 @@ static void fmNewFolder(void)
     fmLoad();
 }
 
+static char fmUnpackPsuPath[FM_PATH_LEN], fmUnpackHere[FM_PATH_LEN], fmUnpackName[FM_NAME];
+static int fmUnpackResult;
+
+static void fmUnpackPsuWork(void)
+{
+    fmUnpackResult = vmcSavesPsuToFolder(fmUnpackPsuPath, fmUnpackHere);
+}
+
 // Unpack PSU: the save in .psu e into its folder here (on a memory card that is the card's root, where saves live)
 static void fmUnpackPsu(int e)
 {
-    char psu[FM_PATH_LEN], here[FM_PATH_LEN];
     const char *why;
 
     if (!fmCanWrite())
         return;
-    fmPath(psu, sizeof(psu), e);
-    fmDirSlash(here, sizeof(here), fmDir);
-    guiRenderTextScreen(_l(_STR_PLEASE_WAIT));
-    why = fmPsuWhy(vmcSavesPsuToFolder(psu, here));
+    fmPath(fmUnpackPsuPath, sizeof(fmUnpackPsuPath), e);
+    fmDirSlash(fmUnpackHere, sizeof(fmUnpackHere), fmDir);
+    snprintf(fmUnpackName, sizeof(fmUnpackName), "%s", fmList_[e].name);
+    fmUnpackResult = 0;
+    fmRunWork(&fmUnpackPsuWork, _l(_STR_PLEASE_WAIT));
+    why = fmPsuWhy(fmUnpackResult);
     fmLoad();
     if (why != NULL)
-        fmShowFailure(fmList_[e].name, why);
+        fmShowFailure(fmUnpackName, why);
 }
 
 static void fmActions(int e)
@@ -576,6 +703,7 @@ static void fmActions(int e)
     diaSetVisible(diaFileActions, FMA_RUN, isElf);
     diaSetLabel(diaFileActions, FMA_MARK, _l(fmMarked[e] ? _STR_FM_UNMARK : _STR_FM_MARK));
     diaSetVisible(diaFileActions, FMA_UNPACK, isPsu);
+    diaSetVisible(diaFileActions, FM_PASTE_BTN, fmClipCount > 0 && gEnableWrite);
     diaSetEnabled(diaFileActions, FMA_CUT, gEnableWrite);
     diaSetEnabled(diaFileActions, FMA_RENAME, gEnableWrite);
     diaSetEnabled(diaFileActions, FMA_DELETE, gEnableWrite);
@@ -597,7 +725,13 @@ static void fmActions(int e)
             break;
         case FMA_COPY:
         case FMA_CUT:
-            fmToClipboard(e, ret == FMA_CUT);
+            // The clipboard lives only in this dialog. Explain why Paste would be
+            // disabled before the user navigates to a destination.
+            if (fmCanWrite())
+                fmToClipboard(e, ret == FMA_CUT);
+            break;
+        case FM_PASTE_BTN:
+            fmPaste(0);
             break;
         case FMA_RENAME:
             fmRenameEntry(e);
@@ -641,7 +775,8 @@ void guiShowFileManager(void)
         } else if (ret == DIA_RESULT_PREV || ret == DIA_RESULT_NEXT) {
             fmPage = (fmPage + (ret == DIA_RESULT_NEXT ? 1 : fmPages() - 1)) % fmPages();
         } else if (ret == FM_PASTE_BTN || ret == FM_PASTE_PSU_BTN) {
-            fmPaste(ret == FM_PASTE_PSU_BTN);
+            if (diaListKey() == DIA_KEY_CONFIRM)
+                fmPaste(ret == FM_PASTE_PSU_BTN);
             focus = ret;
         } else if (ret == FM_NEW_FOLDER_BTN) {
             fmNewFolder();
@@ -652,8 +787,14 @@ void guiShowFileManager(void)
             if (e == -2)
                 continue;
             if (e == -1) {
-                fmUp();
-                focus = FM_ROW_FIRST;
+                // Even an empty destination has a parent row. Focus Paste on
+                // Triangle, leaving the actual write to an explicit confirmation.
+                if (key == DIA_KEY_TRIANGLE && fmClipCount > 0 && gEnableWrite)
+                    focus = FM_PASTE_BTN;
+                else if (key == DIA_KEY_CONFIRM) {
+                    fmUp();
+                    focus = FM_ROW_FIRST;
+                }
             } else if (!fmInFolder()) {
                 fmOpen(fmList_[e].name); // a drive, by its root
                 focus = FM_ROW_FIRST;

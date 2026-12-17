@@ -1,10 +1,9 @@
 #include "include/opl.h"
 #include "include/ioman.h"
 #include "include/ioqueue.h"
-#include "include/util.h" // delay() -- bounded drain in ioBlockOpsTimed
 #include <kernel.h>
 #include <stdarg.h>
-#include <delaythread.h> // DelayThread -- ioInit waits for a previous worker to leave
+#include <delaythread.h> // DelayThread -- ioInit waits for a previous worker to leave; the bounded drain
 #include <string.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -39,7 +38,7 @@
 */
 extern void *_gp;
 
-constexpr int THREAD_STACK_SIZE = (96 * 1024);
+constexpr int THREAD_STACK_SIZE = (128 * 1024);
 
 static u8 thread_stack[THREAD_STACK_SIZE] ALIGNED(16);
 
@@ -216,10 +215,16 @@ void IoQueue::start()
 
     procSema_ = CreateSema(&sema);
     endSema_ = CreateSema(&sema);
+    // The worker deletes the other two when it exits but not this one, so a restart used to leak it.
+    // The previous worker is gone by now (waited for above), so running() is false and no ioPrintf
+    // takes the old one any more.
+    if (printSema_ >= 0)
+        DeleteSema(printSema_);
     printSema_ = CreateSema(&sema);
 
     // default custom simple action handler
     registerHandler(IO_CUSTOM_SIMPLEACTION, &ioSimpleActionHandler);
+    registerHandler(IO_IDLE_TITLE, &ioSimpleActionHandler);
 
     gIOThread.attr = 0;
     gIOThread.stack_size = THREAD_STACK_SIZE;
@@ -354,6 +359,11 @@ int IoQueue::pendingCount()
 
 int IoQueue::blockOps(int block, int timeoutTicks)
 {
+    // A tick of timeoutTicks lasts what one delay(1) spun for before, about a quarter second, so the budgets
+    // callers pass keep their meaning (LAUNCH_IO_DRAIN_TICKS in opl.cpp). The queue is looked at every 10 ms
+    // within it: a launch goes ahead about when its last request is done, not up to a quarter second later, and
+    // this thread sleeps meanwhile instead of keeping the CPU busy.
+    constexpr int kTickUs = 250 * 1000, kPollUs = 10 * 1000;
     ee_thread_status_t status;
     int ThreadID;
 
@@ -372,12 +382,16 @@ int IoQueue::blockOps(int block, int timeoutTicks)
         // (the historical behaviour); a non-negative value caps the wait. The NBD preflight
         // passes a bound so a request stuck on a removed/slow device fails the start instead
         // of freezing after audio and pads have already been dismantled.
+        int pollsLeft = kTickUs / kPollUs;
         while (hasPending()) {
             if (timeoutTicks == 0)
                 break;
-            delay(1);
-            if (timeoutTicks > 0)
-                timeoutTicks--;
+            DelayThread(kPollUs);
+            if (--pollsLeft == 0) {
+                pollsLeft = kTickUs / kPollUs;
+                if (timeoutTicks > 0)
+                    timeoutTicks--;
+            }
         }
 
         // Only restore the saved priority if ReferThreadStatus actually filled it.

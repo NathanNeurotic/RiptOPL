@@ -297,7 +297,7 @@ gui_strings:
 - label: AUTOREFRESH
   string: Automatic Refresh
 - label: ABOUT
-  string: About
+  string: About and Credits
 - label: DEVS
   string: Coders
 - label: QANDA
@@ -1124,7 +1124,7 @@ gui_strings:
 - label: UDPFS_MODE
   string: UDPFS Access
 - label: MMCE_GAMEID_NEUTRINO_SKIP
-  string: MMCE GameID not applied -- neutrino.elf is on this card (switching it would unload Neutrino).
+  string: MMCE GameID skipped because Neutrino needs files on this card.
 # UNUSED / RESERVED: no source call site -- it survives only in the generated lang_autogen.h.
 # It CANNOT be deleted: .lng files are consumed by LINE POSITION, so removing a label shifts
 # every later index and silently corrupts all 31 translations. Wire it up or leave it be.
@@ -1189,7 +1189,7 @@ gui_strings:
 - label: GAME_VIEW_MODE
   string: PS2/PS1 Game Display
 - label: HINT_GAME_VIEW_MODE
-  string: "Both mode uses separate PS2/PS1 pages toggled with L3. Mixed combines them and L3 cycles Mixed, PS2, PS1. PS2 or PS1 shows only that type and fully disables L3. APPS and Favorites use their own display rules."
+  string: "Both mode uses separate PS2/PS1 pages toggled with L3. Mixed combines them and L3 cycles Mixed, PS2, PS1. PS2 or PS1 fixes the filter. Holding L3 still changes the style if the theme offers multiple layouts. Apps and Favorites have their own filters."
 - label: VIEW_MIXED
   string: Showing PS2 + PS1 games
 - label: VIEW_PS1_ELF
@@ -1332,7 +1332,7 @@ gui_strings:
 - label: RA_DISC_HOME_ERROR
   string: The settings path cannot be used for disc watch lists
 - label: RA_DISC_ENABLE
-  string: Enable RetroAchievements telemetry in Network settings first
+  string: Enable telemetry in RetroAchievements settings first
 - label: RA_DISC_CHECK_FIRST
   string: No watch list for this disc -- use RA check disc support first
 - label: HDD_APA_TABLE_UNREADABLE_ERROR
@@ -1508,25 +1508,23 @@ gui_strings:
 - label: VMC_REBUILD
   string: "Rebuild"
 - label: HINT_VMC_REBUILD
-  string: "Copies this card into one unbroken file the native core can use. The old card is kept as a .bak file."
+  string: "Copies this card into one unbroken file the native core can use. Needs free space for one copy while it runs."
 - label: VMC_FILE_NEEDS_REBUILD
   string: "Too fragmented for the native core"
 - label: VMC_REBUILD_CONFIRM
-  string: "Rebuild this VMC? Its saves are copied into a new file in one piece and checked byte by byte before it replaces the card. The old card is kept next to it as a .bak file and is never deleted."
+  string: "Rebuild this VMC? Its saves are copied into a new file in one piece and checked byte by byte before it replaces the card. No backup file is made."
 - label: VMC_REBUILD_DONE
-  string: "VMC rebuilt in one piece. The old card is kept next to it as a .bak file -- delete it on a PC once your saves check out."
+  string: "VMC rebuilt in one piece."
 - label: VMC_REBUILD_NO_ROOM
   string: "Not enough unbroken free space to rebuild this VMC. Nothing was changed. Free up space on the device and try again."
 - label: VMC_REBUILD_FAILED
   string: "The VMC could not be rebuilt. Nothing was changed."
 - label: VMC_REBUILD_ABORTED
   string: "Rebuild cancelled. Nothing was changed."
-- label: VMC_REBUILD_LEFTOVER
-  string: "A .bak or .new file for this VMC is already in the VMC folder. It may hold saves, so it is never overwritten -- move it away on a PC, then try again."
 - label: VMC_REBUILD_STUCK
-  string: "The VMC was copied but could not be swapped in. The old card (.bak) and the copy (.new) are both kept in the VMC folder -- rename one of them back to .bin on a PC."
+  string: "The VMC was copied but could not be swapped in. Your saves are in the .new file in the VMC folder -- if the card does not come back, rename that file to .bin on a PC."
 - label: VMC_REBUILD_UNSYNCED
-  string: "The VMC was rebuilt, but the HDD could not confirm the change was saved. The old card is kept as a .bak file -- check the card before deleting anything."
+  string: "The VMC was rebuilt, but the HDD could not confirm the change was saved. Check the card's saves before relying on it."
 - label: EMBER_SELECT_DISC
   string: "Select starting disc"
 - label: EMBER_DISC_ENTRY
@@ -1548,7 +1546,7 @@ gui_strings:
   string: On the card
 
 - label: HINT_VMC_ON_CARD
-  string: "Pick a save on the card with Up and Down, then Copy out or Delete."
+  string: "Pick a save on the card with Left and Right, then Copy out or Delete."
 
 - comment: VMC Saves dialog row, the card's free space.
   label: VMC_FREE
@@ -1559,7 +1557,7 @@ gui_strings:
   string: In the folder
 
 - label: HINT_VMC_IN_FOLDER
-  string: "Pick a save folder or .psu file with Up and Down, then Copy in."
+  string: "Pick a save folder or .psu file with Left and Right, then Copy in."
 
 - comment: VMC Saves dialog row, the folder that holds the copied-out saves.
   label: VMC_FOLDER
@@ -1796,15 +1794,15 @@ gui_strings:
 - label: HINT_ETHPREFIX
   string: "Subfolder on the SMB share that holds the game folders. Blank uses the share root."
 - label: HINT_HDDGAMELISTCACHE
-  string: "Remembers the APA HDD game list to speed up later scans."
+  string: "On: the internal HDD opens with the game list it saved last time, so its games show sooner. After adding or removing games on a PC, press SELECT in the game list to read the drive again. Off (default): reads the drive at every start-up."
 - label: HINT_BDMCACHE
-  string: "Read-ahead cache for USB and other BDM drives in game. Bigger can smooth streaming but uses more memory."
+  string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). Also used for Internal HDD (exFAT), PC CARD CF and UDPFS. 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_HDDCACHE
-  string: "Read-ahead cache for the internal HDD in game."
+  string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (8 = 16 KB). 0 turns it off. Leave it at 8 unless a game misbehaves."
 - label: HINT_SMBCACHE
-  string: "Read-ahead cache for SMB in game."
+  string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_CORE_LOADER
-  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching, except on UDPFS/UDPBD, where it means Neutrino."
+  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching."
 - label: HINT_DMA_MODE
   string: "Internal HDD transfer mode for this game. Lower it if the game stutters or freezes."
 - label: HINT_DNAS_GAMEID
@@ -1932,9 +1930,9 @@ gui_strings:
 - label: RA_CADUCEUS_SIGN_IN
   string: Sign in to RetroAchievements in Caduceus, then try again.
 - label: RA_EXPERIMENTAL_CARDS
-  string: "Caduceus experimental cards"
+  string: "Experimental achievement cards"
 - label: HINT_RA_EXPERIMENTAL_CARDS
-  string: "Experimental PS2 in-game achievement cards. May flicker or freeze games. Caduceus only; Off uses the gold pulse. Takes effect on the next game launch."
+  string: "Experimental PS2 in-game achievement cards. May flicker or freeze games. Off uses the gold pulse. Takes effect on the next game launch."
 - label: CAD_ACHIEVEMENTS
   string: "Caduceus achievements"
 - label: CAD_VIEW_ACHIEVEMENTS
@@ -2009,6 +2007,9 @@ gui_strings:
 # RA through Neutrino: the RA kit's ORBIT runtime cannot take this launch (sysNeutrinoPrepareRA).
 - label: RA_NEUTRINO_UNTRACKED
   string: "Neutrino RA is unavailable for this launch. Check the RA runtime, companion IP and saved watch list. Launching without achievements."
+# RA through Neutrino skips HD Loader (APA) games, as NULD does; the OPL core still tracks them.
+- label: RA_NEUTRINO_HDL_UNTRACKED
+  string: "Neutrino does not track achievements for HDD (HD Loader) games. Launching without achievements. The OPL core tracks them."
 # RA PS1: rapops in POPS/MODULE_9.IRX for tracked USB VCD launches (rapopslaunch.cpp); the clean-up
 # prompts run in every edition, since a module an RA launch left behind would start with any POPStarter.
 - label: PS1_RA_USB_REQUIRED
@@ -2066,7 +2067,7 @@ gui_strings:
   string: "Show Game Again"
 - comment: Asked before a game is hidden. %s is the game's name.
   label: HIDE_GAME_CONFIRM
-  string: "Hide %s? It leaves every list, All Games and Favorites too. Settings > Game Sources > Show Hidden Games lists it again."
+  string: "Hide %s? It leaves every list, All Games and Favorites too. Settings > Library > Lists > Show Hidden Games lists it again."
 - comment: Toast after a game is hidden. %s is the game's name.
   label: GAME_HIDDEN
   string: "Hidden: %s"
@@ -2079,7 +2080,7 @@ gui_strings:
 - comment: The game's device keeps no hidden list (the network catalogue).
   label: HIDDEN_NO_LIST
   string: "This device cannot keep a hidden list."
-- comment: Game Sources setting that lists hidden games anyway.
+- comment: Settings > Library > Lists setting that lists hidden games anyway.
   label: SHOW_HIDDEN_GAMES
   string: "Show Hidden Games"
 - label: HINT_SHOW_HIDDEN_GAMES
@@ -2166,9 +2167,9 @@ gui_strings:
 - comment: Save Diagnostics could not write the file. %s is the file's path.
   label: DIAG_SAVE_FAILED
   string: "The diagnostics could not be written to %s. Is the device write-protected?"
-- comment: Hint of Theme View. List, Coverflow (3), Coverflow (5), PSBBN Flow and Grid are the choices' names, shown untranslated.
+- comment: Hint of Theme View. List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2) are the choices' names, shown untranslated.
   label: HINT_THEME_VIEW
-  string: "How the theme draws your games: List, Coverflow with 3 or 5 covers, PSBBN Flow or Grid. Hold L3 on the main page to switch. Themes without that view use their default view."
+  string: "How the theme draws your games: List, Coverflow with 3 or 5 covers, PSBBN Flow, Grid, or Grid (7x2) with 14 covers a page. Hold L3 on the main page to switch. Themes without that view use their default view."
 
 - comment: Interface setting (multi-view themes) that picks how the theme draws the game pages.
   label: THEME_VIEW
@@ -2197,12 +2198,39 @@ gui_strings:
 - label: HINT_IGR_MENU
   string: "The IGR combo pauses the game under a menu: Resume, Cheats, Exit Game, Power Off. OPL core games on a real PS2 only; where it cannot draw, the combo leaves the game as before."
 
+- label: IGR_ALT_COMBO
+  string: IGR Combo
+
+- label: HINT_IGR_ALT_COMBO
+  string: "The buttons that leave a game (OPL core games). Press to record your own: hold at least 3 buttons for 3 seconds. With your own combo, the usual combos are left to the game, and only the IGR Power-Off Combo (if set) or the power button powers off."
+
+- label: IGR_POWER_COMBO
+  string: IGR Power-Off Combo
+
+- label: HINT_IGR_POWER_COMBO
+  string: "Off by default. Press to record buttons that power the console off from a game (OPL core games): hold at least 3 buttons for 3 seconds. It must differ from the IGR Combo."
+
+- label: IGR_POWER_COMBO_RECORD
+  string: "Hold the buttons for your power-off combo (at least 3) for 3 seconds. Hold Triangle alone for 5 seconds to turn it off. Hold Circle alone for 5 seconds to cancel."
+
+- label: IGR_COMBO_TAKEN
+  string: "The IGR Combo and the IGR Power-Off Combo must use different buttons. Nothing was changed."
+
+- label: IGR_COMBO_RECORD
+  string: "Hold the buttons for your IGR combo (at least 3) for 3 seconds. Hold Triangle alone for 5 seconds to go back to the usual combo (L1+L2+R1+R2+Start+Select). Hold Circle alone for 5 seconds to cancel."
+
+- label: IGR_COMBO_USE_DEFAULT
+  string: Back to the usual combo
+
+- label: IGR_COMBO_TURN_OFF
+  string: Turn off
+
 - comment: Coverflow Settings dialog. Grid Layout picks how many covers a Grid view page shows; the presets follow RIPPS2's grid (by akilluminati47). "4 x 2" and the other sizes are not translated; "Large" reuses LARGE.
   label: GRID_LAYOUT
   string: Grid Layout
 
 - label: HINT_GRID_LAYOUT
-  string: "Covers per page in the Grid view: the theme's own, or 4 x 2, 5 x 2, 3 x 2 Large or 6 x 3 Compact (wider on a 16:9 picture)."
+  string: "Covers per page in the Grid view: the theme's own, or a preset. A 16:9 picture fits more columns, and each preset shows the shape it has on the picture now. Grid (7x2) keeps its own shape."
 
 - comment: Grid Layout's smallest covers, shown as "6 x 3 Compact".
   label: GRID_COMPACT
@@ -2550,13 +2578,26 @@ gui_strings:
   string: HDD Spindown
 - comment: General & System, Advanced section.
   label: ADV_BDM_CACHE
-  string: BDM Cache
+  string: "      USB, MX4SIO, iLink, UDPBD"
 - comment: General & System, Advanced section.
   label: ADV_HDD_CACHE
-  string: HDD Cache
+  string: "      Internal HDD (APA)"
 - comment: General & System, Advanced section.
   label: ADV_SMB_CACHE
-  string: SMB Cache
+  string: "      Network (SMB/NFS)"
+- comment: Theme setting under Ambient Effects. How a List shows its selected row; all three on is the original look. One always stays on.
+  label: SEL_COLORED
+  string: "Selection: Colored"
+- label: HINT_SEL_COLORED
+  string: "Draws the selected row in the Selected Color. Off draws it in the same color as the other rows."
+- label: SEL_CURSOR
+  string: "Selection: Cursor"
+- label: HINT_SEL_CURSOR
+  string: "Draws the small bar at the left edge of the selected row. Themes that underline the row have no cursor."
+- label: SEL_HIGHLIGHT
+  string: "Selection: Highlight"
+- label: HINT_SEL_HIGHLIGHT
+  string: "Draws the bar behind the selected row, or the line under it in themes that use one."
 - comment: Interface setting under User Wallpaper (Berion's request). Off hides the button legend of every theme.
   label: SHOW_LEGEND
   string: Show Legend
@@ -2567,6 +2608,11 @@ gui_strings:
   string: User Wallpaper
 - label: HINT_WALLPAPER
   string: "Draws wallpaper.png from the folder your settings are saved in behind the menu pages, in any theme. 512x512 at most, 8-bit (256 colour) palette."
+- comment: Theme setting under User Wallpaper. Procedural background and launch animation.
+  label: AMBIENT_EFFECTS
+  string: Ambient Effects
+- label: HINT_AMBIENT_EFFECTS
+  string: "Shows the seamless crystal light scene, plus a short convergence when launching. Off keeps static backgrounds and the original launch fade."
 - comment: Toast when User Wallpaper is on and the file is not there.
   label: WALLPAPER_MISSING
   string: "User Wallpaper: no wallpaper.png in the settings folder. The theme's background is shown."
@@ -2583,7 +2629,7 @@ gui_strings:
   label: EXIT_MENU
   string: Exit To
 - label: HINT_EXIT_MENU
-  string: "PS2 Browser: opens the Browser, keeping the card's menu program (FMCB, OSDMenu) whenever it allows. OSDSYS (Skip Update): the console menu without the card's menu program, whose entries return at the next power-on. OSDSYS (With Update): the console's own exit."
+  string: "PS2 Browser: opens the Browser, keeping the card's menu program (FMCB, OSDMenu) whenever it allows. OSDSYS (Skip Update): the console menu without the card's menu program. OSDSYS (With Update): the console's own exit. BOOT choices: run the named ELF from mc0:/BOOT, then mc1:/BOOT if needed."
 - comment: Exit To choice. The console's own exit (OSDSYS with the memory card system update, e.g. FMCB), as before the setting existed.
   label: EXIT_MENU_CONSOLE
   string: OSDSYS (With Update)
@@ -2617,9 +2663,9 @@ gui_strings:
 - comment: The update is installed. %d is the new build's number.
   label: UPDATE_DONE
   string: Updated to build %d. It starts the next time you open RiptOPL.
-- comment: Check for Updates can only replace an ELF started from a memory card or a USB/exFAT drive.
+- comment: The current ELF's path or packed/unpacked format cannot be resolved safely for updating.
   label: UPDATE_ERR_PLACE
-  string: Check for Updates works when RiptOPL was started from a memory card or a USB/exFAT drive.
+  string: Could not identify the running ELF for a safe update. Start it from a memory card, MMCE, USB/exFAT or a full APA partition path.
 - comment: The running build's version has no build number (a local or tagged build), so it cannot be compared.
   label: UPDATE_ERR_UNVERSIONED
   string: This build has no build number to compare with the release. Download the release from GitHub instead.
@@ -2631,10 +2677,10 @@ gui_strings:
   string: No network. Check the cable and the network settings.
 - comment: Secure connections need the console's date and time.
   label: UPDATE_ERR_CLOCK
-  string: Set the console's date and time first (Settings > General & System > Date and Time). Secure connections need them.
-- comment: GitHub could not be reached or answered wrongly. %d is the error code.
+  string: Set the console's clock from Date and Time in the main menu. Secure connections need it.
+- comment: The GitHub HTTPS connection failed. %d is the error code.
   label: UPDATE_ERR_GITHUB
-  string: Could not reach GitHub (error %d). Check that the network has internet access and that the console's date is right.
+  string: GitHub secure connection failed (error %d).
 - comment: Writing the downloaded ELF failed.
   label: UPDATE_ERR_WRITE
   string: Could not write the update. Is the device full? RiptOPL was not changed.
@@ -2647,7 +2693,7 @@ gui_strings:
 - comment: The swap failed and the old ELF could not be put back. %s is the ELF's name; the old one is that name plus .BAK.
   label: UPDATE_ERR_RESTORE
   string: Could not replace the ELF or put it back. The old one is %s.BAK beside it. Rename it back with a file manager.
-- comment: "General & System row and dialog title. Sets the console's own clock (Launchstation issue 346 request)."
+- comment: "Main menu entry and dialog title. Sets the console's own clock (Launchstation issue 346 request)."
   label: DATE_TIME
   string: Date and Time
 - label: HINT_DATE_TIME
@@ -2664,7 +2710,7 @@ gui_strings:
   label: DATE_TIME_SYNC
   string: Set from Internet
 - label: HINT_DATE_TIME_SYNC
-  string: "Sets the console's clock from the Internet, in the time zone chosen in the console's System Configuration."
+  string: "Sets the console's clock from the Internet. The Time Zone row decides how it is shown."
 - label: DATE_TIME_SYNCING
   string: Getting the time from the Internet...
 - label: DATE_TIME_SYNCED
@@ -2709,3 +2755,478 @@ gui_strings:
 - comment: Ember launch from an NFS export while NFS Writes is Off. Ember keeps its memory cards in the game folder, which it cannot write then.
   label: NFS_EMBER_NO_SAVES
   string: NFS Writes is Off, so Ember cannot keep memory card saves in this game's folder.
+- comment: Exit To choice. Run BOOT2.ELF from mc0:/BOOT, falling back to mc1:/BOOT.
+  label: EXIT_MENU_BOOT2
+  string: mc?:/BOOT/BOOT2.ELF
+- comment: Exit To choice. Run BOOT.ELF from mc0:/BOOT, falling back to mc1:/BOOT.
+  label: EXIT_MENU_BOOT
+  string: mc?:/BOOT/BOOT.ELF
+- comment: POPStarter uses the first present MMCE. This message is shown when a Slot 2 VCD is selected with Slot 1 connected.
+  label: POPSTARTER_MMCE_TWO_CARDS
+  string: "POPStarter uses MMCE Slot 1 while it is connected. Remove that card to launch this game from Slot 2."
+- comment: L3 button hint. Tap to change the library filter or hold to change the theme view.
+  label: L3_VIEW_FILTER
+  string: View/Filter
+- comment: Brief toast after tapping L3 when another theme view is available.
+  label: L3_HOLD_FOR_THEME
+  string: Hold for Theme
+- comment: Brief toast after holding L3 to switch styles when the current page has another library filter.
+  label: L3_TAP_FOR_FILTER
+  string: Tap for Filter
+- comment: Offer to open the clock setting when Check for Updates detects an unset clock.
+  label: UPDATE_OPEN_CLOCK
+  string: Check for Updates needs the PS2 clock. Open Date and Time now?
+- comment: GitHub DNS or TCP connection failed. %d is the error code.
+  label: UPDATE_ERR_CONNECT
+  string: Could not connect to GitHub (error %d). Check the network's DNS and internet access.
+- comment: GitHub certificate verification failed. %d is the error code.
+  label: UPDATE_ERR_CERTIFICATE
+  string: Could not verify GitHub's certificate (error %d). Check Date and Time in the main menu.
+- comment: The GitHub response or release manifest was invalid. %d is the error code.
+  label: UPDATE_ERR_RESPONSE
+  string: GitHub returned an unusable update response (error %d).
+- comment: The GitHub connection or download timed out. %d is the error code.
+  label: UPDATE_ERR_TIMEOUT
+  string: The GitHub update request timed out (error %d).
+- label: THEME_SETTINGS
+  string: Theme Settings
+- label: LAYOUT_SETTINGS
+  string: Layout Settings
+- label: HINT_LAYOUT_SETTINGS
+  string: "Adjust Coverflow size, animation and dimming, or choose a Grid layout."
+- label: UPDATE_RELAUNCH
+  string: Launch it now?
+- label: UPDATE_RELAUNCH_FAILED
+  string: The update is installed. Open RiptOPL again from your launcher.
+- label: UPDATE_ERR_METADATA
+  string: 'The ELF was installed, but version.txt could not be written (error %d). Check for Updates to retry only that file.'
+- label: UPDATE_METADATA_RETRY
+  string: Writing version.txt...
+- label: PROJECT_HOME
+  string: 'Project Home:'
+- comment: Date and Time dialog. The row that picks the time zone the date and time are shown in.
+  label: TIME_ZONE
+  string: Time Zone
+- label: HINT_TIME_ZONE
+  string: "Console follows the time zone and summer time set in the console's System Configuration. Pick another to show the clock in that zone instead."
+- comment: Date and Time dialog, first Time Zone choice. Followed by the console's own zone, e.g. Console (UTC-05:00).
+  label: TIME_ZONE_CONSOLE
+  string: Console
+- label: SUMMER_TIME
+  string: Summer Time
+- label: HINT_SUMMER_TIME
+  string: Adds one hour to the chosen time zone.
+- comment: RA builds, a game's own settings (Modes page). Launches this one game without RetroAchievements while RetroAchievements stays on for the rest.
+  label: RA_GAME_OFF
+  string: RetroAchievements Off
+- label: HINT_RA_GAME_OFF
+  string: Launch this game without RetroAchievements. The game starts as it does with RetroAchievements switched off. Other games keep it.
+- comment: Advanced page heading. The device rows below it (Internal HDD (exFAT), USB, MMCE and the rest) each turn it on for that device.
+  label: CACHE_GAME_LIST
+  string: Remember Game List
+- label: HINT_GAMELISTCACHE
+  string: "On: this device opens with the game list it saved last time, so its games show sooner. After adding or removing games on a PC, press SELECT in the game list to read the device again. Off (default): reads the device at every start-up. Not used while folder browsing is on, except on the network."
+- comment: Advanced page row indented under Cache Game List. Keep the six leading spaces.
+  label: GLC_UDPBD
+  string: "      UDPBD"
+- comment: Advanced page row indented under Cache Game List. Keep the six leading spaces.
+  label: GLC_MMCE
+  string: "      MMCE"
+- comment: "Advanced page row indented under Cache Game List, the SMB or NFS game share. Keep the six leading spaces."
+  label: GLC_NETWORK
+  string: "      Network (SMB/NFS)"
+- comment: Advanced page row indented under Cache Game List. Keep the six leading spaces.
+  label: GLC_UDPFS
+  string: "      UDPFS"
+- comment: Theme Settings row. Its choices are Mixed, PS2, PS1 and APP (not translated).
+  label: COVER_SHAPE
+  string: Cover Shape
+- label: HINT_COVER_SHAPE
+  string: "Mixed draws each cover in its own box. PS2, PS1 or APP draws every cover in that box, the art cropped to fit: in PS2, PS1 art loses its logo strip on the left; in PS1, PS2 art loses its logo band on top."
+- comment: Theme Settings row. Its choices are Normal, PSBBN and Crop (not translated).
+  label: COVER_ART_SOURCE
+  string: Cover Art
+- label: HINT_COVER_ART_SOURCE
+  string: "Normal uses ART/<game ID>_COV. PSBBN uses the square PSBBN Art Database pictures in ART/PSBBN/<game ID>.png, as LUNA does, and the Normal cover for a game that has none there. Crop cuts the logo strip off every Normal cover and fills a PS2 case's box with each one."
+- comment: Theme Settings row. Its choices are App Device, USB, HDD, SMB, UDPFS and MMCE (not translated).
+  label: APPS_ART_SOURCE
+  string: Apps Art Source
+- label: HINT_APPS_ART_SOURCE
+  string: "Where the APPS pictures come from. App Device reads them from the device each app is on. Any other choice reads every app's pictures from that device's ART folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is not started: the app's own device is used."
+- comment: xeRAbora 2.3.0 network gamepad switch on the RetroAchievements page.
+  label: RA_NETPAD
+  string: "RA network gamepad (experimental)"
+- label: HINT_RA_NETPAD
+  string: "Buttons from the xeRAbora PAD tab: in this menu, and on port 1 in tracked games after 30 seconds"
+- comment: Pad emulator mode that takes the pad from the xeRAbora PAD tab.
+  label: NETPAD_MODE
+  string: "Network (xeRAbora)"
+- comment: During an update install. The two numbers are the KB written and the total KB.
+  label: UPDATE_INSTALLING
+  string: Installing... (%d / %d KB)
+- label: UPDATE_FINISHING_ELF
+  string: Finishing the ELF write...
+- label: UPDATE_STALLED_RESTART
+  string: The update download timed out before installation. Restart RiptOPL if the console is still busy.
+- comment: Date and Time, Set from Internet. The PS2 has an address, but no time server name could be looked up.
+  label: DATE_TIME_SYNC_DNS
+  string: The PS2 has a network address, but could not look up the time servers. It needs a path to the Internet, such as a cable to the router or to a PC that shares its connection. With a static address, check Gateway and DNS in Network Settings.
+- comment: PS1 game on a FAT32/exFAT drive, started with POPSTARTER. Its name has a letter POPSTARTER's own driver cannot read.
+  label: VCD_NAME_NOT_READABLE
+  string: POPSTARTER cannot open a name with these characters. Rename the game.
+- comment: 'Settings: the categories on the left. Keep each name short, it shares a narrow column with an icon.'
+  label: SETNAV_DEVICES
+  string: Devices
+- label: SETNAV_THEME_ART
+  string: Theme & Artwork
+- label: SETNAV_PS2_GAMES
+  string: PS2 Games
+- label: SETNAV_PS1_GAMES
+  string: PS1 Games
+- label: SETNAV_SOUND
+  string: Sound
+- label: SETNAV_SYSTEM
+  string: System
+- comment: 'Settings: one line about the highlighted category, shown under its rows.'
+  label: SETNAV_ABOUT_LIBRARY
+  string: How the game lists look and what they show, what happens at start-up, and the saved lists.
+- label: SETNAV_ABOUT_DEVICES
+  string: Which drives, cards and pages RiptOPL starts, which page it opens on, and where on the drives to look.
+- label: SETNAV_ABOUT_NETWORK
+  string: The PS2's own address and the server its network games come from.
+- label: SETNAV_ABOUT_DISPLAY
+  string: Video mode, screen position and text size.
+- label: SETNAV_ABOUT_THEME
+  string: The theme, cover art and backgrounds.
+- label: SETNAV_ABOUT_PS2
+  string: How PS2 games are started, and the in-game reset.
+- label: SETNAV_ABOUT_PS1
+  string: POPSTARTER and Ember, the two ways to play PS1 games.
+- label: SETNAV_ABOUT_CONTROLLER
+  string: Menu buttons, rumble and controller options for games.
+- label: SETNAV_ABOUT_SOUND
+  string: Menu sounds, music and their volume.
+- label: SETNAV_ABOUT_SYSTEM
+  string: Language, where Exit goes, the parental lock and where settings are kept.
+- comment: 'Settings: the tabs inside a category (L1 and R1 switch them). One or two words.'
+  label: SETNAV_LISTS
+  string: Lists
+- label: SETNAV_STARTUP
+  string: Start-up
+- label: SETNAV_SPEED
+  string: Saved Lists
+- label: SETNAV_START_MODES
+  string: Start modes
+- label: SETNAV_FOLDERS
+  string: Folders
+- label: SETNAV_CONNECTION
+  string: Connection
+- label: SETNAV_THIS_CONSOLE
+  string: This console
+- label: SETNAV_SERVER
+  string: Server
+- label: SETNAV_SCREEN
+  string: Screen
+- label: SETNAV_TEXT
+  string: Text
+- label: SETNAV_ARTWORK
+  string: Artwork
+- label: SETNAV_BACKGROUND
+  string: Background
+- label: SETNAV_STARTING
+  string: Starting
+- label: SETNAV_IGR
+  string: In-game reset
+- label: SETNAV_DRIVERS
+  string: Drivers
+- label: SETNAV_GENERAL
+  string: General
+- comment: 'Settings: shown at the top right while something is changed and not saved; a count may follow it.'
+  label: SETNAV_UNSAVED
+  string: Unsaved changes
+- comment: 'Settings: button hint, the confirm button changes the highlighted row.'
+  label: SETNAV_CHANGE
+  string: Change
+- comment: 'Settings: button hint, the back button returns to the list of categories.'
+  label: SETNAV_CATEGORIES
+  string: Categories
+- comment: 'Settings: a tab none of whose rows apply right now.'
+  label: SETNAV_NOTHING_HERE
+  string: Nothing to set here with the current choices.
+- comment: 'Settings: row indented under Remember Game List, the APA-formatted internal HDD. Keep the six leading spaces.'
+  label: GLC_HDD_APA
+  string: "      Internal HDD (APA)"
+- comment: 'Settings: heading over the three buffer-size rows (one per kind of device).'
+  label: GAME_READ_BUFFER
+  string: In-Game Read Buffer
+- comment: Check for Updates, after the new ELF is installed. Yes downloads the release's language files and writes them over the ones RiptOPL found.
+  label: UPDATE_LANGUAGES_ASK
+  string: Also update your language files to match this build?
+- comment: Check for Updates. The language files could not be downloaded or did not match the release's checksum. The new ELF is still installed.
+  label: UPDATE_LANGUAGES_FAILED
+  string: Could not download the language files. They were not changed.
+- comment: Check for Updates. 1st %d the language files written, 2nd %d the language files the release had for this device.
+  label: UPDATE_LANGUAGES_PARTIAL
+  string: Updated %d of %d language files. The others could not be written.
+- comment: SMB game set to Neutrino, but the SMB port is not 445, the only one Neutrino uses. Neutrino still starts.
+  label: NEUTRINO_SMB_PORT_WARN
+  string: Neutrino reaches SMB on port 445 only. Starting Neutrino anyway; if it cannot reach the share, set the game to the OPL core.
+- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which Neutrino cannot write. A yes/no question. Yes starts Neutrino without the VMC; No goes back to the menu.
+  label: NEUTRINO_NET_VMC_WARN
+  string: Neutrino cannot write a VMC on the network share. Start Neutrino without the VMC? Saves will go to the memory card.
+- comment: Check for Updates. The release's language files were downloaded, but none of them is a language this device has. Nothing was changed.
+  label: UPDATE_LANGUAGES_NONE
+  string: The release has none of your language files. They were not changed.
+- comment: Settings > Theme > Colors. A row whose choices set all the colours at once.
+  label: COLOR_SCHEME
+  string: Color Scheme
+- comment: Settings > Theme > Colors, hint for the Color Scheme row.
+  label: HINT_COLOR_SCHEME
+  string: Set all the colors below at once. Custom keeps your own.
+- comment: Settings > Theme > Colors, Color Scheme choice. The colors you set yourself.
+  label: COLOR_CUSTOM
+  string: Custom
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_RED
+  string: Red
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_GREEN
+  string: Green
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_PURPLE
+  string: Purple
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_ORANGE
+  string: Orange
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_TEAL
+  string: Teal
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_PINK
+  string: Pink
+- comment: Settings > Theme > Colors, Color Scheme choice.
+  label: COLOR_GRAY
+  string: Gray
+- comment: Network page, NFS. An optional second export that holds the EMBER folder (Ember PS1 games) and their ART folder. Keep "server:/export" as it is.
+  label: NFS_EMBER_EXPORT
+  string: Ember Export
+- label: HINT_NFS_EMBER_EXPORT
+  string: "Optional. An export with the EMBER folder for Ember PS1 games, and their ART folder: /export on the same server, or server:/export on another one (an IP address or NetBIOS name). Empty: Ember games are read from the NFS Export."
+- comment: Neutrino launch stopped because the drive could not report where the game's file (or its VMC) sits. %d is the error number.
+  label: NEUTRINO_FRAGMAP_FAILED
+  string: "Could not read where this game's files sit on the drive (error %d). Check the drive on the PC; launch aborted."
+
+- label: DIAGNOSTICS_DEVICES
+  string: Devices
+
+- label: DIAGNOSTICS_HARDWARE
+  string: Hardware
+
+- label: DIAGNOSTICS_EMBER
+  string: Ember Defaults
+
+- label: HINT_DIAGNOSTICS_SECTION
+  string: Select this row, then use Left or Right to change section. Select again to return to the other controls.
+
+- comment: Network page, SMB. An optional second share on the same server that holds the EMBER folder (Ember PS1 games) and their ART folder.
+  label: SMB_EMBER_SHARE
+  string: Ember Share
+- label: HINT_SMB_EMBER_SHARE
+  string: "Optional. A second share on the same server, with the same user and password, that holds the EMBER folder for Ember PS1 games and their ART folder. Empty: Ember games are read from the Share."
+
+- label: RA_PATCHES
+  string: Game patches
+- label: RA_PATCH_NONE
+  string: The companion has no patches for this game version.
+- label: RA_PATCH_LOOKUP_FAILED
+  string: Could not look up patches. Check the image and xeRAbora connection.
+- label: RA_PATCH_UNAVAILABLE
+  string: Game patches need a local PS2 image and the OPL core.
+- label: RA_PATCH_REMOVE
+  string: Patch catalog unavailable. Remove the saved patches?
+- label: RA_PATCH_SAVED
+  string: Patches saved.
+- label: RA_PATCH_REMOVED
+  string: Saved patches removed.
+- label: RA_PATCH_SAVE_FAILED
+  string: Could not update the saved patches.
+- label: RA_PATCH_IMAGE_CHANGED
+  string: Saved patches skipped. Check the game version in Game patches.
+- label: RA_UDPFS_NEUTRINO_BAD_FORMAT
+  string: Neutrino cannot run this format. Choose <OPL> in the game's Loader Core to play without achievements.
+- label: RA_UDPFS_NEUTRINO_NOT_FOUND
+  string: Neutrino ELF not found. Install the RA kit's neutrino folder or choose <OPL> to play without achievements.
+- comment: OPL core launch stopped because the game file is in more pieces on the drive than the core can hold. First %d is the number of pieces, second %d the limit.
+  label: ERR_FRAGMENTED_COUNT
+  string: Too fragmented for the OPL core (%d fragments, limit %d) -- defragment on the PC; launch aborted.
+- comment: Game launch stopped because the game file on the drive is 0 bytes.
+  label: ERR_GAME_FILE_EMPTY
+  string: The game file is empty on the drive. Copy it again; launch aborted.
+- label: MODE9
+  string: Mode 9
+- label: HINT_MODE9
+  string: Seek Delay -- waits as long as a disc seek (about 60-400 ms, by distance) before a read that jumps, for games that crash or lose sound from fast devices. Always on for Tales of the Abyss (USA)
+- label: UPDATE_ERR_ART_BUSY
+  string: Cover art is still loading. Try the update again after it finishes.
+- label: UPDATE_ERR_IO_QUEUE
+  string: The update could not start because the I/O queue is busy. Try again.
+- label: ENABLEPNACH
+  string: PCSX2 .pnach Patches
+- label: HINT_ENABLEPNACH
+  string: Apply per-ELF PCSX2 .pnach patches from PATCHES/ without a mastercode.
+
+- comment: Yes/no question when Neutrino will use port 445 instead of the configured SMB browse port. No returns to the menu.
+  label: NEUTRINO_SMB_PORT_CONFIRM
+  string: Neutrino connects on port 445, not the configured SMB port. The server must offer compatible SMB on port 445. Try Neutrino anyway?
+
+- comment: Interface setting. Shows the date and time on the main menu where the theme has a clock.
+  label: SHOW_CLOCK
+  string: Clock on Main Menu
+- label: HINT_SHOW_CLOCK
+  string: Show the date and time on the main menu. Uses the Date and Time zone. Themes place it with a DateTimeText element.
+
+- comment: Network error. The SMB server answered but accepts none of the SMB versions RiptOPL speaks (2.0.2 to 3.0.2), for example a server set to SMB 3.1.1 only.
+  label: NETWORK_STARTUP_ERROR_DIALECT
+  string: '%d: The SMB server accepts no SMB version RiptOPL speaks (2.0.2 to 3.0.2). Set its minimum to SMB2 or SMB3_00, not SMB3 (3.1.1 only).'
+- comment: Interface setting under Overscan (septo's request). On draws dark scanlines over the menu, never over games.
+  label: CRT_FILTER
+  string: CRT Filter
+- label: HINT_CRT_FILTER
+  string: "Draws scanlines over the menu for a CRT look on flat screens. Games are not changed."
+- comment: Interface > Clock on Main Menu, the third choice after Off and On. The clock shows hours, minutes and seconds.
+  label: CLOCK_SECONDS
+  string: On, with Seconds
+- comment: Interface setting. Shows the console's temperature where the theme has a TemperatureText element, and in the Start menu.
+  label: SHOW_TEMPERATURE
+  string: Console Temperature
+- label: HINT_SHOW_TEMPERATURE
+  string: "Shows the console's temperature (the CD/DVD controller's sensor) in the Start menu and where the theme places it. Some consoles do not report it."
+- comment: Per-game compatibility mode. Neutrino core only (its MODE0, -gc=0).
+  label: MODE10
+  string: Mode 10
+- label: HINT_MODE10
+  string: Neutrino only -- fast disc reads (-gc=0). Can help games that stutter or load slowly
+- comment: Interface setting (replaces SHOW_CLOCK, which said main menu only). Shows the time in the Start menu and the date and time where the theme has a clock.
+  label: SHOW_CLOCK_MENUS
+  string: Clock
+- label: HINT_SHOW_CLOCK_MENUS
+  string: Show the time in the Start menu, and the date and time on the main menu where the theme places it (DateTimeText). Uses the Date and Time zone.
+- comment: Optional offline language cache; confirm before using storage.
+  label: LANG_CACHE_ASK
+  string: Keep a local copy of this language for offline use?
+- label: LANG_CACHE_FAILED
+  string: "Language not cached. Check free space or copy the language beside the ELF. Your selection is unchanged."
+- label: LANG_CACHE_FONT_MISSING
+  string: "Language saved, but its font could not be cached. Some characters may be missing offline. Copy the matching font beside the language file."
+- label: LANG_CACHE_FONT_ASK
+  string: "Also copy its custom font? Choose No to save space; some characters may be missing offline."
+- comment: Colors page, the boxes behind menus and lists.
+  label: PANELCOLOR
+  string: Menu Box
+- label: HINT_PANELCOLOR
+  string: The colour of the boxes behind menus and lists. Until you change it, it follows the Background colour. Reset Colors puts that back.
+- label: PANEL_OPACITY
+  string: Menu Box Opacity
+- label: HINT_PANEL_OPACITY
+  string: How solid the boxes behind menus and lists are. Lower lets the background show through.
+- comment: UDPFS POPSTARTER launch stopped because IPCONFIG.DAT or UDPFSCONFIG.DAT could not be written to the memory card.
+  label: POPS_UDPFS_NET_ERR_IO
+  string: Error writing the POPSTARTER UDPFS network configuration to the memory card.
+- label: LAUNCH_NEUTRINO_DISC
+  string: Launch Disc with Neutrino
+- label: DISC_NEUTRINO
+  string: Neutrino
+- label: DISC_NEUTRINO_ESR
+  string: Neutrino (ESR)
+- label: DISC_NEUTRINO_MISSING
+  string: "Neutrino not found. Install the complete runtime or set Neutrino Path."
+- label: DISC_ESR_RUNTIME
+  string: "ESR runtime incomplete. Install the complete updated Neutrino runtime, including all three ESR modules."
+- label: DISC_NEUTRINO_ARGS
+  string: "Disc launch arguments conflict with the optical mode or exceed the launch limit. Check Neutrino Defaults."
+- label: PS1_ART_NAMING
+  string: PS1 Art Naming
+- label: HINT_PS1_ART_NAMING
+  string: "Both (default) shows filename art at once and reads the selected game's disc ID. GameID uses disc IDs only. File/Folder Name uses the filename or folder."
+- label: PS1_ART_BOTH_CONFIRM
+  string: "Both artwork naming methods can add extra lookups. Enable Both?"
+- label: RETROPLORE_SETTINGS
+  string: retrOPLore settings
+- label: HINT_RETROPLORE_SETTINGS
+  string: Set the legacy compatibility modes and extra arguments for this game.
+- label: RETROPLORE_SETTING_ARGS
+  string: Set -gsm= or -mc0=/-mc1= in Additional retrOPLore arguments.
+- label: RETROPLORE_SETTING_UNAVAILABLE
+  string: This setting is available for the OPL and Neutrino cores.
+- comment: xeRAbora 2.5.0 switch on the RetroAchievements page (ra_flush in the xeRAbora loader).
+  label: RA_FLUSH
+  string: RA exact memory read
+- label: HINT_RA_FLUSH
+  string: Writes the data cache to RAM before every RA read; can cost speed
+- comment: Game patches, when the xeRAbora PC client has HARDCORE switched on and sends no patches.
+  label: RA_PATCH_HARDCORE
+  string: Patches are off in hardcore mode. Turn hardcore off in the PC client.
+- comment: 'Settings: the empty Server tab of the UDPBD-only build while its network source is Off.'
+  label: NET_UDPBD_OFF_HINT
+  string: Network block device off -- set Network Connectivity to Auto or Manual under Devices > Start modes first.
+- comment: Start menu item that opens the checklist of hidden games.
+  label: MANAGE_HIDDEN_GAMES
+  string: "Manage Hidden Games"
+- comment: Shown when the selected device has no games available to manage.
+  label: HIDDEN_MANAGER_EMPTY
+  string: "No games available to hide on this source."
+- comment: Toast after saving changes in Manage Hidden Games. %d is the number of hidden games.
+  label: HIDDEN_MANAGER_SAVED
+  string: "Hidden games updated (%d hidden)"
+- comment: Asked when leaving Manage Hidden Games with unsaved toggles.
+  label: HIDDEN_MANAGER_SAVE_PROMPT
+  string: "Save changes to hidden games?"
+- comment: Button hint for toggling a row in Manage Hidden Games.
+  label: HIDDEN_MANAGER_TOGGLE
+  string: "Toggle"
+- comment: Button hint for saving in Manage Hidden Games.
+  label: HIDDEN_MANAGER_SAVE
+  string: "Save"
+- comment: Subtitle counter in Manage Hidden Games (%d hidden of %d total).
+  label: HIDDEN_MANAGER_COUNT
+  string: "%d / %d hidden"
+- comment: Manage Hidden Games, when a device's hidden.txt could not be read. That device's games are left out.
+  label: HIDDEN_LIST_READ_FAILED
+  string: "A device's hidden list could not be read, so its games are left out. Try again once the device answers."
+- comment: Manage Hidden Games, when the device was swapped or re-plugged while the list was open. Nothing is written to it.
+  label: HIDDEN_DEVICE_CHANGED
+  string: "The device changed while the list was open, so nothing was saved to it."
+- comment: Manage Hidden Games, when a device's hidden.txt is bigger than this keeps. The numbers are the most names, the longest name in characters and the file's size in KB. That device's games are left out.
+  label: HIDDEN_LIST_TOO_LONG
+  string: "A device's hidden.txt is bigger than this can keep: up to %d names of up to %d characters, %d KB in all. Its games are left out. Make the file smaller on a PC, then open Manage Hidden Games again."
+- comment: Hide Game / Show Game Again, when the game's hidden.txt could not be read. Nothing was changed.
+  label: HIDDEN_LIST_UNREADABLE
+  string: "The hidden list on the game's device could not be read, so nothing was changed. Try again once the device answers."
+- comment: Manage Hidden Games, when memory ran out while listing the games. Those listed are shown; saving leaves the others as they are.
+  label: HIDDEN_LIST_NO_MEMORY
+  string: "There is not enough memory to list every game, so some are left out of this list. Saving changes only the games it shows."
+- comment: Date and Time row, default off. Set from Internet once at every start, in the background.
+  label: DATE_TIME_AUTO
+  string: Set at Startup
+- label: HINT_DATE_TIME_AUTO
+  string: "Sets the console's clock from the Internet each time RiptOPL starts, in the background. Not with UDPBD or UDPFS."
+- comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the one on the memory card and the one RiptOPL uses.
+  label: POPS_UDPFS_NET_MISMATCH
+  string: "POPSTARTER's UDPFS settings on the memory card do not fit this network, so the game would not find the server. The card says PS2 %d.%d.%d.%d, RiptOPL uses %d.%d.%d.%d. Use RiptOPL's address for POPSTARTER too? No starts the game with the card's settings."
+- comment: Before a PS1 game over UDPFS starts in POPSTARTER. The numbers are two IP addresses, the server on the memory card and the server RiptOPL is connected to.
+  label: POPS_UDPFS_SERVER_MISMATCH
+  string: "POPSTARTER's UDPFS settings on the memory card name another server, so the game may not be found. The card says server %d.%d.%d.%d, RiptOPL is connected to %d.%d.%d.%d. Use RiptOPL's server for POPSTARTER too? No starts the game with the card's settings."
+- comment: xeRAbora 2.6.0 switch on the RetroAchievements page (ra_pc_games in the xeRAbora loader).
+  label: RA_PCGAMES
+  string: "Games from the PC (experimental)"
+- label: HINT_RA_PCGAMES
+  string: "Start a game from the xeRAbora PC client over the network (UDPFS)"
+- comment: Notice shown when xeRAbora on the PC starts a game on this console.
+  label: RA_PC_STARTING
+  string: "Starting a game from the PC"
+- comment: Notice shown when a PC-launched game fails to prepare before boot.
+  label: RA_PC_START_FAILED
+  string: "The game could not start"
+- comment: Nonblocking warning before a Neutrino launch when GameID targets a physical memory card holding Neutrino files.
+  label: MMCE_GAMEID_NEUTRINO_CARD_WARNING
+  string: "GameID may make Neutrino files on this memory card inaccessible. Move Neutrino to another device or disable GameID if the launch fails."

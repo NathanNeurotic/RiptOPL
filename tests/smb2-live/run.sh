@@ -7,8 +7,8 @@
 #             image read back and compared byte for byte, end-of-file short counts, VMC page
 #             writes and read-back, a 100 KB write across the 64 KB chunk, error paths.
 #   browse.c  drives modules/network/smb2man/smb2man.c (the menu's browse driver) over usmb2,
-#             vendored at modules/network/smb2man/usmb2: LOGON/OPENSHARE devctls (GETSHARELIST is
-#             refused: no share list), directory listing, stat, read/write/seek (seeks past 4 GiB in
+#             vendored at modules/network/smb2man/usmb2: LOGON/OPENSHARE devctls, the share list an
+#             empty Share name asks for (GETSHARELIST), directory listing, stat, read/write/seek (seeks past 4 GiB in
 #             a sparse 7 GiB image too), create/truncate/exclusive opens, mkdir, rename, remove,
 #             paths past 127 characters, reconnect, and handles left open across LOGOFF.
 #   keepalive.c  includes smb2man.c and runs its keepalive passes by hand: a session lost (the
@@ -17,6 +17,11 @@
 #             CLOSESHARE while lost, and the leak check that a dropped session or a share change
 #             frees every handle and directory listing. With signing mandatory: every reply verified
 #             but ECHO's, and a reply that comes unsigned costing one drop and one reconnect, not a loop.
+#   twoshares.c  includes smb2man.c and opens a second share on smb1: (the menu's Ember Share) next
+#             to smb0:'s, a second tree on the same session: each share lists and serves its own
+#             files with handles on both used in turn, CLOSESHARE on smb1: ends its handles alone,
+#             a refused share leaves smb0: as it was, a lost session comes back with both, and
+#             OPENSHARE, an async open and LOGOFF on smb0: close smb1: too.
 #   readreply.c  includes usmb2.c and feeds usmb2_pread hand-built READ replies on a socketpair:
 #             data at DataOffset with padding before it, and replies claiming more bytes than they
 #             carried, or than were asked for, or a DataOffset outside the frame, all refused; signed,
@@ -33,8 +38,8 @@
 # The server is started on a private port with NTLMv2 only, run once with signing mandatory and once
 # with signing off, once capped at SMB 2.0.2, and once SMB 3.0-and-up, where the browse driver must
 # connect and report an SMB 3.x dialect (it offers 2.0.2 and 2.1, then 3.0 and 3.0.2). Both readers
-# sign SMB 2.x with HMAC-SHA256 when the server requires it; an SMB 3.x server that requires signing
-# must be refused cleanly; longname.sh's SMB1 cases restart it with signing off and NT1 and NTLM allowed, as smb.c
+# sign when the server requires it, SMB 2.x with HMAC-SHA256 and SMB 3.0 / 3.0.2 with AES-128-CMAC;
+# longname.sh's SMB1 cases restart it with signing off and NT1 and NTLM allowed, as smb.c
 # needs. Guest logons (an unknown user, and a blank user name) are checked against a guest-ok share;
 # a blank user name is also checked against a server where only a real "Guest" account gets in,
 # since it logs on as "Guest" as the menu does, not anonymously.
@@ -75,6 +80,9 @@ trap 'exit 143' TERM
 
 # ---- the share ----------------------------------------------------------------------------------
 mkdir -p "$work/share/DVD" "$work/share/VMC" "$work/run/ncalrpc" "$work/inc"
+# The second share twoshares.c opens on smb1:, as an Ember Share holds it.
+mkdir -p "$work/ember/EMBER/games/Test Game" "$work/ember/ART"
+echo ember >"$work/ember/EMBER/ember.elf"
 python3 - "$work/share" <<'EOF'
 import sys
 root = sys.argv[1]
@@ -115,6 +123,16 @@ write_conf() { # $1 signing, $2 extra global lines, $3 the share's guest ok (def
    load printers = no
 [PS2SMB]
    path = $work/share
+   read only = no
+   force user = root
+   guest ok = ${3:-yes}
+[Café]
+   path = $work/share
+   read only = no
+   force user = root
+   guest ok = ${3:-yes}
+[EMBERSMB]
+   path = $work/ember
    read only = no
    force user = root
    guest ok = ${3:-yes}
@@ -175,9 +193,13 @@ cc $drvsan -Wall -I"$here/inc-browse" -c "$root/modules/iopcore/cdvdman/smb2auth
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
     -D_start=smb2man_start -c "$root/modules/network/smb2man/smb2man.c" -o "$work/smb2man.o"
 cc $san -Wall -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" "$here/browse.c" "$work/smb2man.o" "$work"/lib/*.o -o "$work/browse"
+cc $san -Wall -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" "$here/stages.c" "$work/smb2man.o" "$work"/lib/*.o -o "$work/stages"
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
     -D_start=smb2man_start "$here/keepalive.c" "$work"/lib/*.o -o "$work/keepalive"
+# shellcheck disable=SC2086
+cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$work/inc" -I"$root/modules/network/smb2man" -I"$root/modules/iopcore/cdvdman" $feat $alloc \
+    -D_start=smb2man_start "$here/twoshares.c" "$work"/lib/*.o -o "$work/twoshares"
 # usmb2's READ reply framing, signed and not, against hand-built replies (no server)
 # shellcheck disable=SC2086
 cc $drvsan -Wall -Wno-unused-function -I"$here/inc-browse" -I"$u2" -I"$root/modules/iopcore/cdvdman" -DUSMB2_FEATURE_WRITE \
@@ -217,11 +239,8 @@ browse() { # $1 user (default ps2)
 keepalive() { # $1 the server's signing setting
     timeout 120 ./keepalive 127.0.0.1 "$port" ps2 secret PS2SMB "$1"
 }
-browse_refused() { # the share must be refused cleanly: no hang, crash or sanitizer report
-    rc=0
-    timeout 120 ./browse 127.0.0.1 "$port" ps2 secret PS2SMB '\DVD\TEST.iso' share/DVD/TEST.iso >refused.txt 2>&1 || rc=$?
-    cat refused.txt
-    [ $rc -eq 1 ] && grep -q '^FAIL: openshare PS2SMB' refused.txt && ! grep -q 'Sanitizer' refused.txt
+twoshares() {
+    timeout 120 ./twoshares 127.0.0.1 "$port" ps2 secret PS2SMB EMBERSMB
 }
 browse_smb3only() { # SMB 3.0 and up only: the menu must list and open it, negotiating 3.0 or 3.0.2
     # ("SMB3" alone means 3.1.1 to Samba, which the driver does not offer: it has no 3.1.1 contexts)
@@ -230,6 +249,19 @@ browse_smb3only() { # SMB 3.0 and up only: the menu must list and open it, negot
 }
 
 run "in-game reader: UTF-8 names to UTF-16 (put_utf16)" ./utf16
+# Nothing listens on port 1 of 127.0.0.1: the TCP connect itself is refused.
+run "browse driver: a closed port fails as no connection (menu error 300)" timeout 60 ./stages 127.0.0.1 1 ps2 secret PS2SMB conn
+# A server that accepts the connection, then closes it on NEGOTIATE (as an SMB1-only one may): the
+# connection worked, so this is no dialect in common, not no connection.
+python3 -c 'import socket
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 0)); s.listen(8)
+print(s.getsockname()[1], flush=True)
+while True:
+    c, _ = s.accept(); c.recv(4096); c.close()' >"$work/hangup.port" &
+hangup_pid=$!
+for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$work/hangup.port" ] && break; sleep 0.2; done
+run "browse driver: a server that hangs up on NEGOTIATE fails as no common dialect (menu error 306)" timeout 60 ./stages 127.0.0.1 "$(cat "$work/hangup.port")" ps2 secret PS2SMB prot
+kill "$hangup_pid" 2>/dev/null || true
 run "browse driver: READ data at DataOffset (signed and not), short or oversized READ replies refused" ./readreply
 for signing in mandatory disabled; do
     write_conf "$signing" ""
@@ -240,7 +272,10 @@ for signing in mandatory disabled; do
     run "in-game reader, signing $signing, blank user and password, guest-ok share" ingame '' ''
     run "in-game reader, signing $signing, wrong password refused" denied
     run "browse driver, signing $signing" browse
+    run "browse driver, signing $signing: a wrong password fails as logon (menu error 301)" timeout 60 ./stages 127.0.0.1 "$port" ps2 wrong PS2SMB logon
+    run "browse driver, signing $signing: a missing share fails as the share (menu error 303)" timeout 60 ./stages 127.0.0.1 "$port" ps2 secret NOSUCHSHARE share
     run "browse driver keepalive: lost session, reconnect, backoff, async open, no leaks, signing $signing" keepalive "$signing"
+    run "browse driver, a second share on smb1: (Ember Share), signing $signing" twoshares
 done
 # NTOWFv2 hashes the user name upper-cased as the server does it, Latin-1 letters included: a user
 # name with one was refused while only ASCII was upper-cased.
@@ -264,13 +299,24 @@ run "in-game reader, SMB 2.0.2 only, signing mandatory" ingame ps2 secret
 write_conf mandatory "server max protocol = SMB2_02"
 start_smbd
 run "browse driver, SMB 2.0.2 only, signing mandatory" browse
-# 3.x signs with AES-CMAC, which neither reader implements: such a server must be refused cleanly.
-write_conf mandatory "server min protocol = SMB3_00"
+# 3.0 and 3.0.2 sign with AES-128-CMAC, keyed by a key derived from the session key. The browse driver
+# also verifies every reply but ECHO's, so its cases prove the server's signatures as well as its own.
+write_conf mandatory "server min protocol = SMB3_00
+   server max protocol = SMB3_02"
 start_smbd
-run "browse driver refuses SMB 3.0-and-up with signing mandatory, cleanly" browse_refused
+run "browse driver, SMB 3.0 and 3.0.2 only, signing mandatory (AES-CMAC)" browse_smb3only
+run "browse driver keepalive, SMB 3.0 and 3.0.2 only, signing mandatory" keepalive mandatory
+run "browse driver, a second share on smb1:, SMB 3.0 and 3.0.2 only, signing mandatory" twoshares
+run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory (AES-CMAC)" ingame ps2 secret
+run "in-game reader, SMB 3.0 and 3.0.2 only, signing mandatory, wrong password refused" denied
 write_conf disabled "server min protocol = SMB3_00"
 start_smbd
 run "browse driver reaches an SMB 3.0-and-up server" browse_smb3only
+# "server min protocol = SMB3" means SMB 3.1.1 only to Samba (Synology's SMB3 minimum is the same), and
+# Windows 11 24H2 / Server 2025 can be set to it with Smb2DialectMin SMB311. Neither driver offers 3.1.1.
+write_conf disabled "server min protocol = SMB3"
+start_smbd # its smbclient probe speaks 3.1.1
+run "browse driver vs an SMB 3.1.1-only server: fails as no common dialect (menu error 306)" timeout 60 ./stages 127.0.0.1 "$port" ps2 secret PS2SMB prot
 . "$here/longname.sh"
 
 [ $fails -eq 0 ] && echo "smb2-live: all passed" || echo "smb2-live: $fails failed"

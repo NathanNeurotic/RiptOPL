@@ -1,0 +1,16 @@
+/* Export table for lwNBD (lwnbdsvr.irx).
+ * Upstream ports/playstation2/exports.c defines _retonly() before DECLARE_EXPORT_TABLE,
+ * which places _retonly at .text+0 when ps2build links exports.o first (failing iopfixup's
+ * zero-text check because a 0 offset terminates an IOP export table). Keeping _retonly()
+ * after END_EXPORT_TABLE places _exp_lwnbd at .text+0 and every exported function at a
+ * non-zero offset.
+ */
+DECLARE_EXPORT_TABLE(lwnbd, 1, 1)
+	DECLARE_EXPORT(_start)
+	DECLARE_EXPORT(_retonly)
+	DECLARE_EXPORT(_shutdown)
+	DECLARE_EXPORT(_retonly)
+	DECLARE_EXPORT(_retonly)
+END_EXPORT_TABLE
+
+void _retonly(void) {}

@@ -29,7 +29,7 @@ ownership from another launcher is intentionally not assumed safe.
 CF uses the native PS2 core and a separate read-only game driver. Neutrino and
 PS1/Ember/POPStarter over CF are not supported. CF-hosted VMC assignments are
 refused, and automatic CF VMC creation is skipped. Use a physical memory card.
-Live RetroAchievements telemetry and network game-debug builds over CF are
+Live [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry and network game-debug builds over CF are
 unsupported; existing devices retain their current RA paths.
 
 During game launch/repeated game IOP resets, an explicit loader-owned handoff

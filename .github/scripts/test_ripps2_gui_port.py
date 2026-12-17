@@ -57,7 +57,7 @@ def run(name, code, cwd):
     src = Path(cwd) / (name + '.c')
     exe = Path(cwd) / (name + '.exe')
     src.write_text(code)
-    subprocess.run(['cc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', str(src), '-o', str(exe)], check=True, cwd=cwd)
+    subprocess.run(['cc', '-std=gnu99', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-missing-field-initializers', str(src), '-o', str(exe)], check=True, cwd=cwd)
     out = subprocess.run([str(exe)], check=True, cwd=cwd, capture_output=True, text=True)
     return out.stdout
 
@@ -65,7 +65,7 @@ def run(name, code, cwd):
 ROW_TEST = r'''
 #include <stdio.h>
 enum { UI_TERMINATOR, UI_BREAK, UI_SPLITTER, UI_SPACER, UI_LABEL, UI_HEADER, UI_OK, UI_BUTTON, UI_INT, UI_STRING, UI_PASSWORD, UI_BOOL };
-struct UIItem { int type, visible, enabled; };
+struct UIItem { int type, visible, enabled, tabHidden; };
 %(funcs)s
 
 static int lines(struct UIItem *ui)
@@ -109,6 +109,7 @@ int main(void)
 
 def check_rows(dia):
     funcs = '\n'.join(function(dia, sig) for sig in (
+        'static int diaVisible(const struct UIItem *item)',
         'static int diaRowDisabled(const struct UIItem *item)',
         'static void diaRowState(struct UIItem *ui, int *rowHidden, int *rowShown)',
         'static int diaRowCollapses(struct UIItem *ui, int rowHidden, int rowShown)'))
@@ -138,8 +139,10 @@ def check_wiring(dia, pad):
     assert 'if (!cur || !diaIsControllable(cur))' in exe, 'a hidden remembered row falls back to the first control'
     i = exe.index('if (cur->type == UI_BUTTON) {')
     assert 'diaReturnRemember(ui, cur->id);' in exe[i:i + 200], 'a button remembers itself'
-    assert '(sy > DIA_PEEK_STICK || sy < -DIA_PEEK_STICK) && diaScrollRange > 0' in exe and '#define DIA_PEEK_STICK 64' in dia and 'diaScrollRange = maxScroll;' in ui, 'a page that fits never enters peek'
-    assert 'padGetRightStick(&sx, &sy);' in exe and 'diaPeek = 0; // the view follows the cursor again' in exe, 'peek input'
+    peek = function(dia, 'static void diaPeekStick(')
+    assert 'diaPeekStick(&peekLast);' in exe and 'diaPeekStick(&peekLast, dpadY);' in function(dia, 'void diaShowPage('), 'both loops read the stick'
+    assert '(sy > DIA_PEEK_STICK || sy < -DIA_PEEK_STICK) && diaScrollRange > 0' in peek and '#define DIA_PEEK_STICK 64' in dia and 'diaScrollRange = maxScroll;' in ui, 'a page that fits never enters peek'
+    assert 'padGetRightStick(&sx, &sy);' in peek and 'diaPeek = 0; // the view follows the cursor again' in exe, 'peek input'
     assert 'if (diaPeek && getKeyOn(guiConfirmKey()))' not in exe, 'a confirm mid-peek is never swallowed'
     i = exe.index('if (getKeyOn(guiConfirmKey())) {')
     assert exe[i:i + 120].split('{', 1)[1].lstrip().startswith('diaPeek = 0;\n                haveFocus = 1;'), \
@@ -238,7 +241,7 @@ def check_glyphs(thm, gui, settings_src):
     assert out[0] == '0 1 2 3 0 0', out[0]  # an unknown name or none is the theme's own
     assert out[1] == '3 2', out[1]  # Theme follows the theme's key; any other pick wins over it
     load = function(thm, GLYPH_LOAD)
-    assert 'rmUnloadTexture(tex)' in load and 'texFree(tex)' in load and 'texLoadInternal(tex, glyphSlots[i])' in load
+    assert 'rmReleaseTexture(tex)' in load and 'texLoadInternal(tex, glyphSlots[i])' in load
     assert 'theme->glyphPath[0] ? theme->glyphPath : NULL' in load, 'Theme loads the theme\'s own glyphs back'
     assert '"glyph_set"' in thm and 'thmGlyphSetLoad(newT, thmGlyphSetFor(newT->glyphSetDef), 0)' in thm, 'theme key'
     start = function(gui, START_FRAME)

@@ -27,11 +27,13 @@ public:
        parent points backwards, so ee_core can resolve them in one pass. */
     struct ra_node *nodeList() { return nodeCount_ > 0 ? nodeList_ : NULL; }
     int nodeCount() const { return nodeCount_; }
+    /* The image hash the list in memory was built for, 32 hex digits; "" when it carries none. */
+    const char *watchHash() const { return watchHash_; }
     void clearWatchList();
 
 private:
-    /* Takes the chain list if it is sound, drops all of it otherwise. */
-    void takeNodes(const struct ra_node *nodes, unsigned int count);
+    /* Normalize validated RANL/RAN2 nodes; false rejects the entire watch list. */
+    bool takeNodes(const void *nodes, unsigned int count, unsigned int magic);
 
     unsigned int watchList_[RA_WATCH_MAX] = {};
     int watchCount_ = 0;
@@ -44,12 +46,14 @@ private:
        (ranet.cpp) while still in the menu; at launch there is then no reason to read
        the file, which on USB may not even have left the driver's cache yet. */
     char watchStartup_[16] = {};
+    /* The list's RAH1 tail (xeRAbora 2.1.0 and later), kept for raudp to name the image in play. */
+    char watchHash_[RA_HASH_LEN + 1] = {};
 };
 
 extern RaWatch gRaWatch;
 
-/* One line in the launch log: what happened plus two numbers. Compiled away
-   unless this is an __OPLDIAG build. */
+/* One debug-log line during launch: what happened plus two numbers.
+   Must not perform filesystem I/O (callers run after deinit()). */
 void raLaunchNote(const char *what, int a, int b);
 
 /* The free API other translation units call; all forward to gRaWatch. */
@@ -60,6 +64,7 @@ int GetWatchCount(void);
 int GetWatchBytes(void);
 struct ra_node *GetNodeList(void);
 int GetNodeCount(void);
+const char *GetWatchHash(void);
 void ClearWatchList(void);
 
 #endif

@@ -31,6 +31,20 @@ def archive(extra=None):
     return stream.getvalue()
 
 
+def sdk_root_archive(root, extra=None):
+    """The official GitHub release layout (from v2026.11.11): the package laid out from the SDK root."""
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as package:
+        for folder in ("packages-llvm/", "packages-llvm/world/", root):
+            package.writestr(zipfile.ZipInfo(folder), b"")
+        package.writestr(root + "package.yaml", "name: ogg\n")
+        package.writestr(root + "lib/libogg.a", b"new archive")
+        package.writestr(root + "COPYING", "upstream license")
+        if extra:
+            package.writestr(extra, "unexpected")
+    return stream.getvalue()
+
+
 class InstallPortsTests(unittest.TestCase):
     def test_incomplete_http_body_is_discarded_and_retried(self):
         import http.client
@@ -131,6 +145,42 @@ class InstallPortsTests(unittest.TestCase):
             self.assertEqual((gcc / "previous.txt").read_text(), "gcc")
             self.assertEqual((sdk / "packages-llvm/world/ogg/LICENSE").read_text(), "upstream license")
             self.assertEqual((sdk / "packages-llvm/world/ogg/lib/libogg.a").read_bytes(), b"new archive")
+
+    def test_sdk_root_layout_is_installed_as_the_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sdk = Path(directory)
+            metadata = json.dumps(release("ogg-v1-llvm.zip")).encode()
+            with patch.object(ports, "download", side_effect=[metadata, sdk_root_archive("packages-llvm/world/ogg/")]):
+                ports.install(sdk, "ogg", "llvm")
+            package = sdk / "packages-llvm/world/ogg"
+            self.assertEqual((package / "lib/libogg.a").read_bytes(), b"new archive")
+            self.assertEqual((package / "COPYING").read_text(), "upstream license")
+            self.assertFalse((package / "packages-llvm").exists())
+
+    def test_sdk_root_layout_for_the_other_compiler_or_with_stray_files_is_refused(self):
+        for data in (sdk_root_archive("packages/world/ogg/"),
+                     sdk_root_archive("packages-llvm/world/ogg/", extra="packages-llvm/world/vorbis/lib/libvorbis.a")):
+            with tempfile.TemporaryDirectory() as directory:
+                sdk = Path(directory)
+                metadata = json.dumps(release("ogg-v1-llvm.zip")).encode()
+                with patch.object(ports, "download", side_effect=[metadata, data]):
+                    with self.assertRaises(ValueError):
+                        ports.install(sdk, "ogg", "llvm")
+                self.assertFalse((sdk / "packages-llvm/world/ogg").exists())
+
+    def test_rooted_member_after_the_package_prefix_cannot_escape_the_destination(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outside = Path(directory, "outside")
+            outside.mkdir()
+            sdk = Path(directory, "sdk")
+            sdk.mkdir()
+            escape = "packages-llvm/world/ogg/" + str(outside / "planted.txt")  # "ogg//<absolute path>"
+            metadata = json.dumps(release("ogg-v1-llvm.zip")).encode()
+            with patch.object(ports, "download", side_effect=[metadata, sdk_root_archive("packages-llvm/world/ogg/", extra=escape)]):
+                with self.assertRaises(ValueError):
+                    ports.install(sdk, "ogg", "llvm")
+            self.assertFalse((outside / "planted.txt").exists())
+            self.assertFalse((sdk / "packages-llvm/world/ogg").exists())
 
     def test_host_outage_keeps_a_complete_cached_package_only(self):
         outage = ports.urllib.error.HTTPError("https://example.com/release", 521, "origin down", None, None)
@@ -392,85 +442,6 @@ class InstallPortsTests(unittest.TestCase):
                 patch.dict(ports.os.environ, self.mirror_env(b"forged", PS2BUILD_SDK_SUMS_SHA256="0" * 64)):
             with patch.object(ports, "download", side_effect=[outage, b"forged"]), self.assertRaises(ports.urllib.error.HTTPError):
                 ports.install(Path(directory), "ogg", "gcc")
-
-
-class SymtabRepairTests(unittest.TestCase):
-    """The jpeg symbol-table repair runs only on a library that has the fault ld.lld refuses."""
-
-    def make_library(self, directory, broken):
-        import shutil
-        import struct
-        import subprocess
-        if shutil.which("cc") is None or shutil.which("ar") is None:
-            self.skipTest("no host cc/ar")
-        source = directory / "a.c"
-        source.write_text("static int hidden(int x) { return x + 1; }\nint shown(int x) { return hidden(x); }\n")
-        obj = directory / "a.o"
-        subprocess.run(["cc", "-c", "-O0", str(source), "-o", str(obj)], check=True)
-        if obj.read_bytes()[:4] != b"\x7fELF":
-            self.skipTest("host cc does not make ELF objects")
-        if broken:  # True: sh_info too low (a local after it); "high": too high (a global before it)
-            elf = bytearray(obj.read_bytes())
-            is64, end = elf[4] == 2, "<" if elf[5] == 1 else ">"
-            shoff = struct.unpack_from(end + ("Q" if is64 else "I"), elf, 0x28 if is64 else 0x20)[0]
-            shentsize, shnum = struct.unpack_from(end + "HH", elf, 0x3A if is64 else 0x2E)
-            for i in range(shnum):
-                sh = shoff + i * shentsize
-                if struct.unpack_from(end + "I", elf, sh + 4)[0] == 2:
-                    if broken == "high":  # sh_info past every symbol: the globals now sit before it
-                        size = struct.unpack_from(end + ("Q" if is64 else "I"), elf, sh + (0x20 if is64 else 0x14))[0]
-                        entsize = struct.unpack_from(end + ("Q" if is64 else "I"), elf, sh + (0x38 if is64 else 0x24))[0]
-                        info = size // entsize
-                    else:
-                        info = 1  # sh_info says globals start at 1
-                    struct.pack_into(end + "I", elf, sh + (0x2C if is64 else 0x1C), info)
-            obj.write_bytes(bytes(elf))
-        library = directory / "libjpeg.a"
-        subprocess.run(["ar", "rcs", str(library), str(obj)], check=True)
-        return library
-
-    def fake_objcopy(self, sdk):
-        objcopy = sdk / "llvm-toolchain" / "llvm" / "bin" / "llvm-objcopy"
-        objcopy.parent.mkdir(parents=True)
-        objcopy.write_text("")
-        return objcopy
-
-    def test_detects_only_the_fault(self):
-        with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory)
-            self.assertFalse(ports.needs_symtab_repair(self.make_library(directory, broken=False)))
-        with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory)
-            self.assertTrue(ports.needs_symtab_repair(self.make_library(directory, broken=True)))
-        with tempfile.TemporaryDirectory() as directory:
-            directory = Path(directory)
-            self.assertTrue(ports.needs_symtab_repair(self.make_library(directory, broken="high")))
-
-    def test_clean_library_is_left_alone(self):
-        with tempfile.TemporaryDirectory() as directory:
-            sdk = Path(directory)
-            lib_dir = sdk / "packages-llvm" / "world" / "jpeg" / "lib"
-            lib_dir.mkdir(parents=True)
-            self.make_library(lib_dir, broken=False)
-            self.fake_objcopy(sdk)
-            with patch.object(ports.subprocess, "run") as run:
-                ports.repair_llvm_symtabs(sdk)
-            run.assert_not_called()
-
-    def test_faulty_library_is_repaired(self):
-        with tempfile.TemporaryDirectory() as directory:
-            sdk = Path(directory)
-            lib_dir = sdk / "packages-llvm" / "world" / "jpeg" / "lib"
-            lib_dir.mkdir(parents=True)
-            library = self.make_library(lib_dir, broken=True)
-            objcopy = self.fake_objcopy(sdk)
-            with patch.dict(ports.os.environ, {"PS2BUILD_SDK_MIRROR_TOKEN": "test-mirror-token"}), \
-                    patch.object(ports.subprocess, "run") as run:
-                expected_env = ports.os.environ.copy()
-                expected_env.pop("PS2BUILD_SDK_MIRROR_TOKEN")
-                ports.repair_llvm_symtabs(sdk)
-                self.assertEqual(ports.os.environ["PS2BUILD_SDK_MIRROR_TOKEN"], "test-mirror-token")
-            run.assert_called_once_with([str(objcopy), str(library)], check=True, env=expected_env)
 
 
 if __name__ == "__main__":

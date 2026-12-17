@@ -18,8 +18,10 @@
 #include <errno.h>
 
 #include <new>
+#include <kernel.h> // DIntr/EIntr: the array/count pair swaps as one
 #include "include/host.h"
 #include "include/opl.h"
+#include "include/riptlite.h"
 #include "include/iosupport.h"
 #include "include/menusys.h"
 #include "include/ioman.h"
@@ -31,6 +33,7 @@
 #include "include/cuesupport.h" // CUE_ROW_EXTENSION -- a PS1 favourite names its core  // VCD favourites: name-addressed POPSTARTER launch helpers
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/ethsupport.h" // ETH ISO favourite resolution while the live source is in VCD view
+#include "include/mmcesupport.h" // populate a card's PS1 list before name-addressed favourite lookup
 #include "include/bdmsupport.h" // bdmSupportIsUDPBD -- POPSTARTER favourites cannot bind to UDPBD
 #include "include/favsupport.h"
 #include "include/gamemanage.h" // Hide Game: hidden games are not gathered (RIPPS2)
@@ -387,7 +390,7 @@ static fav_raw_t *favReadPath(const char *path, int *count, int *complete, int *
     fav_raw_t *records = favParseImage(image.data, image.size, count, &valid, allowImport, &recognized);
     *complete = image.readable && valid;
     *recoverable = image.readable && recognized;
-    *missing = image.missing;
+    *missing = image.missing || (image.readable && image.size == 0); // an empty file holds nothing to keep: a save cut right after it began
     free(image.data);
     return records;
 }
@@ -506,66 +509,21 @@ static int favWriteWhole(const char *path, const u8 *image, int size)
     return written == size && closed >= 0;
 }
 
-static bool favImageMatches(const char *path, const u8 *data, int size)
-{
-    FavImage image = favLoadImage(path);
-    bool matches = image.readable && image.size == size && memcmp(image.data, data, size) == 0;
-    free(image.data);
-    return matches;
-}
-
-static bool favImageValid(const FavImage &image, int allowImport, bool *recoverable)
-{
-    int count, complete, recognized;
-    fav_raw_t *records = favParseImage(image.data, image.size, &count, &complete, allowImport, &recognized);
-    free(records);
-    *recoverable = image.readable && recognized;
-    return image.readable && complete;
-}
-
-// Before reusing .new, restore it when it is the only complete copy. Re-read each
-// path rather than caching authority across config-path changes or PC edits.
-static bool favPrepareSave(const char *path, const char *staged)
-{
-    FavImage primary = favLoadImage(path);
-    bool recoverable;
-    bool complete = favImageValid(primary, 1, &recoverable);
-    bool missing = primary.missing;
-    free(primary.data);
-    if (complete)
-        return true;
-    FavImage recovery = favLoadImage(staged);
-    bool unused;
-    bool stagedComplete = favImageValid(recovery, 0, &unused);
-    bool ok = missing && recovery.missing;
-    if (stagedComplete && (missing || recoverable))
-        ok = favWriteWhole(path, recovery.data, recovery.size) && favImageMatches(path, recovery.data, recovery.size);
-    free(recovery.data);
-    return ok;
-}
-
+// One open, one write, in place: no .new copy beside the file, no read-back. This used to read the file,
+// write a .new copy, read it back, write the file, read it back and delete the copy; on an exFAT drive the
+// new copy also searched the drive's space map from its start on the first save since power-on. Write and
+// close results are still checked. A save cut by a power loss can leave the file short: favReadFile then
+// shows what it can read and refuses edits, and an empty file counts as no file. A .new copy left by an
+// older build is still read when the file is missing or short.
 static int favWriteFile(fav_raw_t *recs, int count, const char *name = FAV_FILE_NAME)
 {
     int size;
+    char path[256], staged[264];
     u8 *image = favBuildImage(recs, count, &size);
     if (image == NULL)
         return 0;
-    char path[256], staged[264];
-    if (!favStoragePaths(path, sizeof(path), staged, sizeof(staged), name) || !favPrepareSave(path, staged)) {
-        free(image);
-        return 0;
-    }
-    // No ENOSPC in-place fallback: never truncate the last complete copy when
-    // staging failed. Both successful writes must close and read back exactly.
-    if (!favWriteWhole(staged, image, size) || !favImageMatches(staged, image, size)) {
-        remove(staged); // The primary has not been touched; cleanup is best effort.
-        free(image);
-        return 0;
-    }
-    bool ok = favWriteWhole(path, image, size) && favImageMatches(path, image, size);
+    int ok = favStoragePaths(path, sizeof(path), staged, sizeof(staged), name) && favWriteWhole(path, image, size);
     free(image);
-    if (ok)
-        remove(staged); // A stale recovery file is harmless: the complete primary wins.
     return ok;
 }
 
@@ -578,7 +536,7 @@ static int favWriteFile(fav_raw_t *recs, int count, const char *name = FAV_FILE_
 // its submenu IS the VCD list, so light the star on the matching VCD item (by id+text). Misses
 // harmlessly (no star, no change) when the device is in ISO view or the VCD list index has since
 // shifted -- purely cosmetic on the source page; the FAV record + launch are unaffected either way.
-static submenu_list_t *favFindVisibleSource(opl_io_module_t *mod, int sourceId, const char *text, int wantedView)
+static submenu_list_t *favFindVisibleSource(opl_io_module_t *mod, int sourceId, const char *text, int wantedView, int kind = 0)
 {
     submenu_list_t *cur;
 
@@ -589,6 +547,12 @@ static submenu_list_t *favFindVisibleSource(opl_io_module_t *mod, int sourceId, 
         int viewMatches = wantedView == LIB_VIEW_ELF ? (rowView == LIB_VIEW_ELF || rowView == LIB_VIEW_PS1_ELF) : rowView == wantedView;
         if (!viewMatches || cur->item.text == NULL || strcmp(cur->item.text, text) != 0)
             continue;
+        if (wantedView == LIB_VIEW_PS1 && (kind == FAV_KIND_CUE || kind == FAV_KIND_VCD)) {
+            int ember = 0;
+            if (!gsOf(mod->support)->ps1RowKind(mod->support, cur->item.id, &ember) ||
+                (ember != 0) != (kind == FAV_KIND_CUE))
+                continue;
+        }
         // Apps have title identity and PS1 records are name-addressed. ISO games retain the exact
         // source-local id, even when the visible Mixed id is offset by the PS2-list length.
         if (mod->support->mode == APP_MODE || wantedView == LIB_VIEW_PS1 ||
@@ -598,9 +562,9 @@ static submenu_list_t *favFindVisibleSource(opl_io_module_t *mod, int sourceId, 
     return NULL;
 }
 
-static void favVcdMarkStar(opl_io_module_t *mod, int id, const char *text)
+static void favVcdMarkStar(opl_io_module_t *mod, int id, const char *text, int kind)
 {
-    submenu_list_t *src = favFindVisibleSource(mod, id, text, LIB_VIEW_PS1);
+    submenu_list_t *src = favFindVisibleSource(mod, id, text, LIB_VIEW_PS1, kind);
     if (src != NULL)
         src->item.favourited = 1;
 }
@@ -613,9 +577,9 @@ static void favVcdMarkStar(opl_io_module_t *mod, int id, const char *text)
 // title.cfg value), so apps match by mode+text and ignore the stored id everywhere: resolve (below),
 // the add-time duplicate check, and removal. Nathan's "Apps didn't seem to have functioning
 // R3/Favorites" (HW, 2026-07-16).
-static int favIdsMatchForMode(int mode, int recId, int liveId)
+static int favIdsMatchForMode(int mode, int kind, int recId, int liveId)
 {
-    return (mode == APP_MODE) || (recId == liveId);
+    return (mode == APP_MODE) || kind == FAV_KIND_VCD || kind == FAV_KIND_CUE || (recId == liveId);
 }
 
 static int favKindView(int kind)
@@ -638,6 +602,16 @@ static int favKindIsNameAddressed(int kind)
     return kind == FAV_KIND_VCD || kind == FAV_KIND_CUE;
 }
 
+// MMCE's PS1 shelf can contain an Ember folder and a POPSTARTER VCD with
+// the same display name. A name match alone must never select the wrong core.
+static int favMmcePs1KindMatches(item_list_t *view, int id, int kind)
+{
+    if (!favKindIsNameAddressed(kind) || (view->mode != MMCE_MODE && view->mode != MMCE_MODE1))
+        return 1;
+    int ember = 0;
+    return gsOf(view)->ps1RowKind(view, id, &ember) && ((ember != 0) == (kind == FAV_KIND_CUE));
+}
+
 static int favResolveStoredId(item_list_t *source, int id, const char *text, int kind, int *outId)
 {
     if (source == NULL || text == NULL || outId == NULL)
@@ -645,8 +619,10 @@ static int favResolveStoredId(item_list_t *source, int id, const char *text, int
 
     // ETH keeps permanent independent PS2/PS1 backing arrays. Use its direct resolver for the PS2
     // identity so Favorites never depends on the source page's current view or visible mixed index.
-    if (source->mode == ETH_MODE && kind == FAV_KIND_ISO)
+    if (LITE_HAS_TCPIP && source->mode == ETH_MODE && kind == FAV_KIND_ISO)
         return ethResolveIsoFavourite(id, text, outId);
+    if (favKindIsNameAddressed(kind) && (source->mode == MMCE_MODE || source->mode == MMCE_MODE1))
+        mmceEnsurePs1List(source);
 
     item_list_t view = *source;
     view.viewOverride = favKindIsNameAddressed(kind) ? ITEM_VIEW_FORCE_PS1 : ITEM_VIEW_FORCE_ISO;
@@ -664,13 +640,23 @@ static int favResolveStoredId(item_list_t *source, int id, const char *text, int
         return 0;
     }
 
-    if (id < 0 || id >= count)
+    if (id >= 0 && id < count) {
+        char *name = gsOf(&view)->name(&view, id);
+        if (name != NULL && strcmp(name, text) == 0 && favMmcePs1KindMatches(&view, id, kind)) {
+            *outId = id;
+            return 1;
+        }
+    }
+    if (!favKindIsNameAddressed(kind))
         return 0;
-    char *name = gsOf(&view)->name(&view, id);
-    if (name == NULL || strcmp(name, text) != 0)
-        return 0;
-    *outId = id;
-    return 1;
+    for (int i = 0; i < count; i++) {
+        char *name = gsOf(&view)->name(&view, i);
+        if (name != NULL && strcmp(name, text) == 0 && favMmcePs1KindMatches(&view, i, kind)) {
+            *outId = i;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // Can this support launch a PS1 favourite of the wanted core by NAME?
@@ -692,6 +678,35 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
     *outMode = mode;
     *outId = id;
 
+    // Like BDM favourites, follow an MMCE game when its card moves. Prefer the
+    // stored slot when both have a match; older records start at MMCE_MODE.
+    if (mode == MMCE_MODE || mode == MMCE_MODE1) {
+        const int modes[] = {mode, mode == MMCE_MODE ? MMCE_MODE1 : MMCE_MODE};
+        for (const int m : modes) {
+            opl_io_module_t *mod = oplGetModule(m);
+            if (mod == NULL || mod->support == NULL)
+                continue;
+            if (favKindIsNameAddressed(kind) && !favSupportLaunches(mod->support, kind == FAV_KIND_CUE))
+                continue;
+            int liveId = id;
+            if (!favResolveStoredId(mod->support, id, text, kind, &liveId))
+                continue;
+            if (markStars) {
+                if (favKindIsNameAddressed(kind)) {
+                    favVcdMarkStar(mod, liveId, text, kind);
+                } else {
+                    submenu_list_t *src = favFindVisibleSource(mod, liveId, text, LIB_VIEW_ISO);
+                    if (src != NULL)
+                        src->item.favourited = 1;
+                }
+            }
+            *outMode = m;
+            *outId = liveId;
+            return mod->support;
+        }
+        return NULL;
+    }
+
     // PS1 favourites are name-addressed and already view-independent: art/config/launch all key off
     // the stored name. Bind one to a loaded source that can launch ITS core -- a POPSTARTER
     // favourite needs itemLaunchVcd, an Ember one needs itemLaunchCue -- without disturbing that
@@ -703,7 +718,7 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
             opl_io_module_t *mod = oplGetModule(mode);
             if (mod != NULL && mod->support != NULL && favSupportLaunches(mod->support, needCue)) {
                 if (markStars)
-                    favVcdMarkStar(mod, id, text);
+                    favVcdMarkStar(mod, id, text, kind);
                 return mod->support;
             }
             for (int m = BDM_MODE; m <= BDM_MODE_LAST; m++) {
@@ -711,7 +726,7 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
                 if (bm != NULL && bm->support != NULL && favSupportLaunches(bm->support, needCue)) {
                     *outMode = m;
                     if (markStars)
-                        favVcdMarkStar(bm, id, text);
+                        favVcdMarkStar(bm, id, text, kind);
                     return bm->support;
                 }
             }
@@ -723,7 +738,7 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
         if (mod == NULL || mod->support == NULL || !favSupportLaunches(mod->support, needCue))
             return NULL;
         if (markStars)
-            favVcdMarkStar(mod, id, text);
+            favVcdMarkStar(mod, id, text, kind);
         return mod->support;
     }
 
@@ -766,7 +781,6 @@ static item_list_t *favResolve(int mode, int id, const char *text, int kind, int
 }
 
 // Guard the stored source id against the owner's CURRENT count -- the source list may have
-// shrunk / re-scanned since the favourite was validated, so re-check before every proxy call
 // to avoid indexing the owner's game array out of bounds.
 static int favOwnerHasId(item_list_t *o, int id)
 {
@@ -784,19 +798,122 @@ static int favModesMatch(int a, int b)
     return a == b;
 }
 
+// A record can match on the other MMCE slot only when it resolves there.
+// Do not change source rows' stars during persistence I/O.
+static int favRecordMatchesResolved(int storedMode, int storedId, const char *storedText, int storedKind, int mode)
+{
+    if (favModesMatch(storedMode, mode))
+        return 1;
+    if (!((storedMode == MMCE_MODE && mode == MMCE_MODE1) ||
+          (storedMode == MMCE_MODE1 && mode == MMCE_MODE)))
+        return 0;
+    int resolvedMode = storedMode, resolvedId = storedId;
+    return favResolve(storedMode, storedId, storedText, storedKind, &resolvedMode, &resolvedId, 0) != NULL && resolvedMode == mode;
+}
+
 // ---- the store ----------------------------------------------------------------
 
+fav_rec_t *FavSupport::allocRows(int cap)
+{
+    RowBlock *block = static_cast<RowBlock *>(calloc(1, sizeof(RowBlock) + (size_t)cap * sizeof(fav_rec_t)));
+    return block != NULL ? block->rows() : NULL;
+}
+
+void FavSupport::publish(fav_rec_t *rows, int n)
+{
+    fav_rec_t *oldArray;
+    int oldCount;
+
+    host::ui().lock();
+    DIntr();
+    oldArray = array_;
+    oldCount = count_;
+    array_ = rows;
+    count_ = n;
+    if (readers_ > 0 && oldArray != NULL) {
+        RowBlock *block = RowBlock::of(oldArray);
+        block->n = oldCount;
+        block->next = retired_;
+        retired_ = block;
+        oldArray = NULL;
+    }
+    EIntr();
+    host::ui().unlock();
+
+    freeRows(oldArray, oldCount);
+}
+
+const fav_rec_t *FavSupport::entry(int id) const
+{
+    DIntr();
+    const fav_rec_t *rec = (array_ != NULL && id >= 0 && id < count_) ? &array_[id] : NULL;
+    EIntr();
+    return rec;
+}
+
+void FavSupport::beginRead()
+{
+    DIntr();
+    readers_++;
+    EIntr();
+}
+
+void FavSupport::endRead()
+{
+    RowBlock *drop = NULL;
+    DIntr();
+    if (--readers_ == 0) {
+        drop = retired_;
+        retired_ = NULL;
+    }
+    EIntr();
+    while (drop != NULL) {
+        RowBlock *next = drop->next;
+        freeRows(drop->rows(), drop->n);
+        drop = next;
+    }
+}
+
+const fav_rec_t *FavSupport::rows(int *count) const
+{
+    DIntr();
+    const fav_rec_t *rec = array_;
+    *count = rec != NULL ? count_ : 0;
+    EIntr();
+    return rec;
+}
+
+namespace
+{
+struct FavReadGuard
+{
+    FavReadGuard() { gFavSupport.beginRead(); }
+    ~FavReadGuard() { gFavSupport.endRead(); }
+    FavReadGuard(const FavReadGuard &) = delete;
+    FavReadGuard &operator=(const FavReadGuard &) = delete;
+};
+} // namespace
+
+void FavSupport::freeRows(fav_rec_t *rows, int n)
+{
+    if (rows == NULL)
+        return;
+    for (int i = 0; i < n; i++) {
+        free(rows[i].text);
+        free(rows[i].display);
+    }
+    free(RowBlock::of(rows));
+}
+
+// shutdown() only, which deinit() reaches from launch paths that may already hold the GUI lock (a
+// non-recursive semaphore). No GUI scan runs past that point, so this frees without the lock, as before.
 void FavSupport::clear()
 {
-    if (array_ != NULL) {
-        for (int i = 0; i < count_; i++) {
-            free(array_[i].text);
-            free(array_[i].display);
-        }
-        free(array_);
-        array_ = NULL;
-    }
+    fav_rec_t *oldArray = array_;
+    const int oldCount = count_;
+    array_ = NULL;
     count_ = 0;
+    freeRows(oldArray, oldCount);
 }
 
 void FavSupport::markStars(const fav_raw_t *recs, int rawCount)
@@ -809,9 +926,12 @@ void FavSupport::markStars(const fav_raw_t *recs, int rawCount)
 
 int FavSupport::ingest(const fav_raw_t *recs, int rawCount, bool recent)
 {
-    array_ = (fav_rec_t *)calloc(rawCount, sizeof(fav_rec_t));
-    if (array_ == NULL)
+    fav_rec_t *rows = rawCount > 0 ? allocRows(rawCount) : NULL;
+    if (rows == NULL) {
+        publish(NULL, 0);
         return 0;
+    }
+    int n = 0;
 
     // The Recent stop shows every kind, newest first, and lights no stars. The All Games ring's
     // Favourites stop shows every kind too.
@@ -842,17 +962,18 @@ int FavSupport::ingest(const fav_raw_t *recs, int rawCount, bool recent)
         if (txt == NULL)
             continue; // OOM -> skip this record rather than store a NULL name
 
-        array_[count_].owner = owner;
-        array_[count_].mode = resolvedMode;
-        array_[count_].id = resolvedId;
-        array_[count_].icon_id = recs[i].icon_id;
-        array_[count_].text_id = recs[i].text_id;
-        array_[count_].kind = recs[i].kind;
-        array_[count_].text = txt;
-        count_++;
+        rows[n].owner = owner;
+        rows[n].mode = resolvedMode;
+        rows[n].id = resolvedId;
+        rows[n].icon_id = recs[i].icon_id;
+        rows[n].text_id = recs[i].text_id;
+        rows[n].kind = recs[i].kind;
+        rows[n].text = txt;
+        n++;
     }
 
-    return count_;
+    publish(rows, n);
+    return n;
 }
 
 void FavSupport::armAppsScan()
@@ -907,47 +1028,48 @@ int FavSupport::itemStarred(int id) const
 // wrapper mode. Returns -1 when no favourite matches (e.g. a theme attribute-image
 // value, which takes the passthrough path in FavSource::image). Pure in-memory scan, no IO.
 //
-// Thread safety: callers are GUI-thread render paths (prio 31), but the store array is rebuilt
-// UNLOCKED here (from FavSource::update) on the prio-30 IO worker (menuDeferredUpdate). Safe today
-// because the IO thread outranks the GUI thread (a rebuild in progress keeps us off-CPU),
-// clear() NULLs the array/count before the rebuild's first blocking point (favReadFile)
-// so a scan started around a rebuild hits the live()==false guard, entries become visible only after
-// full population (count_++ last), and the FAV submenu rows that drive these scans are torn
-// down (clearMenuGameList) before the rebuild starts. Do NOT raise the GUI thread's priority
-// to/above the IO worker's or add a yield inside clear() without adding real
-// synchronization here.
+// Thread safety: callers are GUI-thread render paths and texcache on the art worker; neither need hold
+// the GUI lock. The store is rebuilt on the I/O worker (FavSource::update, menuDeferredUpdate), which
+// builds the new rows off to the side and swaps them in with publish(). A scan holds a FavReadGuard and
+// walks the one array rows() gave it: publish() swaps the array/count pair with interrupts off, and
+// rows replaced while any reader is inside are retired, not freed, until the last reader leaves.
 int FavSupport::artMode(const char *value)
 {
     if (!live() || value == NULL)
         return -1;
+    FavReadGuard guard; // texcache asks from the art worker too: one array, never freed under the scan
+    int count = 0;
+    const fav_rec_t *rows = this->rows(&count);
     // All Games can hold thousands of rows and this runs for every art request, so search outward
     // from the last match: the rows asked about next are almost always its neighbours.
-    if (artHint_ >= count_)
-        artHint_ = 0;
-    for (int step = 0; step < 2 * count_; step++) {
-        int i = artHint_ + ((step & 1) ? -(step + 1) / 2 : step / 2);
-        if (i < 0 || i >= count_)
+    int hint = artHint_;
+    if (hint >= count)
+        hint = 0;
+    for (int step = 0; step < 2 * count; step++) {
+        int i = hint + ((step & 1) ? -(step + 1) / 2 : step / 2);
+        if (i < 0 || i >= count)
             continue;
+        const fav_rec_t *rec = &rows[i];
         item_list_t ownerView;
-        item_list_t *o = this->ownerView(i, &ownerView);
+        item_list_t *o = ownerViewOf(rec, &ownerView);
         if (o == NULL)
             continue;
-        if (favKindIsNameAddressed(array_[i].kind)) {
-            if (strcmp(array_[i].text, value) != 0) {
+        if (favKindIsNameAddressed(rec->kind)) {
+            if (strcmp(rec->text, value) != 0) {
                 char fallbackKey[VCD_ID_MAX];
-                if (!vcdExtractGameId(array_[i].text, fallbackKey, sizeof(fallbackKey)) ||
+                if (!vcdExtractGameId(rec->text, fallbackKey, sizeof(fallbackKey)) ||
                     strcmp(fallbackKey, value) != 0)
                     continue;
             }
             artHint_ = i;
-            return array_[i].mode;
+            return rec->mode;
         }
-        if (!favOwnerHasId(o, array_[i].id))
+        if (!favOwnerHasId(o, rec->id))
             continue;
-        char *s = gsOf(o)->startup(o, array_[i].id);
+        char *s = gsOf(o)->startup(o, rec->id);
         if (s != NULL && strcmp(s, value) == 0) {
             artHint_ = i;
-            return array_[i].mode;
+            return rec->mode;
         }
     }
     return -1;
@@ -981,17 +1103,22 @@ unsigned char FavSupport::selectedItemFlags()
 // callbacks, flags and owner all come from the current source object. This lets Favourites keep its
 // ISO/VCD split independent from the source page's own L3 state without copying or mutating device
 // state. The returned pointer is valid only as long as `view` remains in scope.
-item_list_t *FavSupport::ownerView(int id, item_list_t *view)
+item_list_t *FavSupport::ownerViewOf(const fav_rec_t *rec, item_list_t *view)
 {
-    if (!validIndex(id) || view == NULL || array_[id].owner == NULL)
+    if (rec == NULL || view == NULL || rec->owner == NULL)
         return NULL;
 
-    *view = *array_[id].owner;
+    *view = *rec->owner;
     // A PS1 favourite reads its source's retained PS1 array (which holds both cores' rows) even
     // while that source page shows PS2; anything else reads the source's own base list. An ELF
     // favourite's source is the APPS tab, which has one list and ignores the override entirely.
-    view->viewOverride = favKindIsNameAddressed(array_[id].kind) ? ITEM_VIEW_FORCE_PS1 : ITEM_VIEW_FORCE_ISO;
+    view->viewOverride = favKindIsNameAddressed(rec->kind) ? ITEM_VIEW_FORCE_PS1 : ITEM_VIEW_FORCE_ISO;
     return view;
+}
+
+item_list_t *FavSupport::ownerView(int id, item_list_t *view)
+{
+    return validIndex(id) ? ownerViewOf(&array_[id], view) : NULL;
 }
 
 item_list_t *FavSupport::sourceItem(int id, item_list_t *view, int *sourceId)
@@ -1015,14 +1142,14 @@ int FavSupport::addItem(int mode, int id, int icon_id, int text_id, const char *
         return 0;
     }
 
-    // Already present (same mode + id + text + kind) -> treat as success (the star stays set).
+    // Already present (same resolved identity) -> treat as success (the star stays set).
     // Use favModesMatch so a BDM favourite that moved slots (e.g. BDM_MODE -> BDM_MODE1) is
     // recognised as already-present, matching the BDM-lenient logic in removeByIdAndText.
     // kind is part of the identity so a disc favourite and a PS1 favourite never collide.
     for (int i = 0; i < count; i++) {
-        // favIdsMatchForMode: apps identify by title (their stored id shifts with the device set) --
-        // without it, a shifted app would collect a DUPLICATE record on every re-favourite.
-        if (favModesMatch(recs[i].mode, mode) && favIdsMatchForMode(mode, recs[i].id, id) && recs[i].kind == kind && strcmp(recs[i].text, text) == 0) {
+        // Apps and name-addressed PS1 favourites can move to another live index;
+        // without that leniency, re-favouriting one would collect a duplicate record.
+        if (favRecordMatchesResolved(recs[i].mode, recs[i].id, recs[i].text, recs[i].kind, mode) && favIdsMatchForMode(mode, kind, recs[i].id, id) && recs[i].kind == kind && strcmp(recs[i].text, text) == 0) {
             free(recs);
             return 1;
         }
@@ -1064,12 +1191,18 @@ int FavSupport::removeByIdAndText(int mode, int id, const char *text, int kind)
 
     int survivors = 0;
     for (int i = 0; i < count; i++) {
-        // Match on id + text + mode (BDM-lenient) + kind so a same-titled favourite in a different
-        // device mode -- or a disc vs PS1 favourite of the same title -- is NOT collaterally deleted.
-        // Apps match by title alone (favIdsMatchForMode): their stored id shifts with the device set,
-        // and without the leniency R3 on an already-starred app could not un-favourite it.
-        if (!(favIdsMatchForMode(mode, recs[i].id, id) && text != NULL && strcmp(recs[i].text, text) == 0 && favModesMatch(recs[i].mode, mode) && recs[i].kind == kind))
+        // Match on text + mode (BDM-lenient) + kind, plus id for index-addressed records, so a
+        // same-titled favourite in another mode or kind is NOT collaterally deleted. Apps and
+        // name-addressed PS1 favourites can move to another live index between resolve and removal.
+        if (!(favIdsMatchForMode(mode, kind, recs[i].id, id) && text != NULL && strcmp(recs[i].text, text) == 0 &&
+              favRecordMatchesResolved(recs[i].mode, recs[i].id, recs[i].text, recs[i].kind, mode) && recs[i].kind == kind))
             recs[survivors++] = recs[i]; // compact in place (single buffer)
+    }
+    // A stale resolved row must not clear a star while the saved record survives.
+    // No write is needed when nothing matched; the caller can retry after a rebuild.
+    if (survivors == count) {
+        free(recs);
+        return 0;
     }
     int ok = favWriteFile(recs, survivors); // survivors may be 0 -> writes a header-only (empty) file
     free(recs);
@@ -1092,7 +1225,7 @@ int FavSupport::removeByIndex(int favIndex)
 
     opl_io_module_t *mod = oplGetModule(srcMode);
     if (mod != NULL) {
-        submenu_list_t *src = favFindVisibleSource(mod, srcId, txt, favKindView(srcKind));
+        submenu_list_t *src = favFindVisibleSource(mod, srcId, txt, favKindView(srcKind), srcKind);
         if (src != NULL)
             src->item.favourited = 0;
     }
@@ -1180,8 +1313,6 @@ void FavSource::init(item_list_t *itemList)
 // append the submenu here (that would double-drive the list).
 int FavSource::update(item_list_t *itemList)
 {
-    gFavSupport.clear();
-
     int rawCount = 0;
     fav_raw_t *recs = favReadFile(&rawCount);
     int view = host::library().viewActive(FAV_MODE);
@@ -1200,8 +1331,10 @@ int FavSource::update(item_list_t *itemList)
         free(recs);
         recs = favReadFile(&rawCount, NULL, kRecentFile);
     }
-    if (recs == NULL)
+    if (recs == NULL) {
+        gFavSupport.publish(NULL, 0);
         return 0;
+    }
 
     int n = gFavSupport.ingest(recs, rawCount, recent);
     free(recs);
@@ -1278,6 +1411,23 @@ config_set_t *FavSource::config(item_list_t *itemList, int id)
                  (fav->kind == FAV_KIND_CUE) ? CUE_ROW_EXTENSION : ".VCD");
         game.parts = 1;
         game.format = GAME_FORMAT_ISO; // matches the device scans; the extension drives the PS1 badge
+        // A PS1 row's #Format badge is the image its scan found (Ember CUE/EXE/BIN, or a UDPFS
+        // POPS cue sheet), kept in `media`. The record does not store it, so take it from the device
+        // row; without it an Ember badge fell back to the theme default.
+        int sourceId, haveRow = 0;
+        if (gsOf(o)->hasGame() && gFavSupport.sourceItem(id, &ownerView, &sourceId) != NULL) {
+            host::ui().lock();
+            const base_game_info_t *row = (const base_game_info_t *)gsOf(o)->game(o, sourceId);
+            if (row != NULL && strcasecmp(row->extension, game.extension) == 0 && strcmp(row->name, game.name) == 0) {
+                game.media = row->media;
+                game.vcdFolder = row->vcdFolder;
+                haveRow = 1;
+            }
+            host::ui().unlock();
+        }
+        // No device row (first disc only hides later discs): find the POPS folder on the disk.
+        if (!haveRow && fav->kind == FAV_KIND_VCD)
+            game.vcdFolder = (u8)vcdLocateGameFolder(prefix, game.name);
         config_set_t *config = sbPopulateConfig(&game, prefix, sep);
         gsOf(o)->ps1Size(o, &game, config); // the owner's PS1 root; a stack copy, so per Info open
         return config;
@@ -1322,12 +1472,15 @@ int FavSource::image(item_list_t *itemList, char *folder, int isRelative, char *
 {
     if (!gFavSupport.live() || value == NULL)
         return -1;
-    for (int i = 0; i < gFavSupport.itemCount(); i++) {
-        const fav_rec_t *fav = gFavSupport.entry(i);
-        if (fav == NULL)
-            continue; // store cleared mid-scan by the higher-prio IO worker (see artMode's note)
+    // The art worker calls this without the GUI lock, and the higher-priority I/O worker can publish a
+    // new store mid-scan: hold a reader and walk one array, so no row is freed under it.
+    FavReadGuard guard;
+    int rowCount = 0;
+    const fav_rec_t *rows = gFavSupport.rows(&rowCount);
+    for (int i = 0; i < rowCount; i++) {
+        const fav_rec_t *fav = &rows[i];
         item_list_t ownerView;
-        item_list_t *o = gFavSupport.ownerView(i, &ownerView);
+        item_list_t *o = FavSupport::ownerViewOf(fav, &ownerView);
         if (o == NULL)
             continue;
         // PS1 favourite: route both the primary name and the cache's strict-ID fallback through the
@@ -1372,12 +1525,10 @@ int FavSource::image(item_list_t *itemList, char *folder, int isRelative, char *
     // other than plain -1 is a real signal (success, or a transient error worth surfacing over a
     // bogus "absent"); a bare -1 may just mean "this owner can't key that path".
     if (!isRelative) {
-        for (int i = 0; i < gFavSupport.itemCount(); i++) {
-            const fav_rec_t *fav = gFavSupport.entry(i);
-            if (fav == NULL)
-                continue; // store cleared mid-scan by the higher-prio IO worker (see artMode's note)
+        for (int i = 0; i < rowCount; i++) {
+            const fav_rec_t *fav = &rows[i];
             item_list_t ownerView;
-            item_list_t *o = gFavSupport.ownerView(i, &ownerView);
+            item_list_t *o = FavSupport::ownerViewOf(fav, &ownerView);
             if (o == NULL ||
                 (!favKindIsNameAddressed(fav->kind) && !favOwnerHasId(o, fav->id)))
                 continue;
@@ -1396,9 +1547,9 @@ void FavSource::rename(item_list_t *itemList, int id, char *newName) {}
 void FavSource::cleanUp(item_list_t *itemList, int exception)
 {
     // Intentionally does NOT free the store array: the FAV submenu's item.text aliases the
-    // array's text, and the array is freed/rebuilt only by the store rebuild (ingest(), driven
-    // from update() after the submenu has been cleared) or shutdown(). Freeing here could dangle
-    // a live submenu's text.
+    // array's text. The array is replaced only by the store rebuild (update() -> ingest() or
+    // gatherAllGames() -> publish(), after updateMenuFromGameList has cleared the submenu) or freed
+    // by shutdown(). Freeing here could dangle a live submenu's text.
 }
 
 void FavSource::shutdown(item_list_t *itemList)
@@ -1466,7 +1617,7 @@ void loadFavourites(void)
     // the one-shot), so we must NOT clear here: an eager clear on every source refresh would blank
     // the tab (and reset its cursor) even when the favourites set did not change.
     gFavSupport.requestRebuild();
-    ioPutRequest(IO_MENU_UPDATE_DEFFERED, &(*favInstance()).mode);
+    ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &(*favInstance()).mode);
 }
 
 int addFavouriteItem(int mode, int id, int icon_id, int text_id, const char *text, int kind)
@@ -1483,6 +1634,19 @@ int removeFavouriteByIdAndText(int mode, int id, const char *text, int kind)
 // Ported from RIPPS2 (akilluminati47) build 115's recents list. Same record format as the
 // favourites, newest first, capped at RECENT_MAX_ITEMS. Each launch moves its game to the front.
 
+// The recents list is rebuilt by playing, so a file a cut write left short is replaced, where favourites.bin
+// refuses edits; one the device could not read is left alone.
+static bool recentReplaceable(void)
+{
+    char path[256], staged[264];
+    if (!favStoragePaths(path, sizeof(path), staged, sizeof(staged), kRecentFile))
+        return false;
+    FavImage image = favLoadImage(path);
+    bool replaceable = image.missing || image.readable;
+    free(image.data);
+    return replaceable;
+}
+
 int recentRecord(int mode, int id, int icon_id, int text_id, const char *text, int kind)
 {
     if (text == NULL || text[0] == '\0')
@@ -1490,9 +1654,14 @@ int recentRecord(int mode, int id, int icon_id, int text_id, const char *text, i
 
     int count = 0, editable = 0;
     fav_raw_t *recs = favReadFile(&count, &editable, kRecentFile);
-    if (!editable) { // an unreadable or foreign-version file is never replaced (as favourites.bin)
+    if (!editable) {
+        if (!recentReplaceable()) { // a file the device could not read is never replaced
+            free(recs);
+            return 0;
+        }
+        // The file reads now: keep what it holds, in case the first read failed for a moment.
         free(recs);
-        return 0;
+        recs = favReadFile(&count, NULL, kRecentFile);
     }
     fav_raw_t *out = (fav_raw_t *)calloc(RECENT_MAX_ITEMS, sizeof(fav_raw_t));
     if (out == NULL) {
@@ -1582,7 +1751,7 @@ int recentRankForRow(item_list_t *support, int id, const char *text)
 
 // Source order: the order rows are gathered in, which is also the order equal titles keep.
 static const int kAllGamesModes[] = {HDD_MODE, BDM_MODE, BDM_MODE1, BDM_MODE2, BDM_MODE3, BDM_MODE4, BDM_MODE5,
-                                     BDM_MODE6, BDM_MODE7, MMCE_MODE, ETH_MODE, UDPFS_MODE, HTTP_MODE, APP_MODE};
+                                     BDM_MODE6, BDM_MODE7, MMCE_MODE, MMCE_MODE1, ETH_MODE, UDPFS_MODE, HTTP_MODE, APP_MODE};
 
 // Appends one row; out == NULL only counts it.
 static int favGatherAdd(fav_rec_t *out, int n, int cap, item_list_t *owner, int id, int kind, const char *name)
@@ -1641,6 +1810,12 @@ int FavSupport::gatherPass(fav_rec_t *out, int cap, int shelf)
         // A network share picker lists shares, not games.
         if (src->mode == ETH_MODE && !ethShareChosen())
             continue;
+
+        // MMCE's ISO page does not normally scan PS1. All Games must populate
+        // that backing array before counting or gathering its PS1 entries.
+        if ((src->mode == MMCE_MODE || src->mode == MMCE_MODE1) &&
+            (shelf == LIB_VIEW_ALL || shelf == LIB_VIEW_PS1))
+            mmceEnsurePs1List(src);
 
         if (src->mode == APP_MODE) {
             if (shelf != LIB_VIEW_ALL && shelf != LIB_VIEW_ELF)
@@ -1736,9 +1911,11 @@ static void favTagDuplicates(fav_rec_t *recs, int count)
 static int favRecIsStarred(const fav_rec_t *r, const fav_raw_t *favs, int count)
 {
     for (int i = 0; i < count; i++) {
-        if (favs[i].kind == r->kind && favModesMatch(favs[i].mode, r->mode) &&
-            (favKindIsNameAddressed(r->kind) || favIdsMatchForMode(r->mode, favs[i].id, r->id)) &&
-            strcmp(favs[i].text, r->text) == 0)
+        // Reject mismatched names before legacy MMCE resolution, which may
+        // scan a card and enqueue deferred updates.
+        if (favs[i].kind == r->kind && strcmp(favs[i].text, r->text) == 0 &&
+            (favKindIsNameAddressed(r->kind) || favIdsMatchForMode(r->mode, r->kind, favs[i].id, r->id)) &&
+            favRecordMatchesResolved(favs[i].mode, favs[i].id, favs[i].text, favs[i].kind, r->mode))
             return 1;
     }
     return 0;
@@ -1747,19 +1924,21 @@ static int favRecIsStarred(const fav_rec_t *r, const fav_raw_t *favs, int count)
 int FavSupport::gatherAllGames(int shelf, const fav_raw_t *favs, int favCount)
 {
     int cap = gatherPass(NULL, 0, shelf);
-    if (cap <= 0)
+    if (cap <= 0) {
+        publish(NULL, 0);
         return 0;
-    fav_rec_t *rows = (fav_rec_t *)calloc(cap, sizeof(fav_rec_t));
-    if (rows == NULL)
+    }
+    fav_rec_t *rows = allocRows(cap);
+    if (rows == NULL) {
+        publish(NULL, 0);
         return 0;
+    }
     int n = gatherPass(rows, cap, shelf);
     for (int i = 0; i < n; i++)
         rows[i].starred = favRecIsStarred(&rows[i], favs, favCount);
     favTagDuplicates(rows, n);
-    // Publish only once every row is complete (see artMode's thread-safety note).
-    array_ = rows;
-    count_ = n;
-    return count_;
+    publish(rows, n);
+    return n;
 }
 
 int FavSupport::toggleByIndex(int favIndex)
@@ -1805,9 +1984,11 @@ int FavSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
     const fav_rec_t *entry = gFavSupport.entry(id);
     if (entry == NULL || (entry->kind != FAV_KIND_VCD && entry->kind != FAV_KIND_CUE))
         return 0;
-    item_list_t *owner = gFavSupport.ownerView(id, &ownerView);
+    // The stored id can be stale after a re-sort: forward the row the favourite resolves to now.
+    int sourceId;
+    item_list_t *owner = gFavSupport.sourceItem(id, &ownerView, &sourceId);
     return owner != NULL &&
-           gsOf(owner)->ps1SaveDir(owner, entry->id, name, ember, directory, directorySize, partition, partitionSize) &&
+           gsOf(owner)->ps1SaveDir(owner, sourceId, name, ember, directory, directorySize, partition, partitionSize) &&
            *ember == (entry->kind == FAV_KIND_CUE);
 }
 

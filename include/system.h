@@ -28,7 +28,13 @@ void sysExecExit(int toMenuChoice);
 // A progress callback that returns non-zero ABANDONS the wait and yields SYS_DISC_CANCELLED, so a
 // slow or unresponsive drive can always be escaped by the user rather than only by the budget.
 #define SYS_DISC_CANCELLED (-4)
-int sysLaunchDisc(int (*progress)(void));
+#ifdef __cplusplus
+// Launchstation may pass disc,<enabled>,<pad settings>,<macro settings> for this launch.
+int sysLaunchDisc(int (*progress)(void), const char *discArg = nullptr);
+int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int gameidSize);
+bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr);
+int sysNeutrinoDiscArgsPreflight(const char *elf, bool esr);
+#endif
 int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void));
 
 #define NEUTRINO_PATH     "mc0:NEUTRINO/neutrino.elf"
@@ -88,13 +94,20 @@ int sysNeutrinoSmbPreflight(const char *neutrinoPath, const neutrino_smb_args_t 
 // over nothing. 0 = launch; <0 = the user chose to stay in the menu. Callers go through
 // sbNeutrinoHandCheats, which reads the codes from the cheat engine.
 int sysNeutrinoHandCheats(const char *startup, const char *neutrinoPath, const char *extraArgs, const u32 *list, int pairs);
+// Return virtual slots and collect physical card dependencies of active -cwd and -mcN paths.
+int sysNeutrinoCardArgs(const char *extraArgs, int *mcMask, int *mmceMask);
+// The folder Neutrino runs in and loads its modules from: the effective -cwd= (global, then the per-game
+// args), else the folder holding neutrino.elf. 0 = dir is set, -1 = none.
+int sysNeutrinoWorkDir(const char *neutrinoPath, const char *extraArgs, char *dir, int size);
 #ifdef RETROACHIEVEMENTS
 /* RA through the RA kit's ORBIT Neutrino (sbNeutrinoPrepareRA decides). 1 when the effective -cwd holds
    that runtime. HandRA writes the watch file and ript-ra.toml beside the cheats file and arms
    -cfg=ript-ra -ra=... for startup's launch: 0 = armed, -1 = could not; NULL startup only disarms. */
 int sysNeutrinoRARuntime(const char *neutrinoPath, const char *extraArgs);
-int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame,
-                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size);
+int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame, int hddGame,
+                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size, const char *imageHash);
+/* The menu network shutdown an RA launch runs right before the Neutrino handoff (NULD parity). */
+void sysNeutrinoSetRANetDown(void (*netDown)(void));
 #endif
 int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *startup, int compatmask, int EnablePS2Logo, const char *neutrinoPath, const char *extraArgs, int neutrinoVideo, int neutrinoGsmComp, int neutrinoBsdfs, int bdDevNr, const neutrino_vmc_args_t *vmcArgs);
 
@@ -120,15 +133,31 @@ void sysLaunchEmber(const char *emberElf, const char *gameFolder);
 // rom0:SIO2MAN/MCMAN/MCSERV after that reset (the SDK elf-loader's behaviour, kept for POPSTARTER Apps rows).
 #define SYS_LOAD_ELF_RESET_ROM0_MC 2
 int sysLoadELFApp(const char *filename, const char *partition, int argc, char *argv[], int resetIop, int cleanupHdd);
+int sysLoadELFAppFallback(const char *filename, const char *fallback, const char *partition, int argc, char *argv[], int resetIop, int cleanupHdd);
 int sysLoadELFKeepIOP(const char *filename, const char *partition, int argc, char *argv[]);
 void sysPowerOff(void);
 #ifdef __DECI2_DEBUG
 int sysInitDECI2(void);
 #endif
 
-void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags);
+#ifdef __cplusplus
+// Launch markers, shown only with Debug Colors on (GS background, 0xBBGGRR).
+enum {
+    LAUNCH_MARK_AUDIO_END = 0x800000,    // dark blue: audioEnd returned
+    LAUNCH_MARK_MENU_END = 0x008000,     // dark green: io/gui/menu/lang/font/theme teardown returned
+    LAUNCH_MARK_RENDER_END = 0x000080,   // dark red: rmEnd (gsKit HIRES deinit) returned
+    LAUNCH_MARK_DEINIT_END = 0x808000,   // teal: OPL teardown finished
+    LAUNCH_MARK_LOADER = 0x800080,       // purple: sysLaunchLoaderElf entered (cleareffects next)
+    LAUNCH_MARK_CLEAREFFECTS = 0x0040C0, // orange: cleareffects returned, placing ee_core's data
+    LAUNCH_MARK_EECORE_COPY = 0x008080,  // olive: ee_core is being copied into place
+    LAUNCH_MARK_RPC_EXIT = 0x808080,     // grey: closing the IOP RPC links
+    LAUNCH_MARK_EXEC = 0xC0C0C0,         // light grey: ExecPS2 into ee_core is next
+};
+void sysLaunchMark(unsigned int bgr);
+void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
+#endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
-int sysAddHistoryRecord(const char *filename); // 1 when a record was written
+int sysAddHistoryRecord(const char *filename); // 1 when attempted, even on error (suppress a late retry)
 
 int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv);
 int sysCheckMC(void);

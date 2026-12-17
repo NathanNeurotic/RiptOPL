@@ -89,6 +89,8 @@ void LoadFileExit();
 int LoadModule(const char *path, int arg_len, const char *args);
 int LoadMemModule(int mode, void *modptr, unsigned int modsize, int arg_len, const char *args);
 int GetOPLModInfo(int id, void **pointer, unsigned int *size);
+// Local loader flag, stripped before passing mode to SIF RPC. Only for optional resident modules.
+#define OPL_MODULE_OPTIONAL 0x100
 int LoadOPLModule(int id, int mode, int arg_len, const char *args);
 int LoadElf(const char *path, t_ExecData *data);
 #ifdef __EESIO_DEBUG

@@ -68,6 +68,11 @@ The first protocol selected while the adapter is unused can start immediately. S
 
 ## The catalog
 
+The catalog has two independent limits: **2,048 accepted rows** and **262,144 bytes (256 KiB)**.
+Exceeding either rejects the catalog rather than silently clipping the game list. These limits
+apply to HTTP only, not to ordinary SMB, USB or other filesystem-based PS2 lists.
+See [Game listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source).
+
 `games.csv` at the root of your base path, one game per line:
 
 ```csv

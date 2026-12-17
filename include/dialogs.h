@@ -24,10 +24,9 @@ enum UI_ITEMS {
     UICFG_ENABLE_BGART,
     UICFG_ENABLE_SAVE_ICONS,
     UICFG_ENABLE_ART_TAR,
-    UICFG_ENABLE_ANALOG_NAV,
     UICFG_ART_DELAY,
     UICFG_WIDESCREEN,
-    UICFG_FONT_SIZE, // original #1038: Interface page Font Size (FONT_SIZE_*)
+    UICFG_FONT_SIZE, // Interface page font-size percentage picker (50%-150%)
     UICFG_GLYPH_SET, // Interface page Button Glyphs (GLYPH_SET_*)
     UICFG_AUTOREFRESH,
     UICFG_VMODE,
@@ -43,19 +42,17 @@ enum UI_ITEMS {
     CFG_APP_HANDOFF_PATH,
     CFG_HDDGAMELISTCACHE,
     CFG_EXITTO,
-    CFG_EXITMENU,      // Exit To: console menu, PS2 Browser, PS2 Browser (skip card update) -- issue #370
+    CFG_EXITMENU,      // Exit To: console menu, PS2 Browser, or a fixed BOOT ELF on a memory card
     CFG_CUSTOMCFGPATH, // opt-in "Custom Settings Path" (typed)
     CFG_DEFDEVICE,
     CFG_BDMMODE,
     CFG_HDDMODE,
-    CFG_ETHMODE,
     CFG_APPMODE,
     CFG_MMCEMODE,
     CFG_FAVMODE,
     CFG_ALLGAMES,   // All Games list (RIPPS2): one page for every started source
     CFG_SHOWHIDDEN, // Show Hidden Games (RIPPS2 Hide Game)
     CFG_MMCEPREFIX,
-    CFG_MMCESLOT,
     CFG_MMCEIGRSLOT,
     CFG_MMCE_WAIT_CYCLES,
     CFG_MMCE_USE_ALARMS,
@@ -101,14 +98,15 @@ enum UI_ITEMS {
     CFG_DEFAULT_BGM_PATH,
     CFG_DEFAULT_CORE, // global default Loader Core (gDefaultCoreLoader); per-game "Default" follows it
     CFG_AUTO_CREATE_VMC,
-    CFG_IGR_MENU, // the in-game menu (gIgrMenu)
+    CFG_IGR_MENU,        // the in-game menu (gIgrMenu)
+    CFG_IGR_ALT_COMBO,   // the user's own IGR combo (gIgrAltCombo)
+    CFG_IGR_POWER_COMBO, // the user's own power-off combo (gIgrPowerCombo)
     CFG_NEUTRINO_ARGS,
     CFG_NEUTRINO_PATH,
     CFG_NEUTRINO_VIDEO,     // global default Neutrino -gsm video mode (gNeutrinoVideoDefault); per-game "Default" follows it
     CFG_NEUTRINO_GSMCOMP,   // global default -gsm ":c" comp half (gNeutrinoGsmCompDefault)
     CFG_NEUTRINO_SHOW_ARGS, // show the composed Neutrino argv and ask before launching
     CFG_NEUTRINO_ELF_ARG,   // auto-supply the game's boot ELF to Neutrino
-    CFG_POPSTARTER_DEVICE,
     CFG_LBL_POPSTARTER_PATH,
     CFG_POPSTARTER_PATH,
     CFG_POPSTARTER_RETROGEM_GAMEID,
@@ -128,6 +126,7 @@ enum UI_ITEMS {
     CFG_VCD_HIDE_GAMEID,     // display-only: hide a leading PS1 game-ID prefix from the VCD list
     CFG_VCD_FIRST_DISC_ONLY, // #118: hide discs 2+ of a multi-disc PS1 set from the device VCD lists
     CFG_VCD_SHOW_PP_POPS,    // enumeration-only: list strict PP.<ID>.POPS.<name> one-game HDD partitions
+    CFG_LITEMODE,            // RiptOPLite: Start Mode of the build's one source (Off by default)
 
     CFG_XSENSITIVITY,
     CFG_YSENSITIVITY,
@@ -226,7 +225,7 @@ enum UI_ITEMS {
     NETCFG_POPS_PATHMAP_1,
     NETCFG_POPS_PATHMAP_2,
 #ifdef RETROACHIEVEMENTS
-    // RA rows on the Network page. Guarded in lockstep with their rows in diaNetConfig --
+    // RA rows on the RetroAchievements page. Guarded in lockstep with diaRAConfig --
     // guard one and not the other and the array carries an id the enum does not define.
     NETCFG_RA_MODE,
     NETCFG_RA_HOST_IP_0,
@@ -237,16 +236,18 @@ enum UI_ITEMS {
     NETCFG_RA_BADGES,
     NETCFG_RA_BADGE_SUFFIX,
     NETCFG_RA_EXPERIMENTAL_CARDS,
+    NETCFG_RA_NETPAD,
+    NETCFG_RA_PCGAMES,
+    NETCFG_RA_FLUSH,
 #endif
 
     CHTCFG_CHEATSOURCE,
-    CHTCFG_CHEATCFG,
     CHTCFG_ENABLECHEAT,
     CHTCFG_CHEATMODE,
     CHTCFG_ENABLEIMAGE,
+    CHTCFG_ENABLEPNACH,
 
     GSMCFG_GSMSOURCE,
-    GSMCFG_GSCONFIG,
     GSMCFG_ENABLEGSM,
     GSMCFG_GSMVMODE,
     GSMCFG_GSMXOFFSET,
@@ -278,6 +279,7 @@ enum UI_ITEMS {
     COMPAT_RETIRED_DOWNLOAD_DEFAULTS,
     COMPAT_LOADER,
     COMPAT_NEUTRINO_ARGS,
+    COMPAT_RETROPLORE_SETTINGS,
     COMPAT_NEUTRINO_VIDEO,
     COMPAT_NEUTRINO_GSMCOMP,
     COMPAT_NEUTRINO_BSDFS,
@@ -324,7 +326,6 @@ enum UI_ITEMS {
     POPS_OVERWRITE_REPLACE,
 
     // Settings-layout restructure: sub-page buttons (chained dialogs, goto-reshow pattern)
-    UICFG_ARTWORK_BUTTON,
     UICFG_COLORS_BUTTON,
     LAUNCH_NEUTRINO_DEFAULTS_BUTTON,
     LAUNCH_OSD_DEFAULTS_BUTTON,
@@ -338,10 +339,6 @@ enum UI_ITEMS {
     UICFG_PS1_DUPLICATES, // PS1 Duplicates: Both, Ember, POPSTARTER (RIPPS2 build 126)
     UICFG_GAME_TYPE_LABELS,
     UICFG_LIST_CFG_TEXT, // List Title and Description: Theme, On, Off (RIPPS2 build 126)
-    SECURITY_PARENTAL_BUTTON,
-    ADV_PREFIX_BUTTON,
-    ADV_STORAGE_BUTTON,
-    CFG_HDDOPLPART,
     LAUNCH_GSM_DEFAULTS_BUTTON,
     UICFG_THEME_VIEW,
     UICFG_LIBRARY,
@@ -349,18 +346,29 @@ enum UI_ITEMS {
     UICFG_BOOT_THEME_WAIT,
     UICFG_SHOW_LEGEND,
     UICFG_WALLPAPER,
-    CFG_DATETIME_BUTTON, // General & System: Date and Time (Launchstation issue 346 request)
+    UICFG_AMBIENT_EFFECTS,
+    UICFG_COVER_SHAPE,
+    UICFG_COVER_ART,
+    UICFG_PS1_ART_NAMING,
+    UICFG_APPS_ART_SOURCE,
+    UICFG_SEL_COLOR, // Selection: Colored, Cursor, Highlight -- kept in SEL_STYLE_* bit order
+    UICFG_SEL_CURSOR,
+    UICFG_SEL_HIGHLIGHT,
     DATETIME_YEAR,
     DATETIME_MONTH,
     DATETIME_DAY,
     DATETIME_HOUR,
     DATETIME_MINUTE,
     DATETIME_SYNC, // Date and Time: Set from Internet
+    DATETIME_ZONE, // Time Zone: Console, then guiClockZones
+    DATETIME_SUMMER_LBL,
+    DATETIME_SUMMER,
+    DATETIME_AUTO_LBL,
+    DATETIME_AUTO, // Set at Startup
 
 #ifdef PADEMU
     PADEMU_GLOBAL_BUTTON,
     PADCFG_PADEMU_SOURCE,
-    PADCFG_PADEMU_CONFIG,
     PADCFG_PADEMU_ENABLE,
     PADCFG_PADEMU_MODE,
     PADCFG_PADEMU_PORT,
@@ -404,6 +412,36 @@ enum UI_ITEMS {
     COMPAT_MODE_BASE = 200,
 #endif
     COMPAT_ILINK_ID = 280, // Reserved beyond the compatibility-mode rows; preserve existing IDs.
+    COMPAT_RA_DISABLE,     // 281, RA builds: RetroAchievements off for this game ($RADisable)
+
+    // Advanced page, Cache Game List rows (one per device; game_list_cache bits). Appended last so no
+    // earlier id moves.
+    CFG_GLC_BDMHDD,
+    CFG_GLC_USB,
+    CFG_GLC_MX4SIO,
+    CFG_GLC_PCCF,
+    CFG_GLC_ILINK,
+    CFG_GLC_UDPBD,
+    CFG_GLC_MMCE,
+    CFG_GLC_ETH,
+    CFG_GLC_UDPFS,
+
+    UICFG_COLOR_SCHEME, // Colors page: a colour scheme for all six colours. Appended last so no earlier id moves.
+    // Network page, NFS: the optional Ember export (gNfsEmberExport). Appended last so no earlier id moves.
+    NETCFG_LBL_NFS_EMBER_EXPORT,
+    NETCFG_NFS_EMBER_EXPORT,
+    // Network page, SMB: the optional Ember share (gPCEmberShareName). Appended last so no earlier id moves.
+    NETCFG_LBL_SMB_EMBER_SHARE,
+    NETCFG_SMB_EMBER_SHARE,
+    NETCFG_LBL_RECONNECT,
+    // Interface page. Here, past every other id, so they share none with a Network row (the
+    // settings change list keys rows by id).
+    UICFG_SHOW_CLOCK,       // Clock on Main Menu and Start menu (themes' DateTimeText)
+    UICFG_CRT_FILTER,       // CRT Filter (menu scanlines)
+    UICFG_SHOW_TEMPERATURE, // Console Temperature (TemperatureText, Start menu)
+    // Colors page: the boxes behind menus and lists. Appended last so no earlier id moves.
+    UICFG_PANELCOL,
+    UICFG_PANEL_OPACITY,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;
@@ -421,7 +459,11 @@ extern struct UIItem diaPadEmuInfo[];
 #endif
 
 extern struct UIItem diaNetConfig[];
+#ifdef RETROACHIEVEMENTS
+extern struct UIItem diaRAConfig[];
+#endif
 extern struct UIItem diaUIConfig[];
+extern struct UIItem diaThemeConfig[];
 extern struct UIItem diaLanguageConfig[];
 extern struct UIItem diaDateTimeConfig[];
 extern struct UIItem diaAudioConfig[];
@@ -446,7 +488,6 @@ extern struct UIItem diaDeviceConfig[];
 extern struct UIItem diaVcdConfig[];
 extern struct UIItem diaMmceConfig[];
 extern struct UIItem diaVcdUsbMode[];
-extern struct UIItem diaArtworkConfig[];
 extern struct UIItem diaColorsConfig[];
 extern struct UIItem diaLaunchConfig[];
 extern struct UIItem diaNeutrinoDefaults[];

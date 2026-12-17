@@ -1,7 +1,10 @@
-"""The rolling-lite channel: one RiptOPLite download per game device (tools/lite_devices.py).
+"""The rolling-lite channel: one RiptOPLite build per feature combination (tools/lite_devices.py).
 
-* RIPTOPLITE-<DEVICE>.ELF -- the Korium edition with only that device's drivers. A bare ELF: it needs
-  nothing the standard Korium kit does not already put on the device.
+* RIPTOPLITE-<DEVICE>.ELF -- standard RiptOPL with only that device's drivers. A bare ELF: it needs
+  nothing the standard RiptOPL kit does not already put on the device. Also the update asset.
+* APP_RIPTOPLITE[-RA]-<DEVICE>.psu -- each loader in its own memory-card folder, named like every
+  RiptOPL folder: APP_ plus the ELF name. The ELF reads the full loader's settings once from the
+  APP_RIPTOPL[-RA] folder beside it (src/app/settingsio.cpp) and saves in its own.
 * RIPTOPLITE-RA-<DEVICE>.zip -- the RetroAchievements edition, the same way. RA has requirements of its
   own outside the ELF (NULD's (formerly ORBIT) Neutrino RA runtime, which replaces upstream Neutrino for every RA launch,
   and mbedTLS's licence), so each RA download is a ZIP carrying them, copied from the verified RA kit.
@@ -10,59 +13,103 @@ publish_editions.py verifies every build against the commit and SDK of the full 
 the folder this module assembles like any other channel.
 """
 import hashlib
+import importlib.util
 import json
+import tempfile
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
-from build_edition import LITE, LITE_RA, LITES, EDITIONS
-from lite_devices import DEVICES, elf_name
+from build_edition import LITE, LITE_RA, LITES, EDITIONS, update_asset
+from lite_devices import DEVICES, device_title, elf_name, modular_network, modular_release_builds
+import xerabora
 
 ROOT = Path(__file__).resolve().parents[1]
+_spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
+app = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(app)
 CHANNEL = "release-lite"
 TAG = LITES[LITE]["tag"]
 assert LITES[LITE_RA]["tag"] == TAG
 # The RA kit entries an RA lite ZIP takes (everything under neutrino/, plus these).
-RA_KIT_FILES = ("xeRAbora.url", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt", "LICENSE", "CREDITS")
+RA_KIT_FILES = ("xeRAbora.url", "PFS2-HDD-Manager.url", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt", "LICENSE", "CREDITS")
 ISSUES = "https://github.com/NathanNeurotic/RiptOPL/issues"
+ALL_SUMS = "SHA256SUMS-ALL.txt"
+# suFetch in src/ui/selfupdate.cpp also enforces this limit in installed builds.
+SUMS_LIMIT = 32 * 1024
 
 RA_README = """RiptOPLite RetroAchievements {title}, {version}
 {underline}
 
-RiptOPL RetroAchievements (Korium theme) with only the {title} game drivers, for consoles that play
-from {title} alone. MMCE and network modules stay in every RiptOPLite build, and so does everything
-RetroAchievements uses on any device: the in-game network modules, the RA telemetry modules and the
-Disc page.
+{build_description}
 
 What is in this ZIP
-- {elf}: the loader. Put it where you start loaders from (for example APPS/APP_RIPTOPL-RA/).
+- APPS/{folder}/: the loader in its own folder. Copy the folder to APPS/ on a USB stick or other
+  device, or import {folder}.psu to a memory card instead.
 - neutrino/: NULD's (formerly ORBIT) Neutrino RA runtime. RetroAchievements needs it for every Neutrino launch; it
   replaces upstream Neutrino. Copy the folder to the root of the device your games are on, where the
   RetroAchievements install kit puts it.
-- xeRAbora.url: the PC companion RetroAchievements reports to.
+- xeRAbora.url: the PC companion RetroAchievements reports to. This build is made for xeRAbora
+  {xerabora}; a newer xeRAbora is not supported until a RiptOPL release names it.
+- PFS2-HDD-Manager.url: the official project for managing PS2 hard drives on Windows.
 - LICENSE, CREDITS and the LICENSE-*.txt files: the licences of RiptOPL and of the code this loader
   embeds (mbedTLS, usmb2) and NULD's (formerly ORBIT) runtime (neutrino/LICENSE).
 
-This build carries no drivers for other devices. It reads its settings where the full loader keeps
-them, unless that is a device it has no drivers for; a memory card or a USB stick always works. It
-does not change the settings of other devices that the full loader saved in the same file.
+This build carries no drivers for other devices. The first time it starts from its own folder it
+reads the RetroAchievements loader's settings from APP_RIPTOPL-RA beside it, if there are any, and
+saves in its own folder from then on. APP_RIPTOPL-RA is never changed or deleted.
 
 Problems: {issues}
 """
 
 
-def _check(manifest, edition, device, sha, kit, elf_bytes, compiler="gcc"):
+def unpacked_name(device, ra=False):
+    """The same build before compression: RIPTOPLITE[-RA]-<DEVICE>-UNPAKT.ELF (build_edition.update_asset)."""
+    return update_asset(LITE_RA if ra else LITE, "standard", device, unpacked=True)
+
+
+def _check(manifest, edition, device, sha, kit, elf_bytes, compiler="gcc", channel="rolling", unpacked=None):
     if (manifest.get("repository") != "NathanNeurotic/RiptOPL" or manifest.get("source_commit") != sha
+            or manifest.get("release_channel", "rolling") != channel
             or manifest.get("dirty") or manifest.get("edition") != edition or manifest.get("device") != device
             or manifest.get("compiler") != compiler or manifest.get("configuration") != "standard"
-            or manifest.get("theme") != "korium" or manifest.get("ra") != LITES[edition]["ra"]
+            or manifest.get("theme") != LITES[edition]["theme"] or manifest.get("ra") != LITES[edition]["ra"]
             or any(manifest.get(field) != kit.get(field) for field in SDK_SUITE)
             or manifest.get("elf") != elf_name(device, LITES[edition]["ra"])
-            or manifest.get("elf_sha256") != hashlib.sha256(elf_bytes).hexdigest()):
+            or manifest.get("elf_sha256") != hashlib.sha256(elf_bytes).hexdigest()
+            or (unpacked is not None and (manifest.get("unpacked_elf") != unpacked_name(device, LITES[edition]["ra"])
+                                          or manifest.get("unpacked_elf_sha256") != hashlib.sha256(unpacked).hexdigest()))):
         raise ValueError(f"invalid lite build: {edition}/{device}")
 
 
 # The SDK suite every lite build must share with the full kits (build_edition.sdk_suite).
 SDK_SUITE = ("ps2build_version", "components", "ports")
+
+
+def app_folder(elf):
+    """The memory-card folder and PSU of a loader: APP_ plus its ELF name (APP_RIPTOPLITE-RA-USB)."""
+    if not elf.endswith(".ELF"):
+        raise ValueError(f"not a loader: {elf}")
+    return "APP_" + elf[:-len(".ELF")]
+
+
+def _stage_app(elf_name, elf, version, title, channel="RiptOPLite"):
+    """The loader's memory-card folder (same companions as APP_RIPTOPL) and its PSU, as {name: bytes}."""
+    folder = app_folder(elf_name)
+    with tempfile.TemporaryDirectory(prefix="lite-app-") as temp:
+        kit = Path(temp)
+        source = kit / elf_name
+        source.write_bytes(elf)
+        app.stage(SimpleNamespace(package=str(kit / "pkg"), source_elf=str(source), app_name=folder, elf_name=elf_name,
+                                  title=title, pbt_title=title, version=version, flavour="PS2BUILD",
+                                  channel=channel, description=title))
+        app_dir = kit / "pkg" / "APPS" / folder
+        files = {p.name: p.read_bytes() for p in sorted(app_dir.iterdir()) if p.is_file()}
+        psu = (kit / "pkg" / f"{folder}.psu").read_bytes()
+    name, inside = app.inspect_psu(psu)
+    if name != folder or inside != files:
+        raise ValueError(f"{folder}.psu does not hold its folder")
+    return files, psu
 
 
 def _version(manifest):
@@ -77,67 +124,102 @@ def _common_version(manifest):
     return version
 
 
-def assemble(root, sha, compiler="gcc"):
+def release_builds(modular=None):
+    if modular:
+        yield from modular_release_builds(modular)
+        return
+    # Historical fixture support only; publication CLI requires a modular mode.
+    for device in DEVICES:
+        yield False, device
+        yield True, device
+
+
+def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
     """Build root/release-lite from the lite-* and lite_ra-* artifacts. Returns (path, sums)."""
-    korium = json.loads((root / "release-korium" / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
     ra_kit_manifest = json.loads((root / "release-ra" / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
     ra_kit = root / "release-ra" / f"RIPTOPL-{EDITIONS['ra']['title']}.zip"
     path = root / CHANNEL
-    path.mkdir(parents=True, exist_ok=False)
     manifests = {}
     with zipfile.ZipFile(ra_kit) as kit:
         if kit.testzip():
             raise ValueError("RA install kit is damaged")
         if json.loads(kit.read("BUILD-MANIFEST.json")) != ra_kit_manifest:
             raise ValueError("RA install kit differs from its manifest")
-        runtime = sorted(n for n in kit.namelist() if n.startswith("neutrino/") and not n.endswith("/"))
+        files_in_kit = {entry.filename for entry in kit.infolist() if not entry.is_dir()}
+        missing = sorted(set(RA_KIT_FILES) - files_in_kit)
+        if missing:
+            raise ValueError(f"RA install kit is missing {', '.join(missing)}")
+        runtime = sorted(n for n in files_in_kit if n.startswith("neutrino/"))
         if "neutrino/ORBIT-RA.txt" not in runtime or not any(n.lower().endswith("raagent.irx") for n in runtime):
             raise ValueError("RA install kit carries no ORBIT runtime")
-        for device, options in DEVICES.items():
-            stage = root / f"lite-{device}"
-            name = elf_name(device)
-            elf = (stage / name).read_bytes()
+        path.mkdir(parents=True, exist_ok=False)
+        for ra, device in release_builds(modular):
+            edition = LITE_RA if ra else LITE
+            label = "RiptOPLite RA" if ra else "RiptOPLite"
+            device_name = device_title(device)
+            stage = root / f"{edition}-{device}"
+            if device not in DEVICES:
+                stages = list(root.glob(f"lite-batch-*/{stage.name}"))
+                if len(stages) != 1:
+                    raise ValueError(f"expected one modular Lite artifact for {stage.name}, found {len(stages)}")
+                stage = stages[0]
             manifest = json.loads((stage / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
-            _check(manifest, LITE, device, sha, korium, elf, compiler)
-            (path / name).write_bytes(elf)
-            manifests[name] = manifest
-
-            stage = root / f"lite_ra-{device}"
-            name = elf_name(device, ra=True)
-            elf = (stage / name).read_bytes()
-            manifest = json.loads((stage / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
-            _check(manifest, LITE_RA, device, sha, ra_kit_manifest, elf, compiler)
             version = _version(manifest)
-            readme = RA_README.format(title=options["title"], version=version, elf=name, issues=ISSUES,
-                                      underline="=" * len(f"RiptOPLite RetroAchievements {options['title']}, {version}"))
-            archive = path / name.replace(".ELF", ".zip")
-            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-                bundle.writestr(name, elf)
-                bundle.writestr("BUILD-MANIFEST.json", json.dumps(manifest, indent=2) + "\n")
-                bundle.writestr("README.txt", readme.replace("\n", "\r\n"))
-                for entry in (*runtime, *RA_KIT_FILES):
-                    bundle.writestr(entry, kit.read(entry))
-            manifests[archive.name] = manifest
-    versions = {_common_version(m) for m in manifests.values()} | {_common_version(korium)}
+            packed = elf_name(device, ra)
+            builds = ((packed, (stage / packed).read_bytes(), f"{label} {device_name}"),
+                      (unpacked_name(device, ra), (stage / unpacked_name(device, ra)).read_bytes(),
+                       f"{label} {device_name} UNPAKT"))
+            _check(manifest, edition, device, sha, ra_kit_manifest, builds[0][1], compiler, channel, builds[1][1])
+            for name, elf, title in builds:
+                (path / name).write_bytes(elf)
+                manifests[name] = manifest
+                folder = app_folder(name)
+                files, psu = _stage_app(name, elf, version, title)
+                (path / f"{folder}.psu").write_bytes(psu)
+                if not ra:
+                    continue
+                description = (
+                    f"RiptOPLite RetroAchievements for {device_name}. It keeps the MMCE and network tools."
+                    if device in DEVICES else
+                    "Modular RiptOPLite includes USB, standard memory cards, networking and the other features in its build code."
+                )
+                readme = RA_README.format(title=device_name, version=version, folder=folder, issues=ISSUES, xerabora=xerabora.SUPPORTED,
+                                          build_description=description,
+                                          underline="=" * len(f"RiptOPLite RetroAchievements {device_name}, {version}"))
+                archive = path / name.replace(".ELF", ".zip")
+                with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+                    for file, data in files.items():
+                        bundle.writestr(f"APPS/{folder}/{file}", data)
+                    bundle.writestr(f"{folder}.psu", psu)
+                    bundle.writestr("BUILD-MANIFEST.json", json.dumps(manifest, indent=2) + "\n")
+                    bundle.writestr("README.txt", readme.replace("\n", "\r\n"))
+                    for entry in (*runtime, *RA_KIT_FILES):
+                        bundle.writestr(entry, kit.read(entry))
+                manifests[archive.name] = manifest
+        (path / "LICENSE-MBEDTLS.txt").write_bytes(kit.read("LICENSE-MBEDTLS.txt"))
+    versions = {_common_version(m) for m in manifests.values()} | {_common_version(ra_kit_manifest)}
     if len(versions) != 1:
         raise ValueError(f"lite builds carry different versions: {sorted(versions)}")
-    (path / "LICENSE-USMB2.txt").write_bytes((root / "release-korium" / "LICENSE-USMB2.txt").read_bytes())
+    (path / "LICENSE-USMB2.txt").write_bytes((root / "release-ra" / "LICENSE-USMB2.txt").read_bytes())
     channel = {"repository": "NathanNeurotic/RiptOPL", "source_commit": sha, "edition": "lite",
-               "version": korium["version"], "ps2build_version": korium["ps2build_version"], "builds": manifests}
+               "version": ra_kit_manifest["version"], "ps2build_version": ra_kit_manifest["ps2build_version"], "builds": manifests}
     (path / "BUILD-MANIFEST.json").write_text(json.dumps(channel, indent=2) + "\n", encoding="utf-8")
     sums = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(path.iterdir()) if p.is_file()}
     (path / "SHA256SUMS.txt").write_text("".join(f"{d}  {n}\n" for n, d in sums.items()), encoding="utf-8")
     return path, sums
 
 
-def expected_assets():
-    names = {"BUILD-MANIFEST.json", "LICENSE-USMB2.txt"}
-    for device in DEVICES:
-        names |= {elf_name(device), elf_name(device, ra=True).replace(".ELF", ".zip")}
+def expected_assets(modular=None):
+    names = {"BUILD-MANIFEST.json", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt"}
+    for ra, device in release_builds(modular):
+        for elf in (elf_name(device, ra), unpacked_name(device, ra)):
+            names |= {elf, f"{app_folder(elf)}.psu"}
+            if ra:
+                names.add(elf.replace(".ELF", ".zip"))
     return names
 
 
-def verify(path):
+def verify(path, modular=None):
     """The assembled folder (before versioned names) holds exactly the expected files, checksums matching."""
     sums = {}
     for line in (path / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
@@ -147,12 +229,57 @@ def verify(path):
         if hashlib.sha256((path / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"checksum mismatch: lite/{name}")
         sums[name] = digest
-    if set(sums) != expected_assets() or {p.name for p in path.iterdir() if p.is_file()} != set(sums) | {"SHA256SUMS.txt"}:
+    if set(sums) != expected_assets(modular) or {p.name for p in path.iterdir() if p.is_file()} != set(sums) | {"SHA256SUMS.txt"}:
         raise ValueError("unexpected lite release inventory")
     return sums
 
 
-def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL"):
+def modular_downloads(version, mode="full"):
+    modular = expected_assets(mode) - {"BUILD-MANIFEST.json", "LICENSE-MBEDTLS.txt", "LICENSE-USMB2.txt"}
+    return {f"{name[:-4]}-{version}.zip" if name.endswith(".zip") else name for name in modular}
+
+
+def modular_updates(mode="full"):
+    return {elf for ra, device in modular_release_builds(mode) if modular_network(device)
+            for elf in (elf_name(device, ra), unpacked_name(device, ra))}
+
+
+def updater_sums(lines, version, mode):
+    """Keep network-enabled ELFs and one versioned ZIP for the updater's revision parser."""
+    downloads = modular_downloads(version, mode)
+    revision_anchor = f"RIPTOPLITE-RA-N-{version}.zip"
+    omit = downloads - modular_updates(mode) - {revision_anchor}
+    checksums = "".join(line for line in lines if line.rstrip("\n").split("  ", 1)[1] not in omit)
+    if len(checksums.encode()) > SUMS_LIMIT:
+        raise ValueError(f"SHA256SUMS.txt exceeds the installed updater's {SUMS_LIMIT}-byte limit")
+    return checksums
+
+
+def split_checksums(path, version, mode):
+    sums = path / "SHA256SUMS.txt"
+    full = sums.read_text(encoding="utf-8")
+    compact = updater_sums(full.splitlines(keepends=True), version, mode)
+    (path / ALL_SUMS).write_text(full, encoding="utf-8")
+    sums.write_text(compact, encoding="utf-8")
+
+
+def note_assets(names, version):
+    modular = modular_downloads(version)
+    if not modular.intersection(names):
+        return names, ""
+    return ([name for name in names if name not in modular],
+            "Choose the features you need from the current rolling Lite release, and packed "
+            "or unpacked. The selector shows matching ELF, PSU and RetroAchievements ZIP downloads "
+            "when available. You do not need to browse the GitHub Assets list.\n\n"
+            "Single-device builds and their obsolete updater aliases are retired. Upgrade those installations "
+            "manually once to the corresponding modular build. "
+            "The full download inventory is in `SHA256SUMS-ALL.txt`.\n\n")
+
+
+def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
+    """Compact Lite release: collapsed information and a single prominent download picker."""
+    import release_table
+
     base = f"https://github.com/{repo}"
     downloads = f"{base}/releases/download/{TAG}"
     changes = []
@@ -162,25 +289,35 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL"):
         changes.append(f"- {title} ([{commit[:8]}]({base}/commit/{commit}))")
     if not changes:
         raise ValueError("Release commit has no changelog entries")
-    rows = "".join(
-        f"| {options['title']} | [{elf_name(device)}]({downloads}/{elf_name(device)}) | "
-        f"[{elf_name(device, True).replace('.ELF', '.zip')}]({downloads}/{elf_name(device, True).replace('.ELF', f'-{version}.zip')}) |\n"
-        for device, options in DEVICES.items())
-    return (
-        f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
-        "One loader per game device, for consoles that only play from one. Each is RiptOPL Korium with "
-        "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
-        "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
-        "Files and IMG.\n\n"
-        "## Downloads\n\n"
-        "| Device | Korium | RetroAchievements |\n|---|---|---|\n" + rows +
-        "\nThe Korium ELFs replace RIPTOPL.ELF in an existing install. RetroAchievements needs files outside "
-        "the loader (NULD's (formerly ORBIT) Neutrino RA runtime), so each RA download is a ZIP that carries them; its "
-        "README says where they go.\n\n"
-        "A RiptOPLite loader reads its settings where the full loader keeps them, unless that is a device it "
-        "has no drivers for; a memory card or a USB stick always works. It does not change the device "
-        "settings the full loader saved in the same file.\n\n"
+    if names is None:
+        names = [n.replace(".zip", f"-{version}.zip") for n in expected_assets()] + ["SHA256SUMS.txt"]
+    # Decide before note_assets hands the modular downloads to the picker: those carry the RA builds too.
+    has_ra = any(name.startswith(("RIPTOPLITE-RA-", "APP_RIPTOPLITE-RA-")) for name in names)
+    names, modular_note = note_assets(names, version)
+    kit = f"{base}/releases/download/{EDITIONS['riptopl']['tag']}/RIPTOPL-{version}.zip"
+    # Keep direct links to non-loader files for licensing and verification in the collapsed information.
+    support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
+               and name not in release_table.LEGACY_UNPACKED]
+    support_links = " · ".join(release_table.link(downloads, name) for name in support)
+    return release_table.link_ra_mentions(
+        release_table.notice(kit)
+        + (xerabora.notice() if has_ra else "")
+        + release_table.CHANGELOG_OPEN
+        + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
+        + modular_note
+        + ("Modular builds always include USB games and standard PS2 memory cards. Other features, including "
+           "Networking and MMCE, are optional. RetroAchievements requires Networking.\n\n" if modular_note else
+           "One loader per game device, for consoles that only play from one. Each is RiptOPL with "
+           "that device's drivers alone, so it is smaller and starts faster; Memory Card (MMCE) and network "
+           "modules stay in every build. HDD covers both APA and exFAT drives and DESR DVR games; UDPFS covers "
+           "Files and IMG.\n\n")
+        + "The first time a RiptOPLite loader starts from its own folder, it reads the full loader's settings from "
+        "`APP_RIPTOPL` (or `APP_RIPTOPL-RA`) beside it, if there are any, and saves in its own folder from then "
+        "on. The full loader's folder is never changed or deleted.\n\n"
         "## Changes\n\n" + "\n".join(changes)
         + f"\n\n[Full history]({base}/commits/{sha})\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
-        f"[Wiki]({base}/wiki)\n")
+        f"[Wiki]({base}/wiki)\n\n"
+        + ("**Other files:** " + support_links + "\n\n" if support_links else "")
+        + release_table.CHANGELOG_CLOSE
+        + release_table.lite_picker())

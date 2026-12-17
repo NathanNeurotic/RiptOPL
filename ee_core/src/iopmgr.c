@@ -50,8 +50,7 @@ unsigned int ra_snap_iop = 0;
    watch loads exactly what the default build loads. */
 static int RA_TelemetryWanted(struct EECoreConfig_t *config)
 {
-    (void)config;
-    return RA_SnapBytes() > 0; /* RA_SetupWatchList ran in eecoreInit, before any reset */
+    return RA_SnapBytes() > 0 || config->raNetPad != 0; /* RA_SetupWatchList ran in eecoreInit, before any reset */
 }
 
 /* Eight hex digits; there is no sprintf in ee_core. The buffer addresses travel
@@ -163,14 +162,29 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     DPRINTF("Loading extra IOP modules...\n");
 
 #ifdef RETROACHIEVEMENTS
-    // Physical discs use ROM CDVDMAN, so DEV9 and SMSUTILS must load separately.
-    if (config->GameMode == DISC_MODE && (RA_TelemetryWanted(config)
-#ifdef __LOAD_DEBUG_MODULES
-                                          || 1
+    // Re-evaluate on every IOP reset; required storage/debug networking keeps its existing path.
+    int raNetworkReady = 1;
 #endif
-                                          )) {
-        LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
-        LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
+
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    // ROM CDVDMAN provides neither DEV9 nor SMSUTILS. Load both ahead of the
+    // network stack when needed. PADEMU also imports SMSUTILS on its own.
+    if (config->GameMode == DISC_MODE) {
+        int discNetwork = 0;
+#ifdef RETROACHIEVEMENTS
+        discNetwork = RA_TelemetryWanted(config);
+#endif
+#if defined(__LOAD_DEBUG_MODULES) && !defined(TTY_PPC)
+        discNetwork = 1;
+#endif
+        if (discNetwork)
+            LoadOPLModule(OPL_MODULE_ID_DEV9, 0, 0, NULL);
+#ifdef PADEMU
+        if (discNetwork || config->EnablePadEmuOp)
+#else
+        if (discNetwork)
+#endif
+            LoadOPLModule(OPL_MODULE_ID_SMSUTILS, 0, 0, NULL);
     }
 #endif
 
@@ -239,12 +253,20 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        not finish loading under the fork while it runs on stock OPL. 1 loads
        nothing of ours, 2 the stack only, 3 the stack and SMAP, 4 those and
        raudp but no snapshots from the EE. 0, the default, is the real thing. */
-    if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE && config->GameMode != BDM_UDP_MODE &&
+    if (config->GameMode != ETH_MODE && config->GameMode != HTTP_MODE && config->GameMode != BDM_CF_MODE && config->GameMode != BDM_UDP_MODE &&
         config->GameMode != BDM_UFS_MODE && config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)) {
         if (RA_PROBE != 1)
-            LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, 0, 0, NULL);
-        if (RA_PROBE != 1 && RA_PROBE != 2)
-            LoadOPLModule(OPL_MODULE_ID_SMAP, 0, g_ipconfig_len, g_ipconfig);
+            raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, OPL_MODULE_OPTIONAL, 0, NULL) > 0;
+        if (RA_PROBE != 1 && RA_PROBE != 2 && raNetworkReady) {
+            char smapArgs[IPCONFIG_MAX_LEN + sizeof("-ra_optional")];
+            if (g_ipconfig_len <= 0 || g_ipconfig_len > IPCONFIG_MAX_LEN)
+                raNetworkReady = 0;
+            else {
+                memcpy(smapArgs, g_ipconfig, g_ipconfig_len);
+                memcpy(smapArgs + g_ipconfig_len, "-ra_optional", sizeof("-ra_optional"));
+                raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, g_ipconfig_len + sizeof("-ra_optional"), smapArgs) > 0;
+            }
+        }
     }
 #endif
 
@@ -255,6 +277,9 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     switch (config->GameMode) {
         case BDM_CF_MODE:
             LoadOPLModule(OPL_MODULE_ID_PCCF, 0, 6, "owned");
+#ifdef RETROACHIEVEMENTS
+            raNetworkReady = 0;
+#endif
             break;
         case BDM_USB_MODE:
             LoadOPLModule(OPL_MODULE_ID_USBMASSBD, 0, 0, NULL);
@@ -274,7 +299,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         case HDD_MODE:
             break;
-#ifdef RETROACHIEVEMENTS
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
         case DISC_MODE:
             break; // ROM CDVDMAN serves the optical drive.
 #endif
@@ -309,18 +334,27 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             // The chain the menu loaded, reloaded after the reset. dev9 (and bdm) now come from
             // bdm_udp_cdvdman, or from udpfs_cdvdman for UDPFS Files, whose last module is udpfs_fhi in
             // place of the menu's udpfs_ioman: it reads the ISO by the server handle the menu kept open.
-            // The server is found by broadcast, so the driver needs only the PS2's static IP (the menu
-            // filled g_ps2_ip with it for these modes). Each module needs the one
+            // The server is found by broadcast, so the driver needs only the PS2's IP (the menu filled
+            // g_ps2_ip with the static one, or a PC launch's DHCP lease). Each module needs the one
             // before it; one that does not start stops the boot on a blinking red screen (modmgr.c,
             // IsRequiredTransport) instead of leaving cdvdman waiting for a device that never comes.
             char ipArg[3 + sizeof(config->g_ps2_ip)];
             _strcpy(ipArg, "ip=");
             _strcpy(&ipArg[3], config->g_ps2_ip);
-            if (config->GameMode == BDM_UDP_MODE)
+            if (config->GameMode == BDM_UDP_MODE) {
                 LoadOPLModule(OPL_MODULE_ID_SMAP_UDPBD, 0, strlen(ipArg) + 1, ipArg);
-            else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
-                     LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0)
+#ifdef RETROACHIEVEMENTS
+                raNetworkReady = 0;
+#endif
+            } else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
+                       LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0) {
                 LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);
+            }
+#ifdef RETROACHIEVEMENTS
+            else {
+                raNetworkReady = 0;
+            }
+#endif
             break;
         }
     };
@@ -339,10 +373,11 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        and its address handed to the module as a load argument. Sized to
        this game's snapshot, not the largest supported one. */
     ra_snap_iop = 0;
-    if (RA_TelemetryWanted(config) && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
-        void *snap = SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes()));
+    if (RA_TelemetryWanted(config) && raNetworkReady && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
+        const int needSnap = RA_SnapBytes() > 0;
+        void *snap = needSnap ? SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes())) : NULL;
 
-        if (snap != NULL) {
+        if (!needSnap || snap != NULL) {
             /* argv[1] by the RA_ARG_* offsets in ra_snap.h; argv[2..4]:
                SMAP's ipconfig strings, for raudp's own address and next hop. */
             char args[RA_ARG_MAX + 1 + IPCONFIG_MAX_LEN];
@@ -372,7 +407,8 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             for (; n < RA_ARG_ID_MAX; n++)
                 args[RA_ARG_ID + n] = ' ';
             args[RA_ARG_HOST - 1] = ',';
-            for (n = 0; n < 15 && config->raHost[n] != '\0'; n++)
+            _Static_assert(sizeof(config->raHost) == RA_ARG_TAIL_MAX + 1, "raHost holds the longest host argument");
+            for (n = 0; n < RA_ARG_TAIL_MAX && config->raHost[n] != '\0'; n++)
                 args[RA_ARG_HOST + n] = config->raHost[n];
             args[RA_ARG_HOST + n] = '\0';
             n += RA_ARG_HOST + 1;
@@ -384,7 +420,8 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                 /* Telemetry is optional: give the buffer back and leave the
                    game's own modules alone. */
                 ra_snap_iop = 0;
-                SifFreeIopHeap(snap);
+                if (snap != NULL)
+                    SifFreeIopHeap(snap);
             }
         } else {
             /* No buffer, so nothing can be sent. Leaving ra_snap_iop at zero
@@ -456,6 +493,8 @@ int New_Reset_Iop(const char *arg, int arglen)
 #ifdef PADEMU
     if (iop_reboot_count >= 2 && config->EnablePadEmuOp) {
         char args_for_pademu[8];
+        // ResetIopSpecial already loaded SMSUTILS for DISC_MODE PADEMU launches (ROM CDVDMAN does
+        // not provide it); other modes get it from the OPL CDVDMAN.
         memcpy(args_for_pademu, &config->PadEmuSettings, 4);
         memcpy(args_for_pademu + 4, &config->PadMacroSettings, 4);
         LoadOPLModule(OPL_MODULE_ID_PADEMU, 0, sizeof(args_for_pademu), args_for_pademu);

@@ -6,22 +6,31 @@
 #include "include/lang.h"
 #include "include/gui.h"
 #include "include/supportbase.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/rapatch.h"
+#include "include/rawatch.h"
+#endif
 #include "include/hddsupport.h"
+#include "include/diaglog.h"
 #include "include/riptlite.h" // LITE_HAS_*: a RiptOPLite build without this device
 #include "include/hddint.h"
 #include "include/cuesupport.h" // Ember rows share the HDD PS1 list with the VCD ones
 #include "include/saveicon.h"   // saveIconPs1Directory
 #include "include/vcdsupport.h" // HDD VCD view: vcdScanDirRoot + vcd_entry_t
+#include "include/retrogem.h"
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/util.h"
 #include "include/themes.h"
 #include "include/textures.h"
 #include "include/ioman.h"
 #include "include/texcache.h" // cache quiesce before the POPSTARTER launch remounts pfs0:
+#include "include/artindex.h" // a remount drops the pfs listings
 #include "include/system.h"
+#include "include/retroplore.h"
 #include "include/nativevmc.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
+#include "include/pnachload.h"
 #include "include/gamesource.h"
 #include "include/mmcesupport.h" // mmceSendGameID() cross-device game-id (#261)
 #include "modules/iopcore/common/cdvd_config.h"
@@ -310,6 +319,24 @@ static void hddDvrCleanUp(int keepMounts)
 // whose "tick" is a ~0.25 s NOP spin). Generous because an un-abortable whole-file cover read on this
 // device has been measured at several seconds, and the alternative is remounting under a live reader.
 constexpr int HDD_ART_QUIESCE_MS = 2000;
+// How long the menu thread waits for the I/O worker to go idle before it uses pfs0:/pfs1: or the VCD list the
+// worker builds. The unbounded ioBlockOps wait used here before let one request stuck on a device freeze the menu
+// for good. Ticks of ioBlockOpsTimed, about a quarter second each (see LAUNCH_IO_DRAIN_TICKS in opl.cpp): ~10 s.
+constexpr int HDD_IO_DRAIN_TICKS = 40;
+
+// Holds the I/O worker for the menu thread's HDD work. 1: the worker is idle and takes no new request until
+// ioBlockOps(0) (a launch leaves it held: deinit takes over). 0: it did not go idle in time; nothing is held,
+// nothing was started, and the user has been told. A launch must not start with I/O still in flight.
+static int hddBlockIo(void)
+{
+    ioBlockOpsTimed(1, HDD_IO_DRAIN_TICKS);
+    if (!ioHasPendingRequests())
+        return 1;
+    ioBlockOps(0);
+    LOG("HDD: the I/O worker did not go idle in time; nothing was started\n");
+    host::ui().msgBox(_l(_STR_HDD_OPL_PARTITION_BUSY), 0, NULL);
+    return 0;
+}
 
 class HddSource: public GameSource
 {
@@ -1426,7 +1453,10 @@ static void hddMountSupportHome(int createCommonHome)
     }
 
     // A prior list pass may have parked relative HDD artwork as unavailable while no persistent
-    // PFS home existed. Re-arm those misses exactly when the home becomes usable again.
+    // PFS home existed. Re-arm those misses exactly when the home becomes usable again. The listings go
+    // first: a remount follows the NBD server, which let a PC write the drive, and an old listing would
+    // answer "not there" for the covers and music it copied.
+    artIndexInvalidateDevice("pfs");
     cacheInvalidateFailMemo();
 }
 
@@ -1458,7 +1488,9 @@ void hddReleaseSupportHome(void)
 void HddSource::init(item_list_t *itemList)
 {
     LOG("HDDSUPPORT Init\n");
-    gHddSupport.forceUpdate = 0; // Use cache at initial startup.
+    gHddSupport.forceUpdate = 0;  // Use cache at initial startup.
+    gHddSupport.hdlListBuilt = 0;
+    gHddSupport.vcdForceScan = 0; // ... for the PS1 list (vcdgames.bin) as well
     (*hddInstance()).delay = gArtDelay;
     ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&HddSupport::initModulesEntry));
     (*hddInstance()).enabled = 1;
@@ -1475,10 +1507,155 @@ item_list_t *hddGetObject(int initOnly)
 static int hddLoadGameListCache(hdl_games_list_t *cache);
 static int hddUpdateGameListCache(hdl_games_list_t *cache, hdl_games_list_t *game_list);
 
+// The list latches are written by the IO worker and cleared by Refresh on the UI thread with no lock
+// (the UI thread runs input outside guiLock, and a lock here would have to be taken by every caller).
+// Every latch store is therefore followed by a second generation check: Refresh bumps the generation
+// BEFORE it clears the latch, so either the worker sees the new generation and undoes its store, or
+// Refresh's clear lands after the store. Either way a Refresh is never lost. invalidateVcdCache below
+// keeps the same order (generation first).
+static void hddLatchHdlList(unsigned int genAtEntry)
+{
+    if (genAtEntry != gHddSupport.hdlRescanGen)
+        return;
+    gHddSupport.hdlListBuilt = 1;
+    if (genAtEntry != gHddSupport.hdlRescanGen)
+        gHddSupport.hdlListBuilt = 0;
+}
+
 void HddSupport::invalidateVcdCache()
 {
     vcdCacheGen++;
+    vcdForceScan = 1; // the saved vcdgames.bin is stale too: the next build must walk the drive
     vcdListBuilt = 0;
+}
+
+// ---- vcdgames.bin: persistent HDD PS1 list cache --------------------------------------------------
+// The PS1 twin of games.bin. A cold PS1 list walks the whole APA table (one seek per partition
+// header across the disk) and mounts every POPS/Ember container, which on a big drive takes many
+// seconds on the first L3 or on every boot with the combined list. Like games.bin it is used for the
+// first build of a session only; Refresh (and anything else that invalidates) rescans and rewrites it.
+// Layout: header, then count records of {base_game_info_t, owning partition label}. The header pins
+// the record size and the scan-time filters, so a build with a different struct or settings ignores it.
+#define HDD_VCD_CACHE_MAGIC 0x31435652u // "RVC1"
+
+typedef struct
+{
+    u32 magic;
+    u32 recSize;
+    u32 count;
+    u8 firstDiscOnly;
+    u8 showPpPops;
+    u8 ps1Duplicates;
+    u8 pad;
+} hdd_vcd_cache_hdr_t;
+
+static void hddVcdCacheFilters(hdd_vcd_cache_hdr_t *h, int ps1Duplicates)
+{
+    h->firstDiscOnly = (u8)gVcdFirstDiscOnly;
+    h->showPpPops = (u8)gVcdShowPpPops;
+    h->ps1Duplicates = (u8)ps1Duplicates;
+    h->pad = 0;
+}
+
+static constexpr u32 hddVcdCacheRecSize()
+{
+    return (u32)(sizeof(base_game_info_t) + APA_IDMAX + 1);
+}
+
+static void hddVcdCachePath(char *out, int outSize)
+{
+    snprintf(out, outSize, "%svcdgames.bin", gHDDPrefix);
+}
+
+// Returns 0 and publishes the saved list, or nonzero (nothing published) when there is no usable cache.
+int HddSupport::loadVcdListCache(unsigned int genAtEntry)
+{
+    char filename[256];
+    hdd_vcd_cache_hdr_t hdr, want;
+
+    if (!gHDDGameListCache || gHDDPrefix == NULL)
+        return 1;
+
+    hddVcdCachePath(filename, sizeof(filename));
+    FILE *file = fopen(filename, "rb");
+    if (file == NULL)
+        return ENOENT;
+
+    hddVcdCacheFilters(&want, gPs1Duplicates); // the live setting
+    if (fread(&hdr, sizeof(hdr), 1, file) != 1 || hdr.magic != HDD_VCD_CACHE_MAGIC || hdr.recSize != hddVcdCacheRecSize() ||
+        hdr.firstDiscOnly != want.firstDiscOnly || hdr.showPpPops != want.showPpPops || hdr.ps1Duplicates != want.ps1Duplicates ||
+        hdr.count == 0 || hdr.count > 0x10000) {
+        fclose(file);
+        LOG("HDD VCD cache: absent/stale header; rescanning\n");
+        return EINVAL; // a count of 0 is never trusted either: an empty list is cheap to re-prove
+    }
+
+    int count = (int)hdr.count;
+    base_game_info_t *games = static_cast<base_game_info_t *>(memalign(64, count * sizeof(base_game_info_t)));
+    char(*parts)[APA_IDMAX + 1] = static_cast<char(*)[APA_IDMAX + 1]>(malloc(count * sizeof(*parts)));
+    int ok = games != NULL && parts != NULL;
+    for (int i = 0; ok && i < count; i++) {
+        ok = fread(&games[i], sizeof(base_game_info_t), 1, file) == 1 && fread(parts[i], APA_IDMAX + 1, 1, file) == 1;
+        if (ok) {
+            games[i].name[ISO_GAME_NAME_MAX] = '\0';
+            games[i].startup[GAME_STARTUP_MAX] = '\0';
+            games[i].ps1SizeKnown = 0; // legacy snapshots used this byte as padding
+            games[i].extension[ISO_GAME_EXTENSION_MAX] = '\0';
+            parts[i][APA_IDMAX] = '\0';
+        }
+    }
+    fclose(file);
+    if (!ok) {
+        free(games);
+        free(parts);
+        LOG("HDD VCD cache: read failed; rescanning\n");
+        return EIO;
+    }
+
+    // Latch only if no invalidation (Refresh, rename, filter change) arrived while the file was read,
+    // exactly as buildVcdGameList does; otherwise the rows still show but the next update rescans.
+    publishVcdGameList(games, parts, count, genAtEntry == vcdCacheGen);
+    if (genAtEntry != vcdCacheGen)
+        vcdListBuilt = 0; // an invalidation landed between the check and the latch: see vcdCacheGen
+    LOG("HDD VCD cache: %d PS1 game(s) loaded from %s\n", count, filename);
+    return 0;
+}
+
+// Written after every complete scan (scans only run on the first-ever build or an explicit refresh).
+static void hddSaveVcdListCache(const base_game_info_t *games, const char (*parts)[APA_IDMAX + 1], int count, int ps1Duplicates)
+{
+    char filename[256];
+    hdd_vcd_cache_hdr_t hdr;
+
+    if (!gHDDGameListCache || gHDDPrefix == NULL)
+        return;
+
+    hddVcdCachePath(filename, sizeof(filename));
+    if (count <= 0 || games == NULL || parts == NULL) {
+        remove(filename); // nothing to cache: drop any stale list rather than keep serving it
+        return;
+    }
+
+    hdr.magic = HDD_VCD_CACHE_MAGIC;
+    hdr.recSize = hddVcdCacheRecSize();
+    hdr.count = (u32)count;
+    hddVcdCacheFilters(&hdr, ps1Duplicates); // the value the rows were deduplicated with
+
+    FILE *file = fopen(filename, "wb");
+    if (file == NULL) {
+        LOG("HDD VCD cache: cannot write %s\n", filename);
+        return;
+    }
+    int ok = fwrite(&hdr, sizeof(hdr), 1, file) == 1;
+    for (int i = 0; ok && i < count; i++)
+        ok = fwrite(&games[i], sizeof(base_game_info_t), 1, file) == 1 && fwrite(parts[i], APA_IDMAX + 1, 1, file) == 1;
+    fclose(file);
+    if (!ok) {
+        remove(filename); // never leave a short file behind; the header count would not match it
+        LOG("HDD VCD cache: write failed\n");
+        return;
+    }
+    LOG("HDD VCD cache: %d PS1 game(s) saved\n", count);
 }
 
 void HddSupport::publishVcdGameList(base_game_info_t *games, char (*parts)[APA_IDMAX + 1], int count, int built)
@@ -1486,6 +1663,12 @@ void HddSupport::publishVcdGameList(base_game_info_t *games, char (*parts)[APA_I
     base_game_info_t *oldGames;
     char(*oldParts)[APA_IDMAX + 1];
 
+    // Use the partition identity for both live scans and restored snapshots.
+    for (int i = 0; i < count; ++i) {
+        char partition[64];
+        if (parts[i][0] != '\0' && snprintf(partition, sizeof(partition), "hdd0:%s", parts[i]) < (int)sizeof(partition))
+            gVcdSupport.noteScanDir(games[i].name, partition, cueIsCueEntry(&games[i]) ? PS1_ROW_CUE : PS1_ROW_VCD);
+    }
     host::ui().lock();
     oldGames = vcdGames;
     oldParts = vcdParts;
@@ -1533,14 +1716,19 @@ int HddSupport::buildVcdGameList()
     base_game_info_t *newGames = NULL;
     char(*newParts)[APA_IDMAX + 1] = NULL;
     int total = 0;
+    const int maxEntries = (int)((~0u >> 1) / sizeof(base_game_info_t));
     int scanIncomplete = 0;
     unsigned int genAtEntry = vcdCacheGen; // re-latch below only if no invalidation raced this build
+    // The dedupe and the vcdgames.bin header must agree even if the setting changes mid-build.
+    int ps1Duplicates = gPs1Duplicates;
 
     // Best-effort cleanup from an interrupted prior scan. This never touches pfs0:, which remains the
     // live OPL data mount used by both PS2 and VCD config/art lookups.
     fileXioUmount("pfs1:");
 
-    int partCount = hddGetPopsPartitionList(&parts);
+    // ONE APA walk for both phases: the Ember list is collected here too and consumed below.
+    hdd_pops_list_t emberParts;
+    int partCount = hddGetPs1PartitionLists(&parts, &emberParts);
     if (partCount < 0) {
         // TRANSACTIONAL LIST OWNERSHIP: a failed APA table walk is not an empty VCD library. Keep the
         // last-good arrays exactly as they are and leave the cache unlatched so a later explicit
@@ -1565,6 +1753,10 @@ int HddSupport::buildVcdGameList()
             if (!gVcdShowPpPops)
                 continue;
 
+            if (total >= maxEntries) {
+                scanIncomplete = 1;
+                break;
+            }
             base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + 1) * sizeof(base_game_info_t)));
             if (grownGames == NULL) {
                 scanIncomplete = 1;
@@ -1630,6 +1822,11 @@ int HddSupport::buildVcdGameList()
             continue;
         }
 
+        if (n > maxEntries - total) {
+            free(vcds);
+            scanIncomplete = 1;
+            break;
+        }
         base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + n) * sizeof(base_game_info_t)));
         if (grownGames == NULL) {
             free(vcds);
@@ -1673,8 +1870,7 @@ int HddSupport::buildVcdGameList()
     // device. The rows land in the SAME arrays, so the PS1 view, Favourites resolution, art lookup
     // and the sort all keep working with no idea that two different emulators are involved. What
     // tells them apart is the row's extension, exactly as on USB and SMB.
-    hdd_pops_list_t emberParts;
-    int emberCount = hddGetEmberPartitionList(&emberParts);
+    int emberCount = emberParts.count; // filled by the shared walk above, which succeeded
     if (emberCount < 0) {
         // A failed walk is not an empty Ember library, and it must not blank the VCD rows already
         // collected above either. Mark the refresh incomplete and let the transaction below decide.
@@ -1690,32 +1886,29 @@ int HddSupport::buildVcdGameList()
                 continue;
             }
 
-            // cueScanDir gates itself on open()ing the core, so an __.EMBER partition that does
-            // not actually hold an install costs this mount plus one failed open and returns 0.
+            // cueScanDir lists games regardless of core availability; it probes the core only
+            // to distinguish ambiguous legacy-driver directory-open failures.
             cue_entry_t *cues = NULL;
             int n = cueScanDir("pfs1:/", &cues);
-            // #Size: the partition is only mounted here, so measure each folder now. A failed
-            // allocation just leaves the sizes at 0.
-            u32 *cueSizes = n > 0 ? static_cast<u32 *>(calloc(n, sizeof(u32))) : NULL;
-            for (int i = 0; cueSizes != NULL && i < n; i++)
-                cueSizes[i] = cueGameSizeMB("pfs1:/", cues[i].name);
             fileXioUmount("pfs1:");
             if (n < 0) {
                 free(cues);
-                free(cueSizes);
                 scanIncomplete = 1;
                 continue;
             }
             if (n == 0) {
                 free(cues);
-                free(cueSizes);
                 continue;
             }
 
+            if (n > maxEntries - total) {
+                free(cues);
+                scanIncomplete = 1;
+                break;
+            }
             base_game_info_t *grownGames = static_cast<base_game_info_t *>(realloc(newGames, (total + n) * sizeof(base_game_info_t)));
             if (grownGames == NULL) {
                 free(cues);
-                free(cueSizes);
                 scanIncomplete = 1;
                 break;
             }
@@ -1723,7 +1916,6 @@ int HddSupport::buildVcdGameList()
             char(*grownParts)[APA_IDMAX + 1] = static_cast<char(*)[APA_IDMAX + 1]>(realloc(newParts, (total + n) * sizeof(*newParts)));
             if (grownParts == NULL) {
                 free(cues);
-                free(cueSizes);
                 scanIncomplete = 1;
                 break;
             }
@@ -1757,12 +1949,11 @@ int HddSupport::buildVcdGameList()
                 snprintf(g->extension, sizeof(g->extension), "%s", CUE_ROW_EXTENSION);
                 g->parts = 1;
                 g->format = GAME_FORMAT_ISO; // harmless; the row's extension gates the launch path
-                g->sizeMB = cueSizes != NULL ? cueSizes[i] : 0;
+                g->media = cues[i].image; // The selected Info row resolves size and unknown format.
                 snprintf(newParts[total + kept], APA_IDMAX + 1, "%s", emberParts.names[p]);
                 kept++;
             }
             free(cues);
-            free(cueSizes);
             total += kept;
         }
         hddFreePopsPartitionList(&emberParts);
@@ -1784,8 +1975,17 @@ int HddSupport::buildVcdGameList()
     // latched as complete. A fully successful zero/nonzero scan is latched unless invalidated mid-run.
     // Interface > PS1 Duplicates, as on every other device. The partition array moves with its rows.
     // (An Ember folder named exactly like a VCD is already skipped above: launches resolve by name.)
-    total = ps1DropTwins(newGames, newParts, sizeof(*newParts), vcdRows, total - vcdRows, gPs1Duplicates);
-    publishVcdGameList(newGames, newParts, total, !scanIncomplete && (genAtEntry == vcdCacheGen));
+    const int filtered = ps1DropTwins(newGames, newParts, sizeof(*newParts), vcdRows, total - vcdRows, ps1Duplicates);
+    if (filtered < 0)
+        scanIncomplete = 1;
+    else
+        total = filtered;
+    int complete = !scanIncomplete && (genAtEntry == vcdCacheGen);
+    if (complete)
+        hddSaveVcdListCache(newGames, newParts, total, ps1Duplicates); // before publish: the arrays are still ours
+    publishVcdGameList(newGames, newParts, total, complete);
+    if (genAtEntry != vcdCacheGen)
+        vcdListBuilt = 0; // invalidated during the save or the publish: keep the rows, rescan next time
     return total;
 }
 
@@ -1841,12 +2041,33 @@ int HddSource::update(item_list_t *itemList)
     if (view == LIB_VIEW_PS1 || view == LIB_VIEW_MIXED) {
         // Reuse the session's built list on view flips; buildVcdGameList runs only when never
         // built, invalidated (first-disc-only change), or freed by teardown (freeVcdGameList).
-        if (!gHddSupport.vcdListBuilt)
-            gHddSupport.buildVcdGameList();
+        // A build the session has not forced (first entry, or a rebuild after teardown) tries the
+        // saved vcdgames.bin first, as the PS2 list does with games.bin.
+        if (!gHddSupport.vcdListBuilt) {
+            unsigned int gen = gHddSupport.vcdCacheGen;
+            if (gHddSupport.vcdForceScan || gHddSupport.loadVcdListCache(gen) != 0)
+                gHddSupport.buildVcdGameList();
+            // Consumed only by a build that completed and latched with no invalidation racing it. A
+            // Refresh whose scan failed keeps it set, so the next update retries the scan instead of
+            // loading the stale vcdgames.bin the Refresh was meant to replace.
+            if (gHddSupport.vcdListBuilt && gen == gHddSupport.vcdCacheGen) {
+                gHddSupport.vcdForceScan = 0;
+                if (gen != gHddSupport.vcdCacheGen)
+                    gHddSupport.vcdForceScan = 1; // an invalidation landed between the check and the clear
+            }
+        }
         if (view == LIB_VIEW_PS1)
             return gHddSupport.vcdGameCount;
     }
 
+    // An L3 flip back (or a Mixed list rebuild) while the PS2 list is already live: reuse it. Only
+    // Refresh (hddRequestHdlRescan) or a teardown sends this update back to games.bin / the APA walk.
+    if (gHddSupport.hdlListBuilt) {
+        hddDvrScan();
+        return view == LIB_VIEW_MIXED ? hddPs2GameCount() + gHddSupport.vcdGameCount : hddPs2GameCount();
+    }
+
+    unsigned int hdlGen = gHddSupport.hdlRescanGen; // see hdlRescanGen: latch below only if no Refresh raced
     hdl_games_list_t cachedGames = {0};
     hdl_games_list_t hddGamesNew = {0};
     int cacheRet, scanRet = 0;
@@ -1863,11 +2084,13 @@ int HddSource::update(item_list_t *itemList)
     // cache is empty. Otherwise the initial boot may use the valid games.bin exactly as before.
     if (cacheRet == 0 && !gHddSupport.forceUpdate && cachedGames.count > 0) {
         gHddSupport.publishHdlGameList(&cachedGames);
+        hddLatchHdlList(hdlGen);
     } else {
         scanRet = hddGetHDLGamelist(&hddGamesNew);
         if (scanRet == 0) {
             hddUpdateGameListCache(&cachedGames, &hddGamesNew);
             gHddSupport.publishHdlGameList(&hddGamesNew);
+            hddLatchHdlList(hdlGen);
         } else {
             // Keep the last-good live list. On a first entry with no live list yet, a valid cache is
             // still a safer fallback than turning a transient scan failure into an empty page.
@@ -1934,6 +2157,19 @@ void *HddSource::game(item_list_t *itemList, int id)
                                                            (void *)gHddSupport.activeHdl(id);
 }
 
+#ifdef RETROACHIEVEMENTS
+const hdl_game_info_t *hddRaHdlGame(item_list_t *itemList, int id)
+{
+    HddSource *source = hddInstance();
+    if (source->rowView(itemList, id) == LIB_VIEW_PS1)
+        return NULL;
+    id = source->sourceId(itemList, id);
+    if (id < 0 || id >= (int)gHddSupport.hdlGames.count)
+        return NULL;
+    return gHddSupport.activeHdl(id);
+}
+#endif
+
 char *HddSource::name(item_list_t *itemList, int id)
 {
     int ps1 = rowView(itemList, id) == LIB_VIEW_PS1;
@@ -1968,7 +2204,8 @@ void HddSupport::renameVcd(int id, const char *newName)
     // folder is renamed within its partition, but a one-game PP.* install IS its partition label.
     // The list builder owns pfs1: and the backing arrays on the IO worker. Block it before copying
     // the selected storage identity and before temporarily mounting a pooled POPS partition RW.
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return;
     if (vcdGames != NULL && vcdParts != NULL && id >= 0 && id < vcdGameCount) {
         snprintf(oldName, sizeof(oldName), "%s", vcdGames[id].name);
         snprintf(part, sizeof(part), "%s", vcdParts[id]);
@@ -2181,7 +2418,8 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
         host::ui().msgBox(_l(_STR_PLEASE_WAIT), 0, NULL);
         return;
     }
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return;
 
     snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
     fileXioUmount(hddPrefix);
@@ -2257,7 +2495,8 @@ static void hddDoLaunchVcd(item_list_t *itemList, const char *name, const char *
         // Serialize against the HDD VCD/settings users of pfs1: before borrowing that scratch mount
         // to preserve the normal mc?:/POPSTARTER dependency staging. If the requested ELF itself is
         // already on pfs1:, never remount it out from under the pending keep-IOP load.
-        ioBlockOps(1);
+        if (!hddBlockIo())
+            return;
         if (strncasecmp(vcdElf, "pfs1:", 5) != 0)
             hddInstallPopstarterMcFromCommon();
         // Success intentionally leaves IO blocked. deinitEx re-blocks and tears the menu down next.
@@ -2270,11 +2509,12 @@ static void hddDoLaunchVcd(item_list_t *itemList, const char *name, const char *
             host::ui().msgBox(_l(_STR_PLEASE_WAIT), 0, NULL);
             return;
         }
-        ioBlockOps(1);
+        if (!hddBlockIo())
+            return;
 
         if (!hddResolveHddPopstarter(vcdElf, sizeof(vcdElf))) {
             // The APA resolver restored pfs0: to the normal data home on failure. Custom was already
-            // attempted BEFORE ioBlockOps(1), so go straight to the final MC tier here. Re-entering
+            // attempted BEFORE hddBlockIo(), so go straight to the final MC tier here. Re-entering
             // the generic custom resolver while IO is blocked can try to start another storage stack
             // or queue BDM work during teardown preparation.
             if (!vcdResolvePopstarterMcElf(vcdElf, sizeof(vcdElf))) {
@@ -2316,7 +2556,8 @@ void HddSource::launchVcd(item_list_t *itemList, const char *vcdName, config_set
     // Serialize against a queued HDD refresh that can use the same pfs1: slot and shared list. No art
     // cancellation is needed because the live pfs0: mount is not disturbed. Copy the result while the
     // worker remains blocked so a later refresh cannot invalidate the list storage passed to launch.
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return;
     int idx = gHddSupport.findVcdByName(vcdName);
     if (idx < 0) {
         // Cold path: the per-game __.POPS partition is unknown (vcdGames is only built while the HDD
@@ -2401,7 +2642,8 @@ static int hddTryNeutrinoLaunch(hdl_game_info_t *game, config_set_t *configSet)
     if (sbNeutrinoLoadCheats(gHDDPrefix, game->startup, configSet, neutrinoPath, neutrinoExtraArgs) < 0)
         return gAutoLaunchGame == NULL ? 1 : 0;
 #ifdef RETROACHIEVEMENTS
-    sbNeutrinoPrepareRA(gHDDPrefix, game->startup, "apa", neutrinoPath, neutrinoExtraArgs);
+    if (!sbGameRAOff(configSet))
+        sbNeutrinoPrepareRA(gHDDPrefix, game->startup, "apa", neutrinoPath, neutrinoExtraArgs);
 #endif
     if (sysNeutrinoArgsPreflight("apa", apaPart, game->startup, compatMode, gPS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, 0, -1, NULL) < 0)
         return gAutoLaunchGame == NULL ? 1 : 0; // autolaunch needs the native path to own its teardown
@@ -2429,7 +2671,8 @@ static int hddTryNeutrinoLaunch(hdl_game_info_t *game, config_set_t *configSet)
     }
 
     // MMCE cross-device game-id (#261); HDD emits no -mc args (no APA/pfs backing store, above), mask 0.
-    mmceSendGameID(game->startup, neutrinoPath, 0);
+    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    mmceSendGameID(game->startup, neutrinoPath, 0, neutrinoExtraArgs);
 
     // game->startup lives in gHddSupport.hdlGames / gAutoLaunchGame, freed below (deinitEx's itemCleanUp or the
     // explicit free). Copy it before the teardown so sysLaunchNeutrino's -elf build is not a UAF read.
@@ -2497,7 +2740,8 @@ static void hddLaunchDvrIso(int id, config_set_t *configSet)
     if (sysNeutrinoArgsPreflight("dvr", dvdPath, startup, compat, 0, neutrinoPath, args, video, gsmComp, 0, -1, NULL) < 0)
         return;
     sysNeutrinoWarnPadEmu(configSet);
-    mmceSendGameID(startup, neutrinoPath, 0);
+    sbNeutrinoAddHistory(startup, neutrinoPath, args);
+    mmceSendGameID(startup, neutrinoPath, 0, args);
     int mode = host::app().pathToMode(neutrinoPath);
     host::app().deinitEx(sbNeutrinoDeinitException(neutrinoPath) | KEEP_DVR_MOUNTS_EXCEPTION, HDD_MODE, mode);
     sysLaunchNeutrino("dvr", dvdPath, startup, compat, 0, neutrinoPath, args, video, gsmComp, 0, -1, NULL);
@@ -2537,7 +2781,7 @@ static int hddSyncForVMCMap(void)
 {
     int result = fileXioSync(hddPrefix, 0);
     if (result < 0)
-        LOG("HDDSUPPORT PFS sync before the VMC map read failed: %d\n", result);
+        diagLog("HDD VMC map: PFS sync %d", result);
     return result >= 0;
 }
 
@@ -2559,11 +2803,15 @@ int hddVMCMapFits(const char *path)
     if (gHDDPrefix == NULL || !hddSyncForVMCMap())
         return -1;
     nparts = hddGetPartitionInfo(gOPLPart, parts);
-    if (nparts <= 0 || nparts > 5)
+    if (nparts <= 0 || nparts > 5) {
+        diagLog("HDD VMC partition map: %d", nparts);
         return -1; // the launch check would not map this partition either
+    }
     nparts = hddGetFileBlockInfo(path, parts, blocks, HDD_VMC_MAP_ENTRIES);
     verdict = hddClassifyVMCMap(nparts);
     LOG("HDDSUPPORT VMC map check on %s: %d\n", path, nparts);
+    if (verdict != NATIVE_VMC_OK)
+        diagLog("HDD VMC map check on %s: %d", path, nparts);
     if (verdict == NATIVE_VMC_OK)
         return 1;
     return verdict == NATIVE_VMC_PFS_LIMIT ? 0 : -1;
@@ -2611,6 +2859,10 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     if (gAutoLaunchGame == NULL && id >= (int)gHddSupport.hdlGames.count && id < hddPs2GameCount() &&
         rowView(itemList, id) == LIB_VIEW_ISO) {
+        if (retroploreGameCore(configSet)) {
+            host::ui().warning("retrOPLore needs an APA/HDLoader partition for internal HDD games.", 8);
+            return;
+        }
         hddLaunchDvrIso(id, configSet);
         return;
     }
@@ -2625,6 +2877,22 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             LOG("HDD mini launch: no proven HDL partition at sector %u; refusing\n", (unsigned int)game->start_sector);
             return;
         }
+    }
+
+    if (const int profile = retroploreGameCore(configSet)) {
+        if (hddReadSectors(game->start_sector + OPL_HDD_MODE_PS2LOGO_OFFSET, 1, IOBuffer) < 0) {
+            host::ui().warning("Could not check the APA game image before starting retrOPLore.", 8);
+            return;
+        }
+        if (*(u32 *)IOBuffer == ZSO_MAGIC) {
+            host::ui().warning("retrOPLore needs an uncompressed APA/HDLoader game.", 8);
+            return;
+        }
+        char partition[sizeof(game->partition_name) + sizeof("hdl:")];
+        snprintf(partition, sizeof(partition), "hdl:%s", game->partition_name);
+        retroploreLaunch(configSet, profile, gHDDPrefix, HDD_MODE, "-bsd=ata", partition, false, game->startup,
+                         nullptr, gAutoLaunchGame != NULL);
+        return;
     }
 
     // D8: Neutrino core gets its own lean path FIRST -- everything below is native-core prep it
@@ -2651,7 +2919,8 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 LOG("HDDSUPPORT hdd_vmc_infos.parts[%d].length : 0x%X\n", i, hdd_vmc_infos.parts[i].length);
             }
             part_valid = 1;
-        }
+        } else
+            diagLog("HDD VMC partition map: %d", nparts);
     }
 
     if (part_valid) {
@@ -2687,7 +2956,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                             LOG("HDDSUPPORT hdd_vmc_infos.blocks[%d].count      : 0x%X\n", i, hdd_vmc_infos.blocks[i].count);
                         }
                     } else
-                        LOG("HDDSUPPORT VMC slot %d block mapping failed: %d\n", vmc_id, nparts);
+                        diagLog("HDD VMC slot %d map: %d", vmc_id + 1, nparts);
                 }
 
                 if (have_error) {
@@ -2751,12 +3020,13 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
     sbEnsureIgrUsbDrivers(compatMode);
 
+#ifdef RETROACHIEVEMENTS
+    RaPatchLaunch patch(gHDDPrefix, game->startup, configSet, NULL, game->start_sector);
+#endif
     if (gHDDPrefix != NULL) {
 #ifdef RETROACHIEVEMENTS
-        // RA: this game's watch list, settled before sysLaunchLoaderElf reads
-        // GetWatchCount() to decide whether the network modules travel with the
-        // launch. Absent is normal -- the game is simply not tracked.
-        sbLoadWatchList(gHDDPrefix, game->startup);
+        if (!sbGameRAOff(configSet))
+            sbLoadWatchList(gHDDPrefix, game->startup);
 #endif
         if ((result = sbLoadCheats(gHDDPrefix, game->startup, configSet)) < 0) {
             // #265: let the user back out instead of sitting through the whole load. The helper does
@@ -2766,11 +3036,19 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 return;
         }
         sbLoadImage(gHDDPrefix, game->startup);
+        sbLoadPnachPatches(gHDDPrefix, NULL, game->startup, configSet);
     } else {
+#ifdef RETROACHIEVEMENTS
+        ClearWatchList();
+#endif
+        pnachClearBlob();
         LOG("HDDSUPPORT launch: no persistent PFS data home; skipping HDD cheats/image sidecars\n");
     }
 
     settings = (struct cdvdman_settings_hdd *)((u8 *)irx + i);
+#ifdef RETROACHIEVEMENTS
+    sbSettleNetPad(configSet, &settings->common, 1); // here: a launch without a data home needs it too
+#endif
 
     // patch 48bit flag
     settings->common.media = hddIs48bit() & 0xff;
@@ -2809,6 +3087,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     // MMCE cross-device game-id (#261): push the HDL disc id to a present MMCE card before the HDD
     // teardown (self-probes mmce0/mmce1; no-ops if no card / feature off). Read `game` before deinit.
+    sysAddHistoryRecord(filename);
     mmceSendGameID(game->startup, NULL, 0);
 
     if (gAutoLaunchGame == NULL) {
@@ -2832,13 +3111,60 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     sysLaunchLoaderElf(filename, "HDD_MODE", size_irx, static_cast<void **>(irx), size_mcemu_irx, hdd_mcemu_irx, EnablePS2Logo, compatMode);
 }
 
-// #Size of an HDD PS1 row on the info screen. Pooled __.POPS and __.EMBER rows were measured by
-// the scan while their partition was mounted; a one-game PP. partition is never mounted by the scan,
-// so it is measured here, once: mount it read-only on the pfs1: scan slot, stat IMAGE0.VCD, unmount,
-// and cache the result in the row. Runs only on the thread holding the info-size gate (the IO
-// worker, which also owns the scan slot). The list can be republished meanwhile, so snapshot under
-// the UI lock and write back only if the same row is still there.
-static u32 hddVcdResolveSize(int id)
+int hddPs1IdPartition(item_list_t *itemList, int id, char *out, int outSize)
+{
+    if (itemList == NULL || out == NULL || outSize <= 0 || gHddSupport.vcdParts == NULL)
+        return 0;
+    int row = gsOf(itemList)->sourceId(itemList, id);
+    if (row < 0 || row >= gHddSupport.vcdGameCount || gHddSupport.vcdParts[row][0] == '\0')
+        return 0;
+    int n = snprintf(out, outSize, "hdd0:%s", gHddSupport.vcdParts[row]);
+    return n > 0 && n < outSize;
+}
+
+int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out, int outSize)
+{
+    if (partition == NULL || strncmp(partition, "hdd0:", 5) || name == NULL || out == NULL || outSize <= 0 ||
+        partition[5] == '\0' || strpbrk(partition + 5, ":/\\") != NULL)
+        return 0;
+    const char *part = partition + 5;
+    if (kind == PS1_ROW_VCD && vcdPopsPartitionTitleOffset(part)) {
+        // The validated PP label already supplies the serial, so no mount is needed.
+        if (vcdExtractGameId(part + 3, out, outSize))
+            return 1;
+        // Convert Form B (AAAA-NNNNN[.NN]) to canonical AAAA_NNN.NN before validation.
+        char normalized[16];
+        if (part[7] == '-' &&
+            snprintf(normalized, sizeof(normalized), "%.4s_%.3s.%.2s", part + 3, part + 8, part + 11) == 11 &&
+            vcdExtractGameId(normalized, out, outSize))
+            return 1;
+        int n = snprintf(out, outSize, "%.10s", part + 3);
+        return n > 0 && n < outSize;
+    }
+
+    // The persistent ART/CFG mount must never be disturbed. Do not steal an occupied scratch slot.
+    const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, partition);
+    if (!liveHome && fileXioMount("pfs1:", partition, FIO_MT_RDONLY) != 0)
+        return 0;
+    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
+    int found = 0;
+    if (kind == PS1_ROW_CUE) {
+        char image[640];
+        found = cueResolveFirstDiscImage(root, name, image, sizeof(image)) &&
+                retrogemGetPs1ImageGameID(image, out, outSize);
+    } else {
+        char image[256];
+        int n = snprintf(image, sizeof(image), "%s%s.VCD", root, name);
+        found = n > 0 && n < (int)sizeof(image) && retrogemGetVcdGameID(image, out, outSize);
+    }
+    if (!liveHome)
+        fileXioUmount("pfs1:");
+    return found;
+}
+
+// Pooled POPS rows carry their size from enumeration. For an Ember or one-game PP.
+// row, inspect only the selected game's partition and cache the result on that row.
+static u32 hddVcdResolveSize(int id, u8 *format = NULL)
 {
     char part[APA_IDMAX + 1], name[ISO_GAME_NAME_MAX + 1], mountSrc[64];
     struct stat st;
@@ -2849,38 +3175,84 @@ static u32 hddVcdResolveSize(int id)
         return 0;
     }
     u32 sizeMB = gHddSupport.vcdGames[id].sizeMB;
+    const bool sizeKnown = sizeMB != 0 || gHddSupport.vcdGames[id].ps1SizeKnown;
+    const bool ember = cueIsCueEntry(&gHddSupport.vcdGames[id]);
+    u8 image = ember ? gHddSupport.vcdGames[id].media : (u8)CUE_IMAGE_NONE;
     snprintf(part, sizeof(part), "%s", gHddSupport.vcdParts[id]);
     snprintf(name, sizeof(name), "%s", gHddSupport.vcdGames[id].name);
     host::ui().unlock();
 
-    if (sizeMB != 0 || !sbConfigStatSizeEnabled() || !hddIsPopsPartitionGame(part))
+    if (format != NULL)
+        *format = image;
+    if ((sizeKnown && image != CUE_IMAGE_PENDING) || !sbConfigStatSizeEnabled() || (!ember && !hddIsPopsPartitionGame(part)))
         return sizeMB;
 
     snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
-    fileXioUmount("pfs1:");
-    if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) < 0)
-        return 0;
-    if (stat("pfs1:/IMAGE0.VCD", &st) == 0)
-        sizeMB = (u32)(st.st_size >> 20);
-    fileXioUmount("pfs1:");
+    const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, mountSrc);
+    if (!liveHome) {
+        // Recover the scratch slot if the previous unmount was busy.
+        fileXioUmount("pfs1:");
+        if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) != 0)
+            return sizeMB;
+    }
+    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
+    bool measured = false;
+    if (ember) {
+        const u32 trackSize = cueGameSizeMB(root, name, image, measured);
+        if (measured)
+            sizeMB = trackSize;
+    } else {
+        char imagePath[24];
+        snprintf(imagePath, sizeof(imagePath), "%sIMAGE0.VCD", root);
+        measured = stat(imagePath, &st) == 0;
+        if (measured)
+            sizeMB = (u32)(st.st_size >> 20);
+    }
+    if (!liveHome)
+        fileXioUmount("pfs1:");
+    if (format != NULL)
+        *format = image;
 
     host::ui().lock();
-    if (gHddSupport.vcdGames != NULL && id < gHddSupport.vcdGameCount && strcmp(gHddSupport.vcdGames[id].name, name) == 0)
-        gHddSupport.vcdGames[id].sizeMB = sizeMB;
+    if (gHddSupport.vcdGames != NULL && gHddSupport.vcdParts != NULL && id < gHddSupport.vcdGameCount &&
+        strcmp(gHddSupport.vcdGames[id].name, name) == 0 && strcmp(gHddSupport.vcdParts[id], part) == 0 &&
+        cueIsCueEntry(&gHddSupport.vcdGames[id]) == ember) {
+        if (measured) {
+            gHddSupport.vcdGames[id].sizeMB = sizeMB;
+            gHddSupport.vcdGames[id].ps1SizeKnown = 1;
+        }
+        if (ember && image != CUE_IMAGE_PENDING)
+            gHddSupport.vcdGames[id].media = image;
+    }
     host::ui().unlock();
     return sizeMB;
 }
 
-// HDD-backed PS1 favourites take the owner row's size by name.
+// Direct Info rows carry their exact owner entry; favourites carry a stack copy.
 void HddSource::ps1Size(item_list_t *, base_game_info_t *game, config_set_t *config)
 {
     if (game == NULL || config == NULL || !sbConfigStatSizeEnabled())
         return;
     host::ui().lock();
-    int id = gHddSupport.findVcdByName(game->name);
+    int id = -1;
+    if (gHddSupport.vcdGames != NULL) {
+        for (int i = 0; i < gHddSupport.vcdGameCount; i++) {
+            if (game == &gHddSupport.vcdGames[i]) {
+                id = i;
+                break;
+            }
+        }
+    }
+    if (id < 0)
+        id = gHddSupport.findVcdByName(game->name);
     host::ui().unlock();
-    if (id >= 0)
-        configSetInt(config, CONFIG_ITEM_SIZE, hddVcdResolveSize(id));
+    if (id >= 0) {
+        u8 image = CUE_IMAGE_NONE;
+        configSetInt(config, CONFIG_ITEM_SIZE, hddVcdResolveSize(id, &image));
+        const char *format = cueImageFormat(image);
+        if (format != NULL)
+            configSetStr(config, CONFIG_ITEM_FORMAT, format);
+    }
 }
 
 config_set_t *HddSource::config(item_list_t *itemList, int id)
@@ -2894,17 +3266,23 @@ config_set_t *HddSource::config(item_list_t *itemList, int id)
     // return a runtime-only config instead of dereferencing a NULL prefix or hiding the whole list.
     if (rowView(itemList, id) == LIB_VIEW_PS1) {
         int vcdRow = sourceId(itemList, id);
-        hddVcdResolveSize(vcdRow); // PP. rows: measured on the info screen only; cached in the row
+        hddVcdResolveSize(vcdRow); // Lazy details are cached on the selected row.
         base_game_info_t *g = gHddSupport.activeVcd(vcdRow);
-        if (gHDDPrefix != NULL)
-            return sbPopulateConfig(g, gHDDPrefix, "/");
+        if (gHDDPrefix != NULL) {
+            char partition[64];
+            const char *memoRoot = hddPs1IdPartition(itemList, id, partition, sizeof(partition)) ? partition : gHDDPrefix;
+            return sbPopulateConfigIn(g, gHDDPrefix, "/", NULL, memoRoot);
+        }
 
         config = configAlloc(0, NULL, NULL);
         if (config == NULL)
             return NULL;
         configSetStr(config, CONFIG_ITEM_NAME, g->name);
         configSetInt(config, CONFIG_ITEM_SIZE, g->sizeMB);
-        configSetStr(config, CONFIG_ITEM_FORMAT, "VCD");
+        // An Ember row shares this array: badge the image it boots, as sbPopulateConfig does.
+        const char *format = cueIsCueEntry(g) ? cueImageFormat(g) : "VCD";
+        if (format != NULL)
+            configSetStr(config, CONFIG_ITEM_FORMAT, format);
         sbSetDiscAttributes(config, 1, 1);
         configSetStr(config, CONFIG_ITEM_STARTUP,
                      vcdExtractGameId(g->name, vcdId, sizeof(vcdId)) ? vcdId : g->name);
@@ -2923,8 +3301,12 @@ config_set_t *HddSource::config(item_list_t *itemList, int id)
     if (gHDDPrefix != NULL) {
         snprintf(path, sizeof(path), "%sCFG/%s.cfg", gHDDPrefix, game->startup);
         config = configAlloc(0, NULL, path);
-        if (config != NULL)
-            configRead(config); // Does not matter if the config file exists or not.
+        if (config != NULL) {
+            if (configRead(config))
+                config->allowEmptyFileRemoval();
+            else
+                config->allowEmptyFileRemovalAfterWrite();
+        }
     } else {
         config = configAlloc(0, NULL, NULL); // metadata only; no unsafe/imaginary save destination
     }
@@ -2985,6 +3367,7 @@ void HddSource::cleanUp(item_list_t *itemList, int exception)
         LOG("HDDSUPPORT CleanUp: art worker abandoned mid-read -- leaving pfs mounted\n");
         if ((*hddInstance()).enabled) {
             hddFreeHDLGamelist(&gHddSupport.hdlGames);
+            gHddSupport.hdlListBuilt = 0;
             gHddSupport.freeVcdGameList();
             hddDvrCleanUp(1); // never unmount beneath an abandoned reader
         }
@@ -2993,6 +3376,7 @@ void HddSource::cleanUp(item_list_t *itemList, int exception)
 
     if ((*hddInstance()).enabled) {
         hddFreeHDLGamelist(&gHddSupport.hdlGames);
+        gHddSupport.hdlListBuilt = 0;
         gHddSupport.freeVcdGameList();
         hddDvrCleanUp(exception & (KEEP_DVR_MOUNTS_EXCEPTION | KEEPIOP_EXCEPTION));
 
@@ -3043,6 +3427,7 @@ void HddSource::shutdown(item_list_t *itemList)
 
     if ((*hddInstance()).enabled) {
         hddFreeHDLGamelist(&gHddSupport.hdlGames);
+        gHddSupport.hdlListBuilt = 0;
         gHddSupport.freeVcdGameList();
         hddDvrCleanUp(0);
         fileXioUmount("pfs1:");
@@ -3245,6 +3630,9 @@ void hddIopWasReset(void)
 {
     gHddSupport.modulesLoaded = gHddSupport.modulesLoadCount = gHddSupport.supportModulesLoaded = 0;
     hddDvrDrvLoaded = hddDvrDriverTried = hddDvrDriverReady = 0;
+    // pfs0: went with the modules. With the HDD page Off the source never registered, so no cleanUp ran to
+    // clear this; left set, hddMountSupportHome takes the home for mounted and settings on APA cannot save.
+    gHDDPrefix = NULL;
 }
 
 int hddModulesAreLoaded(void)
@@ -3255,6 +3643,13 @@ int hddModulesAreLoaded(void)
 void hddVcdInvalidateCache(void)
 {
     gHddSupport.invalidateVcdCache();
+}
+
+void hddRequestHdlRescan(void)
+{
+    gHddSupport.hdlRescanGen++;
+    gHddSupport.forceUpdate = 1;
+    gHddSupport.hdlListBuilt = 0;
 }
 
 int hddGetLiveOplHomeSelection(void)
@@ -3364,7 +3759,8 @@ int HddSource::saveCueSettings(item_list_t *itemList, int id, const char *name, 
         return 0;
 
     // The scan and this write share pfs1:. Leave the live pfs0: data-home mount alone.
-    ioBlockOps(1);
+    if (!hddBlockIo())
+        return 0;
     idx = gHddSupport.findVcdByName(name);
     if (idx < 0) {
         gHddSupport.buildVcdGameList();

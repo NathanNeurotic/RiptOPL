@@ -12,6 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 gui = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
 dialogs = (ROOT / "src/ui/dialogs.cpp").read_text(encoding="utf-8")
+shell_h = (ROOT / "include/settingshell.h").read_text(encoding="utf-8")
+nav = (ROOT / "src/ui/settingsnav.cpp").read_text(encoding="utf-8")
 failures = []
 
 
@@ -49,21 +51,29 @@ page = function(gui, "static int guiSettingsShowLanguage(")
 for needle in ("guiCopyNameList((const char **)lngGetGuiList())", "if (langNamesSnap == NULL)",
                "guiGameShowOSDLanguageConfig(1);\n        gSettingsShell.markSavePending();",
                "if (langID != lngGetGuiValue())", "applyConfig(-1, langID, 1);",
+               "} else if (langID == 0 && guiLanguagePickAccepted) {",
+               "result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);", "configSetStr(opl, CONFIG_OPL_LANGUAGE, langNamesSnap[0]);",
                "guiFreeNameList(langNamesSnap);", "gSettingsShell.endDialog();",
                "return gSettingsShell.pageResult(result);"):
     if needle not in page:
         failures.append(f"guiSettingsShowLanguage missing: {needle}")
+# A cancelled picker restores the value but still reports it modified: only a confirmed step is a pick.
+upd = function(gui, "static int guiSettingsLanguageUpdater(")
+for needle in ("if (getKeyOn(guiCancelKey()))\n        guiLanguagePickPending = 0;\n    else if (modified)\n        guiLanguagePickPending = 1;",
+               "else if (guiLanguagePickPending && getKeyOn(guiConfirmKey())) {"):
+    if needle not in upd:
+        failures.append(f"guiSettingsLanguageUpdater missing: {needle}")
 if page and page.index("guiCopyNameList(") > page.index("guiUnlock();"):
     failures.append("the name snapshot must be taken under the GUI lock")
 
-enum = re.search(r"enum gui_settings_page \{(.*?)\};", gui, re.S)
+enum = re.search(r"enum gui_settings_page \{(.*?)\};", shell_h, re.S)
 order = [n.strip() for n in enum.group(1).split(",") if n.strip()] if enum else []
 if order[:3] != ["SETTINGS_SOURCES = 0", "SETTINGS_GENERAL", "SETTINGS_LANGUAGE"] or order[-1] != "SETTINGS_PAGE_COUNT":
     failures.append("Language must be the third Settings page")
-labels = function(gui, "int SettingsShell::showIndex(")
-if labels.find("_l(_STR_GENERAL_SYSTEM),\n        _l(_STR_LANGUAGE),") < 0:
-    failures.append("the Settings index must list Language after General & System")
-if not re.search(r"case SETTINGS_LANGUAGE:\s*result = guiSettingsShowLanguage\(\);", gui):
+# The page is the System category's first tab, shown whole.
+if "    // System\n    {_STR_LANGUAGE, NULL, SETTINGS_LANGUAGE, NULL},\n" not in nav:
+    failures.append("the System category must open on the Language page")
+if not re.search(r"case SETTINGS_LANGUAGE:\s*return guiSettingsShowLanguage\(\);", gui):
     failures.append("the Settings shell must dispatch the Language page")
 if '"%d/8"' in gui:
     failures.append("the page indicator must follow SETTINGS_PAGE_COUNT")

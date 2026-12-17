@@ -24,6 +24,18 @@ from markdownify import MarkdownConverter
 REPO = "https://github.com/NathanNeurotic/RiptOPL"
 SITE = "https://nathanneurotic.github.io/RiptOPL/"
 WIKI = REPO + "/wiki/"
+CREATOR = SITE + "theme-creator.html"
+GALLERY = "https://nathanneurotic.github.io/RiptOPL-Themes/"
+# The Theme Creator ad, first on the wiki's Home (the picture is the site's, assets/theme-creator-ad.jpg).
+CREATOR_BANNER = (f"[![Make your own RiptOPL theme: drag things around on a live PS2 preview, add your own art and fonts, "
+                  f"then download a ready-to-play thm_<Name>.tar. Start creating.]({SITE}assets/theme-creator-ad.jpg)]({CREATOR})\n\n"
+                  f"**[Open the Theme Creator]({CREATOR})** · [Browse community themes]({GALLERY})\n\n")
+# The maintainer's notice (2026-11-28), first on the wiki's Home and atop the sidebar of every page. Same
+# words as the README, the site and every release description (tools/release_table.py); keep them exact.
+EXPERIMENTAL_NOTICE = ("[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit Recommended for Best "
+                       "Reliability and Compatibility.")
+NOTICE_BANNER = (f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
+                 f"> Regular Build Kit: `RIPTOPL-<version>.zip` from the [Releases]({REPO}/releases/latest) page.\n\n")
 ROOT = None  # Explicit output checkout, selected by --wiki.
 MD = MarkdownIt("commonmark", {"html": True}).enable("table")
 COMPAT_BUILDER = '''"""Compatibility entry point; the reviewed builder now lives in the source repository."""
@@ -161,6 +173,8 @@ PAIRS = {
     "Game-Library": "docs/GAME-LIBRARY.md",
 }
 SITE_MAP = {name + ".html": page for group in SITE_GROUPS.values() for name, page, _ in group}
+# Website tools that only work in a browser get no wiki page; links to them stay on the website.
+SITE_ONLY = {"theme-creator.html"}
 
 # Retain existing wiki URLs and source heading anchors without a second full copy
 # of the same subject. The current guide is in the wiki; source-only details stay
@@ -226,6 +240,15 @@ def rewrite_url(url, kind, origin, sha, image=False):
 
 
 class Converter(MarkdownConverter):
+    def convert_table(self, el, text, parent_tags):
+        # Pipe tables only support column headers; converting a row header to a
+        # data cell loses its semantics and trips the table structure validator.
+        # Keep such tables as HTML, with the already rewritten links and anchors.
+        # Encode newlines so a blank line cannot terminate the Markdown HTML block.
+        if el.select_one('tbody th, th[scope="row"], th[scope="rowgroup"]'):
+            return "\n\n" + str(el).replace("\n", "&#10;") + "\n\n"
+        return super().convert_table(el, text, parent_tags)
+
     def convert_code(self, el, text, parent_tags):
         result = super().convert_code(el, text, parent_tags)
         if {"td", "th"} & parent_tags:
@@ -284,6 +307,16 @@ def convert_site(path, sha):
         raise ValueError(f"No main.content in {path}")
     for tag in main.select("script, style, button, input, .toc, footer, .fork-gap-controls, .fork-gap-count, .directory-alpha"):
         tag.decompose()
+    # The Lite picker uses adjacent bold labels and small descriptions, visually
+    # separated by CSS. In Markdown, **Name**Description can fail the closing
+    # delimiter rule and expose literal asterisks. Give each option a paragraph
+    # and separate the label from its description without dropping any text.
+    for label in main.select("#lite-selector .lite-devices label"):
+        for title in label.select("b, strong"):
+            description = title.find_next_sibling("small")
+            if description is not None:
+                title.insert_after(" ")
+        label.name = "p"
     # Retain every explicit website anchor, including anchors on containers.
     for tag in list(main.select("[id]")):
         anchor = soup.new_tag("a", attrs={"name": tag["id"]})
@@ -404,7 +437,7 @@ def link(label, page):
 
 def home(source_sha):
     media = f"{REPO}/raw/{source_sha}/docs/assets/ui"
-    text = f"""> [!NOTE]
+    text = NOTICE_BANNER + CREATOR_BANNER + f"""> [!NOTE]
 > This is the wiki of **RiptOPL**, the C++ edition built with ps2build, where RiptOPL is developed.
 > The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader).
 
@@ -428,26 +461,20 @@ and translation maintenance are covered under {link('Languages', 'Languages')}.
 
 ## See the interface
 
-| Korium | IncebtIon |
+| List | Grid |
 | --- | --- |
-| ![RiptOPL five-cover sample library — Korium]({media}/coverflow-five.png) | ![RiptOPL five-cover sample library — IncebtIon]({media}/incebtion/coverflow-five.png) |
+| ![RiptOPL List view]({media}/list.png) | ![RiptOPL Grid view]({media}/grid.png) |
 
-Korium and IncebtIon v1.2.0-Beta-4052, captured in RIPPCSX2 with a widescreen sample library.
-The 12 sample titles are non-bootable placeholders with matching cover artwork.
+| Coverflow (3) | Coverflow (5) |
+| --- | --- |
+| ![RiptOPL three-cover carousel]({media}/coverflow-three.png) | ![RiptOPL five-cover carousel]({media}/coverflow-five.png) |
+
+| PSBBN Flow | Grid (7×2) |
+| --- | --- |
+| ![RiptOPL PSBBN Flow]({media}/psbbn-flow.png) | ![RiptOPL Grid with seven columns]({media}/grid-7x2.png) |
+
+The built-in PSBBN theme uses the same library across all six views. Captured in PCSX2.
 {link('More screenshots and capture notes', 'UI-Captures')}.
-
-| Korium | IncebtIon |
-| --- | --- |
-| ![Okami game information with matching screenshot artwork — Korium]({media}/info-okami.png) | ![Okami game information with matching screenshot artwork — IncebtIon]({media}/incebtion/info-okami.png) |
-
-<details>
-<summary>Watch the library views in motion (24-second GIF)</summary>
-
-| Korium | IncebtIon |
-| --- | --- |
-| ![List, three-cover, five-cover and PSBBN Flow browsing — Korium]({media}/library-tour.gif) | ![List, three-cover, five-cover and PSBBN Flow browsing — IncebtIon]({media}/incebtion/library-tour.gif) |
-
-</details>
 
 ## Choose a starting point
 
@@ -491,7 +518,8 @@ a guide does not establish hardware compatibility.
 
 
 def sidebar():
-    text = "**" + link("RiptOPL Wiki", "Home") + "**\n\n"
+    text = f"> [!WARNING]\n> **{EXPERIMENTAL_NOTICE}**\n\n" + "**" + link("RiptOPL Wiki", "Home") + "**\n\n"
+    text += f"🎨 **[Theme Creator]({CREATOR})**: make your own theme\n\n"
     for group, pages in SITE_GROUPS.items():
         text += f"**{group}**\n\n"
         text += "\n".join("- " + link(title, page) for _, page, title in pages) + "\n\n"
@@ -562,7 +590,7 @@ publication job or additional credential configured by this setup.
 
 - Source: [{source_sha[:12]}]({REPO}/commit/{source_sha})
 - Website: [{site_sha[:12]}]({REPO}/commit/{site_sha})
-- All website HTML pages are included, with explicit source-to-wiki mappings.
+- Every website HTML page is included, with explicit source-to-wiki mappings, except browser-only tools ({', '.join(sorted(SITE_ONLY))}), which stay on the website.
 - Current user/developer references are included. Overlapping references keep their old URLs and anchors as short indexes pointing to the current guide and pinned source sections.
 - `_tools/manifest.json` records source revisions, per-page origins, output hashes and validation counts.
 
@@ -625,6 +653,10 @@ def validate(pages, stubs=()):
     return checked
 
 
+# Project links and translated-wiki links (same lists as https://github.com/NathanNeurotic/NathanNeurotic/tree/main/project-links).
+PROJECT_LINKS = '**RiptOPL** · [PS2-Servers](https://github.com/NathanNeurotic/PS2-Servers) · [launcHER](https://github.com/NathanNeurotic/launcHER) · [Simple-Media-System](https://github.com/NathanNeurotic/Simple-Media-System) · [POPSLoader](https://github.com/NathanNeurotic/POPSLoader) · [PlayStation 2 Software Plaza](https://github.com/NathanNeurotic/PS2SP)\n\nTranslate this wiki (automatic, by Google): [Español](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=es&_x_tr_hl=es) · [Português (Brasil)](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=pt&_x_tr_hl=pt) · [Português](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=pt-PT&_x_tr_hl=pt-PT) · [Français](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=fr&_x_tr_hl=fr) · [Deutsch](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=de&_x_tr_hl=de) · [Italiano](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=it&_x_tr_hl=it) · [Nederlands](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=nl&_x_tr_hl=nl) · [Dansk](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=da&_x_tr_hl=da) · [Svenska](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=sv&_x_tr_hl=sv) · [Polski](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=pl&_x_tr_hl=pl) · [Čeština](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=cs&_x_tr_hl=cs) · [Hrvatski](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=hr&_x_tr_hl=hr) · [Српски](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=sr&_x_tr_hl=sr) · [Български](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=bg&_x_tr_hl=bg) · [Русский](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=ru&_x_tr_hl=ru) · [Ελληνικά](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=el&_x_tr_hl=el) · [Magyar](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=hu&_x_tr_hl=hu) · [Română](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=ro&_x_tr_hl=ro) · [Galego](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=gl&_x_tr_hl=gl) · [Shqip](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=sq&_x_tr_hl=sq) · [Türkçe](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=tr&_x_tr_hl=tr) · [العربية](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=ar&_x_tr_hl=ar) · [فارسی](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=fa&_x_tr_hl=fa) · [日本語](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=ja&_x_tr_hl=ja) · [한국어](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=ko&_x_tr_hl=ko) · [简体中文](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN) · [繁體中文](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=zh-TW&_x_tr_hl=zh-TW) · [Tiếng Việt](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=vi&_x_tr_hl=vi) · [ລາວ](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=lo&_x_tr_hl=lo) · [Bahasa Indonesia](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=id&_x_tr_hl=id) · [Filipino](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=tl&_x_tr_hl=tl) · [Cebuano](https://github-com.translate.goog/NathanNeurotic/RiptOPL/wiki?_x_tr_sl=en&_x_tr_tl=ceb&_x_tr_hl=ceb)\n'
+
+
 def main():
     global ROOT
     parser = argparse.ArgumentParser(description=__doc__)
@@ -642,7 +674,7 @@ def main():
         if git(path, "status", "--porcelain"):
             raise ValueError(f"Source checkout is dirty: {path}")
     source_sha, site_sha = git(source, "rev-parse", "HEAD"), git(site, "rev-parse", "HEAD")
-    discovered = {p.name for p in site.glob("*.html")}
+    discovered = {p.name for p in site.glob("*.html")} - SITE_ONLY
     if discovered != set(SITE_MAP):
         raise ValueError(f"Website mapping differs: {discovered.symmetric_difference(SITE_MAP)}")
     pages, origins = {}, {}
@@ -674,7 +706,7 @@ def main():
         add(page, text, "source", origin, source_sha)
     add("Home", home(source_sha), "wiki", None, None)
     add("_Sidebar", sidebar(), "wiki", None, None)
-    add("_Footer", f"{link('Wiki home', 'Home')} · [Documentation website]({SITE}) · [Repository]({REPO}) · {link('Wiki maintenance', 'Wiki-Maintenance')}\n", "wiki", None, None)
+    add("_Footer", f"{link('Wiki home', 'Home')} · [Documentation website]({SITE}) · [Repository]({REPO}) · {link('Wiki maintenance', 'Wiki-Maintenance')}\n\n" + PROJECT_LINKS, "wiki", None, None)
     add("Wiki-Maintenance", maintenance(source_sha, site_sha), "wiki", None, None)
     checked = validate(pages)
     for path, expected in ((source, source_sha), (site, site_sha)):

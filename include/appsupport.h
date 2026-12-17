@@ -33,7 +33,8 @@ typedef struct
 
 item_list_t *appGetObject(int initOnly);
 int appIsReadOnly(item_list_t *itemList, int id); // 1 if the app is on a read-only server (no Rename or Delete)
-int appGetArtMode(const char *startup);
+// *chosen (when given) is set to 1 when Apps Art Source names a device that is not Off, else 0.
+int appGetArtMode(const char *startup, int *chosen = NULL);
 void appLaunchElfPath(const char *path); // the File Manager's Run; returns only when nothing started
 
 #endif

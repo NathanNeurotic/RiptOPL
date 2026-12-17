@@ -116,6 +116,45 @@ int main()
     igrmTestPage(&in, 1, 3, -1, 1, 1, rgb);
     CHECK(count_colour(rgb, PW * PH, C_WARN) > 10);
     put_ppm("cheats-full", rgb, PW, PH);
+    // ---- SCREEN POSITION (issue 722): listed only with GSM on, shows the offsets from the launch position
+    {
+        int xy[2] = {-8, 6};
+        in.gsmXY = xy;
+        in.gsmX0 = 4;
+        in.gsmY0 = 0;
+        igrmListItems(&in);
+        int at = -1;
+        for (int i = 0; i < igrmItems; i++)
+            if (igrmIds[i] == IT_SCREEN)
+                at = i;
+        CHECK(at > 1 && igrmIds[at + 1] == IT_EXIT);
+        igrmTestPage(&in, 0, at, 0, 2, 2, rgb);
+        CHECK(igrmLines <= IGRM_LINES);
+        put_ppm("screen", rgb, PW * 2, PH * 2);
+        igrmTestPage(&in, 0, at, 1, 2, 2, rgb); // adjusting: the offsets in gold
+        CHECK(igrmLines <= IGRM_LINES);
+        CHECK(count_colour(rgb, PW * 2 * PH * 2, C_GOLD) > 20);
+        put_ppm("screen-adjust", rgb, PW * 2, PH * 2);
+        char t[24];
+        igrmSigned(igrmSigned(t, "X ", xy[0] - in.gsmX0), "   Y ", xy[1] - in.gsmY0);
+        CHECK(!strcmp(t, "X -12   Y 6"));
+#ifdef IGRM_ACH
+        // all six items (cheats, achievements and GSM): every row stays above the second separator
+        in.raBuilt = 1;
+        igrmListItems(&in);
+        CHECK(igrmItems == 6);
+        for (int sel = 0; sel < 6; sel += 5) {
+            igrmTestPage(&in, 0, sel, 0, 1, 1, rgb);
+            CHECK(count_colour(rgb + ROW_SEP2 * PW * 3, PW * (PH - ROW_SEP2), C_ITEM) == 0);
+            CHECK(count_colour(rgb + ROW_SEP2 * PW * 3, PW * (PH - ROW_SEP2), C_SEL) == 0);
+        }
+        put_ppm("six-items", rgb, PW, PH);
+        in.raBuilt = 0;
+#endif
+        in.gsmXY = NULL;
+        igrmListItems(&in);
+        CHECK(igrmItems == 4);
+    }
     // a 16-bit frame: two bytes a pixel, the alpha bit set
     igrmBpp = 2;
     igrmRenderLine(rgb, 0);
@@ -216,6 +255,19 @@ int main()
     CHECK(igrmBp == 0 && igrmBw == 10 && igrmPsm == 0 && igrmBpp == 4);
     CHECK(igrmSx == 1 && igrmSy == 1); // shown width unknown: the panel fits a 320 wide picture
     CHECK(igrmX == (320 - PW) / 2 && igrmY == (224 - PH) / 2);
+    // the same in interlaced FRAME mode, known from SetGsCrt alone: 224 lines is one field already, not halved again
+    GSMSourceSetGsCrt[0] = 1;
+    GSMSourceSetGsCrt[1] = 2;
+    GSMSourceSetGsCrt[2] = 1;
+    CHECK(igrmFindFrame() == 2);
+    CHECK(igrmSy == 1 && igrmY == (224 - PH) / 2);
+    // and a DISPLAY recorded in that mode is halved: 448 raster lines show a 224 line buffer
+    GSMSourceGSRegs[SRC_PMODE] = 1;
+    GSMSourceGSRegs[SRC_DISPLAY1] = display(636, 50, 4, 0, 2559, 447);
+    CHECK(igrmFindFrame() == 2);
+    CHECK(igrmSy == 1 && igrmY == (224 - PH) / 2);
+    memset(GSMSourceGSRegs, 0, sizeof(GSMSourceGSRegs));
+    memset(GSMSourceSetGsCrt, 0, sizeof(GSMSourceSetGsCrt));
     // a DISPLAY the game wrote from its own code still sizes that frame: 512 x 448 shown, the panel at scale 2
     GSMSourceGSRegs[SRC_PMODE] = 1;
     GSMSourceGSRegs[SRC_DISPLAY1] = display(636, 50, 4, 0, 2559, 447);

@@ -23,6 +23,7 @@
 #include "include/ioman.h"
 #include "include/lang.h"
 #include "include/themes.h"
+#include "include/themeint.h"
 #include "include/favsupport.h" // gFAVStartMode -- Favourites Start Mode row
 #include "include/pad.h"
 #include "include/menuwatch.h" // menuWatchStep: where the frame is, for the diagnostic freeze report
@@ -42,7 +43,9 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/pggsm.h"
 #include "include/cheatman.h"
-#include "include/sound.h"
+#ifdef RETROACHIEVEMENTS
+#include "include/pclaunch.h"
+#endif
 #include "include/guigame.h"
 #include "include/texcache.h"
 #include "include/appsupport.h" // appGetObject() -- push a live Art Delay change onto the APPS list
@@ -72,6 +75,9 @@ void Gui::init()
     frameHook_ = nullptr;
     terminate_ = false;
     initComplete_ = false;
+    mainLoopStarted_ = false;
+    guiThreadId_ = GetThreadId();
+    pendingToastId_ = -1;
     queueSema_.init_count = 1;
     queueSema_.max_count = 1;
     queueSema_.option = 0;
@@ -83,10 +89,13 @@ void Gui::init()
     reloadScreenExtents();
 
     plasma_.init();
+    ambient_.init();
 }
 
 void Gui::shutdown()
 {
+    mainLoopStarted_ = false;
+    ambient_.shutdown();
     plasma_.shutdown();
 
     ops_.shutdown();
@@ -119,10 +128,19 @@ void Gui::startFrame()
     guiFrameId++;
 }
 
-void Gui::endFrame()
+bool Gui::tryStartHandoffFrame()
 {
-    rmEndFrame();
-    gFrames.endFrame();
+    // A missed progress frame must not prevent the next worker completion check.
+    if (!lockReady_ || PollSema(lockSema_) < 0)
+        return false;
+    rmStartFrame();
+    guiFrameId++;
+    return true;
+}
+
+void Gui::endFrame(bool updaterWait)
+{
+    rmEndFrame(updaterWait); // also ticks the HUD frame clock (gFrames)
 
     unlock();
 
@@ -141,9 +159,19 @@ void Gui::reloadScreenExtents()
     rmGetScreenExtents(&gGuiScreenWidth, &gGuiScreenHeight);
 }
 
-void Gui::drawBackground()
+void Gui::drawBackground(bool animate)
 {
-    plasma_.draw(gTheme->bgColor, gTheme->plasBlendColor, gGuiScreenWidth, gGuiScreenHeight);
+    if (animate)
+        plasma_.draw(gTheme->bgColor, gTheme->plasBlendColor, gGuiScreenWidth, gGuiScreenHeight);
+    else
+        plasma_.drawStill(gGuiScreenWidth, gGuiScreenHeight);
+}
+
+void Gui::drawAmbientEffects()
+{
+    if (gTheme == NULL)
+        return;
+    ambient_.draw(gEnableAmbientEffects != 0, clock(), rmFramesDrawn, gTheme->bgColor, gTheme->textColor, gGuiScreenWidth, gGuiScreenHeight);
 }
 
 void Gui::showAbout()
@@ -165,7 +193,7 @@ void Gui::showAbout()
 #endif
     );
 
-    diaExecuteDialog(diaAbout, -1, 1, NULL);
+    diaShowPage(diaAbout);
 }
 
 int Gui::showKeyboard(char *value, int maxLength)
@@ -201,7 +229,13 @@ void Gui::handleOp(struct gui_update_t *item)
             break;
 
         case GUI_OP_APPEND_MENU:
-            result = submenuAppendItem(item->menu.subMenu, item->submenu.icon_id, item->submenu.text, item->submenu.id, item->submenu.text_id);
+            // Append at the tail this menu already tracks. submenuAppendItem walks from the pointer it is
+            // given to the end of the list (and only writes through it when the list is empty), so handing
+            // it the head made every row re-walk all the rows before it. `last` is the tail whenever the
+            // list is not empty: it is set below on every append, recomputed after a sort and cleared
+            // with the list.
+            result = submenuAppendItem((*item->menu.subMenu != NULL && item->menu.menu->last != NULL) ? &item->menu.menu->last : item->menu.subMenu,
+                                       item->submenu.icon_id, item->submenu.text, item->submenu.id, item->submenu.text_id);
             // OOM: retain the previous tail, cursor and wrap navigation state.
             if (result == NULL) {
 #ifdef RETROACHIEVEMENTS
@@ -212,6 +246,7 @@ void Gui::handleOp(struct gui_update_t *item)
             result->item.isFolder = item->submenu.isFolder; // folder-browse row marker
             result->item.lastPlayed = item->submenu.lastPlayed;
             result->item.favourited = item->submenu.favourited;
+            result->item.hideState = item->submenu.hideState; // Hide Game entry, resolved on the I/O thread
 #ifdef RETROACHIEVEMENTS
             result->item.raBadged = item->submenu.raBadged; // RA cover mark, resolved on the I/O thread
             result->item.raText = item->submenu.raText;     // the row owns the snapshot now
@@ -228,6 +263,7 @@ void Gui::handleOp(struct gui_update_t *item)
             if (item->submenu.selected) { // restore cursor or select the remembered last-played game
                 item->menu.menu->current = result;
                 item->menu.menu->pagestart = result;
+                item->menu.menu->page_gen = 0;
                 item->menu.menu->remindLast = 1;
 
                 // Last Played Auto Start
@@ -266,10 +302,11 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->last = tail;
             }
 
-            if (!item->menu.menu->remindLast)
+            if ((!item->menu.preserveSelection && !item->menu.menu->remindLast) || item->menu.menu->current == NULL)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;
+            item->menu.menu->page_gen = 0;
             break;
 
         case GUI_OP_ADD_HINT:
@@ -313,10 +350,14 @@ void Gui::pollPads()
     // that has queued work but nothing running, which closes the lost-wakeup class outright.
     // O(1), never blocks, and every call inside it is GUI-thread-only by design.
     cacheTickArt();
+
+    // Per-game background music: switches track once the highlight has settled on a game.
+    bgmFocusTick(&cacheHasPendingArt, &artIndexMayExistCached, &artIndexNoteAbsent);
 }
 
 void Gui::mainLoop()
 {
+    mainLoopStarted_ = true;
     gNotifications.reset();
     gNotifications.check(true, true);
 
@@ -353,6 +394,7 @@ void Gui::mainLoop()
         // something the user just asked for), independent of gEnableNotifications.
         gNotifications.drawRA();
 #endif
+        showPendingToast();
         gNotifications.drawToast();
 
         // handle deferred operations
@@ -367,9 +409,17 @@ void Gui::mainLoop()
         menuWatchStep(MENUWATCH_INPUT);
         gScreens.dispatchInput();
 
+#ifdef RETROACHIEVEMENTS
+        /* RA: a game requested by the xeRAbora PC client. Runs outside the
+           frame bracket so launch deinit and transitions work cleanly. */
+        raPcLaunchPoll();
+#endif
+
         menuWatchStep(MENUWATCH_FRAME_HOOK);
         if (frameHook_)
             frameHook_();
+        if (gScreens.inMain())
+            menuQueueIdleTitle();
     }
 }
 
@@ -457,9 +507,12 @@ void Gui::updateScreenScale()
     unlock();
 }
 
-void Gui::showToast(const char *text)
+void Gui::showToast(const char *text, int iconId)
 {
-    gNotifications.setToast(text);
+    if (GetThreadId() != guiThreadId_ || !initComplete_ || !mainLoopStarted_)
+        return;
+
+    gNotifications.setToast(text, iconId);
     startFrame();
     show();
     guiDrawOverlays();
@@ -467,17 +520,52 @@ void Gui::showToast(const char *text)
     endFrame();
 }
 
+void Gui::showToastId(int strId)
+{
+    if (GetThreadId() == guiThreadId_ && initComplete_ && mainLoopStarted_) {
+        // Settings draws its own frames, including the toast, after the action returns.
+        gNotifications.setToast(_l(strId), -1);
+    } else {
+        // A boot/theme worker must leave both localization and drawing to the GUI.
+        pendingToastId_ = strId;
+    }
+}
+
+void Gui::showPendingToast()
+{
+    if (!initComplete_ || pendingToastId_ < 0)
+        return;
+
+    DIntr();
+    const int strId = pendingToastId_;
+    pendingToastId_ = -1;
+    EIntr();
+    if (gEnableNotifications)
+        gNotifications.setToast(_l(strId), -1);
+}
+
 // The C-style entry points other files use.
-void guiInit(void) { gGui.init(); }
+void guiInit(void)
+{
+    // DateTimeText (gfx) draws the Date and Time page's local time; the zone logic lives up here in the UI.
+    thmSetClockSource(&guiClockLocalNow);
+    thmSetTemperatureSource(&guiConsoleTemperature);
+    gGui.init();
+}
 void guiEnd() { gGui.shutdown(); }
 void guiLock(void) { gGui.lock(); }
 void guiUnlock(void) { gGui.unlock(); }
 void guiStartFrame(void) { gGui.startFrame(); }
-void guiEndFrame(void) { gGui.endFrame(); }
+bool guiTryStartHandoffFrame() { return gGui.tryStartHandoffFrame(); }
+void guiEndFrame(bool updaterWait) { gGui.endFrame(updaterWait); }
 void guiShow() { gGui.show(); }
-void guiShowToast(const char *text) { gGui.showToast(text); }
+void guiShowToast(const char *text, int iconId) { gGui.showToast(text, iconId); }
+void guiShowToastId(int strId) { gGui.showToastId(strId); }
 void guiDrawToast(void) { gNotifications.drawToast(); }
-void guiDrawBGPlasma() { gGui.drawBackground(); }
+void guiDrawBGPlasma(bool animate) { gGui.drawBackground(animate); }
+void guiDrawAmbientEffects() { gGui.drawAmbientEffects(); }
+void guiPlayLaunchTransition() { gGui.playLaunchTransition(); }
+void guiFadeViewContent(int fadeOut) { gGui.fadeViewContent(fadeOut != 0); }
 void guiReloadScreenExtents() { gGui.reloadScreenExtents(); }
 void guiMainLoop(void) { gGui.mainLoop(); }
 void guiSetFrameHook(gui_callback_t cback) { gGui.setFrameHook(cback); }

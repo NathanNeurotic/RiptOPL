@@ -58,7 +58,7 @@ extern "C" {
 // IO type IDs
 #define IO_CUSTOM_SIMPLEACTION  1 // handler for parameter-less actions
 #define IO_MENU_UPDATE_DEFFERED 2
-#define IO_CACHE_LOAD_ART       3 // io call to handle the loading of covers
+#define IO_IDLE_TITLE           3 // background CFG title lookup, separate from foreground actions
 // One past the highest id above -- sizes ioman's per-type diagnostic counters. Keep in step if a
 // new IO type is ever added, or that type simply goes uncounted (the accessors bounds-check).
 #define IO_REQ_TYPE_COUNT       4
@@ -87,15 +87,18 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh);
 int oplIsBootInProgress(void);
 void menuDeferredUpdate(void *data);
 void moduleUpdateMenu(int mode, int themeChanged, int langChanged);
+void oplBootPageArrived(int mode); // a massN: page became visible; boots onto it when the Default Menu was waiting for it
 void handleLwnbdSrv();
 void deinit(int exception, int modeSelected);
+void deinitTerminal(int exception, int modeSelected);
 // External-loader handoff: deinit that can spare a SECOND mode's mounts (for a cross-device
 // Neutrino/POPSTARTER ELF) until sysLoadELFKeepIOP has opened the child.
 void deinitEx(int exception, int modeSelected, int modeSelected2);
-extern int gDeinitTerminal; // 1 while deinit() runs for exit/poweroff, 0 for a game/app LAUNCH teardown.
-extern int gArtAbandoned;   // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
-                            // device read while teardown proceeds. hddCleanUp skips its unmount and
-                            // PDIOC_CLOSEALL when set -- see the comment there.
+extern int gDeinitTerminal;         // ALL/NONE device-cleanup policy; visual transition intent is separate.
+extern int gArtAbandoned;           // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
+                                    // device read while teardown proceeds. hddCleanUp skips its unmount and
+                                    // PDIOC_CLOSEALL when set -- see the comment there.
+extern volatile int gArtWorkerBusy; // 1 while the art worker is executing cacheLoadImage() (may hold fileXio)
 // Enqueue a deferred list rebuild for every enabled page that has a list ring (libViewMarkAllDirty is
 // side-effect-free by design; runtime view changes must explicitly queue the rebuilds).
 void oplQueueLibraryDeviceUpdates(void);
@@ -127,6 +130,10 @@ extern int gPCPort;
 // Please keep these string lengths in-sync with the limits within CDVDMAN.
 extern char gPCShareNBAddress[17];
 extern char gPCShareName[32];
+// SMB Ember Share, empty by default: a second share on the same server, with the same login, that holds
+// EMBER/ (and an ART/ for those games). Connected next to the Share as smb1:; empty, Ember games come
+// from the Share.
+extern char gPCEmberShareName[32];
 extern char gPCUserName[32];
 extern char gPCPassword[32];
 
@@ -144,6 +151,10 @@ extern char gHttpBasePath[HTTP_BASE_PATH_MAX]; // leading '/', trailing '/' norm
 // Neutrino's limit (its export=, and FHI_NFS_PATH_MAX for the game's path).
 #define NFS_EXPORT_MAX 128
 extern char gNfsExport[NFS_EXPORT_MAX];
+// NFS Ember Export, empty by default: a second export that holds EMBER/ (and an ART/ for those games), as
+// "/export" on the NFS Export's server or "server:/export" (IPv4 or NetBIOS name) on another. Connected next to
+// the NFS Export, as nfs:/EMBER/; empty, Ember games come from the NFS Export.
+extern char gNfsEmberExport[NFS_EXPORT_MAX];
 // NFS Writes, Off by default: Off, the menu connects the export read-only (nfsman refuses every
 // change) and keeps per-game settings in its own home folder, as HTTP does. On, as SMB.
 extern int gNfsWrites;
@@ -192,7 +203,9 @@ enum { NEUTRINO_DEV_AUTO = 0, // game device, then mc0/mc1
 extern int gNeutrinoDevice;
 extern int gDefaultCoreLoader;
 extern int gAutoCreateVmc;
-extern int gIgrMenu; // the in-game menu (ee_core igrmenu.c), off by default; not in RetroAchievements editions
+extern int gIgrPowerCombo; // the user's own power-off combo (PAD_* bits), 0: none (default)
+extern int gIgrAltCombo;   // the user's own IGR combo: 0 the usual combos (default), 1 the old L3 + R3 toggle, else PAD_* bits
+extern int gIgrMenu;       // the in-game menu (ee_core igrmenu.c), off by default; not in RetroAchievements editions
 extern int gNeutrinoVideoDefault;
 extern int gNeutrinoGsmCompDefault;
 extern int gNeutrinoElfArg;
@@ -229,13 +242,26 @@ extern int gPs1Duplicates;
 // Where the main menu's Exit goes (issue #370). CONSOLE: the console's own exit, OSDSYS with the
 // card update (FMCB, OSDMenu), as before. BROWSER: ask OSDSYS for the Browser, keeping the card
 // update whenever it passes the request on. OSDSYS_SKIPMC: OSDSYS without the card update.
+// BOOT2/BOOT: run the named ELF from mc0:/BOOT, falling back to mc1:/BOOT.
 // 2 was "Browser, skip the card update": settings that still hold it load as BROWSER.
 enum { EXIT_MENU_CONSOLE = 0,
        EXIT_MENU_BROWSER,
        EXIT_MENU_LEGACY_BROWSER_SKIPMC,
-       EXIT_MENU_OSDSYS_SKIPMC };
+       EXIT_MENU_OSDSYS_SKIPMC,
+       EXIT_MENU_BOOT2,
+       EXIT_MENU_BOOT };
 extern int gExitMenu;
-extern int gGameTypeLabels; // optional [PS1]/[PS2] prefixes in game lists; default off
+// Date and Time > Time Zone: minutes east of UTC, or CLOCK_ZONE_CONSOLE to follow the console's own zone
+// and summer time. gClockSummer adds an hour to a chosen zone.
+#define CLOCK_ZONE_CONSOLE 0x7FFF
+extern int gClockZone;
+extern int gClockSummer;
+extern int gClockSync;       // Date and Time > Set at Startup: set the clock from the Internet once per start; default off
+extern int gCrtFilter;       // Interface > CRT Filter: scanlines over the menu only (never games); default off
+#define SHOW_CLOCK_SECONDS 2 // gShowClock: 0 off, 1 on, 2 on with seconds
+extern int gShowTemperature; // Interface > Console Temperature: TemperatureText and the Start menu; default off
+extern int gShowClock;       // Interface > Clock on Main Menu: themes' DateTimeText elements draw only when on; default off
+extern int gGameTypeLabels;  // optional [PS1]/[PS2] prefixes in game lists; default off
 // Interface > List Title and Description (RIPPS2 build 126): the Title and Description from a game's CFG that a
 // theme shows on its list pages. Theme: as its list_cfg_text key says. The info page always shows them.
 enum { LIST_CFG_TEXT_THEME = 0,
@@ -324,6 +350,11 @@ extern int gEnableArtTar;    // .tar art packs (item 45); OFF until the Artwork 
 extern int gArtDelay;        // frames of inactivity before art loads (item 45); safe official-like default until gate D
 extern int gEnableFolderNav; // folder browsing in game lists (item 34)
 extern unsigned char gDefaultPlasBlendColor[3];
+// Colors page: the boxes behind menus and lists. Until the user picks one (gPanelColorSet), they follow the
+// background colour as before. gPanelOpacity is a percent of their usual opacity (100, 75, 50 or 25).
+extern unsigned char gDefaultPanelColor[3];
+extern int gPanelColorSet;
+extern int gPanelOpacity;
 extern int gEnableILK;
 extern int gEnableMX4SIO;
 // Experimental PC CARD CompactFlash on early Japanese consoles, default off.
@@ -410,18 +441,32 @@ extern int gRAMode;
 extern int gRAHostIp[4];
 // Caduceus title/points cards drawn over the game by GIF DMA. Experimental, default Off: may flicker or freeze games.
 extern int gRAExperimentalCards;
+// xeRAbora 2.3.0 network gamepad: the PC client's PAD tab presses buttons in the menu and, in
+// tracked games after the 30 s hold-off, on port 1. Experimental, default Off.
+extern int gRANetPad;
+// xeRAbora 2.6.0 PC games: the menu listener accepts RAL1 launch requests from xeRAbora on the PC
+// and boots them over UDPFS. Default Off.
+extern int gRAPcGames;
+// RA exact memory read (xeRAbora 2.5.0's ra_flush): ee_core writes the data cache back before every snapshot,
+// so a value the game just wrote is read at once. Can cost speed. Default Off.
+extern int gRAFlush;
 #endif
 extern int gEnableArt;
 extern int gEnableDiscArt; // ItemIcon/ICO disc artwork; independent of cover art
 extern int gEnableLogoArt; // per-game LGO logo artwork; independent of cover, disc and boot logo
 extern int gWideScreen;
-extern int gFontSize;           // FONT_SIZE_* (fntsys.h)
-extern int gGlyphSet;           // GLYPH_SET_* (themes.h); GLYPH_SET_THEME follows the theme
-extern int gThemeAltBackground; // Alternate Background: the theme's alt= pictures (thmApplyAltBackground)
-extern int gBootThemeWait;      // Boot Theme Wait: seconds the intro holds for the saved theme (0 = off)
-extern int gShowLegend;         // Show Legend: 0 hides the theme's button legend (HintText, InfoHintText)
-extern int gThemeWallpaper;     // User Wallpaper: wallpaper.png from the settings folder behind the main pages
-extern int gVMode;              // 0 - Auto, 1 - PAL, 2 - NTSC
+extern int gFontSize;             // persisted percentage, 50-150% (fntsys.h)
+extern int gGlyphSet;             // GLYPH_SET_* (themes.h); GLYPH_SET_THEME follows the theme
+extern int gThemeAltBackground;   // Alternate Background: the theme's alt= pictures (thmApplyAltBackground)
+extern int gBootThemeWait;        // Boot Theme Wait: seconds the intro holds for the saved theme (0 = off)
+extern int gShowLegend;           // Show Legend: 0 hides the theme's button legend (HintText, InfoHintText)
+extern int gSelStyle;             // Selection: SEL_STYLE_* bits for how a List draws its selected row
+#define SEL_STYLE_COLOR     1     // the theme's selected text color
+#define SEL_STYLE_CURSOR    2     // the small bar at the row's left edge
+#define SEL_STYLE_HIGHLIGHT 4     // the bar (or the theme's line) behind the row
+extern int gThemeWallpaper;       // User Wallpaper: wallpaper.png from the settings folder behind the main pages
+extern int gEnableAmbientEffects; // Ambient Effects: Crystal orbs, pointed caps and glints over the built-in/settings backdrops
+extern int gVMode;                // 0 - Auto, 1 - PAL, 2 - NTSC
 extern int gXOff;
 extern int gYOff;
 extern int gOverscan;
@@ -434,6 +479,7 @@ void screenPosSave(config_set_t *configOPL);
 void screenPosReset(void);
 extern int gSelectButton;
 extern int gHDDGameListCache;
+extern int gGameListCache; // Cache Game List bits for every device but the APA HDD (GLC_* in supportbase.h)
 
 extern int gEnableSFX;
 extern int gEnableRumble;
@@ -469,6 +515,8 @@ extern int showNetDhcpPopup; // boot toast: UDP transport selected while IP Type
 #ifdef PADEMU
 extern int gEnablePadEmu;
 extern int gPadEmuSettings;
+// Pad emulator source, the low byte of gPadEmuSettings: 0 USB, 1 Bluetooth, 2 the RA network gamepad.
+constexpr int PADEMU_SOURCE_NET = 2;
 extern int gPadMacroSource;
 extern int gPadMacroSettings;
 #endif
@@ -562,4 +610,35 @@ BLURT output char blurttext[128];
     delay(10);
 #define BLURT snprintf(blurttext, sizeof(blurttext), "%s(%d)", blurttext, __LINE__);
 */
+// Cover Shape: 0 Mixed (each cover in its own kind's box), else every cover in one box, its art cropped to it.
+#define COVER_SHAPE_MIXED 0
+#define COVER_SHAPE_PS2   1
+#define COVER_SHAPE_PS1   2
+#define COVER_SHAPE_APP   3
+extern int gCoverShape;
+// PS1 device-list artwork key selection (not a game identity or launch setting).
+#define PS1_ART_AUTO 0
+#define PS1_ART_ID   1
+#define PS1_ART_NAME 2
+extern int gPs1ArtNaming;
+// Cover Art: Normal (ART/<id>_COV), PSBBN (ART/PSBBN/<id>, the square PSBBN Art Database pictures LUNA uses, the Normal
+// cover when a game has none) or Crop (FifthFox: every Normal cover with its logo strip cut off, in one box a little
+// shorter than a PS2 case, whatever Cover Shape says).
+#define COVER_ART_NORMAL 0
+#define COVER_ART_PSBBN  1
+#define COVER_ART_CROP   2
+extern int gCoverArt;
+// Apps Art Source (#585): where the APPS rows read their pictures. App Device (the default) is the device the app
+// is on, as before the setting existed. Any other choice reads every app's art from that device's ART folder, and
+// starts that device the first time an app picture is asked for when its page is Manual and not started yet. A
+// device whose page is Off is never started: the app's own device is used instead.
+#define APPS_ART_SRC_APP   0
+#define APPS_ART_SRC_USB   1
+#define APPS_ART_SRC_HDD   2
+#define APPS_ART_SRC_SMB   3
+#define APPS_ART_SRC_UDPFS 4
+#define APPS_ART_SRC_MMCE  5
+#define APPS_ART_SRC_COUNT 6
+extern int gAppsArtSource;
+
 #endif

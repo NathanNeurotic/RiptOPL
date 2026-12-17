@@ -10,9 +10,11 @@
 #include "include/ioman.h"
 #include "include/sound.h"
 #include <string.h>
+#include <malloc.h> // memalign -- the single-shot CFG read buffer
 #include <new>     // placement new
 #include <ctype.h> // isalpha/isalnum -- libconfig identifier grammar in cfgIsLibconfigIdent
 #include <errno.h>
+#include <unistd.h>
 
 // FIXME: We should not need this function.
 //        Use newlib's 'stat' to get GMT time.
@@ -281,6 +283,9 @@ bool ConfigSet::init(int type, const char *fileName, u32 uid)
     tail_ = NULL;
     filename_ = NULL;
     modified_ = 0;
+    readMissing_ = false;
+    removeEmptyFile_ = false;
+    removeEmptyFileAfterWrite_ = false;
     // A set with no file on disk yet defaults to OUR format: it is the interoperable one (OPL,
     // OPL-Launcher, SAS and XMB all read it), so a NEW file should never be born libconfig. A file
     // that already exists overwrites this in configReadFileBuffer from what is actually on disk.
@@ -563,6 +568,7 @@ void ConfigSet::removeVMCDisable(int slot)
 
 static char cfgDevice[8];
 static char cfgLoadDevice[8];
+static char cfgLoadHome[256];
 // The directory configInit()/configSetMove() homed the settings on, kept whole rather than
 // truncated to the device the way cfgDevice is. HTTP needs it: it has no filesystem of its own, so
 // its per-game CFG and art have to live wherever the settings already do (see
@@ -598,6 +604,11 @@ char *configGetLoadDir(void)
         cfgLoadDevice[2] = getmcID();
 
     return cfgLoadDevice[0] != '\0' ? cfgLoadDevice : cfgDevice;
+}
+
+const char *configGetLoadHome(void)
+{
+    return cfgLoadHome;
 }
 
 void configPrepareNotifications(const char *prefix)
@@ -691,6 +702,11 @@ void configEnd()
     }
 }
 
+void ConfigSet::refreshUid()
+{
+    uid_ = ++currentUID;
+}
+
 config_set_t *configAlloc(int type, config_set_t *configSet, const char *fileName)
 {
     u32 uid = ++currentUID;
@@ -749,11 +765,22 @@ static int configReadLegacyIP(void)
         ipconfig[rd] = '\0';
         close(fd);
 
-        int n = sscanf(ipconfig, "%d.%d.%d.%d %d.%d.%d.%d %d.%d.%d.%d", &ps2_ip[0], &ps2_ip[1], &ps2_ip[2], &ps2_ip[3],
-                       &ps2_netmask[0], &ps2_netmask[1], &ps2_netmask[2], &ps2_netmask[3],
-                       &ps2_gateway[0], &ps2_gateway[1], &ps2_gateway[2], &ps2_gateway[3]);
+        // Parse into locals and commit only a complete, in-range set: a short or malformed file must
+        // not leave the live ps2_ip/netmask/gateway half-overwritten.
+        int v[12];
+        int n = sscanf(ipconfig, "%d.%d.%d.%d %d.%d.%d.%d %d.%d.%d.%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6],
+                       &v[7], &v[8], &v[9], &v[10], &v[11]);
         if (n != 12)
             return 0;
+        for (int i = 0; i < 12; i++) {
+            if (v[i] < 0 || v[i] > 255)
+                return 0;
+        }
+        for (int i = 0; i < 4; i++) {
+            ps2_ip[i] = v[i];
+            ps2_netmask[i] = v[4 + i];
+            ps2_gateway[i] = v[8 + i];
+        }
 
         configSet = &configFiles[CONFIG_INDEX_NETWORK];
 
@@ -941,6 +968,7 @@ static const struct
     {"cheat_enable", CONFIG_ITEM_ENABLECHEAT},
     {"cheat_mode", CONFIG_ITEM_CHEATMODE},
     {"cheat_enable_image", CONFIG_ITEM_ENABLEIMAGE},
+    {"cheat_enable_pnach", CONFIG_ITEM_ENABLEPNACH},
     {"pademu_source", CONFIG_ITEM_PADEMUSOURCE},
     {"pademu_enable", CONFIG_ITEM_ENABLEPADEMU},
     {"pademu_settings", CONFIG_ITEM_PADEMUSETTINGS},
@@ -1178,7 +1206,7 @@ static int configReadFileBuffer(file_buffer_t *fileBuffer, config_set_t *configS
         }
     }
     configSet->clearModified();
-    return 1;
+    return !fileBuffer->readError;
 }
 
 int configReadBuffer(config_set_t *configSet, const void *buffer, int size)
@@ -1348,23 +1376,22 @@ static file_buffer_t *configOpenSingleShot(const char *path, int *missing)
         return NULL;
     }
 
-    int sz = getFileSize(fd);
-    // Only single-shot when size is known, positive and fits in one 4KB buffer.
-    // Zero-byte, malformed (sz<0) and oversized (>4096) fall back to buffered.
-    if (sz <= 0 || sz > 4096) {
-        close(fd);
-        return NULL;
-    }
-
-    char *buf = (char *)malloc(sz);
+    // Read into an aligned buffer first, then verify its length with one seek.
+    // A short read can be a partial transfer. This descriptor is closed below,
+    // so no rewind is needed even when we retry with the buffered reader.
+    enum { kSingleShot = 4096 };
+    char *buf = (char *)memalign(64, kSingleShot);
     if (buf == NULL) {
         close(fd);
         return NULL;
     }
 
-    int rd = read(fd, buf, sz);
+    int sz = read(fd, buf, kSingleShot);
+    // mmceman does not implement lseek(SEEK_END) (returns <= 0) and guarantees short reads < kSingleShot are EOF.
+    const int mmceShortEof = (strncmp(path, "mmce", 4) == 0);
+    const int complete = sz > 0 && sz < kSingleShot && (mmceShortEof || lseek(fd, 0, SEEK_END) == sz);
     close(fd);
-    if (rd != sz) {
+    if (!complete) {
         free(buf);
         return NULL;
     }
@@ -1394,12 +1421,14 @@ static int configGlobalIndex(const config_set_t *configSet)
 // openFile(path, O_RDONLY), so retrying it after an ENOENT only fails again, and every settings
 // name has several fallback names (wOPL, legacy, carry-over) that are tried in turn. On an MMCE each
 // of those failed opens is a full round trip over SIO2, which made a settings load from mmce0 slow.
-static file_buffer_t *configOpenForRead(const char *path)
+static file_buffer_t *configOpenForRead(const char *path, int *confirmedMissing)
 {
     int missing;
     file_buffer_t *fileBuffer = configOpenSingleShot(path, &missing);
     if (fileBuffer == NULL && !missing)
         fileBuffer = openFileBuffer((char *)path, O_RDONLY, 0, 4096);
+    if (confirmedMissing != NULL)
+        *confirmedMissing = missing;
     return fileBuffer;
 }
 
@@ -1410,7 +1439,7 @@ static file_buffer_t *configOpenCarryOver(const char *name)
     file_buffer_t *fileBuffer;
 
     snprintf(path, sizeof(path), "%s%s", configCarryOverDir, name);
-    fileBuffer = configOpenForRead(path);
+    fileBuffer = configOpenForRead(path, NULL);
     if (fileBuffer != NULL)
         LOG("CONFIG no RiptOPL settings in this home; carrying over %s read-only\n", path);
     return fileBuffer;
@@ -1421,6 +1450,7 @@ int configRead(config_set_t *configSet)
     if (configSet == NULL)
         return 0;
 
+    configSet->setReadMissing(false);
     int fromCarryOver = 0;
 
     if (configSet->type() == CONFIG_OPL) {
@@ -1431,13 +1461,15 @@ int configRead(config_set_t *configSet)
         return 0;
     }
     int ret;
-    file_buffer_t *fileBuffer = configOpenForRead(configSet->filenameForOpen());
+    int confirmedMissing = 0;
+    file_buffer_t *fileBuffer = configOpenForRead(configSet->filenameForOpen(), &confirmedMissing);
 
     if (fileBuffer == NULL && configSet->filename() != NULL) {
         // Our name is absent -- wOPL may have moved this file's data to its own name (see above).
         char woplPath[256];
         if (configBuildWoplPath(configSet->filename(), woplPath, sizeof(woplPath))) {
-            fileBuffer = configOpenForRead(woplPath);
+            confirmedMissing = 0; // additional candidates: be conservative
+            fileBuffer = configOpenForRead(woplPath, NULL);
             if (fileBuffer != NULL) {
                 LOG("CONFIG %s absent; reading wOPL's %s instead\n", configSet->filename(), woplPath);
                 // Point the set at the file we actually read, so a later save updates THAT file rather
@@ -1452,8 +1484,10 @@ int configRead(config_set_t *configSet)
         // A global file the current home lacks, carried over from the previous home (see above). The
         // master set has its own, later rung after its legacy name.
         int index = configGlobalIndex(configSet);
-        if (index >= 0)
+        if (index >= 0) {
+            confirmedMissing = 0;
             fileBuffer = configOpenCarryOver(configFilenames[index]);
+        }
     }
 
     if (fileBuffer == NULL && configSet->type() == CONFIG_OPL && configSet->filename() != NULL) {
@@ -1462,7 +1496,8 @@ int configRead(config_set_t *configSet)
         // new name. configSet->filename() stays the new name, so configWrite migrates transparently.
         char legacyPath[256];
         configBuildLegacyOplPath(configSet->filename(), legacyPath, sizeof(legacyPath));
-        fileBuffer = configOpenForRead(legacyPath);
+        confirmedMissing = 0;
+        fileBuffer = configOpenForRead(legacyPath, NULL);
         if (fileBuffer != NULL)
             LOG("CONFIG migrating settings from legacy %s\n", legacyPath);
     }
@@ -1470,6 +1505,7 @@ int configRead(config_set_t *configSet)
     if (fileBuffer == NULL && configSet->type() == CONFIG_OPL && configSet->filename() != NULL &&
         configCarryOverDir[0] != '\0') {
         // RiptOPL settings the user already saved in a previous home.
+        confirmedMissing = 0;
         fileBuffer = configOpenCarryOver(CONFIG_OPL_FILENAME);
         if (fileBuffer == NULL)
             fileBuffer = configOpenCarryOver(CONFIG_OPL_FILENAME_LEGACY);
@@ -1478,6 +1514,7 @@ int configRead(config_set_t *configSet)
 
     if (!fileBuffer) {
         LOG("CONFIG No file %s.\n", configSet->filename());
+        configSet->setReadMissing(confirmedMissing != 0);
         configSet->clearModified();
         return 0;
     }
@@ -1494,6 +1531,15 @@ int configRead(config_set_t *configSet)
 // Cap on the pre-write snapshot kept in RAM to roll back a failed save. Real config files are a few
 // KB; this bounds a corrupt/huge on-disk size so a bad stat can never malloc something absurd.
 constexpr int CONFIG_MAX_RESTORE_BYTES = (256 * 1024);
+
+bool ConfigSet::hasPersistentEntries() const
+{
+    for (const config_value_t *entry = entries(); entry != NULL; entry = entry->next) {
+        if (entry->key[0] != '\0' && entry->key[0] != '#')
+            return true;
+    }
+    return false;
+}
 
 int configWrite(config_set_t *configSet)
 {
@@ -1526,6 +1572,21 @@ int configWrite(config_set_t *configSet)
         if (configPathIsRawApa(configSet->filename())) {
             LOG("CONFIG blocked dangerous raw APA write path %s; use mounted pfsN: instead\n", configSet->filename());
             gLastSaveErrno = EACCES;
+            return 0;
+        }
+
+        // Individual game configs use type 0 and include runtime-only # metadata.
+        // Only opted-in direct game files can disappear; an empty override can be
+        // needed to suppress a fallback CFG on a read-only source or PS1 title ID.
+        if (configSet->emptyFileRemovalAllowed() && !configSet->hasPersistentEntries()) {
+            errno = 0;
+            // bdmfs reports a missing file as FatFs FR_NO_FILE/FR_NO_PATH (4/5), not ENOENT.
+            if (unlink(configSet->filenameForOpen()) == 0 || errno == ENOENT || configOpenFailureIsAbsent(configSet->filename(), errno)) {
+                configSet->clearModified();
+                return 1;
+            }
+            gLastSaveErrno = errno;
+            LOG("CONFIG remove empty %s failed, errno %d\n", configSet->filename(), gLastSaveErrno);
             return 0;
         }
 
@@ -1692,6 +1753,7 @@ int configWrite(config_set_t *configSet)
 
         free(original);
         configSet->clearModified();
+        configSet->wroteFile();
         return 1;
     }
     return 1;
@@ -1700,6 +1762,9 @@ int configWrite(config_set_t *configSet)
 int configReadMulti(int types)
 {
     int result = 0, index;
+
+    if (types & CONFIG_OPL)
+        cfgLoadHome[0] = '\0';
 
     for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
         config_set_t *configSet = &configFiles[index];
@@ -1711,8 +1776,10 @@ int configReadMulti(int types)
                 // Record the file source BEFORE higher-level recovery re-homes the live config sets
                 // for a future save. Load notifications must describe evidence, not ownership policy --
                 // including settings carried over from the previous home, which live THERE, not here.
-                if (configSet->type() == CONFIG_OPL)
+                if (configSet->type() == CONFIG_OPL) {
                     configPrepareLoadNotification(configOplCarryOver ? configCarryOverDir : configSet->filename());
+                    snprintf(cfgLoadHome, sizeof(cfgLoadHome), "%s", configOplCarryOver ? configCarryOverDir : configGetHomePath());
+                }
             }
         }
     }

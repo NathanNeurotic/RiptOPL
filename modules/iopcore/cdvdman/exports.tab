@@ -258,6 +258,7 @@ DECLARE_EXPORT_TABLE(oplutils, 1, 2)
 #ifdef UDPFS_DRIVER
 	DECLARE_EXPORT(udpfs_vmc_read)  // MCEMU (mmce_mcemu)'s mmce_read_offset
 	DECLARE_EXPORT(udpfs_vmc_write) // MCEMU (mmce_mcemu)'s mmce_write_offset
+	DECLARE_EXPORT(udpfs_handle_server) // udpfs_fhi
 #endif
 #ifdef HDD_DRIVER
 	DECLARE_EXPORT(hdd_vmcDmaTransfer) // MCEMU's sceAtaDmaTransfer

@@ -15,6 +15,8 @@
 #include "include/themes.h"
 #include "include/util.h"
 #include "include/sound.h"
+#include "include/setui.h"
+#include <algorithm>
 #include <time.h> // clock(), for the right stick's page slide
 
 #define UI_SETTINGS_SPACING_H 10
@@ -22,6 +24,12 @@
 // then 10 + 7 = 17 px apart, the default font's size, so lines touch but never overlap.
 #define UI_SETTINGS_MIN_GAP   7
 constexpr int UI_SPACING_V = 2;
+// The Settings layout: extra room between a panel's rows while the tab fits without it, and the least it leaves
+// them: a row's value sits in a box 10 taller than the row, which must not touch the next row's. A taller tab scrolls.
+constexpr int DIA_PANE_ROOMY = 8;
+constexpr int DIA_PANE_MIN_GAP = 12;
+// Each side of the rounded pill it draws a choice ("< value >") or a button ("label >") in: the arrow's room.
+constexpr int DIA_PILL_PAD = 14;
 // spacer ui element width (simulates tab)
 constexpr int UI_SPACER_WIDTH = 50;
 // minimal pixel width of spacer
@@ -44,6 +52,29 @@ static int diaSettingsContext;
 static struct UIItem *diaListUI; // diaSetListKeys
 static int diaListKeyLast;
 
+// The Settings layout (diaSetPane): the shell page is drawn inside a panel, beside the category list.
+static int (*diaPaneChrome)(int rowsFocus, int hintId, int editing);
+static short diaPaneX, diaPaneY, diaPaneW, diaPaneH;
+static int diaPaneRowsFocus;
+static int diaPaneOn; // this frame's dialog is drawn in the panel (diaRenderUI)
+// The area the rows are laid out in: the screen inside its margins, or the panel.
+static int diaViewRight, diaViewW, diaViewMid, diaViewBottom;
+
+static void diaSetView(int pane)
+{
+    diaPaneOn = 1; // every dialog draws its rows the Settings way: pills, switches, the selected row's bar
+    diaViewRight = pane ? diaPaneX + diaPaneW : diaScreenWidth - 20;
+    diaViewW = pane ? diaPaneW : diaScreenWidth;
+    diaViewMid = pane ? diaPaneX + diaPaneW / 2 : diaScreenWidth / 2;
+    diaViewBottom = pane ? diaPaneY + diaPaneH : gTheme->usedHeight - 40;
+}
+
+// Drawn, as far as the page and the tab go (a row of another tab is kept, hidden).
+static int diaVisible(const struct UIItem *item)
+{
+    return item->visible && !item->tabHidden;
+}
+
 // --------------------------- Dialogue handling ------------------------------
 // ----------------------------------------------------------------------------
 static const char *diaGetLocalisedText(const char *def, int id)
@@ -57,7 +88,7 @@ static const char *diaGetLocalisedText(const char *def, int id)
 /// returns true if the item is controllable (e.g. a value can be changed on it)
 static int diaIsControllable(struct UIItem *ui)
 {
-    return (ui->enabled && ui->visible && (ui->type >= UI_OK));
+    return (ui->enabled && diaVisible(ui) && (ui->type >= UI_OK));
 }
 
 /// returns true if the given item should be preceded with nextline
@@ -70,6 +101,57 @@ static int diaShouldBreakLine(struct UIItem *ui)
 static int diaShouldBreakLineAfter(struct UIItem *ui)
 {
     return (ui->type == UI_SPLITTER);
+}
+
+// How many controls the line starting at row holds. An IP address is four numbers on one line; the selected row's
+// bar cannot say which of them the cursor is on, so the selected one is underlined (diaRenderItem).
+// shown: count every control drawn on the line, greyed ones too (layout); otherwise only those Left/Right reach.
+static int diaRowControls(struct UIItem *row, int shown = 0)
+{
+    int n = 0;
+    for (struct UIItem *it = row; it->type != UI_TERMINATOR; it++) {
+        if (it != row && diaShouldBreakLine(it))
+            break;
+        if (shown ? (diaVisible(it) && it->type >= UI_OK) : diaIsControllable(it))
+            n++;
+        if (diaShouldBreakLineAfter(it))
+            break;
+    }
+    return n;
+}
+
+// Whether `cur` sits on the line that starts at `row` (up to the next item that starts a line of its own).
+static int diaRowHolds(struct UIItem *row, const struct UIItem *cur)
+{
+    for (struct UIItem *it = row; it->type != UI_TERMINATOR; it++) {
+        if (it != row && diaShouldBreakLine(it))
+            return 0;
+        if (it == cur)
+            return 1;
+        if (diaShouldBreakLineAfter(it))
+            return 0;
+    }
+    return 0;
+}
+
+// Whether nothing drawn follows `item` on its line.
+static int diaRowLast(const struct UIItem *item)
+{
+    for (item++; item->type != UI_TERMINATOR && !diaShouldBreakLine((struct UIItem *)item); item++)
+        if (item->type != UI_SPACER && diaVisible(item))
+            return 0;
+    return 1;
+}
+
+// The item that starts `item`'s line.
+static struct UIItem *diaRowFirst(struct UIItem *ui, struct UIItem *item)
+{
+    struct UIItem *row = item;
+    while (row != ui && !diaShouldBreakLine(row))
+        row--;
+    if (row != item && diaShouldBreakLineAfter(row))
+        row++; // a divider is a line of its own: the row starts after it
+    return row;
 }
 
 static void diaDrawHint(int text_id, int selBottom)
@@ -99,8 +181,8 @@ static void diaDrawHint(int text_id, int selBottom)
     if (selBottom > y)
         y = 10;
 
-    rmDrawRect(x, y, boxW, boxH, gColDarker);
-    fntRenderString(gTheme->fonts[0], x + 5, y + 5, ALIGN_NONE, innerW, boxH - 5, wrapped, gTheme->textColor);
+    setuiBox(x, y, boxW, boxH, setuiPanel(0x70), setuiInk(0x1C));
+    fntRenderString(gTheme->fonts[0], x + 5, y + 5, ALIGN_NONE, innerW, boxH - 5, wrapped, setuiText());
 }
 
 // A row's value starts at the value column, and nothing stopped it at the screen edge. In 4:3, where
@@ -112,7 +194,7 @@ constexpr int DIA_VALUE_MARGIN = 20; // the dialog's left margin (x0), mirrored 
 // The fit itself (scroll the selected value, "..." for the rest) is fntRenderStringFit, shared with theme text.
 static int diaRenderValue(int x, int y, const char *text, u64 color, int selected)
 {
-    return fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_NONE, diaScreenWidth - DIA_VALUE_MARGIN - x, text, color, selected);
+    return fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_NONE, diaViewRight - x, text, color, selected);
 }
 
 // A UI_SPACER's width at x: to the next UI_SPACER_WIDTH column, at least UI_SPACER_MINIMAL.
@@ -154,11 +236,11 @@ static int diaWrapRoom(const struct UIItem *item, int x, int lead)
 {
     const struct UIItem *next = item + 1;
 
-    if (!lead || (item->type != UI_LABEL && item->type != UI_HEADER) || !item->visible)
+    if (!lead || (item->type != UI_LABEL && item->type != UI_HEADER) || !diaVisible(item))
         return 0;
     if (next->type != UI_TERMINATOR && !diaShouldBreakLine((struct UIItem *)next))
         return 0;
-    return diaScreenWidth - DIA_VALUE_MARGIN - x;
+    return diaViewRight - x;
 }
 
 // Lines `text` takes in `room` (1 when it fits). More than one leaves the wrapped text in diaWrapBuf.
@@ -211,7 +293,7 @@ static int diaRowTailWidth(const struct UIItem *item)
         const char *txt = NULL;
         int w = 0;
 
-        if (!item->visible && item->type >= UI_LABEL)
+        if (item->tabHidden || (!item->visible && item->type >= UI_LABEL))
             continue;
         switch (item->type) {
             case UI_SPACER:
@@ -241,6 +323,8 @@ static int diaRowTailWidth(const struct UIItem *item)
                 w = diaMeasure(txt);
                 if (w > DIA_TAIL_VALUE_W)
                     w = DIA_TAIL_VALUE_W;
+                if (diaPaneOn && item->type != UI_STRING)
+                    w += 2 * DIA_PILL_PAD;
                 txt = NULL;
                 break;
             default:
@@ -249,7 +333,7 @@ static int diaRowTailWidth(const struct UIItem *item)
         if (txt != NULL)
             w = diaMeasure(txt);
         if (item->fixedWidth != 0) {
-            int fixed = item->fixedWidth < 0 ? item->fixedWidth * diaScreenWidth / -100 : item->fixedWidth;
+            int fixed = item->fixedWidth < 0 ? item->fixedWidth * diaViewW / -100 : item->fixedWidth;
             if (w < fixed)
                 w = fixed;
         }
@@ -270,7 +354,7 @@ static int diaItemHeight(struct UIItem *item, int spacingH, int wrapExtra)
 {
     int h;
 
-    if (!item->visible && item->type >= UI_LABEL)
+    if (item->tabHidden || (!item->visible && item->type >= UI_LABEL))
         return 0;
 
     if (item->type == UI_SPACER)
@@ -295,21 +379,76 @@ static int diaItemHeight(struct UIItem *item, int spacingH, int wrapExtra)
 static int diaRowDisabled(const struct UIItem *item)
 {
     if (item->type >= UI_OK)
-        return item->visible && !item->enabled;
+        return diaVisible(item) && !item->enabled;
     if (item->type != UI_LABEL)
         return 0;
     for (item++; item->type != UI_TERMINATOR && item->type != UI_BREAK; item++)
-        if (item->type >= UI_OK)
+        if (item->type >= UI_OK && !item->tabHidden)
             return item->visible && !item->enabled;
     return 0;
 }
 
+static int diaListRow;     // the item being drawn starts its row in a dialog of its own (diaRenderUI)
+static int diaRowBarShown; // diaRenderUI drew the selected row's bar this frame (DIA_ROW_BAR_PARTS: over several values)
+constexpr int DIA_ROW_BAR_PARTS = 2;
+
+// The Settings layout draws a choice as "< value >" and a button as "label >", both in a rounded pill.
+
+static int diaPanePill(int x, int y, int spacingH, const char *text, u64 color, int selected, int choice)
+{
+    int room = diaViewRight - x - 2 * DIA_PILL_PAD, tw = diaMeasure(text);
+    if (tw > room)
+        tw = room > 0 ? room : 0;
+    int w = tw + 2 * DIA_PILL_PAD;
+
+    // As tall as the selected row's bar. One of several on the line: the brighter one is where Left/Right is.
+    const int part = selected && diaRowBarShown == DIA_ROW_BAR_PARTS;
+    setuiBox(x, y, w, spacingH + 10, setuiInk(part ? 0x38 : 0x12), setuiInk(part ? 0x60 : 0x1C));
+    if (choice)
+        fntRenderString(gTheme->fonts[0], x + 4, y, ALIGN_NONE, 0, 0, "<", color);
+    fntRenderStringFit(gTheme->fonts[0], x + (choice ? DIA_PILL_PAD : DIA_PILL_PAD / 2), y, ALIGN_NONE, tw, text, color, selected);
+    fntRenderString(gTheme->fonts[0], x + w - 10, y, ALIGN_NONE, 0, 0, ">", color);
+    return w;
+}
+
+// How wide the Settings layout draws a row's one value, to end it at the panel's right edge.
+static int diaPaneValueWidth(const struct UIItem *item)
+{
+    char tmp[12];
+    const char *txt;
+
+    switch (item->type) {
+        case UI_BOOL:
+            return SETUI_SWITCH_W;
+        case UI_COLOUR:
+            return 0; // already drawn to the left of its x
+        case UI_ENUM:
+            return diaMeasure(diaEnumText(item)) + 2 * DIA_PILL_PAD;
+        case UI_BUTTON:
+            return diaMeasure(diaLabelText(item)) + 2 * DIA_PILL_PAD;
+        case UI_INT:
+            snprintf(tmp, sizeof(tmp), "%d", item->intvalue.current);
+            txt = tmp;
+            break;
+        case UI_PASSWORD:
+            return 0; // its stars are not worth measuring: it stays in the value column
+        case UI_STRING:
+            txt = item->stringvalue.text[0] ? item->stringvalue.text : _l(item->showDefaultWhenEmpty ? _STR_DEFAULT : _STR_NOT_SET);
+            break;
+        default:
+            return 0;
+    }
+    return diaMeasure(txt);
+}
+
 /// renders an ui item (either selected or not)
 /// sets width and height of the render into the parameters
+static int diaRowLit; // pane: the row being drawn is the selected one, so its text takes the selected colour
+
 static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int haveFocus, int spacingH, int wrapRoom, int *w, int *h)
 {
     // Don't draw controllable items that are not visible.
-    if (!item->visible && item->type >= UI_LABEL)
+    if (item->tabHidden || (!item->visible && item->type >= UI_LABEL))
         return;
 
     *h = spacingH;
@@ -317,7 +456,9 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
     // all texts are rendered up from the given point!
     u64 txtcol;
 
-    if (diaIsControllable(item))
+    if (diaPaneOn)
+        txtcol = diaRowLit ? setuiLit() : setuiText();
+    else if (diaIsControllable(item))
         txtcol = gTheme->uiTextColor;
     else
         txtcol = gTheme->textColor;
@@ -343,19 +484,23 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
                 fntRenderString(gTheme->fonts[0], x, y, ALIGN_NONE, wrapRoom + DIA_VALUE_MARGIN, lines * MENU_ITEM_HEIGHT, diaWrapBuf, txtcol);
                 *w = wrapRoom;
                 *h = spacingH + (lines - 1) * MENU_ITEM_HEIGHT;
-            } else if (x + diaMeasure(txt) <= diaScreenWidth / 2) {
+            } else if (x + diaMeasure(txt) <= diaViewMid) {
                 *w = fntRenderString(gTheme->fonts[0], x, y, ALIGN_NONE, 0, 0, txt, txtcol) - x;
             } else {
                 // Leave the rest of the row its room, but never cut the label below a quarter of the screen.
-                int room = diaScreenWidth - DIA_VALUE_MARGIN - x - diaRowTailWidth(item);
-                if (room < diaScreenWidth / 4)
-                    room = diaScreenWidth / 4;
+                int room = diaViewRight - x - diaRowTailWidth(item);
+                if (room < diaViewW / 4)
+                    room = diaViewW / 4;
                 *w = fntRenderStringFit(gTheme->fonts[0], x, y, ALIGN_NONE, room, txt, txtcol, 0) - x;
             }
             break;
         }
 
         case UI_BUTTON:
+            if (diaPaneOn && !diaListRow) {
+                *w = diaPanePill(x, y, spacingH, diaLabelText(item), txtcol, selected, 0);
+                break;
+            }
             *w = diaRenderValue(x, y, diaLabelText(item), txtcol, selected) - x;
             break;
 
@@ -367,7 +512,7 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
             // to ODD lines
             ypos &= ~1;
 
-            rmDrawLine(x, ypos, x + UI_BREAK_LEN, ypos, gColWhite);
+            rmDrawRect(x, ypos, UI_BREAK_LEN, 1, setuiInk(0x1C));
             break;
         }
 
@@ -426,12 +571,21 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
         }
 
         case UI_BOOL: {
+            if (diaPaneOn) {
+                *w = SETUI_SWITCH_W;
+                setuiSwitch(x, y + (spacingH + 10 - SETUI_SWITCH_H) / 2, item->intvalue.current, diaRowDisabled(item), selected);
+                break;
+            }
             const char *txtval = _l((item->intvalue.current) ? _STR_ON : _STR_OFF);
             *w = diaRenderValue(x, y, txtval, txtcol, selected) - x;
             break;
         }
 
         case UI_ENUM: {
+            if (diaPaneOn) {
+                *w = diaPanePill(x, y, spacingH, diaEnumText(item), txtcol, selected, 1);
+                break;
+            }
             *w = diaRenderValue(x, y, diaEnumText(item), txtcol, selected) - x;
             break;
         }
@@ -451,13 +605,19 @@ static void diaRenderItem(int x, int y, struct UIItem *item, int selected, int h
         }
     }
 
-    if (selected)
-        diaDrawBoundingBox(x, y, *w, *h, haveFocus);
+    // The row bar is drawn behind the text. Mark an actively edited value below its text, never with another
+    // fill over it (#743). A thicker underline distinguishes editing from browsing a multi-control row.
+    if (selected && (haveFocus || !diaRowBarShown ||
+                     (diaRowBarShown == DIA_ROW_BAR_PARTS && item->type != UI_BUTTON && item->type != UI_ENUM))) {
+        const int underlineOffset = std::max(*h + 4, fntLineBottom(gTheme->fonts[0]));
+        rmDrawRect(x - 2, y + underlineOffset, *w + 4, haveFocus ? 2 : 1,
+                   haveFocus || diaRowBarShown ? setuiAccent(0x80) : setuiInk(0x80));
+    }
 
     if (item->fixedWidth != 0) {
         int newSize;
         if (item->fixedWidth < 0)
-            newSize = item->fixedWidth * diaScreenWidth / -100;
+            newSize = item->fixedWidth * diaViewW / -100;
         else
             newSize = item->fixedWidth;
         if (*w < newSize)
@@ -531,7 +691,7 @@ static int diaScrollRange = 0; // how far the page can scroll, from the last fra
 // skipped when only the first.
 static void diaRowState(struct UIItem *ui, int *rowHidden, int *rowShown)
 {
-    if (!ui->visible && ui->type >= UI_LABEL)
+    if (ui->tabHidden || (!ui->visible && ui->type >= UI_LABEL))
         *rowHidden = 1;
     else if (ui->type != UI_SPACER && ui->type != UI_BREAK)
         *rowShown = 1;
@@ -546,6 +706,28 @@ void diaSetSettingsShell(struct UIItem *ui, const char *indicator)
 {
     diaSettingsShellUI = ui;
     diaSettingsIndicator = indicator;
+}
+
+void diaSetPane(int x, int y, int w, int h, int (*chrome)(int rowsFocus, int hintId, int editing))
+{
+    diaPaneX = x;
+    diaPaneY = y;
+    diaPaneW = w;
+    diaPaneH = h;
+    diaPaneChrome = chrome;
+}
+
+static int diaPaneAlpha = 0x80, diaPaneDrop;
+
+void diaSetPaneLook(int alpha, int rise)
+{
+    diaPaneAlpha = alpha;
+    diaPaneDrop = rise;
+}
+
+void diaSetPaneRows(int rows)
+{
+    diaPaneRowsFocus = rows;
 }
 
 void diaSetSettingsContext(int enabled)
@@ -592,7 +774,7 @@ static int diaLayoutBottom(struct UIItem *ui, int spacingH, int gap, int top, in
         h = diaItemHeight(ui, spacingH, diaWrapExtra(ui, diaWrapRoom(ui, x, lead)));
         if (ui->type == UI_SPACER)
             x += diaSpacerWidth(x) + UI_SPACING_V;
-        else if (ui->type != UI_BREAK && (ui->visible || ui->type < UI_LABEL))
+        else if (ui->type != UI_BREAK && !ui->tabHidden && (ui->visible || ui->type < UI_LABEL))
             lead = 0;
         if (h > hmax)
             hmax = h;
@@ -609,15 +791,32 @@ static int diaLayoutBottom(struct UIItem *ui, int spacingH, int gap, int top, in
     return bottom;
 }
 
+// Non-Settings dialogs use their row height as the gap too. At small font
+// percentages, keep that pair tall enough for a complete rasterized line
+// (for example, 9px at 50% needs at least 5px + 5px).
+static int diaDialogSpacingFloor(int spacingH)
+{
+    int minSpacing = (fntScaleFontSize(FNTSYS_DEFAULT_SIZE) + 1) / 2;
+    return spacingH < minSpacing ? minSpacing : spacingH;
+}
+
+// A small menu font can make the normal Settings row height shorter than the
+// minimum row gap. Keep both at least that minimum, so fitting and scrolling
+// remain well-defined at every configured font percentage.
+static int diaSettingsSpacingFloor(int spacingH)
+{
+    return spacingH < UI_SETTINGS_MIN_GAP ? UI_SETTINGS_MIN_GAP : spacingH;
+}
+
 // Settings pages FIT the screen before they scroll. A page a few rows too tall (General & System,
 // Interface, Network) put its OK below the hint bar and made the user scroll for it. Shrink the gap
 // between rows just enough to fit -- never below UI_SETTINGS_MIN_GAP -- and leave a page that already
 // fits exactly as it was. A page that still does not fit at the minimum keeps scrolling as before.
-static int diaSettingsFitGap(struct UIItem *ui, int spacingH, int top, int left, int visibleBottom)
+static int diaSettingsFitGap(struct UIItem *ui, int spacingH, int top, int left, int visibleBottom, int roomy)
 {
     int gap;
 
-    for (gap = spacingH; gap > UI_SETTINGS_MIN_GAP; gap--) {
+    for (gap = spacingH + roomy; gap > UI_SETTINGS_MIN_GAP; gap--) {
         if (diaLayoutBottom(ui, spacingH, gap, top, left) <= visibleBottom)
             break;
     }
@@ -625,19 +824,70 @@ static int diaSettingsFitGap(struct UIItem *ui, int spacingH, int top, int left,
 }
 
 /// renders whole ui screen (for given dialog setup)
+constexpr int DIA_OPEN_FRAMES = 8;
+static int diaOpenFrame = DIA_OPEN_FRAMES;
+static void (*diaOpenUnder)(int alpha);
+
+int diaFadeNextOpen(void (*under)(int alpha))
+{
+    const int opened = diaOpenUnder != NULL && diaOpenFrame > 0;
+
+    diaOpenUnder = under;
+    diaOpenFrame = under != NULL ? 0 : DIA_OPEN_FRAMES;
+    return opened;
+}
+
+// Puts the fade back when diaRenderUI returns, whichever way it does.
+struct DiaFadeEnd
+{
+    ~DiaFadeEnd() { rmSetFade(0x80, 0); }
+};
+
 void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFocus)
 {
+    DiaFadeEnd fadeEnd;
+
     if (guiDrawBGSettings() == 0)
         guiDrawBGPlasma();
+    guiDrawAmbientEffects();
 
-    int x0 = 20;
-    int y0 = 20;
     int settingsShell = (ui == diaSettingsShellUI && diaSettingsIndicator != NULL);
+    const int pane = settingsShell && diaPaneChrome != NULL;
+    int paneRise = 0; // what the chrome took off the bottom of the rows this frame
+    if (pane) {
+        // The row's description; -2 says the tab has no row to describe.
+        int hint = cur != NULL ? cur->hintId : (diaIsControllable(diaGetFirstControl(ui)) ? -1 : -2);
+        paneRise = diaPaneChrome(cur != NULL, hint, !haveFocus ? 0 : (cur != NULL && cur->type == UI_INT ? 2 : 1));
+    }
+    diaSetView(pane); // after the chrome: it may have moved the panel (diaSetPane) this frame
+    if (!pane && diaOpenFrame < DIA_OPEN_FRAMES) { // opened from the Start menu (diaFadeNextOpen)
+        diaOpenFrame++;
+        const int a = 0x80 * diaOpenFrame / DIA_OPEN_FRAMES;
+        diaOpenUnder(0x80 - a);
+        rmSetFade(a, 8 * (DIA_OPEN_FRAMES - diaOpenFrame) / DIA_OPEN_FRAMES);
+    }
+    if (!pane) // a dialog of its own: one glass panel behind all of it, as Settings has behind its rows
+        setuiDialogBox(8, 8, diaScreenWidth - 16, gTheme->usedHeight - 46);
+    int x0 = pane ? diaPaneX : 20;
+    int y0 = pane ? diaPaneY : 20;
     int settingsContext = settingsShell || diaSettingsContext;
     int spacingH = settingsContext ? UI_SETTINGS_SPACING_H : UI_SPACING_H;
     spacingH += fntScaleFontSize(FNTSYS_DEFAULT_SIZE) - FNTSYS_DEFAULT_SIZE;
+    if (settingsContext)
+        spacingH = diaSettingsSpacingFloor(spacingH);
+    else
+        spacingH = diaDialogSpacingFloor(spacingH);
     // Rows keep their height (spacingH); only the gap between them tightens, and only on a Settings page.
-    int gapH = settingsContext ? diaSettingsFitGap(ui, spacingH, y0, x0, gTheme->usedHeight - 40) : spacingH;
+    // The panel's rows sit DIA_PANE_ROOMY further apart while they fit, and close up like any Settings page.
+    int gapH = settingsContext ? diaSettingsFitGap(ui, spacingH, y0, x0, diaViewBottom, pane ? DIA_PANE_ROOMY : 0) : spacingH;
+    if (pane && gapH < DIA_PANE_MIN_GAP)
+        gapH = DIA_PANE_MIN_GAP;
+    // The selected row's bar in the panel: the row's text height plus what the gap leaves, DIA_PANE_ROOMY at most.
+    int panePad = (gapH - spacingH) / 2;
+    if (panePad < 0)
+        panePad = 0;
+    if (panePad > DIA_PANE_ROOMY / 2)
+        panePad = DIA_PANE_ROOMY / 2;
 
     // render all items (shifted up by the scroll offset for tall dialogs)
     struct UIItem *rc = ui;
@@ -646,6 +896,14 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
     int contentBottom = y0;          // lowest rendered pixel (screen-space), for the maxScroll upper clamp
     int rowHidden = 0, rowShown = 0; // a row of hidden controls takes no line (diaRowCollapses)
     int lead = 1;                    // nothing but spacers drew on this row yet (diaWrapRoom, as diaLayoutBottom)
+    int rowStart = 1;                // rc is the first item of its line (the selected row's bar is drawn there)
+    // The selected row gets a bar in the selected-text colour across the whole line, label and value, in place of
+    // the box around the value: with many settings on a page the box alone is hard to follow. An OK button row,
+    // and a row whose bar is out of view, keep a value underline.
+    diaRowBarShown = 0;
+    const int rowBar = cur != NULL && cur->type != UI_OK;
+    if (pane) // while the category list has the cursor the rows are a look inside, at about half strength
+        rmSetFade(cur == NULL ? diaPaneAlpha * 9 / 16 : diaPaneAlpha, diaPaneDrop);
 
     while (rc->type != UI_TERMINATOR) {
         int w = 0, h = 0;
@@ -653,6 +911,7 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         if (diaRowCollapses(rc, rowHidden, rowShown)) {
             x = x0; // its spacer moved x along: the next row starts at the margin, on this same line
             lead = 1;
+            rowStart = 1;
             rowHidden = rowShown = 0;
             rc++;
             continue;
@@ -664,6 +923,7 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         if (diaShouldBreakLine(rc)) {
             x = x0;
             lead = 1;
+            rowStart = 1;
 
             if (hmax > 0)
                 y += hmax + gapH;
@@ -688,7 +948,29 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         // construction), so cursor tracking is exact.
         int wrapRoom = diaWrapRoom(rc, x, lead);
         int rowH = diaItemHeight(rc, spacingH, diaWrapExtra(rc, wrapRoom));
-        int viewBottom = gTheme->usedHeight - 40; // the same bound the scroll clamp below uses
+        int viewBottom = diaViewBottom - paneRise; // the same bound the scroll clamp below uses
+        if (rowStart) {
+            rowStart = 0;
+            diaRowLit = rowBar && diaRowHolds(rc, cur);
+            if (rowBar && diaRowHolds(rc, cur)) {
+                // The value pill spans y .. y + h + 10; the bar takes the same height.
+                const int barH = diaItemHeight(cur, spacingH, 0) + 10;
+                if (y >= y0 && y + barH <= viewBottom + 10) {
+                    // Left/Right move between the controls of a line: with more than one, the selected one is underlined.
+                    diaRowBarShown = diaRowControls(rc) < 2 ? 1 : DIA_ROW_BAR_PARTS;
+                    {
+                        // The bar glides to the selected row: half of what is left each frame. A new page, or
+                        // a jump of more than a few rows, puts it straight there.
+                        static const struct UIItem *barPage;
+                        static int barY;
+                        const int to = y - panePad, left = to - barY;
+                        barY = (barPage != ui || left > 120 || left < -120 || (left < 2 && left > -2)) ? to : barY + left / 2;
+                        barPage = ui;
+                        setuiBox(x0 - 8, barY, diaViewRight - x0 + 14, barH + 2 * panePad, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
+                    }
+                }
+            }
+        }
         // A row is drawn whole or not at all: the right stick slides the page by the pixel, and a row only partly
         // in view drew over the page's header or the hints. A peek may leave the chosen row out of view too.
         if ((rc != cur || diaPeek) && (y < y0 || y + rowH > viewBottom)) {
@@ -696,9 +978,22 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
             h = rowH;
         } else {
             int renderX = x;
+            // A row's one value ends at the right edge: a switch, a choice, a number. A greyed control still
+            // counts, so Mode 8 stays in its column while Mode 7 is greyed for the OPL core. In a dialog of its own, a
+            // control with nothing before it on its row is an entry of a list (a file, a card): it stays at the left, as text.
+            diaListRow = !pane;
+            for (struct UIItem *before = diaRowFirst(ui, rc); diaListRow && before != rc; before++)
+                diaListRow = before->type == UI_BREAK || before->type == UI_SPLITTER;
+            if (rc->type > UI_OK && !diaListRow && !rc->tabHidden && rc->visible && diaRowLast(rc) && diaRowControls(diaRowFirst(ui, rc), 1) == 1) {
+                int vx = diaViewRight - diaPaneValueWidth(rc);
+                if (vx > renderX && vx < diaViewRight)
+                    renderX = vx;
+            }
             diaRenderItem(renderX, y, rc, rc == cur, haveFocus, spacingH, wrapRoom, &w, &h);
+            if (renderX != x)
+                w = 0; // nothing follows it on the row
         }
-        if (rc->type != UI_SPACER && rc->type != UI_BREAK && (rc->visible || rc->type < UI_LABEL))
+        if (rc->type != UI_SPACER && rc->type != UI_BREAK && !rc->tabHidden && (rc->visible || rc->type < UI_LABEL))
             lead = 0;
 
         if (rc == cur) {
@@ -717,6 +1012,7 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         if (diaShouldBreakLineAfter(rc)) {
             x = x0;
             lead = 1;
+            rowStart = 1;
 
             if (hmax > 0)
                 y += hmax + gapH;
@@ -727,9 +1023,12 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
         rc++;
     }
 
+    if (pane)
+        rmSetFade(0x80, 0);
+
     // Cursor-follow scroll: re-clamp the offset so the focused row stays on-screen, above the
     // bottom hint bar. Self-correcting each frame; remains 0 for dialogs that fit (no scroll).
-    int visibleBottom = gTheme->usedHeight - 40;
+    int visibleBottom = diaViewBottom - paneRise;
     // Upper bound: never scroll past the content's bottom. contentBottom is screen-space, so undo
     // the current offset to get the content-space extent. Without this, when the cursor lands on
     // the trailing OK row the offset could over-shoot and stay stuck shifted up (#48).
@@ -770,13 +1069,16 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
     // in view, where the view is
     if (maxScroll > 0 && visibleBottom - y0 > 60) {
         int trackH = visibleBottom - y0, contentH = trackH + maxScroll;
-        int thumbH = trackH * trackH / contentH, thumbY, barX = diaScreenWidth - 14;
+        int thumbH = trackH * trackH / contentH, thumbY, barX = pane ? diaViewRight + 9 : diaScreenWidth - 14;
         if (thumbH < 24)
             thumbH = 24;
         thumbY = y0 + (trackH - thumbH) * diaScrollOffset / maxScroll;
         rmDrawRect(barX, y0, DIA_BAR_W, trackH, GS_SETREG_RGBAQ(0x30, 0x3C, 0x68, 0x40, 0x00));
         rmDrawRect(barX, thumbY, DIA_BAR_W, thumbH, GS_SETREG_RGBAQ(0x70, 0x88, 0xD8, diaPeek ? 0x80 : 0x60, 0x00));
     }
+
+    if (pane)
+        return; // the chrome drew the row's description and the hints
 
     if ((cur != NULL) && (!haveFocus) && (cur->hintId != -1)) {
         diaDrawHint(cur->hintId, curBot);
@@ -788,51 +1090,10 @@ void diaRenderUI(struct UIItem *ui, short inMenu, struct UIItem *cur, int haveFo
        to three for exactly as long as the pad is reachable. */
     int intFocus = (cur != NULL) && haveFocus && (cur->type == UI_INT);
 
-    int uiY = gTheme->usedHeight - 32;
-    if (settingsContext) {
-        int uiHints[3] = {_STR_SELECT, _STR_BACK, _STR_ENTER};
-        int uiIcons[3] = {guiConfirmIcon(), guiCancelIcon(), TRIANGLE_ICON};
-        int uiX = guiAlignSubMenuHints(intFocus ? 3 : 2, uiHints, uiIcons, gTheme->fonts[0], 12, 2);
-
-        if (settingsShell) {
-            // Use the same controller button textures as the rest of OPL. Do not introduce a
-            // text-only [L1]/[R1] language for Settings; disk themes can override these embedded
-            // defaults. Child editors stay in the Settings context but do not show page controls.
-            int pageX = x0;
-            GSTEXTURE *l1Tex = thmGetTexture(L1_ICON);
-            GSTEXTURE *r1Tex = thmGetTexture(R1_ICON);
-            int l1W = l1Tex ? (l1Tex->Width * 20) / l1Tex->Height : 0;
-            int r1W = r1Tex ? (r1Tex->Width * 20) / r1Tex->Height : 0;
-
-            if (l1Tex && l1Tex->Mem)
-                rmDrawPixmap(l1Tex, pageX, uiY + 10, ALIGN_VCENTER, l1W, 20, SCALING_RATIO, gDefaultCol, 0);
-            pageX += rmWideScale(l1W) + 8;
-            pageX = fntRenderString(gTheme->fonts[0], pageX, uiY + 10, ALIGN_VCENTER, 0, 0, diaSettingsIndicator, gTheme->textColor);
-            pageX += 8;
-            if (r1Tex && r1Tex->Mem)
-                rmDrawPixmap(r1Tex, pageX, uiY + 10, ALIGN_VCENTER, r1W, 20, SCALING_RATIO, gDefaultCol, 0);
-        }
-        uiX = guiDrawIconAndText(uiIcons[0], uiHints[0], gTheme->fonts[0], uiX, uiY, gTheme->textColor);
-        uiX += 12;
-        uiX = guiDrawIconAndText(uiIcons[1], uiHints[1], gTheme->fonts[0], uiX, uiY, gTheme->textColor);
-        if (intFocus) {
-            uiX += 12;
-            guiDrawIconAndText(uiIcons[2], uiHints[2], gTheme->fonts[0], uiX, uiY, gTheme->textColor);
-        }
-    } else {
-        int uiHints[3] = {_STR_SELECT, _STR_BACK, _STR_ENTER};
-        int uiIcons[3] = {CIRCLE_ICON, CROSS_ICON, TRIANGLE_ICON};
-        int uiX = guiAlignSubMenuHints(intFocus ? 3 : 2, uiHints, uiIcons, gTheme->fonts[0], 12, 2);
-
-        uiX = guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? uiIcons[0] : uiIcons[1], uiHints[0], gTheme->fonts[0], uiX, uiY, gTheme->textColor);
-        uiX += 12;
-        uiX = guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? uiIcons[1] : uiIcons[0], uiHints[1], gTheme->fonts[0], uiX, uiY, gTheme->textColor);
-        if (intFocus) {
-            // Triangle stays Triangle: the swap above only ever exchanges cross and circle.
-            uiX += 12;
-            guiDrawIconAndText(uiIcons[2], uiHints[2], gTheme->fonts[0], uiX, uiY, gTheme->textColor);
-        }
-    }
+    // The hints, as Settings draws them. The confirm and back buttons follow the user's Select Button.
+    int uiHints[3] = {_STR_SELECT, _STR_BACK, _STR_ENTER};
+    int uiIcons[3] = {guiConfirmIcon(), guiCancelIcon(), TRIANGLE_ICON};
+    setuiHints(intFocus ? 3 : 2, uiHints, uiIcons, haveFocus && cur != NULL && (cur->type == UI_INT || cur->type == UI_ENUM));
 }
 
 /// sets the ui item value to the default again
@@ -881,11 +1142,11 @@ static int diaHandleInput(struct UIItem *item, int *modified)
         return 0;
     }
     if (item->type == UI_INT) {
-        /* DIRECT ENTRY. Nudging with up/down is fine for a value near where it already is and awful
+        /* DIRECT ENTRY. Nudging with left/right is fine for a value near where it already is and awful
            for anything else -- an IP octet or a 65535-max port is not something you hold a direction
            to reach. Triangle opens diaShowNumPad() seeded with the current value.
 
-           Up/down still nudge, deliberately: most int fields here are small ranges (mtap port 1-2,
+           Left/right still nudge, deliberately: most int fields here are small ranges (mtap port 1-2,
            turbo speed 1-4, caches 0-32) where one press IS the fastest route, and taking that away
            to fix the octets would just move the annoyance. Triangle is free while an int has focus
            -- dia.c binds it only INSIDE the keyboard, for space -- so this adds a way in without
@@ -911,19 +1172,15 @@ static int diaHandleInput(struct UIItem *item, int *modified)
             return 0; // lose focus after editing, same as the string fields
         }
 
-        // to be sure
-        setButtonDelay(KEY_UP, DIA_INT_SET_SPEED);
-        setButtonDelay(KEY_DOWN, DIA_INT_SET_SPEED);
-
-        // up and down
-        if (getKey(KEY_UP)) {
+        // Left and Right, as the "< value >" a choice is drawn in says
+        if (getKey(KEY_RIGHT)) {
             sfxPlay(SFX_CURSOR);
             if (item->intvalue.current < item->intvalue.max) {
                 item->intvalue.current++;
             } else {
                 item->intvalue.current = item->intvalue.min; // was "= 0;"
             }
-        } else if (getKey(KEY_DOWN)) {
+        } else if (getKey(KEY_LEFT)) {
             sfxPlay(SFX_CURSOR);
             if (item->intvalue.current > item->intvalue.min) {
                 item->intvalue.current--;
@@ -959,10 +1216,10 @@ static int diaHandleInput(struct UIItem *item, int *modified)
         if (item->intvalue.current < 0 || item->intvalue.current >= ecount)
             item->intvalue.current = 0;
 
-        if (getKey(KEY_UP) && (item->intvalue.current > 0)) {
+        if (getKey(KEY_LEFT) && (item->intvalue.current > 0)) {
             item->intvalue.current--;
             sfxPlay(SFX_CURSOR);
-        } else if (getKey(KEY_DOWN) && (item->intvalue.enumvalues[item->intvalue.current + 1] != NULL)) {
+        } else if (getKey(KEY_RIGHT) && (item->intvalue.enumvalues[item->intvalue.current + 1] != NULL)) {
             item->intvalue.current++;
             sfxPlay(SFX_CURSOR);
         }
@@ -1124,8 +1381,75 @@ static int diaScrollDelay(void)
 }
 
 
+// dpadY: on a page with nothing to choose (diaShowPage), D-pad Up/Down held slide it like the stick at full tilt
+static void diaPeekStick(clock_t *last, int dpadY = 0)
+{
+    int sx, sy;
+    clock_t now = clock();
+    float dt = (float)(now - *last) / CLOCKS_PER_SEC;
+    *last = now;
+    if (dt > 0.1f)
+        dt = 0.1f;
+    padGetRightStick(&sx, &sy);
+    if (dpadY)
+        sy = dpadY;
+    if ((sy > DIA_PEEK_STICK || sy < -DIA_PEEK_STICK) && diaScrollRange > 0) { // a page that fits has nothing to slide
+        if (!diaPeek) {
+            diaPeek = 1;
+            diaPeekPos = (float)diaScrollOffset;
+        }
+        diaPeekPos += (float)sy / 127.0f * DIA_PEEK_SPEED * dt;
+    }
+}
+
+// A page with nothing to choose (About): drawn until any button is pressed. When it is taller than the screen,
+// D-pad Up/Down or the right stick slide it, and Up/Down no longer close it.
+void diaShowPage(struct UIItem *ui)
+{
+    rmGetScreenExtents(&diaScreenWidth, &diaScreenHeight);
+    diaScrollOffset = 0;
+    diaScrollRange = 0;
+    diaPeek = 0;
+    clock_t peekLast = clock();
+
+    while (1) {
+        guiLock(); // as diaExecuteDialog: the IO thread may swap the theme or language under the GUI lock
+        rmStartFrame();
+        diaRenderUI(ui, 1, NULL, 0);
+        rmEndFrame();
+        guiUnlock();
+
+        readPads();
+        int tall = diaScrollRange > 0;
+        int dpadY = 0;
+        if (tall) {
+            if (getKeyPressed(KEY_DOWN))
+                dpadY = 127;
+            else if (getKeyPressed(KEY_UP))
+                dpadY = -127;
+        }
+        diaPeekStick(&peekLast, dpadY);
+        for (int key = KEY_LEFT; key <= KEY_L2; key++) {
+            if (tall && (key == KEY_UP || key == KEY_DOWN))
+                continue;
+            if (getKeyOn(key)) {
+                sfxPlay(SFX_CANCEL);
+                return;
+            }
+        }
+    }
+}
+
+static unsigned int diaExecuteRuns;
+
+unsigned int diaExecuteCount(void)
+{
+    return diaExecuteRuns;
+}
+
 int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(int modified))
 {
+    diaExecuteRuns++;
     rmGetScreenExtents(&diaScreenWidth, &diaScreenHeight);
 
     struct UIItem *cur = NULL;
@@ -1145,15 +1469,20 @@ int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(i
     if (!cur || !diaIsControllable(cur))
         cur = diaGetFirstControl(ui);
 
-    // what? no controllable item? Exit!
-    if (!diaIsControllable(cur))
-        return -1;
+    int settingsShell = diaSettingsShellUI == ui && diaSettingsIndicator != NULL;
+    // The Settings layout: the category list beside the rows takes the cursor first, and gives it back on Back.
+    const int pane = settingsShell && diaPaneChrome != NULL;
+
+    // what? no controllable item? Exit! (A tab of the Settings layout may be empty: its list still works.)
+    if (!diaIsControllable(cur)) {
+        if (!pane)
+            return -1;
+        diaPaneRowsFocus = 0;
+    }
 
     int haveFocus = 0, modified;
 
     diaStoreScrollSpeed();
-
-    int settingsShell = diaSettingsShellUI == ui && diaSettingsIndicator != NULL;
 
     // slower controls for dialogs
     setButtonDelay(KEY_UP, diaScrollDelay());
@@ -1172,7 +1501,7 @@ int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(i
         // strings, icons and font slots. Draw under it, as guiStartFrame/guiEndFrame do (YAOPL ce6323f).
         guiLock();
         rmStartFrame();
-        diaRenderUI(ui, inMenu, cur, haveFocus);
+        diaRenderUI(ui, inMenu, (pane && !diaPaneRowsFocus) ? NULL : cur, haveFocus);
         guiDrawToast(); // a toast raised from a settings page (e.g. User Wallpaper) stays up for its three seconds
         // NOTE(rebuild): the Debug-Colors HUD line returns with checklist item 46.
         rmEndFrame();
@@ -1188,9 +1517,45 @@ int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(i
                 setButtonDelay(KEY_UP, diaScrollDelay());
                 setButtonDelay(KEY_DOWN, diaScrollDelay());
             }
+        } else if (pane && !diaPaneRowsFocus) {
+            // The category list: Up/Down pick a category, L1/R1 a tab, confirm or Right step into the rows.
+            int move = 0;
+            modified = 0;
+            if (getKey(KEY_UP))
+                move = DIA_RESULT_CAT_PREV;
+            else if (getKey(KEY_DOWN))
+                move = DIA_RESULT_CAT_NEXT;
+            else if (getKeyOn(KEY_L1))
+                move = DIA_RESULT_PREV;
+            else if (getKeyOn(KEY_R1))
+                move = DIA_RESULT_NEXT;
+            else if (getKeyOn(KEY_START))
+                move = DIA_RESULT_SAVE;
+            else if (getKeyOn(guiCancelKey()))
+                move = DIA_RESULT_EXIT;
+            if (move) {
+                diaRestoreScrollSpeed();
+                sfxPlay(move == DIA_RESULT_EXIT ? SFX_CANCEL : SFX_CURSOR);
+                return move;
+            }
+            if (getKeyOn(guiConfirmKey()) || getKeyOn(KEY_RIGHT)) {
+                if (!diaIsControllable(cur)) // an updater may have hidden it, or shown the tab's first row
+                    cur = diaGetFirstControl(ui);
+                if (diaIsControllable(cur)) {
+                    sfxPlay(SFX_CONFIRM);
+                    diaPaneRowsFocus = 1;
+                }
+            }
         } else {
             modified = 0;
             struct UIItem *newf = cur;
+
+            if (pane && getKeyOn(KEY_START)) {
+                diaRestoreScrollSpeed();
+                sfxPlay(SFX_CONFIRM);
+                diaReturnRemember(ui, cur->id); // saved: the page comes back on this row
+                return DIA_RESULT_SAVE;
+            }
 
             // Settings uses L1/R1 as peer-screen navigation. Keep this in the dialog layer so
             // every peer screen retains the same focus, scrolling and modal-editor behavior as
@@ -1224,23 +1589,7 @@ int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(i
                 }
             }
 
-            // the right stick peeks up or down a long page, silently; the cursor stays put
-            {
-                int sx, sy;
-                clock_t now = clock();
-                float dt = (float)(now - peekLast) / CLOCKS_PER_SEC;
-                peekLast = now;
-                if (dt > 0.1f)
-                    dt = 0.1f;
-                padGetRightStick(&sx, &sy);
-                if ((sy > DIA_PEEK_STICK || sy < -DIA_PEEK_STICK) && diaScrollRange > 0) { // a page that fits has nothing to slide
-                    if (!diaPeek) {
-                        diaPeek = 1;
-                        diaPeekPos = (float)diaScrollOffset;
-                    }
-                    diaPeekPos += (float)sy / 127.0f * DIA_PEEK_SPEED * dt;
-                }
-            }
+            diaPeekStick(&peekLast); // the right stick peeks up or down a long page, silently; the cursor stays put
 
             if (getKey(KEY_LEFT)) {
                 newf = diaGetPrevControl(cur, ui);
@@ -1278,6 +1627,18 @@ int diaExecuteDialog(struct UIItem *ui, int uiId, short inMenu, int (*updater)(i
             // page's edits while a flip kept them (FifthFox). Leaving Settings is where the user
             // decides: Save / Exit without saving / Continue. Sub-dialogs opened from a page are not
             // the shell UI, so for them Circle stays Cancel.
+            if (pane && getKeyOn(guiCancelKey())) { // back to the category list, keeping what was changed
+                sfxPlay(SFX_CANCEL);
+                diaPaneRowsFocus = 0;
+                diaPeek = 0;
+                if (!diaHasChanges(ui))
+                    continue;
+                // Something was changed: leave the page so it applies now, as Back on a page always did. The
+                // shell shows it again with the list focused.
+                diaRestoreScrollSpeed();
+                return DIA_RESULT_INDEX;
+            }
+
             if (settingsShell && getKeyOn(guiCancelKey())) {
                 diaRestoreScrollSpeed();
                 sfxPlay(SFX_CANCEL);

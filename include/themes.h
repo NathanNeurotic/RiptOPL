@@ -56,6 +56,8 @@ typedef struct
     // Background: the cache entry of the last game art it drew, kept on screen while the next game's art loads
     int lastCacheId;
     int lastUid;
+    int lastMode;
+    int lastItemId;
 
     // Background of a main page with User Wallpaper on: the theme's picture, drawn instead of defaultTexture (and
     // of the plasma). Owned by the theme (theme_t::wallpaper), never freed here.
@@ -85,9 +87,17 @@ typedef struct
     unsigned char cfgText;
 } mutable_text_t;
 
+enum {
+    THM_HL_NONE = 0,
+    THM_HL_BAR,
+    THM_HL_LINE
+};
+
 typedef struct
 {
     int displayedItems;
+    int hidden;
+    int highlight;
 
     const char *decorator;
     mutable_image_t *decoratorImage;
@@ -143,6 +153,8 @@ typedef struct theme_element
     // never replaces today's appsMain/vcdMain cover; likewise an inherited ItemsList leaves navigation on
     // the list that view used before (thmFamilyItemsList). Always 0 for every other family.
     unsigned char inherited;
+    unsigned char style;
+    unsigned char drawDisc;
 
     void *extended;
 
@@ -157,6 +169,9 @@ typedef struct theme_elems
     theme_element_t *first;
     theme_element_t *last;
     unsigned char needsItemConfig;
+    // Set when this family contains an AttributeText whose config lookup is gated on list pages by
+    // List Title and Description (#Name, Title, Description). Info pages still always load config.
+    unsigned char needsCfgTextConfig;
     // Set only when this family contains ItemText, the element that consumes the optional deep
     // VCD display ID. Keeps cosmetic disc-image inspection completely demand-driven.
     unsigned char needsVcdDisplayId;
@@ -165,6 +180,8 @@ typedef struct theme_elems
     unsigned char needsSaveIconConfig;
     // Set when this family contains a Grid: Left/Right and Up/Down follow the grid on its pages only.
     unsigned char hasGrid;
+    // Set when this family contains a device strip (MenuText with style=psbbn_bar).
+    unsigned char hasDeviceBar;
 } theme_elems_t;
 
 typedef struct
@@ -192,6 +209,9 @@ typedef struct theme
 
     unsigned char bgColor[3];
     unsigned char plasBlendColor[3]; // plasma gradient LOW end (theme key plasma_blend_color); default black = historical look
+    unsigned char panelColor[3];     // the boxes behind menus and lists, when panelColorSet (theme key panel_color)
+    int panelColorSet;               // 0: the boxes are the background colour as dark glass (the original look)
+    int panelOpacity;                // percent of the boxes' usual opacity (theme key panel_opacity, 0-100)
     u64 textColor;
     u64 uiTextColor;
     u64 selTextColor;
@@ -249,6 +269,11 @@ typedef struct theme
     // with, and whether it declares any alt= key -- then a change of the setting reloads it too.
     int altBackground;
     int altDeclared;
+    // List with descriptions (thmApplyListDescLayout): whether the list pages showed the CFG text when this theme
+    // was built, and whether it declares any _desc key -- then a change of List Title and Description reloads it.
+    int descShown;
+    int descDeclared;
+    int descThemeHides; // the base list_cfg_text=0
     // User Wallpaper: the setting this theme was built with (a change reloads it), and the picture it loaded from
     // the settings folder, NULL when off or when the file was missing or not allowed (thmWallpaperLoad).
     int wallpaperWanted;
@@ -266,8 +291,10 @@ typedef struct theme
     int gridCoverless;         // a cover with no art: 0 the default art, 1 its name, 2 its serial (<block>_coverless)
     int gridFlip;              // the right stick turns the selected case to its back cover (<block>_flip, default on)
     int gridCellW, gridCellH;  // Grid Layout's cell, 0 for the element's own size
+    int gridCompact;           // built as Grid (7x2) (gGridCompact when the grid was built)
     int coverflowCoverOffset;
 
+    image_cache_t *discCache;
     int gameCacheCount;
     // Which load this is (1, 2, ... for the whole run, never reused). A game row's (slot, UID) pairs are
     // stamped with the load they were made for: cache user ids and UIDs start over in every load, so a
@@ -277,10 +304,11 @@ typedef struct theme
     theme_element_t *itemsList;
     theme_element_t *loadingIcon;
     int loadingIconCount;
-    int bdmIndexFixed;  // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
-    int logoFrameCount; // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
-    int isBuiltin;      // 1 for built-in theme (themePath == NULL), 0 for disk theme
-    int isSplashOnly;   // 1 for minimal pre-config boot splash theme, 0 for full theme
+    bool loadingIconHandoffOnly; // built-in fallback, not part of the theme's menu overlay
+    int bdmIndexFixed;           // has its own five-dot BdmIndex pictures (Index_0) but none for fewer devices
+    int logoFrameCount;          // count of contiguous animated boot-logo frames (0 = use single LOGO_PICTURE)
+    int isBuiltin;               // 1 for built-in theme (themePath == NULL), 0 for disk theme
+    int isSplashOnly;            // 1 for minimal pre-config boot splash theme, 0 for full theme
 
     GSTEXTURE textures[TEXTURES_COUNT];
     unsigned char lazyTried[TEXTURES_COUNT]; // avoids re-probing missing lazy built-in textures per frame
@@ -297,11 +325,14 @@ typedef struct theme
     int hintsLabels;  // 1 glyph and label (the default), 0 the glyph alone
     int hintsColumn;  // 1 one hint a line from the element's x/y down; 0 one row (the default)
     int hintsSpacing; // a column's line pitch
+    int coverSpine;   // Cover Shape PS2: percent of a PS1 cover's width cut off its left (logo strip), cover_ps1_spine
+    int coverBand;    // Cover Shape PS1 and Cover Art Crop: percent of a PS2 cover's height cut off its top (logo band), cover_ps2_band
 
     // list_cfg_text=0 (RIPPS2 build 126): the list pages leave out the game CFG's Title and Description.
     // 0 (the key absent, or any other number) shows them, as before the key existed. A word such as "on"
     // reads as 0 and hides them, as in RIPPS2.
     int hideListCfgText;
+    int badgeSet; // badge_set=ripps2: use RIPPS2's internal badge set on AttributeImage
 } theme_t;
 
 // Button glyph sets (RIPPS2 build 90, akilluminati47): the theme's own PNGs, OPL's built-in ones, or one of two
@@ -318,9 +349,18 @@ enum {
 int thmGlyphSetParse(const char *name); // glyph_set=theme|builtin|standard|white; anything else is THEME
 int thmGlyphSetFor(int themeSet);       // the set drawn: the user's pick, else the theme's
 void thmGlyphSetRefresh(void);
+// DateTimeText reads local {year, month, day, hour, minute, second} through this (the UI's Date and Time zone); 0 = unreadable.
+void thmSetClockSource(int (*source)(int t[6]));
+// TemperatureText reads the console's temperature in tenths of a degree Celsius through this; 0 = unreadable.
+void thmSetTemperatureSource(int (*source)(int *tenths));
+// The clock (Interface > Clock) and temperature (Interface > Console Temperature) texts as the theme elements show
+// them, read at most every 2 s (the clock every 1/4 s with seconds) and every 5 s. "" when off or unreadable. GUI thread.
+const char *thmClockText(void);
+const char *thmTemperatureText(void);
 int thmHintToken(int iconId);                          // THM_HINT_* of a hint, by its button
 int thmHintParse(const char *list, int *out, int max); // "run,info menu" -> tokens, each once; returns the count
 int thmHintRank(const theme_t *theme, int token);      // its place in hints_order; every unnamed hint shares the last          // GUI thread, under guiLock: swap the glyphs when the pick changed
+int thmListCfgTextShown(int mode, int themeHides);
 
 extern theme_t *gTheme;
 
@@ -328,9 +368,11 @@ extern theme_t *gTheme;
 extern int gThemeViewRequest;
 
 extern int gCoverflowCount, gCoverflowCenterScale, gCoverflowAnimSpeed, gCoverflowDimCovers;
-extern int gGridSidebarOpen;           // the Grid's device sidebar has the pad (menusys sets it, grid.cpp draws it open)
-void gridForgetItem(const void *item); // a list item is freed: drop its case-flip state (grid.cpp)
-extern int gGridLayout;                // Grid Layout: 0 the theme's, 1..GRID_LAYOUTS RIPPS2's presets (grid.h)
+extern int gGridSidebarOpen;                 // the Grid's device sidebar has the pad (menusys sets it, grid.cpp draws it open)
+extern struct menu_list *gGridSidebarCursor; // highlighted device, independent of the active page in selected_item
+void gridForgetItem(const void *item);       // a list item is freed: drop its case-flip state (grid.cpp)
+extern int gGridCompact;                     // Grid (7x2) view pick: 1 the fixed 7 x 2 page, 0 the theme's / Grid Layout's
+extern int gGridLayout;                      // Grid Layout: 0 the theme's, 1..GRID_LAYOUTS RIPPS2's presets (grid.h)
 void thmTriggerCoverflowAnim(int dir);
 
 void thmInit(void);
@@ -361,6 +403,24 @@ int thmGetGuiValue(void);
 // Ask for a view (THM_VIEW_*, -1 = the theme's default) and reload the active theme when that changes
 // what is shown. Returns 1 when the theme was reloaded. GUI thread, outside a frame.
 int thmSetView(int view);
+// Whether holding L3 switches the active theme's layout.
+int thmCanCycleView(void);
+// Part of the page's background: the family's leading Background, or a full-screen picture (the caller checks it
+// follows the Background). The hold L3 layout switch fades only what comes after these.
+// The cover of `row` if a cover cache of `family` holds it now, else NULL: the cover the page draws for it, so an
+// app or PS1 row on a mixed page looks in its own kind's cover cache. Never asks for a load: the game launch
+// animation draws it while the art worker is held.
+GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
+bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
+/* Cover Shape: crops a row's cover art (art, not a placeholder) to the box it is drawn in, aspect its width / height
+   (thmCoverAspect of the element drawing it), until thmCoverCropEnd. Under Mixed it crops only PSBBN art (square). */
+float thmCoverAspect(const theme_element_t *coverElem);
+void thmCoverCropBegin(struct menu_list *menu, struct submenu_list *item, GSTEXTURE *art, float aspect);
+void thmCoverCropEnd(void);
+int thmIsBackdropElem(const theme_elems_t *family, const theme_element_t *elem);
+// Both families start with the same background (the same backdrop elements, drawing the same pictures), so a switch
+// between them can fade only what is in front of it.
+int thmSameBackdrop(const theme_elems_t *a, const theme_elems_t *b);
 // Switch to the next view the active theme offers (hold L3), Coverflow (3) and Coverflow (5) counting as
 // two stops. Returns 1 when the view changed; a step between the two Coverflow stops does not reload.
 int thmCycleView(void);

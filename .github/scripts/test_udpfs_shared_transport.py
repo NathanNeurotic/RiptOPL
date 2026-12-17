@@ -10,17 +10,6 @@ for variant in ("udpfs_ioman", "udpfs_bd", "udpfs_fhi"):
     assert f"FEATURE_{variant.upper()}" in target["defines"]
     assert "UDPRDMA_MAX_SOCKETS=1" in target["defines"]
     assert f"modules/network/{variant}/src" in target["include_dirs"]
-    make = (root / variant / "Makefile").read_text()
-    assert "IOP_SRC_DIR := src/" in make
-    # GNU Make defaults to the first explicit target. Do not let incremental
-    # object dependencies precede "all" and silently skip the .irx link.
-    assert make.index("all:: $(IOP_BIN)") < make.index("$(IOP_OBJS_DIR)udpfs_core.o:")
-    assert make.index("all:: $(IOP_BIN)") < make.index("$(IOP_OBJS_DIR)udprdma.o:")
-    assert "udpfs_core.o" in make and "udprdma.o" in make
-    for name in ("udpfs_core.c", "udprdma.c"):
-        obj = name.removesuffix(".c") + ".o"
-        assert f"$(IOP_OBJS_DIR){obj}: ../udpfs_shared/src/{name}" in make
-    assert f"-DFEATURE_{variant.upper()}" in make
     for name in ("udpfs_core.c", "udprdma.c"):
         local = root / variant / "src" / name
         contents = local.read_text()

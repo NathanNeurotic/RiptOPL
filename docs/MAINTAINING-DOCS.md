@@ -20,15 +20,35 @@ that every hit is history.
 | Detailed source references | `docs/`; start at [the index](README.md) |
 | Website task guides and navigation | HTML on `gh-pages` |
 | External-tools catalogue in README, website Home and Releases | Templates in `.github/workflows/docs-sync.yml`; hand edits to generated catalogues are overwritten |
-| Website RetroAchievements body | `docs/RETROACHIEVEMENTS.md`, rendered by `site_sync.py --ra-md` |
+| Website [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) body | `docs/RETROACHIEVEMENTS.md`, rendered by `site_sync.py --ra-md` |
 | Website ps2sdk notes, game formats, launch diagnostics, defaults and game library bodies | `docs/PS2SDK-NOTES.md`, `docs/GAME-FORMATS.md`, `docs/LAUNCH-DIAGNOSTICS.md`, `docs/DEFAULTS.md`, `docs/GAME-LIBRARY.md`, rendered by `site_sync.py --md-page` |
 | Website search | Page content, then regenerate `data/search-index.json`; curated entry titles/categories are preserved |
 | Wiki maps, homepage, aliases and conversion | `.github/scripts/wiki_sync.py`; `.github/workflows/wiki-publish.yml` publishes the generated pages to the separate wiki repository |
+| Supported xeRAbora client (release notes, README, RA guide, site, kit shortcut) | `tools/xerabora.json` only, moved with `python3 tools/xerabora.py bump <tag> --also-works <older tags>`; see below |
 | Language install and translation coverage | `docs/LANGUAGES.md`, `tools/audit_translations.py`; copy the user instructions to `gh-pages/languages.html` and regenerate the wiki |
 
 `docs-sync.yml` runs on every push to `rebuild/main` and daily, and pushes the generated pages to
 `gh-pages`. A hand edit to a generated page body on `gh-pages` is overwritten within a day; edit
 the Markdown here instead.
+
+## The supported xeRAbora client
+
+RiptOPL follows xeRAbora: a new client is usually released first and adopted afterwards, so every
+release description with RA builds names the client they were made for. That version is set in one
+place, `tools/xerabora.json`. To adopt a new client once the RA build has been checked against it:
+
+```bash
+python3 tools/xerabora.py bump v2.6.0 --also-works v2.5.0
+```
+
+`--also-works` lists the older clients still known to work, newest first; leave it out to claim none.
+The command rewrites the current-client links and compatibility notes in `README.md`,
+`docs/RETROACHIEVEMENTS.md` and the kit's `tools/pc/xeRAbora.url`. The rolling-ra, rolling-lite and
+stable release descriptions read the setting when they are published, and `docs-sync.yml` reads it
+for the external-tools catalogue on the README and the site. `python3 tools/xerabora.py check`, run in
+CI by `.github/scripts/test_release_notes.py`, fails while any of those files names another release.
+Mentions of the version that introduced a feature (code comments, CHANGELOG entries, the pinned
+protocol and hardcore links) are history and stay as written. Add a CHANGELOG entry for the bump.
 
 Keep existing URLs and section anchors when consolidating material. A short forwarding section
 is preferable to silently breaking a bookmark. Preserve attribution and verbatim third-party

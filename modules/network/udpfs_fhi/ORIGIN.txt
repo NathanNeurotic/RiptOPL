@@ -20,5 +20,8 @@ LOCAL CHANGES vs upstream udpfs_fhi.c:
     cdvdman only reads the disc image.
   - Lazy-connect watchdog (the udpfs_bd pattern): one attempt at module start, then a thread that
     re-discovers the server whenever the session is down, under the same lock as reads.
-  - MODNAME "UDPFS_FHI". The src/*.h headers and imports.lst are byte-identical copies of
-    ../udpfs_bd/src (test_udpfs_shared_transport.py checks the headers).
+  - MODNAME "UDPFS_FHI". The src/*.h headers are byte-identical copies of ../udpfs_bd/src
+    (test_udpfs_shared_transport.py checks them), except irx_imports.h, which like imports.lst adds oplutils.
+  - udpfs_fhi_start asks udpfs_cdvdman (oplutils [8]) for the one server the handle belongs to and binds the
+    session to it (udpfs_core_set_server, udprdma_set_server): a game started from the PC must never read that
+    handle from another UDPFS server that answers the broadcast first. 0, a game from the list, takes any.

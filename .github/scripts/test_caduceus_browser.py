@@ -157,9 +157,10 @@ constexpr int RA_PORT = 18194;
 static int pc_ip[4] = {42, 0, 0, 0}, gRAHostIp[4];
 static int gRAMode = RA_MODE_CADUCEUS, scenario, calls, queries, closed;
 static void DelayThread(int) {}
+struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 int Ranet::openPcLink(char *, int, unsigned char *) { return 7; }
 void Ranet::closePcLink(int) { closed++; }
-int Ranet::ask(int, sockaddr_in *to, const char *req, char *out, int) {
+int Ranet::ask(int, sockaddr_in *to, const char *req, char *out, int, int) {
  calls++;
  if (to->sin_port == RA_CADUCEUS_PORT) {
   assert(!strcmp(req, RA_CADUCEUS_PROBE) && to->sin_addr.s_addr == 42);
@@ -237,7 +238,7 @@ build('messages', messages)
 print('PASS: offline messages per mode and transport')
 
 # Valid totals reach ten million; the PS2's 32-bit multiply must not overflow.
-progress = re.search(r'rmDrawRect\(36, 120, (.*), 3, accent\);', menu)
+progress = re.search(r'rmDrawRect\(36, 120, (.*), 3, fill\);', menu)
 assert progress, 'achievement progress bar expression missing'
 build('progress', r'''
 #include <cassert>
@@ -312,7 +313,7 @@ build('ui', ui + function('static void achievementReload(') + function('void men
 
 # A browser request owns the network and the share: no launch, test launch or network apply meanwhile.
 for name, signature in (('src/ui/menuitems.cpp', 'static void itemExecSelect('), ('src/ui/guigame.cpp', 'void guiGameTestSettings('),
-                        ('src/ui/guisettings.cpp', 'int guiShowNetConfig(')):
+                        ('src/ui/guisettings.cpp', 'int guiShowNetConfig('), ('src/ui/guisettings.cpp', 'static int guiShowRAConfig(')):
     text = (root / name).read_text()
     body = text[text.index(signature):]
     assert body.index('if (achievementsBusy())') < body.index('\n}'), name

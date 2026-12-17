@@ -34,10 +34,15 @@ def run(name, program):
         subprocess.run([str(exe)], check=True)
 
 
-for module, worker, registered in (("raudp", "ra_thread", True), ("rapull", "rp_thread", False)):
+for module, worker, registered, ministack in (
+    ("raudp", "ra_thread", True, False),
+    ("raudp", "ra_thread", True, True),
+    ("rapull", "rp_thread", False, False),
+):
     start = function(read(f"modules/network/{module}/{module}.c"), "int _start(")
     tail = start[start.index("    thread.attr = TH_C;"):]
-    run(module + "_thread", r'''
+    tag = "raudp_ms" if ministack else module
+    run(tag + "_thread", ("#define RA_MINISTACK 1\n" if ministack else "") + r'''
 #include <assert.h>
 #include <stdio.h>
 #define TH_C 1
@@ -53,7 +58,16 @@ static void DeleteThread(int id) { assert(id==7);deleted++; }
 static int _exp_raudp,register_fail,released;
 static int RegisterLibraryEntries(int *p) { (void)p;return register_fail?-1:0; }
 static void ReleaseLibraryEntries(int *p) { (void)p;released++; }
-''' if registered else "") + "static int launch(void) { iop_thread_t thread;int tid;\n" + tail + r'''
+''' if registered else "") + (r'''
+#define RA_SRC_PORT 18195
+static void *ra_ms_sock;
+static int bind_fail;
+static int ra_ms_rx(void *s, void *p, unsigned l, void *a) { (void)s;(void)p;(void)l;(void)a;return 0; }
+static void *udp_bind(unsigned short port, int (*cb)(void *, void *, unsigned, void *), void *arg) {
+    assert(port == RA_SRC_PORT && cb == ra_ms_rx && arg == NULL);
+    return bind_fail ? NULL : (void *)1;
+}
+''' if ministack else "") + "static int launch(void) { iop_thread_t thread;int tid;\n" + tail + r'''
 int main(void) {
     create_fail=1;assert(launch()==1 && !deleted && !started);
     create_fail=0;start_fail=1;assert(launch()==1 && deleted==1 && started==1);
@@ -61,7 +75,10 @@ int main(void) {
 ''' + (r'''
     assert(released==1);register_fail=1;
     assert(launch()==1 && deleted==2 && started==2 && released==1);
-''' if registered else "") + f'    puts("PASS: {module} thread startup failure releases dormant thread and exports");\n}}\n')
+''' if registered else "") + (r'''
+    register_fail=0;bind_fail=1;
+    assert(launch()==1 && deleted==3 && started==2 && released==2);
+''' if ministack else "") + f'    puts("PASS: {tag} thread startup failure releases dormant thread and exports");\n}}\n')
 
 rapops = re.sub(r"^#include.*$", "", read("modules/network/rapops/rapops.c"), flags=re.M)
 run("rapops_start", r'''

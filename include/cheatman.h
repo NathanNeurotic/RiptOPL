@@ -92,4 +92,7 @@ int GetImageEnabled(void);
 const u32 *GetImage(void);
 int LoadImage(const char *filename);
 
+// Per-ELF PCSX2 .pnach patches from PATCHES/. Gated per-game/globally by $EnablePnach (default OFF).
+int GetPnachEnabled(void);
+
 #endif /* _CHEATMAN_H_ */

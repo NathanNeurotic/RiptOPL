@@ -13,11 +13,17 @@ void raHashSetStepLog(ra_step_fn fn);
    beyond the 2 GB mark. out33 receives 32 hex digits plus the terminator.
    Returns 0 on success. */
 int raHashIsoDirect(const char *isopath, const char *startup, char *out33);
+int raHashPatchImage(const char *isopath, const char *startup, char *out33, unsigned int *checksum);
 
 int raHashDisc(const char *bootPath, const char *startup, char *out33);
 /* Read-only HDLoader APA logical-sector hashing, using CDVDMAN-compatible
    part_specs from the installed partition descriptor. */
 int raHashHdl(unsigned int start_sector, const char *startup, char *out33);
+int raHashPatchHdl(unsigned int start_sector, const char *startup, char *out33, unsigned int *checksum);
+
+/* xeRAbora 2.6.0 hardcore: the build's proof that it runs this image (serial, hash) with these
+   RA_MOD_* bits and RA_AGENT_VERSION, 32 lowercase hex digits into out33. -1 and "" without a key. */
+int raHashProof(const char *serial, const char *hash, int mods, char *out33);
 
 int raVcdBootName(const char *vcdpath, char *boot, int boot_max);
 int raHashVcd(const char *vcdpath, char *boot, int boot_max, char *out33);

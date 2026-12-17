@@ -25,6 +25,7 @@
 #include <usbhdfsd-common.h>
 
 #include "fs_driver.h"
+#include "diskio.h" // disk_read: the volume identity reads the boot sector; disk_status: a handle's drive is gone
 
 //#define DEBUG  //comment out this line when not debugging
 #include "module_debug.h"
@@ -647,7 +648,8 @@ static int fs_dread(iop_file_t *fd, iox_dirent_t *buffer)
     ret = f_readdir(fd->privdata, &fno);
 
     if (ret == FR_OK && fno.fname[0]) {
-        strncpy(buffer->name, fno.fname, 255);
+        strncpy(buffer->name, fno.fname, sizeof(buffer->name) - 1);
+        buffer->name[sizeof(buffer->name) - 1] = '\0'; // RiptOPL: a 255-byte name left no terminator
         fileInfoToStat(&fno, &(buffer->stat));
         ret = 1;
     } else {
@@ -713,13 +715,21 @@ static int get_frag_list(FIL *file, void *rdata, unsigned int rdatalen)
     FATFS *fs;
     struct block_device *bd;
     u64 clusters, clusterBytes, visited;
-    DWORD eof, iClusterStart;
+    DWORD iClusterStart;
+    int hasBackwardLink = 0;
 
+    // Answers: the number of fragments, 0 for an empty file, or
+    //   -EIO      the drive did not answer a read of the allocation table (transport or media),
+    //   -EBADMSG  the table does not describe this file: a free, bad or out-of-range cluster in
+    //             its chain, a cycle within the file, an early end, or a file bigger than the volume,
+    //   -EOVERFLOW, -EINVAL, -ENODEV as before.
+    // Only -EIO means a read failed; the others are about what the table says, so a screen that
+    // shows the number tells a flaky drive from a damaged file system.
     if (file == NULL || file->obj.fs == NULL || (rdata == NULL && rdatalen != 0))
         return -EINVAL;
     fs = file->obj.fs;
     if (fs->csize == 0 || fs->n_fatent <= 2)
-        return -EIO;
+        return -EBADMSG;
     if (file->obj.objsize == 0)
         return 0;
 
@@ -729,26 +739,19 @@ static int get_frag_list(FIL *file, void *rdata, unsigned int rdatalen)
     clusterBytes = (u64)fs->csize * FF_MAX_SS;
 #endif
     if (clusterBytes == 0)
-        return -EIO;
+        return -EBADMSG;
     clusters = (file->obj.objsize - 1) / clusterBytes + 1;
     if (clusters > fs->n_fatent - 2)
-        return -EIO;
+        return -EBADMSG;
 
     switch (fs->fs_type) {
         case FS_FAT12:
-            eof = 0xFF8;
-            break;
         case FS_FAT16:
-            eof = 0xFFF8;
-            break;
         case FS_FAT32:
-            eof = 0x0FFFFFF8;
-            break;
 #if FF_FS_EXFAT
         case FS_EXFAT:
-            eof = 0x7FFFFFFF;
-            break;
 #endif
+            break;
         default:
             return -EINVAL;
     }
@@ -760,22 +763,41 @@ static int get_frag_list(FIL *file, void *rdata, unsigned int rdatalen)
     iClusterStart = file->obj.sclust;
     DWORD iClusterCurrent = iClusterStart;
 
+#if FF_FS_EXFAT
+    // An exFAT file flagged contiguous (no FAT chain) is one fragment by definition; walking it
+    // cluster by cluster costs about 0.2 s per GiB on the IOP for the same answer.
+    if (fs->fs_type == FS_EXFAT && file->obj.stat == 2) {
+        if (iClusterStart < 2 || iClusterStart >= fs->n_fatent || clusters > fs->n_fatent - iClusterStart)
+            return -EBADMSG;
+        u64 count = clusters * fs->csize;
+        if (count > 0xFFFFFFFF)
+            return -EOVERFLOW;
+        if (iMaxFragments > 0) {
+            f[0].sector = clst2sect(fs, iClusterStart) + bd->sectorOffset;
+            f[0].count = count;
+        }
+        return 1;
+    }
+#endif
+
     // The file length bounds traversal even for a cyclic/corrupt FAT chain.
     for (visited = 0; visited < clusters; visited++) {
         if (iClusterCurrent < 2 || iClusterCurrent >= fs->n_fatent)
-            return -EIO;
-        DWORD iClusterNext = get_fat(&file->obj, iClusterCurrent);
-        // FatFs uses these values for disk/internal errors, not end-of-chain.
-        if (iClusterNext == 0xFFFFFFFF || iClusterNext < 2)
-            return -EIO;
-        if (visited + 1 == clusters) {
-            if (iClusterNext < eof)
-                return -EIO; // too long or cyclic; no complete mapping was proven
-        } else if (iClusterNext >= fs->n_fatent) {
-            return -EIO; // premature end, bad cluster, or invalid cluster number
+            return -EBADMSG;
+        // FatFs stops at the file size. Ignore FAT links beyond the data being mapped.
+        const int lastCluster = visited + 1 == clusters;
+        DWORD iClusterNext = 0;
+        if (!lastCluster) {
+            iClusterNext = get_fat(&file->obj, iClusterCurrent);
+            // FatFs answers 0xFFFFFFFF when the sector read failed, 1 for an internal error; 0 is a free cluster.
+            if (iClusterNext == 0xFFFFFFFF)
+                return -EIO;
+            if (iClusterNext < 2 || iClusterNext >= fs->n_fatent)
+                return -EBADMSG; // free, premature end, bad cluster, or invalid cluster number
+            hasBackwardLink |= iClusterNext <= iClusterCurrent;
         }
 
-        if (iClusterNext != (iClusterCurrent + 1)) {
+        if (lastCluster || iClusterNext != iClusterCurrent + 1) {
             // Fragment or file end
             M_DEBUG("fragment: %uc - %uc + 1\n", iClusterStart, iClusterCurrent + 1);
             if (iFragCount < iMaxFragments) {
@@ -793,7 +815,27 @@ static int get_frag_list(FIL *file, void *rdata, unsigned int rdatalen)
             iFragCount++;
             iClusterStart = iClusterNext;
         }
+        if (lastCluster)
+            break;
         iClusterCurrent = iClusterNext;
+    }
+
+    // A cycle in the mapped prefix means the last cluster already appeared there.
+    // Check that prefix only for chains which loop back or jump to a lower cluster.
+    // This uses bounded memory even when the caller supplied no extent buffer.
+    if (hasBackwardLink) {
+        DWORD cluster = file->obj.sclust;
+        for (visited = 1; visited < clusters; visited++) {
+            if (cluster == iClusterCurrent)
+                return -EBADMSG;
+            if (visited + 1 == clusters)
+                break;
+            cluster = get_fat(&file->obj, cluster);
+            if (cluster == 0xFFFFFFFF)
+                return -EIO;
+            if (cluster < 2 || cluster >= fs->n_fatent)
+                return -EBADMSG;
+        }
     }
 
     return iFragCount;
@@ -840,6 +882,28 @@ static int vmc_allocate_contiguous(FIL *file, const vmc_alloc_request_t *request
     return VMC_ALLOC_V1;
 }
 
+// A volume's identity (RiptOPL): its boot sector's serial number with the FatFs type, cluster count and first sector,
+// four u32 into buf. Read from the device each time, so a stick swapped in the same unit answers its own serial. The
+// buffer goes straight to the block driver, whose DMA wants it aligned: only MX4SIO bounces one that is not.
+// BDM_DEVCTL_VOLID asks it for a unit's volume and BDM_IOCTL_VOLID for an open file's, both under _fs_lock.
+static int fs_volume_id(FATFS *vfs, void *buf, unsigned int buflen)
+{
+    static BYTE boot[FF_MAX_SS] __attribute__((aligned(64)));
+    unsigned int *o = (unsigned int *)buf;
+    if (buf == NULL || buflen < 16)
+        return -EINVAL;
+    if (disk_read(vfs->pdrv, boot, vfs->volbase, 1) != RES_OK)
+        return -EIO;
+    // BPB_VolIDEx (exFAT), BS_VolID32 (FAT32) or BS_VolID (FAT12/16).
+    const int at = vfs->fs_type == FS_EXFAT ? 100 : vfs->fs_type == FS_FAT32 ? 67 : 39;
+    o[0] = (unsigned int)boot[at] | (unsigned int)boot[at + 1] << 8 | (unsigned int)boot[at + 2] << 16 |
+           (unsigned int)boot[at + 3] << 24;
+    o[1] = vfs->fs_type;
+    o[2] = vfs->n_fatent;
+    o[3] = (unsigned int)vfs->volbase;
+    return 0;
+}
+
 int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *rdata, unsigned int rdatalen)
 {
     M_DEBUG("%s cmd=%d\n", __func__, cmd);
@@ -865,6 +929,23 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
             }
             memcpy(&request, data, sizeof(request));
             ret = vmc_allocate_contiguous(file, &request, cmd == VMC_ALLOC_RESERVE);
+            break;
+        }
+        case BDM_IOCTL_TRUNCATE: // RiptOPL: cut the file at its position, through its own handle (vmc_alloc.h)
+            ret = f_truncate(file);
+            ret = (ret == FR_OK) ? BDM_IOCTL_TRUNCATE : -ret;
+            break;
+        case BDM_IOCTL_VOLID: { // RiptOPL: the volume this file was opened on (vmc_alloc.h)
+            FATFS *vfs = file->obj.fs;
+            // FatFs's validate(), static in ff.c: the mount the file was opened on still stands. A stick mounted in its
+            // place has another mount ID; one pulled is unmounted, or leaves its drive with no block device behind it.
+            if (vfs == NULL || vfs->fs_type == 0 || file->obj.id != vfs->id || (disk_status(vfs->pdrv) & STA_NOINIT)) {
+                ret = -ENXIO;
+                break;
+            }
+            ret = fs_volume_id(vfs, rdata, rdatalen);
+            if (ret == 0)
+                ret = BDM_IOCTL_VOLID;
             break;
         }
         case USBMASS_IOCTL_RENAME:
@@ -1014,6 +1095,21 @@ static int fs_devctl(iop_file_t *fd, const char *name, int cmd, void *arg, unsig
 #endif
             o[3] = vfs->fs_type;
             ret = 0;
+            break;
+        }
+        // The volume's identity (RiptOPL, fs_volume_id): which volume a unit holds.
+        case BDM_DEVCTL_VOLID: {
+            int vol = fs_driver_resolve_volume(fd->device->name, fd->unit);
+            if (vol < 0 || vol >= FATFS_FS_DRIVER_MOUNT_INFO_MAX) {
+                ret = -EINVAL;
+                break;
+            }
+            FATFS *vfs = &fs_driver_mount_info[vol].fatfs;
+            if (fs_driver_mount_info[vol].mounted_bd == NULL || vfs->fs_type == 0) {
+                ret = -ENXIO;
+                break;
+            }
+            ret = fs_volume_id(vfs, buf, buflen);
             break;
         }
         case USBMASS_DEVCTL_STOP_UNIT: {

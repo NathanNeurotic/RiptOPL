@@ -24,8 +24,8 @@ Each entry gives its evidence:
 
 | Module | ps2sdk source | Our copy | Still in master | Fixed in master since our copy | Our own choices |
 | --- | --- | --- | --- | --- | --- |
-| [smbman](#smbman) | `iop/network/smbman` | [`modules/network/smbman-ra`](../modules/network/smbman-ra/) | 5 | 0 | 1 |
-| [usbd (usbd_mini)](#usbd-usbd_mini) | `iop/usb/usbd` | [`modules/usb/usbd-ra`](../modules/usb/usbd-ra/) | 2 | 0 | 0 |
+| [smbman](#smbman) | `iop/network/smbman` | [`modules/network/smbman-ra`](../modules/network/smbman-ra/) | 5 | 0 | 2 |
+| [usbd (usbd_mini)](#usbd-usbd_mini) | `iop/usb/usbd` | [`modules/usb/usbd-ra`](../modules/usb/usbd-ra/) | 2 | 1 | 0 |
 | [ps2ips](#ps2ips) | `iop/tcpip/tcpips` | [`modules/network/ps2ips`](../modules/network/ps2ips/) | 5 | 0 | 0 |
 | [atad (ata_bd)](#atad-ata_bd) | `iop/dev9/atad` | [`modules/hdd/atad`](../modules/hdd/atad/) | 3 | 1 | 1 |
 | [APA (ps2hdd-osd)](#apa-ps2hdd-osd) | `iop/hdd/apa`, `iop/hdd/libapa` | [`modules/hdd/apa`](../modules/hdd/apa/) | 7 | 0 | 4 |
@@ -48,7 +48,7 @@ pin with whitespace ignored (`diff -w`), or follow its `/* FORK */` markers.
 ## smbman
 
 Our copy is ps2sdk's `iop/network/smbman` with five changes. ps2sdk has not changed those sources since
-`d44e0128` (2024-12-12). Every edition embeds our copy; before 2026-10-27 only the RetroAchievements
+`d44e0128` (2024-12-12). Every edition embeds our copy; before 2026-10-27 only the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))
 edition did. Only the menu loads it; in-game SMB access uses RiptOPL's own driver in
 `modules/iopcore/cdvdman`.
 
@@ -115,6 +115,18 @@ Not a ps2sdk defect. An open that writes, creates or truncates does not retry, a
 `-EBUSY` instead of `-EIO`, so the menu can say that the file is held. A distinct errno for a sharing
 violation could go to ps2sdk on its own; the read-only limit is OPL's choice.
 
+### Our choice: smb1: is a second share on the same logon
+
+Not a ps2sdk defect. ps2sdk's smbman holds one share and answers every unit (`smb0:`, `smb1:`, ...) from
+it. Ours connects a second share as `smb1:` (Settings > Network > Ember Share): `SMB_DEVCTL_OPENSHARE` on
+`smb1:` makes a second tree connect on the session `smb0:` logged on, `SMB_DEVCTL_CLOSESHARE` on `smb1:`
+closes it alone, and `SMB_DEVCTL_ECHO` on `smb1:` returns 0 while it is open, without a round trip. Each
+open file and directory keeps its unit, so every request carries its own share's TID. Closing or opening
+`smb0:`'s share, logging off, and the keepalive's logon again close `smb1:` with it; the keepalive opens
+both again. Units other than 1 are still `smb0:`. Marked "RiptOPL" in `smb_fio.c`. smb2man does the
+same over SMB2 ([`tests/smb2-live/twoshares.c`](../tests/smb2-live/twoshares.c)). Not tested on
+hardware.
+
 ### A read is refused while any other handle can write
 
 **Still in master.**
@@ -129,14 +141,11 @@ violation could go to ps2sdk on its own; the read-only limit is OPL's choice.
   share modes (Windows, Samba).
 - **Our change:** a menu read shares read and write (`0x03`), as our SMB2 driver does. A menu write still shares
   read only. The in-game SMBv1 driver opens game images read-only with deny-none (`0x40`), and opens
-  writable VMC files with deny-write (`0x22`: read/write access plus `0x20` sharing mode). This
-  lets the menu read a VMC while another session has it open without granting two consoles write
-  access to the same card.
-- **VMC safety limitation:** two consoles must not write to the same VMC simultaneously. A server
-  still holding the previous session's VMC writer open can refuse a new writer until that
-  session expires or is released. That temporary refusal is intentional: permitting a second
-  writer could interleave page writes and corrupt saves. Retry after server session cleanup;
-  do not bypass the writer exclusion.
+  VMC files read/write in compatibility mode (`2`), as upstream OPL does.
+- **Deny-write was tried and backed out:** opening the VMC with deny-write (`0x22`) made the server
+  refuse it while it still held the console's own VMC handle from a session that ended mid-game.
+  The game then reported no memory card at random ([RiptOPL #418](https://github.com/NathanNeurotic/RiptOPL/issues/418),
+  reported after #420). That stale handle belongs to a dead session and can never write again.
 - **Evidence:** code reading and [`test_smb1_vmc_share.py`](../.github/scripts/test_smb1_vmc_share.py),
   which checks the sources only. Not tested on PCSX2 or hardware.
 
@@ -168,7 +177,8 @@ violation could go to ps2sdk on its own; the read-only limit is OPL's choice.
 
 Our copy is ps2sdk's `iop/usb/usbd` at
 [`314d87e7`](https://github.com/ps2dev/ps2sdk/commit/314d87e71e298b06b7ec459a97dd0b54a3e0cb5c)
-(2024-04-01), built as usbd_mini with byte-identical sources. That is FreeUsbd 0.1.2, the driver before
+(2024-04-01), built as usbd_mini with byte-identical sources except one block in `usbd.c`'s `_start`
+(below). That is FreeUsbd 0.1.2, the driver before
 the rewrite [`b1f7ff96`](https://github.com/ps2dev/ps2sdk/commit/b1f7ff96647e8929acc9643d9b27af3af32c4ad5)
 ("USBD feature update", authored 2024-09-04, merged on 2024-09-24). The rewrite's real parent is
 `2dc6b32f`; our copy lacks three small header changes made in between. Every edition embeds it, and the
@@ -177,6 +187,27 @@ game's IOP loads it again after the game's IOP reboot when the game runs from US
 Our copy exports usbd version 1.1, and current SDK clients import 1.2. ps2sdk's loadcore matches on the
 major version only, so they link. Whether the console ROM's loadcore does the same was not checked; a
 hardware no-regression run (below) found no problem.
+
+### Fixed in master: a stick left plugged in across an IOP reboot is not found
+
+Master fixed it in the rewrite; our copy now does the same in its own place.
+
+- **Where:** `iop/usb/usbd/src` at `314d87e7`. An IOP reboot does not reset the USB host controller or its
+  root hub. The driver finds devices only through root-hub status-change interrupts, and the driver that
+  ran before the reboot has already cleared the change bits of a stick that is still plugged in.
+- **What goes wrong:** after a warm restart into the menu (IGR, or another program rebooting the IOP),
+  the stick is not listed until it is unplugged and plugged back in.
+- **Master:** the rewrite exports `usbdReboot` (library entry 2), which resets both root ports at IOP
+  reboot (`usbdRebootInner`, `hub_resets.c`), so the next driver gets a change interrupt.
+- **Our change:** `_start`, after `hcdInit()` and only when the module is loaded without options,
+  disables both root ports (OHCI ClearPortEnable, so a stick left enabled cannot answer with its old
+  address) and runs the root-hub change handler once. The handler's normal attach resets one port at a
+  time, so two sticks are never both at address 0. Master's two simultaneous port resets are not copied
+  for that reason. The menu (`src/platform/system.cpp`) and the IGR Path's `mc?:/SYS-CONF/USBD.IRX`
+  load it that way. ee_core always passes `thpri=2,3` in game, so a game's IOP reboot is unchanged.
+  `.github/scripts/test_usbd_root_port_reset.py` checks those three facts.
+- **Evidence:** source comparison with ps2sdk master, and a PS2 tester report (FifthFox, 2026-11-24:
+  "I have to remove and reinsert to get it to show up"). Not tested on hardware or in PCSX2.
 
 ### A game run from USB loses its controller and sound at its first IOP reboot
 
@@ -208,7 +239,7 @@ This is horizonends's finding, posted on #908 on 2026-08-01. (Source.)
 
 Our copy is ps2sdk's `iop/tcpip/tcpips/src/ps2ips.c` with five fixes; master has not changed the file
 since `8451bd58` (2026-07-09). Four fixes are marked "RA fix" in the source; the DNS fix is unmarked.
-Every edition embeds it, but only the RetroAchievements edition's own code calls the receive and DNS
+Every edition embeds it, but only the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition's own code calls the receive and DNS
 paths. The EE side stays ps2sdk's stock libps2ips, which a loader cannot change.
 
 ### Every recv() that returns data writes 16 bytes past an EE buffer
@@ -287,7 +318,7 @@ fails on master's code and passes on ours.
 
 This was a defect in our copy, not in ps2sdk. Because of the 128-byte workaround above, when the unaligned
 tail of a receive was longer than 48 bytes, the IRX lowered the returned length after lwIP had already
-consumed the bytes, so a TCP stream silently lost up to 15 bytes. It affected the RetroAchievements
+consumed the bytes, so a TCP stream silently lost up to 15 bytes. It affected the [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))
 edition's TCP readers in `src/sources/ranet.cpp` and `src/sources/ratls_ps2.cpp`. Since 2026-10-27 our copy peeks with
 `MSG_PEEK` and then receives only the bytes whose tail fits (`rests_fit()`). lwIP 2.2's TCP peek copies
 from the first queued buffer and leaves it queued, so the second receive returns exactly what it asks

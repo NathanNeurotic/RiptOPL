@@ -32,7 +32,6 @@
 #include <sys/stat.h>
 
 #ifndef FILEMGR_HOST_TEST
-#include <ps2sdkapi.h> // lseek64
 #include <libmc.h>
 #include <delaythread.h>
 #define NEWLIB_PORT_AWARE
@@ -41,6 +40,7 @@
 #endif
 
 #include "include/filemgr.h"
+#include "include/seek64.h"
 
 #define FM_PATH 320
 #define FM_BUF  (64 * 1024)
@@ -69,14 +69,19 @@ static void fmPause(void)
 
 static long long fmSeekEnd(int fd)
 {
-#ifndef FILEMGR_HOST_TEST
-    long long size = lseek64(fd, 0, SEEK_END);
-    lseek64(fd, 0, SEEK_SET);
-#else
-    long long size = lseek(fd, 0, SEEK_END);
-    lseek(fd, 0, SEEK_SET);
-#endif
+    long long size = seekAny64(fd, 0, SEEK_END);
+    seekAny64(fd, 0, SEEK_SET);
     return size;
+}
+
+// The length by reading to the end, for a device that cannot seek there (mmceman answers 0 or less)
+static long long fmReadLength(int fd, unsigned char *buf)
+{
+    long long size = 0;
+    int r;
+    while ((r = read(fd, buf, FM_BUF)) > 0)
+        size += r;
+    return r < 0 ? -1 : size;
 }
 
 static int fmIsMc(const char *path)
@@ -164,6 +169,10 @@ int fmExists(const char *path)
         close(fd);
         return 1;
     }
+    if (p != path && (fd = open(path, O_RDONLY)) >= 0) {
+        close(fd);
+        return 1;
+    }
     if ((d = opendir(path)) != NULL) {
         closedir(d);
         return 1;
@@ -196,54 +205,77 @@ static int fmCompare(const void *a, const void *b)
     return strcasecmp(x->name, y->name);
 }
 
-int fmList(const char *dir, fm_entry_t *out, int max)
+// The browser can display a bounded prefix. Recursive operations need the
+// whole directory: grow in place instead of reopening and restatting each prefix.
+static int fmReadEntries(const char *dir, fm_entry_t **entries, int capacity, int recursive)
 {
     DIR *d = opendir(dir);
-    struct dirent *de;
-    int n = 0;
+    int n = 0, error = 0;
 
     if (d == NULL)
-        return -1;
-    while (n < max && (de = readdir(d)) != NULL) {
-        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, "..") || strlen(de->d_name) >= FM_NAME)
+        return -2;
+    while (recursive || n < capacity) {
+        errno = 0;
+        struct dirent *de = readdir(d);
+        if (de == NULL) {
+            if (errno != 0)
+                error = -2;
+            break;
+        }
+        if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
             continue;
-        snprintf(out[n].name, FM_NAME, "%.127s", de->d_name);
-        out[n].isDir = fmIsDir(dir, de->d_name, &out[n].size);
+        if (!de->d_name[0] || strlen(de->d_name) >= FM_NAME) {
+            if (!recursive)
+                continue;
+            error = -2; // a move must never drop an unrepresentable child
+            break;
+        }
+        if (n == capacity) {
+            if (capacity >= 65536) {
+                error = -1;
+                break;
+            }
+            int next = capacity ? capacity * 2 : 64;
+            fm_entry_t *grown = (fm_entry_t *)realloc(*entries, next * sizeof(fm_entry_t));
+            if (grown == NULL) {
+                error = -1;
+                break;
+            }
+            *entries = grown;
+            capacity = next;
+        }
+        fm_entry_t *entry = &(*entries)[n++];
+        strcpy(entry->name, de->d_name);
+        entry->isDir = fmIsDir(dir, de->d_name, &entry->size);
 #ifdef DT_DIR
-        if (!out[n].isDir && out[n].size == 0 && de->d_type == DT_DIR)
-            out[n].isDir = 1;
+        if (!entry->isDir && entry->size == 0 && de->d_type == DT_DIR)
+            entry->isDir = 1;
 #endif
-        n++;
     }
-    closedir(d);
-    qsort(out, n, sizeof(out[0]), fmCompare);
+    if (closedir(d) < 0)
+        return -2;
+    return error ? error : n;
+}
+
+int fmList(const char *dir, fm_entry_t *out, int max)
+{
+    int n = fmReadEntries(dir, &out, max, 0);
+    if (n < 0)
+        return -1;
+    if (n > 1)
+        qsort(out, n, sizeof(out[0]), fmCompare);
     return n;
 }
 
-// A folder's entries on the heap, for the walks below. *count is how many, -1 when there is no memory for them,
-// -2 when the folder cannot be read (then NULL).
+// Only the browser needs sorting. A failed walk never publishes a partial list.
 static fm_entry_t *fmChildren(const char *dir, int *count)
 {
-    int cap = 64, n;
-    fm_entry_t *list;
-
-    for (;;) {
-        if ((list = (fm_entry_t *)malloc(cap * sizeof(fm_entry_t))) == NULL) {
-            *count = -1;
-            return NULL;
-        }
-        n = fmList(dir, list, cap);
-        if (n < 0) {
-            free(list);
-            *count = -2;
-            return NULL;
-        }
-        if (n < cap || cap >= 65536)
-            break;
+    fm_entry_t *list = NULL;
+    *count = fmReadEntries(dir, &list, 0, 1);
+    if (*count < 0) {
         free(list);
-        cap *= 4;
+        return NULL;
     }
-    *count = n;
     return list;
 }
 
@@ -284,6 +316,11 @@ unsigned long long fmTreeSize(const char *path, int isDir, int *count)
     return total;
 }
 
+// Below 16 MiB, skip BDM_DEVCTL_VOLINFO: on a fresh exFAT USB mount, FatFs f_getfree() scans
+// the entire allocation bitmap one 512-byte sector at a time over USB 1.1 (several seconds on
+// multi-TB drives). Small writes report ENOSPC directly and fmCopyFile removes partial output.
+#define FM_ROOM_CHECK_MIN_SIZE (16LL * 1024 * 1024)
+
 // The drive's room for a file this big: a FAT drive takes nothing over 4 GB, and none takes more than it has
 static int fmRoomFor(const char *dstDir, long long size)
 {
@@ -292,7 +329,7 @@ static int fmRoomFor(const char *dstDir, long long size)
     char dev[16];
     int n;
 
-    if (strncmp(dstDir, "mass", 4) != 0 || size <= 0)
+    if (strncmp(dstDir, "mass", 4) != 0 || size < FM_ROOM_CHECK_MIN_SIZE)
         return 1;
     for (n = 0; dstDir[n] != '\0' && dstDir[n] != ':' && n < (int)sizeof(dev) - 2; n++)
         dev[n] = dstDir[n];
@@ -312,6 +349,38 @@ static int fmRoomFor(const char *dstDir, long long size)
     return 1;
 }
 
+// Confirm a memory-card destination is absent before opening with O_TRUNC.
+// Returns 1 if it exists, 0 only on confirmed ENOENT, or -1 if indeterminate.
+static int fmMcCheckAbsent(const char *dst, const char *d)
+{
+    for (int tries = 0; tries < 4; tries++) {
+        int absent = 1;
+        // An ENOENT on one spelling cannot override a read error on the other.
+        for (int form = 0; form < (d == dst ? 1 : 2); form++) {
+            errno = 0;
+            int fd = open(form ? dst : d, O_RDONLY);
+            if (fd >= 0) {
+                close(fd);
+                return 1;
+            }
+            if (errno != ENOENT)
+                absent = 0;
+        }
+        errno = 0;
+        DIR *dir = opendir(dst);
+        if (dir != NULL) {
+            closedir(dir);
+            return 1;
+        }
+        if (absent && (errno == ENOENT || errno == ENOTDIR))
+            return 0;
+        fmPause();
+    }
+    return -1;
+}
+
+static int fmRemove(const char *path, int isDir);
+
 static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
 {
     char sbuf[FM_PATH], dbuf[FM_PATH];
@@ -320,18 +389,39 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
     unsigned long long copied = 0;
     long long size;
 
-    for (tries = 0; tries < 4 && (in = open(s, O_RDONLY)) < 0 && fmIsMc(src); tries++)
+    for (tries = 0; tries < 4 && (in = open(s, O_RDONLY)) < 0 && fmIsMc(src); tries++) {
+        if (s != src && (in = open(src, O_RDONLY)) >= 0)
+            break;
         fmPause();
+    }
     if (in < 0)
         return fmFail(FM_ERR_READ);
     size = fmSeekEnd(in);
+    if (size == 0)
+        size = -1; // empty, or a device that cannot seek to the end: the read decides
     if (!fmRoomFor(dst, size)) {
         close(in);
         return fmFail(FM_ERR_WRITE);
     }
-    // O_EXCL: never onto something that is there (the caller checked; this closes the gap)
-    for (tries = 0; tries < 4 && (out = open(d, O_WRONLY | O_CREAT | O_EXCL, 0666)) < 0 && fmIsMc(dst); tries++)
-        fmPause();
+    const char *openedDst = d;
+    if (fmIsMc(dst)) {
+        // mcman does not honor O_EXCL reliably; require confirmed absence before O_TRUNC.
+        int present = fmMcCheckAbsent(dst, d);
+        if (present != 0) {
+            close(in);
+            return fmFail(present > 0 ? FM_ERR_EXISTS : FM_ERR_WRITE);
+        }
+        for (tries = 0; tries < 4; tries++) {
+            openedDst = ((tries & 1) && d != dst) ? dst : d;
+            out = open(openedDst, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+            if (out >= 0)
+                break;
+            fmPause();
+        }
+    } else {
+        // O_EXCL: never onto something that is there (the caller checked; this closes the gap)
+        out = open(d, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    }
     if (out < 0) {
         close(in);
         return fmFail(fmExists(dst) ? FM_ERR_EXISTS : FM_ERR_WRITE);
@@ -354,11 +444,21 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
         fmErr = FM_ERR_READ;
         ok = 0;
     }
-    close(out);
+    if (close(out) < 0) {
+        fmErr = FM_ERR_WRITE;
+        ok = 0;
+    }
     close(in);
     if (ok) { // read back for its size before it counts
-        int chk = open(d, O_RDONLY);
+        int chk = open(openedDst, O_RDONLY);
+        // mcman may briefly refuse the first read after close. Verify before discarding the copy.
+        for (tries = 1; chk < 0 && fmIsMc(dst) && tries < 4; tries++) {
+            fmPause();
+            chk = open(openedDst, O_RDONLY);
+        }
         long long got = chk >= 0 ? fmSeekEnd(chk) : -1;
+        if (chk >= 0 && got <= 0)
+            got = fmReadLength(chk, buf);
         if (chk >= 0)
             close(chk);
         if (got < 0 || (unsigned long long)got != copied || (size >= 0 && copied != (unsigned long long)size)) {
@@ -366,8 +466,12 @@ static int fmCopyFile(const char *src, const char *dst, unsigned char *buf)
             ok = 0;
         }
     }
-    if (!ok)
-        remove(dst);
+    if (!ok) {
+        // Only this successful create owns the partial file. Keep the copy error across cleanup retries.
+        int err = fmErr;
+        fmRemove(openedDst, 0);
+        fmErr = err;
+    }
     return ok;
 }
 
@@ -387,6 +491,8 @@ static int fmMkdirDev(const char *path)
     return 0;
 }
 
+static int fmDeleteTree(const char *path, int isDir, int depth);
+
 static int fmCopyTree(const char *src, const char *dst, int isDir, int depth, unsigned char *buf)
 {
     char s[FM_PATH], d[FM_PATH];
@@ -401,7 +507,7 @@ static int fmCopyTree(const char *src, const char *dst, int isDir, int depth, un
         return fmFail(fmExists(dst) ? FM_ERR_EXISTS : FM_ERR_WRITE);
     kids = fmChildren(src, &n);
     if (n < 0)
-        return fmFail(n == -1 ? FM_ERR_MEMORY : FM_ERR_READ);
+        ok = fmFail(n == -1 ? FM_ERR_MEMORY : FM_ERR_READ);
     for (i = 0; i < n && ok; i++) {
         if (!fmJoin(s, sizeof(s), src, kids[i].name) || !fmJoin(d, sizeof(d), dst, kids[i].name))
             ok = fmFail(FM_ERR_NAME);
@@ -409,6 +515,13 @@ static int fmCopyTree(const char *src, const char *dst, int isDir, int depth, un
             ok = fmCopyTree(s, d, kids[i].isDir, depth + 1, buf);
     }
     free(kids);
+    // Only this successful top-level mkdir gives us a tree to roll back.
+    // A failed probe followed by a refused create can mean the target was there all along.
+    if (!ok && depth == 0) {
+        int err = fmErr;
+        fmDeleteTree(dst, 1, 0);
+        fmErr = err;
+    }
     return ok;
 }
 
@@ -448,8 +561,6 @@ static int fmCopyTo(const char *src, int isDir, const char *dst, fm_progress_t p
     return ok;
 }
 
-static int fmDeleteTree(const char *path, int isDir, int depth);
-
 int fmCopy(const char *src, int isDir, const char *dstDir, fm_progress_t progress)
 {
     char dst[FM_PATH];
@@ -457,12 +568,7 @@ int fmCopy(const char *src, int isDir, const char *dstDir, fm_progress_t progres
     fmErr = FM_OK;
     if (!fmTarget(src, isDir, dstDir, dst, sizeof(dst)))
         return 0;
-    if (!fmCopyTo(src, isDir, dst, progress)) {
-        int err = fmErr;
-        fmDeleteTree(dst, isDir, 0); // what was made of it (dst was not there before: fmTarget)
-        return fmFail(err);
-    }
-    return 1;
+    return fmCopyTo(src, isDir, dst, progress);
 }
 
 static int fmRemove(const char *path, int isDir)
@@ -563,12 +669,8 @@ static int fmRenameDev(const char *from, const char *to)
 // A move as a copy, then the source removed only once the whole copy is made; a failed copy is taken back
 static int fmCopyThenDelete(const char *src, int isDir, const char *dst, fm_progress_t progress)
 {
-    if (!fmCopyTo(src, isDir, dst, progress)) {
-        int err = fmErr;
-        if (fmExists(src)) // gone: dst may be the original, moved by a rename that answered as if it failed
-            fmDeleteTree(dst, isDir, 0);
-        return fmFail(err);
-    }
+    if (!fmCopyTo(src, isDir, dst, progress))
+        return 0;
     return fmDeleteTree(src, isDir, 0);
 }
 

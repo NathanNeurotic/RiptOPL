@@ -9,18 +9,7 @@
 #endif
 
 #include <delaythread.h> // DelayThread for the bounded disc re-detect polls in sysLaunchDisc
-#include <time.h>        // clock()/CLOCKS_PER_SEC -- the disc waits are budgeted by wall clock
-
-// Disc-probe budgets (issue #465). All are TOTAL wall-clock caps, not per-poll ones.
-constexpr int SYS_DISC_DETECT_MS = 1000;   // first "still identifying" settle
-constexpr int SYS_DISC_REDETECT_MS = 4000; // spin-up + re-detect after a NODISC report
-// Empty-tray shortcut inside the re-detect budget above. A drive that is actually working on a
-// disc reports SCECdDETCT ("identifying") while it spins up; a drive with nothing in it only ever
-// answers NODISC. So NODISC that has never once been punctuated by DETCT means an empty tray, and
-// waiting out the rest of the re-detect budget only makes the user stare at a frozen-looking menu.
-// Generous on purpose: this is a floor for a cold drive to reach DETCT, not a tuned timeout. Once
-// DETCT is seen the FULL budget applies again, so a slow-but-working drive is unaffected.
-constexpr int SYS_DISC_NODISC_MS = 2000;
+#include <strings.h>     // strncasecmp
 #include "include/host.h"
 #include "include/diaglog.h" // the hardware log, DIAG.TXT (RIPPS2 build 115)
 #include "include/opl.h"
@@ -32,6 +21,7 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
+#include "include/elfldr_args.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/discsupport.h"
 #endif
@@ -111,30 +101,25 @@ static const char *getDeviceName(const char *driver)
 }
 
 // Re-encodes the OPL compatmask into Neutrino's -gc concatenated-digit format.
-// Forwards OPL bits 1,2,3,5 plus Mode 7 (COMPAT_MODE_7) -- a Neutrino-only flag with
-// no OPL ee-core effect (greyed under the OPL core) that emits -gc=7 "fix game buffer
-// overrun". result[] is sized off COMPAT_MODE_COUNT
-// and every append is bounds-guarded so widening the set later cannot overflow.
-// NOTE: Neutrino's -gc numbering is Neutrino's own, not OPL's bitmask semantics;
-// the OPL<->Neutrino correspondence must be hardware-verified before widening.
-static int convertCompatmaskToModes(int compatmask)
+// Neutrino 1.9: MODE1, MODE2 and MODE5 are NOP; OPL-only modes 4/6/8/9 are not forwarded.
+// Only Mode 3 is shared, plus Neutrino-only Mode 7 (-gc=7) and Mode 10 (-gc=0).
+// MODE0 must lead the digit string. Neutrino MODE9 is a NOP placeholder, not OPL Mode 9.
+// Returns the digit count; 0 means no -gc argument. Never infer Neutrino flags from OPL bit numbers.
+static int convertCompatmaskToModes(int compatmask, char *result, int resultSize)
 {
-    char result[COMPAT_MODE_COUNT + 2];
     int pos = 0;
 
-    if ((compatmask & COMPAT_MODE_1) && pos < (int)sizeof(result) - 1)
-        result[pos++] = '1';
-    if ((compatmask & COMPAT_MODE_2) && pos < (int)sizeof(result) - 1)
-        result[pos++] = '2';
-    if ((compatmask & COMPAT_MODE_3) && pos < (int)sizeof(result) - 1)
+    if (resultSize <= 0)
+        return 0;
+    if ((compatmask & COMPAT_MODE_10) && pos < resultSize - 1)
+        result[pos++] = '0'; // Neutrino MODE0 "IOP: fast reads (sceCdRead)"; greyed under the OPL core
+    if ((compatmask & COMPAT_MODE_3) && pos < resultSize - 1)
         result[pos++] = '3';
-    if ((compatmask & COMPAT_MODE_5) && pos < (int)sizeof(result) - 1)
-        result[pos++] = '5';
-    if ((compatmask & COMPAT_MODE_7) && pos < (int)sizeof(result) - 1)
+    if ((compatmask & COMPAT_MODE_7) && pos < resultSize - 1)
         result[pos++] = '7'; // Neutrino "IOP: fix game buffer overrun"; greyed under the OPL core
 
     result[pos] = '\0';
-    return atoi(result);
+    return pos;
 }
 
 // Append either Neutrino options (before --b) or ELF arguments (after --b) from one
@@ -903,6 +888,27 @@ static int neutrinoArgActiveValue(const char *extraArgs, const char *flag, char 
     return found;
 }
 
+// The port emulated by -mcN and the physical slot holding the VMC file can differ.
+// Look at the final active value in each scope, just as for the working directory.
+int sysNeutrinoCardArgs(const char *extraArgs, int *mcMask, int *mmceMask)
+{
+    static const char *const keys[] = {"-mc0=", "-mc1=", "-cwd="};
+    int virtualMask = 0;
+    *mcMask = *mmceMask = 0;
+    for (int i = 0; i < 3; ++i) {
+        char device[7]; // "mmceN:" and terminator
+        if (!neutrinoArgActiveValue(extraArgs, keys[i], device, sizeof(device)))
+            continue;
+        if (i < 2)
+            virtualMask |= 1 << i;
+        if (!strncmp(device, "mc0:", 4) || !strncmp(device, "mc1:", 4))
+            *mcMask |= 1 << (device[2] - '0');
+        if (!strcmp(device, "mmce0:") || !strcmp(device, "mmce1:"))
+            *mmceMask |= 1 << (device[4] - '0');
+    }
+    return virtualMask;
+}
+
 // Where Neutrino will look for -cfg=NEUTRINO_CHEAT_CFG: config/ under its working directory -- the -cwd=
 // the user forwards, else the folder holding neutrino.elf, which is what sysRunNeutrinoLaunch passes --
 // or that directory itself in the flat layout, which Neutrino falls back to when config/system.toml is
@@ -1017,12 +1023,37 @@ int sysNeutrinoHandCheats(const char *startup, const char *neutrinoPath, const c
     LOG("[NEUTRINO] %d cheat code(s) for %s -> %s\n", pairs, startup, path);
     return 0;
 }
+// The folder Neutrino runs in and loads its modules from: the effective -cwd= (global then per-game args,
+// as above), else the folder holding neutrino.elf, with that path's own trailing separator. 0 = found.
+int sysNeutrinoWorkDir(const char *neutrinoPath, const char *extraArgs, char *dir, int size)
+{
+    if (neutrinoArgActiveValue(extraArgs, "-cwd=", dir, size))
+        return 0;
+    if (neutrinoPath == NULL)
+        return -1;
+    const char *slash = sysLastPathSeparator(neutrinoPath);
+    if (slash == NULL)
+        slash = strrchr(neutrinoPath, ':');
+    if (slash == NULL || slash - neutrinoPath + 1 >= size)
+        return -1;
+    snprintf(dir, size, "%.*s", (int)(slash - neutrinoPath) + 1, neutrinoPath);
+    return 0;
+}
+
 
 #ifdef RETROACHIEVEMENTS
 // RA through Neutrino: the RA kit's neutrino/ is ORBIT's runtime (third_party/orbit-neutrino), whose
 // raagent.irx speaks xeRAbora's wire protocol. sbNeutrinoPrepareRA decides whether a game is tracked;
 // sysNeutrinoHandRA writes its files and sysRunNeutrinoLaunch appends -cfg=ript-ra and this argument.
 static char sysNeutrinoRAArg[336], sysNeutrinoRAStartup[32];
+static int sysNeutrinoRANetworkGame;       // the game itself streams over the network (its transport owns SMAP)
+static int sysNeutrinoRAHddGame;           // an HDD (exFAT) game: the network shares the DEV9 with the drive (bsd-ata-net)
+static void (*sysNeutrinoRANetDown)(void); // the menu's network shutdown, given by the sources layer
+
+void sysNeutrinoSetRANetDown(void (*netDown)(void))
+{
+    sysNeutrinoRANetDown = netDown;
+}
 
 // The effective -cwd, user overrides included, else the folder holding neutrino.elf; with a trailing '/'.
 // 0 = usable; -1 = none, or one we must not write under (hddN: is raw APA, where O_CREAT makes a partition).
@@ -1041,6 +1072,22 @@ static int sysNeutrinoRADir(const char *neutrinoPath, const char *extraArgs, cha
     if (dir[len - 1] != '/' && dir[len - 1] != ':')
         strcpy(dir + len, "/");
     return 0;
+}
+
+static int sysNeutrinoPathOnNetwork(const char *path)
+{
+    return !strncasecmp(path, "smb", 3) || !strncasecmp(path, "nfs", 3) || !strncasecmp(path, "udp", 3);
+}
+
+// 1 = neutrino.elf itself, or Neutrino's working directory (its config, modules and the RA files), is on
+// an SMB, NFS or UDPFS mount, which is still read through the menu's network stack until Neutrino's own
+// IOP reset (the ELF is loaded by the handoff, the working directory by Neutrino).
+static int sysNeutrinoRADirOnNetwork(const char *neutrinoPath, const char *extraArgs)
+{
+    char dir[256];
+    if (sysNeutrinoPathOnNetwork(neutrinoPath) || sysNeutrinoRADir(neutrinoPath, extraArgs, dir, sizeof(dir)) < 0)
+        return 1; // unknown: keep the stack, as before
+    return sysNeutrinoPathOnNetwork(dir);
 }
 
 int sysNeutrinoRARuntime(const char *neutrinoPath, const char *extraArgs)
@@ -1078,14 +1125,16 @@ static int sysNeutrinoRAWrite(const char *path, const void *data, int size)
     return 0;
 }
 
-int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame,
-                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size)
+int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame, int hddGame,
+                      const unsigned char *ip, const unsigned char *peer, const void *watch, int size, const char *imageHash)
 {
     char dir[256], config[320], path[340], userCfg[64], text[1024];
     int len;
 
     sysNeutrinoRAArg[0] = '\0';
     sysNeutrinoRAStartup[0] = '\0';
+    sysNeutrinoRANetworkGame = networkGame;
+    sysNeutrinoRAHddGame = 0;
     if (startup == NULL)
         return 0;
     // Next to the cheats file: config/ under the working directory, or the directory itself.
@@ -1102,23 +1151,52 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
         userCfg[0] = '\0';
     if (!sysNeutrinoCfgNameSafe(userCfg) || !strcmp(userCfg, "ript-ra"))
         return -1;
+    // An HDD game shares the DEV9 between the drive and the network: Neutrino's own HDD-plus-network
+    // setup (bsd-ata-net.toml: the no-shutdown DEV9, ATAD faked) instead of the hidden DEV9, which the
+    // RA kit's bsd-ata.toml also loads, and the game's own network drivers faked (bsd-udpbd-hdd.toml).
+    // A -bsd= of the user's own comes after ours and wins (Neutrino keeps the last), so its DEV9 stays.
+    // A kit without bsd-ata-net.toml keeps the hidden DEV9 and -bsd=ata, as before.
+    hddGame = hddGame && !networkGame && !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-bsd=") &&
+              !neutrinoArgHasActiveFlag(extraArgs, "-bsd=");
+    if (hddGame) {
+        snprintf(path, sizeof(path), "%sbsd-ata-net.toml", config);
+        int fd = open(path, O_RDONLY);
+        if (fd < 0)
+            hddGame = 0;
+        else
+            close(fd);
+    }
+    const char *dev9 = "\"i_dev9_hidden\"";
+    if (networkGame)
+        dev9 = "";
+    else if (hddGame)
+        dev9 = "\"i_dev9_ns\"";
     len = snprintf(text, sizeof(text), "# Written by RiptOPL for an RA launch through ORBIT Neutrino. Safe to delete.\n"
                                        "name = \"RiptOPL RA\"\ndepends = [%s%s%s%s%s]\n",
-                   networkGame ? "" : "\"i_dev9_hidden\"", userCfg[0] && !networkGame ? ", " : "",
-                   userCfg[0] ? "\"" : "", userCfg, userCfg[0] ? "\"" : "");
+                   dev9, userCfg[0] && !networkGame ? ", " : "", userCfg[0] ? "\"" : "", userCfg, userCfg[0] ? "\"" : "");
+    if (hddGame)
+        len += snprintf(text + len, sizeof(text) - len,
+                        "[[fake]]\nfile = \"ENT_SMAP.IRX\"\nname = \"ent_smap\"\nversion = 0x021f\nloadrv = 0\nstartrv = 2\n"
+                        "[[fake]]\nfile = \"SMAP.IRX\"\nname = \"INET_SMAP_driver\"\nversion = 0x0219\nloadrv = 0\nstartrv = 2\n");
     // A network game's own transport already loads SMAP and the stack.
     if (!networkGame)
         len += snprintf(text + len, sizeof(text) - len,
                         "[[module]]\nfile = \"smap.irx\"\nenv = [\"EE\"]\n"
                         "[[module]]\nfile = \"ministack.irx\"\nargs = [\"ip=%u.%u.%u.%u\"]\nenv = [\"EE\"]\n",
                         ip[0], ip[1], ip[2], ip[3]);
+    // Keep the v1 direct-entry file unchanged. Older agents ignore unknown module arguments.
+    const bool identify = imageHash && imageHash[0];
     len += snprintf(text + len, sizeof(text) - len,
-                    "[[module]]\nfile = \"raagent.irx\"\nargs = [\"srv=%u.%u.%u.%u\", \"me=%u.%u.%u.%u\"]\nenv = [\"EE\"]\nload_order = 30\n",
-                    peer[0], peer[1], peer[2], peer[3], ip[0], ip[1], ip[2], ip[3]);
+                    "[[module]]\nfile = \"raagent.irx\"\nargs = [\"srv=%u.%u.%u.%u\", \"me=%u.%u.%u.%u\"%s%s%s]\nenv = [\"EE\"]\nload_order = 30\n",
+                    peer[0], peer[1], peer[2], peer[3], ip[0], ip[1], ip[2], ip[3],
+                    identify ? ", \"hash=" : "", identify ? imageHash : "", identify ? "\"" : "");
+    if (len < 0 || len >= (int)sizeof(text))
+        return -1;
     if (snprintf(path, sizeof(path), "%sript-ra.toml", config) >= (int)sizeof(path) || sysNeutrinoRAWrite(path, text, len) < 0)
         return -1;
     snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=%sript-ra.wl", config);
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "%s", startup);
+    sysNeutrinoRAHddGame = hddGame;
     return 0;
 }
 #endif
@@ -1146,7 +1224,35 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
         return -1;
     }
 
-    const char *deviceName = getDeviceName(driver);
+    const int esrDisc = !strcmp(driver, "esr-disc");
+    const int physicalDisc = esrDisc || !strcmp(driver, "disc");
+    const char *deviceName = physicalDisc ? "no" : getDeviceName(driver);
+    if (physicalDisc) {
+        // Only optical-safe options are allowed. Upstream matches some
+        // switches by prefix (-qb, -logo, --b) and processes -cwd even in
+        // the ELF tail, so an exact blacklist is not sufficient.
+        const char *const scopes[] = {gNeutrinoArgs, extraArgs};
+        for (unsigned i = 0; i < sizeof(scopes) / sizeof(scopes[0]); ++i) {
+            const char *arg = scopes[i];
+            if (arg == NULL)
+                continue;
+            while (*arg) {
+                arg += strspn(arg, " \t");
+                const size_t len = strcspn(arg, " \t");
+                if (!len)
+                    break;
+                if (*arg != '$' &&
+                    !(len > 5 && !strncmp(arg, "-gsm=", 5)) &&
+                    !(len > 4 && !strncmp(arg, "-gc=", 4)) &&
+                    !(len == 4 && !strncmp(arg, "-dbc", 4)) &&
+                    !(!esrDisc && len == 5 && !strncmp(arg, "-logo", 5)))
+                    return -1;
+                arg += len;
+            }
+        }
+        if (esrDisc)
+            EnablePS2Logo = 0;
+    }
     if (!strcmp(deviceName, "unsupported")) {
         LOG("[NEUTRINO] unsupported device '%s', abort\n", driver);
         if (!checkOnly)
@@ -1183,10 +1289,6 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     char extraArgsBuf[256];    // mutable copy of the per-game extraArgs for tokenizing
     char *argv[32];            // compose beyond the kernel budget so overflow is detected, never silently truncated
     int argc = 0;
-    // 14, NOT sizeof(argv): the kernel args area holds at most 15 strings per ExecPS2 hop (ps2sdk
-    // exit.c SetArg, SETARG_MAX_ARGS 15 -- and ExecPS2 forwards the UNCLAMPED count, so overflowing
-    // makes the kernel read string bytes as argv pointers). Hop 1 prepends the elfldr child's load
-    // path, spending one slot, so the target argv must stay <= 14 entries.
     const int argvMax = sizeof(argv) / sizeof(argv[0]);
 
     // Target argv[0] = neutrino.elf's own path (NHDDL convention). sysLoadELFKeepIOP forwards
@@ -1195,7 +1297,13 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     if (argc < argvMax)
         argv[argc++] = (char *)neutrinoPath;
 
-    if (!strcmp(deviceName, "apa")) {
+    if (physicalDisc) {
+        static char discBsd[] = "-bsd=no", discDvd[] = "-dvd=no";
+        static char discEsr[] = "-dvd=esr", discElf[] = "-elf=auto";
+        argv[argc++] = discBsd;
+        argv[argc++] = esrDisc ? discEsr : discDvd;
+        argv[argc++] = discElf;
+    } else if (!strcmp(deviceName, "apa")) {
         snprintf(bsd, sizeof(bsd), "-bsd=ata");
         if (argc < argvMax)
             argv[argc++] = bsd;
@@ -1207,6 +1315,12 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
             argv[argc++] = filePath;
     } else {
         snprintf(bsd, sizeof(bsd), "-bsd=%s", deviceName);
+#ifdef RETROACHIEVEMENTS
+        // An RA launch of an HDD game: the drive and the agent's network share the DEV9 (sysNeutrinoHandRA).
+        if (sysNeutrinoRAHddGame && sysNeutrinoRAArg[0] != '\0' && startup != NULL && !strcmp(startup, sysNeutrinoRAStartup) &&
+            !strcmp(deviceName, "ata"))
+            snprintf(bsd, sizeof(bsd), "-bsd=ata-net");
+#endif
         if (argc < argvMax)
             argv[argc++] = bsd;
         // Per-game -bsdfs override (parity-audit #11), Auto(0) = today's bytes exactly (no -bsdfs,
@@ -1257,8 +1371,15 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
            did its job) and then the screen stays black, because Neutrino reset away the stack the
            game path depends on. -qb keeps the inherited environment and skips that reset.
 
-           USB, iLink, UDPFS (both filesystem and block variants) and UDPBD: all launch through this
-           inherited environment. For UDPFS, an IOP reset destroys the resident ministack/ioman
+           USB, iLink, MX4SIO, ATA/exFAT, UDPFS (both filesystem and block variants) and UDPBD
+           launch through this inherited environment. MX4SIO without -qb (FifthFox, SCPH-70012,
+           build 3259): Ember, POPStarter and the OPL core ran from MX4SIO, Neutrino did not, while
+           Neutrino ran from USB and MMCE on the same console. Our -dvd/-mc paths name OUR massN:
+           mount; after Neutrino's own reset only its mx4sio_bd_mini is loaded and the card is
+           renumbered and re-probed, so the path need not point at it. NHDDL passes -qb for MX4SIO. ATA/exFAT uses its live mount to map the image to
+           block extents before the IOP reset, so the emulated disc remains available to PS2LOGO.
+           ATA modes HDL and raw BD need Neutrino's load-environment drivers.
+           For UDPFS, an IOP reset destroys the resident ministack/ioman
            state and triggers an immediate secondary DISCOVERY from the same socket that collides
            with active server streams. UDPBD without -qb, on hardware (FatBaldDad, 09-25, PR #756):
            the handoff reached Neutrino, then the link dropped, a NEW client rediscovered the server,
@@ -1270,7 +1391,8 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
 
            Composed before the budget check so an overfull launch is refused rather than silently
            losing -qb and reproducing the black screen. */
-        if ((!strcmp(deviceName, "usb") || !strcmp(deviceName, "ilink") ||
+        if ((!strcmp(deviceName, "usb") || !strcmp(deviceName, "ilink") || !strcmp(deviceName, "mx4sio") ||
+             (!strcmp(deviceName, "ata") && fsOverride <= 1) ||
              !strcmp(deviceName, "udpfs") || !strcmp(deviceName, "udpfsbd") || !strcmp(deviceName, "udpbd")) &&
             argc < argvMax &&
             !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-qb") && !neutrinoArgHasActiveFlag(extraArgs, "-qb"))
@@ -1280,9 +1402,9 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // Only forward -gc when at least one compat mode is set: Neutrino treats
     // -gc=0 as an explicit mode (IOP fast reads), NOT a no-op, so passing it for
     // a game with no OPL modes selected would force unwanted behavior (B1).
-    int gcModes = convertCompatmaskToModes(compatmask);
-    if (gcModes > 0) {
-        snprintf(compatModes, sizeof(compatModes), "-gc=%d", gcModes);
+    char gcModes[16]; // one digit per forwarded mode
+    if (convertCompatmaskToModes(compatmask, gcModes, sizeof(gcModes)) > 0) {
+        snprintf(compatModes, sizeof(compatModes), "-gc=%s", gcModes);
         if (argc < argvMax)
             argv[argc++] = compatModes;
     }
@@ -1393,22 +1515,12 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     if (gLaunchDiag && !checkOnly)
         launchDiagMark(9); // argv composed -- the budget check below can still refuse (blink code 2)
 
-    // ExecPS2 argv BYTE budget (verified vs ps2sdk exit.c SetArg + the crt0 args struct): each hop
-    // carries its strings in ONE 256-byte pool, every NUL included. Hop 1 packs the child's load
-    // path PLUS this argv -- neutrinoPath is counted TWICE (loadpath and target argv[0]). SetArg's
-    // copy is UNbounded, so exceeding the pool corrupts rather than truncates. Refuse the whole
-    // launch before teardown when preflighting; never silently discard a requested option.
-    {
-        int pool = (int)strlen(neutrinoPath) + 1; // hop-1 child argv[0] = the load path
-        int i;
-        for (i = 0; i < argc; i++)
-            pool += (int)strlen(argv[i]) + 1;
-        if (argc > 14 || pool > 256) {
-            LOG("[NEUTRINO] argv exceeds launch budget: %d entries (14 max), %d bytes (256 max)\n", argc, pool);
-            if (!checkOnly)
-                launchDiagRefuse(LAUNCHDIAG_REFUSE_CORE_ARGV); // blink code 2 if the preflight was bypassed
-            return -1;
-        }
+    // Use the child loader's exact budget before confirming and tearing down the menu.
+    if (!elfldrArgsFit(neutrinoPath, argc, argv, NULL, NULL)) {
+        LOG("[NEUTRINO] argv exceeds launch budget\n");
+        if (!checkOnly)
+            launchDiagRefuse(LAUNCHDIAG_REFUSE_CORE_ARGV);
+        return -1;
     }
 
     if (checkOnly)
@@ -1427,6 +1539,18 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // then does its own IOP reset -- the old resetting handoff left it a bare SIO2MAN/MCMAN/MCSERV
     // IOP, so any USB/BDM-hosted neutrino.elf setup black-screened to OSDSYS. The callers keep both
     // the game device and the neutrino.elf device mounted (deinitEx).
+#ifdef RETROACHIEVEMENTS
+    // RA only, NULD parity (launcher.c launch(): ra_prepare, then net_down(), then the loader). The menu
+    // raised its network to reach xeRAbora; release that stack's RPC clients before Neutrino takes the
+    // IOP, as NULD does. Not when the game, neutrino.elf or Neutrino's own files come over the network:
+    // that mount is still read until Neutrino resets the IOP. DEV9 stays powered.
+    if (sysNeutrinoRANetDown != NULL && sysNeutrinoRAArg[0] != '\0' && startup != NULL &&
+        !strcmp(startup, sysNeutrinoRAStartup) && !sysNeutrinoRANetworkGame &&
+        !sysNeutrinoRADirOnNetwork(neutrinoPath, extraArgs)) {
+        LOG("[NEUTRINO] RA: network down before the handoff\n");
+        sysNeutrinoRANetDown();
+    }
+#endif
     if (sysLoadELFKeepIOP(neutrinoPath, "", argc, argv) < 0)
         LOG("[NEUTRINO] keep-IOP handoff failed for %s\n", neutrinoPath);
     return 0;
@@ -1463,4 +1587,103 @@ void sysLaunchNeutrino(const char *driver, const char *path, const char *startup
     diagLog("launch: Neutrino %s, %s %s (%s)", neutrinoPath != NULL ? neutrinoPath : "?", driver != NULL ? driver : "?",
             path != NULL ? path : "?", startup != NULL ? startup : "?");
     sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 0);
+}
+
+
+// Verify required files are readable and not empty, not merely named on disk.
+static bool sysNeutrinoDiscFileReady(const char *path)
+{
+    const int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return false;
+    char byte;
+    const int n = read(fd, &byte, 1);
+    close(fd);
+    return n == 1;
+}
+
+// Require the ESR config and its modules from the same runtime and layout.
+// Their presence is a necessary check, not proof of a particular binary revision.
+bool sysNeutrinoDiscRuntimeReady(const char *elf, bool esr)
+{
+    const char *slash = sysLastPathSeparator(elf);
+    if (slash == NULL)
+        return false;
+    char probe[384];
+    const int dirLen = (int)(slash - elf) + 1;
+    if (dirLen + 64 >= (int)sizeof(probe))
+        return false;
+    snprintf(probe, sizeof(probe), "%.*sconfig/system.toml", dirLen, elf);
+    const bool nested = sysNeutrinoDiscFileReady(probe);
+    if (!nested) {
+        snprintf(probe, sizeof(probe), "%.*ssystem.toml", dirLen, elf);
+        if (!sysNeutrinoDiscFileReady(probe))
+            return false;
+    }
+    snprintf(probe, sizeof(probe), "%.*s%scompat.toml", dirLen, elf, nested ? "config/" : "");
+    if (!sysNeutrinoDiscFileReady(probe))
+        return false;
+    if (!esr)
+        return true;
+
+    snprintf(probe, sizeof(probe), "%.*s%semu-dvd-esr.toml", dirLen, elf, nested ? "config/" : "");
+    FILE *file = fopen(probe, "r");
+    if (file == NULL)
+        return false;
+    const char *const modules[] = {"allowdvdv.irx", "cdvdman_esr1.irx", "cdvdman_esr2.irx"};
+    // Consume a key, separator and quoted module on one physical line. Whitespace
+    // can span any number of stdio buffers. Never parse the tail of a comment.
+    unsigned next = 0;
+    int ch = fgetc(file);
+    const auto skipSpace = [&]() {
+        while (ch == ' ' || ch == '\t')
+            ch = fgetc(file);
+    };
+    const auto consume = [&](const char *token) {
+        while (*token != '\0') {
+            if (ch != *token++)
+                return false;
+            ch = fgetc(file);
+        }
+        return true;
+    };
+    while (next < sizeof(modules) / sizeof(modules[0]) && ch != EOF) {
+        skipSpace();
+        if (consume("file")) {
+            skipSpace();
+            if (consume("=")) {
+                skipSpace();
+                const int quote = ch;
+                if (quote == '"' || quote == '\'') {
+                    ch = fgetc(file);
+                    if (consume(modules[next]) && ch == quote)
+                        ++next;
+                }
+            }
+        }
+        while (ch != '\n' && ch != EOF)
+            ch = fgetc(file);
+        if (ch == '\n')
+            ch = fgetc(file);
+    }
+    const bool complete = !ferror(file) && next == sizeof(modules) / sizeof(modules[0]);
+    fclose(file);
+    if (!complete)
+        return false;
+    for (const char *module : modules) {
+        snprintf(probe, sizeof(probe), "%.*s%s%s", dirLen, elf, nested ? "modules/" : "", module);
+        if (!sysNeutrinoDiscFileReady(probe))
+            return false;
+    }
+    return true;
+}
+
+// Run the exact physical-disc argv preflight while the caller's menu is alive.
+int sysNeutrinoDiscArgsPreflight(const char *elf, bool esr)
+{
+    const int result = sysRunNeutrinoLaunch(esr ? "esr-disc" : "disc", "", NULL, 0, esr ? 0 : gPS2Logo,
+                                           elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL, 1);
+    if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED)
+        host::ui().warningId(_STR_DISC_NEUTRINO_ARGS, 6);
+    return result < 0 ? SYS_DISC_CANCELLED : 0;
 }

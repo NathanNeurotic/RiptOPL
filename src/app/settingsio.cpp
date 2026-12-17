@@ -28,8 +28,8 @@
 #include "include/debug.h"
 #ifdef __OPLDIAG
 #include "include/fntsys.h"
-#include <delaythread.h>
 #endif
+#include <delaythread.h>
 #include "include/config.h"
 #include "include/util.h"
 #include "include/riptlite.h"
@@ -87,6 +87,8 @@ static int gBootHddCommonFallback = 0;
 
 static int checkLoadConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return 0;
     int value;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
@@ -171,6 +173,7 @@ static int gBootHomeHybridExfat = 0;
 // concrete slot and is identified from that slot's own ioctls instead. Empty when argv[0] had no
 // filename part or the boot dir came from getcwd().
 char gBootElfName[64];
+char gBootLaunchDir[256];
 // BDM_TYPE_* of the resolved boot device, BDM_TYPE_UNKNOWN for an unclassified boot. The save-path
 // retry pins a later re-resolve to this type; config recovery also uses it to keep a known BDM boot
 // from probing unrelated storage classes.
@@ -715,6 +718,17 @@ static int bootHomeIsKnownMmce(void)
            (gBootDir[4] == '0' || gBootDir[4] == '1') && gBootDir[5] == ':';
 }
 
+// The updater's NIC swap discards the boot driver even if its game page is
+// Manual or Off. Restore only a known boot transport. The updater still opens
+// the original numbered path, never the first device of this type to answer.
+void restoreUpdateBootDevice(void)
+{
+    if (bootHomeIsKnownMmce())
+        mmceLoadModules();
+    else if (gBootHomeBdm && gBootDirBdmType == BDM_TYPE_USB)
+        bdmLoadCoreModules(1);
+}
+
 static int bootPathIsConcreteMass(const char *path)
 {
     const char *p;
@@ -740,12 +754,40 @@ static int bootHomeIsKnownBdm(void)
 // before this function, so these probes are migration reads only: <device>:/OPL then the device
 // root. They cannot wake USB/ATA/MMCE/other MC slots or turn an absent first-run config into a
 // whole-machine discovery pass.
+// Every RiptOPL loader has its own folder, APP_ plus its ELF name: APP_RIPTOPL-PADEMU0, APP_RIPTOPLITE-USB,
+// APP_RIPTOPLITE-RA-USB. Its first start there finds no settings, so it reads the full loader's folder
+// beside it -- APP_RIPTOPL, or APP_RIPTOPL-RA for a RetroAchievements build -- before the device's legacy
+// homes. Read-old, write-new like those: the next save goes beside this ELF and the full loader's folder
+// is never written. 0 when the boot folder is not a variant folder (or is the full loader's own) or the
+// sibling path would not fit.
+static int variantSiblingHome(char *home, size_t size)
+{
+#ifdef RETROACHIEVEMENTS
+    static const char full[] = "APP_RIPTOPL-RA";
+#else
+    static const char full[] = "APP_RIPTOPL";
+#endif
+    size_t len = strlen(gBootDir);
+    size_t start;
+
+    while (len > 0 && gBootDir[len - 1] == '/')
+        len--;
+    start = len;
+    while (start > 0 && gBootDir[start - 1] != '/' && gBootDir[start - 1] != ':')
+        start--;
+    // Longer than the full loader's own folder name, so never that folder itself.
+    if (start == 0 || len - start <= sizeof(full) - 1 || strncmp(&gBootDir[start], "APP_RIPTOPL", 11) != 0)
+        return 0;
+    int n = snprintf(home, size, "%.*s%s", (int)start, gBootDir, full);
+    return n > 0 && n < (int)size;
+}
+
 static int tryKnownBootConfigRecovery(int types)
 {
     const char *colon = strchr(gBootDir, ':');
     char root[16];
-    char legacyHome[2][32];
-    int legacyFound[2];
+    char legacyHome[3][sizeof(gBootDir)];
+    int legacyFound[3] = {0};
     int value;
     int n;
 
@@ -758,18 +800,17 @@ static int tryKnownBootConfigRecovery(int types)
     memcpy(root, gBootDir, n);
     root[n] = '\0';
 
-    snprintf(legacyHome[0], sizeof(legacyHome[0]), "%s/OPL", root);
-    legacyFound[0] = tryReadRecoveryConfigHome(types, legacyHome[0]);
-    if (legacyFound[0] & CONFIG_OPL) {
-        restoreRecoverySaveHome(legacyHome[0]);
-        return legacyFound[0];
-    }
-
-    snprintf(legacyHome[1], sizeof(legacyHome[1]), "%s/", root);
-    legacyFound[1] = tryReadRecoveryConfigHome(types, legacyHome[1]);
-    if (legacyFound[1] & CONFIG_OPL) {
-        restoreRecoverySaveHome(legacyHome[1]);
-        return legacyFound[1];
+    n = 0;
+    if (variantSiblingHome(legacyHome[n], sizeof(legacyHome[n])))
+        n++;
+    snprintf(legacyHome[n++], sizeof(legacyHome[0]), "%s/OPL", root);
+    snprintf(legacyHome[n++], sizeof(legacyHome[0]), "%s/", root);
+    for (int i = 0; i < n; i++) {
+        legacyFound[i] = tryReadRecoveryConfigHome(types, legacyHome[i]);
+        if (legacyFound[i] & CONFIG_OPL) {
+            restoreRecoverySaveHome(legacyHome[i]);
+            return legacyFound[i];
+        }
     }
 
     // Failed recovery probes re-home every config set. Restore the known source before returning
@@ -786,7 +827,7 @@ static int tryKnownBootConfigRecovery(int types)
     // away. Read the sets the boot home lacks from the legacy home that had them -- same order as
     // the probes, files in the boot home always win -- then point every set back at the boot home
     // so the first explicit save writes them beside the ELF: read-old, write-new.
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < n; i++) {
         int missing = legacyFound[i] & types & ~CONFIG_OPL & ~value;
         if (missing == 0)
             continue;
@@ -1180,6 +1221,26 @@ void configReadNeutrinoGlobals(config_set_t *configOPL)
     }
 }
 
+// Both the menu and argv launches use physical slot masks. Only _saveConfig writes
+// the migration marker, alongside the converted value. A read alone must not change it.
+#if LITE_HAS_MMCE_TOOLS
+void configReadMmceSlots(config_set_t *configOPL)
+{
+    int migrated = 0;
+    configGetInt(configOPL, CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot);
+    if (gMMCEIGRSlot < 0 || gMMCEIGRSlot > 3)
+        gMMCEIGRSlot = 0;
+
+    if (configGetInt(configOPL, CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID)) {
+        configGetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, &migrated);
+        if (!migrated && gMMCEEnableGameID == 1) // legacy On targeted both cards
+            gMMCEEnableGameID = MMCE_GAMEID_BOTH;
+        if (gMMCEEnableGameID < MMCE_GAMEID_OFF || gMMCEEnableGameID > MMCE_GAMEID_BOTH)
+            gMMCEEnableGameID = MMCE_GAMEID_OFF;
+    }
+}
+#endif
+
 static int bootHomeHasFile(const char *home, const char *name)
 {
     size_t len = strlen(home);
@@ -1212,6 +1273,7 @@ static int bootHomeHasRiptoplSettings(const char *home)
 // Why resolveBootDirToMass picked the home it did. Diagnostic builds show it (#545): testers can
 // photograph one line instead of reverse-engineering which home a boot chose.
 const char *gBootHomeWhy = "not an APA launch";
+static int bootHybridProbe = -1; // -1 when the APA header was never checked
 
 // The exFAT volume of an APA+exFAT hybrid as "massN:/". The typed resolver loads only the BDM core and the
 // ATA transport and waits no longer than the bootstrap budget. No ELF name on purpose: the launcher ELF
@@ -1251,6 +1313,7 @@ static int resolveApaBootHome(void)
     char exfatHome[BDM_DEVICE_ROOT_MAX];
     int hybrid = hddIsApaMbrHybrid();
     int haveExfatHome = 0;
+    bootHybridProbe = hybrid;
 
     snprintf(before, sizeof(before), "%s", gBootDir);
 
@@ -1337,6 +1400,7 @@ void resolveBootDirToMass(void)
     gBootDirBdmType = BDM_TYPE_UNKNOWN;
     gBootHomeDeferred = 0;
     gBootHomeHybridExfat = 0;
+    bootHybridProbe = -1;
     gBootHomeWhy = "not an APA launch";
     configSetCarryOverDir(NULL);
     if (gBootDir[0] == '\0')
@@ -1402,12 +1466,6 @@ void resolveBootDirToMass(void)
     }
 
     if (!strncmp(gBootDir, "mmce", 4)) {
-        // NOTE(rebuild): mmceLoadModules() is still the no-op stub here (MMCE is checklist items 1-3,
-        // on WAIT), so the driver never loads and the opendir poll below always times out. That lands
-        // on the "keep as config home" fallback -- which is the CORRECT feature-off behaviour, and the
-        // one that matters: it is precisely the branch that keeps mc untouched. An MMCE boot therefore
-        // reads defaults for now and its first successful save lands on mmce once item 1 makes the
-        // driver real. Cost is the ~10 x delay(1) poll on an MMCE boot only.
         mmceLoadModules();
         diagLog("settings: MMCE driver load requested for %s", gBootDir);
         char devRoot[8];
@@ -1416,14 +1474,57 @@ void resolveBootDirToMass(void)
         if (rootLen > 0 && rootLen < sizeof(devRoot)) {
             memcpy(devRoot, gBootDir, rootLen);
             devRoot[rootLen] = '\0';
+            // OSDMenu can hand over a boot path with no slot number (mmce?:/APPS/... or mmce:/APPS/..., #750). Like
+            // mc?:, settle it on the slot that holds this ELF, so the settings home and Check for Updates name one card.
+            const bool wildcard = (rootLen == 6 && devRoot[4] == '?') || rootLen == 5;
+            if (wildcard && !gBootElfName[0])
+                return; // a readable root alone cannot identify the running ELF
+            const char *rest = gBootDir + rootLen;
             for (int tries = 0; tries < 10; tries++) { // ~2 s total: the driver detects a present card in ms
-                DIR *dir = opendir(devRoot);
-                if (dir != NULL) {
-                    closedir(dir);
-                    diagLog("settings: %s readable after %d retries", devRoot, tries);
+                for (int slot = 0; slot < (wildcard ? 2 : 1); slot++) {
+                    char root[8];
+                    if (wildcard)
+                        snprintf(root, sizeof(root), "mmce%d:", slot);
+                    else
+                        snprintf(root, sizeof(root), "%s", devRoot);
+                    if (wildcard) {
+                        char probe[sizeof(gBootDir) + sizeof(gBootElfName) + 8];
+                        snprintf(probe, sizeof(probe), "%s%s/%s", root, rest, gBootElfName);
+                        int fd = open(probe, O_RDONLY);
+                        if (fd < 0)
+                            continue;
+                        close(fd);
+                        if (slot == 0) {
+                            probe[4] = '1';
+                            fd = open(probe, O_RDONLY);
+                            if (fd >= 0) {
+                                close(fd);
+                                diagLog("settings: ambiguous MMCE boot ELF on both slots");
+                                return;
+                            }
+                        }
+                    } else {
+                        DIR *dir = opendir(root);
+                        if (dir == NULL)
+                            continue;
+                        closedir(dir);
+                    }
+                    if (wildcard) {
+                        char settled[sizeof(gBootDir)];
+                        if (snprintf(settled, sizeof(settled), "%s%s", root, rest) < (int)sizeof(settled)) {
+                            diagLog("settings: boot dir %s settled on %s", gBootDir, settled);
+                            if (!strcmp(gBootLaunchDir, gBootDir))
+                                snprintf(gBootLaunchDir, sizeof(gBootLaunchDir), "%s", settled);
+                            snprintf(gBootDir, sizeof(gBootDir), "%s", settled);
+                            // configInit already built every filename with the wildcard.
+                            configEnd();
+                            configInit(gBootDir);
+                        }
+                    }
+                    diagLog("settings: %s readable after %d retries", root, tries);
                     return; // mounted -- the boot dir is readable as-is
                 }
-                delay(1);
+                DelayThread(200 * 1000);
             }
             diagLog("settings: %s not readable after 10 tries, keeping it as the settings home", devRoot);
         }
@@ -1514,12 +1615,58 @@ static void emberSaveSettings(config_set_t *configOPL)
     configRemoveKey(configOPL, CONFIG_OPL_EMBER_DISPLAY); // migrated on load; never written again
 }
 
+// The network settings, read the same way for the menu and for Auto Loading (miniInit): an auto-launched
+// RA game raises the network with them, so without them it ran on the defaults, not the user's network.
+void configReadNetwork(config_set_t *configNet)
+{
+    const char *temp;
+
+    configGetInt(configNet, CONFIG_NET_ETH_LINKM, &gETHOpMode);
+
+    configGetInt(configNet, CONFIG_NET_PS2_DHCP, &ps2_ip_use_dhcp);
+    configGetInt(configNet, CONFIG_NET_SMB_NBNS, &gPCShareAddressIsNetBIOS);
+    configGetStrCopy(configNet, CONFIG_NET_SMB_NB_ADDR, gPCShareNBAddress, sizeof(gPCShareNBAddress));
+
+    if (configGetStr(configNet, CONFIG_NET_SMB_IP_ADDR, &temp))
+        sscanf(temp, "%d.%d.%d.%d", &pc_ip[0], &pc_ip[1], &pc_ip[2], &pc_ip[3]);
+
+    configGetInt(configNet, CONFIG_NET_SMB_PORT, &gPCPort);
+
+    if (configGetStr(configNet, CONFIG_NET_HTTP_IP_ADDR, &temp))
+        sscanf(temp, "%d.%d.%d.%d", &gHttpServerIp[0], &gHttpServerIp[1], &gHttpServerIp[2], &gHttpServerIp[3]);
+    configGetInt(configNet, CONFIG_NET_HTTP_PORT, &gHttpPort);
+    configGetStrCopy(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath, sizeof(gHttpBasePath));
+    httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
+
+    configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
+    configGetStrCopy(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport, sizeof(gNfsEmberExport));
+    configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
+    gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
+
+    configGetStrCopy(configNet, CONFIG_NET_SMB_SHARE, gPCShareName, sizeof(gPCShareName));
+    configGetStrCopy(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName, sizeof(gPCEmberShareName));
+    configGetStrCopy(configNet, CONFIG_NET_SMB_USER, gPCUserName, sizeof(gPCUserName));
+    configGetStrCopy(configNet, CONFIG_NET_SMB_PASSW, gPCPassword, sizeof(gPCPassword));
+
+    if (configGetStr(configNet, CONFIG_NET_PS2_IP, &temp))
+        sscanf(temp, "%d.%d.%d.%d", &ps2_ip[0], &ps2_ip[1], &ps2_ip[2], &ps2_ip[3]);
+    if (configGetStr(configNet, CONFIG_NET_PS2_NETM, &temp))
+        sscanf(temp, "%d.%d.%d.%d", &ps2_netmask[0], &ps2_netmask[1], &ps2_netmask[2], &ps2_netmask[3]);
+    if (configGetStr(configNet, CONFIG_NET_PS2_GATEW, &temp))
+        sscanf(temp, "%d.%d.%d.%d", &ps2_gateway[0], &ps2_gateway[1], &ps2_gateway[2], &ps2_gateway[3]);
+    if (configGetStr(configNet, CONFIG_NET_PS2_DNS, &temp))
+        sscanf(temp, "%d.%d.%d.%d", &ps2_dns[0], &ps2_dns[1], &ps2_dns[2], &ps2_dns[3]);
+
+    configGetStrCopy(configNet, CONFIG_NET_NBD_DEFAULT_EXPORT, gExportName, sizeof(gExportName));
+}
+
 // The RA settings, read and normalised the same way for the menu and for Auto Loading (miniInit).
 void configReadRA(config_set_t *configOPL)
 {
 #ifdef RETROACHIEVEMENTS
     const char *temp;
     configGetInt(configOPL, CONFIG_OPL_RA_TELEMETRY, &gRATelemetry);
+    gRATelemetry = (gRATelemetry == 1); // only an explicit 1 opts into in-game telemetry
     configGetInt(configOPL, CONFIG_OPL_RA_BADGES, &gRABadges);
     configGetInt(configOPL, CONFIG_OPL_RA_BADGE_SUFFIX, &gRABadgeSuffix);
     configGetInt(configOPL, CONFIG_OPL_RA_MODE, &gRAMode);
@@ -1528,6 +1675,12 @@ void configReadRA(config_set_t *configOPL)
     if (gRAMode != RA_MODE_CADUCEUS)
         gRAMode = RA_MODE_XERABORA;
     gRAExperimentalCards = (gRAExperimentalCards == 1); // anything but an explicit 1 is Off
+    configGetInt(configOPL, CONFIG_OPL_RA_NETPAD, &gRANetPad);
+    gRANetPad = (gRANetPad == 1); // anything but an explicit 1 is Off
+    configGetInt(configOPL, CONFIG_OPL_RA_PCGAMES, &gRAPcGames);
+    gRAPcGames = (gRAPcGames == 1); // anything but an explicit 1 is Off
+    configGetInt(configOPL, CONFIG_OPL_RA_FLUSH, &gRAFlush);
+    gRAFlush = (gRAFlush == 1); // anything but an explicit 1 is Off
     int a, b, c, d;
     char extra;
     if (configGetStr(configOPL, CONFIG_OPL_RA_HOST_IP, &temp) &&
@@ -1549,6 +1702,7 @@ void _loadConfig()
     const char *temp;
     // The diagLog lines through this function time each step of the settings load in DIAG.TXT
     // (every line is timestamped), so a slow boot shows which step the seconds went to.
+    diagLog("settings: resolving boot directory");
     resolveBootDirToMass(); // usb0:/ata0:/mx4sio0:/APPS -> mass0:/APPS (boot-device massN:) before the first read
     diagLog("settings: boot dir %s", gBootDir);
     // Discover the resolved CWD (and CWD/LNG) before restoring the saved language.
@@ -1559,9 +1713,12 @@ void _loadConfig()
 
     if (lscstatus & CONFIG_OPL) {
         if (!(result & CONFIG_OPL)) {
+            diagLog("settings: probing other devices");
             result = tryAlternateDevice(lscstatus);
             diagLog("settings: other devices tried, now 0x%x from %s", result, configGetLoadDir());
         }
+        // If config lived in a directory outside CWD, scan that home (and home/LNG) before applying language.
+        lngRefreshHomeLanguages(-1);
         // RiptOPLite: the file's source settings are the full build's; keep them to write back (riptlite.cpp).
         liteRememberDeviceKeys((result & CONFIG_OPL) ? configGetByType(CONFIG_OPL) : NULL);
 
@@ -1576,6 +1733,8 @@ void _loadConfig()
             gShowHidden = gShowHidden != 0;
             if (gBootThemeWait < 0 || gBootThemeWait > 10)
                 gBootThemeWait = gBootThemeWait < 0 ? 0 : 10; // a hand-edited value: show and save what the intro uses
+            if (!(gSelStyle & (SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT)))
+                gSelStyle = SEL_STYLE_COLOR | SEL_STYLE_CURSOR | SEL_STYLE_HIGHLIGHT; // one stays on: a hand-edited 0 is the default
             configReadRA(configOPL);
 
 
@@ -1616,8 +1775,13 @@ void _loadConfig()
             if (configGetStr(configOPL, CONFIG_OPL_THEME_VIEW, &temp))
                 gThemeViewRequest = thmViewFromName(temp);
 
-            if (configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &temp))
+            if (configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &temp)) {
                 langID = lngFindGuiID(temp);
+                // An unknown saved name and an explicit English choice both
+                // resolve to 0. Only the latter should replace a loaded language.
+                if (langID == 0 && strcasecmp(temp, internalEnglish[0]) != 0)
+                    langID = -1;
+            }
 
             if (configGetInt(configOPL, CONFIG_OPL_SWAP_SEL_BUTTON, &value))
                 gSelectButton = value == 0 ? KEY_CIRCLE : KEY_CROSS;
@@ -1630,6 +1794,7 @@ void _loadConfig()
             // the AUTO fallback for an APA/PFS boot that already mounted and served OPL itself.
             if (gBootHomeApa && gHDDStartMode == START_MODE_DISABLED)
                 gHDDStartMode = START_MODE_AUTO;
+#if LITE_HAS_MMCE_TOOLS
             // SIO2 pacing migration: silently upgrade the 0/0 defaults to 5/1
             {
                 int pacingMigrated = 0;
@@ -1642,12 +1807,16 @@ void _loadConfig()
                     configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
                 }
             }
+            configReadMmceSlots(configOPL);
+#endif
+            if (gPs1ArtNaming < PS1_ART_AUTO || gPs1ArtNaming > PS1_ART_NAME)
+                gPs1ArtNaming = PS1_ART_AUTO;
             gCfgTitlesInLists = gCfgTitlesInLists ? 1 : 0;
             if (gPs1Duplicates < PS1_DUP_BOTH || gPs1Duplicates > PS1_DUP_POPSTARTER)
                 gPs1Duplicates = PS1_DUP_BOTH;
             if (gExitMenu == EXIT_MENU_LEGACY_BROWSER_SKIPMC)
                 gExitMenu = EXIT_MENU_BROWSER;
-            else if (gExitMenu < EXIT_MENU_CONSOLE || gExitMenu > EXIT_MENU_OSDSYS_SKIPMC)
+            else if (gExitMenu < EXIT_MENU_CONSOLE || gExitMenu > EXIT_MENU_BOOT)
                 gExitMenu = EXIT_MENU_CONSOLE;
             if (gListCfgText < LIST_CFG_TEXT_THEME || gListCfgText > LIST_CFG_TEXT_OFF)
                 gListCfgText = LIST_CFG_TEXT_THEME;
@@ -1655,6 +1824,8 @@ void _loadConfig()
                 gDefaultGameView = GAME_VIEW_BOTH;
             if (gAppsDisplay < APPS_DISPLAY_MIXED || gAppsDisplay > APPS_DISPLAY_SPLIT)
                 gAppsDisplay = APPS_DISPLAY_MIXED;
+            if (gAppsArtSource < APPS_ART_SRC_APP || gAppsArtSource >= APPS_ART_SRC_COUNT)
+                gAppsArtSource = APPS_ART_SRC_APP;
             // Where the user left each L3 page last session. Read from the LAST set (the same
             // configReadMulti above filled it), but sequenced HERE, after the two display settings
             // above: the restore validates every remembered position against what its mode can
@@ -1718,6 +1889,9 @@ void _loadConfig()
             // An out-of-domain value falls back to 0, matching setDefaults().
             if (gArtDelay != 0 && gArtDelay != 2 && gArtDelay != 5 && gArtDelay != 8)
                 gArtDelay = 0;
+            // The same for the menu boxes' opacity: only the Colors page's 100/75/50/25.
+            if (gPanelOpacity != 75 && gPanelOpacity != 50 && gPanelOpacity != 25)
+                gPanelOpacity = 100;
             // Every settings save writes both plasma colours, so a config saved before the new defaults
             // holds the OLD pair -- official OPL's cyan over black -- even for someone who never touched
             // the Colors page. Exactly that pair means "never customised": give it the new defaults. Any
@@ -1746,6 +1920,7 @@ void _loadConfig()
             gCoverflowDimCovers = gCoverflowDimCovers ? 1 : 0;
             if (gGridLayout < 0 || gGridLayout > GRID_LAYOUTS)
                 gGridLayout = 0;
+            gGridCompact = gGridCompact ? 1 : 0;
             int udpbdKeyPresent = configGetInt(configOPL, CONFIG_OPL_ENABLE_UDPBD, &gEnableUDPBD);
             // Unified network-protocol selector (single SMAP NIC -> at most one transport per session).
             // Read the new key if present (authoritative); otherwise DERIVE it from the three legacy keys,
@@ -1918,45 +2093,8 @@ void _loadConfig()
             result = tryAlternateDevice(lscstatus);
         }
 
-        if (result & CONFIG_NETWORK) {
-            config_set_t *configNet = configGetByType(CONFIG_NETWORK);
-
-            configGetInt(configNet, CONFIG_NET_ETH_LINKM, &gETHOpMode);
-
-            configGetInt(configNet, CONFIG_NET_PS2_DHCP, &ps2_ip_use_dhcp);
-            configGetInt(configNet, CONFIG_NET_SMB_NBNS, &gPCShareAddressIsNetBIOS);
-            configGetStrCopy(configNet, CONFIG_NET_SMB_NB_ADDR, gPCShareNBAddress, sizeof(gPCShareNBAddress));
-
-            if (configGetStr(configNet, CONFIG_NET_SMB_IP_ADDR, &temp))
-                sscanf(temp, "%d.%d.%d.%d", &pc_ip[0], &pc_ip[1], &pc_ip[2], &pc_ip[3]);
-
-            configGetInt(configNet, CONFIG_NET_SMB_PORT, &gPCPort);
-
-            if (configGetStr(configNet, CONFIG_NET_HTTP_IP_ADDR, &temp))
-                sscanf(temp, "%d.%d.%d.%d", &gHttpServerIp[0], &gHttpServerIp[1], &gHttpServerIp[2], &gHttpServerIp[3]);
-            configGetInt(configNet, CONFIG_NET_HTTP_PORT, &gHttpPort);
-            configGetStrCopy(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath, sizeof(gHttpBasePath));
-            httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
-
-            configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
-            configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
-            gNfsWrites = gNfsWrites == 1; // anything but an explicit On stays Off
-
-            configGetStrCopy(configNet, CONFIG_NET_SMB_SHARE, gPCShareName, sizeof(gPCShareName));
-            configGetStrCopy(configNet, CONFIG_NET_SMB_USER, gPCUserName, sizeof(gPCUserName));
-            configGetStrCopy(configNet, CONFIG_NET_SMB_PASSW, gPCPassword, sizeof(gPCPassword));
-
-            if (configGetStr(configNet, CONFIG_NET_PS2_IP, &temp))
-                sscanf(temp, "%d.%d.%d.%d", &ps2_ip[0], &ps2_ip[1], &ps2_ip[2], &ps2_ip[3]);
-            if (configGetStr(configNet, CONFIG_NET_PS2_NETM, &temp))
-                sscanf(temp, "%d.%d.%d.%d", &ps2_netmask[0], &ps2_netmask[1], &ps2_netmask[2], &ps2_netmask[3]);
-            if (configGetStr(configNet, CONFIG_NET_PS2_GATEW, &temp))
-                sscanf(temp, "%d.%d.%d.%d", &ps2_gateway[0], &ps2_gateway[1], &ps2_gateway[2], &ps2_gateway[3]);
-            if (configGetStr(configNet, CONFIG_NET_PS2_DNS, &temp))
-                sscanf(temp, "%d.%d.%d.%d", &ps2_dns[0], &ps2_dns[1], &ps2_dns[2], &ps2_dns[3]);
-
-            configGetStrCopy(configNet, CONFIG_NET_NBD_DEFAULT_EXPORT, gExportName, sizeof(gExportName));
-        }
+        if (result & CONFIG_NETWORK)
+            configReadNetwork(configGetByType(CONFIG_NETWORK));
     }
 
     // UDP transports bind their ministack to the saved STATIC PS2 IP fields and never consult DHCP.
@@ -1968,6 +2106,7 @@ void _loadConfig()
 
     diagLog("settings: applying (theme, language, device start-up)");
     applyConfig(themeID, langID, 0);
+    diagBootSettings(bootHybridProbe, gBootHomeWhy, result & CONFIG_OPL);
     diagLog("settings: applied");
     // applyConfig reloads only a CHANGED theme; the default <OPL> theme loaded at boot still shows its
     // default view. This reloads it once when the saved view differs.
@@ -1983,6 +2122,8 @@ void _loadConfig()
 
 static int trySaveConfigMMCE(int types)
 {
+    if (!LITE_HAS_MMCE_TOOLS)
+        return -ENOENT;
     DIR *dir = opendir("mmce0:");
     if (dir != NULL) {
         closedir(dir);
@@ -2235,8 +2376,16 @@ static void _saveConfig()
             configSetStr(configOPL, CONFIG_OPL_THEME_VIEW, thmViewName(gThemeViewRequest));
         else
             configRemoveKey(configOPL, CONFIG_OPL_THEME_VIEW);
-        configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+        const char *savedLanguage;
+        // The Language page explicitly commits a successful selection. A
+        // settings save must not replace an unavailable saved language with
+        // whichever translation happens to be active (including English).
+        if (!configGetStr(configOPL, CONFIG_OPL_LANGUAGE, &savedLanguage))
+            configSetStr(configOPL, CONFIG_OPL_LANGUAGE, lngGetValue());
+#if LITE_HAS_MMCE_TOOLS
         configSetInt(configOPL, CONFIG_OPL_MMCE_PACING_MIGR, 1);
+        configSetInt(configOPL, CONFIG_OPL_MMCE_GAMEID_MIGR, 1);
+#endif
         emberSaveSettings(configOPL);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_DEVICE, gPopstarterDevice);
         configSetInt(configOPL, CONFIG_OPL_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
@@ -2294,8 +2443,10 @@ static void _saveConfig()
         configSetInt(configNet, CONFIG_NET_HTTP_PORT, gHttpPort);
         configSetStr(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath);
         configSetStr(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport);
+        configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);
         configSetStr(configNet, CONFIG_NET_SMB_SHARE, gPCShareName);
+        configSetStr(configNet, CONFIG_NET_SMB_EMBER_SHARE, gPCEmberShareName);
         configSetStr(configNet, CONFIG_NET_SMB_USER, gPCUserName);
         configSetStr(configNet, CONFIG_NET_SMB_PASSW, gPCPassword);
     }
@@ -2471,8 +2622,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // anywhere" latch and let it be probed once more. That latch (tar.c s_inactive[]) is write-once
     // and process-wide with no self-clearing path, so without this a user who boots with the loader
     // already ON and no archive present -- then plugs one in -- keeps getting nothing until a
-    // reboot. The Artwork page's own toggle-flip re-arm only covers the case where the toggle
-    // CHANGES; this covers the rest.
+    // reboot. Theme Settings also re-arms the probe when the archive toggle changes.
     // Gate archive and directory index invalidation on full device refresh (skipDeviceRefresh == 0).
     // Pure theme/color UI switches (skipDeviceRefresh == 1) keep the indices warm in memory (issue #488)
     // so returning to List Mode does not re-probe USB 1.1 storage.
@@ -2497,7 +2647,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // choice would boot into a hidden tab with no way back to a visible one.
     if (gDefaultDevice == FAV_MODE && !gFAVStartMode && !gAllGames)
         gDefaultDevice = MMCE_MODE;
-    if (gDefaultDevice == MMCE_MODE && gMMCEStartMode == START_MODE_DISABLED)
+    if (isMmceMode(gDefaultDevice) && gMMCEStartMode == START_MODE_DISABLED)
         gDefaultDevice = APP_MODE;
 
     guiUpdateScrollSpeed();
@@ -2534,6 +2684,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // Check if we should refresh device support as well.
     if (skipDeviceRefresh == 0) {
         initAllSupport(0);
+        bgmInvalidateDefault(); // a device initialized during the refresh can now serve the track
 
         for (int i = 0; i < MODE_COUNT; i++) {
             if ((*oplGetModule(i)).support == NULL)
@@ -2585,12 +2736,22 @@ int saveConfig(int types, int showUI)
                                  (path != NULL && !strncmp(path, "pfs", 3) && gOPLPart[0] != '\0');
 
             // pfs0: is only the transient mount name. For every successful HDD save, show the
-            // physical APA/PFS owner the user can actually find in a partition browser.
+            // physical APA/PFS owner the user can actually find in a partition browser, with the
+            // folder the file went to inside it (#429): pfs0:OPL/ on __common, pfs0:/CFG, pfs0:.
+            char physicalHome[96];
             if (savedOnHddHome && !gLastSaveWasStagedOplHome) {
-                if (!strcmp(gOPLPart, "hdd0:__common"))
-                    displayHome = "hdd0:__common/OPL";
+                const char *rel = strchr(configGetHomePath(), ':'); // configGetDir() is the device only
+                rel = rel ? rel + 1 : "";
+                while (*rel == '/')
+                    rel++;
+                int relLen = (int)strlen(rel);
+                while (relLen > 0 && rel[relLen - 1] == '/')
+                    relLen--;
+                if (relLen > 0)
+                    snprintf(physicalHome, sizeof(physicalHome), "%s/%.*s", gOPLPart, relLen, rel);
                 else
-                    displayHome = gOPLPart;
+                    snprintf(physicalHome, sizeof(physicalHome), "%s", gOPLPart);
+                displayHome = physicalHome;
             }
 
             if (gHddSettingsFallbackNotice || (!gLastSaveWasStagedOplHome && gBootHddCommonFallback && savedOnHddHome))

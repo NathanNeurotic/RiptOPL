@@ -1,9 +1,7 @@
 # File Manager
 
 **Start → File Manager** browses every drive the loader has started and copies, moves, renames and deletes
-files on them, without booting a separate file manager. It is a port of the Memory Files browser from
-[akilluminati47](https://github.com/akilluminati47)'s [RIPPS2](https://github.com/akilluminati47/RIPPS2)
-(builds 91 to 125), redrawn as an ordinary dialog.
+files on them, without booting a separate file manager. Credit: [akilluminati47](https://gitlab.com/akilluminati247), adapted as an ordinary dialog.
 
 *NOT TESTED on hardware yet.*
 
@@ -27,7 +25,7 @@ page (or set it to Auto in Settings) and it appears here.
 | --- | --- |
 | Cross | opens a folder or drive; on a file, shows what can be done with it |
 | Square | marks or unmarks the entry (marked rows start with `*`) |
-| Triangle | shows what can be done with the entry |
+| Triangle | opens the actions menu. On `..` with a clipboard, it highlights **Paste here**. Press Confirm to paste. |
 | L1 / R1 | the previous / next page (12 entries a page) |
 | Circle | up one folder; from the drive list, closes the File Manager |
 
@@ -44,6 +42,7 @@ The actions menu (Triangle, or Cross on a file) offers what fits the entry:
   page, which knows its partition.
 - **Mark** / **Unmark**.
 - **Copy** and **Cut** put the marked entries, or this one if none are marked, on the clipboard.
+- **Paste here** appears when the clipboard has entries and writes are enabled. It pastes into the current folder. Open the destination first.
 - **Rename**, typed on the keyboard.
 - **Delete** the marked entries, or this one, folders with everything in them. You are asked first.
 - **Unpack PSU here** (a `.psu` file) unpacks the save into its folder here. On a memory card it goes in
@@ -76,9 +75,9 @@ apply (a cut-short or badly named `.psu` is refused, a PSU is written whole befo
 - A file over 4 GB is refused before it starts on a FAT32 drive, and so is a file bigger than a BDM
   drive's free space.
 
-## Different from RIPPS2
+## Scope and limits
 
-RIPPS2 draws its own screen with a grid of tiles, a search, a `.tar` browser, card-image (VMC) browsing and
-ISO/CUE launching. This port keeps the file manager itself and leaves those out: card images have their own
-[VMC Saves](VMC.md#saves-on-a-card) page, and games start from their pages. RIPPS2 asks before replacing a
-name that is already there; here nothing is ever replaced.
+File Manager focuses on file operations in an ordinary dialog and leaves out tile grids, search, `.tar` browsing,
+card-image (VMC) browsing and ISO/CUE launching: card images have their own
+[VMC Saves](VMC.md#saves-on-a-card) page, and games start from their own pages. Existing files at the destination are
+never overwritten.

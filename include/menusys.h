@@ -39,6 +39,10 @@ typedef struct submenu_item
     /// Sort Games: Last played -- 1 for the last game launched .. RECENT_MAX_ITEMS, 0 when not recent.
     /// Resolved on the I/O thread when the row is built, so the sort never reads recents.bin.
     int lastPlayed;
+    /// The game menu's Hide Game entry: 0 none, 1 Hide Game, 2 Show Game Again. Resolved on the I/O thread
+    /// when the row is built: the menu thread can neither read the source's rows (the worker rewrites them
+    /// outside guiLock) nor hidden.txt (a device read would stop the frame).
+    int hideState;
 #ifdef RETROACHIEVEMENTS
     /// Watch-list presence, resolved on the I/O thread. The renderer never reads the badge cache
     /// (raBadgeRefresh frees and reallocates it); raText is the row's own display snapshot.
@@ -85,6 +89,9 @@ typedef struct menu_item
 
     short remindLast;
 
+    /// the theme load (theme_t::artGeneration) this page was last filled for (menuRenderMain)
+    unsigned int page_gen;
+
     void (*refresh)(struct menu_item *curMenu);
 
     void (*execCross)(struct menu_item *curMenu);
@@ -121,6 +128,7 @@ int menuHasRegisteredItems(void);
 // Defined in src/gfx/themeelems.cpp so the tab bar can use it without reaching up a layer.
 int menuItemShown(const struct menu_item *item);
 void menuReinitMainMenu(void);
+int menuMainInfoShareBackdrop(void);
 struct _item_list_t;
 void menuInitGameMenu(struct _item_list_t *support);
 void menuInitAppMenu(void);
@@ -139,6 +147,7 @@ void submenuSort(submenu_list_t **submenu, int mode);
 char *submenuItemGetText(submenu_item_t *it);
 char *menuItemGetText(menu_item_t *it);
 config_set_t *menuLoadConfig();
+void menuReleaseConfig(config_set_t *expected);
 // Transfer the current cached config to a modal launch; later list refreshes cannot free it.
 config_set_t *menuTakeLaunchConfig(config_set_t *expected, item_list_t *list, int id);
 void menuInvalidateConfig();
@@ -150,9 +159,19 @@ void menuSaveSettingsAndRestart(void);
 // Queue an async re-read of the current item's config WITH the #Size stat enabled. The scroll-path
 // load skips that stat (see sbSetConfigStatSize); the info screen calls this so #Size still resolves.
 void menuRequestInfoSize(void);
+// Successful background PS1 serial resolution: refresh only the matching Info row.
+void menuPs1IdResolved(const char *name, int kind, const char *id);
 
 void menuRenderMain();
+void menuQueueIdleTitle();
+// The game launch animation: the selected game's cover in the middle of the screen with its name under it, `in`
+// of the way in (0..1). Uses the title alone for an uncached cover and never requests a load.
+int menuRenderLaunchCover(float in);
 void menuRenderMenu();
+// The Start menu's rows, for setuiSideMenu: their names, which ones begin a group, and the selected one.
+int menuStartRows(const char **names, unsigned char *group, int max, int *sel);
+// The Start menu is about to be shown (ScreenManager::switchTo): its panel slides in.
+void menuStartOpening(void);
 void menuRenderInfo();
 void menuRenderGameMenu();
 void menuRenderAppMenu();

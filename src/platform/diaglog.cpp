@@ -71,6 +71,18 @@ int diagCopy(char *out, int size, int *wrapped)
 }
 
 #ifdef __OPLDIAG
+static volatile int watchStep = MENUWATCH_BOOT;
+
+void diagSetWatchStep(int step)
+{
+    watchStep = step;
+}
+
+int diagGetWatchStep(void)
+{
+    return watchStep;
+}
+
 // The SDK debug text screen (libdebug). Declared here rather than through <debug.h>: the project has its own
 // include/debug.h, and with the project include directory first that name can resolve to it instead.
 extern "C" {

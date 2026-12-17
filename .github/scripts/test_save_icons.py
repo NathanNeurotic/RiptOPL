@@ -546,7 +546,8 @@ if 'char *FavSource::rowPrefix(' not in fav or 'int FavSource::ps1SaveDir(' not 
     failures.append("favsupport.cpp: favourites must answer rowPrefix/ps1SaveDir for the owning source")
 
 menusys = text('src/ui/menusys.cpp')
-if '(elems->needsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons))' not in menusys:
+if ('const bool wantsItemConfig = elems->needsItemConfig || (elems->needsCfgTextConfig && (info || listCfgTextShown));' not in menusys or
+        '(wantsItemConfig || (elems->needsSaveIconConfig && gEnableSaveIcons))' not in menusys):
     failures.append('menusys.cpp: the per-game config must be fetched for SaveIcon only while the setting is on')
 
 if 'intSetting(CONFIG_OPL_ENABLE_SAVE_ICONS, &gEnableSaveIcons, 0)' not in text('src/core/settings.cpp'):
@@ -557,17 +558,84 @@ if 'UICFG_ENABLE_SAVE_ICONS, &gEnableSaveIcons' not in gui or 'saveIconReset()' 
 if 'src/gfx/saveicon.cpp' not in text('ps2.yaml'):
     failures.append('ps2.yaml: saveicon.cpp is not built')
 
-for rel, families in (('misc/conf_theme_OPL.cfg', ('main', 'info')), ('misc/theme_coverflow.cfg', ('main', 'info'))):
-    cfg = text(rel)
-    for family in families:
-        if not re.search(r'^%s\d+:\n\ttype=SaveIcon$' % family, cfg, re.M):
-            failures.append('%s: no SaveIcon in the %s family' % (rel, family))
+cfg = text('misc/conf_theme_OPL.cfg')
+for family in ('main', 'info', 'coverflow.main', 'psbbn.main', 'grid.main'):
+    if not re.search(r'^%s\d+:\n\ttype=SaveIcon$' % re.escape(family), cfg, re.M):
+        failures.append('misc/conf_theme_OPL.cfg: no SaveIcon in the %s family' % family)
 
 # Language labels are append-only: these two come after every label that existed before them.
 base = text('lng/tmpl/_base.yml')
 older, ours = base.find('- label: HINT_RA_BADGE_SUFFIX\n'), base.find('- label: SAVE_ICONS\n')
 if older < 0 or ours < older or '- label: HINT_SAVE_ICONS\n' not in base[ours:]:
     failures.append('lng/tmpl/_base.yml: SAVE_ICONS and HINT_SAVE_ICONS must be appended after the existing labels')
+
+# A miss is asked again once the card listing it came from has aged out (a card swapped in meanwhile).
+# Runs the real saveIconSelect request flow with a fake clock and a fake I/O queue.
+si = text('src/gfx/saveicon.cpp')
+select_fn = si[si.index('static void siSetWant('):si.index('void saveIconSelectPs1(')]
+ttl = re.search(r'constexpr unsigned int SI_CARD_DIR_TTL_MS = \d+;', si).group(0)
+flow = r"""
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+static clock_t now;
+#define clock() (now)
+enum { IO_OK = 0, IO_CUSTOM_SIMPLEACTION = 1 };
+#define SI_NONE 0
+#define SI_MODEL 1
+#define SI_MISSING 2
+constexpr int SI_KEY_SIZE = 96;
+constexpr clock_t SI_CONFIG_WAIT_US = 0, SI_SETTLE_US = 0;
+@TTL@
+static char siWantKey[SI_KEY_SIZE], siWantStartup[16], siWantVmc[2][64];
+static int siWantPs1;
+static char siSelStartup[16], siQueuedKey[SI_KEY_SIZE], siShownKey[SI_KEY_SIZE];
+static int siShownState;
+static clock_t siSelSince, siMissAt;
+static int queued;
+static void siLock() {}
+static void siUnlock() {}
+static int cacheHasPendingArt() { return 0; }
+static void siLoadAction() {}
+static int ioPutRequestUnlessWaiting(int, void *) { ++queued; return IO_OK; }
+static void answerMissing() { // what siAdoptPending does with the worker's SI_MISSING
+    siShownState = SI_MISSING;
+    memcpy(siShownKey, siWantKey, sizeof(siShownKey));
+    siMissAt = clock();
+}
+@SELECT@
+int main() {
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 1);
+    answerMissing();
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 1); // the miss is current: no second read
+    now += (clock_t)((SI_CARD_DIR_TTL_MS - 1) * (unsigned long long)CLOCKS_PER_SEC / 1000);
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 1);
+    now += CLOCKS_PER_SEC;
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 2); // the listing has aged out: asked again
+    saveIconSelect("SLUS_123.45", "", "", 1);
+    assert(queued == 2); // once, until it is answered
+    saveIconSelect("SCES_500.00", "", "", 1);
+    assert(queued == 3); // another row is asked at once
+    std::puts("ok");
+}
+""".replace('@TTL@', ttl).replace('@SELECT@', select_fn)
+with tempfile.TemporaryDirectory() as tmp:
+    src = Path(tmp) / 'select.cpp'
+    exe = Path(tmp) / 'select'
+    src.write_text(flow, encoding='utf-8')
+    build = subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Werror', '-Wno-unused-function', '-o', str(exe), str(src)],
+                           capture_output=True, text=True, check=False)
+    if build.returncode != 0:
+        failures.append('saveIconSelect request flow did not compile:\n' + build.stderr)
+    elif subprocess.run([str(exe)], capture_output=True, text=True, check=False, timeout=10).returncode != 0:
+        failures.append('saveIconSelect: a miss on the cards must be asked again once SI_CARD_DIR_TTL_MS has passed, once')
+if 'siMissAt = clock();' not in si[si.index('static void siAdoptPending('):]:
+    failures.append('siAdoptPending: the time of a published miss is not recorded')
 
 if failures:
     print('\n'.join(failures))

@@ -6,21 +6,67 @@ boot better under Neutrino, or for users who prefer Neutrino's loader and its la
 
 > The core selector and the launch-args fields described here are specific to this fork.
 
+## Physical discs
+
+The Start menu's **Launch Disc** continues to launch with the native PS2 route.
+Choose **Launch Disc with Neutrino** to select **Neutrino** for original PS2 CDs
+and DVDs or **Neutrino (ESR)** for an ESR-patched DVD. The selection applies to
+that launch only. The separate RetroAchievements disc entry and disc launches
+requested through launch arguments continue to use the native disc path.
+
+Neutrino uses the existing installation search and its own optical drive:
+`-bsd=no -dvd=no -elf=auto` for originals, or `-bsd=no -dvd=esr -elf=auto`
+for ESR. The resolved runtime's working directory is passed automatically.
+Global video/GSM and optical-safe arguments (`-gsm=`, `-gc=`, `-dbc`, and
+`-logo` on original discs only) are forwarded. Other active extra arguments,
+including image/backing-store, VMC, HDD, custom ELF/config/working-directory,
+quick boot and ELF argument tails, are refused rather than allowed to replace
+the selected disc mode. Disabled options are ignored.
+
+The ESR route does not use the PS2 logo or require the native disc boot-file
+probe. A DVD-Video report is only a media-type gate, not proof of ESR patching;
+choose ESR only for a known ESR-patched disc. Native still rejects DVD-Video.
+
+Original-disc compatibility is being tracked in
+[Neutrino #206](https://github.com/ps2max32/neutrino/issues/206). ESR requires a
+complete runtime incorporating [Neutrino PR #263](https://github.com/ps2max32/neutrino/pull/263)
+(AllowDVDV, BIOS disc-type hook and corrected IOP memory scan); it was open
+when this feature was written. Both optical routes need readable system and
+compatibility configs. The ESR config must list the three module files in load
+order, and they must be readable and nonempty: `allowdvdv.irx`,
+`cdvdman_esr1.irx`, `cdvdman_esr2.irx`. File presence cannot certify their
+revision. Use the complete corrected upstream build, not a mixture of old
+and new modules. General ESR compatibility is still tracked in
+[Neutrino #12](https://github.com/ps2max32/neutrino/issues/12).
+Standard kits continue to use published upstream builds; NULD/RA kit
+compatibility must be verified separately. No experimental archive is
+silently substituted.
+
+The original-disc path can send an MMCE GameID notification when the disc ID
+is available and **Send GameID on Launch** (off by default) is enabled for a
+slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
+a non-blocking warning and still notifies the card. An MX4SIO-hosted runtime
+uses the shared-SIO2 settle check on any BDM slot; other runtime locations
+(including `mmceN:`) do not incur proactive card-switch waits. ESR does not
+know the GameID until Neutrino initializes the disc.
+Native controller emulation, RA tracking, per-game VMCs and cheats are not
+promised on these new paths. Physical-console validation is required.
+
 ## Credit and licence
 
 **[Neutrino](https://github.com/ps2max32/neutrino) is created by [rickgaiser](https://github.com/rickgaiser)** — a *"Small, Fast and Modular
 PS2 Device Emulator"*. Home: <https://github.com/ps2max32/neutrino>.
 
 The RiptOPL release package
-normally bundles the official latest build, re-fetched from upstream at publish time (a failed download/extraction can omit it; check the release notes), under [Neutrino](https://github.com/ps2max32/neutrino)'s
+bundles the newest published archive, including named betas and the moving development build,
+with its GitHub SHA-256 verified at packaging time. It ships under [Neutrino](https://github.com/ps2max32/neutrino)'s
 **AFL-3.0** licence. We add one file to that folder — `config/bsd-udpfsbd.toml`, because
 Neutrino ships `udpfs_bd.irx` without a matching `-bsd` token and RiptOPL launches UDPFS as
-`-bsd=udpfsbd` — and replace the i.LINK pair: `modules/IEEE1394_bd_mini.irx` and its manager
-`modules/iLinkman.irx` are RiptOPL's builds of the same ps2sdk modules (`modules/ilink/IEEE1394_bd` and
-`modules/ilink/iLinkman`, see their `ORIGIN.txt`). The manager carries the transmit-cancel, alarm and
-receive-FIFO fixes the driver relies on. The stock driver gives up logging in to an i.LINK drive before the drive lets go of the login held
-across an IOP reset, so i.LINK games never started. Packaging fails rather than ship the stock
-files. Nothing else of [rickgaiser](https://github.com/rickgaiser)'s is altered or removed. Not yet confirmed on hardware.
+`-bsd=udpfsbd`. The i.LINK pair (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is
+Neutrino's own, unchanged. Kits built before 2026-12-05 replaced it with RiptOPL's modified pair
+(`ship/neutrino-ilink/`), and with that pair an i.LINK drive the stock pair finds was not found after a
+game's IOP reset. An i.LINK launch from a Neutrino folder that still holds the modified pair shows a note
+to copy the two files from a current kit. Nothing else of [rickgaiser](https://github.com/rickgaiser)'s is altered or removed. Not yet confirmed on hardware.
 
 [Neutrino](https://github.com/ps2max32/neutrino) is deliberately **UI-agnostic**: it has no interface of its own, and that is exactly what
 makes a front-end like this one possible. RiptOPL is one of several — **[LUNA](https://github.com/dnunezx/LUNA)**
@@ -40,12 +86,16 @@ Open **Settings → Game Launching → Neutrino Defaults**. **Neutrino Path** is
 Until you explicitly set one, it displays **`<not set>`**. An empty value is intentional and keeps
 the compatibility-first automatic behavior.
 
-The lookup order is fixed and deliberately short:
+The lookup order is fixed:
 
 1. **Custom Path** — if Neutrino Path is non-empty, RiptOPL resolves that exact full path first.
 2. **Game Device** — if the custom path is absent or unavailable, RiptOPL checks the active game's
    device for `neutrino/neutrino.elf` (including the established case variants).
-3. **Memory Card** — finally `mc0:`, then `mc1:`.
+3. **Memory Card** — `mc0:`, then `mc1:` (`NEUTRINO/`, `neutrino/` and NHDDL's `APPS/neutrino/`).
+4. **Other devices** — finally `neutrino/neutrino.elf` on any other USB, MX4SIO, iLink or exFAT HDD
+   device that is already mounted, then on `mmce0:`/`mmce1:`, as NHDDL does. A game on MX4SIO can use
+   the Neutrino folder on a USB stick. MMCE is not searched for an MX4SIO game: NHDDL and NULD never use
+   the two together.
 
 There is no Neutrino device picker anymore. When you upgrade, an old **Memory Card** or **HDD (APA)**
 choice becomes the matching Neutrino Path: `mc:/NEUTRINO/neutrino.elf` or `hdd:/neutrino/neutrino.elf`.
@@ -116,11 +166,12 @@ directly.
 
 A custom Neutrino path on the MMCE **mass-storage surface** (`mmceN:`) remains available when MMCE
 switches its emulated memory-card GameID, so a cross-device HDD/USB game can still use MMCE-hosted
-Neutrino while receiving its per-game card switch.
+Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
 
-Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is fundamentally different:
-the GameID operation replaces that memory-card view. The existing safety guard remains for that
-specific collision; use `mmceN:` for Neutrino when MMCE GameID switching is required.
+Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different:
+a GameID or history-triggered switch can replace that memory-card view. RiptOPL shows a non-blocking
+warning rather than suppressing history or GameID; move Neutrino to `mmceN:` or another device (or
+disable GameID) if the launch fails.
 
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.
@@ -142,9 +193,9 @@ paths are no longer limited to 31 characters.
 | iLink / IEEE 1394 (**FAT PS2 models only**) | ⚠️ supported and wired; the post-2692 build adds quick boot for RiptOPL's inherited-stack handoff, pending hardware retest | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; the overall iLink launch is pending retest |
 | Internal HDD (APA → HDL) | ✅ | ❌ **games boot, VMC is dropped with a warning** — Neutrino has no APA/pfs backing store to open the `.bin` from (NHDDL's HDL backend has the same no-VMC rule). The OPL core honors the same VMC normally. |
 | MMCE | ✅ | ✅ `-mcN=mmceN:/…VMC/<name>.bin` |
-| UDPFS (network boot — Files or Image) | ✅ **default** for Files and Image — Neutrino unless the game's Loader Core is `<OPL>` (see §4). On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
-| UDPBD (network boot — served disk image) | ✅ **default** — Neutrino unless the game's Loader Core is `<OPL>` (see §4). Hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
-| SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: a game with a VMC launches with `<OPL>` and a warning |
+| UDPFS (network boot — Files or Image) | ✅ — **Default** uses Neutrino in RA editions and follows the global **Loader Core** in other editions. Per-game **Neutrino** / **<OPL>** choices override the default. On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE); **not tested on hardware** | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
+| UDPBD (network boot — served disk image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). Neutrino hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
+| SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: with a VMC set, the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
 | USB Extreme split images (`.ul`) | ❌ (falls back to `<OPL>`) | n/a |
 | Compressed ISO (`.zso`) | ❌ (falls back to `<OPL>`) | n/a |
 
@@ -168,12 +219,11 @@ Neutrino's SMB backend was merged on 2026-10-31 in
 [usmb2](https://github.com/sahlberg/usmb2), a minimal SMB client (dialect 3.0 only) with its own small TCP/IP stack:
 `smb_ioman.irx` reads the game in Neutrino's loader and `smb_fhi.irx` reads it in the game. It needs a
 **whole Neutrino folder built after that merge**, including `config/bsd-smb.toml` and both SMB modules.
-Release kits fetch upstream's `latest` development build at packaging time, and that build is still
-v1.8.0-61-g7be8de2 from 2026-08-31 (checked 2026-11-12), which predates the SMB backend. So with the kit
-as shipped, an SMB game set to Neutrino runs on `<OPL>` with a warning, until upstream publishes a newer
-build or you install a Neutrino folder built from upstream's `master` yourself. An installed folder
-without those files falls back to `<OPL>` with a warning. The RA kit uses the pinned NULD (formerly ORBIT) runtime; it needs its own SMB
-backend update before this path is available there. **Not tested on hardware.**
+[Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta) is the
+first official release to include this backend. Check the release notes for the version included in
+your standard kit. An installed folder
+without the SMB files falls back to `<OPL>` with a warning. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) kit uses the pinned
+NULD (formerly ORBIT) runtime and needs its own SMB backend update. **Hardware validation is pending.**
 
 How a game gets there:
 
@@ -191,14 +241,21 @@ Each of these keeps the game on `<OPL>`, with a warning saying why:
 
 | Limit | Why |
 |---|---|
-| SMB port is not **445** | usmb2 always dials 445. Use PS2-Servers' **SMBv3** card on 445 (its normal default is 1445); SMBv1 and the SMBv2 card cannot negotiate this backend |
-| A VMC is set for the game | the driver is read-only, so it cannot write the card |
 | `.zso` or USB Extreme (`ul.*`) images | Neutrino reads one plain ISO |
 | neutrino.elf only on the SMB share | Neutrino loads its modules after the share is closed; keep it on a memory card or USB |
 | User or password over 31 characters, share over 63, or path on the share over 127 | the driver's own limits |
 | `bsd-smb.toml` missing, read-only or not in the stock shape | the settings could not be handed over |
 
-The server must offer the **SMB 3.0** dialect (usmb2 asks for no other) with NTLM login, and no signing or encryption. Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to this path. RetroAchievements are not
+The server must offer the **SMB 3.0** dialect (usmb2 asks for no other) on **TCP 445**
+with NTLM login and without requiring signing or encryption. For PS2-Servers, use
+its **SMBv3** card on port 445 and browse with RiptOPL's **SMB2/3** setting. That
+server card can negotiate SMB 2.1 while browsing and SMB 3.0 when Neutrino opens
+its own connection. The SMBv2 card stops at 2.1. RiptOPL warns about a browse
+port other than 445 and still starts Neutrino. If a VMC is configured, the menu
+asks whether to start Neutrino with the physical memory card or return, because
+Neutrino's SMB driver is read-only.
+
+Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to Neutrino's connection. [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) are not
 carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, like
 `conf_network.cfg` already does.
 
@@ -207,11 +264,9 @@ carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, l
 Neutrino's NFS backend, also by [Ronnie Sahlberg (sahlberg)](https://github.com/sahlberg), was merged on
 2026-11-12 in [ps2max32/neutrino PR #240](https://github.com/ps2max32/neutrino/pull/240). It is built on his
 [unfs4](https://github.com/sahlberg/unfs4) (NFS version 4.0): `nfs_ioman.irx` reads the game in Neutrino's
-loader and `nfs_fhi.irx` reads it in the game, read-only. **No Neutrino release or development build carries it
-yet**: the `latest` build the kits bundle is from 2026-08-31. With that build, an NFS game set to Neutrino runs
-on the OPL core's NFS reader instead, with the message "This Neutrino has no NFS support -- launching with the OPL
-core." A Neutrino folder you build yourself from upstream's `master` has the backend and can be used before
-upstream publishes a build.
+loader and `nfs_fhi.irx` reads it in the game, read-only. The standard kit build selects
+[Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta), which includes
+both modules. An installed folder missing them falls back to the OPL core with a message.
 
 How a game gets there is the same as for SMB:
 
@@ -241,14 +296,14 @@ settings:
 
 | Auto argument | When |
 |---|---|
-| `-bsd=<usb\|ilink\|mx4sio\|ata\|mmce\|udpfs\|udpfsbd\|udpbd\|smb\|nfs>` | always (the storage backend). APA HDD maps to `ata` (+ `-bsdfs=hdl`), so no separate `apa` token is ever emitted. OPL emits this unconditionally for every backend, including `udpfs` — nightly Neutrino builds that auto-detect the backend simply ignore the explicit token, so there is no version split on OPL's side |
+| `-bsd=<usb\|ilink\|mx4sio\|ata\|mmce\|udpfs\|udpfsbd\|udpbd\|smb\|nfs>` | always (the storage backend). APA HDD maps to `ata` (+ `-bsdfs=hdl`), so no separate `apa` token is ever emitted. OPL emits this unconditionally for every backend, including `udpfs` — Neutrino honors an explicit backend and uses path-based detection when no backend is supplied |
 | `-bsdfs=hdl` | internal HDD (APA) only |
 | `-bsdfs=<exfat\|hdl\|bd>` | only if the per-game **Neutrino Filesystem** picker (Compatibility screen) is set off Auto; block-backed devices only (never mmce/udpfs — no filesystem layer there). `hdl`/`bd` also reshape `-dvd` to `hdl:`/`bdfs:`. A hand-typed `-bsdfs=` in the args wins over the picker (per-game args over global ones, last one wins) and reshapes `-dvd` the same way; a hand-typed `-dvd=` wins if it is forwarded (a long argument list can drop it). `bd` names the drive as `<driver><N>p0` (a second USB stick is `usb1p0`), using the device number the drive reported; if it never reported one, the launch is refused while the menu is still up, not guessed as device 0 -- whether `bd` came from the picker or was typed, and even beside a typed `-dvd=` (a long argument list can drop it). ATA is exempt (one device, always 0) |
 | `-dvd=<path>` / `-dvd=hdl:<partition>` | always (the game image/partition) |
-| `-qb` | USB, iLink, UDPBD and both UDPFS legs (`udpfs`/`udpfsbd`), the same set NHDDL uses (every mode except HDL). RiptOPL's no-reset ELF bridge deliberately preserves the already-mounted BDM/UDPFS environment; quick boot makes Neutrino enter its load environment without resetting that inherited stack away. For UDPFS an IOP reset also triggers a secondary DISCOVERY that collides with active server streams. Without it, UDPBD reconnected on its own after the reset, read the image's partition table and never reached the game. A user-supplied active `-qb` is never duplicated |
-| `-gc=<modes>` | only if the game has OPL compatibility modes set |
+| `-qb` | USB, i.LINK, filesystem-backed internal ATA/exFAT, UDPBD and both UDPFS legs (`udpfs`/`udpfsbd`), including USB raw-BD launches. ATA quick boot uses the live filesystem mount to map the image before reset; only ATA HDL and ATA raw-BD modes use Neutrino’s regular loader path. RiptOPL's no-reset ELF bridge deliberately preserves the already-mounted BDM/UDPFS environment; quick boot makes Neutrino enter its load environment without resetting that inherited stack away. For UDPFS an IOP reset also triggers a secondary DISCOVERY that collides with active server streams. Without it, UDPBD reconnected on its own after the reset, read the image's partition table and never reached the game. A user-supplied active `-qb` is never duplicated |
+| `-gc=<modes>` | only if a supported Neutrino compatibility mode is selected (Mode 3, 7 or 10) |
 | `-dbc` | only if **Debug Colors** is enabled |
-| `-logo` | only if **PS2 Logo** is enabled — and never on mmce or the UDPFS legs: rom0:PS2LOGO's extra IOP reboot drops the resident backend stack (issue #56 class), so the global toggle is suppressed there. A hand-typed `-logo` in the global/per-game args still passes through |
+| `-logo` | only if **PS2 Logo** is enabled — and never on mmce, UDPBD, DVR or the UDPFS legs: rom0:PS2LOGO's extra IOP reboot drops the resident backend stack (issue #56 class), so the global toggle is suppressed there. A hand-typed `-logo` in the global/per-game args bypasses that suppression and carries the same resident-backend-stack risk. Internal ATA/exFAT can keep the PS2 Logo enabled with quick boot; that combination still needs a physical-console retest |
 | `-gsm=<mode>[:<comp>]` | only if a **Neutrino Video** mode resolves for the game (per-game picker, or the global **Settings → Game Launching → Neutrino Video** default when the per-game picker is "Default"). The `:<comp>` half is appended only when a **Neutrino GSM Fix** type is set — it is never emitted on its own |
 
 > **Revision 2692 iLink result:** Neutrino failed on an SCPH-39001 from iLink in all four SDK
@@ -345,13 +400,12 @@ Connectivity** row (**Off** / Manual / Auto) plus the **Protocol** selector — 
 UDPBD / HTTP / NFS** — shown indented under it and on **Network** (one setting, both places). HTTP uses OPL’s core and has its own [guide](HTTP.md). **NFS** works like SMB, with its own **NFS Export** and **NFS Writes** rows and no login; Neutrino runs it only with a build that has the NFS backend (see [NFS through Neutrino](#nfs-through-neutrino-experimental)). **UDPFS** is the modern
 network-boot protocol ([Rick Gaiser](https://github.com/rickgaiser)'s **UDPRDMA** transport); **UDPBD** is the older SUDPBDv2 protocol,
 kept for users still running the `udpbd-server`. Both appear in OPL as their own games list — with
-covers and per-game settings — and boot via the external [Neutrino](https://github.com/ps2max32/neutrino) core. **SMB** uses
+covers and per-game settings — and boot on either core: OPL's own by default, or the external [Neutrino](https://github.com/ps2max32/neutrino) core per game or globally. **SMB** uses
 a mounted SMB file share served by OPL's **own** core (Neutrino only per game, experimental: see below), and it keeps its own address /
 port / share / credentials fields plus an **SMB Version** row (**SMB2/3** on a new install, or **SMBv1**).
 SMB2 changes **both** browsing and in-game reading. The SMB2 browse driver and the in-game reader
 on the OPL core each offer 2.0.2 and 2.1 first and try 3.0/3.0.2 only when the server refuses 2.x;
-neither ever offers 3.1.1, and a server that refuses 2.x and requires signing on 3.x is refused
-(3.x signing is not implemented). PS2-Servers' SMBv2 card, Samba and Windows all offer 2.x. A Neutrino-core game warns and falls back to the OPL core below 3.0.
+neither ever offers 3.1.1 (a 3.1.1-only server shows error 306). Both sign when the server requires it, on 2.x and on 3.0/3.0.2. PS2-Servers' SMBv2 card, Samba and Windows all offer 2.x. A Neutrino-core game opens its own SMB 3.0 connection on port 445, whatever the menu negotiated.
 Changing the version while an SMB driver is already loaded offers the usual restart. If the SMB2
 driver cannot load, browsing falls back to SMBv1.
 
@@ -359,17 +413,19 @@ driver cannot load, browsing falls back to SMBv1.
 |---|---|---|---|---|
 | **Network Connectivity: Off** | — | no network device (default) | — | — |
 | **SMB** | SMB 2.0.2/2.1 with **SMB2/3** (new installs) or SMBv1 (OPL core); SMB 3.0 on port 445 (Neutrino core) | a mounted file share | OPL's *own* core; Neutrino per game (experimental) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended: SMBv2 card for OPL on SMB2, SMBv1 card on SMBv1, SMBv3 card for Neutrino) / Samba |
-| **UDPFS** | UDPRDMA | a games source served over UDP (see **UDPFS Access** below) | Files and Image: Neutrino by default, `<OPL>` per game | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended, PC) / [udpfs-server](https://github.com/YouKnow-sys/udpfs-server) (Android) / [`udpfsd`](https://github.com/pcm720/udpfsd) |
-| **UDPBD** | SUDPBDv2 | a served disk image mounted as `massN:` | Neutrino by default, `<OPL>` per game | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended) / [`udpbd-server`](https://github.com/israpps/udpbd-server) |
+| **UDPFS** | UDPRDMA | a games source served over UDP (see **UDPFS Access** below) | Files and Image: either core. **Default** is Neutrino in RA editions and follows the global Loader Core in other editions | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended, PC) / [udpfs-server](https://github.com/YouKnow-sys/udpfs-server) (Android) / [`udpfsd`](https://github.com/pcm720/udpfsd) |
+| **UDPBD** | SUDPBDv2 | a served disk image mounted as `massN:` | either core, following the Loader Core (`<OPL>` unless changed) | [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers) (recommended) / [`udpbd-server`](https://github.com/israpps/udpbd-server) |
 | **HTTP** | HTTP byte ranges | a `games.csv` catalog and ISO streams | OPL's own core | [Docmine17's server](https://github.com/Docmine17/Open-PS2-Loader-HTTP) or a server meeting the [HTTP profile](HTTP.md) |
 
-> **SMB2 means SMB 2.0.2 or 2.1, with an unsigned SMB 3.0/3.0.2 fallback.** The menu and the in-game
+> **SMB2 means SMB 2.0.2 or 2.1, with an SMB 3.0/3.0.2 fallback.** The menu and the in-game
 > reader both offer 2.x first and try 3.0/3.0.2 only when the server refuses 2.x; SMB 3.1.1 is never
-> offered, so a server that accepts only 3.1.1 is not reached, and neither is one that refuses 2.x and
-> requires signing on 3.x. Over 2.x, OPL's own core logs on with NTLMv2 and signs its requests when
-> the server requires signing (Windows 11 24H2 does by default).
-> The menu warns before a Neutrino-core launch below 3.0 and falls back to the OPL core, since
-> Neutrino reads SMB 3.0 only. Leave the picker on **SMBv1** for PS2-Servers' SMBv1 card, or match the card to the
+> offered, so a server that accepts only 3.1.1 is not reached: the menu shows error 306. Samba's
+> `server min protocol = SMB3` (and Synology's SMB3 minimum) means 3.1.1 only; use `SMB2` or `SMB3_00`.
+> OPL's own core logs on with NTLMv2 and
+> signs its requests when the server requires signing (Windows 11 24H2 does by default), on 2.x and
+> on 3.0/3.0.2. SMB encryption is not supported.
+> A Neutrino-core game opens its own SMB 3.0 connection on port 445 whatever the menu negotiated, so
+> a server must offer 3.0 there as well. The core is never switched for it. Leave the picker on **SMBv1** for PS2-Servers' SMBv1 card, or match the card to the
 > core: its SMBv2 card for OPL-core games, its SMBv3 card (port 445) for Neutrino.
 
 Because the PS2 has a **single** network adapter, only ONE of these is active per session — the
@@ -405,12 +461,12 @@ effect** (OPL shows the usual restart-to-apply notice).
 
 - **Files** launches with the **stock** `-bsd=udpfs`, which loads Neutrino's shipped `bsd-udpfs.toml`
   (the FHI filesystem driver, `udpfs_ioman` / `udpfs_fhi`). Neutrino opens the game by name
-  (`-dvd=udpfs:<name>`) — no `massN:` block device, no fragment list. On the nightly Neutrino the
-  `-bsd` is auto-detected.
-- **Image** launches with **`-bsd=udpfsbd`**, a **RiptOPL-private** token: Neutrino ships `udpfs_bd.irx`
-  but no stock `-bsd` for it, so RiptOPL auto-places `config/bsd-udpfsbd.toml` into the bundled Neutrino
+  (`-dvd=udpfs:<name>`) — no `massN:` block device, no fragment list.
+- **Image** launches with **`-bsd=udpfsbd`**, a **RiptOPL-private** token for `udpfs_bd.irx`. RiptOPL auto-places `config/bsd-udpfsbd.toml` into the bundled Neutrino
   folder. The private name is deliberate — it avoids colliding with stock's `bsd-udpfs.toml` (a
   *different* driver), so the block config and the stock filesystem config coexist on one install.
+  The beta also includes `bsd-udpfs-hdd.toml`, which configures a UDPFS file launch with HDD access
+  for the game. The **Image** setting continues to use `udpfsbd`.
 
 ### Requirements
 
@@ -437,18 +493,18 @@ effect** (OPL shows the usual restart-to-apply notice).
   when either UDP protocol is selected.
 - You can start the server **after** the console: the UDPFS drivers keep re-discovering in the
   background (both Files and Image), so the games page appears when the server comes up — no reboot.
-- When the Neutrino launch cannot start (no `neutrino.elf`, a `.zso` image), UDPFS **Files**, UDPFS
-  **Image** and UDPBD all fall back to the OPL core (below). A missing or unwritable bsd toml is the
-  exception: that still returns to the menu, as its message says.
+- A missing `neutrino.elf` or a `.zso` image triggers the OPL fallback on UDPBD and on UDPFS in
+  editions without [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)). On UDPFS in RA editions, the same errors return to the menu.
+  To play through OPL without achievements, set that game's **Loader Core** to **<OPL>**.
+  A missing or unwritable bsd toml returns to the menu in every edition.
 
 ### UDPBD and UDPFS Image on the `<OPL>` core
 
 The OPL core can also run games from the UDP block device, that is UDPBD and UDPFS in Image mode
-(ported from [YAOPL](https://github.com/belomaxorka/yaopl)). Neutrino stays the default there: a game
-launches with Neutrino unless its own **Loader Core** is set to `<OPL>`; the global Game Launching
-default does not change that. When the Neutrino launch cannot start (no `neutrino.elf`, a `.zso`
-image, too many fragments), the game falls back to the OPL core instead of returning to the menu.
-A missing or unwritable bsd toml is the exception: that launch returns to the menu with its message.
+(ported from [YAOPL](https://github.com/belomaxorka/yaopl)). UDPFS Image in RA editions uses Neutrino on
+**Default**. UDPBD and UDPFS Image in other editions follow the global **Loader Core**. A game can
+choose its own core. Too many fragments, or a fragment list the drive cannot report, returns to the
+menu with its message. The OPL core has the same 64-fragment limit for the image.
 
 On the OPL core:
 
@@ -456,10 +512,17 @@ On the OPL core:
   (`smap_udpbd` for UDPBD; `udpfs_smap`, `udpfs_ministack` and `udpfs_bd` for UDPFS Image) and fakes
   the game's own DEV9 and SMAP modules, as it does for SMB.
 - It uses the static PS2 IP from **Settings → Network**, like the menu.
-- There is no RetroAchievements telemetry and no in-game UDPTTY or DECI2 output: both need the SMB
+- There is no [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry and no in-game UDPTTY or DECI2 output: both need the SMB
   network stack, which cannot share the adapter with the block driver.
 - PADEMU, OPL-core cheats and patches, and VMCs work as on USB. A VMC needs a server that is not
   read-only.
+- **Read-only servers (`udpbd-vexfat`, read-only `udpbd-server`, `PS2-Servers --read-only`):** neither
+  UDPBD nor UDPFS carries a protocol-level read-only flag and some read-only servers acknowledge writes
+  they drop, so RiptOPL writes a unique test sector (`opl_write_test.tmp`) and reads it back when a
+  UDPBD mount connects or reappears. When the server is read-only (`MODE_FLAG_READ_ONLY`), RiptOPL stops
+  writing back to the share: per-game `.cfg` files go into a `CFG/` folder next to OPL's own settings
+  (when that settings home is writable), and VMCs are skipped on both the OPL core and Neutrino so saves
+  stay on the physical memory card instead of being silently dropped.
 - UDPBD reads at most 32 sectors (16 KiB) per request, in the menu and in game (YAOPL `12cc6fb`).
 - If the block driver does not start after the reset (for example a bad static IP), the screen
   blinks red and the console stops, instead of hanging on a black screen.
@@ -468,9 +531,9 @@ On the OPL core:
 
 ### UDPFS Files on the `<OPL>` core
 
-UDPFS **Files** games can run on the OPL core too. As with Image, Neutrino stays the default: a game
-uses the OPL core when its own **Loader Core** is `<OPL>`, or when Neutrino cannot run it (no
-`neutrino.elf`, a `.zso` image).
+UDPFS **Files** games can run on the OPL core too. As with Image, the core follows the game's own
+**Loader Core**, else the global default (`<OPL>` unless you change it). A game set to Neutrino still
+uses the OPL core when Neutrino cannot run it (no `neutrino.elf`, a `.zso` image).
 
 How it works, following Neutrino's own `udpfs_fhi` design:
 
@@ -483,7 +546,7 @@ How it works, following Neutrino's own `udpfs_fhi` design:
 - **VMCs work and saves go to the server.** Each card is opened read-write and kept open the same way.
   If the server will not open a card for writing (a read-only share, or the file is already open
   elsewhere), you get the usual prompt to continue without that VMC. Automatic VMC works here too.
-- The same limits as Image apply: no RetroAchievements telemetry and no in-game UDPTTY or DECI2.
+- The same limits as Image apply: no [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry and no in-game UDPTTY or DECI2.
 - If the PC server is **restarted** while a game runs, the game loses its open files and cannot reopen
   them; restart the game. Neutrino has the same limit.
 
@@ -528,11 +591,38 @@ When a game's core is **Neutrino**:
   > **Settings → Game Launching → Neutrino Video** and leave games on "Default". Neutrino itself exposes only the
   > listed `1080i` modes; it does not expose RiptOPL's separate, GSM-synthetic forced-progressive
   > 1080p mode used by the native OPL core.
-  OPL compat **mode 4 (Skip Videos)** and **mode 6 (Disable IGR)** are greyed —
-  they're OPL ee-core features with **no Neutrino equivalent** (Neutrino has no in-game reset, and
-  no PSS/BIK video-skip), so OPL never forwards them. Modes 1/2/3/5 *do* map to `-gc`, and a Neutrino-only
-  **mode 7** (greyed under the OPL core — the inverse of 4/6) maps to `-gc=7` (fix games that overrun
-  an IOP buffer).
+  OPL compat **modes 1, 2, 4, 5, 6, 8 and 9** are greyed under Neutrino. Modes 1 (Accurate Reads),
+  2 (Synchronous Reads) and 5 (DVD-DL) are NOP in Neutrino 1.9; modes 4 (Skip Videos), 6 (Disable
+  IGR), 8 (Slow Reads) and 9 (Seek Delay) are OPL-core features with no Neutrino equivalent.
+  **Mode 3 (Unhook Syscalls)** is shared and maps to `-gc=3`. Neutrino-only **Mode 7** (fix games
+  that overrun an IOP buffer) maps to `-gc=7`, and Neutrino-only **Mode 10 (Fast Reads)** maps to
+  `-gc=0` (Neutrino MODE0). The converter omits every unsupported/no-op flag, including stale
+  Mode 1/2/5 bits from older per-game CFG files. The loader resolves each `-gc` digit through its matching
+  `MODE<n>` entry in `compat.toml`; older README text may still list the historical Sync Reads and DVD-DL names,
+  but the current MODE2 and MODE5 entries load as NOP. Neutrino's own **MODE9** is currently a NOP
+  placeholder; it is not RiptOPL's OPL-only Mode 9.
+
+  This mapping matches Neutrino's [published 1.9.0-beta3 compat.toml](https://github.com/ps2max32/neutrino/blob/v1.9.0-beta3/ee/loader/config/compat.toml) and [current upstream compat.toml](https://github.com/ps2max32/neutrino/blob/master/ee/loader/config/compat.toml).
+
+  **Seek timing is not a compatibility mode.** RiptOPL Mode 9 is an OPL-only per-game delay that
+  uses the same measured seek model as Neutrino PR #262 (DVD 59 ms + 2.0 ms * cbrt(distance), CD
+  14.9 ms + 4.41 ms * cbrt(distance), +50 ms for a change of layer, no wait within the drive's
+  32-sector read-ahead); it only times seeks, not the transfer rate. The Tales of the Abyss
+  default uses that OPL path. Upstream [Neutrino PR #262](https://github.com/ps2max32/neutrino/pull/262)
+  instead adds a measured, global CDVDMAN drive-timing and read-ahead model; it does not add or use
+  `-gc=9`. It applies automatically in a Neutrino archive containing that change. Do not assume the
+  currently installed companion contains it until the selected upstream archive is verified.
+  The standard rolling manifest records the exact archive filename and SHA-256, and Neutrino Watch
+  compares both so a same-name archive replacement triggers a rebuild.
+  The archive is picked by `tools/neutrino_archive.py`, which accepts the names upstream has used
+  and near variants (`neutrino_v1.9.0.7z`, `neutrino-v1.9.0.zip`, `Neutrino_1.9.0.7z`, a tag
+  without the `v`, one top folder inside the archive). A newer upstream release it still cannot
+  use fails Neutrino Watch and names its files, so a format change is never a silent fall-back to
+  an older build; the rolling build keeps the last usable archive and shows a warning.
+
+  **Mode 10 / `-gc=0` enables FAST_READ**. In Neutrino builds containing PR #262's drive-timing
+  model, FAST_READ bypasses that model. Leave it off when testing timing-sensitive titles such as Tales
+  of the Abyss.
 - **Neutrino GSM Fix** (Compatibility screen, beside Neutrino Video) — **Off / Type 1
   (GSM/OPL) / Type 2 / Type 3 / Default** — supplies the `:<comp>` half of `-gsm=<mode>:<comp>`,
   a field-flipping fix for shake/tear. The comp half is **never** emitted without a video mode (a
@@ -546,8 +636,8 @@ When a game's core is **Neutrino**:
   UDPFS**; the one exception is **APA HDD**, where no `-mc` args can be emitted (Neutrino has no
   APA/pfs backing store — the game boots and OPL warns that the VMC was dropped). See the VMC
   notes below.
-- **UDPFS games** (both Files and Image) have no OPL core backend, so the **Loader Core selector is
-  locked to Neutrino** for them (they always launch via Neutrino regardless).
+- **UDPFS games** (both Files and Image) on RA editions show **Default (Neutrino)** in **Loader Core**.
+  Choose **<OPL>** for individual games that should launch without achievements.
 
 When a game's core is **`<OPL>`** the screen is unchanged from classic OPL, except the Neutrino
 Args field and Neutrino Video picker are greyed (never read on the OPL path).
@@ -586,8 +676,9 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   fragments before IOP reset. If the ISO alone fits within 64 extents but VMCs exceed the budget,
   OPL prompts to proceed with the physical memory card. If accepted, the fragmented VMC argument
   is dropped and Neutrino boots cleanly. If declined, the launch aborts cleanly to the menu.
-  If the ISO itself exceeds 64 extents, local launches fall back to the native core while UDP
-  launches abort with a fragmentation warning.
+  If the ISO itself exceeds 64 extents, or the drive cannot report the fragment list, the launch
+  returns to the menu with a message on every device. It does not switch to the OPL core, whose
+  table holds 64 fragments for the image as well, so that launch would only fail again.
 - **Upstream caveats** (Neutrino's `mc_emu`, as of mid-2026): only **port 1 (`-mc0`) is actually
   emulated** — `-mc1` is accepted and opened but the second port's emulation is left inactive —
   and the advertised card geometry is hardcoded (8192 pages ≈ first 4 MB of the image addressed)
@@ -603,7 +694,7 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   device answers for that same address, the server's replies go to it and the list stays empty;
   RiptOPL then shows a notice with the IP and the other device's MAC address. Pick a free PS2 IP in
   **Network Settings** (an address outside your router's DHCP range is safest).
-- **RetroAchievements build:** while UDPFS or UDPBD is the selected protocol, RA menu actions (support
+- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build:** while UDPFS or UDPBD is the selected protocol, RA menu actions (support
   check and link test) report the network as busy instead of starting SMB, which
   would otherwise take the network adapter until the next boot.
 - **Network adapter not detected:** if DEV9 fails to start, the UDPFS/UDPBD chains load no SMAP driver and

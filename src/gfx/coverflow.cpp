@@ -13,6 +13,7 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
+#include "include/coverglide.h"
 #include "include/favsupport.h"
 #include "include/vcdsupport.h" // vcdDisplayName -- display-only VCD game-ID prefix hide
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
@@ -25,7 +26,7 @@
 
 // Coverflow: the carousel element (draw + init), its slide animation and the render-mode settings. Split out of themes.cpp.
 
-constexpr int COVERFLOW_PAD = 1;  // extra covers built off each edge, purely to fill the slide (see drawCoverFlow)
+constexpr int COVERFLOW_PAD = 1; // extra covers built off each edge, purely to fill the slide (see drawCoverFlow)
 constexpr int COVERFLOW_MAX = (5 + 2 * COVERFLOW_PAD);
 int gCoverflowCount = 3;        // 3 or 5 only (clamped on load AND at draw)
 int gCoverflowCenterScale = 45; // px added to the center cover: Large by default; saved UI choices override (0/15/30/45)
@@ -146,7 +147,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
     // shifted +right and eases to 0 (i.e. slides LEFT), and the OUTGOING old-center (now at centerIdx-dir)
     // is the cover that shrinks. The prior (eased-1.0f) / centerIdx+dir convention slid the opposite way.
     float eased = 1.0f;
-    int animOffset = 0;
+    float animOffset = 0.0f; // kept fractional: the renderer places it on a display pixel (rmDrawPixmap)
     if (gCoverflowAnimSpeed <= 0) {
         cfIsAnimating = 0;
     } else if (cfIsAnimating) {
@@ -168,7 +169,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         }
         cfAnimFrameCount++;
         eased = 1.0f - powf(1.0f - t, 3.0f);
-        animOffset = (int)(cfAnimDirection * coverDistance * (1.0f - eased));
+        animOffset = cfAnimDirection * coverDistance * (1.0f - eased);
     }
     int leavingIndex = centerIdx - cfAnimDirection; // the OUTGOING old-center shrinks (opposite the slide-in side)
 
@@ -196,58 +197,6 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
             getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1);
     }
 
-    /*
-      Lookahead warming (#296). The draw loop below only ever requests the covers on screen
-      (plus the slide padding), so scrolling faster than a decode leaves every incoming cover
-      cold -- "CF covers load only on focus". Walk the ring outward from the selection,
-      wrap-aware like the window builder above, and request neighbours beyond the window while
-      the cache budget lasts. Depth is (cache->count() - 1)/2 per side, so one frame touches at
-      most cache->count() distinct keys (selected + both walks) and warming can never evict the
-      selected cover; the per-cache request budget mirrors drawItemsList (a Favourites tab can
-      resolve covers into TWO caches via thmGetElemForItem). Folders carry no cover. Themes
-      tune the depth with the existing main0_count knob -- more cache slots, deeper warming.
-    */
-    mutable_image_t *elemImg = (mutable_image_t *)elem->extended;
-    int warmRadius = (elemImg != NULL && elemImg->cache != NULL) ? (elemImg->cache->count() - 1) / 2 : 0;
-    struct
-    {
-        image_cache_t *cache;
-        int left;
-    } cfWarm[2] = {{NULL, 0}, {NULL, 0}};
-    struct submenu_list *walkSide[2] = {item, item}; // [0] = forward, [1] = backward
-    int step;
-    for (step = 0; step < warmRadius; step++) {
-        int side;
-        for (side = 0; side < 2; side++) {
-            struct submenu_list *walk = walkSide[side];
-            struct submenu_list *next = side ? (walk->prev ? walk->prev : menu->item->last) : (walk->next ? walk->next : menu->item->submenu);
-            if (!next || next == walk || next == item)
-                continue;
-            walkSide[side] = next;
-            if (next->item.isFolder)
-                continue;
-
-            mutable_image_t *wimg = (mutable_image_t *)thmGetElemForItem(menu, next, elem)->extended;
-            if (wimg == NULL || wimg->cache == NULL || wimg->cache->count() < 2)
-                continue;
-            if (step >= (wimg->cache->count() - 1) / 2)
-                continue; // deeper than THIS resolved cache can hold
-
-            int b;
-            for (b = 0; b < 2 && cfWarm[b].cache != NULL && cfWarm[b].cache != wimg->cache; b++)
-                ;
-            if (b == 2)
-                continue;
-            if (cfWarm[b].cache == NULL) {
-                cfWarm[b].cache = wimg->cache;
-                cfWarm[b].left = wimg->cache->count() - 1; // selected's slot stays reserved
-            }
-            if (cfWarm[b].left > 0) {
-                cfWarm[b].left--;
-                getGameImageTexture(wimg->cache, sourceList, &next->item);
-            }
-        }
-    }
 
     /*
       Draw order (#343): painter's algorithm renders back-to-front (outermost covers first,
@@ -321,7 +270,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
             recenterY = csh / 2 - (ovc->upperLeft_y + ovc->lowerLeft_y) / 2;
         }
 
-        int posX = basePosX + (i - COVERFLOW_PAD) * coverDistance + animOffset + recenterX * drawW / csw;
+        int posX = basePosX + (i - COVERFLOW_PAD) * coverDistance + recenterX * drawW / csw;
         // Covers stand on a common BASELINE: each cover's bottom edge sits where a cover of the PAGE
         // element's own shape (elem, not this row's coverElem) would end at this width. On a mixed shelf
         // (Favourites "All", Mixed device pages) portrait and square covers therefore rest on one floor
@@ -332,20 +281,36 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         int pageDrawH = ((elem->height > 0) ? elem->height : csh) * drawW / pageW;
         int posY = elem->posY + (pageDrawH - drawH) / 2 + recenterY * drawH / csh;
 
-        u64 coverColor = (gCoverflowDimCovers && i != centerIdx) ? GS_SETREG_RGBA(0x80, 0x80, 0x80, 0x40) : gDefaultCol;
+        // Dim Side Covers darkens the colour and keeps the cover opaque. Half alpha let the page behind
+        // show through the side covers, so the moving ambient backdrop appeared to pass over them.
+        u64 coverColor = (gCoverflowDimCovers && i != centerIdx) ? GS_SETREG_RGBA(0x40, 0x40, 0x40, 0x80) : gDefaultCol;
 
+        // Hold L3 layout switch: where the cover is on its way here (coverglide.h).
+        glide_box_t box = {(float)posX + animOffset, (float)posY, (float)drawW, (float)drawH};
+        int glideAlpha = coverGlide(covers[i]->item.text, covers[i]->item.id, abs(i - centerIdx), &box);
+        // The draws take the box as it is (fractions included); the frame's corners at rest keep the whole numbers
+        // they always had, and move smoothly in between (glideCorner).
+        posX = (int)box.x, posY = (int)box.y, drawW = (int)box.w, drawH = (int)box.h;
+        auto cornerX = [&](int v) { return glideCorner(v, box.w, csw); };
+        auto cornerY = [&](int v) { return glideCorner(v, box.h, csh); };
+        coverColor = (coverColor & ~(0xffULL << 24)) | ((u64)glideAlpha << 24);
+
+        if (hasArt)
+            thmCoverCropBegin(menu, covers[i], texture, thmCoverAspect(coverElem));
         if (cimg->overlayTexture) {
             // Scale the inlay (cover) corner offsets to the drawn overlay size so the case
             // window tracks the cover at every scale. HW-verify alignment with real case art.
             image_texture_t *ov = cimg->overlayTexture;
-            rmDrawOverlayPixmap(&ov->source, posX, posY, ALIGN_CENTER, drawW, drawH, SCALING_RATIO, coverColor,
-                                texture, ov->upperLeft_x * drawW / csw, ov->upperLeft_y * drawH / csh, ov->upperRight_x * drawW / csw, ov->upperRight_y * drawH / csh,
-                                ov->lowerLeft_x * drawW / csw, ov->lowerLeft_y * drawH / csh, ov->lowerRight_x * drawW / csw, ov->lowerRight_y * drawH / csh, elem->reflection);
+            rmDrawOverlayPixmap(&ov->source, box.x, box.y, ALIGN_CENTER, box.w, box.h, SCALING_RATIO, coverColor,
+                                texture, cornerX(ov->upperLeft_x), cornerY(ov->upperLeft_y), cornerX(ov->upperRight_x), cornerY(ov->upperRight_y),
+                                cornerX(ov->lowerLeft_x), cornerY(ov->lowerLeft_y), cornerX(ov->lowerRight_x), cornerY(ov->lowerRight_y), elem->reflection);
             if (cimg->overlayTexture2)
-                rmDrawPixmap(&cimg->overlayTexture2->source, posX, posY, ALIGN_CENTER, drawW, drawH, SCALING_RATIO, coverColor, elem->reflection);
+                rmDrawPixmap(&cimg->overlayTexture2->source, box.x, box.y, ALIGN_CENTER, box.w, box.h, SCALING_RATIO, coverColor, elem->reflection);
         } else {
-            rmDrawPixmap(texture, posX, posY, ALIGN_CENTER, drawW, drawH, SCALING_RATIO, coverColor, elem->reflection);
+            rmDrawPixmap(texture, box.x, box.y, ALIGN_CENTER, box.w, box.h, SCALING_RATIO, coverColor, elem->reflection);
         }
+        thmCoverCropEnd();
+        thmDrawDiscDecorator(elem, menu, covers[i], box.x, box.y, drawW, drawH, 4, coverColor);
     }
 
     rmSetReflectionYOffset(0); // don't leak the offset to any other reflection draw
@@ -361,7 +326,7 @@ void initCoverflow(const char *themePath, config_set_t *themeConfig, theme_t *th
         elem->drawElem = &drawCoverFlow;
         if (!theme->coverflow)
             theme->coverflow = elem; // first coverflow element = the "coverflow active" flag
+        thmInitElemDiscCache(themeConfig, theme, elem, name, COVER_CACHE_SLOTS);
     } else
         LOG("THEMES Coverflow %s: NO cache, elem disabled !!\n", name);
 }
-

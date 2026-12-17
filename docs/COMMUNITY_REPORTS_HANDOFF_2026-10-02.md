@@ -15,7 +15,7 @@ guide, not a claim that the reported behavior has been reproduced or fixed.
 > `gsm.c` → `src/core/gsm.cpp`; `bdmsupport.c` → `src/sources/bdmsupport.cpp`
 > and `src/sources/bdmlaunch.cpp`; the other `*support.c` and `artindex.c`
 > → `src/sources/`.
-The [artwork comparison screenshot](./community-report-evidence/2026-10-02/art-last-good-3248.png)
+The original artwork comparison screenshot (pruned from git after triage; old path `./community-report-evidence/2026-10-02/art-last-good-3248.png`)
 adds one concrete artwork comparison:
 **3248 loaded artwork normally; Beta 3420 Korium loads it slowly**, according
 to eliminator1403. Beta 3420 Korium now has release and tag provenance below.
@@ -25,15 +25,14 @@ remaining uncertainty is whether that branch build was the tester's binary.
 
 ## Preserved report evidence
 
-These are the original user-provided captures, kept with this handoff so their
-temporary local paths are not required:
+These are the original user-provided capture paths referenced during triage (raw media files pruned from git after triage):
 
-- [Art version comparison and attached ELF message](./community-report-evidence/2026-10-02/art-last-good-3248.png)
-- [Neutrino picker and 480i request](./community-report-evidence/2026-10-02/neutrino-480i-picker.png)
-- [Neutrino picker clip](./community-report-evidence/2026-10-02/neutrino-picker-clip.mp4)
-- [CRT font report](./community-report-evidence/2026-10-02/crt-font-report.png)
-- [Default video and field-flip compatibility follow-up](./community-report-evidence/2026-10-02/neutrino-default-field-flip.png)
-- [October 3 iLink/Neutrino follow-up](./community-report-evidence/2026-10-03/ilink-neutrino-followup.png)
+- Art version comparison and attached ELF message: `./community-report-evidence/2026-10-02/art-last-good-3248.png`
+- Neutrino picker and 480i request: `./community-report-evidence/2026-10-02/neutrino-480i-picker.png`
+- Neutrino picker clip: `./community-report-evidence/2026-10-02/neutrino-picker-clip.mp4`
+- CRT font report: `./community-report-evidence/2026-10-02/crt-font-report.png`
+- Default video and field-flip compatibility follow-up: `./community-report-evidence/2026-10-02/neutrino-default-field-flip.png`
+- October 3 iLink/Neutrino follow-up: `./community-report-evidence/2026-10-03/ilink-neutrino-followup.png`
 
 The clip records the menu interaction, not the game's rolling/flipping output.
 
@@ -151,8 +150,8 @@ documented compatibility modes are 0, 1, 2, 3, 5, and 7; its mode 1 is labeled
 do not have identical meanings. Source: `src/system.c:1234` and the official
 Neutrino README at <https://github.com/ps2max32/neutrino>.
 
-**October 3 correction:** FifthFox [could not repeat the Neutrino/iLink
-success](./community-report-evidence/2026-10-03/ilink-neutrino-followup.png).
+**October 3 correction:** FifthFox reported they could not repeat the Neutrino/iLink
+success (`./community-report-evidence/2026-10-03/ilink-neutrino-followup.png`).
 They now suspect the PS2 logo must be triggered after compatibility modes to
 give their enclosure time to handshake. They say RiptOPL removes `-logo` from
 custom arguments, that two launcher-menu locations expose logo controls but
@@ -231,16 +230,16 @@ The official Neutrino README describes unforced output as 480i/576i and its
 forced low-resolution modes as automatically PAL/NTSC. Do not add a menu label
 for NTSC 480i without upstream support for such an argument.
 
-In the [picker screenshot](./community-report-evidence/2026-10-02/neutrino-480i-picker.png), TwistedZeon explicitly says **"No 480i"** and
+In the picker screenshot (`./community-report-evidence/2026-10-02/neutrino-480i-picker.png`), TwistedZeon explicitly says **"No 480i"** and
 clarifies: **"I'm trying to play a pal game on ntsc but the video is
-flipping."** The preserved [5.27-second video](./community-report-evidence/2026-10-02/neutrino-picker-clip.mp4) shows the RiptOPL
+flipping."** The 5.27-second video (`./community-report-evidence/2026-10-02/neutrino-picker-clip.mp4`) shows the RiptOPL
 Neutrino Video picker being cycled on a CRT. It does **not** show the game's
 output, so it cannot establish the visual failure mode or prove that a field
 flip setting would fix it. `1080i` is interlaced, but it is HDTV timing rather
 than the standard-definition 480i/576i signal their CRT needs. The available
 `240p` and `480p` choices do not supply a forced NTSC 480i mode.
 
-The October 2 [follow-up screenshot](./community-report-evidence/2026-10-02/neutrino-default-field-flip.png)
+The October 2 follow-up screenshot (`./community-report-evidence/2026-10-02/neutrino-default-field-flip.png`)
 adds a concrete UI reproduction. TwistedZeon
 said that leaving **[Neutrino](https://github.com/rickgaiser/neutrino) Video** on **Default** disables **Neutrino GSM
 Compatibility**, so they cannot select a field-flipping type without changing
@@ -274,7 +273,7 @@ that cannot sync to 480p should not be asked to test 480p/1080i as a fix.
 
 ## T1 — CRT font legibility and perceived sluggishness
 
-In the [font report screenshot](./community-report-evidence/2026-10-02/crt-font-report.png), [zackcage6](https://github.com/zackcage6) describes the **font** in the pictured
+In the font report screenshot (`./community-report-evidence/2026-10-02/crt-font-report.png`), [zackcage6](https://github.com/zackcage6) describes the **font** in the pictured
 settings view as "sluggish + not easily view-able" and asks whether the font
 should change or be rendered for interlace. The screenshot shows text on a CRT,
 but does not identify the build, theme, selected RiptOPL interface video mode,
@@ -303,7 +302,7 @@ Neutrino's per-game `-gsm` setting changes RiptOPL menu text rendering.
 
 ## A1 — Slow artwork in 3420 versus 3248
 
-The [artwork screenshot](./community-report-evidence/2026-10-02/art-last-good-3248.png)
+The artwork screenshot (`./community-report-evidence/2026-10-02/art-last-good-3248.png`)
 supplies the comparison: eliminator1403 called **3248** the last good version
 and **Beta 3420 Korium** slow. Treat this as a build regression report. The
 same tester's settings produced different results across those builds; do not

@@ -8,7 +8,7 @@ Two settings change what you read below, so check them first if the tables do no
   **Cross = confirm, Circle = back**, which is the default everywhere except **Japanese consoles**,
   where RiptOPL starts with Circle as confirm to match the regional convention. If Circle is your
   select button, swap those two everywhere, including the Settings screens.
-* **Coverflow (3), Coverflow (5), PSBBN Flow and Grid** (*Settings → Interface → Theme View*, or hold L3) change the navigation on
+* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme Settings → Theme View*, or hold L3) change the navigation on
   the game list. The layouts are given below.
 
 ---
@@ -23,10 +23,10 @@ Two settings change what you read below, so check them first if the tables do no
 | **Circle** | Go up one folder level *(or launch, if Circle is your select button)* |
 | **Triangle** | Per-game settings for the selected title |
 | **Square** | Game info page — cover, screenshots, size, disc type |
-| **L1 / R1** | Previous / next page of the list; both wrap around at the ends |
+| **L1 / R1** | Back / on a whole page of the list (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); a jump past the first / last title stops on it, and the next press wraps around. When every game fits in one jump, they move one title, like the D-pad |
 | **L2** | Jump to the first page |
 | **R2** | Jump to the last page |
-| **L3** | Tap: cycle this page's library view (PS2 / PS1 / Both / …; All, PS2, PS1, Apps, Favourites and Recent on All Games). Hold it for half a second to switch to the next [theme view](THEME_ENGINE.md#views-multi-view-themes--this-fork) (List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid) when the theme offers more than one; the tap then acts on release. |
+| **L3** | **View/Filter**. Tap to cycle this page's library filters. Supported devices offer PS2, PS1 and Mixed. All Games offers All, PS2, PS1, Apps, Favourites and Recent. Hold for half a second to switch to the next [theme view](THEME_ENGINE.md#views-multi-view-themes--this-fork) when the theme offers more than one. In that case, a tap acts on release. The **Hold for Theme** and **Tap for Filter** tips show the L3 icon when the other action is available. |
 | **R3** | Star or un-star the selected title as a Favorite (also on All Games and Recent rows) |
 | **Start** | Open the main menu |
 | **Select** | Refresh the current device list |
@@ -39,14 +39,23 @@ and every menu keep the standard layout.
 
 | Button | List view, such as `<OPL>` | Coverflow / PSBBN Flow | Grid |
 |---|---|---|---|
-| **Up / Down** | Move through the list | Switch device page | Move one row, keeping the column; stops at the top and bottom rows |
+| **Up / Down** | Move through the list | Switch device page; Coverflow uses its left vertical device list | Move one row, keeping the column and wrapping between the first and last rows |
 | **Left / Right** | Switch device page | Move through the covers | Move one cover; Left on the first column opens the device sidebar, when the theme shows one |
-| **L1 / R1** | Page up / down the list | Page up / down the list | Turn a whole page of covers, keeping your place on it (or the last cover, on a short last page); wraps at either end, and does nothing when every cover fits on one page |
+| **L1 / R1** | Back / on a whole page, keeping your row on screen; stops on the first / last title, then wraps | Move 2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow; stops on the first / last title, then wraps | Turn a whole page of covers, keeping your place on it (or the last cover, on a short last page); with no page that way, stops on the first / last cover, then wraps. When every game fits in one jump (or one page of covers), L1/R1 move one title, like the D-pad |
 | **Right stick** | — | — | Hold to one side: turn the selected case over to its back cover, and back |
 
-In Grid's device sidebar, **Up / Down** switch device page (the grid follows at once) and **Right**, **Cross** or **Circle** go back to the covers. A theme can drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows, and Left on the first column goes to the last cover of the row above.
+Coverflow shows devices in a left vertical list. **Up / Down** switches the active device immediately;
+**Left / Right** stays with the covers. No focus change or Cross press is needed.
 
-Every other button is unchanged, including **R3 = toggle Favorite**. While the Grid's device sidebar is open, only Up/Down, Right, Cross, Circle, START and R3 work; go back to the covers for the rest.
+Grid uses a separate device sidebar because its covers need all four directions. **Up / Down** moves only
+the device highlight. **Cross** or **Right** activates an inactive highlighted device and returns to the covers;
+on the active device it only returns to the covers. **Circle** returns without activation. A theme can
+drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows, and
+Left on the first column stays there.
+
+Custom layouts that display only one title row also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
+
+Every other button is unchanged, including **R3 = toggle Favorite**. While the Grid's device sidebar is open, only Up/Down, Right, Cross, Circle, START and R3 work; go back to the covers for the rest. In the sidebar, Up/Down pick a device and Right (or the confirm button) opens it, so the D-pad alone moves between the covers and the devices; the other face button goes back without changing device. With Circle set as the confirm button in Controller settings, Circle opens and Cross goes back.
 
 ### Notes on individual buttons
 
@@ -64,11 +73,7 @@ itself, R3 removes the selected entry. See [the Favorites docs](https://nathanne
 On the All Games page R3 stars or unstars the row in place, and on a Recent row it adds the game to
 Favourites; see [Game library](GAME-LIBRARY.md).
 
-**Start** opens the main menu, which also holds **Random Game** (moves the cursor to a random game
-on this page; Cross launches it) and **Drive Status** (free space on every started drive, and
-**Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)) and the
-**File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see
-[File Manager](FILE_MANAGER.md)).
+**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) browser and disc actions (in [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) builds), **Start NBD Server** (in builds with NBD), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
 
 **Select / Refresh** is also the retry for a device page that failed to populate — a network share
 that was not up when RiptOPL started, for example. A USB, MX4SIO, iLink, UDPBD or BDM HDD page whose
@@ -96,18 +101,18 @@ Menus have two states, and the same buttons do different things in each.
 
 | Button | Action |
 |---|---|
-| **Up / Down** | Cycle the value of a list or number |
+| **Left / Right** | Cycle the value of a list or number |
 | **Triangle** | Open the on-screen keyboard on a text field |
 | **Cross** | Accept and stop editing |
 
-This is why Up/Down sometimes moves the cursor and sometimes changes a setting: it depends on whether
+This is why Left/Right sometimes moves the cursor and sometimes changes a setting: it depends on whether
 a control is currently being edited.
 
 A row that cannot be changed right now is drawn at half strength, label included, and a row whose
 controls are all hidden takes no line. A page too long for the screen shows a scroll bar. The
 **right stick** slides the page to look further down without moving the cursor; the D-pad or a
 confirm brings the cursor back into view, and the confirm acts on its row at once. Backing out of a submenu lands on the button that
-opened it. These come from [RIPPS2](https://github.com/akilluminati47/RIPPS2) by [akilluminati47](https://github.com/akilluminati47) and are NOT TESTED on hardware.
+opened it. Credit: [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED on hardware.
 
 ### Settings screens
 
@@ -117,12 +122,14 @@ reboot-IOP prompt follow that choice too.
 
 | Button | Action |
 |---|---|
-| **L1 / R1** | Move to the previous / next settings screen, keeping what you changed |
-| **Configured confirm button** | OK |
-| **Configured cancel/back button** | Back to the Settings index, keeping what you changed |
+| **Up / Down** | On the category list: previous / next category. In the rows: previous / next row |
+| **L1 / R1** | Previous / next tab of the category, keeping what you changed |
+| **Configured confirm button**, or **Right** on the category list | Into the category's rows; on a row, change it |
+| **Configured cancel/back button** | From the rows back to the category list, keeping what you changed; on the category list, leave Settings |
+| **START** | Save Changes |
 
 Every way off a settings screen keeps your changes, so flipping pages and backing out behave the same.
-Nothing is written until you leave Settings: RiptOPL then asks whether to **Save**, **Exit without
+Nothing is written until you press **START** (Save Changes) or leave Settings: on leaving with unsaved changes RiptOPL asks whether to **Save**, **Exit without
 saving** (the changes last until you restart, but are not saved), or **Continue editing**. A box opened from a settings screen (for example the VCD list options)
 is not a screen of its own — Circle still cancels that box.
 
@@ -141,8 +148,10 @@ Opened with Triangle from any text field.
 | **Start** | Accept and close |
 | **Cancel button** | Discard and close |
 
-Numeric fields use a separate number pad rather than this keyboard. It works the same way, except
-that **Triangle clears the field** there instead of inserting a space.
+Numeric fields use a separate number pad rather than this keyboard. **L1 / R1** move its caret too, and
+Square or the on-screen backspace key delete to its left. The first digit normally replaces the old
+value; move the caret first to edit the existing number instead. Triangle clears the field, and the
+minus key toggles the leading sign when negative values are allowed.
 
 ---
 

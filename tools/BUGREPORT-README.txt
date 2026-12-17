@@ -31,19 +31,31 @@ MIT: its licence and the vendored commit are in licenses/usmb2/.
 
 How to use it
 -------------
-1. Copy RIPTOPL-BUGREPORT.ELF next to your normal {elf} (for example to mc0:/APP_RIPTOPL/ or
-   mmce0:/APP_RIPTOPL/). Keep your normal ELF. Settings, game lists and art are shared.
+1. Copy the APP_RIPTOPL-BUGREPORT folder next to your normal APP_RIPTOPL folder (for example to
+   mc0:/APP_RIPTOPL-BUGREPORT/ or mmce0:/APP_RIPTOPL-BUGREPORT/), or install APP_RIPTOPL-BUGREPORT.psu
+   on a memory card. Keep your normal {elf}. Its first start reads your settings from APP_RIPTOPL
+   beside it, once, and never changes that folder.
 2. Launch RIPTOPL-BUGREPORT.ELF the way you normally launch RiptOPL. A launcher that browses files
    (uLaunchELF, wLaunchELF) can open it directly. A launcher with a fixed entry (OSDMenu, FMCB,
    PS2BBL) keeps starting RIPTOPL.ELF until you point its entry at RIPTOPL-BUGREPORT.ELF or add one.
 3. Do what went wrong before.
+
+If holding START gets past a settings-load freeze, reproduce the freeze without holding START
+so the report captures the saved-settings path. If you previously saved settings with the
+bug-report build, rename its old APP_RIPTOPL-BUGREPORT folder as a backup and install a fresh
+copy beside your normal APP_RIPTOPL folder. This lets the diagnostic build read your current
+normal settings. START skips saved settings and the optional title font. Avoid saving during
+a START boot, since the running settings are defaults.
 
 What to send
 ------------
 - If it stops while starting: a photo of the screen, showing the numbered lines or the colour.
 - RIPTOPL-FREEZE.TXT or RIPTOPL-CRASH.TXT from the memory card, if one was written.
 - DIAG.TXT, if you can reach the menu: open Drive Status in the main menu and choose Save
-  Diagnostics. It goes in the folder RiptOPL keeps its settings in, which Drive Status shows. With
+  Diagnostics. To view the four sections, select the first row, then use Left and Right.
+  Select again to return to the other controls. The manual report contains all four sections
+  and the recent log.
+  It goes in the folder RiptOPL keeps its settings in, which Drive Status shows. With
   Debug on in the settings, a launch from an MMCE also saves DIAG.TXT just before the game starts,
   unless the settings folder is on a memory card or an MMCE.
 - The version above, how you launch RiptOPL, the device your games are on and what you saw.

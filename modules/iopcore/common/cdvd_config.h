@@ -12,6 +12,7 @@
 #define IOPCORE_COMPAT_ACCU_READS    0x0008
 #define IOPCORE_COMPAT_SLOW_READS    0x0010 // with ACCU_READS: DVD media at the CD rate (~900KB/s)
 #define IOPCORE_COMPAT_IOP_PAD       0x0020 // per-game fix: pad IOP allocations past a known overrun (ioplib_util.c)
+#define IOPCORE_COMPAT_SEEK_DELAY    0x0040 // per-game fix: wait like a disc seek before a non-contiguous read (cdvdman.c)
 #define IOPCORE_ENABLE_POFF          0x0100
 #define IOPCORE_SMB_FORMAT_USBLD     0x0200
 
@@ -164,11 +165,13 @@ struct cdvdman_settings_mmce
 } __attribute__((packed));
 
 // UDPFS Files on the OPL core: the server handle of the ISO the menu keeps open on udpfs_ioman
-// (fileXioIoctl2 0x80). udpfs_fhi reads 512-byte sectors of it after the reset.
+// (fileXioIoctl2 0x80). udpfs_fhi reads 512-byte sectors of it after the reset. A game started from the PC
+// has that PC's handle instead, which means another file, or none, to any other server on the network.
 struct cdvdman_settings_udpfs
 {
     struct cdvdman_settings_common common;
     int iso_handle;
+    u32 server_ip; // the only server udpfs_fhi may read it from, in network byte order; 0 = the first to answer
 } __attribute__((packed));
 
 #define CDVDMAN_SETTINGS_DEFAULT_COMMON                                                         \

@@ -67,7 +67,7 @@ L3-switched views, one combined list with filters, or a single locked library. T
 the same device page — with the same covers, favorites, and per-game settings — rather than extra
 device tabs.
 
-**UDPFS Files** merges uppercase `POPS/*.VCD` and `POPS/*.cue` games with Ember titles. POPSTARTER
+**UDPFS Files** merges uppercase `.VCD` and `.cue`/`.CUE` games from `POPS` and optional `POPS0` … `POPS9` folders with Ember titles. POPSTARTER
 restores network reads and writes after its IOP reset through the bundled UDPFS Assault pair;
 no USB device is involved (see [POPS UDPFS setup](#pops-udpfs-with-bdm-udpfs-assault)).
 **UDPBD and UDPFS IMG** remain Ember-only. The C++ UDPFS VCD handoff needs physical-console
@@ -80,6 +80,22 @@ over NFS; a POPSTARTER title reached there says to use Ember or SMB.
 While **NFS Writes** is Off, Ember cannot create or update `MC1.vmc`/`MC2.vmc` in the game folder: the
 PS1 row menu hides Ember Game Settings and Rename, and a warning says so before launch. Ember over NFS is
 NOT TESTED on hardware or in PCSX2, and whether Ember starts at all with NFS Writes Off is not known yet.
+
+### PS1 library listing limits
+
+- Filesystem POPSTARTER: one memory-limited list from `POPS` and optional
+  `POPS0`–`POPS9`, including supported UDPFS POPSTARTER CUE rows.
+- Filesystem Ember: a separate memory-limited list of game folders per Ember
+  installation. The combined PS1 list is limited by available memory, not 4,096 rows.
+- APA/PFS: each `__.POPS` / `__.POPS0`–`__.POPS9` and `__.EMBER` /
+  `__.EMBER0`–`__.EMBER9` container is scanned independently. Supported one-game
+  PP-POPS partitions are additional.
+- Earlier builds had 2,048-entry per-scan limits for both PS1 cores. Dynamic enumeration
+  removes these title-count ceilings, not the physical RAM constraint, duplicate
+  suppression, visibility filters, or supported folder/partition naming rules.
+
+See [Game listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source) for
+the full PS2/PS1/device comparison.
 
 ## 2. Choose Both, Mixed, PS2, or PS1
 
@@ -164,8 +180,8 @@ re-registers the selected device driver as bare `mass:` before it resolves that 
 > reserved. With two drives, one drive no longer takes the slot that holds the other's login, and
 > a drive that never attaches gets 8 more tries (32 s) while another drive is attached, then waits
 > for a bus reset, so it stops stalling the attached drive's reads.
-> It is **27,769 bytes**; every earlier build (21,609, 22,025, 23,452, 27,081, 27,145,
-> 27,129 bytes) is treated as stale.
+> The driver also retries configuration ROM reads that fail before it can recognize the storage unit.
+> The current build is **28,073 bytes**. Earlier builds, including the 27,593-, 27,977-, 27,769- and 27,833-byte builds, are treated as stale.
 > Copy this release's whole `POPS/` folder to the iLink drive: with **VCD BDMA Apply on Launch** on,
 > a card still holding an old driver then gets the new one at the next iLink launch, because the
 > size no longer matches. If the drive's `POPS/` still has an old file, RiptOPL does not copy it: it
@@ -181,6 +197,10 @@ you enter a custom full path. When you upgrade, a device the old picker was set 
 path, for example `usb:/POPS/POPSTARTER.ELF` or `mmce:/POPS/POPSTARTER.ELF`, and an old Custom path is
 kept as it was. HDD (APA) and Game's Device become `<not set>`, because the Game Device tier below
 already covers them.
+
+POPStarter's BDMA driver uses the first present MMCE. With two MMCE devices
+connected, POPStarter launches from Slot 1. To use POPStarter with a Slot 2 game,
+remove the Slot 1 MMCE. Ember can launch from either slot with both connected.
 
 The launch resolver uses one fixed order:
 
@@ -243,7 +263,7 @@ resolver selects. RiptOPL never chooses a build for you and never rewrites that 
 
 | Device | Location |
 | --- | --- |
-| USB / MMCE / MX4SIO / iLink / SMB | a **`POPS`** folder at the device root, holding `POPSTARTER.ELF` + your `*.VCD` files (on SMB, beside `CD`/`DVD` in the share's game folder) |
+| USB / MMCE / MX4SIO / iLink / SMB | **`POPS`** and optional **`POPS0` … `POPS9`** folders at the device root, with `POPSTARTER.ELF` in `POPS` (on SMB, beside `CD`/`DVD` in the share's game folder). Numbered folders are discovered independently; the first matching basename in `POPS`, then `POPS0` … `POPS9`, wins. Existing selector and runtime preparation are unchanged. |
 | Internal HDD (APA/PFS) | two layouts, both listed: an exact **`__.POPS`, `__.POPS0` … `__.POPS9`** store partition (many `*.VCD` on its root, named per file), and/or **`PP.<name>`** (visible) / **`__.<name>`** (hidden-label) one-game partitions. A one-game candidate is listed only when its root contains the exact file **`IMAGE0.VCD`**, which prevents similarly named HDD apps from appearing as games; it is shown as `<name>`. `POPSTARTER.ELF` is loaded from the canonical **`__common/POPS`** location unless a custom full path is configured. |
 
 > The HDD's `XX.*` (BDMA/exFAT) and `SB.*` (SMBv1) launcher partitions point at VCDs that live on
@@ -283,8 +303,7 @@ POPSTARTER also needs Sony's PS1 emulator in the same `POPS` folder: `POPS_IOX.P
 `POPS.PAK` or `POPS.ELF` with `IOPRP252.IMG`. They come from your own console's software and are in
 no PS2 ROM, so RiptOPL cannot make them. Without them the game is a black screen, then the browser.
 
-Before a PS1 launch from USB, MX4SIO, iLink, an exFAT HDD or MMCE, RiptOPL checks for them. *(From [RIPPS2](https://github.com/akilluminati47/RIPPS2) builds 85, 89
-and 115, [akilluminati47](https://github.com/akilluminati47).)*
+Before a PS1 launch from USB, MX4SIO, iLink, an exFAT HDD or MMCE, RiptOPL checks for them. *(Credit: [akilluminati47](https://gitlab.com/akilluminati247).)*
 
 - **Another started drive has a full set.** RiptOPL offers to copy them over. It looks at the drives it
   has already started: other BDM drives, both MMCE cards, and the internal HDD's `__common/POPS`
@@ -320,9 +339,10 @@ block-device modules (the BDMAssault / "BDMA" drivers). RiptOPL
 *equips* them for you from the BDMA rows on **Settings → PS Emulation Settings** — RiptOPL copies the selected
 loose pair from a device's `POPS/` folder onto your memory card:
 
-RiptOPL prefers an existing `mc0:/POPSTARTER` or `mc1:/POPSTARTER` folder. On first setup it
-creates the folder on the first present card (slot 1, then slot 2). Both replacement modules are
-staged before the live pair is changed, so a failed copy leaves the previous pair available.
+RiptOPL uses `mc0:/POPSTARTER` for the BDMA files whenever Slot 1 has a card, even if
+the folder must be created. It uses `mc1:/POPSTARTER` only when Slot 1 is empty.
+Both replacement modules are staged before the live pair is changed, so a failed
+copy leaves the previous pair available.
 
 - **VCD BDMA Apply on Launch** *(default On)* — POPSTARTER does its own IOP reset and reloads
   its block-device driver from the memory card, so the right exFAT variant must already be on
@@ -418,6 +438,21 @@ are already equipped. Missing optional source files create no config files. New
 files go to the card holding POPSTARTER, or the first available card. Inputs over
 the upstream 120-byte limit are refused rather than truncated.
 
+RiptOPL then compares the card's files with the network it is on itself. If the card's PS2 address is on
+another network, or a file cannot be used, the driver would not find the server and POPSTARTER would stop at
+"No POPS directory". uLaunchELF also writes `SYS-CONF/IPCONFIG.DAT`, so a card can hold such an
+address without anyone having set it for POPSTARTER. RiptOPL asks whether to use its own PS2 address, netmask
+and gateway instead. **Yes** rewrites both files (a wrong server address becomes the server RiptOPL is
+connected to, or discovery if that is not known; other programs that read `SYS-CONF/IPCONFIG.DAT` get the new
+address too). **No** starts the game with the files as they are.
+
+RiptOPL also compares the server in `UDPFSCONFIG.DAT` with the server it is connected to, as the driver accepts an
+answer only from the address in that file. If they differ it asks whether to use its own server; **Yes** changes the
+server and keeps the card's PS2 address. A card without a server address uses discovery and is not asked about.
+
+The addresses found go to RiptOPL's log in memory, which is lost once POPSTARTER starts: Save Diagnostics can put
+them in `DIAG.TXT` only if the launch stops before that and returns to the menu.
+
 The driver looks up each config at `mc0:/SYS-CONF/`, then `mc1:/SYS-CONF/`.
 Without configuration it uses PS2 `192.168.1.10/24` and server discovery. The
 server must be on the PS2's subnet: the driver does not route through the gateway.
@@ -457,9 +492,10 @@ it yet, and v0.9.1 and older show a CHD only as `.iso`, which the POPS list does
 
 **POPS UDPFS Network Settings** edits these effective MC files with explicit
 replacement confirmation. The screen shows their MC locations. Each MC0 file
-wins over its MC1 counterpart. Saving verifies originals and replacements and
-uses backups without relying on MC rename. Retained `.bak` files after a failed
-restoration need recovery before another save. SMB's separate POPSTARTER-folder
+wins over its MC1 counterpart. Saving overwrites each file in place and reads it
+back; no `.bak` or `.new` file is made on the card. If a write fails, the
+previous contents are written back from memory on a best-effort basis: that write can fail
+too, so keep a copy of both DAT files before you change them. SMB's separate POPSTARTER-folder
 configuration is preserved.
 
 **The server must allow writes** (`udpfsd` without `-ro`, or `udpfs_server.py`
@@ -528,7 +564,7 @@ Work down this ladder; each step isolates a different stage (from the #154 foren
 7. **iLink returns to wLaunchELF?** Inspect the card after the attempt. A successful RiptOPL equip
    leaves `mc?:/POPSTARTER/bdma_config.txt` containing exactly `ilink`, plus `usbd.irx` (48,500 bytes;
    SHA-256 `5EA4818BA1CF5207F6D7CADB4C13B5AFA88C37C260750C21155B079A8C18F369`) and `usbhdfsd.irx`
-   (27,769 bytes; SHA-256 `9CD849EA7F06D72F3EE6015032DFD91D6FCB1332E87D5ACDE306CB42B5D4313D`). Missing or different files
+   (28,073 bytes; SHA-256 `406DA0A4743DD0AB330F473DFB8923E071611786BF1BB7ADD4195338F6DC550E`). Missing or different files
    put the defect on RiptOPL's external-equip side; exact files narrow it to POPSTARTER/BDMA runtime
    reinitialization after the handoff.
 8. **UDPFS Files shows Ember but no VCDs?** Check server `POPS/*.VCD` with uppercase `.VCD`, and

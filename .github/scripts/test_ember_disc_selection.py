@@ -23,6 +23,7 @@ def function(path, signature):
 
 header = (ROOT / 'include/cuesupport.h').read_text()
 constants = '\n'.join(re.findall(r'^#define (?:CUE_(?:NAME_MAX|NAME_LAUNCH_MAX|MAX_DISCS)|EMBER_(?:FOLDER_DEFAULT|GAMES_FOLDER))\s+\S+', header, re.M))
+exts = re.search(r'static const char \*const cueDiscExts\[\] = \{[^}]*\};', (ROOT / 'src/sources/cuesupport.cpp').read_text()).group()
 disc_type = re.search(r'typedef struct cue_disc_list\s*\{.*?\} cue_disc_list_t;', header, re.S).group()
 dia = (ROOT / 'include/dia.h').read_text()
 enum = dia[dia.index('typedef enum'):dia.index('} UIItemType;') + len('} UIItemType;')]
@@ -31,7 +32,8 @@ ui_type = dia[start:dia.index('\n};', start) + 3]
 functions = '\n\n'.join(function('src/sources/cuesupport.cpp', signature) for signature in (
     'static char cueSep(', 'static const char *cueEmberFolder(', 'static void cueBuildGamesDir(',
     'int cueNameLaunchable(', 'int cueBuildDiscArgument(', 'int cueBuildDiscPath(',
-    'static int cueAppendDiscLine(', 'static int cueConfirmDiscListAbsent(', 'int cueReadDiscList(',
+    'static int cueAppendDiscLine(', 'static int cueScanImageDirectory(', 'static int cueConfirmDiscListAbsent(',
+    'static int cueReadDiscListWithImage(', 'int cueReadDiscList(',
     'int cuePrepareLaunch(',
 ))
 gui = '\n\n'.join(function('src/ui/guisettings.cpp', signature) for signature in (
@@ -50,13 +52,14 @@ HARNESS = r'''
 #define LOG(...) ((void)0)
 @CONSTANTS@
 @DISC_TYPE@
+@EXTS@
 @UI_TYPES@
 enum { _STR_EMBER_SELECT_DISC=1, _STR_EMBER_DISC_ENTRY, _STR_EMBER_DISCS_INVALID,
        _STR_EMBER_DISC_ARGS_TOO_LONG, _STR_ERR_FILE_INVALID };
 static const char *_l(int id) { return id == _STR_EMBER_DISC_ENTRY ? "Disc %d: %s" : "message"; }
 static char root[1024];
 static int picker, dialogs, errors;
-static int fail_alloc, fail_open, fail_read, read_count, read_error;
+static int fail_alloc, fail_open, fail_read, read_count, read_error, directoryOpens;
 static void *tracked_calloc(size_t n,size_t s) {
     if (fail_alloc) { fail_alloc=0;return NULL; } return calloc(n,s);
 }
@@ -70,11 +73,11 @@ static const char *mapped(const char *path) {
     return result;
 }
 static FILE *mapped_fopen(const char *path,const char *mode) {
-    if(fail_open && mode[0]=='r') {errno=EIO;return NULL;}
+    if(fail_open && mode[0]=='r') {errno=fail_open;return NULL;}
     read_count=read_error=0;return fopen(mapped(path),mode);
 }
 static int mapped_open(const char *path,int flags) { return open(mapped(path),flags); }
-static DIR *mapped_opendir(const char *path) { return opendir(mapped(path)); }
+static DIR *mapped_opendir(const char *path) { ++directoryOpens; return opendir(mapped(path)); }
 static int injected_getc(FILE *f) {
     if(fail_read && ++read_count>5) {read_error=1;return EOF;} return fgetc(f);
 }
@@ -84,8 +87,12 @@ static void guiMsgBoxMissing(const char *s,const char *p) {(void)s;(void)p;error
 static int diaExecuteDialog(struct UIItem *ui,int focus,short menu,int (*update)(int)) {
     (void)menu;(void)update;dialogs++;assert(focus==1);
     int buttons=0;
-    for(int i=0;ui[i].type!=UI_TERMINATOR;i++) if(ui[i].type==UI_BUTTON) {
-        buttons++;assert(ui[i].id==buttons);assert(strstr(ui[i].label.text,".cue"));
+    for(int i=0;ui[i].type!=UI_TERMINATOR;i++) {
+        assert(ui[i].type!=UI_LABEL); /* no folder line: the disc rows name the game */
+        if(ui[i].type==UI_BUTTON) {
+            buttons++;assert(ui[i].id==buttons);
+            assert(strstr(ui[i].label.text,"Disc ")&&!strstr(ui[i].label.text,".cue")&&!strstr(ui[i].label.text,".CUE"));
+        }
     }
     assert(buttons>=2 && buttons<=CUE_MAX_DISCS);return picker;
 }
@@ -116,7 +123,14 @@ int main(int argc,char **argv) {
     cue_disc_list_t *list=NULL;char argument[192],path[640],prefix[1100];
     snprintf(prefix,sizeof(prefix),"%s/",root);
     manifest(NULL);assert(cueReadDiscList(prefix,"Game",&list)==0 && !list);
-    fail_open=1;assert(cueReadDiscList("mmce0:/","Game",&list)==0 && !list);fail_open=0;
+    fail_open=EIO;assert(cueReadDiscList("mmce0:/","Game",&list)==0 && !list);fail_open=0;
+    directoryOpens=0;
+    for(int err=1;err<=5;err++) {
+        fail_open=err;
+        assert(cueReadDiscList("mass0:/","Game",&list)==(err==4 || err==5 ? 0 : -1) && !list);
+    }
+    assert(directoryOpens==0); /* neither definite FatFs absence nor explicit failure needs a probe */
+    fail_open=0;
     manifest("\xef\xbb\xbf" "Disc 2.cue\r\n\r\nDisc 1.cue");
     assert(cueReadDiscList(prefix,"Game",&list)==2);
     assert(!strcmp(list->names[0],"Disc 2.cue") && !strcmp(list->names[1],"Disc 1.cue"));free(list);
@@ -131,7 +145,7 @@ int main(int argc,char **argv) {
     manifest(oversized);assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);
     manifest("Disc 1.cue\nDisc 2.cue\n");fail_alloc=1;
     assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);
-    fail_open=1;assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);fail_open=0;
+    fail_open=EIO;assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);fail_open=0;
     fail_read=1;assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);fail_read=0;
     assert(cueBuildDiscArgument("Game","Disc 2.cue",argument,sizeof(argument)));
     assert(!strcmp(argument,"Game/Disc 2.cue"));
@@ -163,6 +177,10 @@ int main(int argc,char **argv) {
     assert(errors==1 && !dialogs);
     reset();manifest("Disc 1.cue\n");char elf[200];memset(elf,'e',sizeof(elf)-1);elf[sizeof(elf)-1]=0;
     assert(!cuePrepareLaunch(prefix,"Game",elf,argument,sizeof(argument)) && errors==1);
+    reset();manifest(NULL); /* a plain folder needs the SAME total argv budget check */
+    assert(!cuePrepareLaunch(prefix,"Game",elf,argument,sizeof(argument)) && errors==1);
+    reset();assert(cuePrepareLaunch(prefix,"Game","mass:/EMBER/ember.elf",argument,sizeof(argument)));
+    assert(!errors && !strcmp(argument,"Game"));
     puts("PASS: manifests, ordered picker, faults, argument bounds and launch preflight");
     return 0;
 }
@@ -173,7 +191,7 @@ with tempfile.TemporaryDirectory() as directory:
     game.mkdir(parents=True)
     for name in ('Disc 1.cue', 'Disc 2.cue'):
         (game / name).write_text('FILE "game.bin" BINARY\n')
-    source = HARNESS.replace('@CONSTANTS@', constants).replace('@DISC_TYPE@', disc_type)
+    source = HARNESS.replace('@CONSTANTS@', constants).replace('@DISC_TYPE@', disc_type).replace('@EXTS@', exts)
     source = source.replace('@UI_TYPES@', enum + '\n' + ui_type)
     source = source.replace('@FUNCTIONS@', functions).replace('@GUI@', gui)
     cfile = folder / 'discs.c'
@@ -188,7 +206,7 @@ with tempfile.TemporaryDirectory() as directory:
 LEGS = (
     ('src/sources/bdmlaunch.cpp', 'void BdmLauncher::launchCue(', 'ps1Prefix'),
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root'),
-    ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.prefix()'),
+    ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.ps1Prefix()'),
     ('src/sources/udpfssupport.cpp', 'void UdpfsSource::launchCue(', 'udpfsPrefix'),
     ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/"'),
 )

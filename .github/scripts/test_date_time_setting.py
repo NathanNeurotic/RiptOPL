@@ -1,12 +1,11 @@
-"""General & System -> Date and Time sets the console clock in the console's own time zone.
+"""Main menu -> Date and Time sets the console clock in the console's own time zone.
 
 - guisettings.cpp: guiClockDaysIn / guiClockShift are compiled and run on the PC. The PS2 clock keeps
   Japan time, so local = clock + (zone - 540 min) + 60 min with daylight saving, and the write is the
   same shift backwards. Every zone from -12 h to +14 h (quarter hours), with and without daylight
   saving, must round-trip across day, month, year and leap-day carries, and a shift that leaves
   2000-2099 (the clock's two-digit year) must be refused.
-- dialogs.cpp / guisettings.cpp / _base.yml: the row is on General & System, its button reopens the page
-  (nothing is saved), and the strings exist.
+- menusys.cpp / dialogs.cpp / _base.yml: the clock sits below Check for Updates and opens the clock dialog.
 """
 from pathlib import Path
 import re
@@ -81,37 +80,94 @@ if funcs:
         if subprocess.run([str(exe)]).returncode != 0:
             failures.append('clock shift harness failed')
 
-# The local offset uses PS2SDK's readers (sign, unset config and DTL-T10000 handled there).
-if 'configGetTimezone() - 540 + (configIsDaylightSavingEnabled() ? 60 : 0)' not in settings:
-    failures.append('guiClockLocalOffset must be configGetTimezone() - 540 (+60 with daylight saving)')
+# The local offset: the Time Zone row's choice, or the console's own pair through PS2SDK's readers (sign,
+# unset config and DTL-T10000 handled there) while the row says Console.
+if 'guiClockZoneOffset(gClockZone, gClockSummer, configGetTimezone(), configIsDaylightSavingEnabled())' not in settings:
+    failures.append('guiClockLocalOffset must pass the saved choice and the console pair to guiClockZoneOffset')
+zones = re.search(r'^static const short guiClockZones\[\] = \{.*?\};\n#define GUI_CLOCK_ZONES [^\n]*\n', settings, re.M | re.S)
+zone_funcs = function_text(settings, 'static int guiClockZoneOffset(') + function_text(settings, 'static void guiClockZoneText(')
+if zones is None:
+    failures.append('guisettings.cpp: guiClockZones not found')
+elif zone_funcs:
+    ZONE = r"""
+#include <stdio.h>
+#include <string.h>
+#define CLOCK_ZONE_CONSOLE 0x7FFF
+@ZONES@
+@FUNCS@
+int main(void) {
+    int bad = 0, i; char s[16];
+    /* Console: the console's own zone and summer time, whatever the Summer Time row holds. */
+    if (guiClockZoneOffset(CLOCK_ZONE_CONSOLE, 1, -300, 0) != -840) { printf("FAIL console zone\n"); bad = 1; }
+    if (guiClockZoneOffset(CLOCK_ZONE_CONSOLE, 0, -300, 1) != -780) { printf("FAIL console summer\n"); bad = 1; }
+    if (guiClockZoneOffset(CLOCK_ZONE_CONSOLE, 0, 540, 0) != 0) { printf("FAIL console Japan\n"); bad = 1; }
+    /* A chosen zone ignores the console pair: a console left on Japan, user in UTC-5, was 14 h ahead. */
+    if (guiClockZoneOffset(-300, 0, 540, 0) != -840) { printf("FAIL chosen zone\n"); bad = 1; }
+    if (guiClockZoneOffset(-300, 1, 540, 0) != -780) { printf("FAIL chosen summer\n"); bad = 1; }
+    if (guiClockZoneOffset(0, 0, 540, 1) != -540) { printf("FAIL UTC is a choice, not Console\n"); bad = 1; }
+    /* A saved value that is not on the list falls back to the console. */
+    if (guiClockZoneOffset(7, 1, 60, 0) != -480) { printf("FAIL unknown zone\n"); bad = 1; }
+    for (i = 0; i < GUI_CLOCK_ZONES; i++) {
+        if (guiClockZones[i] < -720 || guiClockZones[i] > 840 || guiClockZones[i] % 15 || (i && guiClockZones[i] <= guiClockZones[i - 1])) { printf("FAIL zone list entry %d\n", i); bad = 1; }
+        if (guiClockZoneOffset(guiClockZones[i], 1, 0, 0) != guiClockZones[i] - 480) { printf("FAIL zone %d\n", i); bad = 1; }
+    }
+    guiClockZoneText(s, sizeof(s), -570); if (strcmp(s, "UTC-09:30")) { printf("FAIL text %s\n", s); bad = 1; }
+    guiClockZoneText(s, sizeof(s), 345); if (strcmp(s, "UTC+05:45")) { printf("FAIL text %s\n", s); bad = 1; }
+    guiClockZoneText(s, sizeof(s), 0); if (strcmp(s, "UTC+00:00")) { printf("FAIL text %s\n", s); bad = 1; }
+    if (!bad) printf("PASS: time zone choice (%d zones, Console default, summer time, unknown value)\n", GUI_CLOCK_ZONES);
+    return bad;
+}
+"""
+    cc = shutil.which('cc') or shutil.which('gcc')
+    with tempfile.TemporaryDirectory() as d:
+        c = Path(d) / 'z.c'
+        c.write_text(ZONE.replace('@ZONES@', zones.group(0)).replace('@FUNCS@', zone_funcs), encoding='utf-8')
+        exe = Path(d) / 'z'
+        subprocess.run([cc, '-std=gnu99', '-Wall', '-Werror', str(c), '-o', str(exe)], check=True)
+        if subprocess.run([str(exe)]).returncode != 0:
+            failures.append('time zone harness failed')
+# Cancel keeps the saved zone; a zone-only OK leaves the clock (and its seconds) alone.
+if 'memcmp(t, guiClockShown, sizeof(t)) == 0' not in function_text(settings, 'int guiShowDateTime('):
+    failures.append('guiShowDateTime: OK with untouched date rows must not rewrite the clock')
 # The write rebuilds the request on each try (the reply overwrites it) and checks the command error bit.
-show = function_text(settings, 'static void guiSettingsShowDateTime(')
+show = function_text(settings, 'int guiShowDateTime(')
 write = function_text(settings, 'static int guiClockWrite(')
 retry = re.search(r'for \(int i = 0; i < 2; i\+\+\) \{(.*?)\n    \}', write, re.S)
 body = retry.group(1) if retry else ''
 if 'sceCdWriteClock(&clk) && !(clk.stat & CdlRTCStatCommandError)' not in body or not 0 <= body.find('memset(&clk') < body.find('sceCdWriteClock'):
     failures.append('guiClockWrite: rebuild clk before each sceCdWriteClock and check CdlRTCStatCommandError')
-# Set from Internet: UTC from the Date header goes to the clock's Japan time (+9 h).
-if 'guiClockShift(t, 540) && guiClockWrite(t,' not in show:
-    failures.append('guiSettingsShowDateTime: Set from Internet must shift UTC by +540 minutes before writing')
+# Set from Internet: UTC from the Date header goes to the clock's Japan time (+9 h). Set at Startup writes it the
+# same way (test_clock_sync_startup.py runs the function).
+if 'guiClockShift(t, 540) && guiClockWrite(t,' not in function_text(settings, 'int guiClockWriteUtc('):
+    failures.append('guiClockWriteUtc: shift UTC by +540 minutes before writing')
+if 'ok = guiClockWriteUtc(guiClockSyncTime);' not in show:
+    failures.append('guiShowDateTime: Set from Internet must write through guiClockWriteUtc')
 if 'clk.month & 0x7F' not in show:
-    failures.append('guiSettingsShowDateTime: mask the month century bit when reading')
-# The row sits on General & System and its button only reopens the page (no save, no reapply).
-diaconfig = dialogs[dialogs.index('struct UIItem diaConfig[]'):]
-diaconfig = diaconfig[:diaconfig.index('{UI_TERMINATOR}')]
-if 'CFG_DATETIME_BUTTON' not in diaconfig:
-    failures.append('dialogs.cpp: the Date and Time button must be on General & System (diaConfig)')
-general = function_text(settings, 'static int guiSettingsShowGeneral(')
-m = re.search(r'if \(result == CFG_DATETIME_BUTTON\) \{(.*?)\}', general, re.S)
-if m is None or 'goto reshow_general' not in m.group(1) or 'markSavePending' in m.group(1):
-    failures.append('guiSettingsShowGeneral: the Date and Time button must reopen the page without arming a save')
+    failures.append('guiShowDateTime: mask the month century bit when reading')
+menu = read('src/ui/menusys.cpp')
+order = re.compile(
+    r'MENU_UPDATE, _STR_UPDATE_CHECK\);\s*#endif\s*'
+    r'submenuAppendItem\(&mainMenu, -1, NULL, MENU_DATE_TIME, _STR_DATE_TIME\);'
+)
+if not order.search(menu):
+    failures.append('menusys.cpp: Date and Time must sit below Check for Updates and remain available without it')
+if not re.search(r'id == MENU_DATE_TIME\) \{\s*if \(menuCheckParentalLock\(\) == 0\)\s*guiShowDateTime\(\);', menu):
+    failures.append('menusys.cpp: Date and Time must open the clock dialog with the same parental lock as Settings')
+if 'CFG_DATETIME_BUTTON' in dialogs or 'CFG_DATETIME_BUTTON' in settings:
+    failures.append('Date and Time must have one menu location')
 for label in ('DATE_TIME', 'HINT_DATE_TIME', 'DATE', 'TIME', 'DATE_TIME_ERROR', 'DATE_TIME_SYNC', 'HINT_DATE_TIME_SYNC',
-              'DATE_TIME_SYNCING', 'DATE_TIME_SYNCED', 'DATE_TIME_SYNC_ERROR'):
+              'DATE_TIME_SYNCING', 'DATE_TIME_SYNCED', 'DATE_TIME_SYNC_ERROR', 'DATE_TIME_SYNC_DNS', 'TIME_ZONE', 'HINT_TIME_ZONE',
+              'TIME_ZONE_CONSOLE', 'SUMMER_TIME', 'HINT_SUMMER_TIME', 'DATE_TIME_AUTO', 'HINT_DATE_TIME_AUTO'):
     if not re.search(r'^(?:- |\s+)label: %s$' % label, base, re.M):
         failures.append('_base.yml: label %s missing' % label)
 
 # nettime.cpp: the HTTP Date parser, compiled and run on the PC.
 nettime = read('src/sources/nettime.cpp')
+# A failed name lookup is told apart from a server that gave no time: "no DNS or no Internet" is its own message.
+if 'return looked_up ? NETTIME_ERR_SERVER : NETTIME_ERR_DNS;' not in nettime or 'looked_up |= r == 0;' not in nettime:
+    failures.append('nettime.cpp: report NETTIME_ERR_DNS only when no server name could be looked up')
+if 'guiClockSyncResult == NETTIME_ERR_DNS ? _STR_DATE_TIME_SYNC_DNS' not in settings:
+    failures.append('guiShowDateTime: a failed name lookup must show DATE_TIME_SYNC_DNS')
 m = re.search(r'^int netTimeParseDate\(.*?\n\}\n', nettime, re.M | re.S)
 if m is None:
     failures.append('nettime.cpp: netTimeParseDate not found')
