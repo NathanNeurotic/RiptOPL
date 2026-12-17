@@ -85,6 +85,18 @@ def check_static_contracts():
         "IGR_HDD_DRIVERS_MISSING must not suggest ata0:/ since modular Lite builds can omit ATA drivers too"
     )
 
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import lite_devices as lite
+    finally:
+        sys.path.pop(0)
+    assert "igrexit" in lite.DEVICES["hdd"]["keep"], "igrexit must be classified as an HDD-only module in lite_devices.py"
+    embed = ["igrexit", "xhdd", "ps2hdd_osd", "fs-osd", "dev9", "ata_bd"]
+    for keep_dev in ("hdd", "H", "NHXISM"):
+        assert "igrexit" not in lite.dropped(embed, keep_dev), f"igrexit must be kept in Lite {keep_dev}"
+    for drop_dev in ("usb", "mmce", "CORE", "N", "M"):
+        assert "igrexit" in lite.dropped(embed, drop_dev), f"igrexit must be dropped from non-HDD Lite {drop_dev}"
+
 
 HARNESS = r'''
 #include <assert.h>
@@ -513,6 +525,7 @@ def run_host_tests():
         inc_dir = tmp_path / "include"
         inc_dir.mkdir()
         (inc_dir / "ioman.h").write_text("#ifndef IOMAN_H\n#define IOMAN_H\n#define LOG(...) ((void)0)\n#endif\n", encoding="utf-8")
+        (inc_dir / "riptlite.h").write_text("#ifndef __RIPTLITE_H\n#define __RIPTLITE_H\n#define LITE_HAS_APA 1\n#define LITE_HAS_BDMHDD 1\n#endif\n", encoding="utf-8")
         (inc_dir / "extern_irx.h").write_text(
             "extern \"C\" {\n"
             "extern unsigned char iomanx_irx[]; extern int size_iomanx_irx;\n"
@@ -530,7 +543,14 @@ def run_host_tests():
         # Map mock arrays in harness to byte pointers by compiling igrhdd.cpp with a tiny wrapper.
         igrhdd_src = (ROOT / "src/platform/igrhdd.cpp").read_text(encoding="utf-8")
         wrapper = tmp_path / "test_igr_hdd_exit.cpp"
-        wrapper.write_text(HARNESS + "\n// ---- igrhdd.cpp ----\n" + igrhdd_src.replace('#include "include/extern_irx.h"', '#include "extern_irx.h"').replace('#include "include/ioman.h"', '#include "ioman.h"'), encoding="utf-8")
+        wrapper.write_text(
+            HARNESS
+            + "\n// ---- igrhdd.cpp ----\n"
+            + igrhdd_src.replace('#include "include/extern_irx.h"', '#include "extern_irx.h"')
+            .replace('#include "include/ioman.h"', '#include "ioman.h"')
+            .replace('#include "include/riptlite.h"', '#include "riptlite.h"'),
+            encoding="utf-8",
+        )
         exe = tmp_path / ("test_igr_hdd_exit.exe" if sys.platform == "win32" else "test_igr_hdd_exit")
         cmd = [cxx, "-std=c++17", "-Wall", "-Wextra", "-Wno-unused-function",
                f"-I{inc_dir}", f"-I{ROOT}", f"-I{ROOT / 'include'}",

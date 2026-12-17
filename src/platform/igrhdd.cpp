@@ -1,5 +1,8 @@
 #include "include/igrhdd.h"
 #include "include/igrexit_path.h"
+#include "include/riptlite.h"
+
+#if LITE_HAS_APA || LITE_HAS_BDMHDD
 #include "include/extern_irx.h"
 #include "include/ioman.h"
 
@@ -567,3 +570,28 @@ int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigne
         *outSize = total;
     return 1;
 }
+#else
+int igrLz4Compress(const u8 *src, int srcSize, u8 *dst, int dstCap)
+{
+    (void)src;
+    (void)srcSize;
+    (void)dst;
+    (void)dstCap;
+    return -1;
+}
+
+int sysIgrHddSupportedForPath(const char *exitPath)
+{
+    return igrClassifyHddPath(exitPath) == IGR_HDD_MODE_NONE;
+}
+
+int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigned int dstCap, unsigned int *outSize)
+{
+    (void)enableDebug;
+    (void)dst;
+    (void)dstCap;
+    if (outSize != NULL)
+        *outSize = 0;
+    return igrClassifyHddPath(exitPath) == IGR_HDD_MODE_NONE ? 0 : -3;
+}
+#endif
