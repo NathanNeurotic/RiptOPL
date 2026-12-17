@@ -94,11 +94,10 @@ void deinitTerminal(int exception, int modeSelected);
 // External-loader handoff: deinit that can spare a SECOND mode's mounts (for a cross-device
 // Neutrino/POPSTARTER ELF) until sysLoadELFKeepIOP has opened the child.
 void deinitEx(int exception, int modeSelected, int modeSelected2);
-extern int gDeinitTerminal;         // ALL/NONE device-cleanup policy; visual transition intent is separate.
-extern int gArtAbandoned;           // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
-                                    // device read while teardown proceeds. hddCleanUp skips its unmount and
-                                    // PDIOC_CLOSEALL when set -- see the comment there.
-extern volatile int gArtWorkerBusy; // 1 while the art worker is executing cacheLoadImage() (may hold fileXio)
+extern int gDeinitTerminal; // ALL/NONE device-cleanup policy; visual transition intent is separate.
+extern int gArtAbandoned;   // 1 when cacheEnd() could NOT join the art worker: a thread is still inside a
+                            // device read while teardown proceeds. hddCleanUp skips its unmount and
+                            // PDIOC_CLOSEALL when set -- see the comment there.
 // Enqueue a deferred list rebuild for every enabled page that has a list ring (libViewMarkAllDirty is
 // side-effect-free by design; runtime view changes must explicitly queue the rebuilds).
 void oplQueueLibraryDeviceUpdates(void);
