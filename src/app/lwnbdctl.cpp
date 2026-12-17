@@ -76,6 +76,19 @@
 // ----------------------------------------------------------
 
 
+static void restoreAudioAfterReset(void)
+{
+    if (gEnableSFX || gEnableBGM) {
+        audioInit();
+        if (gEnableSFX)
+            sfxInit(0);
+        else
+            audioSetVolume();
+        if (gEnableBGM)
+            bgmStart();
+    }
+}
+
 constexpr int LWNBD_ART_DRAIN_TICKS = 500;
 constexpr int LWNBD_IO_DRAIN_TICKS = 1000;
 
@@ -190,19 +203,6 @@ static int loadLwnbdSvr(int *teardownStarted)
     return ret;
 }
 
-
-static void restoreAudioAfterReset(void)
-{
-    if (gEnableSFX || gEnableBGM) {
-        audioInit();
-        if (gEnableSFX)
-            sfxInit(0);
-        else
-            audioSetVolume();
-        if (gEnableBGM)
-            bgmStart();
-    }
-}
 
 static void unloadLwnbdSvr(void)
 {
