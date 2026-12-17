@@ -54,6 +54,7 @@ program = defines + r"""
 #include <ctime>
 #include <fcntl.h>
 #include "include/OSDHistory.h"
+#include "include/raii.h"
 
 #define LOG(...) ((void)0)
 #define diagLog(...) ((void)0)
@@ -94,6 +95,10 @@ int MmceSupport::settleCalls = 0, MmceSupport::settleMask = 0;
 MmceSupport gMmceSupport;
 int delayCalls = 0, lastDelayUs = 0;
 volatile int gArtWorkerBusy;
+int artHold, artHolds, artResumes;
+bool cacheArtStartsHeld() { return artHold; }
+void cacheHoldArtStarts() { artHold = 1; ++artHolds; }
+void cacheResumeArtStarts() { artHold = 0; ++artResumes; }
 int artBusyDelays = -1; // DelayThread calls until the cover read ends; -1 never
 void DelayThread(int us);
 const char *gNeutrinoArgs = "";
@@ -261,14 +266,20 @@ int main() {
     gMmceSupport.gameIdTargetMask = 0;
     gArtWorkerBusy = 1; artBusyDelays = -1;
     delayCalls = lastDelayUs = pings = MmceSupport::settleCalls = 0;
-    assert(mmceGameIdSettle(5000, true) == 0);
-    assert(pings == 0 && gMmceSupport.gameIdTargetMask == 0 && MmceSupport::settleCalls == 1);
+    artHolds = artResumes = 0;
+    assert(mmceGameIdSettle(5000, true) == -1); // unconfirmed: the caller warns
+    assert(pings == 0 && gMmceSupport.gameIdTargetMask == 0 && MmceSupport::settleCalls == 0);
     assert(delayCalls == 51 && lastDelayUs == 7500 * 1000);
+    // New cover starts are held for the whole settle, then put back as found.
+    assert(artHolds == 1 && artResumes == 1 && !artHold);
     gArtWorkerBusy = 1; artBusyDelays = 3; // the read ends inside the 500 ms grace
     delayCalls = lastDelayUs = pings = 0;
     assert(mmceGameIdSettle(5000, true) == 0);
     assert(pings == 2 && delayCalls == 4 && lastDelayUs == 2500 * 1000 && MmceSupport::settleMask == 3);
     gArtWorkerBusy = 0; artBusyDelays = -1;
+    artHold = 1; artHolds = artResumes = 0; // a launch that already holds keeps its hold
+    assert(mmceGameIdSettle(5000, false) == 0 && artHolds == 1 && artResumes == 0 && artHold);
+    artHold = 0;
     failed = 0;
     const char *id = "SLUS_203.12";
     syncRc[0] = syncRc[1] = 1;

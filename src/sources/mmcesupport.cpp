@@ -20,6 +20,7 @@
 #include "include/themes.h"
 #include "include/textures.h"
 #include "include/texcache.h"
+#include "include/raii.h"
 #include "include/artindex.h" // a returning card is asked again for the art it did not have
 #include "include/sound.h"    // ...and for the music
 #include "include/ioman.h"
@@ -311,20 +312,30 @@ int MmceSupport::gameIdSettle(int timeoutMs)
 
 int mmceGameIdSettle(int timeoutMs, bool historyWritten)
 {
+    // Every probe and poll here is a fileXio devctl, and fileXio serves one request at a time: behind a
+    // cover read on a slow or stuck device they would wait with no bound. Hold new cover starts for the
+    // whole settle (the worker flags itself busy before its hold check, so none can begin once the flag
+    // reads 0). The hold is put back as found; a launch that goes on holds again in deinit.
+    const bool artHeld = cacheArtStartsHeld();
+    cacheHoldArtStarts();
+    auto restoreArt = raii::scopeExit([artHeld] {
+        if (!artHeld)
+            cacheResumeArtStarts();
+    });
+
     // History-only switching may begin after the firmware's quiet period (about 2 s).
     // Only MX4SIO needs this protection. Never load mmceman during launch.
     if (historyWritten && gMmceSupport.modLoaded) {
-        // The probes below are fileXio devctls, and fileXio serves one request at a time: behind a cover
-        // read on a slow or stuck device they would wait with no bound. Give the read a moment, then skip
-        // the probes and wait out the watched path's worst case instead (the 2.5 s quiet period plus the
-        // settle bound), since the history write may still switch the card.
+        // Give a cover read already running a moment. If it is still in flight, skip the probes and wait
+        // out the watched path's worst case instead (the 2.5 s quiet period plus the settle bound): the
+        // history write may still switch the card.
         for (int waitMs = 500; gArtWorkerBusy && waitMs > 0; waitMs -= 10)
             DelayThread(10 * 1000);
         if (gArtWorkerBusy) {
             LOG("MMCE GameID: cover read still in flight, history switch watched by time only\n");
             diagLog("mmce settle: art busy, fixed %d ms wait", 2500 + timeoutMs);
             DelayThread((2500 + timeoutMs) * 1000);
-            return gMmceSupport.gameIdSettle(timeoutMs);
+            return -1; // not confirmed: the caller warns, as for a settle that timed out
         }
         int historyMask = 0;
         for (int s = 0; s < MMCE_MODE_COUNT; s++) {

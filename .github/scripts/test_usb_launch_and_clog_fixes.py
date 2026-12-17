@@ -46,6 +46,13 @@ settle_fn = mmce_cpp[mmce_cpp.index("int mmceGameIdSettle("):]
 settle_fn = settle_fn[:settle_fn.index("\n}\n") + 3]
 if not (0 <= settle_fn.find("gArtWorkerBusy") < settle_fn.find("fileXioDevctl(")):
     failures.append("mmcesupport.cpp: mmceGameIdSettle must not run its fileXio probes behind a busy cover read")
+if not (0 <= settle_fn.find("cacheHoldArtStarts()") < settle_fn.find("gArtWorkerBusy")):
+    failures.append("mmcesupport.cpp: mmceGameIdSettle must hold new cover starts before it reads gArtWorkerBusy")
+art_cpp = read("src/gfx/artload.cpp")
+worker_fn = art_cpp[art_cpp.index("static void cacheArtWorkerThread("):]
+worker_fn = worker_fn[:worker_fn.index("\n}\n") + 3]
+if not (0 <= worker_fn.find("gArtWorkerBusy = 1;") < worker_fn.find("gArtQ.holding()") < worker_fn.find("cacheLoadImage(req);")):
+    failures.append("artload.cpp: the art worker must flag itself busy before its hold check")
 for needle in ("mcOpen(", "mcRead(", "mcWrite(", "mcClose(", "mcSeek(", "mcMkDir("):
     if needle not in osd_io:
         failures.append(f"OSDHistory.cpp: history file I/O must use libmc {needle}")

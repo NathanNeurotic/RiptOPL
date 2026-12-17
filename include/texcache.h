@@ -346,5 +346,7 @@ void cacheHoldArtStarts(void);
 // opaque wait screen, so without it covers kept loading from the drive the update writes to, into the memory the
 // download needs. cacheResumeArtStarts() lets the queued covers load again.
 void cacheResumeArtStarts(void);
+// True while cacheHoldArtStarts() is in effect, so a caller that holds briefly can restore the state it found.
+bool cacheArtStartsHeld(void);
 
 #endif

@@ -325,7 +325,9 @@ static unsigned elapsed, hold, cancel;
 static struct { bool terminate; int epoch, focusEpoch; } gArtW;
 static struct { bool holding() { return elapsed < hold; } } gArtQ;
 static void setArtStage(const char *) {}
+static volatile int gArtWorkerBusy;
 static void DelayThread(unsigned us) {
+    assert(!gArtWorkerBusy); // parked in the hold: no read may be running or about to start
     elapsed += us;
     assert(elapsed < 3000000);
     if (elapsed >= cancel) ++gArtW.focusEpoch;
@@ -336,6 +338,8 @@ static void check(unsigned launch, unsigned stale, unsigned expected) {
     struct Request { int epoch, focusEpoch, abortRequested; } request = {}, *req = &request;
     @GATE@
     assert(elapsed == expected && req->abortRequested == (expected == stale));
+    // Admitted to a read: busy, flagged before the hold check. Cancelled while held: idle.
+    assert(gArtWorkerBusy == (expected == stale ? 0 : 1));
 }
 int main() {
     const unsigned never = ~0u;

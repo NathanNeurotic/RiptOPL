@@ -478,6 +478,11 @@ void cacheHoldArtStarts(void)
     gArtQ.holdStarts();
 }
 
+bool cacheArtStartsHeld(void)
+{
+    return gArtQ.holding();
+}
+
 void cacheResumeArtStarts(void)
 {
     gArtQ.resumeStarts();
@@ -963,13 +968,19 @@ static void cacheArtWorkerThread(void *arg)
             // the fade; cacheShutdownArtLoads() then aborts it and cacheLoadImage releases it without
             // device I/O. Music gets no head start: with only selected art requested, as in official
             // OPL, the read is short and the music ring absorbs it.
+            // Busy from here, BEFORE the hold check, and idle only while parked in it. A caller that sets
+            // the hold and then reads gArtWorkerBusy == 0 (mmceGameIdSettle) knows no read can start
+            // behind its back: either this check sees its hold, or it sees this flag.
             setArtStage("hold");
+            gArtWorkerBusy = 1;
             while (!gArtW.terminate && !req->abortRequested && gArtQ.holding()) {
+                gArtWorkerBusy = 0;
                 if (req->epoch != gArtW.epoch || req->focusEpoch != gArtW.focusEpoch) {
                     req->abortRequested = 1;
                     break;
                 }
                 DelayThread(10 * 1000);
+                gArtWorkerBusy = 1;
             }
 
             cacheLoadImage(req);
