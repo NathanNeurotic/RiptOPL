@@ -1408,20 +1408,8 @@ int sysAddHistoryRecord(const char *filename)
     // late write right before the IOP reset that made the card switch folders during the game's start, and a
     // failed write can still have written to the card (the folder, or a truncated file), so the caller still
     // watches for the card's switch. A failed write costs this launch its history record, not the game.
-    if (gArtAbandoned)
-        return 0;
-    // Wait briefly if the art worker is inside a device read (may hold the shared fileXio RPC channel).
-    // If it stays busy past the cap, skip the optional mc0: write and suppress the late post-deinit retry
-    // so a wedged art read cannot stall launch before deinit() can abandon the worker.
-    if (gArtWorkerBusy) {
-        int waitMs = 500;
-        while (gArtWorkerBusy && waitMs-- > 0)
-            DelayThread(1000);
-        if (gArtWorkerBusy) {
-            snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
-            return 0;
-        }
-    }
+    // No art worker check: the history goes through libmc (mcserv's own RPC channel), not the fileXio
+    // channel a stuck cover read can hold, and every card call is bounded (see OSDHistory.cpp).
     AddHistoryRecordUsingFullPath(filename);
     snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
     return 1;
@@ -1510,10 +1498,9 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     ethGetNetConfig(local_ip_address, local_netmask, local_gateway);
 #if (!defined(__DEBUG) && !defined(_DTL_T10000))
-    // Skip the optional memory-card history write when cacheEnd() abandoned the art worker:
-    // its orphaned thread still holds the shared fileXio RPC channel, so opening mc0: here
-    // would deadlock on LAUNCH_MARK_DEINIT_END (teal) instead of reaching ee_core.
-    if (!gArtAbandoned && strcmp(sysHistoryRecorded, filename) != 0) // not already written early by the launch path
+    // Written through libmc, so an art worker cacheEnd() abandoned inside fileXio cannot block it,
+    // and every card call is bounded (see OSDHistory.cpp).
+    if (strcmp(sysHistoryRecorded, filename) != 0) // not already written early by the launch path
         AddHistoryRecordUsingFullPath(filename);
     sysHistoryRecorded[0] = '\0';
 #endif

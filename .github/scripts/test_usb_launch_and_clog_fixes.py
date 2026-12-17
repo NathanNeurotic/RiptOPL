@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression contracts for USB launch deadlock and menu I/O clog fixes."""
 from pathlib import Path
+import re
 import sys
 
 root = Path(__file__).resolve().parents[2]
@@ -21,18 +22,28 @@ if "while (staged < size)" not in fast_path or "texLoadAbortRequested()" not in 
 if "if (want > TEX_MMCE_STAGE_READ_SIZE)" not in fast_path:
     failures.append("textures.cpp: SEEK_END fast path must cap each read() RPC to TEX_MMCE_STAGE_READ_SIZE")
 
-# 2. sysLaunchLoaderElf and sysAddHistoryRecord guard mc0:/rom0: I/O against abandoned/busy art worker.
+# 2. The OSD history write goes through libmc, never the fileXio channel an art read can hold, so it no
+#    longer depends on the art worker; rom0:PS2LOGO (fileXio) still skips while the worker is abandoned.
 sys_cpp = read("src/platform/system.cpp")
 launch_fn = sys_cpp[sys_cpp.index("void sysLaunchLoaderElf("):]
 launch_fn = launch_fn[:launch_fn.index("\n}\n") + 3]
-if "if (!gArtAbandoned && strcmp(sysHistoryRecorded, filename) != 0)" not in launch_fn:
-    failures.append("system.cpp: sysLaunchLoaderElf must skip AddHistoryRecordUsingFullPath when gArtAbandoned != 0")
+if "if (strcmp(sysHistoryRecorded, filename) != 0)" not in launch_fn:
+    failures.append("system.cpp: sysLaunchLoaderElf must write the late history record regardless of the art worker")
 if "if (EnablePS2Logo && !gArtAbandoned)" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must skip open(\"rom0:PS2LOGO\") when gArtAbandoned != 0")
 hist_fn = sys_cpp[sys_cpp.index("int sysAddHistoryRecord("):]
 hist_fn = hist_fn[:hist_fn.index("\n}\n") + 3]
-if "if (gArtAbandoned)" not in hist_fn or "if (gArtWorkerBusy)" not in hist_fn:
-    failures.append("system.cpp: sysAddHistoryRecord must guard against gArtAbandoned and busy gArtWorkerBusy")
+if "gArtAbandoned" in hist_fn or "gArtWorkerBusy" in hist_fn:
+    failures.append("system.cpp: sysAddHistoryRecord must not skip the history write for the art worker")
+osd_io = read("src/core/OSDHistory.cpp")
+for line in osd_io.splitlines():
+    code = line.split("//")[0]
+    match = re.search(r"(?<![\w.>])(open|read|write|close|lseek|mkdir)\s*\(", code)
+    if match:
+        failures.append(f"OSDHistory.cpp: history file I/O must use libmc, not newlib {match.group(1)}(): {line.strip()}")
+for needle in ("mcOpen(", "mcRead(", "mcWrite(", "mcClose(", "mcSeek(", "mcMkDir("):
+    if needle not in osd_io:
+        failures.append(f"OSDHistory.cpp: history file I/O must use libmc {needle}")
 
 # 3 & 4. List-gated CFG text (#Name, Title, Description) uses needsCfgTextConfig and browse-time gate.
 themes_h = read("include/themes.h")
