@@ -216,13 +216,14 @@ static int collectIrxList(int mode, irx_entry_t *out, u32 *countOut)
         out[n++] = {ps2fs_irx, size_ps2fs_irx};
     } else if (mode == IGR_HDD_MODE_ATA) {
         /* Exact load order expected by igrexit/loader.c:
-           iomanx, filexio, ps2dev9, bdm, bdmfs_fatfs, ps2atad [, xhdd] */
+           iomanx, filexio, ps2dev9, bdm, bdmfs_fatfs, ps2atad, xhdd */
         out[n++] = {iomanx_irx, size_iomanx_irx};
         out[n++] = {filexio_irx, size_filexio_irx};
         out[n++] = {ps2dev9_irx, size_ps2dev9_irx};
         out[n++] = {bdm_irx, size_bdm_irx};
         out[n++] = {bdmfs_fatfs_irx, size_bdmfs_fatfs_irx};
         out[n++] = {ps2atad_irx, size_ps2atad_irx};
+        out[n++] = {xhdd_irx, size_xhdd_irx};
     } else {
         return 0;
     }
@@ -231,8 +232,6 @@ static int collectIrxList(int mode, irx_entry_t *out, u32 *countOut)
         if (out[i].data == NULL || out[i].size <= 0)
             return 0;
     }
-    if (mode == IGR_HDD_MODE_ATA && size_xhdd_irx > 0)
-        out[n++] = {xhdd_irx, size_xhdd_irx};
     if (size_igrexit_irx < sizeof(igr_elf_ehdr_t))
         return 0;
 

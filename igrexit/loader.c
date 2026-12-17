@@ -448,27 +448,19 @@ int main(void)
         }
         fileXioExit();
     } else if (mode == IGR_HDD_MODE_ATA) {
-        /* ATA exFAT/FAT32 stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=bdmfs_fatfs, 5=ps2atad [, 6=xhdd] */
+        /* ATA exFAT/FAT32 stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=bdmfs_fatfs, 5=ps2atad, 6=xhdd */
         int attempt, found = 0, ataReady = 0;
-        int hasXhdd = (h->irxCount == 7u);
 
-        if (h->irxCount != 6u && h->irxCount != 7u)
+        if (h->irxCount != 7u)
             failAndExit(enableDebug, 1);
 
         if (execIrx(irxPtrs[0], h->irxSizes[0], 0, NULL) < 0 ||
             execIrx(irxPtrs[1], h->irxSizes[1], 0, NULL) < 0 ||
             execIrx(irxPtrs[2], h->irxSizes[2], 0, NULL) < 0 ||
             execIrx(irxPtrs[3], h->irxSizes[3], 0, NULL) < 0 ||
-            execIrx(irxPtrs[4], h->irxSizes[4], 0, NULL) < 0)
-            failAndExit(enableDebug, 1);
-
-        if (!hasXhdd)
-            igrWaitMs(1000u);
-
-        if (execIrx(irxPtrs[5], h->irxSizes[5], 0, NULL) < 0)
-            failAndExit(enableDebug, 1);
-
-        if (hasXhdd && execIrx(irxPtrs[6], h->irxSizes[6], 0, NULL) < 0)
+            execIrx(irxPtrs[4], h->irxSizes[4], 0, NULL) < 0 ||
+            execIrx(irxPtrs[5], h->irxSizes[5], 0, NULL) < 0 ||
+            execIrx(irxPtrs[6], h->irxSizes[6], 0, NULL) < 0)
             failAndExit(enableDebug, 1);
 
         if (fileXioInit() < 0)
@@ -481,10 +473,9 @@ int main(void)
                 found = 1;
                 break;
             }
-            if (hasXhdd && !ataReady) {
-                if (fileXioDevctl("xhdd0:", ATA_DEVCTL_IS_48BIT, NULL, 0, NULL, 0) >= 0)
-                    ataReady = 1;
-            }
+            if (!ataReady &&
+                fileXioDevctl("xhdd0:", ATA_DEVCTL_IS_48BIT, NULL, 0, NULL, 0) >= 0)
+                ataReady = 1;
             igrWaitMs(250u);
         }
 

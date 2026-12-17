@@ -58,7 +58,11 @@ def check_static_contracts():
         "igrexit/loader.c must validate non-GPT APA header before loading ps2hdd"
     )
     assert "ATA_DEVCTL_IS_48BIT" in main_body and '"xhdd0:"' in main_body, (
-        "igrexit/loader.c ATA mode must probe xhdd0: with ATA_DEVCTL_IS_48BIT when xhdd is bundled"
+        "igrexit/loader.c ATA mode must probe xhdd0: with ATA_DEVCTL_IS_48BIT"
+    )
+    ata_body = main_body[main_body.index("mode == IGR_HDD_MODE_ATA"):]
+    assert "if (h->irxCount != 7u)" in ata_body, (
+        "igrexit/loader.c ATA mode must always require the 7-IRX stack with xhdd"
     )
     assert '"mass1:"' not in main_body and '"mass2:"' not in main_body and '"mass3:"' not in main_body, (
         "igrexit/loader.c ATA mode must open ata0: directly and never scan other massN: volumes"
@@ -457,11 +461,14 @@ static void testBlobBuilder(void)
     dec = igrLz4Decompress((const u8 *)(h + 1) + h->elfFilesz, (int)h->irxCompSize, unpacked, (int)h->irxRawSize);
     assert(dec == (int)h->irxRawSize);
 
-    /* Legacy Lite USB: xhdd stripped -> ATA still succeeds with 6 IRXs */
+    /* Non-HDD Lite simulation: missing xhdd blocks both APA and ATA so no 6-IRX no-reprobe blob is staged */
     size_xhdd_irx = 0;
-    assert(sysIgrHddSupportedForPath("ata0:/APPS/RIPTOPL.ELF") == 1);
-    assert(sysBuildIgrHddBlob("ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == 1);
-    assert(h->mode == IGR_HDD_MODE_ATA && h->irxCount == 6u);
+    assert(sysIgrHddSupportedForPath("ata0:/APPS/RIPTOPL.ELF") == 0);
+    assert(sysIgrHddSupportedForPath("hdd0:__system:pfs:/launcher/RIPTOPL.ELF") == 0);
+    assert(sysBuildIgrHddBlob("ata0:/APPS/APP_RIPTOPL/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -3);
+    assert(outSize == 0);
+    assert(sysBuildIgrHddBlob("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -3);
+    assert(outSize == 0);
     size_xhdd_irx = sizeof(xhdd_irx);
 
     /* RiptOPLite non-HDD simulation: missing ps2hdd/ps2fs blocks APA but keeps ATA */
