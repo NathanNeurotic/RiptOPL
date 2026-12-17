@@ -141,8 +141,9 @@ static int themeHoldMs(void)
 
 void BootSplash::run()
 {
+    constexpr int BOOT_SPLASH_FADE_STEP = 8; // 16 frames (~265 ms at 60 Hz, ~320 ms at 50 Hz)
     int greetingAlpha = 0x80;
-    const int fadeFrameCount = 0x80 / 2;
+    const int fadeFrameCount = 0x80 / BOOT_SPLASH_FADE_STEP;
     const int fadeDuration = (fadeFrameCount * 1000) / 55; // Average between 50 and 60 fps
     // Elapsed, not an absolute deadline: this comparison is the ONLY exit from the loop below,
     // so a clock() wrap between arming and testing it parks OPL on the boot splash for up to
@@ -211,7 +212,7 @@ void BootSplash::run()
         if (guiInitComplete() && (clock() - tFadeStart) >= tFadeDelay && !themeHold) {
             if (greetingAlpha == 0x80)
                 diagLog("boot: intro fading out");
-            greetingAlpha -= 2;
+            greetingAlpha -= BOOT_SPLASH_FADE_STEP;
         }
 
         if (greetingAlpha <= 0)

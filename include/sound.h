@@ -19,6 +19,7 @@ void audioEnd(void);
 void audioSetVolume(void);
 
 int sfxInit(int bootSnd);
+int sfxIsLoaded(void);
 int sfxGetSoundDuration(int id);
 void sfxPlay(int id);
 // Per-press audsrv RPC wall time (last / max, ms) -- measured on the dispatch thread.

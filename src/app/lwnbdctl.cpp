@@ -229,10 +229,15 @@ static void unloadLwnbdSvr(void)
     // init all supports again
     initAllSupport(1);
 
-    audioInit();
-    sfxInit(0);
-    if (gEnableBGM)
-        bgmStart();
+    if (gEnableSFX || gEnableBGM) {
+        audioInit();
+        if (gEnableSFX)
+            sfxInit(0);
+        else
+            audioSetVolume();
+        if (gEnableBGM)
+            bgmStart();
+    }
 }
 
 void handleLwnbdSrv()

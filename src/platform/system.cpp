@@ -173,6 +173,32 @@ int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv)
     return 0;
 }
 
+int sysLoadGenVmcModule(void)
+{
+    bootTrace("load GENVMC");
+    LOG("[GENVMC]:\n");
+    return sysLoadModuleBuffer(&genvmc_irx, size_genvmc_irx, 0, NULL);
+}
+
+int sysLoadIsofsModule(void)
+{
+    bootTrace("load ISOFS");
+    LOG("[ISOFS]:\n");
+    return sysLoadModuleBuffer(&isofs_irx, size_isofs_irx, 0, NULL);
+}
+
+int sysLoadAudioModules(void)
+{
+    bootTrace("load LIBSD");
+    LOG("[LIBSD]:\n");
+    int ret = sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL);
+    if (ret < 0)
+        return ret;
+    bootTrace("load AUDSRV");
+    LOG("[AUDSRV]:\n");
+    return sysLoadModuleBuffer(&audsrv_irx, size_audsrv_irx, 0, NULL);
+}
+
 constexpr int OPL_SIF_CMD_BUFF_SIZE = 1;
 static SifCmdHandlerData_t OplSifCmdbuffer[OPL_SIF_CMD_BUFF_SIZE];
 static unsigned char dev9Initialized = 0, dev9Loaded = 0, dev9InitCount = 0;
@@ -398,21 +424,8 @@ void sysReset(int modload_mask)
     sysLoadModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL);
 
     if (modload_mask & SYS_LOAD_ISOFS_MODULE) {
-        bootTrace("load ISOFS");
-        LOG("[ISOFS]:\n");
-        sysLoadModuleBuffer(&isofs_irx, size_isofs_irx, 0, NULL);
+        sysLoadIsofsModule();
     }
-
-    bootTrace("load GENVMC");
-    LOG("[GENVMC]:\n");
-    sysLoadModuleBuffer(&genvmc_irx, size_genvmc_irx, 0, NULL);
-
-    bootTrace("load LIBSD");
-    LOG("[LIBSD]:\n");
-    sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL);
-    bootTrace("load AUDSRV");
-    LOG("[AUDSRV]:\n");
-    sysLoadModuleBuffer(&audsrv_irx, size_audsrv_irx, 0, NULL);
 
 #ifdef PADEMU
     int ds3pads = 1; // only one pad enabled

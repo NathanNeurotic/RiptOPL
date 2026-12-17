@@ -8,6 +8,7 @@
 extern int gAudioInitialized; // audsrv_init() succeeded
 
 void sfxSetCursorChannelsVolume(int volume);
+void sfxResetState(void);
 
 void bgmInitLock(void); // creates the lock that serialises BGM start/stop across threads (bgm.cpp)
 

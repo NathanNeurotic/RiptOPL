@@ -773,7 +773,8 @@ int guiGameAutoCreateVmc(item_list_t *support, int id, config_set_t *configSet)
     void *const backingSource = backing->source;
     const int backingMode = backing->mode;
     statusVMCparam_t activeJob = {};
-    if (fileXioDevctl("genvmc:", 0xC0DE0003, NULL, 0, &activeJob, sizeof(activeJob)) != 0) {
+    if (sysLoadGenVmcModule() < 0 ||
+        fileXioDevctl("genvmc:", 0xC0DE0003, NULL, 0, &activeJob, sizeof(activeJob)) != 0) {
         guiMsgBox(_l(_STR_AUTO_VMC_FAILED), 0, NULL);
         return 1;
     }
