@@ -175,6 +175,7 @@ assert "SYS_LOAD_ISOFS_MODULE" not in reset_fn, "reset() must not eagerly load i
 
 assert "sysLoadGenVmcModule()" in read("src/platform/sysvmc.cpp")
 assert "sysLoadGenVmcModule()" in read("src/sources/vmcrebuild.cpp")
+assert "sysLoadGenVmcModule()" in read("src/ui/guigame.cpp")
 assert "sysLoadIsofsModule()" in read("src/sources/supportbase.cpp")
 assert "sysLoadAudioModules()" in read("src/core/sound.cpp")
 

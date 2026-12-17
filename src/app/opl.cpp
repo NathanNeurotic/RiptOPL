@@ -1358,6 +1358,9 @@ void clearErrorMessageIf(int strId)
     setErrorMessageWithCode(keepId, keepCode);
 }
 
+static volatile int gFallbackFontCancel = 0;
+static volatile int gFallbackFontRunning = 0;
+
 void reset(void)
 {
 #ifdef RETROACHIEVEMENTS
@@ -1470,6 +1473,7 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     bgmQuiesce();
 
     // block all io ops, wait for the ones still running to finish (BOUNDED -- see the note above)
+    gFallbackFontCancel = 1;
     ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
@@ -1509,7 +1513,10 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     guiEnd();
     menuEnd();
     lngEnd();
-    fntEnd();
+    // If the bounded IO drain timed out while the fallback font probe is still running,
+    // leave the font subsystem intact for the abandoned IO worker (matches gArtAbandoned / ioEnd).
+    if (!gFallbackFontRunning)
+        fntEnd();
     thmEnd();
     rmEnd();
     menuWatchStop(); // diagnostic builds: no VBlank handler or exception hooks survive the handoff
@@ -1561,6 +1568,7 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     bgmQuiesce();
 
     // block all io ops, wait for the ones still running to finish (BOUNDED -- see the note above)
+    gFallbackFontCancel = 1;
     ioBlockOpsTimed(1, gDeinitTerminal ? EXIT_IO_DRAIN_TICKS : LAUNCH_IO_DRAIN_TICKS);
 
     // Drain is finished: one step along before the device teardown.
@@ -1595,7 +1603,10 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     guiEnd();
     menuEnd();
     lngEnd();
-    fntEnd();
+    // If the bounded IO drain timed out while the fallback font probe is still running,
+    // leave the font subsystem intact for the abandoned IO worker (matches gArtAbandoned / ioEnd).
+    if (!gFallbackFontRunning)
+        fntEnd();
     thmEnd();
     sysLaunchMark(LAUNCH_MARK_MENU_END);
     rmEnd();
@@ -1833,6 +1844,8 @@ static void init(void)
 {
     // default variable values
     setDefaults();
+    gFallbackFontCancel = 0;
+    gFallbackFontRunning = 0;
 
     bootTrace("pad driver");
     padInit(0);
@@ -2061,9 +2074,13 @@ static void deferredAudioInit(void)
 
 static void deferredFallbackFontInit(void)
 {
-    diagLog("boot: loading fallback title font");
-    lngInitFallbackFont();
-    diagLog("boot: fallback title font check complete");
+    gFallbackFontRunning = 1;
+    if (!gFallbackFontCancel) {
+        diagLog("boot: loading fallback title font");
+        lngInitFallbackFont();
+        diagLog("boot: fallback title font check complete");
+    }
+    gFallbackFontRunning = 0;
 }
 
 // ----------------------------------------------------------

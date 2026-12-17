@@ -2669,6 +2669,10 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
         langChanged = lngSetGuiValue(langID);
         int targetThemeID = (themeID >= 0) ? themeID : 0;
         changed = thmSetGuiValue(targetThemeID, 1);
+        if (thmIsSplashOnly() && targetThemeID != 0) {
+            LOG("SETTINGS: initial theme %d failed to load; falling back to built-in theme\n", targetThemeID);
+            changed = thmSetGuiValue(0, 1);
+        }
     } else {
         // theme must be set after color, and lng after theme
         changed = thmSetGuiValue(themeID, changed);
