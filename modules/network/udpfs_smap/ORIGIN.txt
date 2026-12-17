@@ -24,3 +24,15 @@ read as one whole word (the FIFO pads each frame to 4 bytes) and only its valid 
 Upstream master (673e5ec9) still has the old tail, and so do the smap.irx/udpfs IRXs in Neutrino
 releases. .github/scripts/test_udpfs_smap_fifo_tail.py compiles the real function against a
 simulated FIFO and fails on upstream's version. Keep on re-vendor.
+
+Ported from xeRAbora 2.7.0's Open-PS2-Loader (hacan359, ra branch, 25f86d9c "fix the start of a game from
+the PC"), two local changes:
+- InitPHY() (src/smap.c) keeps a link that auto-negotiation already completed -- the link the menu's driver
+  negotiated, kept across the game's IOP reset -- instead of resetting the PHY and negotiating again.
+  LinkIsNegotiated() reads BMSR twice (its link bit latches a past drop until read) and needs link,
+  auto-negotiation complete and BMCR ANEN. The reset takes the link down for three seconds or more, past
+  the two seconds smap_transmit() waits for it. Without such a link, InitPHY() runs as before.
+- smap_transmit() (src/xfer.c) sets GNP again when HandleTxReqs() finds the TX ring full while frames are
+  queued, so the queued frames are sent and the ring drains (from croissantpigbear/Open-PS2-Loader, branch
+  udpfs, commit 3859fe4a).
+Real-source host test: .github/scripts/test_udpfs_smap_link_keep.py. Keep both on re-vendor.

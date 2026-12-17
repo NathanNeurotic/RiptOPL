@@ -3,7 +3,8 @@
  *
  * A port handler reads the payload from the FIFO by the lengths in the packet. One that claims more than the
  * frame carried would be read into whatever follows it there, so it must never reach a handler. Complete
- * datagrams must, with or without the Ethernet padding.
+ * datagrams must, with or without the Ethernet padding. A datagram for a port nobody bound reaches no handler:
+ * port 0 is the port every free slot of the port table holds, and those slots have no handler to call.
  */
 #include <assert.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #define PORT 18196
 
 static int delivered, arps;
+static uint16_t to_port = PORT;
 
 int smap_transmit(void *header, uint16_t headersize, const void *data, uint16_t datasize) { return 0; }
 int SMAPGetMACAddress(uint8_t *buffer)
@@ -48,7 +50,7 @@ static int receive(uint16_t type, int frame_len, int ip_len, int udp_len)
     pkt->ip.hlen = 0x45;
     pkt->ip.proto = IP_PROTOCOL_UDP;
     pkt->ip.len = htons((uint16_t)ip_len);
-    pkt->udp.port_dst = htons(PORT);
+    pkt->udp.port_dst = htons(to_port);
     pkt->udp.len = htons((uint16_t)udp_len);
     delivered = 0;
     return handle_rx_eth((uint16_t)frame_len, buf, frame_len < 44 ? frame_len : 44);
@@ -75,9 +77,17 @@ int main(void)
     assert(receive(ETH_TYPE_IPV4, 14, 0, 8) == -1 && delivered == 0);
     assert(receive(ETH_TYPE_IPV4, 10, 0, 8) == -1 && delivered == 0);
 
+    /* Ports nobody bound: port 0 matches the free slots, which have no handler; another port matches nothing. */
+    to_port = 0;
+    assert(receive(ETH_TYPE_IPV4, 14 + 128, 128, 108) == -1 && delivered == 0);
+    to_port = PORT + 1;
+    assert(receive(ETH_TYPE_IPV4, 14 + 128, 128, 108) == -1 && delivered == 0);
+    to_port = PORT;
+    assert(receive(ETH_TYPE_IPV4, 14 + 128, 128, 108) == 0 && delivered == 1);
+
     /* ARP has no IP length. */
     assert(receive(ETH_TYPE_ARP, 42, 65535, 0) == -1 && arps == 1);
 
-    puts("PASS: ministack receive: a packet longer than its frame is dropped, complete ones are delivered");
+    puts("PASS: ministack receive: a packet longer than its frame or for an unbound port is dropped, complete ones are delivered");
     return 0;
 }

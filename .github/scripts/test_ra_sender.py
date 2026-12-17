@@ -206,11 +206,17 @@ int main(void) {
     reset(); ra_rx_in_game = 1; rx_backlog = 2;
     ra_send_one(); /* Local games may consume SMAP receive directly. */
     assert(packets == 1);
-    reset(); ra_snap = NULL; loop(16);
+    /* No watch list (the network gamepad in an untracked game): no telemetry at all, only the
+       heartbeat, RAI1 and the receive side, as upstream's pad-only raudp (xeRAbora 2.3.0). */
+    reset(); ra_snap = NULL; loop(2500);
+    assert(packets == 0 && !ra_sent_any && polls == 625 && drains == 625 && heartbeats == 1);
+    assert(identifies == 2500 / RA_KEEPALIVE_TICKS);
+    /* A tracked game before its first snapshot: header-only packets name the game early. */
+    reset(); memset(storage, 0, sizeof(storage)); loop(16);
     assert(packets == 4 && !ra_sent_any);
     reset(); busy = 1; loop(20);
     assert(!packets && ra_skip == 20);
-    puts("PASS: passive SMB/HTTP RX backpressure, local game sampling, idle keepalive and quiet period");
+    puts("PASS: passive SMB/HTTP RX backpressure, local game sampling, idle keepalive, pad-only silence and quiet period");
     ra_handle_pc("RAR1 ", 5);
     assert(events == 1 && control_acks == 1 && ra_event.kind == RA_EVENT_RESET);
     ra_handle_pc("RAU1 1234567890", 15);
