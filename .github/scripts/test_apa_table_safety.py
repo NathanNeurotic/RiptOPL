@@ -777,6 +777,11 @@ def check_raw_apa_namespace():
     for match in re.finditer(r'fileXioMount\s*\(([^;]*)\)', igrexit_loader):
         check('FIO_MT_RDONLY' in match.group(1),
               'igrexit/loader.c must mount APA partitions read-only (FIO_MT_RDONLY): %s' % match.group(0))
+    ps2hdd_pos = igrexit_loader.find('execIrx(irxPtrs[6]')
+    probe_pos = igrexit_loader.find('ATA_DEVCTL_READ_PARTITION_SECTOR')
+    guard_pos = igrexit_loader.find('igrIsSafeApaDisk(')
+    check(0 <= probe_pos < ps2hdd_pos and 0 <= guard_pos < ps2hdd_pos,
+          'igrexit/loader.c must validate LBA 0-1 via xhdd0: and igrIsSafeApaDisk() before loading ps2hdd')
 
 
 run_fence_harness()

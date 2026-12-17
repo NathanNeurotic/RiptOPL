@@ -205,12 +205,13 @@ static int collectIrxList(int mode, irx_entry_t *out, u32 *countOut)
 
     if (mode == IGR_HDD_MODE_APA) {
         /* Exact load order expected by igrexit/loader.c:
-           iomanx, filexio, ps2dev9, bdm, ps2atad, ps2hdd, ps2fs */
+           iomanx, filexio, ps2dev9, bdm, ps2atad, xhdd, ps2hdd, ps2fs */
         out[n++] = {iomanx_irx, size_iomanx_irx};
         out[n++] = {filexio_irx, size_filexio_irx};
         out[n++] = {ps2dev9_irx, size_ps2dev9_irx};
         out[n++] = {bdm_irx, size_bdm_irx};
         out[n++] = {ps2atad_irx, size_ps2atad_irx};
+        out[n++] = {xhdd_irx, size_xhdd_irx};
         out[n++] = {ps2hdd_irx, size_ps2hdd_irx};
         out[n++] = {ps2fs_irx, size_ps2fs_irx};
     } else if (mode == IGR_HDD_MODE_ATA) {
@@ -486,12 +487,13 @@ int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigne
         return -1;
 
     for (u32 i = 0; i < irxCount; i++) {
-        if ((u32)list[i].size > IGREXIT_IRX_SCRATCH_MAX - rawSize)
+        u32 padded = ((u32)list[i].size + (IGREXIT_IRX_ALIGN - 1u)) & ~(IGREXIT_IRX_ALIGN - 1u);
+        if (padded > IGREXIT_IRX_SCRATCH_MAX - rawSize)
             return -1;
-        rawSize += (u32)list[i].size;
+        rawSize += padded;
     }
 
-    rawBuf = static_cast<u8 *>(malloc(rawSize));
+    rawBuf = static_cast<u8 *>(calloc(1, rawSize));
     compCap = (int)rawSize + (int)(rawSize / 255u) + 32;
     compBuf = static_cast<u8 *>(malloc((size_t)compCap));
     if (rawBuf == NULL || compBuf == NULL) {
@@ -503,8 +505,9 @@ int sysBuildIgrHddBlob(const char *exitPath, int enableDebug, void *dst, unsigne
     {
         u32 off = 0;
         for (u32 i = 0; i < irxCount; i++) {
+            u32 padded = ((u32)list[i].size + (IGREXIT_IRX_ALIGN - 1u)) & ~(IGREXIT_IRX_ALIGN - 1u);
             memcpy(rawBuf + off, list[i].data, (size_t)list[i].size);
-            off += (u32)list[i].size;
+            off += padded;
         }
     }
 

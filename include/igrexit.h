@@ -29,8 +29,9 @@ typedef uint32_t u32;
 #define IGREXIT_IRX_SCRATCH     0x01E40000u
 #define IGREXIT_IRX_SCRATCH_MAX 0x00180000u /* 1.5 MB */
 
-#define IGREXIT_MAX_IRX  8
-#define IGREXIT_PATH_MAX 256u
+#define IGREXIT_MAX_IRX   8
+#define IGREXIT_PATH_MAX  256u
+#define IGREXIT_IRX_ALIGN 64u
 
 enum {
     IGR_HDD_MODE_NONE = 0,

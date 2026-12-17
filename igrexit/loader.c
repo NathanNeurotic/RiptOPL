@@ -342,10 +342,14 @@ int main(void)
     }
 
     for (i = 0; i < h->irxCount; i++) {
-        if (h->irxSizes[i] == 0u || sum > h->irxRawSize - h->irxSizes[i])
+        u32 padded;
+        if (h->irxSizes[i] == 0u || h->irxSizes[i] > IGREXIT_IRX_SCRATCH_MAX)
+            failAndExit(enableDebug, 0);
+        padded = (h->irxSizes[i] + (IGREXIT_IRX_ALIGN - 1u)) & ~(IGREXIT_IRX_ALIGN - 1u);
+        if (padded > h->irxRawSize || sum > h->irxRawSize - padded)
             failAndExit(enableDebug, 0);
         irxPtrs[i] = scratch + sum;
-        sum += h->irxSizes[i];
+        sum += padded;
     }
     if (sum != h->irxRawSize)
         failAndExit(enableDebug, 0);
@@ -370,7 +374,7 @@ int main(void)
     sbv_patch_enable_lmb();
 
     if (mode == IGR_HDD_MODE_APA) {
-        /* APA stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=ps2atad, 5=ps2hdd, 6=ps2fs */
+        /* APA stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=ps2atad, 5=xhdd, 6=ps2hdd, 7=ps2fs */
         static char hddarg[] = "-o\0"
                                "2\0"
                                "-n\0"
@@ -381,27 +385,46 @@ int main(void)
                                "2\0"
                                "-n\0"
                                "8";
-        int attempt, mounted = 0;
+        static u8 sectorData[1024] __attribute__((aligned(64)));
+        int attempt, diskSafe = 0, mounted = 0;
 
-        if (h->irxCount != 7u)
+        if (h->irxCount != 8u)
             failAndExit(enableDebug, 1);
 
         if (execIrx(irxPtrs[0], h->irxSizes[0], 0, NULL) < 0 ||
             execIrx(irxPtrs[1], h->irxSizes[1], 0, NULL) < 0 ||
             execIrx(irxPtrs[2], h->irxSizes[2], 0, NULL) < 0 ||
             execIrx(irxPtrs[3], h->irxSizes[3], 0, NULL) < 0 ||
-            execIrx(irxPtrs[4], h->irxSizes[4], 0, NULL) < 0)
-            failAndExit(enableDebug, 1);
-
-        /* Match hddsupport.cpp / NHDDL settle before ps2hdd probes the drive. */
-        igrWaitMs(1000u);
-
-        if (execIrx(irxPtrs[5], h->irxSizes[5], sizeof(hddarg), hddarg) < 0 ||
-            execIrx(irxPtrs[6], h->irxSizes[6], sizeof(pfsarg), pfsarg) < 0)
+            execIrx(irxPtrs[4], h->irxSizes[4], 0, NULL) < 0 ||
+            execIrx(irxPtrs[5], h->irxSizes[5], 0, NULL) < 0)
             failAndExit(enableDebug, 1);
 
         if (fileXioInit() < 0)
             failAndExit(enableDebug, 1);
+
+        /* Match hddsupport.cpp / NHDDL settle before probing xhdd0: / loading ps2hdd. */
+        igrWaitMs(1000u);
+
+        /* Safeguard: verify LBA 0-1 hold a valid non-GPT APA header before starting ps2hdd
+           (ps2hdd startup writes APA journal metadata at LBA 8, which corrupts GPT media). */
+        for (attempt = 0; attempt < 8; attempt++) {
+            if (fileXioDevctl("xhdd0:", ATA_DEVCTL_READ_PARTITION_SECTOR, NULL, 0,
+                              sectorData, sizeof(sectorData)) >= 0) {
+                diskSafe = igrIsSafeApaDisk(sectorData);
+                break;
+            }
+            igrWaitMs(250u);
+        }
+        if (!diskSafe) {
+            fileXioExit();
+            failAndExit(enableDebug, 1);
+        }
+
+        if (execIrx(irxPtrs[6], h->irxSizes[6], sizeof(hddarg), hddarg) < 0 ||
+            execIrx(irxPtrs[7], h->irxSizes[7], sizeof(pfsarg), pfsarg) < 0) {
+            fileXioExit();
+            failAndExit(enableDebug, 1);
+        }
 
         for (attempt = 0; attempt < 12; attempt++) {
             if (fileXioMount("pfs0:", part, FIO_MT_RDONLY) >= 0) {

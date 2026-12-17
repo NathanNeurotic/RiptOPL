@@ -221,6 +221,37 @@ static inline int igrParseHddPath(const char *exitPath, int *modeOut,
     }
 }
 
+static inline u32 igrReadLe32(const u8 *p)
+{
+    return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
+}
+
+/* Mirror src/sources/hddsupport.cpp hddDetectNonSonyFileSystem() + hddApaHeaderValid().
+   Takes LBA 0-1 (1024 bytes). Rejects any disk with a GPT header at LBA 1 ("EFI PART")
+   and requires a valid checksummed APA __mbr header (127-word or 255-word sum). */
+static inline int igrIsSafeApaDisk(const u8 *sectorData)
+{
+    u32 expected, sum = 0;
+    int i;
+
+    if (sectorData == NULL)
+        return 0;
+    if (memcmp(sectorData + 0x200, "EFI PART", 8) == 0)
+        return 0;
+    if (memcmp(sectorData + 4, "APA", 3) != 0)
+        return 0;
+
+    expected = igrReadLe32(sectorData);
+    for (i = 1; i < 128; i++)
+        sum += igrReadLe32(sectorData + (size_t)i * 4u);
+    if (sum == expected)
+        return 1;
+
+    for (i = 128; i < 256; i++)
+        sum += igrReadLe32(sectorData + (size_t)i * 4u);
+    return sum == expected;
+}
+
 /* Raw LZ4 block decompressor with strict bounds checks.
    Returns decompressed byte count on success, or -1 on corrupt/overflow input. */
 static inline int igrLz4Decompress(const u8 *src, int srcSize, u8 *dst, int dstCap)

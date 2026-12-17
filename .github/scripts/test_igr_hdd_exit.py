@@ -38,7 +38,8 @@ def check_static_contracts():
     assert 'static char pfsarg[] = "-m\\0"' in igrexit, (
         "igrexit/loader.c pfsarg must have no leading empty NUL string"
     )
-    assert "/* APA stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=ps2atad, 5=ps2hdd, 6=ps2fs */" in igrexit
+    assert "/* APA stack: 0=iomanx, 1=filexio, 2=ps2dev9, 3=bdm, 4=ps2atad, 5=xhdd, 6=ps2hdd, 7=ps2fs */" in igrexit
+    assert "IGREXIT_IRX_ALIGN" in igrexit, "igrexit/loader.c must derive 64-byte aligned IRX pointers for SIF DMA"
 
     main_body = igrexit[igrexit.index("int main(void)"):]
     first_irx = main_body.index("execIrx(")
@@ -47,6 +48,14 @@ def check_static_contracts():
     )
     assert main_body.index("sbv_patch_enable_lmb();") < first_irx, (
         "igrexit/loader.c must apply sbv_patch_enable_lmb() after IOP reset and before loading IRXs"
+    )
+    apa_body = main_body[main_body.index("mode == IGR_HDD_MODE_APA"):main_body.index("mode == IGR_HDD_MODE_ATA")]
+    ps2hdd_load = apa_body.index("execIrx(irxPtrs[6]")
+    assert apa_body.index("ATA_DEVCTL_READ_PARTITION_SECTOR") < ps2hdd_load, (
+        "igrexit/loader.c must read LBA 0-1 via xhdd0: before loading ps2hdd"
+    )
+    assert apa_body.index("igrIsSafeApaDisk(") < ps2hdd_load, (
+        "igrexit/loader.c must validate non-GPT APA header before loading ps2hdd"
     )
     assert "ATA_DEVCTL_IS_48BIT" in main_body and '"xhdd0:"' in main_body, (
         "igrexit/loader.c ATA mode must probe xhdd0: with ATA_DEVCTL_IS_48BIT when xhdd is bundled"
@@ -90,25 +99,25 @@ typedef int32_t s32;
 #include "include/igrexit_path.h"
 #include "include/igrhdd.h"
 
-/* Mock embedded IRXs and helper ELF for sysBuildIgrHddBlob tests. */
+/* Mock embedded IRXs (deliberately non-16-byte-aligned sizes) and helper ELF. */
 extern "C" {
-unsigned char iomanx_irx[4096];
+unsigned char iomanx_irx[4091];
 int size_iomanx_irx = sizeof(iomanx_irx);
-unsigned char filexio_irx[3072];
+unsigned char filexio_irx[3075];
 int size_filexio_irx = sizeof(filexio_irx);
-unsigned char ps2dev9_irx[5120];
+unsigned char ps2dev9_irx[5117];
 int size_ps2dev9_irx = sizeof(ps2dev9_irx);
-unsigned char bdm_irx[6144];
+unsigned char bdm_irx[6141];
 int size_bdm_irx = sizeof(bdm_irx);
-unsigned char ps2atad_irx[5120];
+unsigned char ps2atad_irx[5119];
 int size_ps2atad_irx = sizeof(ps2atad_irx);
-unsigned char ps2hdd_irx[10240];
+unsigned char ps2hdd_irx[10237];
 int size_ps2hdd_irx = sizeof(ps2hdd_irx);
-unsigned char ps2fs_irx[16384];
+unsigned char ps2fs_irx[16381];
 int size_ps2fs_irx = sizeof(ps2fs_irx);
-unsigned char bdmfs_fatfs_irx[12288];
+unsigned char bdmfs_fatfs_irx[12283];
 int size_bdmfs_fatfs_irx = sizeof(bdmfs_fatfs_irx);
-unsigned char xhdd_irx[2560];
+unsigned char xhdd_irx[2595];
 int size_xhdd_irx = sizeof(xhdd_irx);
 }
 
@@ -251,6 +260,68 @@ static void testPathParser(void)
     }
 }
 
+static void writeLe32(u8 *dst, u32 v)
+{
+    dst[0] = (u8)(v & 0xFFu);
+    dst[1] = (u8)((v >> 8) & 0xFFu);
+    dst[2] = (u8)((v >> 16) & 0xFFu);
+    dst[3] = (u8)((v >> 24) & 0xFFu);
+}
+
+static void sealApa(u8 *sec, int words)
+{
+    u32 sum = 0;
+    for (int i = 1; i < words; i++)
+        sum += igrReadLe32(sec + (size_t)i * 4u);
+    writeLe32(sec, sum);
+}
+
+static void testApaDiskSafeguard(void)
+{
+    u8 sec[1024];
+
+    assert(igrIsSafeApaDisk(NULL) == 0);
+
+    /* Zeroed / unrecognized disk -> refused */
+    memset(sec, 0, sizeof(sec));
+    assert(igrIsSafeApaDisk(sec) == 0);
+
+    /* Pure MBR -> refused */
+    memset(sec, 0, sizeof(sec));
+    sec[0x1FE] = 0x55;
+    sec[0x1FF] = 0xAA;
+    assert(igrIsSafeApaDisk(sec) == 0);
+
+    /* Pure GPT -> refused */
+    memcpy(sec + 0x200, "EFI PART", 8);
+    assert(igrIsSafeApaDisk(sec) == 0);
+
+    /* Valid 255-word non-GPT APA header -> accepted */
+    memset(sec, 0, sizeof(sec));
+    memcpy(sec + 4, "APA", 3);
+    memcpy(sec + 16, "__mbr", 5);
+    sec[0x240] = 0x42;
+    sealApa(sec, 256);
+    assert(igrIsSafeApaDisk(sec) == 1);
+
+    /* Valid 127-word APA header with residual 0x55AA (no EFI PART) -> accepted */
+    memset(sec, 0, sizeof(sec));
+    memcpy(sec + 4, "APA", 3);
+    sec[0x1FE] = 0x55;
+    sec[0x1FF] = 0xAA;
+    sealApa(sec, 128);
+    assert(igrIsSafeApaDisk(sec) == 1);
+
+    /* GPT/APA hybrid (valid APA at LBA 0 + EFI PART at LBA 1) -> refused */
+    memcpy(sec + 0x200, "EFI PART", 8);
+    assert(igrIsSafeApaDisk(sec) == 0);
+
+    /* Corrupt APA checksum -> refused */
+    memset(sec + 0x200, 0, 8);
+    sec[0x20] ^= 0xFF;
+    assert(igrIsSafeApaDisk(sec) == 0);
+}
+
 static void testLz4RoundTrip(void)
 {
     static u8 raw[65536];
@@ -338,11 +409,29 @@ static void testBlobBuilder(void)
     assert((tramp[28] & 0xFFFFu) == 7u && tramp[29] == 0x0000000Cu); /* ExecPS2 */
 
     assert(h->magic == IGREXIT_MAGIC && h->version == IGREXIT_VERSION);
-    assert(h->mode == IGR_HDD_MODE_APA && h->irxCount == 7u && h->enableDebug == 1u);
+    assert(h->mode == IGR_HDD_MODE_APA && h->irxCount == 8u && h->enableDebug == 1u);
     assert(strcmp(h->exitPath, "hdd0:__system:pfs:/launcher/RIPTOPL.ELF") == 0);
     assert(h->loadAddr == IGREXIT_BASE && h->elfFilesz == 2048u && h->elfMemsz == 4096u);
     int dec = igrLz4Decompress((const u8 *)(h + 1) + h->elfFilesz, (int)h->irxCompSize, unpacked, (int)h->irxRawSize);
     assert(dec == (int)h->irxRawSize);
+    {
+        /* Verify every packed IRX starts at a 64-byte aligned offset with exact unpadded payload. */
+        const unsigned char *expectedBufs[8] = {
+            iomanx_irx, filexio_irx, ps2dev9_irx, bdm_irx, ps2atad_irx, xhdd_irx, ps2hdd_irx, ps2fs_irx
+        };
+        const u32 expectedSizes[8] = {
+            sizeof(iomanx_irx), sizeof(filexio_irx), sizeof(ps2dev9_irx), sizeof(bdm_irx),
+            sizeof(ps2atad_irx), sizeof(xhdd_irx), sizeof(ps2hdd_irx), sizeof(ps2fs_irx)
+        };
+        u32 off = 0;
+        for (int i = 0; i < 8; i++) {
+            assert((off % IGREXIT_IRX_ALIGN) == 0u);
+            assert(h->irxSizes[i] == expectedSizes[i]);
+            assert(memcmp(unpacked + off, expectedBufs[i], expectedSizes[i]) == 0);
+            off += (expectedSizes[i] + (IGREXIT_IRX_ALIGN - 1u)) & ~(IGREXIT_IRX_ALIGN - 1u);
+        }
+        assert(off == h->irxRawSize);
+    }
 
     /* Exact fit succeeds; 1 byte short fails cleanly with -2 */
     unsigned int exactSize = outSize;
@@ -400,6 +489,7 @@ static void testBlobBuilder(void)
 int main(void)
 {
     testPathParser();
+    testApaDiskSafeguard();
     testLz4RoundTrip();
     testBlobBuilder();
     printf("PASS: test_igr_hdd_exit host unit tests\n");
