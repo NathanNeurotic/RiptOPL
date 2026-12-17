@@ -151,7 +151,7 @@ Telemetry lives inside OPL's own loader core, which only exists for launches OPL
 | Physical PS2 disc, **RA: launch disc** | implemented; **not hardware-tested** |
 | HTTP | local watch-list loading is wired into OPL-core launch; combined HTTP/RA operation is not hardware-validated, and it shares the ETH/SMB risk below |
 | Neutrino core (`$CoreLoader`) | RA kit's NULD (formerly ORBIT) runtime only (below); **not hardware-tested** |
-| UDPFS (Files and Image) | Files and Image default to the RA kit's NULD (formerly ORBIT) runtime. Choosing `<OPL>` per game now streams RA telemetry and network gamepad over the shared UDPFS ministack (`raudp_ms.irx`) and also supports xeRAbora Game patches; **NOT TESTED on hardware** |
+| UDPFS (Files and Image) | Files and Image default to the RA kit's NULD (formerly ORBIT) runtime. Choosing `<OPL>` per game now streams RA telemetry and network gamepad over the shared UDPFS ministack (`raudp_ms.irx`); **NOT TESTED on hardware** |
 | UDPBD on `<OPL>` | **no** telemetry: OPL's RA module cannot share the adapter with the UDPBD driver |
 | PS1 / USB VCD (POPStarter) | yes, through its own module (below); **NOT TESTED on hardware** |
 | PS1 / Ember, MMCE, APA HDD, SMB and non-USB BDM | **no** |
@@ -409,7 +409,7 @@ buttons on the console. It follows upstream's design ([hacan359's OPL fork](http
 
 What differs from upstream, because ee_core has no room to grow:
 
-* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except UDPBD and PC Card CF). When the stack needs initialization, the launch waits up to 8 s for a link (up to 8 s again if the link drops while its mode is set). A resident stack with a down link is not waited on. With DHCP, an active link can wait up to 8 s more for an address; without a usable address the game starts with the real pads instead. A game with **RetroAchievements Off**, or any game while telemetry is off, never loads it.
+* Untracked games with **RA network gamepad** enabled load `raudp` (or `raudp_ms` on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except SMB, HTTP, UDPBD and PC Card CF). When the stack needs initialization, the launch waits up to 8 s for a link (up to 8 s again if the link drops while its mode is set). A resident stack with a down link is not waited on. With DHCP, an active link can wait up to 8 s more for an address; without a usable address the game starts with the real pads instead. A game with **RetroAchievements Off**, or any game while telemetry is off, never loads it.
 * The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.
 * ee_core loads USBD for it, as for the USB pad emulator.
 * No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.

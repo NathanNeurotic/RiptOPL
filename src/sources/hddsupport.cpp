@@ -8,6 +8,7 @@
 #include "include/supportbase.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rapatch.h"
+#include "include/rawatch.h"
 #endif
 #include "include/hddsupport.h"
 #include "include/diaglog.h"
@@ -3037,6 +3038,9 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         sbLoadImage(gHDDPrefix, game->startup);
         sbLoadPnachPatches(gHDDPrefix, NULL, game->startup, configSet);
     } else {
+#ifdef RETROACHIEVEMENTS
+        ClearWatchList();
+#endif
         pnachClearBlob();
         LOG("HDDSUPPORT launch: no persistent PFS data home; skipping HDD cheats/image sidecars\n");
     }

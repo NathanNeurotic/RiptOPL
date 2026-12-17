@@ -191,6 +191,11 @@ bdm_launch = read("src/sources/bdmlaunch.cpp")
 assert "const bool plainUdpbd = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && bdmGetLoadedNetProtocol() != NET_BOOT_UDPFS;" in bdm_launch
 assert "const bool modeSupportsRa = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !plainUdpbd;" in bdm_launch
 assert "sbSettleNetPad(configSet, &settings->common, modeSupportsRa);" in bdm_launch
+assert "sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)cdvdmanIrx + i), 0);" in read("src/sources/ethsupport.cpp")
+assert "sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)(&http_cdvdman_irx) + i), 0);" in read("src/sources/httpsupport.cpp")
+hdd_launch = read("src/sources/hddsupport.cpp")
+no_home = hdd_launch.index("no persistent PFS data home")
+assert "ClearWatchList();" in hdd_launch[hdd_launch.rfind("} else {", 0, no_home):no_home]
 
 # 3. The dialog row and its key, RA builds only.
 dialogs = read("src/ui/dialogs.cpp")

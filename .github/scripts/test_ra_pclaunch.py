@@ -46,8 +46,10 @@ program = f'''
 static const char *waiting;
 static std::string reply;
 static int starting, launches;
+static bool discBusy;
 static int sbHashGameBusy() {{ return 0; }}
 static int achievementsBusy() {{ return 0; }}
+namespace host {{ struct Launch {{ bool discCheckBusy() {{ return discBusy; }} }}; static Launch &launch() {{ static Launch inst; return inst; }} }}
 static int raPcLaunchTake(char *line, int size) {{ std::snprintf(line, size, "%s", waiting); return starting = 1; }}
 static void raPcLaunchDone() {{ starting = 0; }}
 /* The address to answer is only safe from the listener while the launch is in progress. */
@@ -116,6 +118,11 @@ int main() {{
     assert(answerTo("RAL1 0 100 0 dvd SLUS_210.65 -") == "RAL2 SLUS_210.65 NO bad-request" && !launches);
     assert(answerTo("RAL1 1 100 0 bluray SLUS_210.65 -") == "RAL2 SLUS_210.65 NO bad-request" && !launches);
     assert(answerTo("RAL1 1 100 0") == "" && !launches);
+    assert(answerTo("RAL1 3 100 0 dvd SLUS_210.65 -") == "" && launches == 1);
+    /* A disc support check in flight defers the PC launch so the shared watch list cannot race. */
+    discBusy = true;
+    assert(answerTo("RAL1 3 100 0 dvd SLUS_210.65 -") == "" && launches == 0);
+    discBusy = false;
     assert(answerTo("RAL1 3 100 0 dvd SLUS_210.65 -") == "" && launches == 1);
 
     std::puts("PASS: RAL1 parser validates handle, sectors, layer1, media, boot file and hash");
@@ -242,7 +249,8 @@ with tempfile.TemporaryDirectory(prefix="ra-pclaunch-") as tmp:
     subprocess.run([str(exe)], check=True)
 print("PASS: a PC launch inherits no GSM, cheats, image or pnach, and reports to the PC that started it")
 
-# Structural checks on pcLaunch safety: checks udpfs_cdvdman size, clears pnach, sets mediaLsnCount.
+# Structural checks on pcLaunch safety: checks udpfs_cdvdman size, clears pnach, sets mediaLsnCount, waits on discCheckBusy.
+assert "host::launch().discCheckBusy()" in extract_function(source, "void raPcLaunchPoll(")
 assert "if (irx_size <= 0)" in source
 assert "pnachClearBlob();" in source
 assert "settings->common.mediaLsnCount = l->sectors;" in source

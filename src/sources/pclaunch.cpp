@@ -207,7 +207,7 @@ void raPcLaunchPoll(void)
     char line[256];
     struct pc_launch l;
 
-    if (sbHashGameBusy() || achievementsBusy())
+    if (sbHashGameBusy() || achievementsBusy() || host::launch().discCheckBusy())
         return;
     if (!raPcLaunchTake(line, sizeof(line)))
         return;
