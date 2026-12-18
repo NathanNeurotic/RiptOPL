@@ -177,6 +177,10 @@ static int AddOldHistoryFileRecord(int port, const char *dir, const struct Histo
         return fd == sceMcResNoEntry ? -ENOENT : -EIO;
     if ((wait = HistoryMcWait(mcSeek(fd, 0, SEEK_END), &result)) != 0)
         return wait;
+    if (result < 0) {
+        const int closed = HistoryMcClose(fd);
+        return closed != 0 ? closed : -EIO;
+    }
     if ((wait = HistoryMcWait(mcWrite(fd, OldHistoryEntry, sizeof(*OldHistoryEntry)), &result)) != 0)
         return wait;
     result = result == (int)sizeof(*OldHistoryEntry) ? 0 : -EIO;

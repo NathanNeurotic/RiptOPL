@@ -113,6 +113,10 @@ if "mcSync(MC_WAIT" in osd or "mcSync(MC_NOWAIT" not in osd or "-ETIMEDOUT" not 
     failures.append("OSDHistory.cpp: AddHistoryRecord must bound mcSync with MC_NOWAIT and return -ETIMEDOUT on stall")
 if "static int mcType, format;" not in osd:
     failures.append("OSDHistory.cpp: mcGetInfo output variables must be static so late replies cannot corrupt stack")
+add_old = osd[osd.index("static int AddOldHistoryFileRecord("):]
+add_old = add_old[:add_old.index("\n}\n") + 3]
+if "if (result < 0)" not in add_old or add_old.index("if (result < 0)") > add_old.index("mcWrite("):
+    failures.append("OSDHistory.cpp: AddOldHistoryFileRecord must check mcSeek result < 0 before mcWrite")
 
 # 8. Info screen drawArtHud offset avoids overlapping Run/Back hints.
 overlay = read("src/ui/guioverlay.cpp")
@@ -131,6 +135,8 @@ if "sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must emit LAUNCH_MARK_CLEAREFFECTS after cleareffects_irx")
 if launch_fn.index("cleareffects_irx") > launch_fn.index("sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);"):
     failures.append("system.cpp: LAUNCH_MARK_CLEAREFFECTS must come after sysLoadModuleBuffer(&cleareffects_irx, ...)")
+if "libsd_irx" not in launch_fn or launch_fn.index("libsd_irx") > launch_fn.index("cleareffects_irx"):
+    failures.append("system.cpp: sysLaunchLoaderElf must ensure libsd_irx is loaded before cleareffects_irx")
 
 # 10. File Manager / Apps ELF handoff: skip fileXio probe when gArtAbandoned != 0, mark debug stages,
 #     settle MMCE filesystem after reset, and never return into destroyed UI after deinit().
