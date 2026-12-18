@@ -1258,8 +1258,8 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
         u8 *dst = reinterpret_cast<u8 *>(pixels);
         const u32 stepX = (static_cast<u32>(srcW) << 16) / static_cast<u32>(outW);
         const u32 stepY = (static_cast<u32>(srcH) << 16) / static_cast<u32>(outH);
-        s32 sy = static_cast<s32>(stepY >> 1) - 32768;
-        for (int y = 0; y < outH; y++, sy += static_cast<s32>(stepY)) {
+        int sy = static_cast<int>(stepY >> 1) - 32768;
+        for (int y = 0; y < outH; y++, sy += static_cast<int>(stepY)) {
             const u32 syClamped = sy > 0 ? static_cast<u32>(sy) : 0u;
             int y0 = static_cast<int>(syClamped >> 16);
             if (y0 >= srcH)
@@ -1269,8 +1269,8 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
             const u8 *srcRow0 = &src[y0 * srcW * channels];
             const u8 *srcRow1 = &src[y1 * srcW * channels];
             u8 *dstRow = &dst[y * outW * channels];
-            s32 sx = static_cast<s32>(stepX >> 1) - 32768;
-            for (int x = 0; x < outW; x++, sx += static_cast<s32>(stepX)) {
+            int sx = static_cast<int>(stepX >> 1) - 32768;
+            for (int x = 0; x < outW; x++, sx += static_cast<int>(stepX)) {
                 const u32 sxClamped = sx > 0 ? static_cast<u32>(sx) : 0u;
                 int x0 = static_cast<int>(sxClamped >> 16);
                 if (x0 >= srcW)
