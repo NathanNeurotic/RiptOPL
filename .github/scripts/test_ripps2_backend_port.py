@@ -180,9 +180,10 @@ latches = ('iUSBModLoaded', 'iLinkModLoaded', 'iLinkManModLoaded', 'ieee1394ModL
            'pccfModLoaded', 'hddModLoaded', 'udpbdModLoaded', 'udpbdNicClaimed', 'bdmDeviceModeStarted',
            'moduleLoadFirstPassDone', 'udpbdSecondProbeDone', 'mx4sioSecondProbeDone', 'usbSecondProbeDone',
            'ilinkProbeDone')
-reset_program = '#include <assert.h>\nstatic int ' + ', '.join(l + ' = 1' for l in latches) + \
-    ', pccfProbeGeneration, udpbdLoadedProtocol = 1;\nstruct { void setLoadedNetProtocol(int p) { udpbdLoadedProtocol = p; } } gBdmSupport;\n' + bdmReset + '\n}\nint main(void)\n{\n    bdmIopWasReset();\n' + \
+reset_program = '#include <assert.h>\n#include <string.h>\nstatic int ' + ', '.join(l + ' = 1' for l in latches) + \
+    ', pccfProbeGeneration, udpbdLoadedProtocol = 1, udpfsBdLoadedServerIp[4] = {1, 2, 3, 4};\nstruct { void setLoadedNetProtocol(int p) { udpbdLoadedProtocol = p; } } gBdmSupport;\n' + bdmReset + '\n}\nint main(void)\n{\n    bdmIopWasReset();\n' + \
     ''.join('    assert(%s == 0);\n' % l for l in latches) + \
+    '    assert((udpfsBdLoadedServerIp[0] | udpfsBdLoadedServerIp[1] | udpfsBdLoadedServerIp[2] | udpfsBdLoadedServerIp[3]) == 0);\n' + \
     '    assert(udpbdLoadedProtocol == -1 && pccfProbeGeneration == 1);\n    bdmIopWasReset();\n' + \
     '    assert(pccfProbeGeneration == 1); /* CF probes again only when the reset unloaded it */\n    return 0;\n}\n'
 with tempfile.TemporaryDirectory(prefix='ripps2-reset-') as temp:

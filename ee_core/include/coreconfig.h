@@ -184,8 +184,6 @@ struct EECoreConfig_t
 #endif
     /* Lazy internal-HDD IGR exit trampoline entry in ModuleStorage, or NULL. */
     void *igrExitEntry;
-    /* Optional UDPFS server IP filter ("A.B.C.D") passed to udpfs_bd as server=<ip>; empty = any. */
-    char g_udpfs_server_ip[16];
 };
 
 #define EECORE_IGR_STACK_BYTES (4 * 1024)

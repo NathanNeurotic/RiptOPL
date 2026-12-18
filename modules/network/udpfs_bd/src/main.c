@@ -50,9 +50,20 @@ static uint32_t parse_server_ip(const char *s)
     return (part[0] << 24) | (part[1] << 16) | (part[2] << 8) | part[3];
 }
 
+/* Patched by OPL before in-game BDM_UFS_MODE handoff so ee_core needs no extra config bytes.
+ * An explicit server= module argument overrides this value. */
+static volatile struct
+{
+    uint32_t magic0;
+    uint32_t magic1;
+    uint32_t server_ip;
+} udpfs_bd_default_server = {0x55465353u, 0x42444950u, 0u}; /* "UFSS", "BDIP" */
+
 int _start(int argc, char *argv[])
 {
     int i;
+
+    udpfs_core_set_server(udpfs_bd_default_server.server_ip);
 
     for (i = 1; i < argc; i++) {
         if (!strncmp(argv[i], "server=", 7)) {

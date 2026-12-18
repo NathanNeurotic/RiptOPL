@@ -144,9 +144,7 @@ check('{ "UDPFS_MODE", eeCore::UDPFS_FILE_MODE }' in system and
 case = iopmgr[iopmgr.find('case BDM_UDP_MODE:'):]
 case = case[:case.find('break;') + 6]
 check('case UDPFS_FILE_MODE: {' in case and
-      'if (config->GameMode == UDPFS_FILE_MODE) {' in case and
-      'LoadOPLModule(OPL_MODULE_ID_UDPFS_FHI, 0, 0, NULL);' in case and
-      'LoadOPLModule(OPL_MODULE_ID_UDPFS_BD,' in case,
+      'LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);' in case,
       'iopmgr.c: UDPFS Files reloads smap and ministack, then udpfs_fhi in place of udpfs_bd')
 check('config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)' in iopmgr, 'iopmgr.c: no RA stack beside udpfs_fhi')
 check('OPL_MODULE_ID_UDPFS_FHI' in function(modmgr, 'static int IsRequiredTransport(int id)', 'modmgr.c'),

@@ -743,13 +743,6 @@ static int sysModeIsNetBlock(const char *mode_str)
 // with no such address it gets the static PS2 IP, netmask and gateway, the same ip= the menu passed it.
 static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)
 {
-    if (!strcmp(mode_str, "BDM_UFS_MODE") &&
-        (gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0)
-        snprintf(config->g_udpfs_server_ip, sizeof(config->g_udpfs_server_ip), "%d.%d.%d.%d",
-                 gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
-    else
-        config->g_udpfs_server_ip[0] = '\0';
-
     if (sysModeIsNetBlock(mode_str) && (ip[0] | ip[1] | ip[2] | ip[3]) == 0) {
         sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
         sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
@@ -991,6 +984,18 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount++].ptr = (void *)&smap_udpbd_irx;
     }
     if (modules & CORE_IRX_UDPFS) {
+        // Patch udpfs_bd_irx's embedded default server IP (0 = accept any) so in-game BDM_UFS_MODE
+        // honours gUdpfsServerIp without adding bytes to ee_core.
+        u32 serverIp = ((u32)(gUdpfsServerIp[0] & 0xFF) << 24) | ((u32)(gUdpfsServerIp[1] & 0xFF) << 16) |
+                       ((u32)(gUdpfsServerIp[2] & 0xFF) << 8) | (u32)(gUdpfsServerIp[3] & 0xFF);
+        u32 *words = (u32 *)&udpfs_bd_irx;
+        size_t count = (size_t)size_udpfs_bd_irx / sizeof(u32);
+        for (size_t i = 0; i + 2 < count; i++) {
+            if (words[i] == 0x55465353u && words[i + 1] == 0x42444950u) {
+                words[i + 2] = serverIp;
+                break;
+            }
+        }
         irxptr_tab[modcount].info = size_udpfs_smap_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_SMAP);
         irxptr_tab[modcount++].ptr = (void *)&udpfs_smap_irx;
         irxptr_tab[modcount].info = size_udpfs_ministack_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_MINISTACK);

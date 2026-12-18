@@ -348,16 +348,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 #endif
             } else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
                        LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0) {
-                if (config->GameMode == UDPFS_FILE_MODE) {
-                    LoadOPLModule(OPL_MODULE_ID_UDPFS_FHI, 0, 0, NULL);
-                } else if (config->g_udpfs_server_ip[0] != '\0') {
-                    char srvArg[7 + sizeof(config->g_udpfs_server_ip)];
-                    _strcpy(srvArg, "server=");
-                    _strcpy(&srvArg[7], config->g_udpfs_server_ip);
-                    LoadOPLModule(OPL_MODULE_ID_UDPFS_BD, 0, strlen(srvArg) + 1, srvArg);
-                } else {
-                    LoadOPLModule(OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);
-                }
+                LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);
             }
 #ifdef RETROACHIEVEMENTS
             else {
