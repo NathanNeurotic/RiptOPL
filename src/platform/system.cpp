@@ -745,7 +745,8 @@ static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_st
 {
     if (!strcmp(mode_str, "BDM_UFS_MODE") &&
         (gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0)
-        sprintf(config->g_udpfs_server_ip, "%d.%d.%d.%d", gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+        snprintf(config->g_udpfs_server_ip, sizeof(config->g_udpfs_server_ip), "%d.%d.%d.%d",
+                 gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
     else
         config->g_udpfs_server_ip[0] = '\0';
 

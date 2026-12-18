@@ -135,17 +135,19 @@ static void udpfsLoadModules(void)
         LOG("[UDPFS_MINISTACK]:\n");
         if (sysLoadModuleBuffer(&udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg) >= 0) {
             char serverArg[24];
+            int serverIp[4];
             int serverArgLen = 0;
             char *serverArgPtr = NULL;
-            if ((gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0) {
+            memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
+            if ((serverIp[0] | serverIp[1] | serverIp[2] | serverIp[3]) != 0) {
                 snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
-                         gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+                         serverIp[0], serverIp[1], serverIp[2], serverIp[3]);
                 serverArgLen = (int)strlen(serverArg) + 1;
                 serverArgPtr = serverArg;
             }
             LOG("[UDPFS_IOMAN]:\n");
             if (sysLoadModuleBuffer(&udpfs_ioman_irx, size_udpfs_ioman_irx, serverArgLen, serverArgPtr) >= 0) {
-                memcpy(udpfsLoadedServerIp, gUdpfsServerIp, sizeof(udpfsLoadedServerIp));
+                memcpy(udpfsLoadedServerIp, serverIp, sizeof(udpfsLoadedServerIp));
                 udpfsIomanModLoaded = 1;
                 LOG("UDPFSSUPPORT Modules loaded\n");
                 return;

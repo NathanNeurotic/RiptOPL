@@ -864,15 +864,17 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
                 result = bdmLoadOptionalModuleArgs("UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg);
             if (result >= 0) {
                 char serverArg[24];
-                if ((gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0) {
+                int serverIp[4];
+                memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
+                if ((serverIp[0] | serverIp[1] | serverIp[2] | serverIp[3]) != 0) {
                     snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
-                             gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+                             serverIp[0], serverIp[1], serverIp[2], serverIp[3]);
                     result = bdmLoadOptionalModuleArgs("UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx, (int)strlen(serverArg) + 1, serverArg);
                 } else {
                     result = bdmLoadOptionalModule("UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx);
                 }
                 if (result >= 0)
-                    memcpy(udpfsBdLoadedServerIp, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
+                    memcpy(udpfsBdLoadedServerIp, serverIp, sizeof(udpfsBdLoadedServerIp));
             }
         } else {
             result = bdmLoadOptionalModuleArgs("SMAP_UDPBD", &smap_udpbd_irx, size_smap_udpbd_irx, (int)strlen(ipArg) + 1, ipArg);
@@ -1484,18 +1486,20 @@ void bdmLoadBlockDeviceModules(void)
             }
             if (networkResult >= 0)
                 networkResult = bdmDiagLoadOptionalModuleArgs("UDPFS_MINISTACK", "UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg);
+            int serverIp[4];
+            memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
             if (networkResult >= 0) {
                 char serverArg[24];
-                if ((gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0) {
+                if ((serverIp[0] | serverIp[1] | serverIp[2] | serverIp[3]) != 0) {
                     snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
-                             gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+                             serverIp[0], serverIp[1], serverIp[2], serverIp[3]);
                     networkResult = bdmDiagLoadOptionalModuleArgs("UDPFS_BD", "UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx, (int)strlen(serverArg) + 1, serverArg);
                 } else {
                     networkResult = bdmDiagLoadOptionalModule("UDPFS_BD", "UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx);
                 }
             }
             if (networkResult >= 0) {
-                memcpy(udpfsBdLoadedServerIp, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
+                memcpy(udpfsBdLoadedServerIp, serverIp, sizeof(udpfsBdLoadedServerIp));
                 udpbdModLoaded = 1;
                 udpbdNicClaimed = 1;
                 gBdmSupport.setLoadedNetProtocol(NET_BOOT_UDPFS);
