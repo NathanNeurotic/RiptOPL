@@ -16,8 +16,10 @@ timings.
    updateFocus, before the row the user moved onto can adopt the read in flight, and it used to stop
    every stale read that was not a cover at once -- so a read-ahead icon died exactly when its row was
    selected. A request only the read-ahead (ART_REQUEST_LOOKAHEAD) has asked for is marked speculative
-   and gets the timed rule covers have; an ordinary request that adopts it clears the mark. The
-   artAbortStaleInFlight harness below is compiled from the production text.
+   and gets the timed rule covers have; an ordinary request that adopts it clears the mark. A
+   background read ahead is the exception: it is the longest read there is, so any move stops it at
+   once, and so does any real request queued while it runs (cacheAbortSpeculativeBackground). The
+   harness below is compiled from the production text.
 
 3. A List asks for the background in the same frame as the cover. The cover is a priority request
    (front of the queue) and the background an ordinary one (back), so the worker reads them back to
@@ -31,8 +33,8 @@ timings.
    nothing is pending, one read per frame, only on BDM and HDD pages whose ART folder is already
    listed (a neighbour with no art then costs no device access), never on SIO2, from the selection
    outward with the direction of travel first, and at most ART_READ_AHEAD_DEPTH and (count - 1) / 2
-   rows per side. Coverflow wraps like its carousel. The harness below is compiled from the
-   production text.
+   rows per side. Coverflow wraps like its carousel. Last comes one background: the row the user is
+   heading for. The harness below is compiled from the production text.
 """
 from pathlib import Path
 import re
@@ -151,6 +153,17 @@ static void expect(const char *what, const char *suffix, int speculative, unsign
         failed = 1;
     }
 }
+// The request in flight (from the kept selection) when a real request is queued.
+static void giveWay(const char *what, const char *suffix, int speculative, int want) {
+    Cache cache{suffix};
+    Req req{1, &cache, 0, (unsigned char)speculative};
+    cur = &req;
+    cacheAbortSpeculativeBackground();
+    if (req.abortRequested != want) {
+        printf("FAIL real request queued, %s: abortRequested %d, want %d\n", what, req.abortRequested, want);
+        failed = 1;
+    }
+}
 int main() {
     // The focus change itself (cachePruneStaleFocusArt): the old selection's own pictures stop at once,
     // a cover or a read-ahead waits for its row's request to adopt it.
@@ -160,6 +173,8 @@ int main() {
     expect("stale cover", "COV", 0, 2, 0, 0, 0, 0);
     expect("read-ahead icon", "ICO", 1, 2, 0, 0, 0, 0);
     expect("read-ahead cover", "COV", 1, 2, 0, 0, 0, 0);
+    // A background only read ahead is the longest read there is: any move stops it at once.
+    expect("read-ahead background", "BG", 1, 2, 0, 0, 0, 1);
     // Every frame after (cacheTickArt): an unadopted cover or read-ahead stops once it has run 400 ms.
     expect("read-ahead icon at 100 ms", "ICO", 1, 2, 0, 1, 100000, 0);
     expect("read-ahead icon at 400 ms", "ICO", 1, 2, 0, 1, 400000, 1);
@@ -170,6 +185,12 @@ int main() {
     expect("Info switch, cover", "COV", 0, 2, 1, 1, 0, 1);
     // A read that belongs to the kept selection is never stopped.
     expect("current background", "BG", 0, 1, 1, 1, 999999, 0);
+    expect("current read-ahead background", "BG", 1, 1, 1, 1, 999999, 0);
+    // A real request queued (cacheGetTextureEx): only a background that is only read ahead gives way.
+    giveWay("read-ahead background", "BG", 1, 1);
+    giveWay("selected game's background", "BG", 0, 0);
+    giveWay("read-ahead cover", "COV", 1, 0);
+    giveWay("read-ahead icon", "ICO", 1, 0);
     if (!failed)
         printf("stale abort: old selection's pictures stop at once; covers and read-aheads get the timed rule\n");
     return failed;
@@ -209,6 +230,9 @@ if render:
                         'on screen is stamped) and inside menuSemaId')
 if 'if (lookahead)\n            gArtW.readAhead++;' not in texcache:
     failures.append('texcache.cpp: the HUD L counter must count read-ahead requests, and only those')
+if 'gArtW.readAhead++; // HUD: L\n        else\n            cacheAbortSpeculativeBackground();' not in texcache:
+    failures.append('texcache.cpp: every real request queued must stop a background that is only read ahead, so '
+                    'nothing the user is looking at waits behind the longest read there is')
 coverflow = read('src/gfx/coverflow.cpp')
 if 'return elem != NULL && elem->drawElem == &drawCoverFlow;' not in coverflow:
     failures.append('coverflow.cpp: thmIsCoverflowElem must recognise the carousel by its draw function')
@@ -224,12 +248,13 @@ elif 'elem->type == ELEM_TYPE_COVERFLOW' in ahead:
 AHEAD = r"""
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 enum { BDM_MODE = 0, BDM_MODE7 = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 11, FAV_MODE = 12 };
-enum { ELEM_TYPE_ITEMS_LIST = 1, ELEM_TYPE_GAME_IMAGE = 2, ELEM_TYPE_COVERFLOW = 3 };
+enum { ELEM_TYPE_ITEMS_LIST = 1, ELEM_TYPE_GAME_IMAGE = 2, ELEM_TYPE_COVERFLOW = 3, ELEM_TYPE_BACKGROUND = 4 };
 constexpr int ART_REQUEST_LOOKAHEAD = 2;
 constexpr int COVER_ART_PSBBN = 1;
 #define ART_PSBBN_SUFFIX "PSBBN"
@@ -242,7 +267,13 @@ struct image_cache_t {
     bool isPrefixRelative() const { return rel; }
 };
 struct mutable_image_t { image_cache_t *cache; };
-struct theme_element_t { int type; void *extended; theme_element_t *next; bool coverflow; };
+struct menu_list;
+struct submenu_list;
+struct config_set_t;
+struct theme_element_t {
+    int type; void *extended; theme_element_t *next; bool coverflow;
+    void (*drawElem)(menu_list *, submenu_list *, config_set_t *, theme_element_t *);
+};
 struct theme_elems_t { theme_element_t *first; };
 struct items_list_t { mutable_image_t *decoratorImage; int hidden; theme_element_t *coverElem; };
 struct submenu_item { int id; int isFolder; };
@@ -250,6 +281,8 @@ struct submenu_list { submenu_item item; submenu_list *prev, *next; };
 struct item_list_t { int mode; void *source; };
 struct menu_item { void *userdata; submenu_list *submenu, *last; int icon_id; };
 struct menu_list { menu_item *item; };
+static void drawGameImage(menu_list *, submenu_list *, config_set_t *, theme_element_t *) {}
+static void drawStaticImage(menu_list *, submenu_list *, config_set_t *, theme_element_t *) {}
 
 static int gEnableArt = 1, gCoverArt = 0;
 static bool pending, refuse, busyMusic, sio2, redirect;
@@ -321,15 +354,18 @@ static void reset(int n) {
     listedDirs = {"mass0:/ART"};
     inRam.clear();
     asked.clear();
+    sReadAheadLast = NULL, sReadAheadBackward = false, sReadAheadRun = 0; // a fresh page: nothing seen yet
 }
-// Moves the selection from `from` to `to` (setting the direction of travel) without reading anything.
-static void moveTo(theme_elems_t *family, int from, int to) {
+// The user moves through `path` (row numbers) without anything being read on the way.
+static void visit(theme_elems_t *family, std::initializer_list<int> path) {
     bool held = pending;
     pending = true;
-    thmReadAheadNeighbourArt(family, &menu, &rows[from]);
-    thmReadAheadNeighbourArt(family, &menu, &rows[to]);
+    for (int at : path)
+        thmReadAheadNeighbourArt(family, &menu, &rows[at]);
     pending = held;
 }
+// One move, from `from` to `to`: the direction of travel is known.
+static void moveTo(theme_elems_t *family, int from, int to) { visit(family, {from, to}); }
 // One frame per read: each read lands before the next frame. The order the reads were asked in.
 static std::string browse(theme_elems_t *family, int at) {
     std::string order;
@@ -374,6 +410,13 @@ int main() {
     theme_elems_t listPage{&plainElem}, decoratedPage{&decoratedElem}, hiddenPage{&hiddenElem};
     theme_elems_t smallPage{&smallListElem}, flowPage{&flowElem};
     altElem = &appsElem;
+    image_cache_t bg{'B', 2, "ART", "BG", true, false}, themeBg{'B', 2, "ART", "BG", false, false};
+    mutable_image_t bgImg{&bg}, themeBgImg{&themeBg};
+    theme_element_t listBg{ELEM_TYPE_BACKGROUND, &bgImg, &plainElem, false, drawGameImage};
+    theme_element_t flowBg{ELEM_TYPE_BACKGROUND, &bgImg, &flowElem, false, drawGameImage};
+    theme_element_t staticBg{ELEM_TYPE_BACKGROUND, &bgImg, &plainElem, false, drawStaticImage};
+    theme_element_t pathBg{ELEM_TYPE_BACKGROUND, &themeBgImg, &plainElem, false, drawGameImage};
+    theme_elems_t bgListPage{&listBg}, bgFlowPage{&flowBg}, staticBgPage{&staticBg}, pathBgPage{&pathBg};
 
     // From the selection outward, the direction of travel first, 8 rows a side (a 20-slot cache allows 9).
     reset(30), moveTo(&listPage, 9, 10);
@@ -408,6 +451,40 @@ int main() {
     reset(30), moveTo(&listPage, 9, 10);
     redirect = true;
     expect("Favourites, other kind not listed", browse(&listPage, 10), "C12 C8 C14 C6 C16 C4 C18 C2");
+
+    // Last, the background of the row the user is heading for: one, in the direction of travel, once they have moved
+    // the same way twice. A List ends where it ends, a Coverflow wraps; a folder, a static background or a
+    // theme-folder picture gets none.
+    reset(30), visit(&bgListPage, {8, 9, 10});
+    expect("List, then the next background", browse(&bgListPage, 10),
+           "C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2 B11");
+    reset(30), visit(&bgListPage, {12, 11, 10});
+    expect("List moving up, then the background above", browse(&bgListPage, 10),
+           "C9 C11 C8 C12 C7 C13 C6 C14 C5 C15 C4 C16 C3 C17 C2 C18 B9");
+    reset(30), visit(&bgListPage, {27, 28, 29});
+    expect("List at the end: no background after it", browse(&bgListPage, 29), "C28 C27 C26 C25 C24 C23 C22 C21");
+    reset(30), visit(&bgFlowPage, {27, 28, 29});
+    expect("Coverflow at the end: the first game's background", browse(&bgFlowPage, 29),
+           "C0 C28 C1 C27 C2 C26 C3 C25 C4 C24 C5 C23 C6 C22 C7 C21 B0");
+    reset(30), visit(&bgListPage, {8, 9, 10});
+    rows[11].item.isFolder = 1;
+    expect("next row a folder: no background", browse(&bgListPage, 10),
+           "C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    reset(30), visit(&staticBgPage, {8, 9, 10});
+    expect("static background", browse(&staticBgPage, 10), "C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    reset(30), visit(&pathBgPage, {8, 9, 10});
+    expect("background from the theme folder", browse(&pathBgPage, 10),
+           "C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    // The other slot holds the game the user came from: it is not given up until they have moved the same way twice.
+    reset(30), moveTo(&bgListPage, 9, 10);
+    expect("one move: no background yet", browse(&bgListPage, 10),
+           "C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    reset(30), visit(&bgListPage, {8, 9, 10, 9});
+    expect("back and forth: no background", browse(&bgListPage, 9),
+           "C8 C10 C7 C11 C6 C12 C5 C13 C4 C14 C3 C15 C2 C16 C1 C17");
+    reset(30), visit(&bgListPage, {8, 9, 10, 20});
+    expect("a jump: no background", browse(&bgListPage, 20),
+           "C21 C19 C22 C18 C23 C17 C24 C16 C25 C15 C26 C14 C27 C13 C28 C12");
 
     // Only where a miss is answered from RAM: the folder must be listed (and ART/PSBBN too for PSBBN covers).
     reset(30);
@@ -469,8 +546,9 @@ int main() {
 """
 
 stale_fn = function_text(artload, 'artload.cpp', 'static void artAbortStaleInFlight(')
-if stale_fn and not failures:
-    compile_and_run('stale_abort', STALE.replace('@FUNCTION@', stale_fn))
+give_fn = function_text(artload, 'artload.cpp', 'void cacheAbortSpeculativeBackground(')
+if stale_fn and give_fn and not failures:
+    compile_and_run('stale_abort', STALE.replace('@FUNCTION@', stale_fn + '\n' + give_fn))
 if ahead and not failures:
     compile_and_run('read_ahead', AHEAD.replace('@CODE@', ahead))
 

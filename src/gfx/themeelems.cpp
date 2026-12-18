@@ -2770,10 +2770,12 @@ void drawBDMIndex(struct menu_list *menu, struct submenu_list *item, config_set_
 //  - From the selection outward, the direction of travel first, at most ART_READ_AHEAD_DEPTH and (count - 1) / 2
 //    rows per side, so the selection and everything read ahead fit the cache together. It runs after the page is
 //    drawn: every picture on screen this frame is already stamped and cannot be the slot a read-ahead takes.
+//  - Last, the one background of the row the user is heading for (readAheadNextBackground).
 constexpr int ART_READ_AHEAD_DEPTH = 8;
 
 static const struct submenu_list *sReadAheadLast; // the selection last seen: compared, never dereferenced
 static bool sReadAheadBackward;
+static int sReadAheadRun; // one-row moves in a row the same way, up to 2 (readAheadNextBackground waits for 2)
 
 // A completed listing of the folder this cache reads from, and of ART/PSBBN when Cover Art PSBBN looks there first.
 static bool readAheadListed(const char *prefix, image_cache_t *cache)
@@ -2841,16 +2843,48 @@ static bool readAheadWalk(struct menu_list *menu, item_list_t *list, const char 
     return false;
 }
 
+// Last, once every neighbour above is in RAM: the background of the row the user is heading for. One only -- a
+// background is shown for the selection alone, and its cache holds two: the one on screen and the one before it,
+// which this replaces. So it is read only once the user has moved the same way twice: someone going back and forth
+// between two games keeps both. A move or a real request stops it at once (artAbortStaleInFlight,
+// cacheAbortSpeculativeBackground), so it pays off only when it lands before the user moves, and a wrong guess
+// costs one read chunk.
+static void readAheadNextBackground(theme_elems_t *family, struct menu_list *menu, item_list_t *list, const char *prefix,
+                                    struct submenu_list *row, bool ring)
+{
+    struct submenu_list *next = sReadAheadBackward ? row->prev : row->next;
+    if (next == NULL && ring)
+        next = sReadAheadBackward ? menu->item->last : menu->item->submenu;
+    if (next == NULL || next == row || next->item.isFolder)
+        return;
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        if (elem->type != ELEM_TYPE_BACKGROUND || elem->drawElem != drawGameImage)
+            continue;
+        theme_element_t *drawn = thmGetElemForItem(menu, next, elem);
+        mutable_image_t *image = drawn != NULL ? (mutable_image_t *)drawn->extended : NULL;
+        if (image != NULL && image->cache != NULL && readAheadListed(prefix, image->cache))
+            getGameImageTextureEx(image->cache, list, &next->item, ART_REQUEST_LOOKAHEAD);
+        return; // a page draws one background
+    }
+}
+
 void thmReadAheadNeighbourArt(theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
 {
     if (row == NULL)
         return;
     // The direction of travel, kept on every frame whether or not anything is read.
     if (row != sReadAheadLast) {
-        if (row->prev != NULL && row->prev == sReadAheadLast)
-            sReadAheadBackward = false;
-        else if (row->next != NULL && row->next == sReadAheadLast)
-            sReadAheadBackward = true;
+        const bool forward = row->prev != NULL && row->prev == sReadAheadLast;
+        const bool backward = row->next != NULL && row->next == sReadAheadLast;
+        if (forward || backward) {
+            if (backward != sReadAheadBackward)
+                sReadAheadRun = 1;
+            else if (sReadAheadRun < 2)
+                sReadAheadRun++;
+            sReadAheadBackward = backward;
+        } else {
+            sReadAheadRun = 0; // a jump (a page, a letter, another device): nothing says where the user goes next
+        }
         sReadAheadLast = row;
     }
 
@@ -2865,6 +2899,7 @@ void thmReadAheadNeighbourArt(theme_elems_t *family, struct menu_list *menu, str
     if (prefix == NULL || prefix[0] == '\0')
         return;
 
+    bool ring = false; // the page is a Coverflow: the row after the last is the first
     for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
         if (elem->type == ELEM_TYPE_ITEMS_LIST && elem->extended != NULL && !thmElemSkipsDevice(elem, menu->item->icon_id)) {
             items_list_t *itemsList = (items_list_t *)elem->extended;
@@ -2877,10 +2912,13 @@ void thmReadAheadNeighbourArt(theme_elems_t *family, struct menu_list *menu, str
             if (cover != NULL && readAheadWalk(menu, list, prefix, row, cover, NULL, false))
                 return;
         } else if (thmIsCoverflowElem(elem)) { // typed GAME_IMAGE: no element is ever ELEM_TYPE_COVERFLOW
+            ring = true;
             if (readAheadWalk(menu, list, prefix, row, elem, NULL, true))
                 return;
         }
     }
+    if (sReadAheadRun >= 2)
+        readAheadNextBackground(family, menu, list, prefix, row, ring);
 }
 
 void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)

@@ -631,12 +631,15 @@ static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int
     if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
         const char *suffix = cur->cache->suffix();
         const bool isCov = suffix != NULL && strcmp(suffix, "COV") == 0;
+        const bool isBg = suffix != NULL && strcmp(suffix, "BG") == 0;
         // A cover, or anything only read ahead, may be what the row the user just moved ONTO asks
         // for next: that row's request adopts the running read later in this same frame
         // (cachePruneStaleFocusArt runs inside updateFocus, before the adopting lookup). Stopping a
         // read-ahead here killed it exactly when it became useful. Both get the timed rule; the old
-        // selection's own pictures (background, icon, screenshots) stop at once.
-        const bool deferred = isCov || cur->speculative;
+        // selection's own pictures (background, icon, screenshots) stop at once. So does a background
+        // only read ahead (the next row's): it is the longest read there is, and the cover of the row
+        // the user is on now must not wait behind it. It pays off only when it lands before they move.
+        const bool deferred = isCov || (cur->speculative && !isBg);
         const int elapsedUs = (int)(now - sArtLoadStart);
         if (!deferred || forceCov ||
             (allowTimedCov && sArtLoadStartValid && elapsedUs >= (int)ART_STALE_COV_ABORT_US))
@@ -648,6 +651,19 @@ static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int
 void cacheAbortStaleFocusArt(void)
 {
     artAbortStaleInFlight(gArtW.focusEpoch, 1, 1);
+}
+
+void cacheAbortSpeculativeBackground(void)
+{
+    if (!gArtW.running)
+        return;
+
+    DIntr();
+    load_image_request_t *cur = gArtQ.current();
+    if (cur != NULL && cur->speculative && cur->cache != NULL && cur->cache->suffix() != NULL &&
+        strcmp(cur->cache->suffix(), "BG") == 0)
+        cur->abortRequested = 1;
+    EIntr();
 }
 
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)

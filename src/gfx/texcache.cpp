@@ -700,6 +700,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             gArtQ.push(req);
         if (lookahead)
             gArtW.readAhead++; // HUD: L
+        else
+            cacheAbortSpeculativeBackground(); // a real request never waits behind the next row's background
         cacheWakeArtWorker();
     }
 

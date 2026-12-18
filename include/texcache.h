@@ -322,6 +322,9 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
 // Abort any in-flight art read from an earlier selection immediately (including covers),
 // used when switching to the Info screen so Info artwork does not wait behind a scrolled-past cover.
 void cacheAbortStaleFocusArt(void);
+// Stop an in-flight background that only the neighbour read-ahead asked for (the next row's). Called
+// whenever a real request is queued: nothing the user is looking at waits behind the longest read there is.
+void cacheAbortSpeculativeBackground(void);
 
 // Stop servicing queued cover art for the rest of the process. TEARDOWN ONLY.
 //
