@@ -28,7 +28,7 @@ DEVICES = {
               "keep": BDM_GAME + ("iLinkman", "IEEE1394_bd_mini")},
     # The internal drive in both formats (APA/PFS and exFAT) and DESR DVR ISOs.
     "hdd": {"title": "HDD", "define": "RIPTOPLITE_HDD",
-            "keep": BDM_GAME + ("bdm_ata_cdvdman", "xhdd", "hdpro_atad", "ps2hdd_osd", "fs-osd", "hdd_cdvdman",
+            "keep": BDM_GAME + ("bdm_ata_cdvdman", "xhdd", "igrexit", "hdpro_atad", "ps2hdd_osd", "fs-osd", "hdd_cdvdman",
                                 "hdd_hdpro_cdvdman", "hdd_mcemu", "pvrdrv", "dvrfile")},
     "smb": {"title": "SMB", "define": "RIPTOPLITE_SMB",
             "keep": ("nbns", "smbman_ra", "smb2man", "smb_cdvdman", "smb2_cdvdman", "smb_mcemu", "smbinit",

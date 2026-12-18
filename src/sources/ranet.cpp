@@ -123,6 +123,11 @@ constexpr int RA_POLL_MS = 25;    /* pause between polls for a reply */
    a fast failure. */
 constexpr int RA_WAIT_ROUNDS = 20;
 constexpr int RA_WAIT_PAUSE_MS = 500;
+/* Unanswered rounds in a row before giving up on a PC that already said WAIT (xeRAbora 2.4.0's
+   loader, hacan359). The client answers from one loop that also retries its login (blocking) and
+   serves its page, so one silent round after WAIT does not mean it is gone. A PC that never
+   answered still fails fast. */
+constexpr int RA_WAIT_SILENT = 4;
 
 /* Per-call non-blocking receive. The socket is also set non-blocking via
    fcntl (see Ranet::openPcSocket), but on the menu's netman lwIP stack that
@@ -1061,12 +1066,21 @@ int Ranet::raqAsk(int sock, struct sockaddr_in *to, const char *req)
 {
     int got = ask(sock, to, req, rx_, sizeof(rx_));
 
-    for (int w = 0; got > 0 && w < RA_WAIT_ROUNDS && strncmp(rx_, "RAA1 WAIT", 9) == 0; w++) {
-        DelayThread(RA_WAIT_PAUSE_MS * 1000);
-        got = ask(sock, to, req, rx_, sizeof(rx_));
-    }
     if (got <= 0)
         return -2;
+    /* WAIT: the PC hears us and is asking the RetroAchievements server. Keep asking while it says
+       so; RA_WAIT_SILENT rounds in a row without a reply end the wait as "no reply". */
+    for (int w = 0, silent = 0; w < RA_WAIT_ROUNDS && strncmp(rx_, "RAA1 WAIT", 9) == 0; w++) {
+        DelayThread(RA_WAIT_PAUSE_MS * 1000);
+        got = ask(sock, to, req, rx_, sizeof(rx_));
+        if (got > 0) {
+            silent = 0;
+            continue;
+        }
+        if (++silent >= RA_WAIT_SILENT)
+            return -2;
+        snprintf(rx_, sizeof(rx_), "RAA1 WAIT"); // still waiting on what the PC said last
+    }
     if (strncmp(rx_, "RAA1 WAIT", 9) == 0)
         return -7;
     return strncmp(rx_, "RAA1 OK ", 8) == 0 ? 0 : 1;

@@ -9,6 +9,8 @@
 #include "include/util.h"
 #include "include/iosupport.h"
 #include "include/system.h"
+#include "include/igrhdd.h"
+#include "include/igrexit_path.h"
 #include "include/supportbase.h"
 #include "include/supportbaseint.h" // SupportBase gSupportBase
 #include "include/folderbrowse.h"   // FOLDER_SUB_MAX + folder-browse subpath state
@@ -491,7 +493,7 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
             } else {
                 // need to mount and read SYSTEM.CNF
                 char startup[GAME_STARTUP_MAX];
-                int MountFD = fileXioMount("iso:", fullpath, FIO_MT_RDONLY);
+                int MountFD = (sysLoadIsofsModule() == 0) ? fileXioMount("iso:", fullpath, FIO_MT_RDONLY) : -1;
 
                 if (MountFD < 0 || GetStartupExecName("iso:/SYSTEM.CNF;1", startup, GAME_STARTUP_MAX - 1) != 0) {
                     fileXioUmount("iso:");
@@ -1046,6 +1048,35 @@ void sbEnsureIgrUsbDrivers(int compatmask)
     gSupportBase.ensureIgrUsbDrivers(compatmask);
 }
 
+struct warned_hdd_path_t
+{
+    struct warned_hdd_path_t *next;
+    char path[sizeof(gExitPath)];
+};
+
+static warned_hdd_path_t *sWarnedHddPaths = NULL;
+
+static int sbHddPathAlreadyWarned(const char *path)
+{
+    for (warned_hdd_path_t *node = sWarnedHddPaths; node != NULL; node = node->next) {
+        if (strcmp(node->path, path) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void sbRememberWarnedHddPath(const char *path)
+{
+    if (sbHddPathAlreadyWarned(path))
+        return;
+    warned_hdd_path_t *node = static_cast<warned_hdd_path_t *>(malloc(sizeof(*node)));
+    if (node == NULL)
+        return;
+    snprintf(node->path, sizeof(node->path), "%s", path);
+    node->next = sWarnedHddPaths;
+    sWarnedHddPaths = node;
+}
+
 void SupportBase::ensureIgrUsbDrivers(int compatmask)
 {
     static const char *names[2] = {"USBD.IRX", "USBHDFSD.IRX"};
@@ -1055,10 +1086,27 @@ void SupportBase::ensureIgrUsbDrivers(int compatmask)
     int mc, i, need[2] = {0, 0}, rc = 0;
     char dir[16], path[2][32], msg[512];
 
-    if (igrUsbAsked_ || (compatmask & COMPAT_MODE_6) || strncmp(gExitPath, "mass", 4) != 0)
+    if (compatmask & COMPAT_MODE_6)
         return;
     if ((gAutoLaunchGame != NULL) || (gAutoLaunchBDMGame != NULL))
         return; // nobody at the pad to answer
+
+    if (igrClassifyHddPath(gExitPath) != IGR_HDD_MODE_NONE) {
+        if (!sbHddPathAlreadyWarned(gExitPath)) {
+            int mode = IGR_HDD_MODE_NONE;
+            if (igrParseHddPath(gExitPath, &mode, NULL, 0, NULL, 0, NULL, 0) < 0) {
+                sbRememberWarnedHddPath(gExitPath);
+                host::ui().msgBox(_l(_STR_IGR_HDD_PATH_INVALID), 0, NULL);
+            } else if (!sysIgrHddSupportedForPath(gExitPath)) {
+                sbRememberWarnedHddPath(gExitPath);
+                host::ui().msgBox(_l(_STR_IGR_HDD_DRIVERS_MISSING), 0, NULL);
+            }
+        }
+        return;
+    }
+
+    if (igrUsbAsked_ || strncmp(gExitPath, "mass", 4) != 0)
+        return;
 
     // The core commits to mc0 once mc0's USBD.IRX loads, and tries mc1 only when it does not, so
     // mc1 is not even looked at then (two memory card reads fewer on every launch).

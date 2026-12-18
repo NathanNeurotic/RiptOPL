@@ -192,6 +192,7 @@ static int isValidIsoName(char *name, int *len)
     *len = (int)(dot - name);
     return GAME_FORMAT_ISO;
 }
+static int sysLoadIsofsModule(void) { return 0; }
 static int fileXioMount(const char *m, const char *p, int f) { (void)m; (void)p; (void)f; return 0; }
 static int fileXioUmount(const char *m) { (void)m; return 0; }
 static int GetStartupExecName(const char *p, char *o, int n) { (void)p; snprintf(o, n, "SLUS_000.01"); return 0; }

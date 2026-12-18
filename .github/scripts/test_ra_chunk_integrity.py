@@ -25,7 +25,7 @@ program = r'''
 #include "include/ranet.h"
 struct sockaddr_in { struct {unsigned int s_addr;} sin_addr; };
 struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
-constexpr int RA_CHUNK=896, RA_WAIT_ROUNDS=20, RA_WAIT_PAUSE_MS=500, RA_LINK_BUSY=-8, RA_LINK_MSTACK=0x10000;
+constexpr int RA_CHUNK=896, RA_WAIT_ROUNDS=20, RA_WAIT_PAUSE_MS=500, RA_WAIT_SILENT=4, RA_LINK_BUSY=-8, RA_LINK_MSTACK=0x10000;
 enum {RA_MODE_XERABORA, RA_MODE_CADUCEUS};
 static int gRAMode = RA_MODE_XERABORA;
 enum {_STR_RA_SUPPORTED,_STR_RA_ACHIEVEMENTS_FULL,_STR_RA_ACHIEVEMENTS,_STR_RA_WL_NOT_SAVED};

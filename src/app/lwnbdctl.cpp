@@ -76,6 +76,19 @@
 // ----------------------------------------------------------
 
 
+static void restoreAudioAfterReset(void)
+{
+    if (gEnableSFX || gEnableBGM) {
+        audioInit();
+        if (gEnableSFX)
+            sfxInit(0);
+        else
+            audioSetVolume();
+        if (gEnableBGM)
+            bgmStart();
+    }
+}
+
 constexpr int LWNBD_ART_DRAIN_TICKS = 500;
 constexpr int LWNBD_IO_DRAIN_TICKS = 1000;
 
@@ -229,10 +242,7 @@ static void unloadLwnbdSvr(void)
     // init all supports again
     initAllSupport(1);
 
-    audioInit();
-    sfxInit(0);
-    if (gEnableBGM)
-        bgmStart();
+    restoreAudioAfterReset();
 }
 
 void handleLwnbdSrv()
@@ -315,10 +325,7 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
         DelayThread(50 * 1000);                               // 50 ms; delay() is a long busy loop
     ioBlockOps(0);
     initAllSupport(1);
-    audioInit();
-    sfxInit(0);
-    if (gEnableBGM)
-        bgmStart();
+    restoreAudioAfterReset();
     return 0;
 }
 #endif

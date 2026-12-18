@@ -59,7 +59,9 @@ int handle_rx_udp(const uint8_t *hdr, uint16_t hdr_len)
     dport = ntohs(pkt->udp.port_dst);
 
     for (i = 0; i < UDP_MAX_PORTS; i++) {
-        if (dport == udp_ports[i].port_src)
+        /* A free slot has port 0 and no handler: a datagram for port 0 is dropped, not dispatched
+           through NULL (xeRAbora 2.6.0's ministack, hacan359). */
+        if (udp_ports[i].handler != NULL && dport == udp_ports[i].port_src)
             return udp_ports[i].handler(&udp_ports[i], udp_ports[i].handler_arg, hdr, hdr_len);
     }
 

@@ -108,6 +108,7 @@ static int sysVMCCardState(const char *path) { (void)path; return -1; } // canno
 #define read fake_read
 #define close fake_close
 #define unlink fake_unlink
+static int sysLoadGenVmcModule(void) { return 0; }
 #define fileXioDevctl fake_devctl
 @FUNCTION@
 int main(void) {

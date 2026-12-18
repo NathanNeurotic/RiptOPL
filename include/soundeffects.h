@@ -24,6 +24,8 @@ public:
     SoundEffects &operator=(const SoundEffects &) = delete;
 
     int init(int bootSnd);
+    int isLoaded(void) const { return loaded_; }
+    void resetState(void) { loaded_ = 0; }
     int soundDuration(int id);
     void playDiag(unsigned int *lastMs, unsigned int *maxMs);
     void play(int id);
@@ -45,6 +47,7 @@ private:
     };
     struct audsrv_adpcm_t adpcm_[SFX_COUNT] = {};
     int cursorChannel_ = 0;
+    int loaded_ = 0;
     unsigned int lastPlayMs_ = 0;
     unsigned int maxPlayMs_ = 0;
 };

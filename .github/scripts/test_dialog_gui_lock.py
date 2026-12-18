@@ -415,7 +415,7 @@ def check_switch_locks():
         theme_takers = ('thmAddElements', 'thmReinit', 'thmSetGuiValue', 'thmSetView', 'thmCycleView',
                         'thmRefreshDisplayLayout', 'thmRefreshGridLayout', 'thmReload', 'thmInit')
         lang_locked = ('lngLoadFromFile', 'lngSetGuiValueLocked')
-    check_switch_lock(theme, theme_takers, ('thmLoad', 'setGuiValueLocked', 'thmSetGuiValueLocked',
+    check_switch_lock(theme, theme_takers, ('thmLoad', 'thmLoadBootSplash', 'setGuiValueLocked', 'thmSetGuiValueLocked',
                                             'thmSetViewLocked', 'thmCycleViewLocked'))
     check_switch_lock(lang, ('lngSetGuiValue',), lang_locked)
     for name in ('thmLoad', 'lngLoadFromFile'):
@@ -423,7 +423,7 @@ def check_switch_locks():
         if not list(lock.calls(name)):
             failures.append('%s: %s() is never called' % (lock.rel, name))
 
-    check_created_first(THEMES_FILE, 'void thmInit(', 'thmSwitchSema', 'thmLoad(NULL);')
+    check_created_first(THEMES_FILE, 'void thmInit(', 'thmSwitchSema', 'thmLoadBootSplash();')
     check_created_first(LANG_FILE, 'void lngInit(', 'lngSwitchSema', 'lngAddLanguages(')
     boot = blank_literals(strip_comments(read(OPL_FILE)))
     first = {}
@@ -451,6 +451,7 @@ for rel in DIALOG_FILES:
 check_keyboard()
 check_deferred()
 check_swap(THEMES_FILE, 'static int thmLoad(', 'gTheme = newT;', 'thmFree(curT);')
+check_swap(THEMES_FILE, 'static int thmLoadBootSplash(', 'gTheme = newT;', 'thmFree(curT);')
 check_swap(LANG_FILE, 'static int lngLoadFromFile(', 'lang_strs = newL;', 'lngFreeFromFile(curL);')
 check_swap(LANG_FILE, 'int lngSetGuiValue(' if CPP else 'static int lngSetGuiValueLocked(', 'lang_strs = internalEnglish;',
            'lngFreeFromFile(oldL);')

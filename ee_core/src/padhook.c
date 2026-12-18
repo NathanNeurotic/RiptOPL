@@ -654,7 +654,7 @@ void IGR_Exit(s32 exit_code)
     USE_LOCAL_EECORE_CONFIG;
     // Execute home loader
     if (config->ExitPath[0] != '\0')
-        ExecPS2(IGR_ExitElfEntry, &_gp, 0, NULL);
+        ExecPS2(config->igrExitEntry ? config->igrExitEntry : IGR_ExitElfEntry, &_gp, 0, NULL);
 
     // Return to PS2 Browser
     Exit(exit_code);

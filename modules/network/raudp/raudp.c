@@ -1612,7 +1612,12 @@ static void ra_thread(void *arg)
     ra_frame_init();
 
     for (;;) {
-        int pending = ra_snap_pending();
+        /* Without a watch list (the network gamepad in an untracked game) no telemetry is sent, only
+           the heartbeat and RAI1, as upstream (xeRAbora 2.3.0's OPL, hacan359). A header-only RA15
+           has the PC client start that game, warn that it has no image hash, or look for a set the
+           console does not track. A tracked game whose first snapshot is not written yet still sends
+           header-only packets, so the PC has its serial early. */
+        int pending = ra_snap == NULL ? 0 : ra_snap_pending();
 
         if (pending > 0) {
             ra_send_one();
@@ -1620,7 +1625,7 @@ static void ra_thread(void *arg)
         } else if (pending < 0) {
             if (iter % RA_IDLE_TICKS == 0)
                 ra_send_one();
-        } else if (++idle >= RA_KEEPALIVE_TICKS) {
+        } else if (ra_snap != NULL && ++idle >= RA_KEEPALIVE_TICKS) {
             ra_send_one();
             idle = 0;
         }

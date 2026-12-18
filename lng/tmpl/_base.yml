@@ -305,7 +305,7 @@ gui_strings:
 - label: BDM_PREFIX
   string: BDM Prefix Path
 - label: HINT_EXITPATH
-  string: "Boots a custom ELF after an IGR. Use a memory card (mc0:/mc1:) or a FAT32 USB drive (mass:/); for USB, RiptOPL offers to add the drivers the reset needs to the memory card's SYS-CONF folder. MMCE can't be reached after the reset; chain through an MC loader like PS2BBL."
+  string: "Boots a custom ELF after an IGR. Use mc0:/mc1:, FAT32 USB (mass:/), internal APA HDD (hdd0:<partition>:pfs:/...), or internal exFAT HDD (ata0:/...). For USB, RiptOPL offers to add the drivers to SYS-CONF. MMCE can't be reached after reset; chain through an MC loader like PS2BBL."
 - label: HINT_SPINDOWN
   string: Value in minute(s), 0 to disable spin down.
 - label: HDD_SPINDOWN
@@ -3230,3 +3230,9 @@ gui_strings:
 - comment: Nonblocking warning before a Neutrino launch when GameID targets a physical memory card holding Neutrino files.
   label: MMCE_GAMEID_NEUTRINO_CARD_WARNING
   string: "GameID may make Neutrino files on this memory card inaccessible. Move Neutrino to another device or disable GameID if the launch fails."
+- comment: "Shown once before launching an OPL-core game when IGR Path starts with hdd0: or ata: but is malformed."
+  label: IGR_HDD_PATH_INVALID
+  string: "The internal HDD IGR Path is not in a valid format. Use hdd0:<partition>:pfs:/path.elf for APA or ata0:/path.elf for exFAT HDD. IGR will fall back to the PS2 browser."
+- comment: Shown once before launching an OPL-core game when an internal HDD IGR Path is set on a RiptOPLite build that omits the required HDD drivers.
+  label: IGR_HDD_DRIVERS_MISSING
+  string: "This build does not include the internal HDD drivers needed for that IGR Path. Use a full RiptOPL build, RiptOPLite with HDD support, or an mc0:/ or mass:/ path. IGR will fall back to the PS2 browser."
