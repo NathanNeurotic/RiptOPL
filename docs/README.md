@@ -1,6 +1,6 @@
 # RiptOPL documentation
 
-Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (373 rows pinned to `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` with the 2026-12-12 re-audit and 2026-12-13 FGOPL coverage pass; 0 `UNKNOWN/UNVERIFIED`). The [2026-12-12 findings record](FORK-GAPS-FINDINGS-2026-12-12.md) tracks every change from the November snapshots. Source/branch/release evidence and console acceptance are recorded separately.
+Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (380 rows pinned to `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` with the 2026-12-12 re-audit, the 2026-12-13 FGOPL coverage pass and the 2026-12-18 Neutrino release refresh; 0 `UNKNOWN/UNVERIFIED`). The [2026-12-12 findings record](FORK-GAPS-FINDINGS-2026-12-12.md) tracks every change from the November snapshots, and the [2026-12-18 findings record](FORK-GAPS-FINDINGS-2026-12-18.md) the Neutrino v1.9.0-beta4 and v1.9.0-beta5 refresh. Source/branch/release evidence and console acceptance are recorded separately.
 
 Start with [installation and first boot](https://nathanneurotic.github.io/RiptOPL/install.html)
 and [your first game](https://nathanneurotic.github.io/RiptOPL/getting-started.html).
@@ -58,7 +58,7 @@ See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneur
 
 [ps2build migration](PS2BUILD-MIGRATION.md), the [C++ conversion plan](CPP-CONVERSION-PLAN.md) and the
 [parity ledger](UPSTREAM-PARITY-2026-10-12.md) record how RiptOPL tracks Open-PS2-Loader.
-[RiptOPL fork-gap register](FORK-GAPS.md) is the current comparison against `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` (see [2026-12-12 findings](FORK-GAPS-FINDINGS-2026-12-12.md) for the delta record); earlier snapshots ([November 1 status](FORK-GAP-STATUS-2026-11-01.md) and the
+[RiptOPL fork-gap register](FORK-GAPS.md) is the current comparison against `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` (see the [2026-12-12 findings](FORK-GAPS-FINDINGS-2026-12-12.md) and [2026-12-18 findings](FORK-GAPS-FINDINGS-2026-12-18.md) for the delta records); earlier snapshots ([November 1 status](FORK-GAP-STATUS-2026-11-01.md) and the
 [October 28 status](FORK-GAP-STATUS-2026-10-28.md)) remain as dated history.
 [Learning across PS2 loader projects](FORK-COLLABORATION.md) says what evidence a candidate from
 another fork needs before it is ported, and [Maintaining documentation](MAINTAINING-DOCS.md) says
