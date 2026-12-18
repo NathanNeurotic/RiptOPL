@@ -235,6 +235,13 @@ int guiNetProtocolNeedsRestart(void)
             return 1;
     }
 
+    // Changing the UDPFS server IP filter while udpfs_ioman or udpfs_bd is resident requires a
+    // restart so the module reloads with the new server= argument.
+    if (resident == NET_PROTO_UDPFS && gNetworkProtocol == NET_PROTO_UDPFS && udpfsServerIpNeedsRestart())
+        return 1;
+    if (resident == NET_PROTO_UDPFSBD && gNetworkProtocol == NET_PROTO_UDPFSBD && bdmUdpfsServerIpNeedsRestart())
+        return 1;
+
     return gNetworkProtocol != resident;
 }
 
@@ -685,7 +692,7 @@ static void httpTestWorker(void)
 
 static int netConfigUpdater(int modified)
 {
-    int showAdvancedOptions, isNetBIOS, isDHCPEnabled, netProto, isSMB, isHTTP, isNFS, isServer, isUdp, i;
+    int showAdvancedOptions, isNetBIOS, isDHCPEnabled, netProto, isSMB, isHTTP, isNFS, isServer, isUDPFS, isUdp, i;
 
     if (modified) {
         diaGetInt(diaNetConfig, NETCFG_SHOW_ADVANCED_OPTS, &showAdvancedOptions);
@@ -703,6 +710,7 @@ static int netConfigUpdater(int modified)
 #endif
         diaGetInt(diaNetConfig, CFG_NETPROTOCOL, &netProto);
         isSMB = netProto == 0;
+        isUDPFS = netProto == 1;
         isHTTP = netProto == 3;
         isNFS = netProto == 4;
         isServer = isSMB || isNFS; // the server's address rows serve both
@@ -797,6 +805,13 @@ static int netConfigUpdater(int modified)
             diaSetVisible(diaNetConfig, NETCFG_HTTP_DOT_0 + i, isHTTP);
         for (i = 0; i < 4; i++)
             diaSetVisible(diaNetConfig, NETCFG_HTTP_IP_0 + i, isHTTP);
+
+        // Optional UDPFS server IP filter, shown only for UDPFS.
+        diaSetVisible(diaNetConfig, NETCFG_LBL_UDPFS_SERVER, isUDPFS);
+        for (i = 0; i < 3; i++)
+            diaSetVisible(diaNetConfig, NETCFG_UDPFS_DOT_0 + i, isUDPFS);
+        for (i = 0; i < 4; i++)
+            diaSetVisible(diaNetConfig, NETCFG_UDPFS_IP_0 + i, isUDPFS);
 
         // Protocol: lock Access to Files for SMB and to IMG for UDPBD (only UDPFS offers the free
         // toggle) -- snap the value so a stale IMG left over from UDPFS can never mis-derive to
@@ -963,6 +978,8 @@ int guiShowNetConfig(void)
     int netAccessVal = (netProtoVal == 1) ? gUdpfsAccessMode : guiNetProtocolAccess(guiNetProtocolShown());
     for (i = 0; i < 4; ++i)
         diaSetInt(diaNetConfig, NETCFG_HTTP_IP_0 + i, gHttpServerIp[i]);
+    for (i = 0; i < 4; ++i)
+        diaSetInt(diaNetConfig, NETCFG_UDPFS_IP_0 + i, gUdpfsServerIp[i]);
     diaSetInt(diaNetConfig, NETCFG_HTTP_PORT, gHttpPort);
     diaSetString(diaNetConfig, NETCFG_HTTP_BASE, gHttpBasePath);
     snprintf(nfsExportEdit, sizeof(nfsExportEdit), "%s", gNfsExport);
@@ -979,6 +996,8 @@ int guiShowNetConfig(void)
     diaSetEnabled(diaNetConfig, CFG_SMBDIALECT, netProtoVal == 0 || (!LITE_HAS_NET_SOURCE && LITE_HAS_SMB_SHARE));
     netConfigDhcpPreference = ps2_ip_use_dhcp;
     const int udpfsAccessBefore = gUdpfsAccessMode;
+    int udpfsServerBefore[4];
+    memcpy(udpfsServerBefore, gUdpfsServerIp, sizeof(udpfsServerBefore));
     netConfigUdpfsAccess = udpfsAccessBefore;
     netConfigLastProtocol = -1;
     netConfigUpdater(1);
@@ -1045,6 +1064,8 @@ reshow_network:
         diaGetInt(diaNetConfig, NETCFG_SHARE_PORT, &gPCPort);
         for (i = 0; i < 4; ++i)
             diaGetInt(diaNetConfig, NETCFG_HTTP_IP_0 + i, &gHttpServerIp[i]);
+        for (i = 0; i < 4; ++i)
+            diaGetInt(diaNetConfig, NETCFG_UDPFS_IP_0 + i, &gUdpfsServerIp[i]);
         diaGetInt(diaNetConfig, NETCFG_HTTP_PORT, &gHttpPort);
         netConfigHttpBase(gHttpBasePath);
         diaGetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName, sizeof(gPCShareName));
@@ -1074,8 +1095,9 @@ reshow_network:
         // earlier) is still waiting on a restart, so OK offers it again rather than doing nothing.
         // A changed SMB dialect is offered the same restart the moment it is applied, on any exit:
         // the resident driver cannot be swapped live.
+        const int udpfsServerChanged = memcmp(gUdpfsServerIp, udpfsServerBefore, sizeof(udpfsServerBefore)) != 0;
         if (gNetworkProtocol == netProtocolWas &&
-            (result == NETCFG_OK || result == NETCFG_RECONNECT || gSMBDialect != smbDialectWas) &&
+            (result == NETCFG_OK || result == NETCFG_RECONNECT || gSMBDialect != smbDialectWas || udpfsServerChanged) &&
             guiNetProtocolNeedsRestart())
             guiNetProtocolOfferRestart();
 
@@ -1106,7 +1128,7 @@ reshow_network:
     // OK or Reconnect on a page left as it opened still reconnects above, but has nothing to save. The
     // updater rewrites some rows (Access, IP Address Type), so the applied values are compared too.
     if (!gSettingsShell.isShellResult(result) && !diaHasChanges(diaNetConfig) && !guiSmbLinkChanged(&smbBefore) &&
-        gUdpfsAccessMode == udpfsAccessBefore)
+        gUdpfsAccessMode == udpfsAccessBefore && memcmp(gUdpfsServerIp, udpfsServerBefore, sizeof(udpfsServerBefore)) == 0)
         result = UIID_BTN_CANCEL;
     return gSettingsShell.pageResult(result);
 }

@@ -134,6 +134,45 @@ int main()
                         "-Werror", str(source), "-o", str(exe)], check=True)
         check("the loader reads the server's address", subprocess.run([str(exe)]).returncode == 0)
 
+# --- optional server=A.B.C.D IP filter on udpfs_ioman and udpfs_bd ---
+ioman_main = read("modules/network/udpfs_ioman/src/main.c")
+bd_main = read("modules/network/udpfs_bd/src/main.c")
+check("udpfs_ioman and udpfs_bd parse server= identically",
+      body(ioman_main, "static uint32_t parse_server_ip(") == body(bd_main, "static uint32_t parse_server_ip(") and
+      'if (!strncmp(argv[i], "server=", 7))' in ioman_main and
+      'if (!strncmp(argv[i], "server=", 7))' in bd_main)
+check("udpfsLoadModules passes server= when gUdpfsServerIp is non-zero",
+      'snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d"' in body(udpfs, "static void udpfsLoadModules("))
+check("bdmsupport passes server= to udpfs_bd when gUdpfsServerIp is non-zero",
+      bdm.count('snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d"') == 2)
+if not failures:
+    parse_code = """
+#include <cassert>
+#include <cstdint>
+%s
+int main()
+{
+    assert(parse_server_ip("192.168.185.10") == 0xC0A8B90Au);
+    assert(parse_server_ip("0.0.0.0") == 0u);
+    assert(parse_server_ip("255.255.255.255") == 0xFFFFFFFFu);
+    assert(parse_server_ip("") == 0u);
+    assert(parse_server_ip("192.168.1") == 0u);
+    assert(parse_server_ip("192.168.1.1.1") == 0u);
+    assert(parse_server_ip("192.168.1.256") == 0u);
+    assert(parse_server_ip("192..1.1") == 0u);
+    assert(parse_server_ip(".1.2.3") == 0u);
+    assert(parse_server_ip("1.2.3.") == 0u);
+    assert(parse_server_ip("192.168.1.a") == 0u);
+    return 0;
+}
+""" % body(ioman_main, "static uint32_t parse_server_ip(")
+    with tempfile.TemporaryDirectory() as tmp:
+        source, exe = Path(tmp) / "parse_server_ip.cpp", Path(tmp) / "parse_server_ip"
+        source.write_text(parse_code, encoding="utf-8")
+        subprocess.run([*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                        str(source), "-o", str(exe)], check=True)
+        check("parse_server_ip validates dotted IPv4 addresses", subprocess.run([str(exe)]).returncode == 0)
+
 if failures:
     raise SystemExit("FAIL:\n  " + "\n  ".join(failures))
 print("PASS: DEV9-gated UDP chains, IP-conflict notice and server address query")

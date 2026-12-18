@@ -743,6 +743,12 @@ static int sysModeIsNetBlock(const char *mode_str)
 // with no such address it gets the static PS2 IP, netmask and gateway, the same ip= the menu passed it.
 static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)
 {
+    if (!strcmp(mode_str, "BDM_UFS_MODE") &&
+        (gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0)
+        sprintf(config->g_udpfs_server_ip, "%d.%d.%d.%d", gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+    else
+        config->g_udpfs_server_ip[0] = '\0';
+
     if (sysModeIsNetBlock(mode_str) && (ip[0] | ip[1] | ip[2] | ip[3]) == 0) {
         sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
         sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);

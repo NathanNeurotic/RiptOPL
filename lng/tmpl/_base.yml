@@ -3236,3 +3236,8 @@ gui_strings:
 - comment: Shown once before launching an OPL-core game when an internal HDD IGR Path is set on a RiptOPLite build that omits the required HDD drivers.
   label: IGR_HDD_DRIVERS_MISSING
   string: "This build does not include the internal HDD drivers needed for that IGR Path. Use a full RiptOPL build, RiptOPLite with HDD support, or an mc0:/ or mass:/ path. IGR will fall back to the PS2 browser."
+- comment: Optional UDPFS server IP filter on the Network page. 0.0.0.0 discovers automatically.
+  label: UDPFS_SERVER
+  string: UDPFS server
+- label: HINT_UDPFS_SERVER
+  string: "Optional IP address of the UDPFS server. Leave 0.0.0.0 to discover automatically."

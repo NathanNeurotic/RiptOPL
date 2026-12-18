@@ -144,7 +144,9 @@ check('{ "UDPFS_MODE", eeCore::UDPFS_FILE_MODE }' in system and
 case = iopmgr[iopmgr.find('case BDM_UDP_MODE:'):]
 case = case[:case.find('break;') + 6]
 check('case UDPFS_FILE_MODE: {' in case and
-      'LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);' in case,
+      'if (config->GameMode == UDPFS_FILE_MODE) {' in case and
+      'LoadOPLModule(OPL_MODULE_ID_UDPFS_FHI, 0, 0, NULL);' in case and
+      'LoadOPLModule(OPL_MODULE_ID_UDPFS_BD,' in case,
       'iopmgr.c: UDPFS Files reloads smap and ministack, then udpfs_fhi in place of udpfs_bd')
 check('config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)' in iopmgr, 'iopmgr.c: no RA stack beside udpfs_fhi')
 check('OPL_MODULE_ID_UDPFS_FHI' in function(modmgr, 'static int IsRequiredTransport(int id)', 'modmgr.c'),
@@ -203,8 +205,10 @@ check(0 <= core_init.find('udprdma_set_server(g_socket, g_only_server);') < core
 pc_launch = function(read('src/sources/pclaunch.cpp'), 'static void pcLaunch(', 'pclaunch.cpp')
 check('settings->iso_handle = l->handle;\n    settings->server_ip = raPcLaunchHostIP();' in pc_launch,
       'pclaunch.cpp: the handle goes with the PC that sent it')
-check('settings->iso_handle = iso_handle;\n    settings->server_ip = 0;' in read('src/sources/udpfssupport.cpp'),
-      'udpfssupport.cpp: a listed game clears what an earlier PC launch left in the image')
+check('settings->iso_handle = iso_handle;' in read('src/sources/udpfssupport.cpp') and
+      'udpfsConnectedServer(srv);' in read('src/sources/udpfssupport.cpp') and
+      'settings->server_ip =' in read('src/sources/udpfssupport.cpp'),
+      'udpfssupport.cpp: a listed game overwrites server_ip with its own server (never leaving an earlier PC launch IP)')
 check('#define I_mmce_read_offset DECLARE_IMPORT(6, mmce_read_offset)' in mcemu_utils and
       '#define I_mmce_write_offset DECLARE_IMPORT(7, mmce_write_offset)' in mcemu_utils and
       '#ifdef MMCE_DRIVER\nI_mmce_read_offset\nI_mmce_write_offset\n#endif' in mcemu_imports and 'UDPFS_DRIVER' not in mcemu_imports,

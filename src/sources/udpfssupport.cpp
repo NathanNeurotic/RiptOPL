@@ -56,6 +56,7 @@ static char udpfsPrefix[40]; // full path to the folder that holds all the games
 static char *udpfsBase;      // device root ("udpfs:")
 static int udpfsIomanModLoaded = 0;
 static int udpfsNicClaimed = 0;       // SMAP resident, even if later modules failed; only an IOP reset frees it
+static int udpfsLoadedServerIp[4];    // gUdpfsServerIp when udpfs_ioman was loaded (0.0.0.0 = any)
 static int udpfsWaitingForServer = 0; // the last scan got no answer from the server; see udpfsSetWaitingForServer
 static int udpfsThemesScanned = 0;    // THM is registered once per active UDPFS session, after THM opens
 static int udpfsLanguagesScanned = 0; // LNG uses the shared registry once its directory becomes readable
@@ -133,8 +134,18 @@ static void udpfsLoadModules(void)
         udpfsNicClaimed = 1;
         LOG("[UDPFS_MINISTACK]:\n");
         if (sysLoadModuleBuffer(&udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg) >= 0) {
+            char serverArg[24];
+            int serverArgLen = 0;
+            char *serverArgPtr = NULL;
+            if ((gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0) {
+                snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
+                         gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+                serverArgLen = (int)strlen(serverArg) + 1;
+                serverArgPtr = serverArg;
+            }
             LOG("[UDPFS_IOMAN]:\n");
-            if (sysLoadModuleBuffer(&udpfs_ioman_irx, size_udpfs_ioman_irx, 0, NULL) >= 0) {
+            if (sysLoadModuleBuffer(&udpfs_ioman_irx, size_udpfs_ioman_irx, serverArgLen, serverArgPtr) >= 0) {
+                memcpy(udpfsLoadedServerIp, gUdpfsServerIp, sizeof(udpfsLoadedServerIp));
                 udpfsIomanModLoaded = 1;
                 LOG("UDPFSSUPPORT Modules loaded\n");
                 return;
@@ -155,11 +166,17 @@ static void udpfsLoadModules(void)
 void udpfsIopWasReset(void)
 {
     udpfsIomanModLoaded = udpfsNicClaimed = 0;
+    memset(udpfsLoadedServerIp, 0, sizeof(udpfsLoadedServerIp));
 }
 
 int udpfsGetModulesLoaded(void)
 {
     return udpfsNicClaimed; // the NIC interlock must also catch a partial load
+}
+
+int udpfsServerIpNeedsRestart(void)
+{
+    return udpfsIomanModLoaded && memcmp(udpfsLoadedServerIp, gUdpfsServerIp, sizeof(udpfsLoadedServerIp)) != 0;
 }
 
 int udpfsEnsureReady(u32 timeoutMs)
@@ -1095,7 +1112,16 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
         return;
     }
     settings->iso_handle = iso_handle;
-    settings->server_ip = 0; // any server, and not the PC of an earlier launch that did not boot
+    // Pin in-game udpfs_fhi to the server that owns this handle (else the configured server IP,
+    // else 0 = any) so another UDPFS host on the LAN (such as xeRAbora) cannot answer in its place.
+    {
+        int srv[4];
+        udpfsConnectedServer(srv);
+        if ((srv[0] | srv[1] | srv[2] | srv[3]) == 0)
+            memcpy(srv, gUdpfsServerIp, sizeof(srv));
+        settings->server_ip = (u32)(srv[0] & 0xFF) | ((u32)(srv[1] & 0xFF) << 8) |
+                              ((u32)(srv[2] & 0xFF) << 16) | ((u32)(srv[3] & 0xFF) << 24);
+    }
 
     // Each VMC is opened read-write (iomanX FIO_O_RDWR) and kept open the same way, so mmce_mcemu can
     // write saves to it in game. udpfsd refuses a write open on a read-only share or a file already

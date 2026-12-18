@@ -15,12 +15,10 @@
 /* Initialize core UDPFS (socket + discovery) */
 int udpfs_core_init(void);
 
-#ifdef FEATURE_UDPFS_FHI
 /* Accept only the server at this address (IP_ADDR; 0 = any) in every later
  * udpfs_core_init, reconnects included.
  */
 void udpfs_core_set_server(uint32_t ip);
-#endif
 
 /* Cleanup core UDPFS */
 void udpfs_core_exit(void);

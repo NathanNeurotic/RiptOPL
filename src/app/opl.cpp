@@ -179,6 +179,7 @@ int gPCPort;
 int gHttpServerIp[4];
 int gHttpPort;
 char gHttpBasePath[HTTP_BASE_PATH_MAX];
+int gUdpfsServerIp[4];
 char gNfsExport[NFS_EXPORT_MAX];
 char gNfsEmberExport[NFS_EXPORT_MAX];
 int gNfsWrites;
@@ -1716,6 +1717,10 @@ static void setDefaults(void)
     gHttpServerIp[3] = 100; // the PC default above; .10 is the PS2's own default address
     gHttpPort = 1100;
     strcpy(gHttpBasePath, "/");
+    gUdpfsServerIp[0] = 0;
+    gUdpfsServerIp[1] = 0;
+    gUdpfsServerIp[2] = 0;
+    gUdpfsServerIp[3] = 0;
     strcpy(gNfsExport, "/"); // PS2-Servers' NFS card exports its folder as "/"
     gNfsEmberExport[0] = '\0'; // none: Ember games come from the NFS Export
     gNfsWrites = 0;

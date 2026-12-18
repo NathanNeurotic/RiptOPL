@@ -144,6 +144,10 @@ extern char gPCPassword[32];
 extern int gHttpServerIp[4];
 extern int gHttpPort;
 extern char gHttpBasePath[HTTP_BASE_PATH_MAX]; // leading '/', trailing '/' normalised away
+// Optional UDPFS server IP filter. 0.0.0.0 (the default) accepts the first UDPFS server to answer
+// discovery; a non-zero address pins udpfs_ioman / udpfs_bd to that server so another UDPFS host on
+// the LAN (such as xeRAbora's PC-launch server) cannot hijack discovery.
+extern int gUdpfsServerIp[4];
 
 // NFS export. The server is SMB's address row (pc_ip / NetBIOS name); the export has its own
 // setting, so switching between SMB and NFS never rewrites the other's share. 127 characters is

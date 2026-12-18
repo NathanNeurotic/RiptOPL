@@ -19,15 +19,14 @@
 /* State */
 static udprdma_socket_t *g_socket = NULL;
 
-#ifdef FEATURE_UDPFS_FHI
-/* The server the game's handle belongs to: on any other one the same number is another file, or none. */
+/* Optional server address filter (IP_ADDR; 0 = accept any server). Set by module arg (server=A.B.C.D)
+ * in udpfs_ioman / udpfs_bd, or by cdvdman in udpfs_fhi (where the handle belongs to one server). */
 static uint32_t g_only_server = 0;
 
 void udpfs_core_set_server(uint32_t ip)
 {
     g_only_server = ip;
 }
-#endif
 
 /* Shared buffer for write completion replies (BD and FHI) */
 static uint8_t g_write_rx_buf[sizeof(udpfs_msg_write_done_t)] __attribute__((aligned(4)));
@@ -272,9 +271,7 @@ int udpfs_core_init(void)
         }
     }
 
-#ifdef FEATURE_UDPFS_FHI
     udprdma_set_server(g_socket, g_only_server);
-#endif
 
     /* Discover server */
     M_DEBUG("UDPFS: discovering server...\n");

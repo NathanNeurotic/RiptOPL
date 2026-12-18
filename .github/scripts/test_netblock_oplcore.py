@@ -181,8 +181,9 @@ check('LoadOPLModule(OPL_MODULE_ID_SMAP_UDPBD, 0, strlen(ipArg) + 1, ipArg);' in
       'iopmgr.c: UDPBD reloads smap_udpbd with its IP')
 smap = case.find('LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0')
 stack = case.find('LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0')
-bd = case.find('LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);')
-check(0 <= smap < stack < bd, 'iopmgr.c: UDPFS reloads smap, then ministack (with IP), then udpfs_bd, each after the one before')
+bd = case.find('LoadOPLModule(OPL_MODULE_ID_UDPFS_BD, 0, strlen(srvArg) + 1, srvArg);')
+bd_noarg = case.find('LoadOPLModule(OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);')
+check(0 <= smap < stack < bd < bd_noarg, 'iopmgr.c: UDPFS reloads smap, then ministack (with IP), then udpfs_bd (with optional server=), each after the one before')
 check('config->GameMode != BDM_UDP_MODE &&\n        config->GameMode != BDM_UFS_MODE && config->GameMode != UDPFS_FILE_MODE && RA_TelemetryWanted(config)' in iopmgr,
       'iopmgr.c: no RA SMAP/SMSTCPIP beside the block driver')
 
@@ -232,6 +233,7 @@ struct ip4_addr { unsigned int addr; };
 static int udpbd, udpfs, lwipResult;
 static struct ip4_addr live[3];
 static int ps2_ip[4] = {10, 0, 0, 5}, ps2_netmask[4] = {255, 0, 0, 0}, ps2_gateway[4] = {10, 0, 0, 1};
+static int gUdpfsServerIp[4] = {0, 0, 0, 0};
 static int bdmIsUDPBDLoaded(void) { return udpbd; }
 static int udpfsGetModulesLoaded(void) { return udpfs; }
 struct NetSupport {
@@ -240,7 +242,7 @@ struct NetSupport {
     int readNetConfig(void) { lastIP_ = live[0]; lastNM_ = live[1]; lastGW_ = live[2]; return lwipResult; }
     int getConfig(u8 *ip_address, u8 *netmask, u8 *gateway);
 };
-struct EECoreConfig_t { char g_ps2_ip[16], g_ps2_netmask[16], g_ps2_gateway[16]; };
+struct EECoreConfig_t { char g_ps2_ip[16], g_ps2_netmask[16], g_ps2_gateway[16], g_udpfs_server_ip[16]; };
 ''' + function(netsupport, 'int NetSupport::getConfig(u8 *ip_address, u8 *netmask, u8 *gateway)', 'src/sources/netsupport.cpp') + '''
 ''' + function(system, 'static int sysModeIsNetBlock(const char *mode_str)', 'src/platform/system.cpp') + '''
 ''' + function(system, 'static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)', 'src/platform/system.cpp') + r'''

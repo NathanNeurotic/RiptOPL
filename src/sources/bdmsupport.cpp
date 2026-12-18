@@ -59,6 +59,7 @@ static int bdmAutoLaunch; // Auto Loading waits for its own mass device; skip me
 int hddModLoaded = 0;
 static int udpbdModLoaded = 0;
 static int udpbdNicClaimed = 0; // SMAP resident, even if later block modules failed; only an IOP reset frees it
+static int udpfsBdLoadedServerIp[4]; // gUdpfsServerIp when udpfs_bd was loaded (0.0.0.0 = any)
 static int moduleLoadFirstPassDone = 0;
 static int udpbdSecondProbeDone = 0;
 static int mx4sioSecondProbeDone = 0;
@@ -75,6 +76,7 @@ void bdmIopWasReset(void)
         pccfProbeGeneration++; // CF only retries on an explicit probe; a reset that unloaded it is one
     iUSBModLoaded = iLinkModLoaded = iLinkManModLoaded = ieee1394ModLoaded = mx4sioModLoaded = 0;
     pccfModLoaded = hddModLoaded = udpbdModLoaded = udpbdNicClaimed = 0;
+    memset(udpfsBdLoadedServerIp, 0, sizeof(udpfsBdLoadedServerIp));
     moduleLoadFirstPassDone = udpbdSecondProbeDone = mx4sioSecondProbeDone = usbSecondProbeDone = ilinkProbeDone = 0;
     gBdmSupport.setLoadedNetProtocol(-1);
     // BDM Manual: "started" is forgotten too. The reset freed every page (cleanUp) and Manual never
@@ -810,6 +812,12 @@ int bdmGetLoadedNetProtocol(void)
     return gBdmSupport.loadedNetProtocol();
 }
 
+int bdmUdpfsServerIpNeedsRestart(void)
+{
+    return udpbdModLoaded && gBdmSupport.loadedNetProtocol() == NET_BOOT_UDPFS &&
+           memcmp(udpfsBdLoadedServerIp, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp)) != 0;
+}
+
 int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
 {
     char ipArg[24];
@@ -854,8 +862,18 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
             }
             if (result >= 0)
                 result = bdmLoadOptionalModuleArgs("UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg);
-            if (result >= 0)
-                result = bdmLoadOptionalModule("UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx);
+            if (result >= 0) {
+                char serverArg[24];
+                if ((gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0) {
+                    snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
+                             gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+                    result = bdmLoadOptionalModuleArgs("UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx, (int)strlen(serverArg) + 1, serverArg);
+                } else {
+                    result = bdmLoadOptionalModule("UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx);
+                }
+                if (result >= 0)
+                    memcpy(udpfsBdLoadedServerIp, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
+            }
         } else {
             result = bdmLoadOptionalModuleArgs("SMAP_UDPBD", &smap_udpbd_irx, size_smap_udpbd_irx, (int)strlen(ipArg) + 1, ipArg);
         }
@@ -1466,9 +1484,18 @@ void bdmLoadBlockDeviceModules(void)
             }
             if (networkResult >= 0)
                 networkResult = bdmDiagLoadOptionalModuleArgs("UDPFS_MINISTACK", "UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg);
-            if (networkResult >= 0)
-                networkResult = bdmDiagLoadOptionalModule("UDPFS_BD", "UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx);
             if (networkResult >= 0) {
+                char serverArg[24];
+                if ((gUdpfsServerIp[0] | gUdpfsServerIp[1] | gUdpfsServerIp[2] | gUdpfsServerIp[3]) != 0) {
+                    snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
+                             gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+                    networkResult = bdmDiagLoadOptionalModuleArgs("UDPFS_BD", "UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx, (int)strlen(serverArg) + 1, serverArg);
+                } else {
+                    networkResult = bdmDiagLoadOptionalModule("UDPFS_BD", "UDPFS_BD", &udpfs_bd_irx, size_udpfs_bd_irx);
+                }
+            }
+            if (networkResult >= 0) {
+                memcpy(udpfsBdLoadedServerIp, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
                 udpbdModLoaded = 1;
                 udpbdNicClaimed = 1;
                 gBdmSupport.setLoadedNetProtocol(NET_BOOT_UDPFS);
