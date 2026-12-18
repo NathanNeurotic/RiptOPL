@@ -106,7 +106,7 @@ running it streams the handful of memory addresses that game's achievements depe
 else — talking to the <a href="https://retroachievements.org/">RetroAchievements</a> servers, deciding what unlocked, your login — happens on the
 PC.</p>
 <p>Based on the <a href="https://retroachievements.org/">RetroAchievements</a> implementation by <strong><a href="https://github.com/hacan359/Open-PS2-Loader/pull/1">hacan359 (yoba)</a></strong>.
-Use <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v2.6.0">xeRAbora v2.6.0</a></strong> (v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run <strong>RA: check game support</strong> again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.</p>
+Use <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v2.7.0">xeRAbora v2.7.0</a></strong> (v2.6.0, v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0 or later: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run <strong>RA: check game support</strong> again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.</p>
 <p>RiptOPL's real-hardware stabilization was contributed by <strong><a href="https://github.com/oMrRexD">oMrRexD</a></strong> through
 PRs <strong>#702–#705</strong>, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
 bring-up / unusable-IP fallback, and the misplaced RA settings rows.</p>
@@ -172,7 +172,7 @@ as finished.</p>
 <h3 id="first-tracked-game">First tracked game</h3>
 <ol>
 <li>Start <strong>RIPTOPL-RA.ELF</strong> from the <a href="https://retroachievements.org/">RetroAchievements</a> kit (<code>rolling-ra</code>). The standard RiptOPL kit runs without achievement telemetry or a companion PC.</li>
-<li>Run <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v2.6.0">xeRAbora v2.6.0</a></strong> on the companion PC and sign in to your <a href="https://retroachievements.org/">RetroAchievements</a>
+<li>Run <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v2.7.0">xeRAbora v2.7.0</a></strong> on the companion PC and sign in to your <a href="https://retroachievements.org/">RetroAchievements</a>
 account in its Settings page. Keep it running.</li>
 <li>In <strong>Settings → <a href="https://retroachievements.org/">RetroAchievements</a></strong>, leave <strong>RA Mode</strong> on <strong>Xerabora</strong>, turn <strong><a href="https://retroachievements.org/">RetroAchievements</a>
 telemetry</strong> on and save. Telemetry is Off on a fresh start. Give the PS2 working network
@@ -226,7 +226,7 @@ run one achievement service per PC.</p>
 <tr>
 <td>Games from the PC (experimental)</td>
 <td><strong>Off</strong></td>
-<td>Lets xeRAbora v2.6.0 launch a PC-hosted PS2 ISO over UDPFS from the menu (<code>RAL1</code>/<code>RAL2</code>). Saved as <code>ra_pc_games=1</code>. See <a href="#games-from-the-pc-experimental">Games from the PC</a>.</td>
+<td>Lets xeRAbora v2.6.0 or later launch a PC-hosted PS2 ISO over UDPFS from the menu (<code>RAL1</code>/<code>RAL2</code>). Saved as <code>ra_pc_games=1</code>. See <a href="#games-from-the-pc-experimental">Games from the PC</a>.</td>
 </tr>
 <tr>
 <td>RA exact memory read</td>
@@ -473,7 +473,7 @@ no Game patches option. <a href="https://github.com/hacan359/xerabora/blob/v2.6.
 <p>With <strong>HARDCORE</strong> switched on in xeRAbora 2.5.0, the client sends no patches and Game patches says
 so ("Patches are off in hardcore mode"). A plan already saved can still be removed from the same menu.</p>
 <h2 id="hardcore">Hardcore</h2>
-<p>xeRAbora 2.6.0 can run <a href="https://retroachievements.org/">RetroAchievements</a> hardcore mode
+<p>xeRAbora 2.6.0 and later can run <a href="https://retroachievements.org/">RetroAchievements</a> hardcore mode
 (<a href="https://github.com/hacan359/xerabora/blob/v2.6.0/docs/HARDCORE.md">its rules</a>). RiptOPL's RA build
 does everything the loader side asks:</p>
 <ul>
@@ -584,7 +584,7 @@ network gamepad; three seconds after they stop it has the real pad again.</li>
 </ul>
 <p>What differs from upstream, because ee_core has no room to grow:</p>
 <ul>
-<li>Untracked games with <strong>RA network gamepad</strong> enabled load <code>raudp</code> (or <code>raudp_ms</code> on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except SMB, HTTP, UDPBD and PC Card CF). When the stack needs initialization, the launch waits up to 8 s for a link (up to 8 s again if the link drops while its mode is set). A resident stack with a down link is not waited on. With DHCP, an active link can wait up to 8 s more for an address; without a usable address the game starts with the real pads instead. A game with <strong>RetroAchievements Off</strong>, or any game while telemetry is off, never loads it.</li>
+<li>Untracked games with <strong>RA network gamepad</strong> enabled load <code>raudp</code> (or <code>raudp_ms</code> on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except SMB, HTTP, UDPBD and PC Card CF). As upstream, such a game sends the PC no telemetry, only its ten-second heartbeat (and <code>RAI1</code> when it has a hash), so xeRAbora does not report it as a started game without a set. When the stack needs initialization, the launch waits up to 8 s for a link (up to 8 s again if the link drops while its mode is set). A resident stack with a down link is not waited on. With DHCP, an active link can wait up to 8 s more for an address; without a usable address the game starts with the real pads instead. A game with <strong>RetroAchievements Off</strong>, or any game while telemetry is off, never loads it.</li>
 <li>The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.</li>
 <li>ee_core loads USBD for it, as for the USB pad emulator.</li>
 <li>No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.</li>
@@ -592,7 +592,7 @@ network gamepad; three seconds after they stop it has the real pad again.</li>
 <p><strong>NOT TESTED on hardware or in PCSX2.</strong></p>
 <h3 id="games-from-the-pc-experimental">Games from the PC (experimental)</h3>
 <p><strong>Settings -&gt; <a href="https://retroachievements.org/">RetroAchievements</a> -&gt; Games from the PC (experimental)</strong> (Off by default, saved as
-<code>ra_pc_games=1</code>; any other value reads as Off) lets xeRAbora v2.6.0 start a PS2 ISO hosted on the PC
+<code>ra_pc_games=1</code>; any other value reads as Off) lets xeRAbora v2.6.0 or later start a PS2 ISO hosted on the PC
 over UDPFS while the console is in the menu.</p>
 <ul>
 <li>While the menu listener is running (<code>ra_pc_games=1</code> or <code>ra_netpad=1</code>), RiptOPL beacons <code>RAM1</code> on UDP 18195.
@@ -601,6 +601,10 @@ replies <code>RAL2 &lt;boot file&gt; OK</code> (or <code>RAL2 &lt;boot file&gt; 
 and boots the image over UDPFS (<code>udpfs_smap</code> + <code>udpfs_ministack</code> + <code>udpfs_fhi</code> + <code>udpfs_cdvdman</code>) with
 <code>raudp_ms.irx</code> sharing the ministack for telemetry, hardcore <code>RAI1</code>, unlock overlays, remote reset,
 and network gamepad.</li>
+<li>The game's <code>udpfs_smap</code> keeps the link the menu already negotiated instead of resetting the PHY and negotiating
+again (xeRAbora 2.7.0's fix for starting a game from the PC): the reset took the link down for three seconds or more,
+longer than the driver waits for it before the first request. Without such a link it negotiates as before. With a full
+transmit ring it also re-kicks the controller so queued frames go out.</li>
 <li>If <strong>RA companion IP</strong> is set, <code>RAL1</code> is accepted only from that IP. A request still waiting when <strong>Games from the PC</strong>
 is turned off, or that address is changed or cleared, is dropped. When several wait, the newest one starts.</li>
 <li>PC-launched games start with a clean config (<code>mods=00</code>) so hardcore attestation is unaffected: the global GSM, cheat,
@@ -694,7 +698,7 @@ shape as the standard kit: <code>POPS/</code>, <code>EMBER/</code>, <code>neutri
 PS2 save manager for a memory-card installation, then copy the other folders separately.</p>
 <p>The channel also carries <code>RIPTOPL-RA-VARIANTS-&lt;version&gt;.zip</code> with a <code>pademu0</code> loader (pad emulation
 compiled out) and unpacked standard and <code>pademu0</code> loaders. The kit also carries <strong><code>xeRAbora.url</code></strong> (pointing directly to the paired
-<a href="https://github.com/hacan359/xerabora/releases/tag/v2.6.0">v2.6.0 release</a>),
+<a href="https://github.com/hacan359/xerabora/releases/tag/v2.7.0">v2.7.0 release</a>),
 because the loader does nothing without the PC client.</p>
 <p>The standard editions are unaffected: every RA source file and call site is behind
 <code>#ifdef RETROACHIEVEMENTS</code>, the standard kits reject RA resources, and every build manifest
