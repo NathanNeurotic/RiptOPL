@@ -58,10 +58,9 @@ public:
     // rebuild is most of where the art throughput went (~0.7 loads/sec observed, against the >12/sec the
     // 55-81 ms hits imply).
     unsigned int failEpoch = 1;
-    // Diagnostics only (drawn by the debug HUD in gui.c). gArtRefused counts requests the backpressure
-    // gate turned away, gArtDone counts loads that finished -- together they say whether the pipeline is
-    // moving or wedged, which is not something a still image of the menu can tell you.
-    volatile int refused = 0;
+    // Diagnostics only (the art HUD's L): neighbour read-ahead requests queued (ART_REQUEST_LOOKAHEAD),
+    // cumulative. It used to count requests a queue-depth cap turned away; there is no cap any more.
+    volatile int readAhead = 0;
     // Last art load's wall-clock cost in ms, and the last SUCCESSFUL one with its decoded dimensions.
     // Written by the IO worker, read by the GUI thread for the debug HUD -- plain ints, a torn read
     // mis-prints one frame and nothing else depends on them.

@@ -138,6 +138,7 @@ void drawInfoHintText(struct menu_list *menu, struct submenu_list *item, config_
 
 // coverflow.cpp
 void initCoverflow(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name);
+int thmIsCoverflowElem(const theme_element_t *elem); // drawn as the Coverflow carousel (its type is GAME_IMAGE)
 
 // grid.cpp
 void initGrid(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name);

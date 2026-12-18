@@ -214,14 +214,14 @@ const char *cacheDebugStage(unsigned int *elapsedMs)
     return artStage;
 }
 
-void cacheDebugCounters(int *queued, int *active, int *refused, int *done)
+void cacheDebugCounters(int *queued, int *active, int *readAhead, int *done)
 {
     if (queued)
         *queued = gArtQ.queued();
     if (active)
         *active = gArtQ.active();
-    if (refused)
-        *refused = gArtW.refused;
+    if (readAhead)
+        *readAhead = gArtW.readAhead;
     if (done)
         *done = gArtW.done;
 }

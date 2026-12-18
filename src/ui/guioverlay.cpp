@@ -131,17 +131,18 @@ void Overlays::drawAutoStart(bool pending)
 void Overlays::drawArtHud()
 {
     // Art pipeline HUD (Settings -> Advanced -> Debug). Q = requests queued, A = being read/decoded
-    // right now, R = turned away by the depth cap, D = completed. What it is for: "art stops after a
-    // few covers" has two very different causes that look identical on screen. If D keeps climbing
-    // the pipeline is working and simply slow. If D stops while R climbs, requests are being made
-    // and refused -- and if Q stays pinned at the cap with A at 0 and nothing completing, the
-    // in-flight counter has drifted above the real number in flight and is refusing everything
-    // forever. Cheap enough to leave in: four integer reads and one string, only when debug is on.
-    int q = 0, a = 0, r = 0, d = 0;
+    // right now, D = completed, L = neighbour read-ahead requests made (thmReadAheadNeighbourArt).
+    // What it is for: "art stops after a few covers" has two very different causes that look
+    // identical on screen. If D keeps climbing the pipeline is working and simply slow; if Q stays
+    // up with A at 0 and nothing completing, the worker has stopped taking work. L climbing while
+    // the user sits on one game is the read-ahead filling the neighbours; L flat on a BDM or HDD
+    // page means the ART folder is not listed yet (or the page is SIO2, the network or MMCE, where
+    // it never runs). Cheap enough to leave in: four integer reads and one string, only when debug is on.
+    int q = 0, a = 0, l = 0, d = 0;
     int lastMs = 0, okMs = 0, w = 0, h = 0;
-    char artdbg[224]; // 96 truncated the IO counters off the end -- snprintf is safe, but silently
+    char artdbg[256]; // 96 truncated the IO counters off the end -- snprintf is safe, but silently
                       // dropping the field you added to diagnose something is its own trap.
-    cacheDebugCounters(&q, &a, &r, &d);
+    cacheDebugCounters(&q, &a, &l, &d);
     cacheDebugLastLoad(&lastMs, &okMs, &w, &h);
     // ms = the last load, ok = the last SUCCESSFUL one with its decoded size. One cover at a few
     // hundred ms means the pipeline is fine and the wait is how many images we ask for; one at
@@ -209,9 +210,9 @@ void Overlays::drawArtHud()
     bdmScanStatus(scan, sizeof(scan));
     unsigned int stageMs;
     const char *stage = cacheDebugStage(&stageMs);
-    snprintf(artdbg, sizeof(artdbg), "%sIO%d/%d T%d Q%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u",
+    snprintf(artdbg, sizeof(artdbg), "%sIO%d/%d T%d Q%d A%d D%d X%d L%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u",
              scan, ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED), ioGetPending(IO_IDLE_TITLE),
-             q, a, d, cacheDebugDropped(), stage, stageMs, lastMs, okMs, w, h,
+             q, a, d, cacheDebugDropped(), l, stage, stageMs, lastMs, okMs, w, h,
              gTexLastOpenMs, gTexLastMissOpenMs, wOpen, wPend, wMenu, wBgm, wMiss ? 'm' : 'h', gTexStagedOpenNonEnoent, ixDirs, ixAbsent, ixFailed, cacheDebugKeyTooLong(), cacheDebugTransientFail(), sxStale, sxFull, spLastMs, spMaxMs,
              (unsigned)(fLast / 1000), (unsigned)(fWorst / 1000),
              actBuf, (unsigned)padNR, (unsigned)padEmpty);

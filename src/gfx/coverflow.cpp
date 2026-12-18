@@ -316,6 +316,13 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
     rmSetReflectionYOffset(0); // don't leak the offset to any other reflection draw
 }
 
+// The carousel is typed GAME_IMAGE like a cover panel, and PSBBN Flow is built by initCoverflow too (gTheme->coverflow
+// can be a PSBBN Flow), so the draw function is the one thing that says an element is this Coverflow.
+int thmIsCoverflowElem(const theme_element_t *elem)
+{
+    return elem != NULL && elem->drawElem == &drawCoverFlow;
+}
+
 void initCoverflow(const char *themePath, config_set_t *themeConfig, theme_t *theme, theme_element_t *elem, const char *name)
 {
     mutable_image_t *mutableImage = initMutableImage(themePath, themeConfig, theme, name, elem->type, "COV", COVER_CACHE_SLOTS, NULL, NULL);

@@ -226,10 +226,10 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
  */
 GSTEXTURE *cacheLookupTexture(image_cache_t *cache, int *cacheId, int *UID);
 
-/** Diagnostics for the debug HUD: art requests queued, being read/decoded right now, turned away by
- * the depth cap (cumulative), and completed (cumulative). Any argument may be NULL.
+/** Diagnostics for the debug HUD: art requests queued, being read/decoded right now, neighbour
+ * read-ahead requests made (cumulative), and completed (cumulative). Any argument may be NULL.
  */
-void cacheDebugCounters(int *queued, int *active, int *refused, int *done);
+void cacheDebugCounters(int *queued, int *active, int *readAhead, int *done);
 int cacheDebugDropped(void);
 const char *cacheDebugStage(unsigned int *elapsedMs);
 

@@ -55,6 +55,11 @@ int artIndexMayExist(const char *fullPath);
 // Same answer, using a completed listing only. Safe on the I/O worker and never starts a sweep.
 int artIndexMayExistCached(const char *fullPath);
 
+// 1 when a completed listing holds fullPath's directory, so asking about any name in it costs no device access
+// (the neighbour read-ahead runs only there). 0 for no listing yet, a failed or abandoned one, and a device that
+// is never listed. Safe from any thread; never starts a sweep.
+int artIndexListed(const char *fullPath);
+
 /* Tell the index that the device itself said fullPath is not there: an open that failed with "no such file",
  * never one that failed for any other reason. MMCE is the one device that keeps this, because it is never
  * listed: both questions above then answer 0 for that name until the card changes or everything is dropped.

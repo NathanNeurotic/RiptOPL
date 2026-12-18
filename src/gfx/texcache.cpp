@@ -283,7 +283,7 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same
 // rule and for the same reason as cacheRequestIsSIO2 directly above. FAV and APP rows are PROXIES,
 // so answering it means reading the FAV store / the app list, and the HDD answer reads the HDD
-// prefix; all three live in support-private state (now the source objects) that the prio-30 IO
+// prefix; all three live in support-private state (now the source objects) that the prio-32 IO
 // worker rewrites during a list rebuild. The worker asking them itself
 // is a race, which is what this function exists to prevent.
 //
@@ -698,6 +698,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             gArtQ.pushFront(req);
         else
             gArtQ.push(req);
+        if (lookahead)
+            gArtW.readAhead++; // HUD: L
         cacheWakeArtWorker();
     }
 

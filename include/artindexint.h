@@ -16,6 +16,8 @@ public:
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);
+    // A completed listing holds fullPath's directory. Any thread; never sweeps.
+    int listed(const char *fullPath);
     // The device said fullPath is not there (its open, not a listing). Kept for MMCE only; any thread.
     void noteAbsent(const char *fullPath);
     // A picture by its path WITHOUT extension, in any letter case, as .png.

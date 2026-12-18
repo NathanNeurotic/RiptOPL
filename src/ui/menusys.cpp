@@ -3626,6 +3626,10 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
+    // After every element has drawn, so all art on screen is stamped for this frame: a read-ahead can
+    // never take the slot of a picture being shown. Main pages only; it does nothing while art is pending.
+    if (!info)
+        thmReadAheadNeighbourArt(elems, selected_item, row);
     SignalSema(menuSemaId);
 }
 

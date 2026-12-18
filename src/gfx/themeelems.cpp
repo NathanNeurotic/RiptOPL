@@ -13,6 +13,7 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
+#include "include/artindex.h" // artIndexListed -- the neighbour read-ahead runs only where misses cost nothing
 #include "include/coverglide.h"
 #include "include/favsupport.h"
 #include "include/gamesource.h"
@@ -2754,6 +2755,134 @@ void drawBDMIndex(struct menu_list *menu, struct submenu_list *item, config_set_
         rmDrawPixmap(indexTex, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
 }
 
+// NEIGHBOUR READ-AHEAD (#835): the pictures next to the selection, read while the device has nothing else to do, so
+// the row the user scrolls onto is already in RAM. c6222efd removed the old warming because every selection queued a
+// cache's worth of speculative reads, and the selected game's background and screenshots (never priority) waited
+// behind 17 to 34 of them on the one device channel. With none at all, every row scrolled onto is a cold read. This
+// reads ahead under rules that make that queue impossible:
+//  - Only while NOTHING is pending, and one read at a time (ART_REQUEST_LOOKAHEAD is refused anyway while its own
+//    cache has a read pending). Whatever the user asks for next waits behind at most one read-ahead, which is adopted
+//    when it is what they asked for and is otherwise stopped once it has run ART_STALE_COV_ABORT_US.
+//  - Only on BDM and HDD pages whose ART folder is already listed, so a neighbour without art is answered from RAM and
+//    the device is never touched for it. Never on SIO2 (MX4SIO shares the pad's bus), the network, MMCE or HTTP,
+//    where a missing picture costs a second or more.
+//  - Only while the music buffer has room to spare: a check, never a wait (the art worker must not wait on music).
+//  - From the selection outward, the direction of travel first, at most ART_READ_AHEAD_DEPTH and (count - 1) / 2
+//    rows per side, so the selection and everything read ahead fit the cache together. It runs after the page is
+//    drawn: every picture on screen this frame is already stamped and cannot be the slot a read-ahead takes.
+constexpr int ART_READ_AHEAD_DEPTH = 8;
+
+static const struct submenu_list *sReadAheadLast; // the selection last seen: compared, never dereferenced
+static bool sReadAheadBackward;
+
+// A completed listing of the folder this cache reads from, and of ART/PSBBN when Cover Art PSBBN looks there first.
+static bool readAheadListed(const char *prefix, image_cache_t *cache)
+{
+    char probe[256];
+    if (!cache->isPrefixRelative() || cache->prefix() == NULL)
+        return false;
+    if (snprintf(probe, sizeof(probe), "%s%s/x.png", prefix, cache->prefix()) >= (int)sizeof(probe) || !artIndexListed(probe))
+        return false;
+    if (gCoverArt == COVER_ART_PSBBN && cache->suffix() != NULL && !strcmp(cache->suffix(), "COV"))
+        return snprintf(probe, sizeof(probe), "%s%s/" ART_PSBBN_SUFFIX "/x.png", prefix, cache->prefix()) < (int)sizeof(probe) &&
+               artIndexListed(probe);
+    return true;
+}
+
+// Walks outward from row, one row per side per step. A neighbour already in RAM is stamped as used, so no read-ahead
+// this frame can take its slot; the first one that is not is asked for, and the walk ends there: one read per frame.
+// perRow is resolved per row as the draw does (a Favourites tab draws rows with two elements); fixed is a cache every
+// row shares (a List's decorator). ring: Coverflow wraps last <-> first. Returns true once a read was queued.
+static bool readAheadWalk(struct menu_list *menu, item_list_t *list, const char *prefix, struct submenu_list *row,
+                          theme_element_t *perRow, mutable_image_t *fixed, bool ring)
+{
+    struct submenu_list *walk[2] = {row, row}; // [0] towards next, [1] towards prev
+    const int first = sReadAheadBackward ? 1 : 0;
+    image_cache_t *checked = NULL;
+    bool listed = false;
+
+    for (int step = 0; step < ART_READ_AHEAD_DEPTH; step++) {
+        for (int k = 0; k < 2; k++) {
+            const int side = k ? 1 - first : first;
+            struct submenu_list *at = walk[side];
+            if (at == NULL)
+                continue;
+            struct submenu_list *next = side ? at->prev : at->next;
+            if (next == NULL && ring)
+                next = side ? menu->item->last : menu->item->submenu;
+            if (next == NULL || next == row || next == at) {
+                walk[side] = NULL; // this side is done: the end of a List, or a ring back at the selection
+                continue;
+            }
+            walk[side] = next;
+            if (next->item.isFolder)
+                continue;
+
+            mutable_image_t *image = fixed;
+            if (image == NULL) {
+                theme_element_t *drawn = thmGetElemForItem(menu, next, perRow);
+                image = drawn != NULL ? (mutable_image_t *)drawn->extended : NULL;
+            }
+            if (image == NULL || image->cache == NULL || isHiddenArtworkCache(image->cache) ||
+                step >= (image->cache->count() - 1) / 2)
+                continue;
+            if (image->cache != checked) {
+                checked = image->cache;
+                listed = readAheadListed(prefix, checked);
+            }
+            if (!listed)
+                continue;
+
+            getGameImageTextureEx(image->cache, list, &next->item, ART_REQUEST_LOOKAHEAD);
+            if (cacheHasPendingArt())
+                return true;
+        }
+    }
+    return false;
+}
+
+void thmReadAheadNeighbourArt(theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
+{
+    if (row == NULL)
+        return;
+    // The direction of travel, kept on every frame whether or not anything is read.
+    if (row != sReadAheadLast) {
+        if (row->prev != NULL && row->prev == sReadAheadLast)
+            sReadAheadBackward = false;
+        else if (row->next != NULL && row->next == sReadAheadLast)
+            sReadAheadBackward = true;
+        sReadAheadLast = row;
+    }
+
+    if (!gEnableArt || family == NULL || menu == NULL || menu->item == NULL || row->item.isFolder || cacheHasPendingArt() ||
+        !bgmDiscretionaryIoAllowed())
+        return;
+    item_list_t *list = (item_list_t *)menu->item->userdata;
+    if (list == NULL || list->source == NULL || !((list->mode >= BDM_MODE && list->mode <= BDM_MODE7) || list->mode == HDD_MODE) ||
+        cacheRequestIsSIO2(list, NULL) || !gsOf(list)->hasPrefix())
+        return;
+    const char *prefix = gsOf(list)->prefix(list);
+    if (prefix == NULL || prefix[0] == '\0')
+        return;
+
+    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
+        if (elem->type == ELEM_TYPE_ITEMS_LIST && elem->extended != NULL && !thmElemSkipsDevice(elem, menu->item->icon_id)) {
+            items_list_t *itemsList = (items_list_t *)elem->extended;
+            // The decorator first: its icons are on screen in every visible row. A hidden List draws no rows.
+            if (itemsList->decoratorImage != NULL && !itemsList->hidden &&
+                readAheadWalk(menu, list, prefix, row, NULL, itemsList->decoratorImage, false))
+                return;
+            // Then the cover the List shows for its selection (coverElem is set only without a decorator).
+            theme_element_t *cover = itemsList->coverElem != NULL ? itemsList->coverElem : thmFindElemBySuffix(family, "COV", NULL);
+            if (cover != NULL && readAheadWalk(menu, list, prefix, row, cover, NULL, false))
+                return;
+        } else if (thmIsCoverflowElem(elem)) { // typed GAME_IMAGE: no element is ever ELEM_TYPE_COVERFLOW
+            if (readAheadWalk(menu, list, prefix, row, elem, NULL, true))
+                return;
+        }
+    }
+}
+
 void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     // devices= filter: the nav pointer (gTheme->itemsList) is resolved with the SAME matching rules
@@ -2771,9 +2900,8 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // Like official OPL, ask only for the selected row's cover. Neighbour warming queued a
-        // cache's worth of speculative reads per selection on the one device channel the list,
-        // music and the selected game's own art share.
+        // The selected row's cover, at priority. Its neighbours are read ahead only while nothing is
+        // pending (thmReadAheadNeighbourArt, after the page is drawn), never queued here.
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
             !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
             getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
@@ -2855,8 +2983,8 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
                 GSTEXTURE *itemIconTex = NULL;
 
                 if (!ps->item.isFolder) {
-                    // Admission happened center-out above. Farther visible rows draw only what is
-                    // already resident, so a 10-20-row viewport cannot flood USB with loose PNG opens.
+                    // Other visible rows draw only what is already resident, so a 10-20-row viewport cannot
+                    // flood USB with loose PNG opens; the read-ahead fills them one at a time while idle.
                     itemIconTex = getGameImageCached(itemsList->decoratorImage->cache, &ps->item);
                 }
 
@@ -2870,8 +2998,8 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
                 else
                     fntRenderString(elem->font, textX, posY, textAlign, textRoom, elem->height, dispText, color);
             } else {
-                // Decorator-less Lists use the same center-out warming above; their separate COV
-                // element draws the selected cover. No additional per-visible-row reads start here.
+                // A decorator-less List's separate COV element draws the selected cover. No per-row reads
+                // start here; the read-ahead warms the neighbours' covers while idle.
                 if (elem->textRoom > 0)
                     fntRenderStringFit(elem->font, textX, posY, textAlign, textRoom, dispText, color, ps == item);
                 else

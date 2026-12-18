@@ -24,6 +24,15 @@ timings.
    back. Holding the background until the cover had landed only left the worker idle in between, and
    kept the last game's background up for as long as a cover backed off after failed reads. Coverflow
    keeps its hold: its visible neighbours must queue before a full-screen read.
+
+4. The rows next to the selection are read ahead while the device is idle. c6222efd removed the old
+   warming (17 to 34 speculative reads queued per selection, ahead of the background) and left every
+   row scrolled onto a cold read. thmReadAheadNeighbourArt runs after the page is drawn, only while
+   nothing is pending, one read per frame, only on BDM and HDD pages whose ART folder is already
+   listed (a neighbour with no art then costs no device access), never on SIO2, from the selection
+   outward with the direction of travel first, and at most ART_READ_AHEAD_DEPTH and (count - 1) / 2
+   rows per side. Coverflow wraps like its carousel. The harness below is compiled from the
+   production text.
 """
 from pathlib import Path
 import re
@@ -188,9 +197,282 @@ if draw:
         if 'coverflowCoverSettled = 0' not in flow_part:
             failures.append('themeelems.cpp: Coverflow must still hold its background until the selected cover settles')
 
+# --- 4. Neighbour read-ahead ---------------------------------------------------------------------
+menusys = read('src/ui/menusys.cpp')
+render = function_text(menusys, 'menusys.cpp', 'static void menuRenderElements(')
+if render:
+    drawn = render.find('elem->drawElem(selected_item, row, rowConfig, elem);')
+    hook = render.find('if (!info)\n        thmReadAheadNeighbourArt(elems, selected_item, row);')
+    release = render.rfind('SignalSema(menuSemaId);')
+    if not 0 <= drawn < hook < release:
+        failures.append('menusys.cpp: the read-ahead must run on main pages after every element has drawn (so all art '
+                        'on screen is stamped) and inside menuSemaId')
+if 'if (lookahead)\n            gArtW.readAhead++;' not in texcache:
+    failures.append('texcache.cpp: the HUD L counter must count read-ahead requests, and only those')
+coverflow = read('src/gfx/coverflow.cpp')
+if 'return elem != NULL && elem->drawElem == &drawCoverFlow;' not in coverflow:
+    failures.append('coverflow.cpp: thmIsCoverflowElem must recognise the carousel by its draw function')
+ahead_start = elems.find('constexpr int ART_READ_AHEAD_DEPTH')
+ahead_end = elems.find('void drawItemsList(')
+ahead = elems[ahead_start:ahead_end] if 0 <= ahead_start < ahead_end else ''
+if not ahead:
+    failures.append('themeelems.cpp: the neighbour read-ahead (ART_READ_AHEAD_DEPTH .. drawItemsList) is missing')
+elif 'elem->type == ELEM_TYPE_COVERFLOW' in ahead:
+    failures.append('themeelems.cpp: a Coverflow element is typed GAME_IMAGE -- ELEM_TYPE_COVERFLOW never matches, '
+                    'use thmIsCoverflowElem')
+
+AHEAD = r"""
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+enum { BDM_MODE = 0, BDM_MODE7 = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 11, FAV_MODE = 12 };
+enum { ELEM_TYPE_ITEMS_LIST = 1, ELEM_TYPE_GAME_IMAGE = 2, ELEM_TYPE_COVERFLOW = 3 };
+constexpr int ART_REQUEST_LOOKAHEAD = 2;
+constexpr int COVER_ART_PSBBN = 1;
+#define ART_PSBBN_SUFFIX "PSBBN"
+struct GSTEXTURE { int unused; };
+struct image_cache_t {
+    char tag; int n; const char *pre; const char *suf; bool rel; bool hidden;
+    int count() const { return n; }
+    const char *prefix() const { return pre; }
+    const char *suffix() const { return suf; }
+    bool isPrefixRelative() const { return rel; }
+};
+struct mutable_image_t { image_cache_t *cache; };
+struct theme_element_t { int type; void *extended; theme_element_t *next; bool coverflow; };
+struct theme_elems_t { theme_element_t *first; };
+struct items_list_t { mutable_image_t *decoratorImage; int hidden; theme_element_t *coverElem; };
+struct submenu_item { int id; int isFolder; };
+struct submenu_list { submenu_item item; submenu_list *prev, *next; };
+struct item_list_t { int mode; void *source; };
+struct menu_item { void *userdata; submenu_list *submenu, *last; int icon_id; };
+struct menu_list { menu_item *item; };
+
+static int gEnableArt = 1, gCoverArt = 0;
+static bool pending, refuse, busyMusic, sio2, redirect;
+static theme_element_t *altElem;
+static std::set<std::string> listedDirs;
+static std::set<std::pair<image_cache_t *, int>> inRam;
+static std::vector<std::pair<image_cache_t *, int>> asked;
+static GSTEXTURE tex;
+static int failed;
+
+static int artIndexListed(const char *path) {
+    std::string dir(path);
+    const std::string tail = "/x.png";
+    if (dir.size() <= tail.size() || dir.compare(dir.size() - tail.size(), tail.size(), tail) != 0) {
+        printf("FAIL probe %s is not <folder>/x.png\n", path);
+        failed = 1;
+        return 0;
+    }
+    return listedDirs.count(dir.substr(0, dir.size() - tail.size())) != 0;
+}
+static int cacheHasPendingArt() { return pending; }
+static int bgmDiscretionaryIoAllowed() { return !busyMusic; }
+static int cacheRequestIsSIO2(item_list_t *, const char *value) { return value == NULL && sio2; }
+static int isHiddenArtworkCache(const image_cache_t *cache) { return cache->hidden; }
+static int thmElemSkipsDevice(theme_element_t *, int) { return 0; }
+static int thmIsCoverflowElem(const theme_element_t *elem) { return elem != NULL && elem->coverflow; }
+static theme_element_t *thmGetElemForItem(menu_list *, submenu_list *item, theme_element_t *elem) {
+    return redirect && (item->item.id & 1) ? altElem : elem; // a Favourites row of another kind
+}
+static theme_element_t *thmFindElemBySuffix(theme_elems_t *family, const char *suffix, theme_element_t *) {
+    for (theme_element_t *e = family->first; e != NULL; e = e->next)
+        if (e->type == ELEM_TYPE_GAME_IMAGE && !strcmp(((mutable_image_t *)e->extended)->cache->suffix(), suffix))
+            return e;
+    return NULL;
+}
+static GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *, submenu_item *item, int isPriority) {
+    if (isPriority != ART_REQUEST_LOOKAHEAD) {
+        printf("FAIL a read-ahead must be an ART_REQUEST_LOOKAHEAD request, got %d\n", isPriority);
+        failed = 1;
+    }
+    if (inRam.count({cache, item->id}))
+        return &tex; // in RAM: the call stamps it, nothing is read
+    asked.push_back({cache, item->id});
+    if (!refuse)
+        pending = true;
+    return NULL;
+}
+struct Source { bool hasPrefix() { return true; } const char *prefix(item_list_t *) { return "mass0:/"; } };
+static Source source;
+static Source *gsOf(item_list_t *) { return &source; }
+
+@CODE@
+
+static submenu_list rows[40];
+static menu_item page;
+static menu_list menu{&page};
+static item_list_t list{BDM_MODE, &source};
+
+static void makeRows(int n) {
+    for (int i = 0; i < n; i++)
+        rows[i] = submenu_list{{i, 0}, i ? &rows[i - 1] : NULL, i + 1 < n ? &rows[i + 1] : NULL};
+    page = menu_item{&list, &rows[0], &rows[n - 1], 0};
+}
+static void reset(int n) {
+    makeRows(n);
+    list = item_list_t{BDM_MODE, &source};
+    gEnableArt = 1, gCoverArt = 0;
+    pending = refuse = busyMusic = sio2 = redirect = false;
+    listedDirs = {"mass0:/ART"};
+    inRam.clear();
+    asked.clear();
+}
+// Moves the selection from `from` to `to` (setting the direction of travel) without reading anything.
+static void moveTo(theme_elems_t *family, int from, int to) {
+    bool held = pending;
+    pending = true;
+    thmReadAheadNeighbourArt(family, &menu, &rows[from]);
+    thmReadAheadNeighbourArt(family, &menu, &rows[to]);
+    pending = held;
+}
+// One frame per read: each read lands before the next frame. The order the reads were asked in.
+static std::string browse(theme_elems_t *family, int at) {
+    std::string order;
+    for (int frame = 0; frame < 80; frame++) {
+        size_t before = asked.size();
+        thmReadAheadNeighbourArt(family, &menu, &rows[at]);
+        if (asked.size() == before)
+            break;
+        if (asked.size() != before + 1) {
+            printf("FAIL frame %d asked for %d reads, want one\n", frame, (int)(asked.size() - before));
+            failed = 1;
+        }
+        inRam.insert(asked.back());
+        pending = false;
+        char one[16];
+        snprintf(one, sizeof(one), "%s%c%d", order.empty() ? "" : " ", asked.back().first->tag, asked.back().second);
+        order += one;
+    }
+    return order;
+}
+static void expect(const char *what, const std::string &got, const char *want) {
+    if (got != want) {
+        printf("FAIL %s:\n  got  [%s]\n  want [%s]\n", what, got.c_str(), want);
+        failed = 1;
+    }
+}
+
+int main() {
+    image_cache_t cov{'C', 20, "ART", "COV", true, false}, ico{'I', 20, "ART", "ICO", true, false};
+    image_cache_t small{'C', 7, "ART", "COV", true, false}, apps{'A', 20, "APPS", "COV", true, false};
+    mutable_image_t covImg{&cov}, icoImg{&ico}, smallImg{&small}, appsImg{&apps};
+    theme_element_t covElem{ELEM_TYPE_GAME_IMAGE, &covImg, NULL, false};
+    theme_element_t smallElem{ELEM_TYPE_GAME_IMAGE, &smallImg, NULL, false};
+    theme_element_t appsElem{ELEM_TYPE_GAME_IMAGE, &appsImg, NULL, false};
+    items_list_t plain{NULL, 0, &covElem}, decorated{&icoImg, 0, NULL}, hiddenList{&icoImg, 1, NULL};
+    items_list_t smallList{NULL, 0, &smallElem};
+    theme_element_t plainElem{ELEM_TYPE_ITEMS_LIST, &plain, &covElem, false};
+    theme_element_t decoratedElem{ELEM_TYPE_ITEMS_LIST, &decorated, &covElem, false};
+    theme_element_t hiddenElem{ELEM_TYPE_ITEMS_LIST, &hiddenList, &covElem, false};
+    theme_element_t smallListElem{ELEM_TYPE_ITEMS_LIST, &smallList, &smallElem, false};
+    theme_element_t flowElem{ELEM_TYPE_GAME_IMAGE, &covImg, NULL, true}; // a Coverflow is typed GAME_IMAGE
+    theme_elems_t listPage{&plainElem}, decoratedPage{&decoratedElem}, hiddenPage{&hiddenElem};
+    theme_elems_t smallPage{&smallListElem}, flowPage{&flowElem};
+    altElem = &appsElem;
+
+    // From the selection outward, the direction of travel first, 8 rows a side (a 20-slot cache allows 9).
+    reset(30), moveTo(&listPage, 9, 10);
+    expect("List, moving down", browse(&listPage, 10), "C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    reset(30), moveTo(&listPage, 11, 10);
+    expect("List, moving up", browse(&listPage, 10), "C9 C11 C8 C12 C7 C13 C6 C14 C5 C15 C4 C16 C3 C17 C2 C18");
+    // A 7-slot cache holds the selection and 3 rows a side.
+    reset(30), moveTo(&smallPage, 9, 10);
+    expect("List, 7-slot cache", browse(&smallPage, 10), "C11 C9 C12 C8 C13 C7");
+    // A List ends where it ends; folders have no art and are passed over.
+    reset(30), moveTo(&listPage, 27, 28);
+    expect("List, at the end", browse(&listPage, 28), "C29 C27 C26 C25 C24 C23 C22 C21 C20");
+    reset(30), moveTo(&listPage, 9, 10);
+    rows[11].item.isFolder = rows[8].item.isFolder = 1;
+    expect("List, folders", browse(&listPage, 10), "C9 C12 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    // The decorator first (its icons are in every row on screen), then the cover. A hidden List draws no rows.
+    reset(30), moveTo(&decoratedPage, 9, 10);
+    expect("List with a decorator", browse(&decoratedPage, 10),
+           "I11 I9 I12 I8 I13 I7 I14 I6 I15 I5 I16 I4 I17 I3 I18 I2 C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    reset(30), moveTo(&hiddenPage, 9, 10);
+    expect("hidden List", browse(&hiddenPage, 10), "C11 C9 C12 C8 C13 C7 C14 C6 C15 C5 C16 C4 C17 C3 C18 C2");
+    // Coverflow wraps last <-> first like its carousel, and never asks for a row twice or for the selection.
+    reset(30), moveTo(&flowPage, 27, 28);
+    expect("Coverflow, wrapping", browse(&flowPage, 28), "C29 C27 C0 C26 C1 C25 C2 C24 C3 C23 C4 C22 C5 C21 C6 C20");
+    reset(5);
+    expect("Coverflow, five games", browse(&flowPage, 0), "C1 C4 C2 C3");
+    reset(2);
+    expect("Coverflow, two games", browse(&flowPage, 0), "C1");
+    reset(1);
+    expect("Coverflow, one game", browse(&flowPage, 0), "");
+    // A row drawn with another kind's element reads that element's cache, under that folder's listing.
+    reset(30), moveTo(&listPage, 9, 10);
+    redirect = true;
+    expect("Favourites, other kind not listed", browse(&listPage, 10), "C12 C8 C14 C6 C16 C4 C18 C2");
+
+    // Only where a miss is answered from RAM: the folder must be listed (and ART/PSBBN too for PSBBN covers).
+    reset(30);
+    listedDirs.clear();
+    expect("ART not listed", browse(&listPage, 10), "");
+    reset(30), moveTo(&listPage, 9, 10);
+    gCoverArt = COVER_ART_PSBBN;
+    expect("PSBBN covers, ART/PSBBN not listed", browse(&listPage, 10), "");
+    listedDirs.insert("mass0:/ART/PSBBN");
+    expect("PSBBN covers, both listed", browse(&listPage, 10).substr(0, 7), "C11 C9 ");
+    reset(30), moveTo(&decoratedPage, 9, 10);
+    gCoverArt = COVER_ART_PSBBN;
+    expect("PSBBN covers, icons need ART only", browse(&decoratedPage, 10).substr(0, 7), "I11 I9 ");
+
+    // Never while anything is pending, the music is short of data, on SIO2, off BDM/HDD, on a folder, with art
+    // off, or for a hidden kind of art.
+    struct { const char *what; void (*set)(); } gates[] = {
+        {"pending art", [] { pending = true; }},
+        {"music short of data", [] { busyMusic = true; }},
+        {"SIO2", [] { sio2 = true; }},
+        {"network", [] { list.mode = ETH_MODE; }},
+        {"MMCE", [] { list.mode = MMCE_MODE; }},
+        {"Favourites tab", [] { list.mode = FAV_MODE; }},
+        {"folder selected", [] { rows[10].item.isFolder = 1; }},
+        {"art off", [] { gEnableArt = 0; }},
+    };
+    for (auto &gate : gates) {
+        reset(30);
+        gate.set();
+        thmReadAheadNeighbourArt(&listPage, &menu, &rows[10]);
+        if (!asked.empty()) {
+            printf("FAIL %s: a read-ahead was asked for\n", gate.what);
+            failed = 1;
+        }
+    }
+    reset(30);
+    cov.hidden = true;
+    expect("hidden kind of art", browse(&listPage, 10), "");
+    cov.hidden = false;
+    reset(30);
+    list.mode = HDD_MODE;
+    expect("HDD", browse(&listPage, 10).substr(0, 7), "C11 C9 ");
+    // A refused request (no free slot) does not end the frame, and the walk still ends: each row once.
+    reset(30), moveTo(&listPage, 9, 10);
+    refuse = true;
+    thmReadAheadNeighbourArt(&listPage, &menu, &rows[10]);
+    std::set<int> once;
+    for (auto &a : asked)
+        once.insert(a.second);
+    if (asked.size() != 16 || once.size() != 16 || once.count(10)) {
+        printf("FAIL refused reads: %d asks over %d rows, want 16 rows once each, never the selection\n",
+               (int)asked.size(), (int)once.size());
+        failed = 1;
+    }
+    if (!failed)
+        printf("read-ahead: idle only, one read a frame, listed folders only, direction first, bounded by the cache\n");
+    return failed;
+}
+"""
+
 stale_fn = function_text(artload, 'artload.cpp', 'static void artAbortStaleInFlight(')
 if stale_fn and not failures:
     compile_and_run('stale_abort', STALE.replace('@FUNCTION@', stale_fn))
+if ahead and not failures:
+    compile_and_run('read_ahead', AHEAD.replace('@CODE@', ahead))
 
 if failures:
     for failure in failures:

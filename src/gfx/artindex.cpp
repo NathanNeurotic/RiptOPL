@@ -42,6 +42,11 @@ int artIndexMayExistCached(const char *fullPath)
     return gArtIndex.mayExistCached(fullPath);
 }
 
+int artIndexListed(const char *fullPath)
+{
+    return gArtIndex.listed(fullPath);
+}
+
 void artIndexNoteAbsent(const char *fullPath)
 {
     gArtIndex.noteAbsent(fullPath);
@@ -549,6 +554,21 @@ int ArtIndex::mayExistCached(const char *fullPath)
     const bool mayExist = slot == NULL || !slot->valid || contains(*slot, hash);
     EIntr();
     return mayExist;
+}
+
+int ArtIndex::listed(const char *fullPath)
+{
+    char dir[kDirMax];
+    const char *base;
+    if (fullPath == NULL || notIndexed(fullPath) || !splitPath(fullPath, dir, sizeof(dir), &base))
+        return 0;
+
+    // The same bracket as mayExistCached: nothing in it can yield, so the slot cannot change under the test.
+    DIntr();
+    const Dir *slot = cachedSlotFor(dir);
+    const bool done = slot != NULL && slot->valid && slot->hashes != NULL;
+    EIntr();
+    return done;
 }
 
 int ArtIndex::findPicture(const char *stemPath, char *out, int outSize)
