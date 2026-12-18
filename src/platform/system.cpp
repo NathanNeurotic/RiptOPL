@@ -1534,7 +1534,8 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     // Disable sound effects via libsd, to prevent some games with improper initialization from inadvertently using digital effect settings from other software.
     sysLaunchMark(LAUNCH_MARK_LOADER);
     LOG("[CLEAREFFECTS]:\n");
-    sysLoadModuleBuffer(&cleareffects_irx, size_cleareffects_irx, 0, NULL);
+    if (sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL) >= 0)
+        sysLoadModuleBuffer(&cleareffects_irx, size_cleareffects_irx, 0, NULL);
     sysLaunchMark(LAUNCH_MARK_CLEAREFFECTS);
 
     // Wipe the low user memory region, since this region might not be wiped after OPL's EE core is installed.
