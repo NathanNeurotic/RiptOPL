@@ -175,6 +175,15 @@ static volatile clock_t artStageStart;
 constexpr unsigned int ART_STALE_COV_ABORT_US = 400 * 1000;
 static volatile clock_t sArtLoadStart = 0;
 static volatile int sArtLoadStartValid = 0;
+// Stops an ART folder listing (artindex) between two entries. Set only where the listing itself is no
+// longer wanted -- a launch (cacheShutdownArtLoads) and a cleared list, theme switch or remount
+// (cacheCancelPendingImageLoadsTimed); a removed device bumps the index generation instead. A focus
+// change is NOT one of them: it sets the request's abortRequested, and a listing tied to that flag
+// was thrown away every time the user moved on (#835). On a big USB ART folder the next background
+// then started the walk again from the first entry, so someone who kept browsing never got a listing
+// and paid for a partial one on every game. Reset at the start of each load, before the early-outs,
+// so a cancel that lands after the reset is always seen.
+static volatile int sArtSweepStop = 0;
 
 static void setArtStage(const char *stage)
 {
@@ -488,6 +497,7 @@ void cacheShutdownArtLoads(void)
     load_image_request_t *drop;
 
     gArtW.loadsCancelled = 1;
+    sArtSweepStop = 1; // a launch: stop an ART listing between two entries too
 
     // The one request the worker already owns cannot be freed here -- it may be inside a device
     // read. Flag it so textures.c can bail at its next chunk boundary where that is possible.
@@ -520,6 +530,9 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
     if (!gArtW.running)
         return 1;
 
+    // The callers tear down what a listing would describe (a cleared list, a theme switch, a pfs0:
+    // remount) and wait below for the worker to let go, so a listing in progress stops too.
+    sArtSweepStop = 1;
     DIntr();
     if (gArtQ.current())
         gArtQ.current()->abortRequested = 1;
@@ -534,7 +547,7 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
         if (gArtQ.queued() == 0 && gArtQ.active() == 0)
             return 1;
         // DelayThread, not a spin: it puts THIS thread (GUI at 31, or the io worker at 32) to sleep,
-        // which is exactly what lets the priority-64 art thread run at all. No priority donation --
+        // which is exactly what lets the priority-34 art thread run at all. No priority donation --
         // the fork demotes its caller to 91 for the wait, and a wedged read then leaves the menu
         // pinned there for the rest of the session.
         DelayThread(1000);
@@ -670,6 +683,9 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
 // artReleaseRequest exactly once.
 static void cacheLoadImage(load_image_request_t *req)
 {
+    // Before every early-out: a cancel from here on stops this load's listing (see sArtSweepStop).
+    sArtSweepStop = 0;
+
     // Safeguards...
     if (!req)
         return;
@@ -805,7 +821,11 @@ static void cacheLoadImage(load_image_request_t *req)
     setArtStage("png");
     texSetLoadAbortFlag(&req->abortRequested);
     texSetLoadBackground(isBg);
-    artIndexSetAbortFlag(&req->abortRequested);
+    // An ART listing runs to the end once started, whatever the user selects meanwhile: it is paid
+    // once per device and then answers every missing picture from RAM, and a focus change still
+    // drops this request's own read right after it (texFindArt checks texLoadAbortRequested). SIO2
+    // keeps the request's flag: an MX4SIO listing shares the pad's bus, so scrolling must stop it.
+    artIndexSetAbortFlag(req->sio2 ? &req->abortRequested : &sArtSweepStop);
 
     // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
     // cover; a game with none there gets its Normal cover below. The source builds "<folder>/<id>_PSBBN" and
