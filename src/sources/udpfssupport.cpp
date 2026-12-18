@@ -129,16 +129,17 @@ static void udpfsLoadModules(void)
     }
     snprintf(ipArg, sizeof(ipArg), "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
 
+    int serverIp[4];
+    memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
     LOG("[UDPFS_SMAP]:\n");
     if (sysLoadModuleBuffer(&udpfs_smap_irx, size_udpfs_smap_irx, 0, NULL) >= 0) {
+        memcpy(udpfsLoadedServerIp, serverIp, sizeof(udpfsLoadedServerIp));
         udpfsNicClaimed = 1;
         LOG("[UDPFS_MINISTACK]:\n");
         if (sysLoadModuleBuffer(&udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg) >= 0) {
             char serverArg[24];
-            int serverIp[4];
             int serverArgLen = 0;
             char *serverArgPtr = NULL;
-            memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
             if ((serverIp[0] | serverIp[1] | serverIp[2] | serverIp[3]) != 0) {
                 snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d",
                          serverIp[0], serverIp[1], serverIp[2], serverIp[3]);
@@ -147,7 +148,6 @@ static void udpfsLoadModules(void)
             }
             LOG("[UDPFS_IOMAN]:\n");
             if (sysLoadModuleBuffer(&udpfs_ioman_irx, size_udpfs_ioman_irx, serverArgLen, serverArgPtr) >= 0) {
-                memcpy(udpfsLoadedServerIp, serverIp, sizeof(udpfsLoadedServerIp));
                 udpfsIomanModLoaded = 1;
                 LOG("UDPFSSUPPORT Modules loaded\n");
                 return;
@@ -178,7 +178,8 @@ int udpfsGetModulesLoaded(void)
 
 int udpfsServerIpNeedsRestart(void)
 {
-    return udpfsIomanModLoaded && memcmp(udpfsLoadedServerIp, gUdpfsServerIp, sizeof(udpfsLoadedServerIp)) != 0;
+    return (udpfsIomanModLoaded || udpfsNicClaimed) &&
+           memcmp(udpfsLoadedServerIp, gUdpfsServerIp, sizeof(udpfsLoadedServerIp)) != 0;
 }
 
 int udpfsEnsureReady(u32 timeoutMs)
