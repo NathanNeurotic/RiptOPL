@@ -65,7 +65,7 @@ if re.search(r'texture = getGameImageTextureEx\(gameImage->cache, menu->item->us
 if 'const int isPriority = (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3))) ? 1 : 0;' not in themes:
     failures.append('themeelems.cpp: drawGameImage must request only COV and SCR* with priority 1 (not ICO/LGO)')
 if 'thmCoverPending(' not in themes:
-    failures.append('themeelems.cpp: List mode must hold BG behind pending COV via thmCoverPending')
+    failures.append('themeelems.cpp: Coverflow must hold BG behind its pending cover via thmCoverPending')
 theme_cfg = read('misc/conf_theme_OPL.cfg')
 if re.search(r'^info1[12]:\s*\n(?:[^\n]*\n){0,8}\s*default=(?:APP|ELF)\b', theme_cfg, re.M):
     failures.append('conf_theme_OPL.cfg: #Media/#Format must default to missing instead of APP/ELF')

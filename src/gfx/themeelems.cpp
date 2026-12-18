@@ -1702,21 +1702,22 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
             // is read and displayed first before starting the larger background read.
             if (gTheme != NULL && !item->item.isFolder) {
                 if (gTheme->itemsList != NULL && gTheme->itemsList->extended != NULL) {
+                    // List: the cover is a priority request, so it goes to the FRONT of the queue, and the
+                    // background below joins the BACK in this same frame. The worker reads one and then the
+                    // other with no gap. Holding the background until the cover had landed (as Coverflow
+                    // does below) left the worker idle for a frame or two on every game, and while a cover
+                    // was backing off after failed reads it kept the last game's background up for the
+                    // whole backoff (#835). A List has no visible neighbours that must queue first.
                     items_list_t *itemsList = (items_list_t *)gTheme->itemsList->extended;
                     if (itemsList->coverElem != NULL) {
                         struct theme_element *covElem = thmGetElemForItem(menu, item, itemsList->coverElem);
                         if (covElem != NULL && covElem->extended != NULL) {
                             mutable_image_t *selImg = (mutable_image_t *)covElem->extended;
-                            if (selImg != NULL && selImg->cache != NULL) {
-                                GSTEXTURE *coverTexture = getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
-                                if (thmCoverPending(selImg, &item->item, coverTexture))
-                                    coverflowCoverSettled = 0;
-                            }
+                            if (selImg != NULL && selImg->cache != NULL)
+                                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
                         }
                     } else if (itemsList->decoratorImage != NULL && itemsList->decoratorImage->cache != NULL) {
-                        GSTEXTURE *coverTexture = getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
-                        if (thmCoverPending(itemsList->decoratorImage, &item->item, coverTexture))
-                            coverflowCoverSettled = 0;
+                        getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
                     }
                 } else if (gTheme->coverflow != NULL) {
                     struct theme_element *cfElem = thmGetElemForItem(menu, item, gTheme->coverflow);
@@ -1737,8 +1738,8 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                 }
             }
 
-            // Draw an already-cached background while the selected cover settles; the cover and
-            // Coverflow's visible neighbours get first claim before a large BG read starts.
+            // Coverflow: draw an already-cached background while the selected cover settles; the cover
+            // and Coverflow's visible neighbours get first claim before a large BG read starts.
             if (coverflowCoverSettled)
                 texture = getGameImageTexture(gameImage->cache, menu->item->userdata, &item->item);
             else

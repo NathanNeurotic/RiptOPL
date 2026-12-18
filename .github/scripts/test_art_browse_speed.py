@@ -18,6 +18,12 @@ timings.
    selected. A request only the read-ahead (ART_REQUEST_LOOKAHEAD) has asked for is marked speculative
    and gets the timed rule covers have; an ordinary request that adopts it clears the mark. The
    artAbortStaleInFlight harness below is compiled from the production text.
+
+3. A List asks for the background in the same frame as the cover. The cover is a priority request
+   (front of the queue) and the background an ordinary one (back), so the worker reads them back to
+   back. Holding the background until the cover had landed only left the worker idle in between, and
+   kept the last game's background up for as long as a cover backed off after failed reads. Coverflow
+   keeps its hold: its visible neighbours must queue before a full-screen read.
 """
 from pathlib import Path
 import re
@@ -160,6 +166,27 @@ int main() {
     return failed;
 }
 """
+
+# --- 3. The List background is not held behind the cover ----------------------------------------
+elems = read('src/gfx/themeelems.cpp')
+draw = function_text(elems, 'themeelems.cpp', 'void drawGameImage(')
+if draw:
+    start = draw.find('if (gTheme->itemsList != NULL && gTheme->itemsList->extended != NULL) {')
+    flow = draw.find('} else if (gTheme->coverflow != NULL) {', start)
+    gate = draw.find('if (coverflowCoverSettled)', flow)
+    request = draw.find('texture = getGameImageTexture(gameImage->cache, menu->item->userdata, &item->item);', gate)
+    if min(start, flow, gate, request) < 0:
+        failures.append('themeelems.cpp: drawGameImage no longer has the List/Coverflow background branches this test reads')
+    else:
+        list_part, flow_part = draw[start:flow], draw[flow:gate]
+        if 'coverflowCoverSettled = 0' in list_part or 'thmCoverPending(' in list_part:
+            failures.append('themeelems.cpp: a List holds its background behind the cover again -- the worker idles '
+                            'between them, and a cover in failure backoff keeps the last background up (#835)')
+        if list_part.count(', &item->item, 1);') != 2:
+            failures.append('themeelems.cpp: a List must still ask for the cover (ItemCover or decorator) at priority '
+                            'before its background')
+        if 'coverflowCoverSettled = 0' not in flow_part:
+            failures.append('themeelems.cpp: Coverflow must still hold its background until the selected cover settles')
 
 stale_fn = function_text(artload, 'artload.cpp', 'static void artAbortStaleInFlight(')
 if stale_fn and not failures:
