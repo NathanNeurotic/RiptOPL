@@ -506,6 +506,7 @@ void cacheShutdownArtLoads(void)
     artFreeChain(drop);
     bgmSetArtPending(cacheHasPendingArt());
 
+    artIndexRequestDiscardPending();
     cacheWakeArtWorker(); // so a sleeping worker leaves SleepThread and observes the latch
 }
 
@@ -534,10 +535,11 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
     drop = gArtQ.detachAll();
     artFreeChain(drop);
     bgmSetArtPending(cacheHasPendingArt());
+    artIndexRequestDiscardPending();
     cacheWakeArtWorker();
 
     while (waitTicks != 0) {
-        if (gArtQ.queued() == 0 && gArtQ.active() == 0)
+        if (gArtQ.queued() == 0 && gArtQ.active() == 0 && !artIndexPendingBusy())
             return 1;
         // DelayThread, not a spin: it puts THIS thread (GUI at 31, or the io worker at 32) to sleep,
         // which is exactly what lets the priority-64 art thread run at all. No priority donation --
@@ -548,7 +550,7 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks)
             waitTicks--;
     }
 
-    return (gArtQ.queued() == 0 && gArtQ.active() == 0);
+    return (gArtQ.queued() == 0 && gArtQ.active() == 0 && !artIndexPendingBusy());
 }
 
 // The same operation restricted to SIO2 requests -- the ones sharing the pad's bus. The NAME is kept
@@ -593,13 +595,14 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
         keepHead = next;
     }
 
+    artIndexRequestDiscardPending();
     cacheWakeArtWorker();
 
     while (waitTicks != 0) {
         DIntr();
         int sio2Active = (gArtQ.current() && gArtQ.current()->sio2);
         EIntr();
-        if (!sio2Active)
+        if (!sio2Active && !artIndexPendingBusy())
             return 1;
         DelayThread(1000);
         if (waitTicks > 0)
@@ -609,7 +612,7 @@ int cacheAbortMmceImageLoadsTimed(int waitTicks)
     DIntr();
     int sio2Active = (gArtQ.current() && gArtQ.current()->sio2);
     EIntr();
-    return !sio2Active;
+    return !sio2Active && !artIndexPendingBusy();
 }
 
 static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int allowTimedCov)
@@ -961,7 +964,7 @@ static void cacheArtWorkerThread(void *arg)
     sArtSelfThreadId = GetThreadId();
 
     while (!gArtW.terminate) {
-        if (gArtW.loadsCancelled || gArtQ.holding()) {
+        if (gArtW.loadsCancelled || gArtQ.holding() || artIndexCancelPendingRequested()) {
             artIndexAbortPending();
         } else if (gArtQ.queued() == 0 && artIndexHasPending()) {
             artIndexPumpPending(64);
@@ -974,9 +977,10 @@ static void cacheArtWorkerThread(void *arg)
         if (gArtW.terminate)
             break;
 
-        if (gArtW.loadsCancelled || gArtQ.holding()) {
+        if (gArtW.loadsCancelled || gArtQ.holding() || artIndexCancelPendingRequested()) {
             artIndexAbortPending();
-            continue;
+            if (gArtW.loadsCancelled || gArtQ.holding())
+                continue;
         }
 
         for (;;) {

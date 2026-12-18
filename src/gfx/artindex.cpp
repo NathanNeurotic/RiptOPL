@@ -42,6 +42,21 @@ void artIndexAbortPending(void)
     gArtIndex.discardPending();
 }
 
+void artIndexRequestDiscardPending(void)
+{
+    gArtIndex.requestDiscardPending();
+}
+
+int artIndexCancelPendingRequested(void)
+{
+    return gArtIndex.cancelPendingRequested();
+}
+
+int artIndexPendingBusy(void)
+{
+    return gArtIndex.pendingBusy();
+}
+
 int artIndexHasPending(void)
 {
     return gArtIndex.hasPending();
@@ -198,15 +213,27 @@ int ArtIndex::splitPath(const char *fullPath, char *dirOut, int dirMax, const ch
     return 1;
 }
 
+void ArtIndex::clearPendingFields()
+{
+    pending_.active = false;
+    pending_.dir[0] = '\0';
+    pending_.d = NULL;
+    pending_.hashes = NULL;
+    pending_.count = 0;
+    pending_.capacity = 0;
+    pending_.generation = 0;
+}
+
 // Owner thread only. Release any paused hash-only sweep.
 void ArtIndex::discardPending()
 {
-    if (!pending_.active)
-        return;
-    if (pending_.d != NULL)
-        closedir(pending_.d);
-    free(pending_.hashes);
-    memset(&pending_, 0, sizeof(pending_));
+    if (pending_.active) {
+        if (pending_.d != NULL)
+            closedir(pending_.d);
+        free(pending_.hashes);
+        clearPendingFields();
+    }
+    cancelPending_ = 0;
 }
 
 ArtIndex::Dir *ArtIndex::allocSlot(const char *dir)
@@ -280,11 +307,21 @@ ArtIndex::Dir *ArtIndex::finalizeHashOnly(Dir *slot, const char *dir, DIR *d, un
 
 int ArtIndex::pumpPending(int maxEntries)
 {
-    if (!pending_.active)
-        return 0;
     if (ownerThread_ < 0 || GetThreadId() != ownerThread_)
         return 0;
-    if (pending_.generation != gen_) {
+    if (!pending_.active) {
+        cancelPending_ = 0;
+        return 0;
+    }
+
+    struct PumpGuard
+    {
+        volatile int &flag;
+        explicit PumpGuard(volatile int &f) : flag(f) { flag = 1; }
+        ~PumpGuard() { flag = 0; }
+    } guard(pumping_);
+
+    if (pending_.generation != gen_ || cancelPending_ || (hardAbortFlag_ != NULL && *hardAbortFlag_ != 0)) {
         discardPending();
         return 0;
     }
@@ -299,7 +336,7 @@ int ArtIndex::pumpPending(int maxEntries)
     int finished = 0;
 
     for (int step = 0; step < maxEntries; step++) {
-        if (gen_ != generation) {
+        if (gen_ != generation || cancelPending_ || (hardAbortFlag_ != NULL && *hardAbortFlag_ != 0)) {
             discardPending();
             return 0;
         }
@@ -327,7 +364,7 @@ int ArtIndex::pumpPending(int maxEntries)
 
     char dir[kDirMax];
     snprintf(dir, sizeof(dir), "%s", pending_.dir);
-    memset(&pending_, 0, sizeof(pending_));
+    clearPendingFields();
 
     Dir *slot = cachedSlotFor(dir);
     if (slot == NULL)
@@ -370,7 +407,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         hashes = pending_.hashes;
         n = pending_.count;
         capacity = pending_.capacity;
-        memset(&pending_, 0, sizeof(pending_));
+        clearPendingFields();
     } else {
         if (pending_.active)
             discardPending();
@@ -432,7 +469,8 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     int aborted = 0;
     int readError = 0;
     for (;;) {
-        if ((abortFlag_ != NULL && *abortFlag_ != 0) || gen_ != generation) {
+        if ((abortFlag_ != NULL && *abortFlag_ != 0) || gen_ != generation || cancelPending_ ||
+            (hardAbortFlag_ != NULL && *hardAbortFlag_ != 0)) {
             aborted = 1;
             break;
         }
@@ -474,7 +512,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
 
     if (aborted) {
         const bool hardAbort = hardAbortFlag_ != NULL && *hardAbortFlag_ != 0;
-        if (hashOnly && gen_ == generation && !hardAbort) {
+        if (hashOnly && gen_ == generation && !hardAbort && !cancelPending_) {
             snprintf(pending_.dir, sizeof(pending_.dir), "%s", dir);
             pending_.d = d;
             pending_.hashes = hashes;
@@ -485,6 +523,8 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
         } else {
             closedir(d);
             free(hashes);
+            if (cancelPending_)
+                cancelPending_ = 0;
         }
         free(pics);
         free(names);

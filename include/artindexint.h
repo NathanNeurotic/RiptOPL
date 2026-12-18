@@ -17,6 +17,9 @@ public:
     void setAbortFlag(volatile int *abortRequested) { abortFlag_ = abortRequested; }
     void setHardAbortFlag(volatile int *hardAbort) { hardAbortFlag_ = hardAbort; }
     void discardPending();
+    void requestDiscardPending() { cancelPending_ = 1; }
+    int cancelPendingRequested() const { return cancelPending_ ? 1 : 0; }
+    int pendingBusy() const { return (pending_.active || pumping_) ? 1 : 0; }
     int hasPending() const { return pending_.active ? 1 : 0; }
     int pumpPending(int maxEntries);
     int hasValidDir(const char *dir);
@@ -85,7 +88,7 @@ private:
         int count;
         int capacity;
         unsigned int generation;
-        bool active;
+        volatile bool active;
     };
 
     // Devices whose folders are never listed (SMB, UDPFS, MMCE): every probe is a direct open.
@@ -101,6 +104,7 @@ private:
     static bool contains(const Dir &slot, unsigned int hash);
     // Split a full path into its directory and its basename.
     static int splitPath(const char *fullPath, char *dirOut, int dirMax, const char **baseOut);
+    void clearPendingFields();
     // Sweep one directory into a fresh slot; the slot may come back invalid (still worth keeping,
     // so a directory that cannot be indexed is not re-swept on every probe).
     Dir *allocSlot(const char *dir);
@@ -138,6 +142,8 @@ private:
     volatile unsigned int gen_ = 0;
     volatile int *abortFlag_ = nullptr;
     volatile int *hardAbortFlag_ = nullptr;
+    volatile int cancelPending_ = 0;
+    volatile int pumping_ = 0;
 };
 
 extern ArtIndex gArtIndex;

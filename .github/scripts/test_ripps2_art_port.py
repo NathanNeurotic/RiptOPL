@@ -249,6 +249,34 @@ int main(void) {
     assert(artIndexHasPending() == 0 && artIndexHasValidDir("mass0:SLOW") == 1 && sweeps == resumeSweeps + 1);
     assert(artIndexMayExistCached("mass0:SLOW/MISSING.png") == 0);
     assert(artIndexMayExistCached("mass0:SLOW/GAME_001_COV.png") == 1);
+
+    /* Hard abort stops pumpPending mid-batch and discards pending state cleanly. */
+    artIndexInvalidate();
+    volatile int hardAbort = 0;
+    artIndexSetHardAbortFlag(&hardAbort);
+    artIndexSetAbortFlag(&abortFlag);
+    abortAfterReads = 2;
+    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1);
+    assert(artIndexHasPending() == 1 && artIndexPendingBusy() == 1);
+    abortAfterReads = 0;
+    abortFlag = 0;
+    hardAbort = 1;
+    assert(artIndexPumpPending(64) == 0);
+    assert(artIndexHasPending() == 0 && artIndexPendingBusy() == 0 && artIndexHasValidDir("mass0:SLOW") == 0);
+    hardAbort = 0;
+    artIndexSetHardAbortFlag(nullptr);
+
+    /* Requesting discard from another caller clears pending work on next pump/abort so pendingBusy drops to 0. */
+    abortAfterReads = 2;
+    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1);
+    assert(artIndexHasPending() == 1 && artIndexPendingBusy() == 1);
+    abortAfterReads = 0;
+    abortFlag = 0;
+    artIndexRequestDiscardPending();
+    assert(artIndexCancelPendingRequested() == 1);
+    assert(artIndexPumpPending(64) == 0);
+    assert(artIndexHasPending() == 0 && artIndexPendingBusy() == 0 && artIndexCancelPendingRequested() == 0);
+    artIndexSetAbortFlag(nullptr);
     return 0;
 }
 ''')

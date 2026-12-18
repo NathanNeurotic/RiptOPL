@@ -304,17 +304,24 @@ static void drawPsbbnFlow(struct menu_list *menu, struct submenu_list *item, con
             previousInTail = 1;
     }
     // Enqueue visible neighbours closest-first before the far-tail-first painter's-order draw loop.
+    const int sizeY = focalSize(elem), sizeX = rmWideScale(sizeY);
     for (int i = 1; i < count; i++) {
         if (flow > 0 && tail[i] == previous)
+            continue;
+        psbbn_flow_card_t card = psbbnFlowCard(i * 1000 + flow, sizeX, sizeY, elem->posX, elem->posY);
+        if (card.alpha <= 0 || card.hl <= 0 || card.hr <= 0 || card.xr <= card.xl || card.xr < 0 || card.xl > gThmScreenWidth)
             continue;
         mutable_image_t *nimg = (mutable_image_t *)thmGetElemForItem(menu, tail[i], elem)->extended;
         if (nimg)
             getGameImageTextureEx(nimg->cache, thmGetItemSource(menu, tail[i]), &tail[i]->item, 0);
     }
     if (previous != NULL && previous != item && (!previousInTail || flow > 0)) {
-        mutable_image_t *pimg = (mutable_image_t *)thmGetElemForItem(menu, previous, elem)->extended;
-        if (pimg)
-            getGameImageTextureEx(pimg->cache, thmGetItemSource(menu, previous), &previous->item, 0);
+        psbbn_flow_card_t card = psbbnFlowCard(-1000 + flow, sizeX, sizeY, elem->posX, elem->posY);
+        if (card.alpha > 0 && card.hl > 0 && card.hr > 0 && card.xr > card.xl && card.xr >= 0 && card.xl <= gThmScreenWidth) {
+            mutable_image_t *pimg = (mutable_image_t *)thmGetElemForItem(menu, previous, elem)->extended;
+            if (pimg)
+                getGameImageTextureEx(pimg->cache, thmGetItemSource(menu, previous), &previous->item, 0);
+        }
     }
 
     // Far tail first; the focal cover and outgoing foreground must stay on top.
