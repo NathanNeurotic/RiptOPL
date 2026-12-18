@@ -230,6 +230,25 @@ int main(void) {
     artIndexNoteAbsent(gone);
     artIndexSetOwnerThread(8);
     assert(artIndexMayExist(gone) == 1 && artIndexMayExistCached(gone) == 0); /* a theme load always looks */
+
+    /* Paused mass* sweep resumes in place via pumpPending instead of restarting from entry 0,
+       and hasValidDir tracks completion. */
+    artIndexSetOwnerThread(7);
+    artIndexInvalidate();
+    artIndexSetAbortFlag(&abortFlag);
+    abortAfterReads = 2;
+    const int resumeSweeps = sweeps;
+    assert(artIndexHasValidDir("mass0:SLOW") == 0);
+    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1 && sweeps == resumeSweeps + 1);
+    assert(artIndexHasPending() == 1 && artIndexHasValidDir("mass0:SLOW") == 0);
+    abortAfterReads = 0;
+    abortFlag = 0;
+    artIndexSetAbortFlag(nullptr);
+    while (artIndexPumpPending(16))
+        ;
+    assert(artIndexHasPending() == 0 && artIndexHasValidDir("mass0:SLOW") == 1 && sweeps == resumeSweeps + 1);
+    assert(artIndexMayExistCached("mass0:SLOW/MISSING.png") == 0);
+    assert(artIndexMayExistCached("mass0:SLOW/GAME_001_COV.png") == 1);
     return 0;
 }
 ''')
@@ -280,14 +299,17 @@ int main(void) {
     /* An icon can be the first to find out, and each device has its own folder. */
     assert(ask("mass1:ART/SLUS_000.00_ICO") == ERR_BAD_FILE && cost() == 101);
     assert(ask("mass1:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 0);
-    /* A launch or a list being cleared stops the listing. Nothing is concluded from it: the next miss lists again. */
+    /* A scroll abort pauses the mass* listing and resumes it on the next miss without calling opendir again. */
     artIndexInvalidateDevice("mass");
     abortAfterReads = 2;
     assert(ask("mass0:ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 101);
     abortAfterReads = 0;
     abortFlag = 0;
-    assert(ask("mass0:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 101);
+    assert(ask("mass0:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 100);
     assert(ask("mass0:ART/SLUS_000.02_COV") == ERR_BAD_FILE && cost() == 0);
+    /* A cold BG on mass* also opens directly without blocking on a directory sweep first. */
+    artIndexInvalidateDevice("mass");
+    assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
     /* MMCE is never listed. */
     assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 100);
     assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 0);
@@ -337,27 +359,27 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG"));
     assert(opens == 3 && !strcmp(last, "mass1:ART/ID_BG_00.png"));
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
-    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 3 && cachedQueries == 1);
+    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 1 && cachedQueries == 4);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
-    assert(findQueries == 0 && mayExistQueries == 3 && cachedQueries == 2 && opens == 5);
+    assert(findQueries == 0 && mayExistQueries == 1 && cachedQueries == 5 && opens == 5);
     assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
     assert(!texDiscoverArt(nullptr, "mass3:/OPL/ART/ID_COV"));
-    assert(findQueries == 0 && mayExistQueries == 3 && cachedQueries == 4 && opens == 7); // FAT/exFAT skip name lookup but still query hash index
+    assert(findQueries == 0 && mayExistQueries == 1 && cachedQueries == 7 && opens == 7); // FAT/exFAT skip name lookup and check cached index first
     assert(!texDiscoverArt(nullptr, "pfs0:/ART/ID_COV"));
-    assert(findQueries == 1 && mayExistQueries == 4 && opens == 8);
-    /* MX4SIO (a massN: device) and MMCE have every picture name the others have, and MX4SIO's folder is listed. */
+    assert(findQueries == 1 && mayExistQueries == 2 && opens == 8);
+    /* MX4SIO (a massN: device) and MMCE have every picture name the others have, and MX4SIO's folder is listed on miss. */
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG") && !strcmp(last, "mass1:ART/ID_BG_00.png"));
-    assert(opens == 10 && mayExistQueries == 6);
+    assert(opens == 10 && mayExistQueries == 3 && cachedQueries == 9);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG") && !strcmp(last, "mmce0:ART/ID_BG_00.png"));
-    assert(opens == 12 && findQueries == 1 && cachedQueries == 4);
+    assert(opens == 12 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 11);
     /* The name that is not there is reported; the one that was found, and a busy card's failed read, are not. */
     noted = 0;
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG"));
     assert(noted == 1 && !strcmp(notedPath, "mmce0:ART/ID_BG.png"));
     assert(texDiscoverArt(nullptr, "mmce0:ART/ID_LGO") == ERR_FILE_IO && noted == 1);
-    /* A cold icon is list-row art like a cover: it asks the cached index and never builds it. */
+    /* A cold icon is list-row art like a cover: it asks the cached index and never builds it on hit. */
     assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
-    assert(opens == 16 && mayExistQueries == 11 && cachedQueries == 5 && !strcmp(last, "mass2:ART/ID_ICO.png"));
+    assert(opens == 16 && mayExistQueries == 5 && cachedQueries == 15 && !strcmp(last, "mass2:ART/ID_ICO.png"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));

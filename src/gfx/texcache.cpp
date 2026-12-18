@@ -538,6 +538,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             artDelay = ART_MIN_SETTLE_FRAMES;
         if (guiInactiveFrames < artDelay)
             return NULL;
+    } else if (list->delay > 0 && guiInactiveFrames < list->delay) {
+        return NULL;
     }
 
     // LATEST SELECTION WINS on the background cache. A background queued or loading for a selection
@@ -629,6 +631,16 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->queueEpoch = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread
         req->psbbn = 0;
+        if (isPriority)
+            req->tier = ART_TIER_PRIORITY;
+        else if (lookahead)
+            req->tier = ART_TIER_LOOKAHEAD;
+        else if (cache->suffix_ != NULL && strcmp(cache->suffix_, "COV") == 0)
+            req->tier = ART_TIER_VISIBLE;
+        else if (cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
+            req->tier = ART_TIER_BACKGROUND;
+        else
+            req->tier = ART_TIER_SECONDARY;
 
         cacheClearItem(oldestEntry, 1);
         oldestEntry->sourceMode = list->mode;

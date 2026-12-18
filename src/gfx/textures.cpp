@@ -1256,25 +1256,32 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
             return;
         const u8 *src = reinterpret_cast<const u8 *>(texture->Mem);
         u8 *dst = reinterpret_cast<u8 *>(pixels);
-        for (int y = 0; y < outH; y++) {
-            long long sy = ((long long)y * 2 + 1) * srcH * 32768LL / outH - 32768LL;
-            if (sy < 0)
-                sy = 0;
-            int y0 = static_cast<int>(sy >> 16);
+        const u32 stepX = (static_cast<u32>(srcW) << 16) / static_cast<u32>(outW);
+        const u32 stepY = (static_cast<u32>(srcH) << 16) / static_cast<u32>(outH);
+        s32 sy = static_cast<s32>(stepY >> 1) - 32768;
+        for (int y = 0; y < outH; y++, sy += static_cast<s32>(stepY)) {
+            const u32 syClamped = sy > 0 ? static_cast<u32>(sy) : 0u;
+            int y0 = static_cast<int>(syClamped >> 16);
+            if (y0 >= srcH)
+                y0 = srcH - 1;
             int y1 = y0 + 1 < srcH ? y0 + 1 : srcH - 1;
-            unsigned int fy = static_cast<unsigned int>(sy & 0xFFFF);
-            for (int x = 0; x < outW; x++) {
-                long long sx = ((long long)x * 2 + 1) * srcW * 32768LL / outW - 32768LL;
-                if (sx < 0)
-                    sx = 0;
-                int x0 = static_cast<int>(sx >> 16);
+            const unsigned int fy = static_cast<unsigned int>(syClamped & 0xFFFFu);
+            const u8 *srcRow0 = &src[y0 * srcW * channels];
+            const u8 *srcRow1 = &src[y1 * srcW * channels];
+            u8 *dstRow = &dst[y * outW * channels];
+            s32 sx = static_cast<s32>(stepX >> 1) - 32768;
+            for (int x = 0; x < outW; x++, sx += static_cast<s32>(stepX)) {
+                const u32 sxClamped = sx > 0 ? static_cast<u32>(sx) : 0u;
+                int x0 = static_cast<int>(sxClamped >> 16);
+                if (x0 >= srcW)
+                    x0 = srcW - 1;
                 int x1 = x0 + 1 < srcW ? x0 + 1 : srcW - 1;
-                unsigned int fx = static_cast<unsigned int>(sx & 0xFFFF);
-                const u8 *r00 = &src[(y0 * srcW + x0) * channels];
-                const u8 *r01 = &src[(y0 * srcW + x1) * channels];
-                const u8 *r10 = &src[(y1 * srcW + x0) * channels];
-                const u8 *r11 = &src[(y1 * srcW + x1) * channels];
-                u8 *outPx = &dst[(y * outW + x) * channels];
+                const unsigned int fx = static_cast<unsigned int>(sxClamped & 0xFFFFu);
+                const u8 *r00 = &srcRow0[x0 * channels];
+                const u8 *r01 = &srcRow0[x1 * channels];
+                const u8 *r10 = &srcRow1[x0 * channels];
+                const u8 *r11 = &srcRow1[x1 * channels];
+                u8 *outPx = &dstRow[x * channels];
                 for (int c = 0; c < channels; c++) {
                     unsigned int top = r00[c] * (65536u - fx) + r01[c] * fx;
                     unsigned int bottom = r10[c] * (65536u - fx) + r11[c] * fx;
@@ -1333,13 +1340,10 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    // Cold covers and icons must not pay for a full ART walk: both are list-row art, asked for
-    // before anything else on a page (video 2: the first _ICO built mass2:ART synchronously, 1978 ms).
-    // Secondary images (BG, SCR) build the hash table, and so does the first cover or icon that is not there
-    // (below). Later covers and icons use it.
-    const size_t len = strlen(stem);
-    const bool rowArt = caseInsensitive && len >= 4 && (!strcasecmp(stem + len - 4, "_COV") || !strcasecmp(stem + len - 4, "_ICO"));
-    if (!(rowArt ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
+    // Cold case-insensitive opens (mass*, mmce*) must not block on a full ART/ directory walk before
+    // opening a picture that exists: check only a completed index first, and build the index on the
+    // first miss so later misses answer from RAM.
+    if (!(caseInsensitive ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
         return ERR_BAD_FILE;
     if (texLoadAbortRequested())
         return ERR_LOAD_ABORTED;
@@ -1348,7 +1352,7 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
         artIndexNoteAbsent(filePath);
         // This miss walked the whole folder, and so would every later one. Listing it now costs about one more walk
         // and answers all of those from RAM. (On MMCE, which is never listed, this asks nothing.)
-        if (rowArt)
+        if (caseInsensitive)
             artIndexMayExist(filePath);
     }
     return result;

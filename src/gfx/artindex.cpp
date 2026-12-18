@@ -32,6 +32,31 @@ void artIndexSetAbortFlag(volatile int *abortRequested)
     gArtIndex.setAbortFlag(abortRequested);
 }
 
+void artIndexSetHardAbortFlag(volatile int *hardAbort)
+{
+    gArtIndex.setHardAbortFlag(hardAbort);
+}
+
+void artIndexAbortPending(void)
+{
+    gArtIndex.discardPending();
+}
+
+int artIndexHasPending(void)
+{
+    return gArtIndex.hasPending();
+}
+
+int artIndexPumpPending(int maxEntries)
+{
+    return gArtIndex.pumpPending(maxEntries);
+}
+
+int artIndexHasValidDir(const char *dir)
+{
+    return gArtIndex.hasValidDir(dir);
+}
+
 int artIndexMayExist(const char *fullPath)
 {
     return gArtIndex.mayExist(fullPath);
@@ -173,12 +198,19 @@ int ArtIndex::splitPath(const char *fullPath, char *dirOut, int dirMax, const ch
     return 1;
 }
 
-// Sweep one directory into a fresh slot. Returns the slot, which may be marked invalid -- an invalid
-// slot is still worth keeping, because it stops us re-sweeping a directory that cannot be indexed on
-// every single probe.
-ArtIndex::Dir *ArtIndex::build(const char *dir)
+// Owner thread only. Release any paused hash-only sweep.
+void ArtIndex::discardPending()
 {
-    const unsigned int generation = gen_;
+    if (!pending_.active)
+        return;
+    if (pending_.d != NULL)
+        closedir(pending_.d);
+    free(pending_.hashes);
+    memset(&pending_, 0, sizeof(pending_));
+}
+
+ArtIndex::Dir *ArtIndex::allocSlot(const char *dir)
+{
     // An empty slot first: a hotplug leaves the BDM ones empty, and an aborted sweep its own. Only when
     // every slot holds a folder is the next in turn replaced, whichever device it was read from.
     Dir *slot = NULL;
@@ -198,44 +230,187 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     snprintf(slot->dir, sizeof(slot->dir), "%s", dir);
     slot->valid = 0;
     slot->count = 0;
+    return slot;
+}
 
-    // TWO PATH FORMS, because OPL builds art paths without a slash after the device token and not
-    // every driver accepts that for a DIRECTORY. bdmDeviceRoot is "mass0:" (bdmsupport.c, no trailing
-    // slash) and bdmGetImage appends "ART/<name>_COV", so the directory here is "mass0:ART" -- which
-    // opendir rejected, silently leaving this whole module inert. Hardware read IX0/0 on a build where
-    // a missing cover still cost 4395 ms in open() alone: the index was never built, for any
-    // directory, and nothing said so.
-    //
-    // Try the path as given, then the "mass0:/ART" form. Costs one extra failed opendir once per
-    // directory, only when the first form fails.
-    DIR *d = opendir(dir);
-    if (d == NULL) {
-        const char *colon = strchr(dir, ':');
-        if (colon != NULL && colon[1] != '\0' && colon[1] != '/') {
-            char alt[kDirMax + 1];
-            int head = (int)(colon - dir) + 1;
-            if (snprintf(alt, sizeof(alt), "%.*s/%s", head, dir, colon + 1) < (int)sizeof(alt)) {
-                d = opendir(alt);
-                if (d != NULL)
-                    LOG("ARTINDEX: '%s' listed as '%s'\n", dir, alt);
+ArtIndex::Dir *ArtIndex::finalizeHashOnly(Dir *slot, const char *dir, DIR *d, unsigned int *hashes, int n, int capacity, unsigned int generation, int readError, int overflowed)
+{
+    (void)dir;
+    (void)capacity;
+    if (closedir(d) < 0 && !readError)
+        readError = errno ? errno : EIO;
+
+    if (readError != 0) {
+        sweepFailed_++;
+        LOG("ARTINDEX: '%s' listing failed (errno %d) -- probing files directly\n", dir, readError);
+        free(hashes);
+        return slot;
+    }
+
+    if (overflowed) {
+        LOG("ARTINDEX: '%s' has more than %d entries -- not indexing\n", dir, capacity);
+        free(hashes);
+        return slot;
+    }
+
+    qsort(hashes, n, sizeof(unsigned int), &hashCmp);
+
+    unsigned int *fit = (unsigned int *)realloc(hashes, (n > 0 ? n : 1) * sizeof(unsigned int));
+    if (fit != NULL)
+        hashes = fit;
+
+    DIntr();
+    if (gen_ != generation) {
+        slot->dir[0] = '\0';
+        EIntr();
+        free(hashes);
+        return slot;
+    }
+    slot->hashes = hashes;
+    slot->count = n;
+    slot->pics = NULL;
+    slot->picCount = 0;
+    slot->names = NULL;
+    slot->valid = 1;
+    EIntr();
+
+    LOG("ARTINDEX: '%s' indexed, %d entries (0 pictures, names not kept)\n", dir, n);
+    return slot;
+}
+
+int ArtIndex::pumpPending(int maxEntries)
+{
+    if (!pending_.active)
+        return 0;
+    if (ownerThread_ < 0 || GetThreadId() != ownerThread_)
+        return 0;
+    if (pending_.generation != gen_) {
+        discardPending();
+        return 0;
+    }
+
+    DIR *d = pending_.d;
+    unsigned int *hashes = pending_.hashes;
+    int n = pending_.count;
+    const int capacity = pending_.capacity;
+    const unsigned int generation = pending_.generation;
+    int readError = 0;
+    int overflowed = 0;
+    int finished = 0;
+
+    for (int step = 0; step < maxEntries; step++) {
+        if (gen_ != generation) {
+            discardPending();
+            return 0;
+        }
+        errno = 0;
+        struct dirent *e = readdir(d);
+        if (e == NULL) {
+            readError = errno;
+            finished = 1;
+            break;
+        }
+        if (e->d_name[0] == '\0' || e->d_name[0] == '.')
+            continue;
+        if (n >= capacity) {
+            overflowed = 1;
+            finished = 1;
+            break;
+        }
+        hashes[n++] = hashName(e->d_name);
+    }
+
+    if (!finished) {
+        pending_.count = n;
+        return 1;
+    }
+
+    char dir[kDirMax];
+    snprintf(dir, sizeof(dir), "%s", pending_.dir);
+    memset(&pending_, 0, sizeof(pending_));
+
+    Dir *slot = cachedSlotFor(dir);
+    if (slot == NULL)
+        slot = allocSlot(dir);
+    else {
+        release(slot);
+        snprintf(slot->dir, sizeof(slot->dir), "%s", dir);
+    }
+    finalizeHashOnly(slot, dir, d, hashes, n, capacity, generation, readError, overflowed);
+    return 0;
+}
+
+int ArtIndex::hasValidDir(const char *dir)
+{
+    if (dir == NULL || dir[0] == '\0')
+        return 0;
+    DIntr();
+    const Dir *slot = cachedSlotFor(dir);
+    const int valid = (slot != NULL && slot->valid) ? 1 : 0;
+    EIntr();
+    return valid;
+}
+
+// Sweep one directory into a fresh slot. Returns the slot, which may be marked invalid -- an invalid
+// slot is still worth keeping, because it stops us re-sweeping a directory that cannot be indexed on
+// every single probe.
+ArtIndex::Dir *ArtIndex::build(const char *dir)
+{
+    const unsigned int generation = gen_;
+    const bool hashOnly = !strncmp(dir, "mass", 4); // mmce never reaches here: see notIndexed
+    Dir *slot = allocSlot(dir);
+
+    DIR *d = NULL;
+    unsigned int *hashes = NULL;
+    int capacity = hashOnly ? kMaxHashes : kMaxEntries;
+    int n = 0;
+
+    if (hashOnly && pending_.active && strcmp(pending_.dir, dir) == 0 && pending_.generation == generation) {
+        d = pending_.d;
+        hashes = pending_.hashes;
+        n = pending_.count;
+        capacity = pending_.capacity;
+        memset(&pending_, 0, sizeof(pending_));
+    } else {
+        if (pending_.active)
+            discardPending();
+
+        // TWO PATH FORMS, because OPL builds art paths without a slash after the device token and not
+        // every driver accepts that for a DIRECTORY. bdmDeviceRoot is "mass0:" (bdmsupport.c, no trailing
+        // slash) and bdmGetImage appends "ART/<name>_COV", so the directory here is "mass0:ART" -- which
+        // opendir rejected, silently leaving this whole module inert. Hardware read IX0/0 on a build where
+        // a missing cover still cost 4395 ms in open() alone: the index was never built, for any
+        // directory, and nothing said so.
+        //
+        // Try the path as given, then the "mass0:/ART" form. Costs one extra failed opendir once per
+        // directory, only when the first form fails.
+        d = opendir(dir);
+        if (d == NULL) {
+            const char *colon = strchr(dir, ':');
+            if (colon != NULL && colon[1] != '\0' && colon[1] != '/') {
+                char alt[kDirMax + 1];
+                int head = (int)(colon - dir) + 1;
+                if (snprintf(alt, sizeof(alt), "%.*s/%s", head, dir, colon + 1) < (int)sizeof(alt)) {
+                    d = opendir(alt);
+                    if (d != NULL)
+                        LOG("ARTINDEX: '%s' listed as '%s'\n", dir, alt);
+                }
             }
         }
-    }
 
-    if (d == NULL) {
-        // Could not list it -- a missing ART folder, or a device that went away. Not an error: the
-        // slot stays invalid and every probe for this directory takes the ordinary path.
-        sweepFailed_++;
-        LOG("ARTINDEX: cannot list '%s' -- probes will use the device\n", dir);
-        return slot;
-    }
+        if (d == NULL) {
+            // Could not list it -- a missing ART folder, or a device that went away. Not an error: the
+            // slot stays invalid and every probe for this directory takes the ordinary path.
+            sweepFailed_++;
+            LOG("ARTINDEX: cannot list '%s' -- probes will use the device\n", dir);
+            return slot;
+        }
 
-    const bool hashOnly = !strncmp(dir, "mass", 4); // mmce never reaches here: see notIndexed
-    const int capacity = hashOnly ? kMaxHashes : kMaxEntries;
-    unsigned int *hashes = (unsigned int *)malloc(capacity * sizeof(unsigned int));
-    if (hashes == NULL) {
-        closedir(d);
-        return slot;
+        hashes = (unsigned int *)malloc(capacity * sizeof(unsigned int));
+        if (hashes == NULL) {
+            closedir(d);
+            return slot;
+        }
     }
 
     // The pictures' real names (RIPPS2 build 115), so findPicture can answer for PNG in any letter case
@@ -245,7 +420,6 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     int picCount = 0, namesUsed = 0, namesSize = 16 * 1024;
     char *names = pics != NULL ? (char *)malloc(namesSize) : NULL;
 
-    int n = 0;
     int overflowed = 0;
     struct dirent *e;
 
@@ -299,12 +473,29 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     }
 
     if (aborted) {
-        closedir(d);
-        free(hashes);
+        const bool hardAbort = hardAbortFlag_ != NULL && *hardAbortFlag_ != 0;
+        if (hashOnly && gen_ == generation && !hardAbort) {
+            snprintf(pending_.dir, sizeof(pending_.dir), "%s", dir);
+            pending_.d = d;
+            pending_.hashes = hashes;
+            pending_.count = n;
+            pending_.capacity = capacity;
+            pending_.generation = generation;
+            pending_.active = true;
+        } else {
+            closedir(d);
+            free(hashes);
+        }
         free(pics);
         free(names);
         slot->dir[0] = '\0';
         return slot;
+    }
+
+    if (hashOnly) {
+        free(pics);
+        free(names);
+        return finalizeHashOnly(slot, dir, d, hashes, n, capacity, generation, readError, overflowed);
     }
 
     if (closedir(d) < 0 && !readError)

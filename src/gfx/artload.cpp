@@ -172,7 +172,7 @@ unsigned int cacheDebugKeyTooLong(void)
 // age beside the counters so the previous PNG's duration cannot mask a stall.
 static const char *volatile artStage = "-";
 static volatile clock_t artStageStart;
-constexpr unsigned int ART_STALE_COV_ABORT_US = 400 * 1000;
+constexpr unsigned int ART_STALE_COV_ABORT_US = 100 * 1000;
 static volatile clock_t sArtLoadStart = 0;
 static volatile int sArtLoadStartValid = 0;
 
@@ -244,6 +244,11 @@ void cacheDebugLastLoad(int *lastMs, int *lastOkMs, int *width, int *height)
 int cacheHasPendingArt(void)
 {
     return (gArtQ.queued() > 0) || (gArtQ.active() > 0);
+}
+
+int cacheArtNavActive(void)
+{
+    return gArtQ.navActive() ? 1 : 0;
 }
 
 int ImageCache::slotKeyedOther(int i, const char *value) const
@@ -475,6 +480,7 @@ static void artReleaseRequest(load_image_request_t *req, int completed)
 void cacheHoldArtStarts(void)
 {
     gArtQ.holdStarts();
+    cacheWakeArtWorker();
 }
 
 void cacheResumeArtStarts(void)
@@ -631,23 +637,16 @@ void cacheAbortStaleFocusArt(void)
     artAbortStaleInFlight(gArtW.focusEpoch, 1, 1);
 }
 
-void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
+static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisible)
 {
     load_image_request_t *chain, *keepHead = NULL, *keepTail = NULL;
-
-    if (!gArtW.running)
-        return;
-
-    // Defer timed COV cancellation to cacheTickArt() so a newly selected neighbor cover
-    // is adopted into keepFocusEpoch first instead of aborting its own running read.
-    artAbortStaleInFlight(keepFocusEpoch, 0, 0);
 
     chain = gArtQ.detachAll();
     while (chain) {
         load_image_request_t *next = chain->next;
 
         chain->next = NULL;
-        if (chain->focusEpoch == keepFocusEpoch) {
+        if (chain->focusEpoch == keepFocusEpoch || (!includeVisible && chain->tier == ART_TIER_VISIBLE)) {
             if (keepTail)
                 keepTail->next = chain;
             else
@@ -663,6 +662,26 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
         gArtQ.push(keepHead);
         keepHead = next;
     }
+}
+
+void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
+{
+    if (!gArtW.running)
+        return;
+
+    // Defer timed COV cancellation to cacheTickArt() so a newly selected neighbor cover
+    // is adopted into keepFocusEpoch first instead of aborting its own running read.
+    artAbortStaleInFlight(keepFocusEpoch, 0, 0);
+    // Keep queued visible-neighbour covers until the current frame finishes drawing so
+    // Coverflow/Grid/PSBBNFlow can adopt still-visible neighbours without churning them.
+    artPruneQueuedByFocus(keepFocusEpoch, false);
+}
+
+void cachePruneStaleVisibleArt(void)
+{
+    if (!gArtW.running || gArtQ.queued() == 0)
+        return;
+    artPruneQueuedByFocus(gArtW.focusEpoch, true);
 }
 
 // Runs on the ART THREAD, never on the GUI thread and no longer on the ioman worker. The request
@@ -938,13 +957,27 @@ static void cacheArtWorkerThread(void *arg)
     // thread reports about ITSELF cannot disagree with the id it reports later, so the whole question
     // of whether those two id spaces are the same stops mattering.
     artIndexSetOwnerThread(GetThreadId());
+    artIndexSetHardAbortFlag(&gArtW.loadsCancelled);
     sArtSelfThreadId = GetThreadId();
 
     while (!gArtW.terminate) {
+        if (gArtW.loadsCancelled || gArtQ.holding()) {
+            artIndexAbortPending();
+        } else if (gArtQ.queued() == 0 && artIndexHasPending()) {
+            artIndexPumpPending(64);
+            RotateThreadReadyQueue(ART_THREAD_PRIORITY);
+            continue;
+        }
+
         SleepThread();
 
         if (gArtW.terminate)
             break;
+
+        if (gArtW.loadsCancelled || gArtQ.holding()) {
+            artIndexAbortPending();
+            continue;
+        }
 
         for (;;) {
             load_image_request_t *req = gArtQ.pop();
@@ -975,6 +1008,7 @@ static void cacheArtWorkerThread(void *arg)
         }
     }
 
+    artIndexAbortPending();
     gArtW.running = 0;
     ExitDeleteThread();
 }

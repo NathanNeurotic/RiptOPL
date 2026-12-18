@@ -6,15 +6,17 @@
 
 void ArtQueue::push(load_image_request_t *req)
 {
+    int lane = req->tier < ART_QUEUE_LANES ? (int)req->tier : ART_QUEUE_LANES - 1;
     DIntr();
+    req->tier = (unsigned char)lane;
     req->next = NULL;
-    req->prev = tail_;
+    req->prev = tails_[lane];
     req->queueEpoch = epoch_;
-    if (tail_)
-        tail_->next = req;
+    if (tails_[lane])
+        tails_[lane]->next = req;
     else
-        head_ = req;
-    tail_ = req;
+        heads_[lane] = req;
+    tails_[lane] = req;
     queued_++;
     EIntr();
 }
@@ -22,14 +24,15 @@ void ArtQueue::push(load_image_request_t *req)
 void ArtQueue::pushFront(load_image_request_t *req)
 {
     DIntr();
+    req->tier = ART_TIER_PRIORITY;
     req->prev = NULL;
-    req->next = head_;
+    req->next = heads_[ART_TIER_PRIORITY];
     req->queueEpoch = epoch_;
-    if (head_)
-        head_->prev = req;
+    if (heads_[ART_TIER_PRIORITY])
+        heads_[ART_TIER_PRIORITY]->prev = req;
     else
-        tail_ = req;
-    head_ = req;
+        tails_[ART_TIER_PRIORITY] = req;
+    heads_[ART_TIER_PRIORITY] = req;
     queued_++;
     EIntr();
 }
@@ -40,25 +43,29 @@ void ArtQueue::promote(load_image_request_t *req)
         return;
 
     DIntr();
-    // The selected cover can be a warmed neighbour buried in a deep queue. This used to scan the
-    // singly-linked FIFO under DIntr(), making one selection's priority handoff O(queue depth) and
-    // extending the interrupts-off window as browsing filled cache slots. The intrusive back link
-    // keeps this splice O(1); no allocation, free, or device work occurs in the bracket.
-    // Guard against promoting the request the worker is already executing, or one already at head.
-    if (current_ != req && req->queueEpoch == epoch_ && req->prev != NULL) {
+    // Guard against promoting the request the worker is already executing, or one already at lane 0 head.
+    if (current_ != req && req->queueEpoch == epoch_ && (req->prev != NULL || req->tier != ART_TIER_PRIORITY)) {
+        int oldLane = req->tier < ART_QUEUE_LANES ? (int)req->tier : ART_QUEUE_LANES - 1;
         load_image_request_t *prev = req->prev;
         load_image_request_t *next = req->next;
 
-        prev->next = next;
+        if (prev)
+            prev->next = next;
+        else
+            heads_[oldLane] = next;
         if (next)
             next->prev = prev;
         else
-            tail_ = prev;
+            tails_[oldLane] = prev;
 
+        req->tier = ART_TIER_PRIORITY;
         req->prev = NULL;
-        req->next = head_;
-        head_->prev = req;
-        head_ = req;
+        req->next = heads_[ART_TIER_PRIORITY];
+        if (heads_[ART_TIER_PRIORITY])
+            heads_[ART_TIER_PRIORITY]->prev = req;
+        else
+            tails_[ART_TIER_PRIORITY] = req;
+        heads_[ART_TIER_PRIORITY] = req;
     }
     EIntr();
 }
@@ -66,35 +73,35 @@ void ArtQueue::promote(load_image_request_t *req)
 // Called ONLY by the worker.
 load_image_request_t *ArtQueue::pop()
 {
-    load_image_request_t *req;
+    load_image_request_t *req = NULL;
 
     DIntr();
-    req = head_;
+    if (holdStarts_ || navHeldFrames_ >= ART_SCROLL_DEFER_FRAMES) {
+        EIntr();
+        return NULL;
+    }
+
+    int lane = 0;
+    for (; lane < ART_QUEUE_LANES; lane++) {
+        if (heads_[lane] != NULL) {
+            req = heads_[lane];
+            break;
+        }
+    }
+
     if (req) {
         // SIO2 DEFER. The head of the queue is a cover on the controller's own bus and the user is
-        // holding a direction RIGHT NOW. Issuing that read is issue #340's exact mechanism: the SD
-        // transfer and the pad poll share SIO2, and on hardware that is a swallowed step. The
-        // enqueue-side idle gate cannot help here -- it only stops requests being MADE during
-        // navigation, and this one was made during a settle the user has since ended.
-        //
-        // Leave it queued. It costs nothing, and the next idle frame runs it. This is the ONLY
-        // lever that works for MX4SIO: the abort flag cannot shorten a cover on that device,
-        // because a "mass*" path takes the whole-file staging fast path in textures.c -- one
-        // lseek and one read() of the entire PNG, a single un-interruptible IOP RPC. Not issuing
-        // the read is the whole defence.
-        //
-        // Head-of-line blocking is accepted deliberately: a page is almost always one device, and
-        // a skip-scan would make this pop O(n) inside the interrupts-off bracket.
-        if (holdStarts_ || (req->sio2 && navActive_)) {
+        // holding a direction RIGHT NOW. Leave it queued so the next idle frame runs it.
+        if (req->sio2 && navActive_) {
             EIntr();
             return NULL;
         }
 
-        head_ = req->next;
-        if (head_)
-            head_->prev = NULL;
+        heads_[lane] = req->next;
+        if (heads_[lane])
+            heads_[lane]->prev = NULL;
         else
-            tail_ = NULL;
+            tails_[lane] = NULL;
         req->next = NULL;
         req->prev = NULL;
         req->queueEpoch = 0;
@@ -117,12 +124,23 @@ load_image_request_t *ArtQueue::pop()
 // ENABLED -- which is why no canceller ever holds a bracket across a free().
 load_image_request_t *ArtQueue::detachAll()
 {
-    load_image_request_t *list;
+    load_image_request_t *list = NULL;
+    load_image_request_t *tail = NULL;
 
     DIntr();
-    list = head_;
-    head_ = NULL;
-    tail_ = NULL;
+    for (int lane = 0; lane < ART_QUEUE_LANES; lane++) {
+        if (heads_[lane] != NULL) {
+            if (tail) {
+                tail->next = heads_[lane];
+                heads_[lane]->prev = tail;
+            } else {
+                list = heads_[lane];
+            }
+            tail = tails_[lane];
+            heads_[lane] = NULL;
+            tails_[lane] = NULL;
+        }
+    }
     queued_ = 0;
     if (++epoch_ == 0)
         epoch_ = 1;
@@ -143,13 +161,16 @@ void ArtQueue::release(load_image_request_t *req)
 
 void ArtQueue::reset()
 {
-    head_ = NULL;
-    tail_ = NULL;
+    for (int lane = 0; lane < ART_QUEUE_LANES; lane++) {
+        heads_[lane] = NULL;
+        tails_[lane] = NULL;
+    }
     current_ = NULL;
     if (++epoch_ == 0)
         epoch_ = 1;
     queued_ = 0;
     active_ = 0;
     navActive_ = 0;
+    navHeldFrames_ = 0;
     holdStarts_ = 0;
 }

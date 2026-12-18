@@ -303,6 +303,20 @@ static void drawPsbbnFlow(struct menu_list *menu, struct submenu_list *item, con
         if (next == previous)
             previousInTail = 1;
     }
+    // Enqueue visible neighbours closest-first before the far-tail-first painter's-order draw loop.
+    for (int i = 1; i < count; i++) {
+        if (flow > 0 && tail[i] == previous)
+            continue;
+        mutable_image_t *nimg = (mutable_image_t *)thmGetElemForItem(menu, tail[i], elem)->extended;
+        if (nimg && !isHiddenArtworkCache(nimg->cache))
+            getGameImageTexture(nimg->cache, thmGetItemSource(menu, tail[i]), &tail[i]->item);
+    }
+    if (previous != NULL && previous != item && (!previousInTail || flow > 0)) {
+        mutable_image_t *pimg = (mutable_image_t *)thmGetElemForItem(menu, previous, elem)->extended;
+        if (pimg && !isHiddenArtworkCache(pimg->cache))
+            getGameImageTexture(pimg->cache, thmGetItemSource(menu, previous), &previous->item);
+    }
+
     // Far tail first; the focal cover and outgoing foreground must stay on top.
     for (int i = count - 1; i >= 0; i--) {
         if (flow > 0 && i > 0 && tail[i] == previous)

@@ -40,6 +40,11 @@
  * render thread is a shape this codebase has already been burned by. */
 void artIndexSetOwnerThread(int threadId);
 void artIndexSetAbortFlag(volatile int *abortRequested);
+void artIndexSetHardAbortFlag(volatile int *hardAbort);
+void artIndexAbortPending(void);
+int artIndexHasPending(void);
+int artIndexPumpPending(int maxEntries);
+int artIndexHasValidDir(const char *dir);
 
 /* 1 = this file may exist, probe it normally. 0 = it is definitely NOT there, skip the open.
  *

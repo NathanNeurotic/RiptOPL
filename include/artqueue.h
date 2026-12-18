@@ -3,6 +3,14 @@
 
 #include "texcache.h"
 
+constexpr unsigned char ART_TIER_PRIORITY = 0;   // selected COV, Info SCR
+constexpr unsigned char ART_TIER_VISIBLE = 1;    // visible neighbour COV (Coverflow/Grid/PSBBN)
+constexpr unsigned char ART_TIER_BACKGROUND = 2; // selected BG
+constexpr unsigned char ART_TIER_SECONDARY = 3;  // selected ICO, LGO, decorators
+constexpr unsigned char ART_TIER_LOOKAHEAD = 4;  // speculative off-screen COV
+constexpr int ART_QUEUE_LANES = 5;
+constexpr int ART_SCROLL_DEFER_FRAMES = 4;
+
 // Tagged, not anonymous, because the record now carries its OWN queue links: art no longer rides an
 // ioman request node, it rides this one.
 typedef struct load_image_request
@@ -51,6 +59,8 @@ typedef struct load_image_request
     signed char artArchive;
     // 1 once the picture was loaded from ART/PSBBN (Cover Art PSBBN), published into entry->psbbn
     unsigned char psbbn;
+    // Priority lane in ArtQueue (ART_TIER_*).
+    unsigned char tier;
     // Trails value in the SAME allocation (NULL unless artArchive == 1), so a request costs nothing
     // extra on the common path. Art has no queue-depth cap, so a fixed 256-byte field here would be
     // paid hundreds of times over on a slow device.
@@ -86,7 +96,16 @@ public:
     int queued() const { return queued_; }
     int active() const { return active_; }
     bool navActive() const { return navActive_ != 0; }
-    void setNavActive(bool held) { navActive_ = held ? 1 : 0; }
+    void setNavActive(bool held)
+    {
+        navActive_ = held ? 1 : 0;
+        if (held) {
+            if (navHeldFrames_ < 255)
+                navHeldFrames_++;
+        } else {
+            navHeldFrames_ = 0;
+        }
+    }
     // From here on pop() starts nothing, while every queued request stays valid (the menu's last
     // frames may still reference them). Launch/exit hold until reset(); Check for Updates lets go
     // with resumeStarts() when it returns to the menu.
@@ -95,8 +114,8 @@ public:
     bool holding() const { return holdStarts_ != 0; }
 
 private:
-    load_image_request_t *head_ = NULL;
-    load_image_request_t *tail_ = NULL;
+    load_image_request_t *heads_[ART_QUEUE_LANES] = {};
+    load_image_request_t *tails_[ART_QUEUE_LANES] = {};
     load_image_request_t *volatile current_ = NULL;
     // detachAll() swaps the queue in O(1), then frees its old nodes with interrupts enabled. A
     // request can therefore retain old next/prev links briefly after the swap; generation membership
@@ -105,6 +124,7 @@ private:
     volatile int queued_ = 0;
     volatile int active_ = 0;
     volatile int navActive_ = 0;
+    volatile int navHeldFrames_ = 0;
     volatile int holdStarts_ = 0;
 };
 
