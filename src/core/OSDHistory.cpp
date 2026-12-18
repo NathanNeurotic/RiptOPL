@@ -5,7 +5,8 @@
     The original code used libmc and was also designed to allow the host software (the browser) access the history.
     (the browser's boot animation would vary according to the user's play history)
 
-    However, OPL does not need any of that, so it can be made simpler.    */
+    OPL does not need the browser side of that. The file I/O below is back on libmc for another reason:
+    it keeps the write off fileXio, which a stuck cover read can hold (see HistoryMcWait).    */
 
 #include <errno.h>
 #include <kernel.h>
@@ -16,8 +17,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include <sys/fcntl.h>
-#include <sys/unistd.h>
 #include <libmc.h>
 #include <libmc-common.h>
 
@@ -35,98 +34,153 @@ extern unsigned char icon_sys_C[];
 
 #define DEBUG_PRINTF(args...)
 
-static int CreateSystemDataFolder(const char *path, char FolderRegionLetter)
+// The history goes to the card through libmc: mcserv's own SIF RPC channel, not newlib/fileXio. fileXio
+// serves one request at a time, so a cover read stuck on a slow device used to hold every mc0: open()
+// behind it, and the launch either froze or skipped this write. Every libmc call is issued MC_NOWAIT and
+// waited for at most HISTORY_MC_WAIT_MS, so a card that stops answering costs the record, not the launch.
+// Buffers the card reads into or writes from are static: after a timeout the IOP may still finish the
+// call later, and it must not land in a dead stack frame.
+constexpr int HISTORY_MC_WAIT_MS = 2000;
+
+// The result of the libmc call just issued (submitted: its return value): 0 with *result set,
+// -ETIMEDOUT when it is still running after HISTORY_MC_WAIT_MS, -EBUSY when libmc refused it
+// (not initialised, or another call still in flight).
+static int HistoryMcWait(int submitted, int *result)
 {
-    char fullpath[64];
-    int fd, result, size;
-    void *icon;
-
-    sprintf(fullpath, "%s/icon.sys", path);
-    if ((fd = open(fullpath, O_RDONLY)) < 0) {
-        if (errno != ENOENT)
-            return -EIO;
-        mkdir(path, 0777);
-        if ((fd = open(fullpath, O_CREAT | O_TRUNC | O_WRONLY)) >= 0) {
-            switch (FolderRegionLetter) {
-                case 'I':
-                    icon = icon_sys_J;
-                    size = SONY_SYSDATA_ICON_SYS_SIZE;
-                    break;
-                case 'C':
-                    icon = icon_sys_C;
-                    size = SONY_SYSDATA_ICON_SYS_SIZE;
-                    break;
-                default: // case 'A':
-                    icon = icon_sys_A;
-                    size = SONY_SYSDATA_ICON_SYS_SIZE;
-                    break;
-            }
-            result = write(fd, icon, size) == size ? 0 : -EIO; // Yes, just let it write past the end of the icon. Read the comment above.
-            if (close(fd) < 0)
-                result = -EIO;
-        } else
-            result = fd;
-    } else {
-        close(fd);
-        result = 0;
+    if (submitted != 0)
+        return -EBUSY;
+    const clock_t deadline = clock() + (clock_t)HISTORY_MC_WAIT_MS * (CLOCKS_PER_SEC / 1000);
+    int cmd;
+    for (;;) {
+        const int state = mcSync(MC_NOWAIT, &cmd, result);
+        if (state == 1)
+            return 0;
+        if (state < 0)
+            return -EBUSY;
+        if (clock() >= deadline)
+            return -ETIMEDOUT;
+        DelayThread(5 * 1000);
     }
-
-    return result;
 }
 
-static int LoadHistoryFile(const char *path, struct HistoryEntry *HistoryEntries)
+// Close fd and report the close. A timed-out close leaves the handle to the IOP reset that follows.
+static int HistoryMcClose(int fd)
+{
+    int result;
+    const int wait = HistoryMcWait(mcClose(fd), &result);
+    return wait != 0 ? wait : (result < 0 ? -EIO : 0);
+}
+
+static int CreateSystemDataFolder(int port, const char *dir, char FolderRegionLetter)
 {
     char fullpath[64];
-    int fd, result;
+    int fd, result, size, wait;
+    const void *icon;
 
-    sprintf(fullpath, "%s/history", path);
-    if ((fd = open(fullpath, O_RDONLY)) < 0)
-        return errno == ENOENT ? -ENOENT : -EIO;
+    snprintf(fullpath, sizeof(fullpath), "%s/icon.sys", dir);
+    if ((wait = HistoryMcWait(mcOpen(port, 0, fullpath, sceMcFileAttrReadable), &fd)) != 0)
+        return wait;
+    if (fd >= 0)
+        return HistoryMcClose(fd);
+    if (fd != sceMcResNoEntry)
+        return -EIO;
+
+    // Like mkdir() before: an existing folder is not an error, so only a stalled card stops here.
+    if ((wait = HistoryMcWait(mcMkDir(port, 0, dir), &result)) != 0)
+        return wait;
+    // mcman creates, or truncates an existing file, in its create branch.
+    if ((wait = HistoryMcWait(mcOpen(port, 0, fullpath, sceMcFileAttrWriteable | sceMcFileCreateFile), &fd)) != 0)
+        return wait;
+    if (fd < 0)
+        return -EIO;
+    switch (FolderRegionLetter) {
+        case 'I':
+            icon = icon_sys_J;
+            size = SONY_SYSDATA_ICON_SYS_SIZE;
+            break;
+        case 'C':
+            icon = icon_sys_C;
+            size = SONY_SYSDATA_ICON_SYS_SIZE;
+            break;
+        default: // case 'A':
+            icon = icon_sys_A;
+            size = SONY_SYSDATA_ICON_SYS_SIZE;
+            break;
+    }
+    // Yes, just let it write past the end of the icon. Read the comment above.
+    if ((wait = HistoryMcWait(mcWrite(fd, icon, size), &result)) != 0)
+        return wait;
+    result = result == size ? 0 : -EIO;
+    const int closed = HistoryMcClose(fd);
+    return closed != 0 ? closed : result;
+}
+
+static int LoadHistoryFile(int port, const char *dir, struct HistoryEntry *HistoryEntries)
+{
+    char fullpath[64];
+    int fd, got, end, result, wait;
+
+    snprintf(fullpath, sizeof(fullpath), "%s/history", dir);
+    if ((wait = HistoryMcWait(mcOpen(port, 0, fullpath, sceMcFileAttrReadable), &fd)) != 0)
+        return wait;
+    if (fd < 0)
+        return fd == sceMcResNoEntry ? -ENOENT : -EIO;
 
     const int want = (int)(MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry));
-    const int got = read(fd, HistoryEntries, want);
+    if ((wait = HistoryMcWait(mcRead(fd, HistoryEntries, want), &got)) != 0)
+        return wait;
     result = got == want ? 0 : -EIO;
     // A short transfer alone is not proof of a truncated file. Only repair at a
     // confirmed EOF, keeping every complete record before the interrupted write.
-    if (got >= 0 && got < want && lseek(fd, 0, SEEK_END) == got) {
-        const int complete = got / sizeof(*HistoryEntries);
-        memset(HistoryEntries + complete, 0, want - complete * sizeof(*HistoryEntries));
-        result = 0;
+    if (got >= 0 && got < want) {
+        if ((wait = HistoryMcWait(mcSeek(fd, 0, SEEK_END), &end)) != 0)
+            return wait;
+        if (end == got) {
+            const int complete = got / sizeof(*HistoryEntries);
+            memset(HistoryEntries + complete, 0, want - complete * sizeof(*HistoryEntries));
+            result = 0;
+        }
     }
-    if (close(fd) < 0)
-        result = -EIO;
-    return result;
+    const int closed = HistoryMcClose(fd);
+    return closed != 0 ? closed : result;
 }
 
-static int SaveHistoryFile(const char *path, const struct HistoryEntry *HistoryEntries)
+static int SaveHistoryFile(int port, const char *dir, const struct HistoryEntry *HistoryEntries)
 {
     char fullpath[64];
-    int fd, result;
+    int fd, result, wait;
 
-    sprintf(fullpath, "%s/history", path);
-    if ((fd = open(fullpath, O_WRONLY | O_CREAT | O_TRUNC)) >= 0) {
-        result = write(fd, HistoryEntries, MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) == (MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry)) ? 0 : -EIO;
-        if (close(fd) < 0)
-            result = -EIO;
-    } else
-        result = fd;
-
-    return result;
+    snprintf(fullpath, sizeof(fullpath), "%s/history", dir);
+    // mcman's create branch truncates an existing file, as O_TRUNC did through newlib.
+    if ((wait = HistoryMcWait(mcOpen(port, 0, fullpath, sceMcFileAttrWriteable | sceMcFileCreateFile), &fd)) != 0)
+        return wait;
+    if (fd < 0)
+        return -EIO;
+    const int size = (int)(MAX_HISTORY_ENTRIES * sizeof(struct HistoryEntry));
+    if ((wait = HistoryMcWait(mcWrite(fd, HistoryEntries, size), &result)) != 0)
+        return wait;
+    result = result == size ? 0 : -EIO;
+    const int closed = HistoryMcClose(fd);
+    return closed != 0 ? closed : result;
 }
 
-static int AddOldHistoryFileRecord(const char *path, const struct HistoryEntry *OldHistoryEntry)
+static int AddOldHistoryFileRecord(int port, const char *dir, const struct HistoryEntry *OldHistoryEntry)
 {
     char fullpath[64];
-    int fd, result;
+    int fd, result, wait;
 
-    sprintf(fullpath, "%s/history.old", path);
-    if ((fd = open(fullpath, O_WRONLY | O_APPEND)) >= 0) {
-        lseek(fd, 0, SEEK_END);
-        result = write(fd, OldHistoryEntry, sizeof(struct HistoryEntry)) == sizeof(struct HistoryEntry) ? 0 : -EIO;
-        close(fd);
-    } else
-        result = fd;
-
+    snprintf(fullpath, sizeof(fullpath), "%s/history.old", dir);
+    // Appends only to an existing file, as the O_APPEND open without O_CREAT did.
+    if ((wait = HistoryMcWait(mcOpen(port, 0, fullpath, sceMcFileAttrWriteable), &fd)) != 0)
+        return wait;
+    if (fd < 0)
+        return fd == sceMcResNoEntry ? -ENOENT : -EIO;
+    if ((wait = HistoryMcWait(mcSeek(fd, 0, SEEK_END), &result)) != 0)
+        return wait;
+    if ((wait = HistoryMcWait(mcWrite(fd, OldHistoryEntry, sizeof(*OldHistoryEntry)), &result)) != 0)
+        return wait;
+    result = result == (int)sizeof(*OldHistoryEntry) ? 0 : -EIO;
+    HistoryMcClose(fd);
     return result;
 }
 
@@ -141,12 +195,15 @@ static u16 GetTimestamp(void)
 
 static int AddHistoryRecord(const char *name)
 {
-    struct HistoryEntry HistoryEntries[MAX_HISTORY_ENTRIES], *NewEntry, OldHistoryEntry;
+    // Static: the card reads into and writes from these, possibly after a timeout (see HistoryMcWait).
+    static struct HistoryEntry HistoryEntries[MAX_HISTORY_ENTRIES], OldHistoryEntry;
+    struct HistoryEntry *NewEntry;
     int i, value, LeastUsedRecord, LeastUsedRecordLaunchCount, LeastUsedRecordTimestamp, NewLaunchCount, result;
     u8 BlankSlotList[MAX_HISTORY_ENTRIES];
     int NumBlankSlots, NumSlotsUsed, IsNewRecord;
     char SystemRegionLetter;
     char path[32];
+    int port;
     DEBUG_PRINTF("OSDHistory@%s: starts\n", __func__);
 
     for (i = 0; i < 2; i++) {
@@ -158,29 +215,19 @@ static int AddHistoryRecord(const char *name)
         format = 0;
         // A newly inserted formatted card returns -1. Ignore stale outputs on RPC failure.
         // Poll with MC_NOWAIT under a 2 s cap: an unbounded wait never returns if mcserv/SIO2 stalls.
-        if (mcGetInfo(i, 0, &mcType, NULL, &format) == 0) {
-            const clock_t deadline = clock() + (clock_t)2000 * (CLOCKS_PER_SEC / 1000);
-            int syncState;
-            while ((syncState = mcSync(MC_NOWAIT, NULL, &cardResult)) == 0) {
-                if (clock() >= deadline) {
-                    syncState = -2;
-                    break;
-                }
-                DelayThread(5 * 1000);
-            }
-            if (syncState == 1 && cardResult >= -1 &&
-                mcType == sceMcTypePS2 && format == MC_FORMATTED)
-                break;
-            if (syncState == -2)
-                return -ETIMEDOUT;
-        }
+        const int wait = HistoryMcWait(mcGetInfo(i, 0, &mcType, NULL, &format), &cardResult);
+        if (wait == -ETIMEDOUT)
+            return -ETIMEDOUT;
+        if (wait == 0 && cardResult >= -1 && mcType == sceMcTypePS2 && format == MC_FORMATTED)
+            break;
     }
     if (i == 2)
         return -1;
 
-    sprintf(path, "mc%d:/%s", i, GetSystemDataPath());
-    diagLog("history %s: %s", name, path);
-    result = LoadHistoryFile(path, HistoryEntries);
+    port = i;
+    snprintf(path, sizeof(path), "/%s", GetSystemDataPath());
+    diagLog("history %s: mc%d:%s", name, port, path);
+    result = LoadHistoryFile(port, path, HistoryEntries);
     if (result != 0) {
         // Only a genuinely missing file needs a new folder and history.
         if (result != -ENOENT)
@@ -190,7 +237,7 @@ static int AddHistoryRecord(const char *name)
             DEBUG_PRINTF("\n\tERROR: SystemRegionLetter is R\n\n");
             return -2;
         }
-        if ((result = CreateSystemDataFolder(path, SystemRegionLetter)) != 0) {
+        if ((result = CreateSystemDataFolder(port, path, SystemRegionLetter)) != 0) {
             DEBUG_PRINTF("\tERROR: Can't create system data folder: error=%d, regionletter=%c\n", result, SystemRegionLetter);
             return result;
         }
@@ -279,7 +326,7 @@ static int AddHistoryRecord(const char *name)
                 memcpy(&OldHistoryEntry, NewEntry, sizeof(OldHistoryEntry));
 
                 // Unlike the original, add the old history record here.
-                AddOldHistoryFileRecord(path, &OldHistoryEntry);
+                AddOldHistoryFileRecord(port, path, &OldHistoryEntry);
             }
 
             // Initialize the new entry.
@@ -292,7 +339,7 @@ static int AddHistoryRecord(const char *name)
     }
 
     // Unlike the original, save here.
-    return SaveHistoryFile(path, HistoryEntries);
+    return SaveHistoryFile(port, path, HistoryEntries);
 }
 
 static void GetBootFilename(const char *bootpath, char *filename)

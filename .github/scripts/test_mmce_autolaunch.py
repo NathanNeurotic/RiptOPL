@@ -120,49 +120,71 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
 
 using u8 = unsigned char;
 enum { sceMcTypePS2 = 2, MC_FORMATTED = 1, MC_WAIT = 0, MC_NOWAIT = 1 };
+enum { sceMcFileAttrReadable = 1, sceMcFileAttrWriteable = 2, sceMcFileCreateFile = 0x200, sceMcResNoEntry = -4 };
+// A fake libmc: each call queues one result, mcSync hands it back (or keeps it pending: syncRc 0).
+enum Op { OP_NONE, OP_INFO, OP_OPEN, OP_READ, OP_SEEK, OP_WRITE, OP_CLOSE, OP_MKDIR };
 int submit[2], syncRc[2], cardRc[2], syncs, slot, writes, folders, openError, readError, shortRead, closeError;
+int pending, stallOp, refuseOp;
+Op pendingOp;
 clock_t fakeTicks;
 clock_t fakeClock() { return fakeTicks; }
 void DelayThread(int us) { delayCalls++; lastDelayUs = us; fakeTicks += (clock_t)us * (CLOCKS_PER_SEC / 1000) / 1000; }
 #define clock fakeClock
+// Like libmc: a call is refused while an earlier one is still registered, until mcSync reaps it.
+int queue(Op op, int result) {
+    if (op == refuseOp) return -1;
+    if (pendingOp != OP_NONE) return pendingOp;
+    pendingOp = op;
+    pending = result;
+    return 0;
+}
 int mcGetInfo(int i, int, int *type, void *, int *format) {
     slot = i;
     *type = sceMcTypePS2; *format = MC_FORMATTED; // even stale outputs look good
-    return submit[i];
+    if (submit[i]) return submit[i];
+    return queue(OP_INFO, cardRc[i]);
 }
-int mcSync(int, void *, int *result) { ++syncs; *result = cardRc[slot]; return syncRc[slot]; }
-int fakeOpen(const char *path, int flags) {
-    assert(path[2] == slot + '0');
-    if (flags & O_TRUNC) { ++writes; return 2; }
-    if (openError) { errno = openError; return -1; }
-    return 1;
+int mcSync(int, int *, int *result) {
+    if (pendingOp == OP_NONE) return -1;
+    if (pendingOp == OP_INFO) ++syncs;
+    if (pendingOp == stallOp) return 0;
+    const int rc = pendingOp == OP_INFO ? syncRc[slot] : 1;
+    if (rc == 1) *result = pending;
+    if (rc != 0) pendingOp = OP_NONE; // finished or refused: nothing registered any more
+    return rc;
 }
-int fakeRead(int, void *buf, int len) {
-    if (readError) return -1;
+int mcOpen(int port, int, const char *path, int flags) {
+    assert(port == slot && !strncmp(path, "/BADATA-SYSTEM/history", 22));
+    if (flags & sceMcFileCreateFile) {
+        assert(flags & sceMcFileAttrWriteable);
+        ++writes;
+        return queue(OP_OPEN, 2);
+    }
+    assert(flags == sceMcFileAttrReadable);
+    return queue(OP_OPEN, openError ? openError : 1);
+}
+int mcRead(int, void *buf, int len) {
     memset(buf, 0, len);
     if (shortRead) memcpy(buf, "TEST_ID", 8);
-    return len - shortRead;
+    return queue(OP_READ, readError ? -5 : len - shortRead);
 }
 int diskShort, preserved;
-int fakeSeek(int, int, int whence) {
+int mcSeek(int, int, int whence) {
     assert(whence == SEEK_END);
-    return diskShort < 0 ? -1 : MAX_HISTORY_ENTRIES * sizeof(HistoryEntry) - diskShort;
+    return queue(OP_SEEK, diskShort < 0 ? -5 : MAX_HISTORY_ENTRIES * sizeof(HistoryEntry) - diskShort);
 }
-#define lseek fakeSeek
-int fakeClose(int fd) { return fd == closeError ? -1 : 0; }
-int fakeWrite(int, const void *buf, int len) {
+int mcClose(int fd) { return queue(OP_CLOSE, fd == closeError ? -5 : 0); }
+int mcWrite(int, const void *buf, int len) {
     if (shortRead) preserved = !memcmp(buf, "TEST_ID", 8);
-    return len;
+    return queue(OP_WRITE, len);
 }
-#define open fakeOpen
-#define read fakeRead
-#define close fakeClose
-#define write fakeWrite
 const char *GetSystemDataPath() { return "BADATA-SYSTEM"; }
 char GetSystemFolderLetter() { return 'A'; }
-int CreateSystemDataFolder(const char *, char) { ++folders; return 0; }
-void AddOldHistoryFileRecord(const char *, const HistoryEntry *) { assert(false); }
+int CreateSystemDataFolder(int port, const char *dir, char) { assert(port == slot && !strcmp(dir, "/BADATA-SYSTEM")); ++folders; return 0; }
+int AddOldHistoryFileRecord(int, const char *, const HistoryEntry *) { assert(false); return 0; }
 int GetTimestamp() { return 1; }
+constexpr int HISTORY_MC_WAIT_MS = 2000;
+""" + function(history, "static int HistoryMcWait(") + function(history, "static int HistoryMcClose(") + r"""
 """ + function(history, "static int LoadHistoryFile(") + function(history, "static int SaveHistoryFile(") + \
     function(history, "static int AddHistoryRecord(") + r"""
 int main() {
@@ -251,9 +273,9 @@ int main() {
     assert(AddHistoryRecord(id) == -EIO && writes == 2); // size unknown
     diskShort = 1;
     assert(AddHistoryRecord(id) == 0 && writes == 3 && folders == 0 && preserved);
-    shortRead = 0; openError = EIO;
+    shortRead = 0; openError = -5;
     assert(AddHistoryRecord(id) == -EIO && writes == 3 && folders == 0);
-    openError = ENOENT;
+    openError = sceMcResNoEntry;
     assert(AddHistoryRecord(id) == 0 && writes == 4 && folders == 1);
     openError = 0; closeError = 1;
     assert(AddHistoryRecord(id) == -EIO && writes == 4);
@@ -261,6 +283,31 @@ int main() {
     assert(AddHistoryRecord(id) == -EIO && writes == 5);
     closeError = 0; syncRc[0] = 0; fakeTicks = 0;
     assert(AddHistoryRecord(id) == -ETIMEDOUT && writes == 5 && fakeTicks >= 2000 * (CLOCKS_PER_SEC / 1000));
+    // Every card call is bounded: a stall at any step ends the record, never the launch, and
+    // nothing is written after a stalled open, read or close of the old file.
+    syncRc[0] = 1;
+    int late;
+    assert(mcSync(MC_NOWAIT, nullptr, &late) == 1); // reap the timed-out mcGetInfo
+    for (int op : {OP_OPEN, OP_READ, OP_WRITE, OP_CLOSE}) {
+        stallOp = op; fakeTicks = 0;
+        const int before = writes;
+        assert(AddHistoryRecord(id) == -ETIMEDOUT && fakeTicks >= 2000 * (CLOCKS_PER_SEC / 1000));
+        assert(writes == before + (op == OP_WRITE));
+        // The timed-out call stays registered: the next record is refused, never queued over it.
+        assert(pendingOp == op && AddHistoryRecord(id) == -1 && writes == before + (op == OP_WRITE));
+        stallOp = 0; // the late reply arrives, but until mcSync reaps it the call is still registered
+        int type, format;
+        assert(mcGetInfo(0, 0, &type, nullptr, &format) == op && pendingOp == op);
+        assert(mcSync(MC_NOWAIT, nullptr, &late) == 1 && pendingOp == OP_NONE);
+        assert(AddHistoryRecord(id) == 0); // reaped: the card takes calls again
+    }
+    // libmc refusing a call (another one still in flight) is an error, not a wait.
+    for (int op : {OP_OPEN, OP_READ, OP_WRITE}) {
+        refuseOp = op; fakeTicks = 0;
+        assert(AddHistoryRecord(id) == -EBUSY && fakeTicks == 0);
+    }
+    refuseOp = 0;
+    assert(AddHistoryRecord(id) == 0);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

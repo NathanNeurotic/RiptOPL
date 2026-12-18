@@ -2,7 +2,8 @@
 
 Checks cancellation, incorrect/correct/master passwords, repeated game prompts,
 settings-unlock independence, unsaved lock removal, newly locked test configs,
-allocation failure, and command-line launch integration guards.
+allocation failure, the Test launch's cover hold and SIO2 cancel (the menu
+launch's first step), and command-line launch integration guards.
 """
 from pathlib import Path
 import os
@@ -64,6 +65,8 @@ harness = r"""
 #define _STR_PARENLOCK_PASSWORD_INCORRECT 5
 #define _STR_PARENLOCK_GAME_NO_PASSWORD 6
 #define _STR_INVALID_CONSOLE_ILINK_ID 7
+#define _STR_ERR_FILE_INVALID 9
+#define APP_STARTUP_MAX 255
 static int id_invalid;
 static int guiGameReadILinkID(char out[17]) {out[0]=0;return id_invalid?-1:0;}
 #define _l(x) (x)
@@ -82,11 +85,21 @@ static int diaShowKeyb(char *out,int size,int hidden,int title) {
 static void guiMsgBox(int text,int flags,void *callback) {(void)text;(void)flags;(void)callback;notices++;}
 static void saveConfig(int type,int flags) {assert(type==1 && flags==1);saved++;}
 @HELPERS@
-struct item_list { int dummy; };
+struct item_list { int dummy; int enabled; };
 typedef struct item_list item_list_t;
-struct game_source_ops {void (*launch)(item_list_t *,int,config_set_t *);};
-static void launch(item_list_t *s,int id,config_set_t *c) {(void)s;(void)c;assert(id==7);launches++;}
-static struct game_source_ops source_ops={launch};
+struct game_source_ops {void (*launch)(item_list_t *,int,config_set_t *);char *(*startup)(item_list_t *,int);};
+/* The cover hold and SIO2 cancel of the menu launch: the launch runs held, after the cancel. */
+static int guiHeld, holding, holds, resumes, sio2, aborts, abortFails, warnings, swapStartup, startupCalls;
+static void guiLock(void) {assert(!guiHeld);guiHeld=1;}
+static void guiUnlock(void) {assert(guiHeld);guiHeld=0;}
+static void cacheHoldArtStarts(void) {holding=1;holds++;}
+static void cacheResumeArtStarts(void) {holding=0;resumes++;}
+static int cacheRequestIsSIO2(item_list_t *s,const char *v) {(void)s;assert(!guiHeld && !strcmp(v,"SLUS_123.45"));return sio2;}
+static int cacheAbortMmceImageLoadsTimed(int t) {assert(t==500 && holding);aborts++;return !abortFails;}
+static void guiWarning(int text,int count) {assert(text==9 && count==8);warnings++;}
+static char *startup(item_list_t *s,int id) {(void)s;assert(id==7 && guiHeld);static char name[]="SLUS_123.45";static char other[]="SLUS_999.99";return (swapStartup && startupCalls++ > 0) ? other : name;}
+static void launch(item_list_t *s,int id,config_set_t *c) {(void)s;(void)c;assert(id==7 && holding && !guiHeld);launches++;}
+static struct game_source_ops source_ops={launch,startup};
 static inline struct game_source_ops *gsOf(item_list_t *s) {(void)s;return &source_ops;}
 static config_set_t *configClone(config_set_t *c) {if(failClone)return NULL;cloned=*c;return &cloned;}
 static void configFree(config_set_t *c) {assert(c==&cloned);frees++;}
@@ -99,9 +112,10 @@ static void reset(void) {
     memset(&global,0,sizeof(global));strcpy(global.password,"secret");
     answer="secret";accept=1;parentalLockCheckEnabled=1;id_invalid=0;
     prompts=notices=saved=launches=edits=frees=failClone=editLock=failInsert=0;
+    guiHeld=holding=holds=resumes=sio2=aborts=abortFails=warnings=swapStartup=startupCalls=0;
 }
 int main(void) {
-    config_set_t locked={1,""},unlocked={0,""};item_list_t support={0};
+    config_set_t locked={1,""},unlocked={0,""};item_list_t support={0,1};
     reset();assert(!menuCheckGameParentalLock(&unlocked) && !prompts);
     assert(!menuCheckGameParentalLock(NULL) && !prompts);
     assert(menuGameRequiresParentalLock(&locked));
@@ -116,8 +130,19 @@ int main(void) {
     assert(!launches && !edits && locked.locked==1); /* unsaved unlock cannot bypass stored lock */
     reset();editLock=0;guiGameTestSettings(7,&support,&locked);
     assert(launches==1 && prompts==1 && edits==1 && frees==1 && locked.locked==1);
+    assert(holds==1 && resumes==1 && !holding && !aborts && !warnings); /* not SIO2: nothing to cancel */
     reset();editLock=1;accept=0;guiGameTestSettings(7,&support,&unlocked);
     assert(!launches && !edits && prompts==1 && frees==1 && unlocked.locked==0);
+    assert(!holds && !resumes); /* a refused prompt never reaches the launch step */
+    reset();sio2=1;guiGameTestSettings(7,&support,&unlocked);
+    assert(launches==1 && aborts==1 && !warnings && holds==1 && resumes==1 && !holding && frees==1);
+    reset();sio2=1;abortFails=1;guiGameTestSettings(7,&support,&unlocked);
+    assert(!launches && aborts==1 && warnings==1 && holds==1 && resumes==1 && !holding && frees==1);
+    reset();sio2=1;swapStartup=1;guiGameTestSettings(7,&support,&unlocked);
+    assert(!launches && aborts==1 && !warnings && holds==1 && resumes==1 && !holding && frees==1);
+    reset();support.enabled=0;guiGameTestSettings(7,&support,&unlocked);
+    assert(!launches && !aborts && !warnings && holds==1 && resumes==1 && !holding && frees==1);
+    support.enabled=1;
     reset();editLock=1;guiGameTestSettings(7,&support,&unlocked);
     assert(launches==1 && prompts==1 && unlocked.locked==0);
     reset();failClone=1;editLock=0;accept=0;guiGameTestSettings(7,&support,&locked);
@@ -141,7 +166,7 @@ int main(void) {
     assert(!menuCheckGameParentalLock(&locked) && !prompts);
     reset();id_invalid=1;editLock=0;locked.locked=1;
     assert(guiGameSaveConfig(&locked,&support)<0&&locked.locked==1&&!edits&&notices==1);
-    puts("PASS: repeated prompts, cancel/wrong/master passwords, test edits and autolaunch guards");
+    puts("PASS: repeated prompts, cancel/wrong/master passwords, test edits, Test launch SIO2 step and autolaunch guards");
     return 0;
 }
 """.replace('@PREPARE@', function(game, 'static int guiGamePrepareParentalLock(')).replace('@HELPERS@', helpers).replace('@SAVE_CONFIG@', function(game, 'int guiGameSaveConfig(')).replace('@TEST_LAUNCH@', function(game, 'void guiGameTestSettings('))
