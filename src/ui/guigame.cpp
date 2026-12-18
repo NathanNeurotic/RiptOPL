@@ -2408,10 +2408,19 @@ void guiGameTestSettings(int id, item_list_t *support, config_set_t *configSet)
         snprintf(startup, sizeof(startup), "%s", name);
     guiUnlock();
     cacheHoldArtStarts();
-    if (cacheRequestIsSIO2(support, startup) && !cacheAbortMmceImageLoadsTimed(500))
+    if (cacheRequestIsSIO2(support, startup) && !cacheAbortMmceImageLoadsTimed(500)) {
         guiWarning(_l(_STR_ERR_FILE_INVALID), 8);
-    else
-        gsOf(support)->launch(support, id, testConfig);
+    } else {
+        int stillSame = 0;
+        guiLock();
+        if (support->enabled) {
+            const char *now = gsOf(support)->startup(support, id);
+            stillSame = (now != NULL && strcmp(now, startup) == 0);
+        }
+        guiUnlock();
+        if (stillSame)
+            gsOf(support)->launch(support, id, testConfig);
+    }
     cacheResumeArtStarts();
     configFree(testConfig);
 }

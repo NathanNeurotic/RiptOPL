@@ -85,11 +85,11 @@ static int diaShowKeyb(char *out,int size,int hidden,int title) {
 static void guiMsgBox(int text,int flags,void *callback) {(void)text;(void)flags;(void)callback;notices++;}
 static void saveConfig(int type,int flags) {assert(type==1 && flags==1);saved++;}
 @HELPERS@
-struct item_list { int dummy; };
+struct item_list { int dummy; int enabled; };
 typedef struct item_list item_list_t;
 struct game_source_ops {void (*launch)(item_list_t *,int,config_set_t *);char *(*startup)(item_list_t *,int);};
 /* The cover hold and SIO2 cancel of the menu launch: the launch runs held, after the cancel. */
-static int guiHeld, holding, holds, resumes, sio2, aborts, abortFails, warnings;
+static int guiHeld, holding, holds, resumes, sio2, aborts, abortFails, warnings, swapStartup, startupCalls;
 static void guiLock(void) {assert(!guiHeld);guiHeld=1;}
 static void guiUnlock(void) {assert(guiHeld);guiHeld=0;}
 static void cacheHoldArtStarts(void) {holding=1;holds++;}
@@ -97,7 +97,7 @@ static void cacheResumeArtStarts(void) {holding=0;resumes++;}
 static int cacheRequestIsSIO2(item_list_t *s,const char *v) {(void)s;assert(!guiHeld && !strcmp(v,"SLUS_123.45"));return sio2;}
 static int cacheAbortMmceImageLoadsTimed(int t) {assert(t==500 && holding);aborts++;return !abortFails;}
 static void guiWarning(int text,int count) {assert(text==9 && count==8);warnings++;}
-static char *startup(item_list_t *s,int id) {(void)s;assert(id==7 && guiHeld);static char name[]="SLUS_123.45";return name;}
+static char *startup(item_list_t *s,int id) {(void)s;assert(id==7 && guiHeld);static char name[]="SLUS_123.45";static char other[]="SLUS_999.99";return (swapStartup && startupCalls++ > 0) ? other : name;}
 static void launch(item_list_t *s,int id,config_set_t *c) {(void)s;(void)c;assert(id==7 && holding && !guiHeld);launches++;}
 static struct game_source_ops source_ops={launch,startup};
 static inline struct game_source_ops *gsOf(item_list_t *s) {(void)s;return &source_ops;}
@@ -112,10 +112,10 @@ static void reset(void) {
     memset(&global,0,sizeof(global));strcpy(global.password,"secret");
     answer="secret";accept=1;parentalLockCheckEnabled=1;id_invalid=0;
     prompts=notices=saved=launches=edits=frees=failClone=editLock=failInsert=0;
-    guiHeld=holding=holds=resumes=sio2=aborts=abortFails=warnings=0;
+    guiHeld=holding=holds=resumes=sio2=aborts=abortFails=warnings=swapStartup=startupCalls=0;
 }
 int main(void) {
-    config_set_t locked={1,""},unlocked={0,""};item_list_t support={0};
+    config_set_t locked={1,""},unlocked={0,""};item_list_t support={0,1};
     reset();assert(!menuCheckGameParentalLock(&unlocked) && !prompts);
     assert(!menuCheckGameParentalLock(NULL) && !prompts);
     assert(menuGameRequiresParentalLock(&locked));
@@ -138,6 +138,11 @@ int main(void) {
     assert(launches==1 && aborts==1 && !warnings && holds==1 && resumes==1 && !holding && frees==1);
     reset();sio2=1;abortFails=1;guiGameTestSettings(7,&support,&unlocked);
     assert(!launches && aborts==1 && warnings==1 && holds==1 && resumes==1 && !holding && frees==1);
+    reset();sio2=1;swapStartup=1;guiGameTestSettings(7,&support,&unlocked);
+    assert(!launches && aborts==1 && !warnings && holds==1 && resumes==1 && !holding && frees==1);
+    reset();support.enabled=0;guiGameTestSettings(7,&support,&unlocked);
+    assert(!launches && !aborts && !warnings && holds==1 && resumes==1 && !holding && frees==1);
+    support.enabled=1;
     reset();editLock=1;guiGameTestSettings(7,&support,&unlocked);
     assert(launches==1 && prompts==1 && unlocked.locked==0);
     reset();failClone=1;editLock=0;accept=0;guiGameTestSettings(7,&support,&locked);
