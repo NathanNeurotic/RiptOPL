@@ -3436,6 +3436,8 @@ static int guiSettingsShowTheme(void)
         if (gEnableSFX) {
             audioInit();
             sfxInit(0);
+        } else if (previousTheme != themeID) {
+            sfxResetState();
         }
         if (gEnableBGM && !isBgmPlaying()) {
             audioInit();

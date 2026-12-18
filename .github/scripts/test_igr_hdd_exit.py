@@ -42,12 +42,14 @@ def check_static_contracts():
     assert "IGREXIT_IRX_ALIGN" in igrexit, "igrexit/loader.c must derive 64-byte aligned IRX pointers for SIF DMA"
 
     main_body = igrexit[igrexit.index("int main(void)"):]
+    reset_pos = main_body.index("resetIopToRom();")
+    lmb_pos = main_body.index("sbv_patch_enable_lmb();")
     first_irx = main_body.index("execIrx(")
-    assert main_body.index("resetIopToRom();") < first_irx, (
-        "igrexit/loader.c must reset IOP to ROM before loading any IRX (covers native Exit() too)"
+    assert reset_pos < lmb_pos < first_irx, (
+        "igrexit/loader.c must reset IOP to ROM, then apply sbv_patch_enable_lmb(), before loading any IRX"
     )
-    assert main_body.index("sbv_patch_enable_lmb();") < first_irx, (
-        "igrexit/loader.c must apply sbv_patch_enable_lmb() after IOP reset and before loading IRXs"
+    assert "if (!loaded || !entryInLoad ||" in igrexit, (
+        "igrexit/loader.c must require target ELF entry inside a file-backed PT_LOAD segment"
     )
     apa_body = main_body[main_body.index("mode == IGR_HDD_MODE_APA"):main_body.index("mode == IGR_HDD_MODE_ATA")]
     ps2hdd_load = apa_body.index("execIrx(irxPtrs[6]")
@@ -503,6 +505,12 @@ static void testBlobBuilder(void)
     assert(sysBuildIgrHddBlob("ata0:/APPS/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -3);
     assert(outSize == 0);
     size_ps2dev9_irx = sizeof(ps2dev9_irx);
+
+    /* Reject embedded helper whose entry lies outside PT_LOAD file-backed bytes */
+    writeLe32(igrexit_irx + 24, IGREXIT_BASE + 2048u);
+    assert(sysBuildIgrHddBlob("ata0:/APPS/RIPTOPL.ELF", 0, storage, sizeof(storage), &outSize) == -1);
+    assert(outSize == 0);
+    initMockIgrexitElf();
 }
 
 int main(void)

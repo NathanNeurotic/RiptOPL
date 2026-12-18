@@ -295,7 +295,8 @@ static int inspectIgrexitElf(u32 *entryOut, u32 *gpOut, u32 *loadAddrOut,
         }
     }
 
-    if (eh.entry < IGREXIT_BASE || eh.entry >= IGREXIT_IRX_SCRATCH || (eh.entry & 3u) != 0u)
+    if ((eh.entry & 3u) != 0u || eh.entry < IGREXIT_BASE ||
+        *fileszOut < 4u || (eh.entry - IGREXIT_BASE) > (*fileszOut - 4u))
         return -1;
 
     *entryOut = eh.entry;

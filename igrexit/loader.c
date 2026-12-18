@@ -179,7 +179,7 @@ static int loadElfViaFileXio(const char *path, u32 *entry, u32 *gp)
 {
     elf_header_t eh;
     elf_pheader_t ph;
-    int fd, i, loaded = 0;
+    int fd, i, loaded = 0, entryInLoad = 0;
 
     *entry = 0;
     *gp = 0;
@@ -225,6 +225,8 @@ static int loadElfViaFileXio(const char *path, u32 *entry, u32 *gp)
         }
         if (ph.memsz > ph.filesz)
             memset((u8 *)ph.vaddr + ph.filesz, 0, ph.memsz - ph.filesz);
+        if (ph.filesz >= 4u && eh.entry >= (u32)ph.vaddr && (eh.entry - (u32)ph.vaddr) <= (ph.filesz - 4u))
+            entryInLoad = 1;
         loaded++;
     }
 
@@ -246,7 +248,7 @@ static int loadElfViaFileXio(const char *path, u32 *entry, u32 *gp)
     }
 
     fileXioClose(fd);
-    if (!loaded || eh.entry < TARGET_MEM_START || eh.entry >= TARGET_MEM_END || (eh.entry & 3u) != 0u)
+    if (!loaded || !entryInLoad || eh.entry < TARGET_MEM_START || eh.entry >= TARGET_MEM_END || (eh.entry & 3u) != 0u)
         return -1;
     *entry = eh.entry;
     return 0;
