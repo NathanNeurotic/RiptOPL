@@ -23,6 +23,8 @@
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
+#include "include/igrhdd.h"
+#include "include/igrexit_path.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/discsupport.h"
 #endif
@@ -169,6 +171,40 @@ int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv)
     g_sysLoadedModBuffer[index] = buffer;
 
     return 0;
+}
+
+int sysLoadGenVmcModule(void)
+{
+    if (sysModuleLoaded(&genvmc_irx))
+        return 0;
+    bootTrace("load GENVMC");
+    LOG("[GENVMC]:\n");
+    return sysLoadModuleBuffer(&genvmc_irx, size_genvmc_irx, 0, NULL);
+}
+
+int sysLoadIsofsModule(void)
+{
+    if (sysModuleLoaded(&isofs_irx))
+        return 0;
+    bootTrace("load ISOFS");
+    LOG("[ISOFS]:\n");
+    return sysLoadModuleBuffer(&isofs_irx, size_isofs_irx, 0, NULL);
+}
+
+int sysLoadAudioModules(void)
+{
+    if (sysModuleLoaded(&libsd_irx) && sysModuleLoaded(&audsrv_irx))
+        return 0;
+    if (!sysModuleLoaded(&libsd_irx)) {
+        bootTrace("load LIBSD");
+        LOG("[LIBSD]:\n");
+        int ret = sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL);
+        if (ret < 0)
+            return ret;
+    }
+    bootTrace("load AUDSRV");
+    LOG("[AUDSRV]:\n");
+    return sysLoadModuleBuffer(&audsrv_irx, size_audsrv_irx, 0, NULL);
 }
 
 constexpr int OPL_SIF_CMD_BUFF_SIZE = 1;
@@ -396,21 +432,8 @@ void sysReset(int modload_mask)
     sysLoadModuleBuffer(&usbd_irx, size_usbd_irx, 0, NULL);
 
     if (modload_mask & SYS_LOAD_ISOFS_MODULE) {
-        bootTrace("load ISOFS");
-        LOG("[ISOFS]:\n");
-        sysLoadModuleBuffer(&isofs_irx, size_isofs_irx, 0, NULL);
+        sysLoadIsofsModule();
     }
-
-    bootTrace("load GENVMC");
-    LOG("[GENVMC]:\n");
-    sysLoadModuleBuffer(&genvmc_irx, size_genvmc_irx, 0, NULL);
-
-    bootTrace("load LIBSD");
-    LOG("[LIBSD]:\n");
-    sysLoadModuleBuffer(&libsd_irx, size_libsd_irx, 0, NULL);
-    bootTrace("load AUDSRV");
-    LOG("[AUDSRV]:\n");
-    sysLoadModuleBuffer(&audsrv_irx, size_audsrv_irx, 0, NULL);
 
 #ifdef PADEMU
     int ds3pads = 1; // only one pad enabled
@@ -1682,6 +1705,23 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     else if (!(compatflags & COMPAT_MODE_6))
         LOG("IGR stack: using the EE-core fallback\n");
 
+    void *igrExitEntry = NULL;
+    unsigned int igrExitBlobSize = 0;
+    if (!(compatflags & COMPAT_MODE_6) && ModuleStorage == (void *)OPL_MOD_STORAGE &&
+        igrClassifyHddPath(gExitPath) != IGR_HDD_MODE_NONE) {
+        u8 *at = (u8 *)ModuleStorage + ModuleStorageSize;
+        unsigned int room = (u32)at < igrStackLimit ? igrStackLimit - (u32)at : 0;
+        int rc = sysBuildIgrHddBlob(gExitPath, gEnableDebug, at, room, &igrExitBlobSize);
+        if (rc > 0) {
+            igrExitEntry = at;
+            ModuleStorageSize += igrExitBlobSize;
+            LOG("IGR HDD exit blob: %u bytes at %p (room %u)\n", igrExitBlobSize, igrExitEntry, room);
+        } else {
+            igrExitBlobSize = 0;
+            LOG("IGR HDD exit blob not placed (rc=%d, room=%u) for %s\n", rc, room, gExitPath);
+        }
+    }
+
 #ifdef IGR_OVERLAY
     if (igrOvlPlaced)
         ModuleStorageSize = IGROVL_BASE + IGROVL_SIZE - (u32)ModuleStorage;
@@ -1786,6 +1826,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     config->ModStorageStart = ModuleStorage;
     config->ModStorageEnd = ModuleStorageEnd;
     config->igrStack = igrStack;
+    config->igrExitEntry = igrExitEntry;
 
     snprintf(config->GameID, sizeof(config->GameID), "%s", filename);
 #ifdef RETROACHIEVEMENTS

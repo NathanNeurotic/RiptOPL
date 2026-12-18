@@ -308,7 +308,8 @@ int sysCheckVMCEx(const char *prefix, const char *sep, char *name, int createSiz
             createParam.VMC_thread_priority = 0x0f;
             createParam.VMC_card_slot = -1;
             createParam.VMC_flags = createFlags;
-            if (fileXioDevctl("genvmc:", 0xC0DE0001, (void *)&createParam, sizeof(createParam), NULL, 0) < 0) {
+            if (sysLoadGenVmcModule() < 0 ||
+                fileXioDevctl("genvmc:", 0xC0DE0001, (void *)&createParam, sizeof(createParam), NULL, 0) < 0) {
                 gVMCCreatePath[0] = '\0';
                 return SYS_VMC_CREATE_FAILED;
             }

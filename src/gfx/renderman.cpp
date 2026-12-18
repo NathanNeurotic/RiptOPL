@@ -1067,10 +1067,13 @@ int Renderer::wideScale(int x)
 // Get the pixel aspect ratio (how wide or narrow are the pixels?)
 float Renderer::getPAR()
 {
-    float fPAR = (float)rm_mode_table[vmode_].PAR2 / (float)rm_mode_table[vmode_].PAR1;
+    int mode = vmode_;
+    if (mode < RM_VMODE_AUTO || mode >= NUM_RM_VMODES)
+        mode = RM_VMODE_AUTO;
+    float fPAR = (float)rm_mode_table[mode].PAR2 / (float)rm_mode_table[mode].PAR1;
 
     // In anamorphic mode the pixels are stretched to 16:9
-    if ((dar_ == RM_ARATIO_16_9) && (rm_mode_table[vmode_].aratio == RM_ARATIO_4_3))
+    if ((dar_ == RM_ARATIO_16_9) && (rm_mode_table[mode].aratio == RM_ARATIO_4_3))
         fPAR *= 0.75f;
 
     // In interlaced frame mode, the pixel are (virtually) twice as high

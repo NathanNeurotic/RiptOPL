@@ -93,6 +93,7 @@ static void readPads() {}
 static int guiCancelKey() {return 1;}
 static int getKeyOn(int) {return polls==cancelAt;}
 static void guiRenderTextScreen(const char*) {}
+static int sysLoadGenVmcModule(void) { return 0; }
 static int fileXioDevctl(const char*,unsigned command,void*,int,void *out,int) {
     if(command==0xC0DE0002) {aborts++;return 0;}
     assert(command==0xC0DE0003);

@@ -267,6 +267,13 @@ int smap_transmit(void *header, uint16_t headersize, const void *data, uint16_t 
     while (1) {
         WaitSema(tx_sema);
         r = HandleTxReqs(&SmapDriverData, header, headersize, data, datasize);
+        /* Local change (xeRAbora 2.7.0, from croissantpigbear/Open-PS2-Loader udpfs 3859fe4a): with the
+           TX ring full, GNP is set again before the sleep, so frames queued after the last GNP are
+           transmitted and the ring drains. */
+        if (r < 0 && SmapDriverData.NumPacketsInTx > 0) {
+            USE_SMAP_EMAC3_REGS;
+            SMAP_EMAC3_SET32(SMAP_R_EMAC3_TxMODE0, SMAP_E3_TX_GNP_0);
+        }
         SignalSema(tx_sema);
 
         if (r >= 0)

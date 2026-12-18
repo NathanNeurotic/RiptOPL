@@ -266,8 +266,8 @@ carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, l
 Neutrino's NFS backend, also by [Ronnie Sahlberg (sahlberg)](https://github.com/sahlberg), was merged on
 2026-11-12 in [ps2max32/neutrino PR #240](https://github.com/ps2max32/neutrino/pull/240). It is built on his
 [unfs4](https://github.com/sahlberg/unfs4) (NFS version 4.0): `nfs_ioman.irx` reads the game in Neutrino's
-loader and `nfs_fhi.irx` reads it in the game, read-only. Standard kits take the newest published
-Neutrino release; every release since
+loader and `nfs_fhi.irx` reads it in the game, read-only. Standard kits take the newest usable published
+Neutrino release (check `neutrino_archive.filename` in `BUILD-MANIFEST.json`); every release since
 [Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta) includes
 both modules. An installed folder missing them falls back to the OPL core with a message.
 

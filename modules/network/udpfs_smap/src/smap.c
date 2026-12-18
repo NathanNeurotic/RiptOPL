@@ -122,6 +122,19 @@ static inline void RestartAutoNegotiation(volatile u8 *emac3_regbase, u16 bmsr)
     _smap_write_phy(emac3_regbase, SMAP_DsPHYTER_BMCR, SMAP_PHY_BMCR_ANEN | SMAP_PHY_BMCR_RSAN);
 }
 
+/* Whether the PHY holds a link that auto-negotiation has completed. BMSR is read twice: its link
+   bit latches a past drop until the first read. From xeRAbora 2.7.0's OPL (hacan359). */
+static int LinkIsNegotiated(volatile u8 *emac3_regbase)
+{
+    u16 bmsr;
+
+    _smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMSR);
+    bmsr = _smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMSR);
+
+    return (bmsr & (SMAP_PHY_BMSR_LINK | SMAP_PHY_BMSR_ANCP)) == (SMAP_PHY_BMSR_LINK | SMAP_PHY_BMSR_ANCP) &&
+           (_smap_read_phy(emac3_regbase, SMAP_DsPHYTER_BMCR) & SMAP_PHY_BMCR_ANEN) != 0;
+}
+
 static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
 {
     int i, result;
@@ -131,6 +144,20 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
     volatile u8 *emac3_regbase;
 
     LinkSpeed100M = 0;
+
+    /* Local change (xeRAbora 2.7.0, part of "fix the start of a game from the PC"): a link that the
+       driver before this one already negotiated (the menu's, across the game's IOP reset) is used as it
+       is. The reset below drops that link and waits at least three seconds before it looks at the
+       renegotiated one, while smap_transmit() gives up after two. Without such a link (none yet,
+       auto-negotiation off, or a drop CheckLinkStatus saw that has not recovered) the PHY is reset and
+       negotiated as before. */
+    if (EnableAutoNegotiation && LinkIsNegotiated(SmapDrivPrivData->emac3_regbase)) {
+        for (i = 0; i < 6; i++)
+            RegDump[i] = _smap_read_phy(SmapDrivPrivData->emac3_regbase, i);
+        SmapDrivPrivData->LinkStatus = 1;
+        goto LinkReady;
+    }
+
     if (EnableVerboseOutput != 0)
         M_DEBUG("smap: Resetting PHY\n");
 
@@ -320,6 +347,7 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
         }
     }
 
+LinkReady:
     /* Determine what was negotiated for. */
     FlowControlEnabled = 0;
     if (RegDump[SMAP_DsPHYTER_BMCR] & SMAP_PHY_BMCR_ANEN) {

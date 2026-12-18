@@ -31,11 +31,12 @@
    1472 bytes: 1500 MTU minus 20 IP minus 8 UDP, the limit without
    fragmentation.
 
-   HEADER. Ceiling for the text header built in raudp.c (162 bytes with
+   HEADER. Ceiling for the text header built in raudp.c (191 bytes with
    the current field table). raudp measures the real header length in
    ra_head_build() and derives the value bytes per packet from it, so
    this constant only sizes buffers; it must not be smaller than the
-   real header. */
+   real header, or a snapshot that fits the buffer needs more parts
+   than RA_SNAP_PARTS allows and loses its tail. */
 #define RA_SNAP_HEAD_BYTES 191
 
 /* Bytes of values in one packet. */

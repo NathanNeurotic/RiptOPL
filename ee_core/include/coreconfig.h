@@ -182,6 +182,8 @@ struct EECoreConfig_t
     /* Network gamepad active (PADEMU_SOURCE_NET): load raudp/raudp_ms even with no watch list. */
     int raNetPad;
 #endif
+    /* Lazy internal-HDD IGR exit trampoline entry in ModuleStorage, or NULL. */
+    void *igrExitEntry;
 };
 
 #define EECORE_IGR_STACK_BYTES (4 * 1024)
