@@ -812,6 +812,14 @@ int bdmGetLoadedNetProtocol(void)
     return gBdmSupport.loadedNetProtocol();
 }
 
+void bdmGetLoadedUdpfsServerIp(int ip[4])
+{
+    if (udpbdModLoaded && gBdmSupport.loadedNetProtocol() == NET_BOOT_UDPFS)
+        memcpy(ip, udpfsBdLoadedServerIp, sizeof(udpfsBdLoadedServerIp));
+    else
+        memcpy(ip, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
+}
+
 int bdmUdpfsServerIpNeedsRestart(void)
 {
     return udpbdModLoaded && gBdmSupport.loadedNetProtocol() == NET_BOOT_UDPFS &&

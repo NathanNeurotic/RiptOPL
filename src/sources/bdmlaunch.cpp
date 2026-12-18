@@ -1076,8 +1076,12 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     // Δ8: Neutrino never reaches this point (gNeutrinoLauncher.tryLaunch handled it at the top), so
     // everything from here on is the NATIVE (embedded cdvdman) launch only. The udp device gets
     // here when its game's Loader Core is <OPL>, or when its Neutrino leg fell back.
-    // Read before the teardown: which network block chain is resident decides the in-game modules.
+    // Read before the teardown: which network block chain is resident decides the in-game modules,
+    // and the loaded UDPFS server IP keeps the replacement udpfs_bd aligned with the mapped device.
     int netBlockProtocol = bdmGetLoadedNetProtocol();
+    int udpfsServerIp[4] = {0, 0, 0, 0};
+    if (netBlockProtocol == NET_BOOT_UDPFS)
+        bdmGetLoadedUdpfsServerIp(udpfsServerIp);
 
     // MMCE cross-device game-id (#261): push the disc id to a present SD2PSX/MemCard PRO2 (either slot)
     // so it switches its per-game folder, even though this game is not on the MMCE. Self-probes +
@@ -1126,6 +1130,11 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
         // as SMB does, so the game cannot take the adapter from it.
         settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
         settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
+        if (netBlockProtocol == NET_BOOT_UDPFS) {
+            u32 serverIp = ((u32)(udpfsServerIp[0] & 0xFF) << 24) | ((u32)(udpfsServerIp[1] & 0xFF) << 16) |
+                           ((u32)(udpfsServerIp[2] & 0xFF) << 8) | (u32)(udpfsServerIp[3] & 0xFF);
+            sysSetUdpfsBdServerIp(serverIp);
+        }
         sysLaunchLoaderElf(filename, netBlockProtocol == NET_BOOT_UDPFS ? "BDM_UFS_MODE" : "BDM_UDP_MODE", irx_size, static_cast<void **>(irx), size_mcemu_irx, bdm_mcemu_irx, EnablePS2Logo, compatmask);
     }
 }

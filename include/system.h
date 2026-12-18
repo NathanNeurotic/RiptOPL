@@ -154,6 +154,7 @@ enum {
     LAUNCH_MARK_EXEC = 0xC0C0C0,         // light grey: ExecPS2 into ee_core is next
 };
 void sysLaunchMark(unsigned int bgr);
+void sysSetUdpfsBdServerIp(u32 ip); // server IP (IP_ADDR order, 0 = any) patched into udpfs_bd_irx for BDM_UFS_MODE
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
 #endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
