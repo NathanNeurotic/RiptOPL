@@ -3624,6 +3624,12 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
         elem = elem->next;
     }
+    static unsigned int lastPrunedFocusEpoch;
+    const unsigned int curFocusEpoch = cacheArtFocusEpoch();
+    if (curFocusEpoch != lastPrunedFocusEpoch) {
+        lastPrunedFocusEpoch = curFocusEpoch;
+        cachePruneStaleVisibleArt();
+    }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
     SignalSema(menuSemaId);

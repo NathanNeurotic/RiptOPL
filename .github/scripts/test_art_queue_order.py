@@ -83,9 +83,10 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
     'void ArtQueue::promote(',
     'load_image_request_t *ArtQueue::pop(',
 )) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
-# The real class declaration, private opened up so the harness can seed and inspect the queue.
+# The real class declaration and tier constants, private opened up so the harness can seed and inspect the queue.
 _hdr = read('include/artqueue.h')
-class_text = '#define private public\n' + _hdr[_hdr.index('class ArtQueue'):_hdr.index('#endif')] + '#undef private\n'
+_tiers = _hdr[_hdr.index('constexpr unsigned char ART_TIER_PRIORITY'):_hdr.index('// Tagged, not anonymous')]
+class_text = _tiers + '\n#define private public\n' + _hdr[_hdr.index('class ArtQueue'):_hdr.index('#endif')] + '#undef private\n'
 
 # Exercise the worker's actual failure path without a console decoder.
 worker = read('src/gfx/artload.cpp')
@@ -116,6 +117,7 @@ typedef struct load_image_request {
     unsigned int queueEpoch;
     volatile int abortRequested;
     unsigned char sio2;
+    unsigned char tier;
     char *value;
 } load_image_request_t;
 
@@ -139,26 +141,28 @@ static int failed = 0;
 static void expectOrder(const char *what, const char **want, int n)
 {
     int i = 0;
-    load_image_request_t *prev = NULL, *cur;
 
-    for (cur = gArtQ.head_; cur; cur = cur->next, i++) {
-        if (i >= n || strcmp(cur->value, want[i]) != 0) {
-            printf("FAIL %s: position %d is %s, expected %s\n", what, i, cur->value, i < n ? want[i] : "(end)");
-            failed = 1;
-            return;
+    for (int lane = 0; lane < ART_QUEUE_LANES; lane++) {
+        load_image_request_t *prev = NULL, *cur;
+        for (cur = gArtQ.heads_[lane]; cur; cur = cur->next, i++) {
+            if (i >= n || strcmp(cur->value, want[i]) != 0) {
+                printf("FAIL %s: position %d is %s, expected %s\n", what, i, cur->value, i < n ? want[i] : "(end)");
+                failed = 1;
+                return;
+            }
+            if (cur->prev != prev) {
+                printf("FAIL %s: prev link broken at %s\n", what, cur->value);
+                failed = 1;
+            }
+            prev = cur;
         }
-        if (cur->prev != prev) {
-            printf("FAIL %s: prev link broken at %s\n", what, cur->value);
+        if (gArtQ.tails_[lane] != prev) {
+            printf("FAIL %s: tail pointer does not match the last request in lane %d\n", what, lane);
             failed = 1;
         }
-        prev = cur;
     }
     if (i != n) {
         printf("FAIL %s: %d queued, expected %d\n", what, i, n);
-        failed = 1;
-    }
-    if (gArtQ.tail_ != prev) {
-        printf("FAIL %s: tail pointer does not match the last request\n", what);
         failed = 1;
     }
 }
@@ -291,8 +295,49 @@ int main(void)
         failed = 1;
     }
 
+    // 6. Five-lane priority ordering: PRIORITY > VISIBLE > BACKGROUND > SECONDARY > LOOKAHEAD,
+    //    and promote() moves an item from a lower lane straight to lane 0 head.
+    load_image_request_t tLook = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"LOOK"};
+    load_image_request_t tSec = {.tier = ART_TIER_SECONDARY, .value = (char *)"ICO"};
+    load_image_request_t tBg = {.tier = ART_TIER_BACKGROUND, .value = (char *)"BG"};
+    load_image_request_t tVis = {.tier = ART_TIER_VISIBLE, .value = (char *)"VIS"};
+    load_image_request_t tPri = {.tier = ART_TIER_PRIORITY, .value = (char *)"COV"};
+    gArtQ.push(&tLook);
+    gArtQ.push(&tSec);
+    gArtQ.push(&tBg);
+    gArtQ.push(&tVis);
+    gArtQ.pushFront(&tPri);
+    {
+        const char *want[] = {"COV", "VIS", "BG", "ICO", "LOOK"};
+        expectOrder("five-lane tier order", want, 5);
+    }
+    gArtQ.promote(&tLook);
+    {
+        const char *want[] = {"LOOK", "COV", "VIS", "BG", "ICO"};
+        expectOrder("cross-lane promote to priority head", want, 5);
+    }
+    drain();
+
+    // 7. Held-scroll defer: holding a direction for ART_SCROLL_DEFER_FRAMES defers non-SIO2 pops
+    //    until released, while single taps (1-3 frames) start immediately.
+    load_image_request_t usbCov = {.sio2 = 0, .tier = ART_TIER_PRIORITY, .value = (char *)"USB_COV"};
+    gArtQ.pushFront(&usbCov);
+    for (int f = 0; f < ART_SCROLL_DEFER_FRAMES; f++)
+        gArtQ.setNavActive(true);
+    if (gArtQ.pop() != NULL) {
+        printf("FAIL scroll defer: held scroll must defer non-SIO2 pop\n");
+        failed = 1;
+    }
+    gArtQ.setNavActive(false);
+    if (gArtQ.pop() != &usbCov) {
+        printf("FAIL scroll defer: releasing scroll must resume pop immediately\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    drain();
+
     if (!failed)
-        printf("art queue order: selected cover first, promote-to-front, SIO2 defer and latest-background-wins verified\n");
+        printf("art queue order: selected cover first, promote-to-front, SIO2 defer, 5-lane priority and held-scroll defer verified\n");
     return failed;
 }
 '''

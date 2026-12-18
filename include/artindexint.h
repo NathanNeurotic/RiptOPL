@@ -1,6 +1,8 @@
 #ifndef __ARTINDEXINT_H
 #define __ARTINDEXINT_H
 
+#include <dirent.h>
+
 // ArtIndex (src/gfx/artindex.cpp): the in-RAM listing of an art directory, so "this cover does
 // not exist" can be answered without asking the device. See artindex.h for the design rule (an
 // uncertain answer is always "go and look") and why the whole module exists. One instance,
@@ -13,6 +15,14 @@ public:
     // mayExist gets 1 = "go and look", which is the pre-index behaviour.
     void setOwnerThread(int threadId) { ownerThread_ = threadId; }
     void setAbortFlag(volatile int *abortRequested) { abortFlag_ = abortRequested; }
+    void setHardAbortFlag(volatile int *hardAbort) { hardAbortFlag_ = hardAbort; }
+    void discardPending();
+    void requestDiscardPending() { cancelPending_ = 1; }
+    int cancelPendingRequested() const { return cancelPending_ ? 1 : 0; }
+    int pendingBusy() const { return (pending_.active || pumping_) ? 1 : 0; }
+    int hasPending() const { return pending_.active ? 1 : 0; }
+    int pumpPending(int maxEntries);
+    int hasValidDir(const char *dir);
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);
@@ -70,6 +80,17 @@ private:
         int valid;   // 0 = this slot answers "don't know" for everything
     };
 
+    struct PendingBuild
+    {
+        char dir[kDirMax];
+        DIR *d;
+        unsigned int *hashes;
+        int count;
+        int capacity;
+        unsigned int generation;
+        volatile bool active;
+    };
+
     // Devices whose folders are never listed (SMB, UDPFS, MMCE): every probe is a direct open.
     static bool notIndexed(const char *path);
     static unsigned long long hashPath(const char *path);
@@ -83,13 +104,17 @@ private:
     static bool contains(const Dir &slot, unsigned int hash);
     // Split a full path into its directory and its basename.
     static int splitPath(const char *fullPath, char *dirOut, int dirMax, const char **baseOut);
+    void clearPendingFields();
     // Sweep one directory into a fresh slot; the slot may come back invalid (still worth keeping,
     // so a directory that cannot be indexed is not re-swept on every probe).
+    Dir *allocSlot(const char *dir);
+    Dir *finalizeHashOnly(Dir *slot, const char *dir, DIR *d, unsigned int *hashes, int n, int capacity, unsigned int generation, int readError, int overflowed);
     Dir *build(const char *dir);
     Dir *cachedSlotFor(const char *dir);
     Dir *slotFor(const char *dir);
 
     Dir slots_[kSlots] = {};
+    PendingBuild pending_ = {};
     int next_ = 0;                                             // the slot to replace when none is empty; see build()
     unsigned long long absent_[kAbsentSets][kAbsentWays] = {}; // hashPath of each name; 0 = free
     unsigned char absentNext_[kAbsentSets] = {};               // the entry of each set to replace next
@@ -116,6 +141,9 @@ private:
     // that exists).
     volatile unsigned int gen_ = 0;
     volatile int *abortFlag_ = nullptr;
+    volatile int *hardAbortFlag_ = nullptr;
+    volatile int cancelPending_ = 0;
+    volatile int pumping_ = 0;
 };
 
 extern ArtIndex gArtIndex;

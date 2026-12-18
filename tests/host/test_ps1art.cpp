@@ -57,6 +57,13 @@ void bgmFocusGame(const char *path, const char *) { snprintf(gFocusMusic, sizeof
 int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
 void artIndexSetAbortFlag(volatile int *) {}
+void artIndexSetHardAbortFlag(volatile int *) {}
+void artIndexAbortPending(void) {}
+void artIndexRequestDiscardPending(void) {}
+int artIndexCancelPendingRequested(void) { return 0; }
+int artIndexPendingBusy(void) { return 0; }
+int artIndexHasPending(void) { return 0; }
+int artIndexPumpPending(int) { return 0; }
 void rmUnloadTexture(GSTEXTURE *) {}
 void rmReleaseTexture(GSTEXTURE *texture)
 {

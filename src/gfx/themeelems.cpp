@@ -13,6 +13,7 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
+#include "include/artindex.h"
 #include "include/coverglide.h"
 #include "include/favsupport.h"
 #include "include/gamesource.h"
@@ -1133,6 +1134,8 @@ mutable_image_t *initMutableImage(const char *themePath, config_set_t *themeConf
         // when a load actually succeeds.
         if (cachePattern != NULL && cacheCount < 2)
             cacheCount = 2;
+        if (type == ELEM_TYPE_BACKGROUND && cachePattern != NULL && strcmp(cachePattern, "BG") == 0 && cacheCount < 3)
+            cacheCount = 3;
         // One visible capture, one arriving capture and one neighbour can overlap in Info.
         if (cachePattern != NULL && !strncmp(cachePattern, "SCR", 3) && cacheCount < 3)
             cacheCount = 3;
@@ -1707,16 +1710,11 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                         struct theme_element *covElem = thmGetElemForItem(menu, item, itemsList->coverElem);
                         if (covElem != NULL && covElem->extended != NULL) {
                             mutable_image_t *selImg = (mutable_image_t *)covElem->extended;
-                            if (selImg != NULL && selImg->cache != NULL) {
-                                GSTEXTURE *coverTexture = getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
-                                if (thmCoverPending(selImg, &item->item, coverTexture))
-                                    coverflowCoverSettled = 0;
-                            }
+                            if (selImg != NULL && selImg->cache != NULL)
+                                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
                         }
                     } else if (itemsList->decoratorImage != NULL && itemsList->decoratorImage->cache != NULL) {
-                        GSTEXTURE *coverTexture = getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
-                        if (thmCoverPending(itemsList->decoratorImage, &item->item, coverTexture))
-                            coverflowCoverSettled = 0;
+                        getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
                     }
                 } else if (gTheme->coverflow != NULL) {
                     struct theme_element *cfElem = thmGetElemForItem(menu, item, gTheme->coverflow);
@@ -1726,10 +1724,8 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                             GSTEXTURE *coverTexture = getGameImageTextureEx(cfImg->cache, menu->item->userdata, &item->item, 1);
 
                             // Coverflow draws after the Background element. If its selected cover is still
-                            // pending, starting a full-screen BG read here would occupy the art worker before
-                            // the carousel gets to enqueue its visible neighbours. Hold only this background
-                            // request for that short window. A loaded cover, disabled art, or a confirmed
-                            // absent cover (-2, or -3 for a PS1 row with neither art) releases the gate immediately.
+                            // pending, hold this background request briefly so the carousel's visible neighbours
+                            // enqueue before a large BG read starts.
                             if (thmCoverPending(cfImg, &item->item, coverTexture))
                                 coverflowCoverSettled = 0;
                         }
@@ -1737,8 +1733,9 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                 }
             }
 
-            // Draw an already-cached background while the selected cover settles; the cover and
-            // Coverflow's visible neighbours get first claim before a large BG read starts.
+            // List mode queues BG immediately into ART_TIER_BACKGROUND (behind COV in lane 0, ahead of
+            // ICO in lane 3), avoiding an extra VSync frame and preventing ICO from jumping ahead of BG.
+            // Coverflow holds BG while its selected cover settles.
             if (coverflowCoverSettled)
                 texture = getGameImageTexture(gameImage->cache, menu->item->userdata, &item->item);
             else
@@ -2753,6 +2750,29 @@ void drawBDMIndex(struct menu_list *menu, struct submenu_list *item, config_set_
         rmDrawPixmap(indexTex, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
 }
 
+bool thmCanWarmArt(item_list_t *list, const char *startup)
+{
+    if (!gEnableArt || list == NULL || startup == NULL || startup[0] == '\0')
+        return false;
+    if (cacheHasPendingArt() || cacheArtNavActive())
+        return false;
+    if (cacheRequestIsSIO2(list, startup))
+        return false;
+    if (list->mode == UDPFS_MODE || list->mode == ETH_MODE || list->mode == HTTP_MODE ||
+        list->mode == FAV_MODE || list->mode == APP_MODE)
+        return false;
+    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) {
+        const char *prefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
+        if (prefix == NULL || prefix[0] == '\0')
+            return false;
+        char artDir[192];
+        if (snprintf(artDir, sizeof(artDir), "%sART", prefix) >= (int)sizeof(artDir))
+            return false;
+        return artIndexHasValidDir(artDir) != 0;
+    }
+    return true;
+}
+
 void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
 {
     // devices= filter: the nav pointer (gTheme->itemsList) is resolved with the SAME matching rules
@@ -2770,16 +2790,45 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // Like official OPL, ask only for the selected row's cover. Neighbour warming queued a
-        // cache's worth of speculative reads per selection on the one device channel the list,
-        // music and the selected game's own art share.
+        // Ask for the selected row's cover first, then warm up to 2 neighbours per side once the
+        // art queue is idle and the local ART/ index is ready (never on SIO2 or network transports).
+        image_cache_t *selectedCache = NULL;
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
             !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
-            getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
+            selectedCache = itemsList->decoratorImage->cache;
+            getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
         } else if (itemsList->coverElem != NULL && !item->item.isFolder) {
             mutable_image_t *selImg = (mutable_image_t *)thmGetElemForItem(menu, item, itemsList->coverElem)->extended;
-            if (selImg != NULL && selImg->cache != NULL)
-                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
+            if (selImg != NULL && selImg->cache != NULL) {
+                selectedCache = selImg->cache;
+                getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
+            }
+        }
+
+        const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
+        if (selectedCache != NULL && selectedCache->count() > 2 && thmCanWarmArt(list, selStartup)) {
+            submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
+            for (int step = 0; step < 2; step++) {
+                for (int side = 0; side < 2; side++) {
+                    submenu_list_t *walk = walkSide[side];
+                    submenu_list_t *cand = side ? walk->prev : walk->next;
+                    if (cand == NULL || cand == walk)
+                        continue;
+                    walkSide[side] = cand;
+                    if (cand->item.isFolder)
+                        continue;
+                    image_cache_t *warmCache = NULL;
+                    if (itemsList->decoratorImage != NULL) {
+                        warmCache = itemsList->decoratorImage->cache;
+                    } else if (itemsList->coverElem != NULL) {
+                        mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, cand, itemsList->coverElem)->extended;
+                        if (warmImg != NULL)
+                            warmCache = warmImg->cache;
+                    }
+                    if (warmCache != NULL && warmCache->count() > 2)
+                        getGameImageTextureEx(warmCache, list, &cand->item, ART_REQUEST_LOOKAHEAD);
+                }
+            }
         }
 
         // PSBBN shows the title only once the covers come to rest.

@@ -104,12 +104,12 @@ typedef struct theme_element { void *extended; int width, posX, posY, font; } th
 struct submenu_list { struct { int id; } item; struct submenu_list *prev, *next; };
 struct menu_item { struct submenu_list *submenu, *last; };
 struct menu_list { struct menu_item *item; };
-static int guiFrameId = 100;
+static int guiFrameId = 100, gThmScreenWidth = 640;
 static struct { u64 textColor; void *psbbnFlow; } theme, *gTheme = &theme;
 static int gCoverflowAnimSpeed, cfIsAnimating, cfAnimDirection, cfAnimFrameCount;
 static clock_t cfAnimStartTime;
 static u64 gDefaultCol;
-static int drawn[9], positions[9], rims[9], nDrawn, priorities, frames;
+static int drawn[9], positions[9], rims[9], nDrawn, priorities, prepassCount, frames;
 static char counter[32];
 #define ALIGN_LEFT 0
 static int fntCalcDimensions(int, const char *s) { return strlen(s) * 8; }
@@ -121,7 +121,7 @@ static void thmDrawDiscDecorator(const theme_element_t *, struct menu_list *, st
 static void fntRenderString(int, int, int, int, int, int, const char *s, u64) { snprintf(counter, sizeof(counter), "%s", s); }
 static theme_element_t *thmGetElemForItem(struct menu_list *, struct submenu_list *, theme_element_t *e) { return e; }
 static void *thmGetItemSource(struct menu_list *, struct submenu_list *) { return NULL; }
-static void getGameImageTextureEx(int *, void *, void *, int priority) { priorities += priority; }
+static void getGameImageTextureEx(int *, void *, void *, int priority) { if (priority) priorities++; else prepassCount++; }
 static void drawCover(struct menu_list *, struct submenu_list *i, theme_element_t *, int p, int rim) {
  assert(nDrawn<9);drawn[nDrawn]=i->item.id;rims[nDrawn]=rim;positions[nDrawn++]=p;
 }
@@ -136,10 +136,11 @@ static void checkRows(int count,int selected,int flow) {
  struct menu_item page={count?rows:NULL,count?&rows[count-1]:NULL};
  struct menu_list menu={&page}; int cache=1;mutable_image_t image={&cache};
  theme_element_t elem={&image,204,454,240,0};
- nDrawn=priorities=frames=0;counter[0]=0;guiFrameId++;
+ nDrawn=priorities=prepassCount=frames=0;counter[0]=0;guiFrameId++;
  startOffset=flow;startFrame=guiFrameId;
  drawPsbbnFlow(&menu,count?&rows[selected]:NULL,NULL,&elem);
  assert(frames==1 && priorities==(count?1:0) && nDrawn<=count && nDrawn<=9);
+ if(count==10 && flow==0) assert(prepassCount==PSBBN_FLOW_TAIL);
  int selectedDraws=0,rimDraws=0;
  for(int i=0;i<nDrawn;i++) {
   assert(drawn[i]>=0 && drawn[i]<count);

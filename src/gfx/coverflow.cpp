@@ -15,6 +15,7 @@
 #include "include/texcache.h"
 #include "include/coverglide.h"
 #include "include/favsupport.h"
+#include "include/gamesource.h"
 #include "include/vcdsupport.h" // vcdDisplayName -- display-only VCD game-ID prefix hide
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #ifdef RETROACHIEVEMENTS
@@ -209,7 +210,57 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
     if (drawLast - 1 - centerIdx > maxDist)
         maxDist = drawLast - 1 - centerIdx;
 
+    // Enqueue visible neighbours center-out before the back-to-front draw loop so adjacent covers
+    // load ahead of outer and slide-padding covers.
     int d;
+    for (d = 1; d <= maxDist; d++) {
+        int sideIdx[2] = {centerIdx - d, centerIdx + d};
+        for (int s = 0; s < 2; s++) {
+            int k = sideIdx[s];
+            if (k < drawFirst || k >= drawLast || !covers[k])
+                continue;
+            mutable_image_t *nimg = (mutable_image_t *)thmGetElemForItem(menu, covers[k], elem)->extended;
+            if (nimg && !isHiddenArtworkCache(nimg->cache))
+                getGameImageTexture(nimg->cache, sourceList, &covers[k]->item);
+        }
+    }
+
+    // Bounded, index-safe lookahead beyond the visible carousel edges when the art queue is idle.
+    if (covers[centerIdx] && !covers[centerIdx]->item.isFolder) {
+        item_list_t *list = static_cast<item_list_t *>(sourceList);
+        const char *selStartup = list != NULL ? gsOf(list)->startup(list, covers[centerIdx]->item.id) : NULL;
+        if (thmCanWarmArt(list, selStartup)) {
+            struct submenu_list *edge[2] = {
+                (drawLast > 0 && covers[drawLast - 1]) ? covers[drawLast - 1] : covers[centerIdx],
+                covers[drawFirst] ? covers[drawFirst] : covers[centerIdx],
+            };
+            for (int step = 0; step < 2; step++) {
+                for (int side = 0; side < 2; side++) {
+                    struct submenu_list *walk = edge[side];
+                    struct submenu_list *cand = side ? (walk->prev ? walk->prev : menu->item->last)
+                                                     : (walk->next ? walk->next : menu->item->submenu);
+                    if (cand == NULL || cand == walk || cand == covers[centerIdx])
+                        continue;
+                    edge[side] = cand;
+                    if (cand->item.isFolder)
+                        continue;
+                    bool inWindow = false;
+                    for (int w = drawFirst; w < drawLast; w++) {
+                        if (covers[w] == cand) {
+                            inWindow = true;
+                            break;
+                        }
+                    }
+                    if (inWindow)
+                        continue;
+                    mutable_image_t *wimg = (mutable_image_t *)thmGetElemForItem(menu, cand, elem)->extended;
+                    if (wimg && wimg->cache != NULL && wimg->cache->count() > 2 && !isHiddenArtworkCache(wimg->cache))
+                        getGameImageTextureEx(wimg->cache, sourceList, &cand->item, ART_REQUEST_LOOKAHEAD);
+                }
+            }
+        }
+    }
+
     for (d = maxDist; d > 0; d--) {
         int leftIdx = centerIdx - d;
         if (leftIdx >= drawFirst && leftIdx < drawLast)
