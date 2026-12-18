@@ -11,10 +11,19 @@ timings.
    first entry. Only a launch and a cleared list, theme switch or remount may stop it (a removed
    device bumps the index generation). MX4SIO keeps the request's flag: its listing shares the pad's
    bus, so scrolling must still stop it.
+
+2. A read-ahead survives the focus change that makes it useful. cachePruneStaleFocusArt runs inside
+   updateFocus, before the row the user moved onto can adopt the read in flight, and it used to stop
+   every stale read that was not a cover at once -- so a read-ahead icon died exactly when its row was
+   selected. A request only the read-ahead (ART_REQUEST_LOOKAHEAD) has asked for is marked speculative
+   and gets the timed rule covers have; an ordinary request that adopts it clears the mark. The
+   artAbortStaleInFlight harness below is compiled from the production text.
 """
 from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 
 root = Path(__file__).resolve().parents[2]
 failures = []
@@ -66,6 +75,95 @@ if load:
     if reset < 0 or latch < 0 or abort < 0 or not reset < latch < abort:
         failures.append('artload.cpp: cacheLoadImage must reset sArtSweepStop before its early-outs '
                         '(the launch latch and the abortRequested check)')
+
+# --- 2. Read-ahead requests and the stale-focus abort ---------------------------------------------
+artqueue = read('include/artqueue.h')
+if not re.search(r'unsigned char speculative;', artqueue):
+    failures.append('artqueue.h: load_image_request_t lost its speculative mark')
+if 'req->speculative = lookahead ? 1 : 0;' not in texcache:
+    failures.append('texcache.cpp: a request must be born speculative exactly when the read-ahead makes it')
+if texcache.count('if (!lookahead)\n                            req->speculative = 0;') != 2:
+    failures.append('texcache.cpp: both adoption paths (row ids and reunion by value) must clear the speculative '
+                    'mark when an ordinary request adopts the read')
+
+
+def compile_and_run(name, program):
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / (name + '.cpp')
+        exe = Path(tmp) / (name + ('.exe' if sys.platform == 'win32' else ''))
+        src.write_text(program, encoding='utf-8')
+        build = subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wno-unused-function', '-o', str(exe), str(src)],
+                               capture_output=True, text=True, check=False)
+        if build.returncode != 0:
+            failures.append('%s harness did not compile:\n%s' % (name, build.stderr))
+            return
+        run = subprocess.run([str(exe)], capture_output=True, text=True, check=False)
+        sys.stdout.write(run.stdout)
+        if run.returncode != 0:
+            failures.append('%s harness reported failures' % name)
+
+
+STALE = r"""
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+struct Cache { const char *s; const char *suffix() const { return s; } };
+struct Req { unsigned int focusEpoch; Cache *cache; volatile int abortRequested; unsigned char speculative; };
+typedef Req load_image_request_t;
+static struct { int running = 1; } gArtW;
+static Req *cur;
+static struct { Req *current() { return cur; } } gArtQ;
+static clock_t fakeNow;
+#define clock() fakeNow
+static void DIntr() {}
+static void EIntr() {}
+constexpr unsigned int ART_STALE_COV_ABORT_US = 400 * 1000;
+static volatile clock_t sArtLoadStart = 0;
+static volatile int sArtLoadStartValid = 1;
+@FUNCTION@
+static int failed;
+// keep: the epoch the caller keeps (the request is from epoch 1). force/timed: the call's flags.
+static void expect(const char *what, const char *suffix, int speculative, unsigned int keep, int force, int timed,
+                   long elapsedUs, int want) {
+    Cache cache{suffix};
+    Req req{1, &cache, 0, (unsigned char)speculative};
+    cur = &req;
+    sArtLoadStart = 0;
+    fakeNow = (clock_t)elapsedUs;
+    artAbortStaleInFlight(keep, force, timed);
+    if (req.abortRequested != want) {
+        printf("FAIL %s: abortRequested %d, want %d\n", what, req.abortRequested, want);
+        failed = 1;
+    }
+}
+int main() {
+    // The focus change itself (cachePruneStaleFocusArt): the old selection's own pictures stop at once,
+    // a cover or a read-ahead waits for its row's request to adopt it.
+    expect("stale background", "BG", 0, 2, 0, 0, 0, 1);
+    expect("stale screenshot", "SCR2", 0, 2, 0, 0, 0, 1);
+    expect("stale icon", "ICO", 0, 2, 0, 0, 0, 1);
+    expect("stale cover", "COV", 0, 2, 0, 0, 0, 0);
+    expect("read-ahead icon", "ICO", 1, 2, 0, 0, 0, 0);
+    expect("read-ahead cover", "COV", 1, 2, 0, 0, 0, 0);
+    // Every frame after (cacheTickArt): an unadopted cover or read-ahead stops once it has run 400 ms.
+    expect("read-ahead icon at 100 ms", "ICO", 1, 2, 0, 1, 100000, 0);
+    expect("read-ahead icon at 400 ms", "ICO", 1, 2, 0, 1, 400000, 1);
+    expect("stale cover at 399 ms", "COV", 0, 2, 0, 1, 399000, 0);
+    expect("stale cover at 400 ms", "COV", 0, 2, 0, 1, 400000, 1);
+    // The Info switch (cacheAbortStaleFocusArt) stops everything stale at once.
+    expect("Info switch, read-ahead", "LGO", 1, 2, 1, 1, 0, 1);
+    expect("Info switch, cover", "COV", 0, 2, 1, 1, 0, 1);
+    // A read that belongs to the kept selection is never stopped.
+    expect("current background", "BG", 0, 1, 1, 1, 999999, 0);
+    if (!failed)
+        printf("stale abort: old selection's pictures stop at once; covers and read-aheads get the timed rule\n");
+    return failed;
+}
+"""
+
+stale_fn = function_text(artload, 'artload.cpp', 'static void artAbortStaleInFlight(')
+if stale_fn and not failures:
+    compile_and_run('stale_abort', STALE.replace('@FUNCTION@', stale_fn))
 
 if failures:
     for failure in failures:

@@ -631,8 +631,14 @@ static void artAbortStaleInFlight(unsigned int keepFocusEpoch, int forceCov, int
     if (cur != NULL && cur->focusEpoch != keepFocusEpoch && cur->cache != NULL) {
         const char *suffix = cur->cache->suffix();
         const bool isCov = suffix != NULL && strcmp(suffix, "COV") == 0;
+        // A cover, or anything only read ahead, may be what the row the user just moved ONTO asks
+        // for next: that row's request adopts the running read later in this same frame
+        // (cachePruneStaleFocusArt runs inside updateFocus, before the adopting lookup). Stopping a
+        // read-ahead here killed it exactly when it became useful. Both get the timed rule; the old
+        // selection's own pictures (background, icon, screenshots) stop at once.
+        const bool deferred = isCov || cur->speculative;
         const int elapsedUs = (int)(now - sArtLoadStart);
-        if (!isCov || forceCov ||
+        if (!deferred || forceCov ||
             (allowTimedCov && sArtLoadStartValid && elapsedUs >= (int)ART_STALE_COV_ABORT_US))
             cur->abortRequested = 1;
     }

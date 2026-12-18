@@ -426,6 +426,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
+                        if (!lookahead)
+                            req->speculative = 0; // a row now wants it: no longer only read ahead
                         if (isPriority && !(req->sio2 && gArtQ.navActive()))
                             gArtQ.promote(req);
                     }
@@ -483,6 +485,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
+                        if (!lookahead)
+                            req->speculative = 0; // a row now wants it: no longer only read ahead
                         if (isPriority && !(req->sio2 && gArtQ.navActive()))
                             gArtQ.promote(req);
                     }
@@ -628,6 +632,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->prev = NULL;
         req->queueEpoch = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread
+        req->speculative = lookahead ? 1 : 0;
         req->psbbn = 0;
 
         cacheClearItem(oldestEntry, 1);

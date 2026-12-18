@@ -23,9 +23,9 @@ typedef struct load_image_request
     // in flight, someone is telling us new art may have appeared and our answer may predate it, so
     // the memo lands stale and the row probes again. Wrong in the cheap direction.
     unsigned int failEpoch;
-    // Selection generation this request belongs to. Deep cover lookahead is intentionally aggressive,
-    // but once the cursor moves its old neighborhood is no longer useful. A stale generation is dropped
-    // before another device read; an already-running uninterruptible RPC is allowed to finish safely.
+    // Selection generation this request belongs to. Once the cursor moves, the old selection's art
+    // is no longer useful: a stale generation is dropped before another device read, and an
+    // already-running uninterruptible RPC is allowed to finish safely.
     unsigned int focusEpoch;
     // Chunk-level abort, read by textures.c via texSetLoadAbortFlag. Lets a cancel interrupt a load
     // that is ALREADY RUNNING, which neither the stale-stamp test nor the epoch test can do -- both
@@ -41,6 +41,11 @@ typedef struct load_image_request
     // Not resolvable on the worker -- answering it reads the support's private device data, which a
     // background rescan rewrites underneath. One byte, copied in, is immune.
     unsigned char sio2;
+    // 1 while nobody but the read-ahead (ART_REQUEST_LOOKAHEAD) has asked for this picture. A focus
+    // change stops a stale in-flight read at once only when this is 0 and it is not a cover: the
+    // row the user moved ONTO may be about to adopt a read-ahead later in the same frame. Cleared
+    // as soon as an ordinary request adopts it.
+    unsigned char speculative;
     // Which .tar archive this cover must come from, resolved on the GUI THREAD at enqueue for
     // exactly the same reason sio2 is. Answering it reaches into support-private state -- the FAV
     // store, the app list, the HDD prefix -- that the prio-32 IO worker rewrites during a list
