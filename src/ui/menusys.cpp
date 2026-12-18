@@ -3541,7 +3541,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // worth of storage traffic bought for nothing -- and a per-game cfg usually does NOT exist, so it
     // is the expensive kind of file operation: a lookup that must walk the whole directory before it
     // can answer "no". Measured on hardware at ~3 accepted actions/sec while merely browsing, on the
-    // ioman worker (priority 32), which outranks the art thread (64) and shares the one process-wide
+    // ioman worker (priority 32), which outranks the art thread (34) and shares the one process-wide
     // fileXio RPC channel with it. That is the queue the art was waiting behind.
     //
     // elems->needsItemConfig has been set by the theme parser all along and READ BY NOTHING -- the

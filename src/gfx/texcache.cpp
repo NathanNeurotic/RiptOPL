@@ -525,8 +525,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // The floor's original justification is gone, and it went with rebuild-152. It read: "the IO
     // worker is priority 30 and the GUI/pad thread is 31, so the worker PREEMPTS rendering and
     // input; the PNG decode is tens of ms of pure CPU and during it the menu stops sampling the
-    // pad." True while art rode the IO worker. Art now has its own thread at priority 64 -- BELOW
-    // the GUI -- so a decode cannot preempt rendering or input by construction. The lurch that
+    // pad." True while art rode the IO worker. Art now has its own thread at priority 34 -- BELOW
+    // the GUI (31) -- so a decode cannot preempt rendering or input by construction. The lurch that
     // motivated the floor is not reachable from this path any more.
     //
     // What remains true is bus contention, which priority does not fix: an MX4SIO cover and the pad

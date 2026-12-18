@@ -43,9 +43,8 @@ typedef struct load_image_request
     unsigned char sio2;
     // Which .tar archive this cover must come from, resolved on the GUI THREAD at enqueue for
     // exactly the same reason sio2 is. Answering it reaches into support-private state -- the FAV
-    // store, the app list, the HDD prefix -- that the prio-30 IO worker rewrites during a list
-    // rebuild, so the
-    // art worker must never ask the question itself.
+    // store, the app list, the HDD prefix -- that the prio-32 IO worker rewrites during a list
+    // rebuild, so the art worker must never ask the question itself.
     //   1 = read artArchivePath and nothing else   0 = ordinary multi-device sweep
     //  -1 = this row's source has no archive home; probe no archive at all
     signed char artArchive;
