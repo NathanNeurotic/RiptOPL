@@ -116,14 +116,51 @@ def link_ra_mentions(notes):
     return RA_MENTION.sub(lambda m: m.group(0) if m.group("protected") else RA_LINK, notes)
 
 
-def notice(kit_url):
+def language_choice(url, *, ra=False):
+    return ("RA Language Packs" if ra else "Language Packs", url, "986321")
+
+
+def language_packs(downloads, names, version, *, ra=False, stable=False):
+    """Use the exact attached archive; stable may deduplicate the RA and standard packs."""
+    names = set(names)
+    standard = f"RIPTOPL-LANGS-{version}.zip"
+    if standard not in names:
+        raise ValueError(f"missing language pack: {standard}")
+    choices = [language_choice(f"{downloads}/{standard}", ra=ra)]
+    ra_name = f"RIPTOPL-RA-LANGS-{version}.zip"
+    if stable and ra_name in names:
+        choices.append(language_choice(f"{downloads}/{ra_name}", ra=True))
+    return choices
+
+
+def latest_language_pack_url(repo, release, assets):
+    """Resolve the versioned standard asset for the README; never guess a filename."""
+    base = f"https://github.com/{repo}/releases"
+    tag = release["tag_name"]
+    if release.get("draft") or release.get("prerelease") or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        return base + "/latest"
+    names = [a["name"] for a in assets if a.get("state") == "uploaded"
+             and re.fullmatch(r"RIPTOPL-LANGS-" + re.escape(tag) + r"-[0-9]+\.zip", a["name"])]
+    if len(names) != 1:
+        return base + "/latest"
+    return f"{base}/download/{tag}/{names[0]}"
+
+
+def badges(choices):
+    return " ".join(
+        f"[![{label}](https://img.shields.io/badge/{quote(label)}-{color}?style=for-the-badge)]({href})"
+        for label, href, color in choices
+    )
+
+
+def notice(kit_url, packs=()):
     """The shared download buttons and compatibility warning."""
     name = kit_url.rsplit("/", 1)[1]
-    return (download_buttons() + f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
+    return (download_buttons(packs) + f"> [!WARNING]\n> ## {EXPERIMENTAL_NOTICE}\n>\n"
             f"> Regular Build Kit: [{name}]({kit_url})\n\n")
 
 
-def download_buttons():
+def download_buttons(packs=()):
     releases = "https://github.com/NathanNeurotic/RiptOPL/releases"
     choices = (
         ("Latest Stable", releases + "/latest", "176449"),
@@ -131,10 +168,7 @@ def download_buttons():
         ("RiptOPLite picker", "https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite", "20598a"),
         ("RetroAchievements Rolling", releases + "/tag/rolling-ra", "783d70"),
     )
-    return " ".join(
-        f"[![{label}](https://img.shields.io/badge/{quote(label)}-{color}?style=for-the-badge)]({href})"
-        for label, href, color in choices
-    ) + "\n\n"
+    return badges((*choices, *packs)) + "\n\n"
 
 
 def lite_picker():

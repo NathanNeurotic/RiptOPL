@@ -313,9 +313,12 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         ("RIPTOPL.ELF", "already installed: replace your RIPTOPL.ELF, or use Check for Updates in RiptOPL.")]
     kit = v(kit_archive_name(EDITIONS["riptopl"]))
     kit_url = f"{downloads}/{kit}"
+    packs = release_table.language_packs(downloads, all_names, version, stable=True)
     notes = (
         f"# RiptOPL {stable} — Stable downloads\n\n"
-        f"[![DOWNLOAD RECOMMENDED FULL KIT](https://img.shields.io/badge/DOWNLOAD_RECOMMENDED_FULL_KIT-176449?style=for-the-badge)]({kit_url})\n\n"
+        f"[![DOWNLOAD RECOMMENDED FULL KIT](https://img.shields.io/badge/DOWNLOAD_RECOMMENDED_FULL_KIT-176449?style=for-the-badge)]({kit_url}) "
+        + release_table.badges(packs) + "\n\n"
+        +
         "> [!TIP]\n"
         "> **Start here — use the download tables below, not the GitHub Assets list.**\n"
         "> Each row explains what to install, which features it includes, and which format to choose. "
@@ -347,7 +350,7 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"[rolling-lite]({base}/releases/tag/rolling-lite).\n\n"
         "[Installation and guides](https://nathanneurotic.github.io/RiptOPL/) - "
         f"[Wiki]({base}/wiki)\n\n"
-        + release_table.download_buttons()
+        + release_table.download_buttons(packs)
         + release_table.CHANGELOG_CLOSE)
     notes = release_table.link_ra_mentions(notes)
     validate_download_table(notes, downloads, all_names)

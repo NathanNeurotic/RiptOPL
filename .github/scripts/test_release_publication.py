@@ -41,6 +41,12 @@ class PublicationTests(unittest.TestCase):
                 publisher.main()
                 notes.assert_called_once()
                 gh.assert_not_called()
+            body = lite.release_notes(sha, version, lambda *args: "b" * 40 + "\x00Add modular Lite", names=names)
+            for tag, label in (("rolling", "Language Packs"), ("rolling-ra", "RA Language Packs")):
+                url = f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{tag}/RIPTOPL-LANGS-{version}.zip"
+                self.assertIn(f"[![{label}]", body.splitlines()[0])
+                self.assertIn(f"]({url})", body.splitlines()[0])
+            self.assertNotIn(f"/rolling-lite/RIPTOPL-LANGS-{version}.zip", body)
 
     def test_concise_notes_for_all_three_editions(self):
         sha = "a" * 40
@@ -62,7 +68,10 @@ class PublicationTests(unittest.TestCase):
             # The shared buttons lead, followed by the notice and regular kit.
             regular = ("https://github.com/NathanNeurotic/RiptOPL/releases/download/rolling/"
                        "RIPTOPL-v1.2.0-Beta-3925.zip")
-            self.assertTrue(body.startswith(publisher.release_table.download_buttons() +
+            pack_url = (f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{options['tag']}/"
+                        "RIPTOPL-LANGS-v1.2.0-Beta-3925.zip")
+            pack = publisher.release_table.language_choice(pack_url, ra=options["ra"])
+            self.assertTrue(body.startswith(publisher.release_table.download_buttons([pack]) +
                 "> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, Regular Build Kit Recommended "
                 f"for Best Reliability and Compatibility.\n>\n> Regular Build Kit: [RIPTOPL-v1.2.0-Beta-3925.zip]({regular})"
                 "\n\n"), body[:300])
@@ -111,6 +120,28 @@ class PublicationTests(unittest.TestCase):
             self.assertNotIn("Release compiler", body)
             self.assertNotIn("Imported production documentation", body)
             self.assertLess(len(body), 125000)  # GitHub's release body limit
+
+    def test_language_links_use_the_actual_assets_and_latest_stable(self):
+        table = publisher.release_table
+        version = "v1.0.8-4933"
+        standard = f"RIPTOPL-LANGS-{version}.zip"
+        ra = f"RIPTOPL-RA-LANGS-{version}.zip"
+        base = "https://github.com/NathanNeurotic/RiptOPL/releases"
+        downloads = base + "/download/v1.0.8"
+        self.assertEqual(table.language_packs(downloads, [standard, ra], version, stable=True),
+                         [table.language_choice(f"{downloads}/{standard}"),
+                          table.language_choice(f"{downloads}/{ra}", ra=True)])
+        self.assertEqual(len(table.language_packs(downloads, [standard], version, stable=True)), 1)
+        with self.assertRaises(ValueError):
+            table.language_packs(downloads, ["RIPTOPL-LANGS-v1.0.7-4900.zip"], version)
+        release = {"tag_name": "v1.0.8", "draft": False, "prerelease": False}
+        assets = [{"name": name, "state": "uploaded"} for name in (standard, ra, "RIPTOPL.ELF")]
+        self.assertEqual(table.latest_language_pack_url("NathanNeurotic/RiptOPL", release, assets),
+                         f"{downloads}/{standard}")
+        self.assertEqual(table.latest_language_pack_url("NathanNeurotic/RiptOPL", release, assets[1:]),
+                         base + "/latest")
+        self.assertEqual(table.latest_language_pack_url("NathanNeurotic/RiptOPL",
+                         {**release, "prerelease": True}, assets), base + "/latest")
 
     def test_ra_notes_refuse_a_runtime_other_than_the_pin(self):
         with patch.object(publisher, "git", return_value="b" * 40 + "\x00Fix"), self.assertRaises(ValueError):

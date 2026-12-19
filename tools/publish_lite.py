@@ -299,8 +299,12 @@ def release_notes(sha, version, git, repo="NathanNeurotic/RiptOPL", names=None):
     support = [name for name in sorted(set(names)) if release_table.loader_part(name, version) is None
                and name not in release_table.LEGACY_UNPACKED]
     support_links = " · ".join(release_table.link(downloads, name) for name in support)
+    # Both full channels are verified against the same source and version before Lite is published.
+    packs = [release_table.language_choice(
+        f"{base}/releases/download/{EDITIONS[edition]['tag']}/RIPTOPL-LANGS-{version}.zip",
+        ra=edition == "ra") for edition in ("riptopl", "ra")]
     return release_table.link_ra_mentions(
-        release_table.notice(kit)
+        release_table.notice(kit, packs)
         + (xerabora.notice() if has_ra else "")
         + release_table.CHANGELOG_OPEN
         + f"**RiptOPLite** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
