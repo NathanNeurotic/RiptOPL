@@ -520,6 +520,13 @@ static void batchedConnect(void)
     CHECK(!scans && dev.connectScanPending, "ignored disconnect debounce");
     dev.bdmMissCount = 0; ++BdmGeneration; pass();
     CHECK(deviceCalls == 3 && scans == 1, "other slot change lost the first list");
+    reset(); pending = 2; connectDevice();
+    dev.identityPending = dev.identityProbePending = 1;
+    pass();
+    CHECK(!scans && dev.connectScanPending && deviceCalls == 2, "unconfirmed identity must not start the first list");
+    dev.identityPending = dev.identityProbePending = 0;
+    pass();
+    CHECK(scans == 1 && !dev.connectScanPending, "resolved identity must release the first list");
 }
 
 /* The rows' stamp (what the hidden-games manager checks) moves only when rows are published or a probe

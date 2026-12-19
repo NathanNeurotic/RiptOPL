@@ -1959,14 +1959,15 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     if (pDeviceData->connectScanPending) {
         pDeviceData->connectScanPending = 0;
         if (pOwner && pOwner->menuItem.visible && !bdmPageWithheld(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
-            if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount) {
+            if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount ||
+                pDeviceData->identityPending || pDeviceData->identityProbePending) {
                 pDeviceData->bdmDeviceTick = BdmGeneration;
                 result = bdmUpdateDeviceData(itemList);
                 if (result < 0) {
                     sfxPlay(SFX_BD_DISCONNECT);
                     return result;
                 }
-                if (pDeviceData->bdmMissCount) {
+                if (pDeviceData->bdmMissCount || pDeviceData->identityPending || pDeviceData->identityProbePending) {
                     pDeviceData->connectScanPending = 1;
                     return 0;
                 }
@@ -2040,7 +2041,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->ps1ScanRetries = 0;
     } else if (pOwner != NULL && pOwner->menuItem.visible && bdmTransportEnabled(pDeviceData->bdmDeviceType) != 0 &&
                pDeviceData->ps1ScanFailed && pDeviceData->ps1ScanRetries < BDM_PS1_SCAN_RETRY_MAX &&
-               pDeviceData->bdmMissCount == 0 &&
+               pDeviceData->bdmMissCount == 0 && !pDeviceData->identityPending && !pDeviceData->identityProbePending &&
                (host::library().listViewActive(itemList) == LIB_VIEW_PS1 || host::library().listViewActive(itemList) == LIB_VIEW_MIXED)) {
         pDeviceData->ps1ScanRetries++;
         pDeviceData->ps1RetryPass = 1 + host::library().listViewActive(itemList); // the view it was meant for
