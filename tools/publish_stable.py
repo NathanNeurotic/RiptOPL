@@ -318,8 +318,7 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         f"# RiptOPL {stable} — Stable downloads\n\n"
         f"[![DOWNLOAD RECOMMENDED FULL KIT](https://img.shields.io/badge/DOWNLOAD_RECOMMENDED_FULL_KIT-176449?style=for-the-badge)]({kit_url}) "
         + release_table.badges(packs) + "\n\n"
-        +
-        "> [!TIP]\n"
+        + "> [!TIP]\n"
         "> **Start here — use the download tables below, not the GitHub Assets list.**\n"
         "> Each row explains what to install, which features it includes, and which format to choose. "
         "All table downloads belong to this stable version.\n\n"

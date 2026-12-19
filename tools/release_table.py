@@ -117,7 +117,7 @@ def link_ra_mentions(notes):
 
 
 def language_choice(url, *, ra=False):
-    return ("RA Language Packs" if ra else "Language Packs", url, "986321")
+    return ("RA Language Packs" if ra else "Language Packs", url, "783d70" if ra else "986321")
 
 
 def language_packs(downloads, names, version, *, ra=False, stable=False):

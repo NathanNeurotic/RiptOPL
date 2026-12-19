@@ -439,7 +439,7 @@ def link(label, page):
 
 def home(source_sha):
     media = f"{REPO}/raw/{source_sha}/docs/assets/ui"
-    text = LANGUAGE_PACKS + NOTICE_BANNER + CREATOR_BANNER + f"""> [!NOTE]
+    text = NOTICE_BANNER + LANGUAGE_PACKS + CREATOR_BANNER + f"""> [!NOTE]
 > This is the wiki of **RiptOPL**, the C++ edition built with ps2build, where RiptOPL is developed.
 > The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader).
 
