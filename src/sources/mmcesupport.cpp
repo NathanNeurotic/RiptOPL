@@ -49,6 +49,8 @@ MmceSupport gMmceSupport;
 void mmceIopWasReset(void)
 {
     gMmceSupport.modLoaded = 0;
+    gMmceSupport.manualInitPending[0] = 0;
+    gMmceSupport.manualInitPending[1] = 0;
 }
 
 // VCD-scan retry budget (member ps1ScanRetries): ~15 passes at the ~2s cadence, re-armed by a fresh
@@ -664,6 +666,10 @@ static void mmceUpdateVisibility(item_list_t *itemList, const MmceSlotState *slo
     }
 }
 
+// MMCE initialization is allowed to block on the IOP loader and the shared SIO2 bus, so callers
+// must run it on the IO worker. Automatic startup already calls init from that worker. Manual Start
+// Device used to call it directly from the GUI thread, which made the menu wait in sysLoadModuleBuffer
+// while mmceman's __start took sio2man's lock and pinged both ports.
 void MmceSource::init(item_list_t *itemList)
 {
     int slotIdx = mmceModeSlot(itemList->mode);
@@ -675,7 +681,10 @@ void MmceSource::init(item_list_t *itemList)
     itemList->delay = gArtDelay;
     itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
 
+    LOG("MMCESUPPORT Init (slot %d): mmceman load begin\n", slotIdx);
     gMmceSupport.loadModules();
+    LOG("MMCESUPPORT Init (slot %d): mmceman load end (%s)\n", slotIdx,
+        gMmceSupport.modLoaded ? "ready" : "failed");
     slot->probePresence();
 
     itemList->enabled = 1;
@@ -692,6 +701,48 @@ void MmceSource::init(item_list_t *itemList)
     }
 
     mmceUpdateVisibility(itemList, slot, 0);
+    gMmceSupport.manualInitPending[slotIdx] = 0;
+}
+
+static void mmceInitDeferredSlot(int slot)
+{
+    item_list_t *itemList = mmceInstance(slot);
+
+    // Slot 0 initialization also starts slot 1 in Manual mode. If a separate slot-1 request was
+    // queued before that recursive start, it is now already complete and must be a no-op.
+    if (!itemList->enabled)
+        gsOf(itemList)->init(itemList);
+    else
+        gMmceSupport.manualInitPending[slot] = 0;
+
+    host::app().moduleUpdateMenu(itemList->mode, 0, 0);
+}
+
+static void mmceInitDeferredSlot0(void)
+{
+    mmceInitDeferredSlot(0);
+}
+
+static void mmceInitDeferredSlot1(void)
+{
+    mmceInitDeferredSlot(1);
+}
+
+int mmceQueueManualInit(item_list_t *itemList)
+{
+    if (itemList == NULL || !isMmceMode(itemList->mode))
+        return IO_ERR_UNKNOWN_REQUEST_TYPE;
+
+    int slot = mmceModeSlot(itemList->mode);
+    if (itemList->enabled || gMmceSupport.manualInitPending[slot])
+        return IO_OK;
+
+    io_simpleaction_t action = slot == 0 ? &mmceInitDeferredSlot0 : &mmceInitDeferredSlot1;
+    gMmceSupport.manualInitPending[slot] = 1;
+    int result = ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(action));
+    if (result != IO_OK)
+        gMmceSupport.manualInitPending[slot] = 0;
+    return result;
 }
 
 item_list_t *mmceGetSlotObject(int slot, int initOnly)
