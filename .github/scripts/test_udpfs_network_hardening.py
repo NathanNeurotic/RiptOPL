@@ -99,11 +99,22 @@ if not failures:
 #include <cstring>
 #define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
 #define UDPFS_DEVCTL_SERVER_IP 0x55460002
-struct iomanX_iop_file_t;
+struct iomanX_iop_file_t { void *privdata; };
+#define UDPFS_MAX_HANDLES 8
+static struct { int32_t server_handle; int is_dir; uint32_t owner_epoch; } g_fds[UDPFS_MAX_HANDLES];
+static int remote_closes;
 static uint32_t serverIp;
+static volatile uint32_t g_udpfs_owner, g_udpfs_owner_epoch;
 static int udpfsIomanModLoaded, calls, fails;
 static int arp_ip_conflict(uint8_t *) { return 0; }
 static uint32_t udpfs_core_server_ip(void) { return serverIp; }
+static int udpfs_core_is_connected(void) { return serverIp != 0; }
+static int udpfs_core_close(int32_t) { return ++remote_closes; }
+#define M_DEBUG(...) do { } while (0)
+%s
+%s
+%s
+%s
 %s
 static int fileXioDevctl(const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
 {
@@ -132,8 +143,33 @@ int main()
     fails = 1;
     assert(answers(0, 0, 0, 0));
     assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, small, sizeof(small)) < 0);
+    unsigned char snapshot[8];
+    uint32_t epoch;
+    g_udpfs_owner = 0x0A0D18C8;
+    g_udpfs_owner_epoch = 2;
+    serverIp = 0; // disconnected: the last owner is still available to a launch
+    assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, snapshot, 8) == 8);
+    memcpy(&epoch, snapshot + 4, 4);
+    assert(snapshot[0] == 10 && snapshot[3] == 200 && epoch == 2);
+    g_udpfs_owner_epoch = 3; // a preempted publisher must never expose a torn pair
+    assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, snapshot, 8) == -EAGAIN);
+    g_udpfs_owner_epoch = 4;
+    serverIp = 0x0A0D18C8;
+    iomanX_iop_file_t file = {NULL};
+    int idx;
+    int32_t handle;
+    g_fds[0] = {42, 0, 2}; // handle issued by the former server
+    assert(_validate_fd(&file, &idx, &handle) == -EBADF);
+    assert(udpfs_ioctl2(&file, 0x80, NULL, 0, NULL, 0) == -EBADF);
+    assert(udpfs_close(&file) == 0 && g_fds[0].server_handle == -1 && remote_closes == 0);
+    g_fds[0] = {42, 0, 4};
+    assert(_validate_fd(&file, &idx, &handle) == 0 && idx == 0 && handle == 42);
+    assert(udpfs_ioctl2(&file, 0x80, NULL, 0, NULL, 0) == 42);
+    assert(udpfs_close(&file) == 0 && remote_closes == 1);
 }
-""" % (body(ioman, "static int udpfs_devctl("), body(udpfs, "static void udpfsConnectedServer(int ip[4])"))
+""" % (body(ioman, "static void _free_fd("), body(ioman, "static int _validate_fd("),
+       body(ioman, "static int udpfs_close("), body(ioman, "static int udpfs_ioctl2("),
+       body(ioman, "static int udpfs_devctl("), body(udpfs, "static void udpfsConnectedServer(int ip[4])"))
     with tempfile.TemporaryDirectory() as tmp:
         source, exe = Path(tmp) / "server.cpp", Path(tmp) / "server"
         source.write_text(code, encoding="utf-8")

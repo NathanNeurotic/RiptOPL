@@ -44,6 +44,7 @@ static volatile uint16_t xchg_len;
 static uint8_t xchg_rx[MSTACK_XCHG_REPLY_MAX + 8] __attribute__((aligned(64)));
 
 static volatile uint32_t xchg_udpfs_server; /* IP_ADDR order; 0 = none yet */
+static volatile uint32_t xchg_udpfs_epoch;  /* even = stable, odd = publishing */
 
 #define XCHG_FIFO_OFFSET 40 /* ETH 14 + IP 20 + UDP 8 = 42: read from the word below */
 #define XCHG_ANY_SOURCE  0xFFFFFFFF
@@ -126,7 +127,11 @@ int mstack_xchg(const mstack_xchg_req_t *req, mstack_xchg_reply_t *reply)
 
 void mstack_set_udpfs_server(uint32_t ip)
 {
-    xchg_udpfs_server = ip;
+    if (ip != 0 && ip != xchg_udpfs_server) {
+        xchg_udpfs_epoch++;
+        xchg_udpfs_server = ip;
+        xchg_udpfs_epoch++;
+    }
 }
 
 static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
@@ -138,15 +143,23 @@ static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *ar
     if (cmd == MSTACK_DEVCTL_VERSION)
         return MSTACK_XCHG_VERSION;
     if (cmd == MSTACK_DEVCTL_GET_IP || cmd == MSTACK_DEVCTL_UDPFS_SERVER) {
+        uint32_t epoch = xchg_udpfs_epoch;
         uint32_t ip = cmd == MSTACK_DEVCTL_GET_IP ? ms_ip_get_ip() : xchg_udpfs_server;
         uint8_t *out = (uint8_t *)buf;
         if (out == NULL || buflen < 4)
             return -EINVAL;
+        if (cmd == MSTACK_DEVCTL_UDPFS_SERVER && buflen >= 8) {
+            if ((epoch & 1) || epoch != xchg_udpfs_epoch)
+                return -EAGAIN;
+            memcpy(out + 4, &epoch, sizeof(epoch));
+        }
         out[0] = ip >> 24;
         out[1] = ip >> 16;
         out[2] = ip >> 8;
         out[3] = ip;
-        return cmd == MSTACK_DEVCTL_UDPFS_SERVER && ip == 0 ? 0 : 4; /* 0: no server yet */
+        if (cmd == MSTACK_DEVCTL_UDPFS_SERVER)
+            return ip == 0 ? 0 : (buflen >= 8 ? 8 : 4);
+        return 4;
     }
     if (cmd != MSTACK_DEVCTL_UDP_XCHG || req == NULL || arglen < MSTACK_XCHG_REQ_HDR ||
         req->len > MSTACK_XCHG_REQ_MAX || arglen < MSTACK_XCHG_REQ_HDR + req->len ||

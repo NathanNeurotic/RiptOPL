@@ -811,8 +811,11 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     int netBlockProtocol = bdmGetLoadedNetProtocol();
     const bool udpfsImage = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && netBlockProtocol == NET_BOOT_UDPFS;
     int udpfsServerIp[4] = {0, 0, 0, 0};
-    if (udpfsImage)
-        bdmGetLoadedUdpfsServerIp(udpfsServerIp);
+    const unsigned int udpfsOwnerEpoch = udpfsImage ? bdmGetLoadedUdpfsServerIp(udpfsServerIp) : 0;
+    if (udpfsImage && udpfsOwnerEpoch == 0) {
+        host::ui().msgBox(_l(_STR_UDPFS_SERVER_CHANGED), 0, NULL);
+        return;
+    }
 
     char vmc_name[32], vmc_path[256];
     int vmc_id, have_error, vmc_fragments, size_mcemu_irx = 0;
@@ -1041,8 +1044,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
 
     if (udpfsImage) {
         int now[4];
-        bdmGetLoadedUdpfsServerIp(now);
-        if (memcmp(now, udpfsServerIp, sizeof(now)) != 0) {
+        if (bdmGetLoadedUdpfsServerIp(now) != udpfsOwnerEpoch || memcmp(now, udpfsServerIp, sizeof(now)) != 0) {
             LOG("BDMSUPPORT launch aborted: UDPFS server %d.%d.%d.%d answered in place of %d.%d.%d.%d\n", now[0], now[1], now[2],
                 now[3], udpfsServerIp[0], udpfsServerIp[1], udpfsServerIp[2], udpfsServerIp[3]);
             sbUnprepare(&settings->common);

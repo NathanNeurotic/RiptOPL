@@ -23,7 +23,9 @@
 #define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
 
 /* Loader query, value shared with src/sources/udpfssupport.cpp: the connected server's address, in buf
-   (>= 4 bytes, first octet first). Returns 1, or 0 while disconnected. No network traffic, no UDPFS lock. */
+   (4 bytes, first octet first). Returns 1, or 0 while disconnected. With >= 8 bytes, returns the
+   last owning address and a native-endian uint32_t owner epoch, or 0 before discovery. Success = 8.
+   No network traffic, no UDPFS lock. */
 #define UDPFS_DEVCTL_SERVER_IP 0x55460002
 
 
@@ -35,11 +37,28 @@ typedef struct
 {
     int32_t server_handle; /* Server-side handle, -1 = free */
     int is_dir;            /* 1 if directory, 0 if file */
+    uint32_t owner_epoch;  /* server that issued this handle */
 } udpfs_fd_t;
 
 static udpfs_fd_t g_fds[UDPFS_MAX_HANDLES];
 static int g_udpfs_wd_tid = 0; /* lazy-connect / reconnect watchdog thread id */
 static int g_udpfs_sema = -1;
+static volatile uint32_t g_udpfs_owner;
+static volatile uint32_t g_udpfs_owner_epoch; /* even = stable, odd = publishing */
+
+/* Called under the existing I/O lock (or before the watchdog starts). Keep the last owner
+ * while disconnected, but detect every server change, including A -> B -> A. */
+static void udpfs_connect(void)
+{
+    if (udpfs_core_init() == 0) {
+        uint32_t ip = udpfs_core_server_ip();
+        if (ip != 0 && ip != g_udpfs_owner) {
+            g_udpfs_owner_epoch++;
+            g_udpfs_owner = ip;
+            g_udpfs_owner_epoch++;
+        }
+    }
+}
 
 
 /*
@@ -75,7 +94,7 @@ static int _validate_fd(iomanX_iop_file_t *f, int *fd_idx_out, int32_t *handle_o
         return -EIO;
     if (fd_idx < 0 || fd_idx >= UDPFS_MAX_HANDLES)
         return -EBADF;
-    if (g_fds[fd_idx].server_handle < 0)
+    if (g_fds[fd_idx].server_handle < 0 || g_fds[fd_idx].owner_epoch != g_udpfs_owner_epoch)
         return -EBADF;
     *fd_idx_out = fd_idx;
     *handle_out = g_fds[fd_idx].server_handle;
@@ -105,7 +124,7 @@ static int udpfs_watchdog(void *arg)
     while (1) {
         WaitSema(g_udpfs_sema);
         if (!udpfs_core_is_connected())
-            udpfs_core_init();
+            udpfs_connect();
         SignalSema(g_udpfs_sema);
         DelayThread(1000000); /* 1s */
     }
@@ -135,7 +154,7 @@ static int udpfs_init_dev(iomanX_iop_device_t *d)
      * startup. Failing AddDrv here would unregister 'udpfs:' for the whole boot -- the exact
      * connect-once behavior that made the Files mode look dead on real hardware. Register
      * unconditionally; the watchdog below (re)connects and every op fails fast (-EIO) until then. */
-    udpfs_core_init();
+    udpfs_connect();
 
     if (g_udpfs_wd_tid <= 0) {
         thinfo.attr = TH_C;
@@ -199,6 +218,7 @@ static int udpfs_open(iomanX_iop_file_t *f, const char *name, int flags, int mod
     /* Store handle and metadata */
     g_fds[fd_idx].server_handle = server_handle;
     g_fds[fd_idx].is_dir = 0;
+    g_fds[fd_idx].owner_epoch = g_udpfs_owner_epoch;
     f->privdata = (void *)(uintptr_t)fd_idx;
 
     return 0;
@@ -215,8 +235,9 @@ static int udpfs_close(iomanX_iop_file_t *f)
     if (g_fds[fd_idx].server_handle < 0)
         return -EBADF;
 
-    /* Call core close */
-    udpfs_core_close(g_fds[fd_idx].server_handle);
+    /* Never send a CLOSE for a handle issued by a different server. */
+    if (g_fds[fd_idx].owner_epoch == g_udpfs_owner_epoch)
+        udpfs_core_close(g_fds[fd_idx].server_handle);
 
     _free_fd(fd_idx);
     return 0;
@@ -322,6 +343,7 @@ static int udpfs_dopen(iomanX_iop_file_t *f, const char *path)
     /* Store handle and metadata */
     g_fds[fd_idx].server_handle = server_handle;
     g_fds[fd_idx].is_dir = 1;
+    g_fds[fd_idx].owner_epoch = g_udpfs_owner_epoch;
     f->privdata = (void *)(uintptr_t)fd_idx;
 
     return 0;
@@ -402,16 +424,28 @@ static int udpfs_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *a
     if (cmd == UDPFS_DEVCTL_IP_CONFLICT)
         return arp_ip_conflict((buf != NULL && buflen >= 6) ? (uint8_t *)buf : NULL);
     if (cmd == UDPFS_DEVCTL_SERVER_IP) {
-        uint32_t ip = udpfs_core_server_ip();
+        uint32_t ip;
+        uint32_t epoch = 0;
         uint8_t *out = (uint8_t *)buf;
 
         if (out == NULL || buflen < 4)
             return -EINVAL;
+        if (buflen >= 8) {
+            /* Launch-only snapshot: last owning server and its generation, even when down.
+             * Fail rather than return a torn pair if the watchdog is publishing a new owner. */
+            epoch = g_udpfs_owner_epoch;
+            ip = g_udpfs_owner;
+            if ((epoch & 1) || epoch != g_udpfs_owner_epoch)
+                return -EAGAIN;
+            memcpy(out + 4, &epoch, sizeof(epoch));
+        } else {
+            ip = udpfs_core_server_ip();
+        }
         out[0] = ip >> 24;
         out[1] = ip >> 16;
         out[2] = ip >> 8;
         out[3] = ip;
-        return ip != 0;
+        return ip != 0 ? (buflen >= 8 ? 8 : 1) : 0;
     }
     return -EIO;
 }
@@ -430,7 +464,7 @@ static int udpfs_ioctl2(iomanX_iop_file_t *f, int cmd, void *data, unsigned int 
 {
     if (cmd == 0x80) {
         int fd_idx = (int)(uintptr_t)f->privdata;
-        if (fd_idx >= 0 && fd_idx < UDPFS_MAX_HANDLES)
+        if (fd_idx >= 0 && fd_idx < UDPFS_MAX_HANDLES && g_fds[fd_idx].owner_epoch == g_udpfs_owner_epoch)
             return g_fds[fd_idx].server_handle;
         return -EBADF;
     }

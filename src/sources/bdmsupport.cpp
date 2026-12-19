@@ -813,16 +813,19 @@ int bdmGetLoadedNetProtocol(void)
     return gBdmSupport.loadedNetProtocol();
 }
 
-void bdmGetLoadedUdpfsServerIp(int ip[4])
+unsigned int bdmGetLoadedUdpfsServerIp(int ip[4])
 {
     static unsigned char address[64] __attribute__((aligned(64)));
     const bool resident = (udpbdModLoaded || udpbdNicClaimed) && gBdmSupport.loadedNetProtocol() == NET_BOOT_UDPFS;
+    unsigned int epoch;
 
-    memcpy(ip, resident ? udpfsBdLoadedServerIp : gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
-    // Without a filter (0.0.0.0) udpfs_bd took the first server to answer. Only the driver knows which one.
-    if (resident && fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, address, 4) == 4)
-        for (int i = 0; i < 4; i++)
-            ip[i] = address[i];
+    memset(ip, 0, sizeof(int) * 4);
+    if (!resident || fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, address, 8) != 8)
+        return 0;
+    for (int i = 0; i < 4; i++)
+        ip[i] = address[i];
+    memcpy(&epoch, address + 4, sizeof(epoch));
+    return epoch;
 }
 
 int bdmUdpfsServerIpNeedsRestart(void)
