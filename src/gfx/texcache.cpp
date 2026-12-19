@@ -27,6 +27,9 @@ void cacheClearItem(cache_entry_t *item, int freeTxt)
     if (freeTxt && item->texture.Mem)
         rmReleaseTexture(&item->texture);
 
+    // A worker/canceller can be preempted by the GUI as soon as qr becomes NULL.
+    // Publish the fully reset slot together; never hold this bracket across a pixel free.
+    DIntr();
     memset(item, 0, sizeof(cache_entry_t));
     item->texture.Mem = NULL;
     item->texture.Vram = 0;
@@ -36,6 +39,24 @@ void cacheClearItem(cache_entry_t *item, int freeTxt)
     item->qr = NULL;
     item->lastUsed = -1;
     item->UID = 0;
+    EIntr();
+}
+
+void ImageCache::requestQueued()
+{
+    DIntr();
+    activeRequests_++;
+    EIntr();
+}
+
+void ImageCache::requestFinished()
+{
+    // Read/modify/write on a volatile word is not atomic against GUI preemption.
+    // A lost decrement leaks a cache at theme teardown; a lost increment can free it early.
+    DIntr();
+    if (activeRequests_ > 0)
+        activeRequests_--;
+    EIntr();
 }
 
 static int cacheSameArt(const image_cache_t *a, const image_cache_t *b)
@@ -696,7 +717,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         // The cache now owns an in-flight reference. cacheDestroyCache waits on this rather than
         // freeing content[] out from under a request that still points into it -- which a theme
         // switch would otherwise do.
-        cache->activeRequests_++;
+        cache->requestQueued();
 
         // artPush takes its own DIntr bracket and does the the queued count inside it. It cannot
         // fail: no allocation, no queue cap. Priority requests push to the head of the FIFO unless
