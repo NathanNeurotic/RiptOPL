@@ -74,7 +74,7 @@ check('_STR_NET_NEEDS_NEUTRINO' not in udpfs, 'udpfssupport.cpp: UDPFS Files is 
 check(launch.find('GAME_FORMAT_USBLD') < pick, 'launch: a split (UL) game is refused before either core')
 
 leg = function(udpfs, 'static void udpfsLaunchOplCore(', 'udpfssupport.cpp')
-order = ['const u32 serverBefore = udpfsServerWord(server);',
+order = ['const u32 ownerEpoch = udpfsLaunchServer(&serverBefore);',
          'sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock)',
          'sbPrepare(game, configSet, irx_size, static_cast<void **>(irx), &index, 1);',
          'settings = (struct cdvdman_settings_udpfs *)((u8 *)irx + index);',
@@ -88,7 +88,7 @@ order = ['const u32 serverBefore = udpfsServerWord(server);',
          'settings->iso_handle = iso_handle;',
          'vmc_files[vmc_id] = fileXioOpen(vmc_path, 0x3, 0666);',
          'nativeVmcSlotWord(&mmce_mcemu_irx, size_mmce_mcemu_irx, vmc_id, mmceMcemuSlots, sizeof(udpfs_vmc_infos_t))',
-         'const u32 serverAfter = udpfsServerWord(server);',
+         'udpfsLaunchServer(&serverAfter) != ownerEpoch',
          'mmceSendGameID(game->startup, NULL, vmcMask);',
          'host::app().deinit(NO_EXCEPTION, itemList->mode);',
          'settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;',
@@ -210,16 +210,20 @@ check('settings->iso_handle = l->handle;\n    settings->server_ip = raPcLaunchHo
 # A listed game is pinned to the server its files were opened on. The real launch from its first open to its last,
 # with the session moving at each point where it can: with no address set, another server may take it over, and the
 # numbers the first one gave are then other files. Such a launch opens nothing in the game and returns to the menu.
-first_look = leg[leg.find('    int server[4];\n'):leg.find('    // VMCs first, before any state is prepared')]
+first_look = leg[leg.find('    u32 serverBefore;\n'):leg.find('    // VMCs first, before any state is prepared')]
+ioman = read('modules/network/udpfs_ioman/src/udpfs_ioman.c')
 opens = leg[leg.find('    int iso_file = fileXioOpen('):leg.find('    // MMCE cross-device game-id (#261)')]
 server_program = r'''
 #include <assert.h>
+#include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <initializer_list>
 typedef unsigned int u32;
 #define LOG(...) do { } while (0)
 #define UDPFS_DEVCTL_SERVER_IP 0x55460002
+#define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
 enum { _STR_ERR_FILE_INVALID, _STR_ERR_VMC_CONTINUE, _STR_UDPFS_SERVER_CHANGED, NOTHING };
 static const char *const texts[] = {"invalid", "skip %s in slot %d?", "changed"};
 static const char *_l(int id) { return texts[id]; }
@@ -231,17 +235,28 @@ static int nativeVmcSlotWord(void *, int, int, int *, unsigned int) { return -1;
 
 static const int A[4] = {10, 13, 24, 200}, B[4] = {10, 13, 24, 7}, DOWN[4] = {0, 0, 0, 0};
 enum { NEVER, WHILE_PREPARING, AFTER_ISO, AFTER_VMC1, AFTER_VMC2, IN_DIALOG };
-static const int *session, *moves_to; /* the connected server, and the one it moves to */
-static int moves_at;
-static void reached(int point) { if (point == moves_at) session = moves_to; }
-
-static int udpfsIomanModLoaded = 1, udpfsLoadedServerIp[4];
-static int fileXioDevctl(const char *, int cmd, void *, unsigned int, void *buf, unsigned int buflen)
+static const int *session, *moves_to, *moves_again_to;
+static int moves_at, moves_again_at;
+static int udpfsIomanModLoaded = 1;
+static volatile uint32_t g_udpfs_owner, g_udpfs_owner_epoch;
+struct iomanX_iop_file_t;
+static int arp_ip_conflict(uint8_t *) { return 0; }
+static int udpfs_core_init(void) { return session == DOWN ? -1 : 0; }
+static uint32_t udpfs_core_server_ip(void)
 {
-    assert(cmd == UDPFS_DEVCTL_SERVER_IP && buflen == 4);
-    for (int i = 0; i < 4; i++)
-        ((unsigned char *)buf)[i] = session[i];
-    return session != DOWN;
+    return ((u32)session[0] << 24) | ((u32)session[1] << 16) | ((u32)session[2] << 8) | (u32)session[3];
+}
+''' + ''.join(function(ioman, head, 'udpfs_ioman.c') for head in (
+    'static void udpfs_connect(void)', 'static int udpfs_devctl(')) + r'''
+static void reached(int point)
+{
+    if (point == moves_at) { session = moves_to; udpfs_connect(); }
+    if (point == moves_again_at) { session = moves_again_to; udpfs_connect(); }
+}
+static int fileXioDevctl(const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
+{
+    assert(cmd == UDPFS_DEVCTL_SERVER_IP && buflen == 8);
+    return udpfs_devctl(NULL, name, cmd, arg, arglen, buf, buflen);
 }
 static int files, opened, cards_refused, unprepared, shown;
 static int fileXioOpen(const char *, int flags, int)
@@ -267,7 +282,7 @@ struct Ui {
 };
 namespace host { static Ui &ui() { static Ui u; return u; } }
 ''' + ''.join(function(udpfs, head, 'udpfssupport.cpp') for head in (
-    'static void udpfsConnectedServer(int ip[4])', 'static void udpfsCloseFiles(', 'static u32 udpfsServerWord(')) + r'''
+    'static void udpfsCloseFiles(', 'static u32 udpfsLaunchServer(')) + r'''
 static u32 pinned; /* the server the game is given, as in a sockaddr */
 static const u32 not_started = 0xFFFFFFFF;
 static void launch(void)
@@ -286,17 +301,21 @@ static void launch(void)
     (void)size_mcemu_irx;
     pinned = settings->server_ip;
 }
-static u32 launchWith(const int *from, int point, const int *to)
+static u32 launchWith(const int *from, int point, const int *to, int again = NEVER, const int *again_to = DOWN)
 {
     session = from;
+    g_udpfs_owner = g_udpfs_owner_epoch = 0;
+    udpfs_connect();
     moves_at = point;
     moves_to = to;
+    moves_again_at = again;
+    moves_again_to = again_to;
     files = opened = unprepared = 0;
     shown = NOTHING;
     pinned = not_started;
     launch();
     if (pinned == not_started)
-        assert(files == 0 && unprepared == 1 && shown == _STR_UDPFS_SERVER_CHANGED);
+        assert(files == 0 && unprepared == (from == DOWN ? 0 : 1) && shown == _STR_UDPFS_SERVER_CHANGED);
     else
         assert(files == (cards_refused ? 1 : 3) && unprepared == 0 && shown != _STR_UDPFS_SERVER_CHANGED);
     return pinned;
@@ -314,20 +333,21 @@ int main(void)
     assert(launchWith(A, IN_DIALOG, B) == not_started);
     cards_refused = 0;
 
-    /* Down at one of the two looks: the handles are still those of the server seen at the other. */
+    /* A temporary disconnect retains the last owner. A takeover followed by a drop or return
+     * to A is still a different generation and must not launch. No known owner is not safe. */
     assert(launchWith(A, AFTER_VMC2, DOWN) == a);
-    assert(launchWith(DOWN, WHILE_PREPARING, A) == a);
-    /* Down at both: the address the driver was loaded with, else any server. */
-    assert(launchWith(DOWN, NEVER, DOWN) == 0);
-    memcpy(udpfsLoadedServerIp, A, sizeof(A));
-    assert(launchWith(DOWN, NEVER, DOWN) == a);
+    assert(launchWith(A, WHILE_PREPARING, B, AFTER_VMC1, DOWN) == not_started);
+    assert(launchWith(A, AFTER_ISO, B, AFTER_VMC2, A) == not_started);
+    assert(launchWith(A, AFTER_ISO, DOWN, AFTER_VMC2, A) == a);
+    assert(launchWith(DOWN, NEVER, DOWN) == not_started);
+    assert(launchWith(DOWN, WHILE_PREPARING, A) == not_started);
     return 0;
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:
     cpp, exe = Path(tmp) / 'server.cpp', Path(tmp) / 'server'
     cpp.write_text(server_program, encoding='utf-8')
-    built = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], capture_output=True, text=True)
+    built = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Wno-unused-parameter', '-Werror', str(cpp), '-o', str(exe)], capture_output=True, text=True)
     ran = subprocess.run([str(exe)], capture_output=True, text=True) if built.returncode == 0 else built
     check(ran.returncode == 0, 'udpfsLaunchOplCore: the game is pinned to the one server its files were opened on: ' + ran.stderr[:1500])
 check('#define I_mmce_read_offset DECLARE_IMPORT(6, mmce_read_offset)' in mcemu_utils and

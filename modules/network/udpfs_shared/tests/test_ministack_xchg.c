@@ -291,6 +291,22 @@ int main(void)
         assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, ip, 3) == -EINVAL);
         assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, NULL, 4) == -EINVAL);
         assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_IP, NULL, 0, ip, 4) == 4 && ip[0] == 192);
+        uint8_t snapshot[8];
+        uint32_t before, after;
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, snapshot, 8) == 8);
+        memcpy(&before, snapshot + 4, 4);
+        mstack_set_udpfs_server(IP_ADDR(10, 13, 24, 200));
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, snapshot, 8) == 8);
+        memcpy(&after, snapshot + 4, 4);
+        assert(after == before);
+        mstack_set_udpfs_server(IP_ADDR(10, 13, 24, 7));
+        mstack_set_udpfs_server(IP_ADDR(10, 13, 24, 200));
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, snapshot, 8) == 8);
+        memcpy(&after, snapshot + 4, 4);
+        assert(after != before && snapshot[0] == 10 && snapshot[3] == 200);
+        xchg_udpfs_epoch++;
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, snapshot, 8) == -EAGAIN);
+        xchg_udpfs_epoch++;
     }
 
     /* bad_args */

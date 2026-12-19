@@ -19,7 +19,8 @@
 #define MSTACK_XCHG_REPLY_MAX  1016 /* reply struct = 1024 bytes, a 64-byte multiple for the EE DMA */
 
 /* buf <- the address of the server udpfs_bd's device comes from, written as MSTACK_DEVCTL_GET_IP does.
- * Returns 4, or 0 until udpfs_bd has found a server. A launch gives it to the game's own udpfs_bd. */
+ * Returns 4, or 0 until udpfs_bd has found a server. With >= 8 bytes, also returns the native-endian
+ * uint32_t owner epoch at offset 4 (success = 8), to detect changes even if the address returns to its original value. */
 #define MSTACK_DEVCTL_UDPFS_SERVER 0x4D530003
 
 /* dst_ip and src_ip are in network byte order, as sin_addr.s_addr. */

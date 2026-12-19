@@ -1009,10 +1009,17 @@ static void udpfsCloseFiles(int isoFile, const int *vmcFiles)
         fileXioClose(isoFile);
 }
 
-// An address as cdvdman_settings_udpfs holds it: the first octet lowest.
-static u32 udpfsServerWord(const int ip[4])
+// A launch needs the last owner and its generation, not just the currently connected peer.
+static u32 udpfsLaunchServer(u32 *owner)
 {
-    return (u32)(ip[0] & 0xFF) | ((u32)(ip[1] & 0xFF) << 8) | ((u32)(ip[2] & 0xFF) << 16) | ((u32)(ip[3] & 0xFF) << 24);
+    static unsigned char address[64] __attribute__((aligned(64)));
+    u32 epoch;
+    *owner = 0;
+    if (!udpfsIomanModLoaded || fileXioDevctl("udpfs:", UDPFS_DEVCTL_SERVER_IP, NULL, 0, address, 8) != 8)
+        return 0;
+    memcpy(owner, address, sizeof(*owner));
+    memcpy(&epoch, address + 4, sizeof(epoch));
+    return epoch;
 }
 
 static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, config_set_t *configSet)
@@ -1030,12 +1037,13 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     udpfs_vmc_infos_t vmc_infos[2];
     vmc_superblock_t vmc_superblock;
 
-    // What the launch reads, and the handles it leaves to the game, must come from one server: on another the same
-    // name or number is another file, or none. With no address set, a dropped session can come back from another
-    // server, so the one connected is read here and compared after the last open (0 = none at that moment).
-    int server[4];
-    udpfsConnectedServer(server);
-    const u32 serverBefore = udpfsServerWord(server);
+    // All launch reads and handles must belong to one server, including across reconnects.
+    u32 serverBefore;
+    const u32 ownerEpoch = udpfsLaunchServer(&serverBefore);
+    if (ownerEpoch == 0 || serverBefore == 0) {
+        host::ui().msgBox(_l(_STR_UDPFS_SERVER_CHANGED), 0, NULL);
+        return;
+    }
 
     // VMCs first, before any state is prepared: a card that is missing or bad may still be declined.
     memset(vmc_infos, 0, sizeof(vmc_infos));
@@ -1164,20 +1172,16 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
         }
     }
 
-    udpfsConnectedServer(server);
-    const u32 serverAfter = udpfsServerWord(server);
-    if (serverBefore != 0 && serverAfter != 0 && serverAfter != serverBefore) {
-        LOG("UDPFSSUPPORT: launch aborted, server %d.%d.%d.%d answered in place of the one that opened the files\n",
-            server[0], server[1], server[2], server[3]);
+    u32 serverAfter;
+    if (udpfsLaunchServer(&serverAfter) != ownerEpoch || serverAfter != serverBefore) {
+        LOG("UDPFSSUPPORT: launch aborted, server ownership changed during preparation\n");
         udpfsCloseFiles(iso_file, vmc_files);
         sbUnprepare(&settings->common);
         host::ui().msgBox(_l(_STR_UDPFS_SERVER_CHANGED), 0, NULL);
         return;
     }
-    // Pin in-game udpfs_fhi to the server that owns the handles (else the filter udpfs_ioman was loaded
-    // with, 0 = any) so another UDPFS host on the LAN (such as xeRAbora) cannot answer in its place.
-    const u32 owner = serverBefore != 0 ? serverBefore : serverAfter;
-    settings->server_ip = owner != 0 ? owner : udpfsServerWord(udpfsLoadedServerIp);
+    // Pin in-game udpfs_fhi to the verified owner, including if that server is temporarily down.
+    settings->server_ip = serverBefore;
 
     // MMCE cross-device game-id (#261), before deinit frees `game`; slots with a VMC keep their card.
     sysAddHistoryRecord(filename);

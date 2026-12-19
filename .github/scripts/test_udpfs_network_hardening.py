@@ -101,6 +101,7 @@ if not failures:
 #define UDPFS_DEVCTL_SERVER_IP 0x55460002
 struct iomanX_iop_file_t;
 static uint32_t serverIp;
+static volatile uint32_t g_udpfs_owner, g_udpfs_owner_epoch;
 static int udpfsIomanModLoaded, calls, fails;
 static int arp_ip_conflict(uint8_t *) { return 0; }
 static uint32_t udpfs_core_server_ip(void) { return serverIp; }
@@ -132,6 +133,16 @@ int main()
     fails = 1;
     assert(answers(0, 0, 0, 0));
     assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, small, sizeof(small)) < 0);
+    unsigned char snapshot[8];
+    uint32_t epoch;
+    g_udpfs_owner = 0x0A0D18C8;
+    g_udpfs_owner_epoch = 2;
+    serverIp = 0; // disconnected: the last owner is still available to a launch
+    assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, snapshot, 8) == 8);
+    memcpy(&epoch, snapshot + 4, 4);
+    assert(snapshot[0] == 10 && snapshot[3] == 200 && epoch == 2);
+    g_udpfs_owner_epoch = 3; // a preempted publisher must never expose a torn pair
+    assert(udpfs_devctl(NULL, "", UDPFS_DEVCTL_SERVER_IP, NULL, 0, snapshot, 8) == -EAGAIN);
 }
 """ % (body(ioman, "static int udpfs_devctl("), body(udpfs, "static void udpfsConnectedServer(int ip[4])"))
     with tempfile.TemporaryDirectory() as tmp:
