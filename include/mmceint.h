@@ -79,6 +79,10 @@ public:
     int waitCardReady(const char *device, int *start);
 
     MmceSlotState slots[MMCE_MODE_COUNT] = {};
+    // A Manual MMCE page can be entered more than once before the IO worker has run its
+    // initialization action. Keep the request one-shot so repeated button presses cannot queue
+    // multiple mmceman starts or reset a slot while its first probe is still running.
+    unsigned char manualInitPending[MMCE_MODE_COUNT] = {};
     int modLoaded = 0;        // latched by loadModules; read by sendGameID's arm check
     int gameIdTargetMask = 0; // slots notified by this launch
 };

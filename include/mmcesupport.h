@@ -23,6 +23,9 @@ item_list_t *mmceGetObject(int initOnly);
 item_list_t *mmceGetSlotObject(int slot, int initOnly);
 int mmceEnsurePs1List(item_list_t *itemList);
 void mmceEnumerateDevices(int forceReinit);
+// Manual page activation queues the potentially blocking module load and card probe on the IO
+// worker instead of running them on the menu thread.
+int mmceQueueManualInit(item_list_t *itemList);
 static inline const char *mmceGameIdModeLabel(int mode)
 {
     switch (mode) {

@@ -234,6 +234,16 @@ static void itemExecSelect(struct menu_item *curMenu)
                     opl_io_module_t *mod = &(*oplGetModule(i));
                     itemInitSupport(mod->support);
                 }
+            } else if (isMmceMode(support->mode)) {
+                // mmceman startup takes the global module-loader semaphore and its driver start
+                // takes the shared SIO2 lock. Never make the GUI wait for either one while a Manual
+                // MMCE page is being entered.
+                if (mmceQueueManualInit(support) != IO_OK) {
+                    LOG("MMCESUPPORT: could not queue Manual initialization for mode %d\n", support->mode);
+                    return;
+                }
+                moduleUpdateMenuInternal((opl_io_module_t *)support->owner, 0, 0);
+                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode);
             } else {
                 // Normal initialization.
                 itemInitSupport(support);
