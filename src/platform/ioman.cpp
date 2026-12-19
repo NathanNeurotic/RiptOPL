@@ -8,8 +8,6 @@
 #include <malloc.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <stdint.h>
-#include <time.h>
 #ifdef __EESIO_DEBUG
 #include <sio.h>
 #endif
@@ -139,14 +137,12 @@ void IoQueue::workerLoop()
                 break;
 
             Request *req = head_;
-            debugStart_ = (unsigned int)clock();
             current_ = req;
             process(req);
 
             // lock the queue tip as well now
             WaitSema(endSema_);
             current_ = NULL;
-            debugCompleted_++;
 
             if (req->type > 0 && req->type < IO_REQ_TYPE_COUNT && pendingByType_[req->type] > 0)
                 pendingByType_[req->type]--;
@@ -209,9 +205,6 @@ void IoQueue::start()
     head_ = NULL;
     tail_ = NULL;
     current_ = NULL;
-    debugStart_ = debugCompleted_ = 0;
-    memset(pendingByType_, 0, sizeof(pendingByType_));
-    memset(totalByType_, 0, sizeof(totalByType_));
 
     threadId_ = 0;
 
@@ -414,39 +407,6 @@ int IoQueue::blockOps(int block, int timeoutTicks)
 }
 
 // ---- C-callable API (ioman.h) -------------------------------------------------------------------
-
-void IoQueue::debugStatus(char *buf, unsigned int size) const
-{
-    // Snapshot only: never wait for the same I/O worker that the HUD is diagnosing.
-    int type = 0, mode = -1;
-    uintptr_t arg = 0;
-    unsigned int start, completed;
-    DIntr();
-    const Request *req = current_;
-    if (req != NULL) {
-        type = req->type;
-        arg = reinterpret_cast<uintptr_t>(req->data);
-        if ((type == IO_MENU_UPDATE_DEFFERED || type == IO_IDLE_REFRESH) && req->data != NULL)
-            mode = *static_cast<const short *>(req->data);
-    }
-    start = debugStart_;
-    completed = debugCompleted_;
-    EIntr();
-    if (type == 0)
-        snprintf(buf, size, "idle done%u", completed);
-    else {
-        const unsigned int age = ((unsigned int)clock() - start) / 1000;
-        if (type == IO_MENU_UPDATE_DEFFERED || type == IO_IDLE_REFRESH)
-            snprintf(buf, size, "%s m%d %ums done%u", type == IO_IDLE_REFRESH ? "poll" : "list", mode, age, completed);
-        else
-            snprintf(buf, size, "type%d@%08x %ums done%u", type, (unsigned int)arg, age, completed);
-    }
-}
-
-void ioDebugStatus(char *buf, unsigned int size)
-{
-    gQueue.debugStatus(buf, size);
-}
 
 int ioGetPending(int type)
 {

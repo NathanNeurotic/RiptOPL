@@ -6,8 +6,6 @@ import tempfile
 source = (Path(__file__).resolve().parents[2] / 'src/app/opl.cpp').read_text()
 start = source.index('void menuUpdateHook()\n{')
 hook = source[start:source.index('\n}', start) + 2]
-idle_start = source.index('static void menuIdleDeferredUpdate(')
-idle = source[idle_start:source.index('\n}', idle_start) + 2]
 fields = source[source.index('static unsigned int frameCounter;'):source.index('static unsigned int lastSeenBdmGeneration;')]
 unit = r"""
 #include <cassert>
@@ -16,7 +14,7 @@ unit = r"""
 constexpr int BDM_MODE = 0, BDM_MODE_LAST = 7, ETH_MODE = 8, UDPFS_MODE = 9, MODE_COUNT = 10;
 constexpr int MENU_MIN_INACTIVE_FRAMES = 8, MENU_BG_RESCAN_MIN_INACTIVE_FRAMES = 60;
 constexpr int MENU_GENERAL_UPDATE_DELAY = 60, MENU_BG_RESCAN_MIN_INTERVAL_TICKS = 2 * CLOCKS_PER_SEC;
-constexpr int IO_OK = 0, IO_MENU_UPDATE_DEFFERED = 1, IO_IDLE_REFRESH = 2;
+constexpr int IO_OK = 0, IO_MENU_UPDATE_DEFFERED = 1;
 struct item_list_t { short mode; int enabled, updateDelay; } devices[MODE_COUNT];
 struct Module { item_list_t *support; } list_support[MODE_COUNT];
 int guiInactiveFrames = 100, gAutoRefresh = 1, queued[MODE_COUNT], reject = -1;
@@ -41,28 +39,13 @@ void vcdInvalidateBdmGameIds() { ++massResets; }
 bool isMmceMode(int) { return false; }
 void libViewMarkDirty(int) { ++dirty; }
 bool bdmSlotEverConnected(int mode) { return mode == 0; }
-bool reconciliation[MODE_COUNT];
-bool bdmSlotReconciliationPending(int mode) { return mode >= BDM_MODE && mode <= BDM_MODE_LAST && reconciliation[mode]; }
-int urgent[MODE_COUNT], executed[MODE_COUNT];
-bool deferIdle;
-short *waiting;
-void menuDeferredUpdate(void *data) { ++executed[*static_cast<short *>(data)]; }
-static void menuIdleDeferredUpdate(void *data);
-int ioPutRequest(int type, short *mode) {
+int ioPutRequest(int, short *mode) {
     if (*mode == reject) return -1;
     ++queued[*mode];
-    if (type == IO_IDLE_REFRESH) {
-        if (deferIdle) waiting = mode;
-        else menuIdleDeferredUpdate(mode);
-    } else {
-        assert(type == IO_MENU_UPDATE_DEFFERED);
-        ++urgent[*mode];
-        menuDeferredUpdate(mode);
-    }
     return IO_OK;
 }
 """
-unit += fields + idle + hook + r"""
+unit += fields + hook + r"""
 int main() {
     resetRefreshFrames();
     for (short i = 0; i < MODE_COUNT; ++i) {
@@ -132,38 +115,6 @@ int main() {
     assert(resets == 1 && massResets == 2 && dirty == 2);
     // A hotplug drops only the BDM folder listings; only a settings apply drops every device's.
     assert(indexMass == 2 && indexAll == 1);
-    // A periodic request accepted while idle must not run after art/input returns.
-    short mode = 0;
-    const int before = executed[mode];
-    const auto stamp = lastBgRescan[mode];
-    guiInactiveFrames = 0; menuIdleDeferredUpdate(&mode);
-    guiInactiveFrames = 100; art = true; menuIdleDeferredUpdate(&mode);
-    art = false; ++generation; menuIdleDeferredUpdate(&mode);
-    assert(executed[mode] == before && lastBgRescan[mode] == stamp);
-    // Genuine events remain urgent even with art busy; no skipped idle work consumes the event.
-    art = true; guiInactiveFrames = 0;
-    const int events = urgent[mode];
-    for (int f = 0; f < 60; ++f) menuUpdateHook();
-    assert(urgent[mode] == events + 1 && lastSeenBdmGeneration == generation);
-    art = false; guiInactiveFrames = 100; ticks += CLOCKS_PER_SEC;
-    menuIdleDeferredUpdate(&mode);
-    assert(executed[mode] == before + 2 && lastBgRescan[mode] == ticks);
-    // Already accepted reconciliation retries must run even if navigation/art resumes.
-    const int priorReconcile = executed[mode];
-    reconciliation[mode] = true;
-    guiInactiveFrames = 0; art = true;
-    menuIdleDeferredUpdate(&mode);
-    assert(executed[mode] == priorReconcile + 1);
-    // Once settled, ordinary polls remain discretionary; a new event still takes precedence.
-    reconciliation[mode] = false;
-    menuIdleDeferredUpdate(&mode); assert(executed[mode] == priorReconcile + 1);
-    guiInactiveFrames = 100; art = false;
-    // A queued automatic refresh must respect a subsequent settings change.
-    short net = UDPFS_MODE;
-    const int netBefore = executed[net];
-    menuIdleDeferredUpdate(&net); assert(executed[net] == netBefore);
-    gAutoRefresh = 1; menuIdleDeferredUpdate(&net);
-    assert(executed[net] == netBefore + 1 && lastAutoRefresh[net] == frameCounter);
 }
 """
 with tempfile.TemporaryDirectory() as tmp:

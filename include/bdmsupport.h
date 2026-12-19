@@ -73,7 +73,6 @@ typedef struct
     // identity succeeds, so a mounted-but-unidentified slot would read as "never connected" and be
     // demoted to the slow empty-slot probe rotation -- exactly the slot that needs the full cadence.
     unsigned char bdmSeenMounted;
-    unsigned char identityProbePending; // last reachable probe could not establish driver/volume identity
     // Per list (bdmGames, bdmPs1Games): 1 + the BdmGeneration its rows were last read in whole, or confirmed in
     // by a probe that found the same device; 0 when not since a reset or a device change. A read that keeps
     // last-good rows (failed or partial) does not date them. bdmDeviceTick moves before the probe, so it cannot
@@ -233,8 +232,6 @@ void bdmLogConfigWriteResult(const bdm_config_diag_snapshot_t *snap, int result)
  * background rescan -- attach is event-driven, so the periodic probe is only a missed-event net.
  */
 int bdmSlotEverConnected(int mode);
-// Shared I/O worker only: an accepted poll must finish an incomplete device reconciliation.
-int bdmSlotReconciliationPending(int mode);
 
 /** Read a BDM device's driver name from an already-open massN: directory fd.
  *

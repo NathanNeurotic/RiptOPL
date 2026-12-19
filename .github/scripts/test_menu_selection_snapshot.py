@@ -46,10 +46,6 @@ static unsigned int itemConfigGeneration, itemConfigRetryFrame, itemConfigSerial
 static item_list_t *itemConfigList;
 static config_set_t *itemConfig;
 static unsigned char itemConfigWorkerPending;
-static int guiInactiveFrames=30;
-constexpr int MENU_BROWSE_CONFIG_IDLE_FRAMES=15;
-static bool guiScreenInInfo() { return false; }
-static bool cacheHasPendingArt() { return false; }
 using submenu_list_t = Row;
 static submenu_list_t *gameMenu;
 enum { GUI_SCREEN_MAIN = 0 };
@@ -129,9 +125,6 @@ int main(void) {
  for(int scenario=1;scenario<=2;scenario++) {
   selected_item=&pages[0];itemConfigId=7;itemConfigList=&sources[0];
   itemConfig=NULL;itemConfigWorkerPending=1;reads=frees=0;switchDuringRead=scenario;
-  _menuLoadConfigAsync();
-  assert(reads==1 && frees==1 && !itemConfig && !itemConfigWorkerPending);
-  itemConfigWorkerPending=1; // the next eligible render schedules the newest request
   _menuLoadConfigAsync();
   assert(reads==2 && frees==1 && itemConfig && itemConfig->serial==2);
   assert(itemConfigList==selected_item->item->userdata && itemConfigId==7);

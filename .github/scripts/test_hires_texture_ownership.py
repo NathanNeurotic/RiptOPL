@@ -34,10 +34,8 @@ typedef unsigned long long u64;
 struct GSTEXTURE { u32 *Mem, *Clut, Vram, VramClut, ClutStorageMode; };
 struct cache_entry_t { GSTEXTURE texture; void *qr; int lastUsed, UID; };
 #define GS_CLUT_STORAGE_CSM1 0
-static int releases, unloads, frees, intr;
-static void DIntr() { ++intr; }
-static void EIntr() { --intr; }
-static void rmReleaseTexture(GSTEXTURE *) { if (intr) ++frees; releases++; }
+static int releases, unloads, frees;
+static void rmReleaseTexture(GSTEXTURE *) { releases++; }
 static void rmUnloadTexture(GSTEXTURE *) { unloads++; }
 static void test_free(void *) { frees++; }
 #define free test_free
@@ -48,7 +46,7 @@ int main() {
     item.texture.Mem = (u32 *)0x10;
     item.texture.Clut = (u32 *)0x20;
     cacheClearItem(&item, 1);
-    if (releases != 1 || unloads != 0 || frees != 0 || intr != 0) {
+    if (releases != 1 || unloads != 0 || frees != 0) {
         std::printf("FAIL: cache released pixels early (release=%d unload=%d free=%d)\n", releases, unloads, frees);
         return 1;
     }

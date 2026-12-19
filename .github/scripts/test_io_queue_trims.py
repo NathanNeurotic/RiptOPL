@@ -49,7 +49,6 @@ io_functions = ''.join(function_text(ioman, 'src/platform/ioman.cpp', sig) for s
     'int IoQueue::appendLocked(',
     'int IoQueue::put(',
     'int IoQueue::putUnlessWaiting(',
-    'void IoQueue::debugStatus(',
 ))
 # The scan and the append must be ONE gEndSemaId hold, or the GUI thread and the worker asking at
 # once can both miss each other and queue two (CodeRabbit on #764).
@@ -94,13 +93,7 @@ IO_HARNESS = r'''
 #define IO_ERR_TOO_MANY_REQUESTS -6
 #define IO_CUSTOM_SIMPLEACTION 1
 #define IO_MENU_UPDATE_DEFFERED 2
-#define IO_IDLE_REFRESH 4
 #define IO_REQ_TYPE_COUNT 5
-#include <stdint.h>
-static unsigned int fakeClock;
-#define clock() fakeClock
-static void DIntr() {}
-static void EIntr() {}
 
 typedef void (*io_request_handler_t)(void *request);
 typedef int s32;
@@ -175,20 +168,6 @@ int main(void)
         printf("FAIL type is part of the identity (have %d, want 3)\n", count((void *)&pass));
         failed = 1;
     }
-    char status[96];
-    q.debugStart_ = 1000;
-    fakeClock = 7001000;
-    q.debugCompleted_ = 12;
-    q.debugStatus(status, sizeof(status));
-    if (!strstr(status, "7000ms done12")) failed = 1;
-    short mode = 7;
-    IoQueue::Request poll = {IO_IDLE_REFRESH, &mode, NULL};
-    q.current_ = &poll;
-    q.debugStatus(status, sizeof(status));
-    if (strcmp(status, "poll m7 7000ms done12")) failed = 1;
-    q.current_ = NULL;
-    q.debugStatus(status, sizeof(status));
-    if (strcmp(status, "idle done12")) failed = 1;
     q.blocked_ = 1;
     if (q.putUnlessWaiting(IO_CUSTOM_SIMPLEACTION, (void *)&handler) != IO_ERR_IO_BLOCKED) {
         printf("FAIL a blocked queue must refuse, like ioPutRequest\n");

@@ -105,9 +105,13 @@ public:
     char *suffix() const { return suffix_; }
 
     /// An art request now holds a pointer INTO this cache's content (GUI thread, at enqueue).
-    void requestQueued();
-    /// ...and the art thread or a queue canceller released it.
-    void requestFinished();
+    void requestQueued() { activeRequests_++; }
+    /// ...and the art thread released it.
+    void requestFinished()
+    {
+        if (activeRequests_ > 0)
+            activeRequests_--;
+    }
 
 private:
     friend image_cache_t *cacheInitCache(int, const char *, int, const char *, int);

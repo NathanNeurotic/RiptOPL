@@ -36,7 +36,7 @@ void Overlays::draw()
     // Idle CFG reads run one title at a time for the whole library. Keep
     // counting them for launch and shutdown, but show busy for user work.
     const int pending = ioHasPendingRequests();
-    const bool foreground = ioGetPending(IO_CUSTOM_SIMPLEACTION) || ioGetPending(IO_MENU_UPDATE_DEFFERED) || ioGetPending(IO_IDLE_REFRESH);
+    const bool foreground = ioGetPending(IO_CUSTOM_SIMPLEACTION) || ioGetPending(IO_MENU_UPDATE_DEFFERED);
 
     if (!foreground) {
         // Fade out
@@ -139,8 +139,7 @@ void Overlays::drawArtHud()
     // forever. Cheap enough to leave in: four integer reads and one string, only when debug is on.
     int q = 0, a = 0, r = 0, d = 0;
     int lastMs = 0, okMs = 0, w = 0, h = 0;
-    char artdbg[224];
-    char iodbg[96], iostatus[64]; // 96 truncated the IO counters off the end -- snprintf is safe, but silently
+    char artdbg[224]; // 96 truncated the IO counters off the end -- snprintf is safe, but silently
                       // dropping the field you added to diagnose something is its own trap.
     cacheDebugCounters(&q, &a, &r, &d);
     cacheDebugLastLoad(&lastMs, &okMs, &w, &h);
@@ -210,16 +209,13 @@ void Overlays::drawArtHud()
     bdmScanStatus(scan, sizeof(scan));
     unsigned int stageMs;
     const char *stage = cacheDebugStage(&stageMs);
-    snprintf(artdbg, sizeof(artdbg), "Q%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u",
+    snprintf(artdbg, sizeof(artdbg), "%sIO%d/%d T%d Q%d A%d D%d X%d %s%u %dms(ok %dms %dx%d) O:%d/%d W%d@%d/%d/%d%c OE%u IX%d/%u/%u KL%u TF%u SX%u/%u SP%u/%u F%u/%u %s NR%u MT%u",
+             scan, ioGetPending(IO_CUSTOM_SIMPLEACTION), ioGetPending(IO_MENU_UPDATE_DEFFERED), ioGetPending(IO_IDLE_TITLE),
              q, a, d, cacheDebugDropped(), stage, stageMs, lastMs, okMs, w, h,
              gTexLastOpenMs, gTexLastMissOpenMs, wOpen, wPend, wMenu, wBgm, wMiss ? 'm' : 'h', gTexStagedOpenNonEnoent, ixDirs, ixAbsent, ixFailed, cacheDebugKeyTooLong(), cacheDebugTransientFail(), sxStale, sxFull, spLastMs, spMaxMs,
              (unsigned)(fLast / 1000), (unsigned)(fWorst / 1000),
              actBuf, (unsigned)padNR, (unsigned)padEmpty);
-    ioDebugStatus(iostatus, sizeof(iostatus));
-    snprintf(iodbg, sizeof(iodbg), "%sIO%d/%d T%d I%d %s", scan, ioGetPending(IO_CUSTOM_SIMPLEACTION),
-             ioGetPending(IO_MENU_UPDATE_DEFFERED), ioGetPending(IO_IDLE_TITLE), ioGetPending(IO_IDLE_REFRESH), iostatus);
     const int hudY = guiScreenInInfo() ? (gGuiScreenHeight - 76) : (gGuiScreenHeight - 48);
-    fntRenderString(gTheme->fonts[0], 8, hudY - 16, ALIGN_NONE, 0, 0, iodbg, GS_SETREG_RGBA(255, 255, 0, 128));
     fntRenderString(gTheme->fonts[0], 8, hudY, ALIGN_NONE, 0, 0, artdbg, GS_SETREG_RGBA(255, 255, 0, 128));
 }
 
