@@ -26,6 +26,8 @@ SITE = "https://nathanneurotic.github.io/RiptOPL/"
 WIKI = REPO + "/wiki/"
 CREATOR = SITE + "theme-creator.html"
 GALLERY = "https://nathanneurotic.github.io/RiptOPL-Themes/"
+LANGUAGE_PACKS = ("[![Language Packs](https://img.shields.io/badge/Language%20Packs-986321?style=for-the-badge)]"
+                  f"({REPO}/releases/latest)\n\n")
 # The Theme Creator ad, first on the wiki's Home (the picture is the site's, assets/theme-creator-ad.jpg).
 CREATOR_BANNER = (f"[![Make your own RiptOPL theme: drag things around on a live PS2 preview, add your own art and fonts, "
                   f"then download a ready-to-play thm_<Name>.tar. Start creating.]({SITE}assets/theme-creator-ad.jpg)]({CREATOR})\n\n"
@@ -437,7 +439,7 @@ def link(label, page):
 
 def home(source_sha):
     media = f"{REPO}/raw/{source_sha}/docs/assets/ui"
-    text = NOTICE_BANNER + CREATOR_BANNER + f"""> [!NOTE]
+    text = NOTICE_BANNER + LANGUAGE_PACKS + CREATOR_BANNER + f"""> [!NOTE]
 > This is the wiki of **RiptOPL**, the C++ edition built with ps2build, where RiptOPL is developed.
 > The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader).
 
@@ -519,6 +521,7 @@ a guide does not establish hardware compatibility.
 
 def sidebar():
     text = f"> [!WARNING]\n> **{EXPERIMENTAL_NOTICE}**\n\n" + "**" + link("RiptOPL Wiki", "Home") + "**\n\n"
+    text += LANGUAGE_PACKS
     text += f"🎨 **[Theme Creator]({CREATOR})**: make your own theme\n\n"
     for group, pages in SITE_GROUPS.items():
         text += f"**{group}**\n\n"

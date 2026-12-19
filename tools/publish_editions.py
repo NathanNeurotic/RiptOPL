@@ -471,8 +471,9 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
     recommended = [(elf, "already installed: replace your " + elf + ", or use Check for Updates in RiptOPL.")]
     regular = EDITIONS["riptopl"]
     regular_kit = f"{base}/releases/download/{regular['tag']}/{versioned(kit_archive_name(regular), version)}"
+    packs = release_table.language_packs(downloads, names, version, ra=options["ra"])
     return release_table.link_ra_mentions(
-        release_table.notice(regular_kit)
+        release_table.notice(regular_kit, packs)
         + (xerabora.notice() if options["ra"] else "")
         + release_table.CHANGELOG_OPEN
         + f"**{display}** `{version}` - Development build [{sha[:8]}]({base}/commit/{sha}).\n\n"
@@ -825,10 +826,13 @@ def main():
             reference = json.loads(gh("api", f"repos/{repo}/git/ref/tags/{tag}"))
             if reference["object"]["sha"] != sha:
                 raise ValueError(f"release tag drifted: {tag}")
-            remove_stale_archives(repo, tag, [p.name for p in files])
             print(f"Published and verified {tag} at {sha}")
         finally:
             notes_path.unlink()
+    # Lite links to the matching language archives on both full channels. Keep their previous
+    # versioned assets until all three release descriptions have been published successfully.
+    for _, options, files, _ in releases:
+        remove_stale_archives(repo, options["tag"], [p.name for p in files])
 
 
 if __name__ == "__main__":

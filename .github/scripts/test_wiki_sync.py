@@ -10,6 +10,13 @@ import wiki_sync
 
 
 class WikiConversionTests(unittest.TestCase):
+    def test_language_pack_button_tracks_latest_release(self):
+        badge = wiki_sync.LANGUAGE_PACKS
+        self.assertIn("[![Language Packs]", badge)
+        self.assertIn(f"]({wiki_sync.REPO}/releases/latest)", badge)
+        self.assertIn(badge, wiki_sync.home("abc123"))
+        self.assertIn(badge, wiki_sync.sidebar())
+
     def test_release_table_preserves_row_headers_and_download_links(self):
         html = '''<main class="content"><h1>Downloads</h1>
 <table class="full-downloads" id="how-to-pull">

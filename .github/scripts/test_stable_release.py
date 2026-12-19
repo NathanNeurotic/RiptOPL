@@ -346,6 +346,10 @@ class StableReleaseTests(unittest.TestCase):
             self.assertTrue(notes.startswith("# RiptOPL 1.3.0 — Stable downloads"))
             self.assertIn(notice, notes)
             self.assertIn("DOWNLOAD RECOMMENDED FULL KIT", notes)
+            top = notes.splitlines()[2]
+            self.assertIn("[![Language Packs]", top)
+            self.assertIn("/releases/download/v1.3.0/RIPTOPL-LANGS-v1.3.0-4400.zip)", top)
+            self.assertNotIn("[![RA Language Packs]", top)  # identical archives are deduplicated
             self.assertIn("use the download tables below, not the GitHub Assets list", notes)
             self.assertLess(notes.index("<details>"), notes.index("## Updating"))
             self.assertLess(notes.index("## Updating"), notes.index("</details>"))
