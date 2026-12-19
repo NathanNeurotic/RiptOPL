@@ -482,7 +482,8 @@ static int fs_read(iop_file_t *fd, void *buffer, int size)
     ret = f_read(fd->privdata, buffer, size, &br);
 
     _fs_unlock();
-    return (ret == FR_OK) ? br : 0;
+    // RiptOPL: only a successful zero-byte read is EOF. Preserve the driver's raw FRESULT convention.
+    return (ret == FR_OK) ? (int)br : -ret;
 }
 
 //---------------------------------------------------------------------------
@@ -653,7 +654,8 @@ static int fs_dread(iop_file_t *fd, iox_dirent_t *buffer)
         fileInfoToStat(&fno, &(buffer->stat));
         ret = 1;
     } else {
-        ret = 0;
+        // RiptOPL: an incomplete directory walk must not be reported as a clean EOF.
+        ret = (ret == FR_OK) ? 0 : -ret;
     }
 
     _fs_unlock();

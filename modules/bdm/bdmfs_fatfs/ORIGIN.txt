@@ -69,4 +69,8 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    its own FatFs in code page 869, so the name handed to it is converted back
    (include/fatoemname.h, test_fat_oem_name.py).
 
+10. src/fs_driver.c fs_read/fs_dread: return the existing negative FRESULT convention on failed
+    reads and directory enumeration instead of false EOF. Successful byte counts and clean EOF
+    are unchanged. Tests: test_bdmfs_read_errors.py, test_ember_fatfs_images.py.
+
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.

@@ -362,6 +362,8 @@ jobs:
         run: python3 .github/scripts/test_bdm_cache.py
       - name: Check BDM partition I/O bounds and sector-size refusal
         run: python3 .github/scripts/test_bdm_partitions.py
+      - name: Check BDM file and directory errors never masquerade as EOF
+        run: python3 .github/scripts/test_bdmfs_read_errors.py
       - name: Check VMCs past 2 TiB are created and reach the right sector on the internal drive
         run: |
           python3 .github/scripts/test_vmc_contiguous_create.py
