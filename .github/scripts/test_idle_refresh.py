@@ -41,6 +41,8 @@ void vcdInvalidateBdmGameIds() { ++massResets; }
 bool isMmceMode(int) { return false; }
 void libViewMarkDirty(int) { ++dirty; }
 bool bdmSlotEverConnected(int mode) { return mode == 0; }
+bool reconciliation[MODE_COUNT];
+bool bdmSlotReconciliationPending(int mode) { return mode >= BDM_MODE && mode <= BDM_MODE_LAST && reconciliation[mode]; }
 int urgent[MODE_COUNT], executed[MODE_COUNT];
 bool deferIdle;
 short *waiting;
@@ -146,6 +148,16 @@ int main() {
     art = false; guiInactiveFrames = 100; ticks += CLOCKS_PER_SEC;
     menuIdleDeferredUpdate(&mode);
     assert(executed[mode] == before + 2 && lastBgRescan[mode] == ticks);
+    // Already accepted reconciliation retries must run even if navigation/art resumes.
+    const int priorReconcile = executed[mode];
+    reconciliation[mode] = true;
+    guiInactiveFrames = 0; art = true;
+    menuIdleDeferredUpdate(&mode);
+    assert(executed[mode] == priorReconcile + 1);
+    // Once settled, ordinary polls remain discretionary; a new event still takes precedence.
+    reconciliation[mode] = false;
+    menuIdleDeferredUpdate(&mode); assert(executed[mode] == priorReconcile + 1);
+    guiInactiveFrames = 100; art = false;
     // A queued automatic refresh must respect a subsequent settings change.
     short net = UDPFS_MODE;
     const int netBefore = executed[net];

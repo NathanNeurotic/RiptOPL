@@ -70,6 +70,7 @@ HARNESS = r'''
 #define IO_OK 0
 #define IO_CUSTOM_SIMPLEACTION 1
 #define IO_MENU_UPDATE_DEFFERED 2
+#define IO_IDLE_REFRESH 4
 #define SFX_BD_CONNECT 1
 #define SFX_BD_DISCONNECT 2
 #define BDM_TYPE_USB 1
@@ -118,7 +119,7 @@ typedef struct
     int ps1Scanned, ps2Scanned, ps1ScanFailed, ps1ScanRetries, ps1RetryPass;
     unsigned int ps2RowsGeneration, ps1RowsGeneration;
     unsigned int identifiedUnmountSeq, volumeId;
-    int identityPending;
+    int identityPending, identityProbePending;
 } bdm_device_data_t;
 static volatile unsigned int BdmUnmountSeq;
 
@@ -157,8 +158,8 @@ static int folderConsumeDirty(int mode) { (void)mode; int value = folderDirty; f
 static int bdmShouldQueueModuleLoad(void) { return 0; }
 static void bdmLoadBlockDeviceModules(void *arg) { (void)arg; }
 static int ioPutRequest(int type, void *data) { (void)type; (void)data; return IO_OK; }
-static int pending, rejected, continuations;
-static int ioGetPending(int type) { return type == IO_MENU_UPDATE_DEFFERED ? pending : 0; }
+static int pending, idlePending, rejected, continuations;
+static int ioGetPending(int type) { return type == IO_MENU_UPDATE_DEFFERED ? pending : type == IO_IDLE_REFRESH ? idlePending : 0; }
 static int ioPutRequestUnlessWaiting(int type, void *data) {
     if (type == IO_MENU_UPDATE_DEFFERED) {
         ++continuations;
@@ -236,7 +237,7 @@ static int failed;
 
 static void reset(void)
 {
-    pending = rejected = continuations = 0;
+    pending = idlePending = rejected = continuations = 0;
     folderPasses = themePasses = languagePasses = 0;
     memset(&dev, 0, sizeof(dev));
     dev.bdmULSizePrev = -2;
@@ -496,6 +497,16 @@ static void batchedConnect(void)
     pass();
     CHECK(folderPasses == 1 && themePasses == 1 && languagePasses == 1, "setup must run once before scanning");
     CHECK(scans == 1 && ps1Scans == 1 && continuations == 1 && deviceCalls == 1, "first list must run once");
+    // The running probe is counted. Both idle-only and mixed batches must defer the scan.
+    for (int urgent = 0; urgent <= 1; ++urgent) {
+        reset(); pending = urgent; idlePending = 2 - urgent;
+        connectDevice();
+        CHECK(continuations == 1 && !scans && dev.connectScanPending, "idle/mixed batch walked the library early");
+        pass();
+        CHECK(scans == 1 && continuations == 1, "idle batch continuation must scan exactly once");
+    }
+    reset(); idlePending = 1; connectDevice();
+    CHECK(scans == 1 && !continuations, "lone running idle poll should scan inline");
     reset(); pending = 2; rejected = 1;
     connectDevice();
     CHECK(scans == 1 && !dev.connectScanPending, "rejected continuation lost the scan");

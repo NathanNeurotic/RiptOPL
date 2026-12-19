@@ -1071,11 +1071,15 @@ constexpr int MENU_BG_RESCAN_MIN_INACTIVE_FRAMES = 60;
 static void menuIdleDeferredUpdate(void *data)
 {
     const int mode = *static_cast<short int *>(data);
-    if (mode < 0 || mode >= MODE_COUNT || guiInactiveFrames < MENU_BG_RESCAN_MIN_INACTIVE_FRAMES ||
-        cacheHasPendingArt() || bdmGetGeneration() != lastSeenBdmGeneration)
+    if (mode < 0 || mode >= MODE_COUNT || bdmGetGeneration() != lastSeenBdmGeneration)
         return;
     item_list_t *support = list_support[mode].support;
     if (!support || !support->enabled)
+        return;
+    // A previously accepted reconciliation retry is not discretionary. Do not drop it merely
+    // because the player resumed browsing while it waited. No new retry is scheduled here.
+    const bool reconcile = support->updateDelay == 0 && bdmSlotReconciliationPending(mode);
+    if (!reconcile && (guiInactiveFrames < MENU_BG_RESCAN_MIN_INACTIVE_FRAMES || cacheHasPendingArt()))
         return;
     if (support->updateDelay > 0) {
         if (!gAutoRefresh)
