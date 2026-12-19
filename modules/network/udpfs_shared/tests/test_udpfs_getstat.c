@@ -10,7 +10,7 @@
  *   - on the second kind the stat comes from OPEN_REPLY, and the handle is closed again;
  *   - a folder that the server will not open as a file is opened as a folder;
  *   - a missing path reports the server's own error and leaves no handle open.
- * Also: udpfs_core_server_ip() keeps the server's address when another PS2 looks for a server.
+ * Also: udpfs_core_server_ip() names the server while connected, and the filter reaches the transport.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +30,7 @@ static uint8_t requests[16];
 static int request_count, open_handles;
 static void *rx_buffer;
 
-static uint32_t peer_ip; /* the transport's: every DISCOVERY and INFORM received sets it */
+static uint32_t peer_ip; /* the transport's: the server that answered */
 static uint32_t only_server_seen;
 static int connected = 1;
 
@@ -186,8 +186,6 @@ int main(void)
     udpfs_core_set_server(0);
     udpfs_core_init();
     check("cleared server filter restores accept-any", only_server_seen == 0);
-    peer_ip = 0x0A0D1824; /* a DISCOVERY from another PS2, 10.13.24.36 */
-    check("another PS2 looking for a server is not the server", udpfs_core_server_ip() == 0x0A0D18C8);
     connected = 0;
     check("no server address while disconnected", udpfs_core_server_ip() == 0);
     connected = 1;

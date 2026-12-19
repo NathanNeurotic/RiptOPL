@@ -7,7 +7,9 @@
  *   - a stale ACK does not cost a retry: the request is sent once and the covering ACK
  *     that follows completes it;
  *   - a reconnect after a dead session starts again from sequence 0 (TX and RX), which
- *     is what a server that reset its session on DISCOVERY expects.
+ *     is what a server that reset its session on DISCOVERY expects;
+ *   - another console that looks for its own server never becomes the peer, whenever its
+ *     search arrives.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,10 +26,11 @@ enum {
     EV_DISCOVERY, /* the same, for another console or server that looks for one */
     EV_ACK,
     EV_DATA_FIN,
-    EV_DATA,         /* reply data packet without FIN */
-    EV_FOREIGN_FIN,  /* a whole reply from another host than the server */
-    EV_FOREIGN_ACK,  /* an ACK from there */
-    EV_DATA_TIMEOUT, /* a reply data packet and the alarm, both before the transport wakes */
+    EV_DATA,             /* reply data packet without FIN */
+    EV_FOREIGN_FIN,      /* a whole reply from another host than the server */
+    EV_FOREIGN_ACK,      /* an ACK from there */
+    EV_DATA_TIMEOUT,     /* a reply data packet and the alarm, both before the transport wakes */
+    EV_INFORM_DISCOVERY, /* the usual server's answer and a search from arg, both before it wakes */
 };
 
 typedef struct
@@ -144,6 +147,10 @@ static void step(void)
         case EV_DISCOVERY:
             inject_disc(UDPRDMA_PT_DISCOVERY, ev.arg);
             break;
+        case EV_INFORM_DISCOVERY:
+            inject_disc(UDPRDMA_PT_INFORM, 0);
+            inject_disc(UDPRDMA_PT_DISCOVERY, ev.arg);
+            break;
         case EV_ACK:
             inject_data(0, ev.arg, UDPRDMA_DF_ACK, 0);
             break;
@@ -252,10 +259,16 @@ udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handle
     bound_socket.handler_arg = handler_arg;
     return &bound_socket;
 }
+static uint32_t packet_dst; /* the address the last udp_packet_init was given */
+static int searching;       /* a console whose search arrives during that call, 0 = none */
+
 void udp_packet_init(udp_packet_t *pkt, uint32_t ip_dst, uint16_t port_dst)
 {
-    (void)ip_dst;
+    packet_dst = ip_dst;
     pkt->udp.port_dst = htons(port_dst);
+    /* The real one waits here for the address's MAC, up to half a second when it is not known yet. */
+    if (searching)
+        inject_disc(UDPRDMA_PT_DISCOVERY, searching);
 }
 int udp_packet_send_ll(udp_socket_t *socket, udp_packet_t *pkt, uint16_t pktdatasize, const void *data, uint16_t datasize)
 {
@@ -326,6 +339,7 @@ int main(void)
     static const script_ev_t foreign_ack_then_ack0[] = {{EV_FOREIGN_ACK, 0}, {EV_TIMEOUT, 0}, {EV_ACK, 0}};
     static const script_ev_t foreign_reply_then_own[] = {{EV_FOREIGN_FIN, 0}, {EV_DATA_FIN, 0}};
     static const script_ev_t timeout_then_ack0[] = {{EV_TIMEOUT, 0}, {EV_ACK, 0}};
+    static const script_ev_t searches_around_answer[] = {{EV_DISCOVERY, 36}, {EV_INFORM_DISCOVERY, 36}};
     script_ev_t stream[40];
     uint8_t req[16] = {0}, reply[16], bulk[64];
     int n, burst;
@@ -409,6 +423,17 @@ int main(void)
     udprdma_set_server(s, 0);
     run_script(1, connect_nas);
     check("unbound, the first server to answer is taken", udprdma_discover(s, 2000) == UDPRDMA_OK && udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 9));
+
+    /* Another console (.36) that looks for its server broadcasts to this port too. It is not a server: the
+     * requests go to the one that answered, and that is the address a launch gives the game. */
+    searching = 36;
+    run_script(2, searches_around_answer);
+    check("connects while another console searches", udprdma_discover(s, 2000) == UDPRDMA_OK && script_pos == script_len);
+    searching = 0;
+    check("a search right after the answer does not take the requests", packet_dst == IP_ADDR(192, 168, 1, 2));
+    check("a search during the wait for the MAC address is not the peer", udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 2));
+    inject_disc(UDPRDMA_PT_DISCOVERY, 36);
+    check("nor is a search during the session", udprdma_get_peer_ip(s) == IP_ADDR(192, 168, 1, 2));
     run_script(1, connect);
     check("and the usual one again", udprdma_discover(s, 2000) == UDPRDMA_OK);
     run_script(1, ack0);

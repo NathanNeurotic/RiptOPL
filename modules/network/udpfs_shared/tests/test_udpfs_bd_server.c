@@ -7,7 +7,7 @@
  *   - no server is named before one is found;
  *   - it is named before its device appears, and again when a reconnect finds another server;
  *   - a server that answers the search but not the size request has no device, and is not named;
- *   - it stays named while the session is down, and when another PS2 looks for a server.
+ *   - it stays named while the session is down.
  */
 #include <setjmp.h>
 #include <stdio.h>
@@ -175,9 +175,9 @@ int main(void)
     reconnect_pass();
     check("a server started later is named", named == SERVER_A && device == SERVER_A);
 
-    peer_ip = 0x0A0D1824; /* a search from another PS2, 10.13.24.36 */
+    answers = SERVER_B;
     reconnect_pass();
-    check("another PS2 looking for a server is not the server", named == SERVER_A && device == SERVER_A);
+    check("no search, and no other name, while the session is up", named == SERVER_A && device == SERVER_A);
 
     session_lost(0);
     check("session down: the device is gone, its server stays named", named == SERVER_A && device == 0);

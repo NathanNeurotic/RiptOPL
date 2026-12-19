@@ -23,10 +23,6 @@ static udprdma_socket_t *g_socket = NULL;
  * in udpfs_ioman / udpfs_bd, or by cdvdman in udpfs_fhi (where the handle belongs to one server). */
 static uint32_t g_only_server = 0;
 
-/* The server that answered the last discovery. The socket's own peer address is no substitute:
- * a DISCOVERY broadcast by another PS2 overwrites it. */
-static uint32_t g_server_ip = 0;
-
 void udpfs_core_set_server(uint32_t ip)
 {
     g_only_server = ip;
@@ -288,8 +284,6 @@ int udpfs_core_init(void)
             (udprdma_get_peer_ip(g_socket) >> 8) & 0xFF,
             (udprdma_get_peer_ip(g_socket) >> 0) & 0xFF);
 
-    g_server_ip = udprdma_get_peer_ip(g_socket);
-
     M_DEBUG("UDPFS: ready\n");
     return 0;
 }
@@ -316,7 +310,7 @@ int udpfs_core_is_connected(void)
 
 uint32_t udpfs_core_server_ip(void)
 {
-    return udpfs_core_is_connected() ? g_server_ip : 0;
+    return udpfs_core_is_connected() ? udprdma_get_peer_ip(g_socket) : 0;
 }
 
 /*
