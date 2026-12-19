@@ -293,7 +293,10 @@ class ChannelTests(unittest.TestCase):
         names = [n.replace(".zip", f"-{version}.zip") for n in publish_lite.expected_assets("full")]
         names += ["SHA256SUMS.txt", "SHA256SUMS-ALL.txt"]
         body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite", names=names)
-        self.assertTrue(body.startswith(release_table.download_buttons()))
+        packs = [release_table.language_choice(
+            f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{tag}/RIPTOPL-LANGS-{version}.zip",
+            ra=tag == "rolling-ra") for tag in ("rolling", "rolling-ra")]
+        self.assertTrue(body.startswith(release_table.download_buttons(packs)))
         self.assertIn("You do not need to browse the GitHub Assets list.", body)
         self.assertIn(release_table.RA_LINK + " requires Networking.", body)
         self.assertNotIn("RIPTOPLITE-CORE.ELF)", body)
@@ -302,12 +305,16 @@ class ChannelTests(unittest.TestCase):
         self.assertNotIn("RIPTOPLITE-SMB.ELF)", body)
         self.assertIn("Upgrade those installations manually once", body)
         legacy = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add lite")
-        self.assertTrue(legacy.startswith(release_table.download_buttons()))
+        self.assertTrue(legacy.startswith(release_table.download_buttons(packs)))
         self.assertNotIn("SHA256SUMS-ALL.txt", legacy)
 
     def test_notes_use_picker_instead_of_loader_table(self):
-        body = publish_lite.release_notes("a" * 40, "v1.2.0-Beta-4000", lambda *a: "b" * 40 + "\x00Add [lite]")
-        self.assertTrue(body.startswith(release_table.download_buttons() +
+        version = "v1.2.0-Beta-4000"
+        body = publish_lite.release_notes("a" * 40, version, lambda *a: "b" * 40 + "\x00Add [lite]")
+        packs = [release_table.language_choice(
+            f"https://github.com/NathanNeurotic/RiptOPL/releases/download/{tag}/RIPTOPL-LANGS-{version}.zip",
+            ra=tag == "rolling-ra") for tag in ("rolling", "rolling-ra")]
+        self.assertTrue(body.startswith(release_table.download_buttons(packs) +
                                         "> [!WARNING]\n> ## [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IGR Menu are Experimental, "
                                         "Regular Build Kit Recommended for Best Reliability and Compatibility."))
         self.assertLess(body.index("<details>"), body.index("## Changes"))
