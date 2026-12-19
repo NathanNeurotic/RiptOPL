@@ -305,8 +305,6 @@ int bdmUpdateDeviceData(item_list_t *itemList)
     // Format the device path and try to open the device.
     snprintf(path, sizeof(path), "mass%d:/", itemList->mode);
     int dir = fileXioDopen(path);
-    // This is the outcome of the latest probe, not the historical bdmSeenMounted latch.
-    pDeviceData->identityProbePending = 0;
     // LOG("opendir %s -> %d\n", path, dir);
 
 #ifdef __DEBUG
@@ -378,7 +376,6 @@ int bdmUpdateDeviceData(item_list_t *itemList)
             // Another volume, or none readable now: the rows shown are unproven until the slot is identified
             // again (1 below) or a later probe reads the same volume.
             pDeviceData->identityPending = 1;
-            pDeviceData->identityProbePending = (volumeId == BDM_VOLUME_ID_UNKNOWN);
             if (volumeId != BDM_VOLUME_ID_UNKNOWN) {
                 LOG("bdmUpdateDeviceData: device %d holds another volume now -- identifying it again\n", itemList->mode);
                 swapped = true;
@@ -429,7 +426,6 @@ int bdmUpdateDeviceData(item_list_t *itemList)
             deviceResult = fileXioIoctl2(dir, USBMASS_IOCTL_GET_DEVICE_NUMBER, NULL, 0, &massDeviceIndex, sizeof(massDeviceIndex));
 
         if (driverResult < 0 || driverName[0] == '\0') {
-            pDeviceData->identityProbePending = 1;
             LOG("Mass device: %d mounted but driver identity is not ready (%d); deferring page publication\n", itemList->mode, driverResult);
             LOG("[BDM DIAG] event=update-identity-not-ready generation=%u itemList=%p mode=%d legacy=\"%s\" open=%d driverResult=%d deviceResult=%d driver=\"%s\"\n",
                 BdmGeneration, itemList, itemList->mode, path, dir, driverResult, deviceResult, driverName);
@@ -504,7 +500,6 @@ int bdmUpdateDeviceData(item_list_t *itemList)
             itemList->flags &= ~MODE_FLAG_READ_ONLY;
 
         // Make the menu item visible.
-        pDeviceData->identityProbePending = 0;
         pDeviceData->identityPending = 0; // identified: update() reads and dates this volume's rows
 
         if (itemList->owner != NULL) {

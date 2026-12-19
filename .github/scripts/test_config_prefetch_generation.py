@@ -38,15 +38,12 @@ static Menu menu{&item};
 static Menu *selected_item=&menu;
 static config_set_t *itemConfig;
 static item_list_t *itemConfigList;
-static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=30, depth;
+static int itemConfigId=-1, menuSemaId, actionStatus, guiInactiveFrames=9, depth;
 static unsigned char itemConfigWorkerPending;
 static bool itemConfigBorrowed;
 static unsigned int itemConfigGeneration, itemConfigRetryFrame, itemConfigSerialRefreshGeneration, guiFrameId;
 static int reads, frees, queues, scenario, waiterCalls, moves;
-static bool failQueue, failRead, reliableSerial, artBusy, infoScreen;
-constexpr int MENU_BROWSE_CONFIG_IDLE_FRAMES=15;
-static bool cacheHasPendingArt() { return artBusy; }
-static bool guiScreenInInfo() { return infoScreen; }
+static bool failQueue, failRead, reliableSerial;
 static config_set_t *borrowed;
 static std::vector<void *> pending;
 constexpr int IO_CUSTOM_SIMPLEACTION=1, IO_OK=0;
@@ -84,7 +81,7 @@ static void reset() {
     itemConfigSerialRefreshGeneration=itemConfigRetryFrame=guiFrameId=0;
     reliableSerial=false; borrowed=nullptr; itemConfigBorrowed=false;
     row.item.id=1; item.userdata=&first; item.current=&row; menu.item=&item; selected_item=&menu;
-    actionStatus=0; guiInactiveFrames=30; reads=frees=queues=scenario=0; failQueue=failRead=artBusy=infoScreen=false; pending.clear();
+    actionStatus=0; guiInactiveFrames=9; reads=frees=queues=scenario=0; failQueue=failRead=false; pending.clear();
 }
 static void run() {
     assert(pending.size()==1);
@@ -97,17 +94,9 @@ int main() {
     assert(reads==1 && itemConfig && itemConfig->serial==1); _menuRequestConfig(); assert(queues==1);
     for(int n: {1,2,3}) {
         reset(); scenario=n; _menuRequestConfig(); run();
-        assert(queues==1 && reads==1 && frees==1 && !itemConfig);
-        _menuRequestConfig(); run();
-        assert(queues==2 && reads==2 && frees==1 && itemConfig && itemConfig->serial==2);
+        assert(queues==1 && reads==2 && frees==1 && itemConfig && itemConfig->serial==2);
         assert(itemConfigList==&first && itemConfigId==(n==1?3:1));
     }
-    reset(); _menuRequestConfig(); artBusy=true; run(); assert(!reads && !itemConfig);
-    artBusy=false; _menuRequestConfig(); run(); assert(reads==1 && itemConfig);
-    reset(); _menuRequestConfig(); guiInactiveFrames=0; run(); assert(!reads && !itemConfig);
-    guiInactiveFrames=30; _menuRequestConfig(); run(); assert(reads==1 && itemConfig);
-    reset(); _menuRequestConfig(); artBusy=true; guiInactiveFrames=0; infoScreen=true; run();
-    assert(reads==1 && itemConfig); // explicit Info remains available
     reset(); scenario=4; _menuRequestConfig(); run(); assert(!itemConfig && frees==1);
     _menuRequestConfig(); run(); assert(itemConfig && itemConfigId==2 && reads==2);
     reset(); failQueue=true; _menuRequestConfig(); assert(!itemConfigWorkerPending && itemConfigId==-1);

@@ -15,10 +15,10 @@ def function(path, sig):
 fixture = r'''
 #include <cassert>
 #include <cstring>
-enum { IO_CUSTOM_SIMPLEACTION = 1, IO_MENU_UPDATE_DEFFERED = 2, IO_IDLE_TITLE = 3, IO_IDLE_REFRESH = 4 };
-static int pending[5];
+enum { IO_CUSTOM_SIMPLEACTION = 1, IO_MENU_UPDATE_DEFFERED = 2, IO_IDLE_TITLE = 3 };
+static int pending[4];
 static int ioGetPending(int type) { return pending[type]; }
-static int ioHasPendingRequests() { return pending[1] || pending[2] || pending[3] || pending[4]; }
+static int ioHasPendingRequests() { return pending[1] || pending[2] || pending[3]; }
 static bool oplIsBootInProgress() { return false; }
 static bool gEnableDebug;
 static struct { bool active() { return false; } } gSplash;

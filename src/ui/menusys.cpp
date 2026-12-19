@@ -814,67 +814,62 @@ static bool menuSerialConfigReadSucceeded(config_set_t *config)
            id != NULL && id[0] != '\0';
 }
 
-constexpr int MENU_BROWSE_CONFIG_IDLE_FRAMES = 15;
-
 // Read outside the menu semaphore so a slow device cannot stall the render loop.
 // The generation and selection must still match when publishing the result.
 static void _menuLoadConfigAsync()
 {
-    item_list_t *list = NULL;
-    config_set_t *loadedConfig = NULL;
-    int configId = -1;
-    unsigned int generation;
-    bool serialRefresh;
-    {
+    for (;;) {
+        item_list_t *list = NULL;
+        config_set_t *loadedConfig = NULL;
+        int configId = -1;
+        unsigned int generation;
+        bool serialRefresh;
+        {
+            raii::SemaLock lock(menuSemaId);
+            serialRefresh = menuSerialConfigRefreshPending() &&
+                            (unsigned int)guiFrameId >= itemConfigRetryFrame;
+            if ((itemConfig == NULL || serialRefresh) && itemConfigId >= 0 && selected_item != NULL &&
+                selected_item->item != NULL && selected_item->item->current != NULL &&
+                !selected_item->item->current->item.isFolder &&
+                selected_item->item->userdata == itemConfigList &&
+                selected_item->item->current->item.id == itemConfigId) {
+                list = itemConfigList;
+                configId = itemConfigId;
+            }
+            generation = itemConfigGeneration;
+        }
+        if (list != NULL) {
+            loadedConfig = gsOf(list)->config(list, configId);
+            {
+                raii::SemaLock lock(menuSemaId);
+                const bool replace = serialRefresh && menuSerialConfigRefreshPending() &&
+                                     menuSerialConfigReadSucceeded(loadedConfig);
+                if (loadedConfig != NULL && (replace || (!serialRefresh && itemConfig == NULL)) &&
+                    itemConfigGeneration == generation &&
+                    itemConfigId == configId && itemConfigList == list && selected_item != NULL &&
+                    selected_item->item != NULL && selected_item->item->current != NULL &&
+                    !selected_item->item->current->item.isFolder &&
+                    selected_item->item->userdata == list && selected_item->item->current->item.id == configId) {
+                    config_set_t *previous = itemConfig;
+                    itemConfig = loadedConfig;
+                    loadedConfig = previous;
+                    if (replace)
+                        generation = ++itemConfigGeneration;
+                }
+            }
+            if (loadedConfig != NULL)
+                configFree(loadedConfig);
+        }
         raii::SemaLock lock(menuSemaId);
-        // A browse request may have waited behind a device scan. Recheck the same minimum
-        // idle/art gate before touching storage; Info is explicit and may load immediately.
-        if (!guiScreenInInfo() && (guiInactiveFrames < MENU_BROWSE_CONFIG_IDLE_FRAMES || cacheHasPendingArt())) {
+        if (itemConfigGeneration == generation) {
+            if (list != NULL && (itemConfig == NULL || menuSerialConfigRefreshPending()))
+                itemConfigRetryFrame = (unsigned int)guiFrameId + 60;
             itemConfigWorkerPending = 0;
             return;
         }
-        serialRefresh = menuSerialConfigRefreshPending() &&
-                        (unsigned int)guiFrameId >= itemConfigRetryFrame;
-        if ((itemConfig == NULL || serialRefresh) && itemConfigId >= 0 && selected_item != NULL &&
-            selected_item->item != NULL && selected_item->item->current != NULL &&
-            !selected_item->item->current->item.isFolder &&
-            selected_item->item->userdata == itemConfigList &&
-            selected_item->item->current->item.id == itemConfigId) {
-            list = itemConfigList;
-            configId = itemConfigId;
-        }
-        generation = itemConfigGeneration;
+        // The target changed during IO. Keep the latch and process the newest target
+        // directly instead of queuing a second worker behind unrelated device work.
     }
-    if (list != NULL) {
-        loadedConfig = gsOf(list)->config(list, configId);
-        {
-            raii::SemaLock lock(menuSemaId);
-            const bool replace = serialRefresh && menuSerialConfigRefreshPending() &&
-                                 menuSerialConfigReadSucceeded(loadedConfig);
-            if (loadedConfig != NULL && (replace || (!serialRefresh && itemConfig == NULL)) &&
-                itemConfigGeneration == generation &&
-                itemConfigId == configId && itemConfigList == list && selected_item != NULL &&
-                selected_item->item != NULL && selected_item->item->current != NULL &&
-                !selected_item->item->current->item.isFolder &&
-                selected_item->item->userdata == list && selected_item->item->current->item.id == configId) {
-                config_set_t *previous = itemConfig;
-                itemConfig = loadedConfig;
-                loadedConfig = previous;
-                if (replace)
-                    generation = ++itemConfigGeneration;
-            }
-        }
-        if (loadedConfig != NULL)
-            configFree(loadedConfig);
-    }
-    raii::SemaLock lock(menuSemaId);
-    if (itemConfigGeneration == generation && list != NULL &&
-        (itemConfig == NULL || menuSerialConfigRefreshPending()))
-        itemConfigRetryFrame = (unsigned int)guiFrameId + 60;
-    // One optional read per dispatch. Chasing a moving selection in this handler kept
-    // the shared I/O worker occupied indefinitely. The renderer can request the newest
-    // generation on its next eligible frame, behind work already waiting in the FIFO.
-    itemConfigWorkerPending = 0;
 }
 
 // True while this request is still the newest target AND its row is still the selected one.
@@ -3503,6 +3498,7 @@ void menuHandleInputMenu()
 // talks to the memory-card bus that also carries the pad. master's predicate.
 constexpr int MENU_APP_CONFIG_IDLE_FRAMES = 1;
 constexpr int MENU_MMCE_CONFIG_IDLE_FRAMES = 3;
+constexpr int MENU_BROWSE_CONFIG_IDLE_FRAMES = 15;
 constexpr int MENU_BROWSE_CONFIG_BGM_FALLBACK_FRAMES = 90;
 
 static int menuCanRequestItemConfig(item_list_t *list)

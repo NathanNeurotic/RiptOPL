@@ -59,10 +59,9 @@ extern "C" {
 #define IO_CUSTOM_SIMPLEACTION  1 // handler for parameter-less actions
 #define IO_MENU_UPDATE_DEFFERED 2
 #define IO_IDLE_TITLE           3 // background CFG title lookup, separate from foreground actions
-#define IO_IDLE_REFRESH         4 // discretionary device poll, rechecked when dispatched
 // One past the highest id above -- sizes ioman's per-type diagnostic counters. Keep in step if a
 // new IO type is ever added, or that type simply goes uncounted (the accessors bounds-check).
-#define IO_REQ_TYPE_COUNT       5
+#define IO_REQ_TYPE_COUNT       4
 
 
 #define OPL_VMODE_CHANGE_CONFIRMATION_TIMEOUT_MS 10000

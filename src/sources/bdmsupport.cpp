@@ -1279,14 +1279,6 @@ int bdmSlotEverConnected(int mode)
     return pDeviceData->bdmSeenMounted != 0 || pDeviceData->bdmPrefix[0] != '\0';
 }
 
-int bdmSlotReconciliationPending(int mode)
-{
-    if (mode < BDM_MODE || mode > BDM_MODE_LAST)
-        return 0;
-    const bdm_device_data_t *device = static_cast<const bdm_device_data_t *>(bdmDeviceList[mode - BDM_MODE].priv);
-    return device != NULL && (device->identityProbePending || device->bdmMissCount || device->connectScanPending);
-}
-
 // Is this slot the MX4SIO card -- i.e. does its IO ride SIO2, the CONTROLLER'S OWN BUS?
 //
 // This is the one device where reading cover art actively costs the user input. mx4sio_bd shares
@@ -1959,15 +1951,14 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     if (pDeviceData->connectScanPending) {
         pDeviceData->connectScanPending = 0;
         if (pOwner && pOwner->menuItem.visible && !bdmPageWithheld(pDeviceData->bdmDeviceType) && bdmModeMountedRoot(itemList->mode)) {
-            if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount ||
-                pDeviceData->identityPending || pDeviceData->identityProbePending) {
+            if ((unsigned int)pDeviceData->bdmDeviceTick != BdmGeneration || pDeviceData->bdmMissCount) {
                 pDeviceData->bdmDeviceTick = BdmGeneration;
                 result = bdmUpdateDeviceData(itemList);
                 if (result < 0) {
                     sfxPlay(SFX_BD_DISCONNECT);
                     return result;
                 }
-                if (pDeviceData->bdmMissCount || pDeviceData->identityPending || pDeviceData->identityProbePending) {
+                if (pDeviceData->bdmMissCount) {
                     pDeviceData->connectScanPending = 1;
                     return 0;
                 }
@@ -2041,7 +2032,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
         pDeviceData->ps1ScanRetries = 0;
     } else if (pOwner != NULL && pOwner->menuItem.visible && bdmTransportEnabled(pDeviceData->bdmDeviceType) != 0 &&
                pDeviceData->ps1ScanFailed && pDeviceData->ps1ScanRetries < BDM_PS1_SCAN_RETRY_MAX &&
-               pDeviceData->bdmMissCount == 0 && !pDeviceData->identityPending && !pDeviceData->identityProbePending &&
+               pDeviceData->bdmMissCount == 0 &&
                (host::library().listViewActive(itemList) == LIB_VIEW_PS1 || host::library().listViewActive(itemList) == LIB_VIEW_MIXED)) {
         pDeviceData->ps1ScanRetries++;
         pDeviceData->ps1RetryPass = 1 + host::library().listViewActive(itemList); // the view it was meant for
@@ -2052,7 +2043,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     const bool ps1Ready = pOwner && pOwner->menuItem.visible && pDeviceData->ps1Scanned && !pDeviceData->ps1ScanFailed &&
                           host::library().listViewActive(itemList) == LIB_VIEW_PS1;
     if (pDeviceData->bdmDeviceTick >= 0 && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration &&
-        !pDeviceData->identityPending && !pDeviceData->identityProbePending && (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
+        !pDeviceData->identityPending && (pDeviceData->bdmULSizePrev != -2 || ps1Ready)) {
         if (pOwner != NULL && pOwner->menuItem.visible == 0)
             return 0;
         // While a network page is inside its disconnect grace window (bdmMissCount > 0, set by the
@@ -2128,8 +2119,7 @@ int BdmSource::needsUpdate(item_list_t *itemList)
     // The single worker counts this request until it returns. Publish the slot
     // now and put the library walk behind the remaining probes. Never defer a
     // second time, and scan inline if the queue cannot accept the continuation.
-    if (result == 1 && bdmModeMountedRoot(itemList->mode) &&
-        ioGetPending(IO_MENU_UPDATE_DEFFERED) + ioGetPending(IO_IDLE_REFRESH) > 1 &&
+    if (result == 1 && bdmModeMountedRoot(itemList->mode) && ioGetPending(IO_MENU_UPDATE_DEFFERED) > 1 &&
         ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &itemList->mode) == IO_OK) {
         pDeviceData->connectScanPending = 1;
         return 0;
