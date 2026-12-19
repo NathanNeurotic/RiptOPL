@@ -207,8 +207,11 @@ run('auto_vmc_launch', r'''
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include "include/raii.h"
-enum {SFX_CONFIRM,BDM_MODE,BDM_MODE_LAST=7,IO_MENU_UPDATE_DEFFERED};
+enum {SFX_CONFIRM,BDM_MODE,BDM_MODE_LAST=7,MMCE_MODE=13,MMCE_MODE1,IO_MENU_UPDATE_DEFFERED};
+enum {IO_ERR_IO_BLOCKED=-5,IO_OK=0};
+#define LOG(...) ((void)0)
 @STARTUP_LIMIT@
 static int gAutoCreateVmc=1;
 struct config_set_t {int freed=0;};
@@ -245,8 +248,15 @@ static auto *gsOf(item_list_t*) {return &source;}
 static void sfxPlay(int) {}
 static void padRumbleFlush() {}
 static int folderDescend(int,const char*) {return 0;}
-static int ioPutRequest(int,void*) {return 0;}
-static void itemInitSupport(item_list_t*) {}
+static int directStarts,mmceStarts,mmceQueued,listUpdates,hintUpdates;
+static int ioPutRequest(int,void*) {assert(false);return IO_OK;} // only a folder row asks this way
+static int ioPutRequestUnlessWaiting(int type,void *data) {
+    assert(type==IO_MENU_UPDATE_DEFFERED && data==&support.mode);listUpdates++;return IO_OK;
+}
+static void itemInitSupport(item_list_t *list) {assert(list==&support);directStarts++;}
+static bool isMmceMode(int mode) {return mode==MMCE_MODE || mode==MMCE_MODE1;}
+static int mmceQueueManualInit(item_list_t *list) {assert(list==&support);mmceStarts++;return mmceQueued;}
+static void moduleUpdateMenuInternal(opl_io_module_t*,int,int) {hintUpdates++;}
 static opl_io_module_t *oplGetModule(int) {return nullptr;}
 static int guiMsgBox(const char*,int,void*) {return 0;}
 static void guiLock() {}
@@ -285,6 +295,7 @@ static void reset() {
     itemConfig=&config;itemConfigId=4;itemConfigList=&support;
     itemConfigBorrowed=false;
     gAutoCreateVmc=1;name="SLUS_123.45";launches=autoCalls=gameIds=mutation=transitions=warnings=sio2=0;autoResult=1;abortOk=1;
+    directStarts=mmceStarts=listUpdates=hintUpdates=0;mmceQueued=IO_OK;
 }
 int main() {
     recents=0;reset();itemExecSelect(&menu);assert(launches==1 && recents==1 && config.freed==1 && !replacement.freed);
@@ -303,6 +314,18 @@ int main() {
     /* SIO2 art drain failure refuses launch BEFORE transition or GameID barcode. */
     recents=0;reset();sio2=1;abortOk=0;itemExecSelect(&menu);
     assert(warnings==1 && transitions==0 && gameIds==0 && recents==0 && launches==0 && !held && !played && config.freed==1);
+    /* Select on a source that is off starts it. An MMCE page only queues that start: loading mmceman
+       and asking both cards can take seconds, and this is the menu thread. */
+    for(int mode : {MMCE_MODE,MMCE_MODE1}) {
+        reset();support.enabled=0;support.mode=mode;itemExecSelect(&menu);
+        assert(mmceStarts==1 && !directStarts && listUpdates==1 && hintUpdates==1 && !launches && !autoCalls);
+        /* Nothing was queued, so there is nothing to show yet: the next press tries again. */
+        reset();support.enabled=0;support.mode=mode;mmceQueued=IO_ERR_IO_BLOCKED;itemExecSelect(&menu);
+        assert(mmceStarts==1 && !directStarts && !listUpdates && !hintUpdates && !launches);
+        /* Once started it launches like any other source. */
+        reset();support.mode=mode;itemExecSelect(&menu);assert(launches==1 && !mmceStarts && !directStarts);
+    }
+    reset();support.enabled=0;itemExecSelect(&menu);assert(directStarts==1 && !mmceStarts && !launches);
 }
 ''')
-print('Automatic VMC: effective loader, verified card, slow jobs/cancel, owned config and changed-row refusal pass')
+print('Automatic VMC: effective loader, verified card, slow jobs/cancel, owned config, changed-row refusal and MMCE start pass')

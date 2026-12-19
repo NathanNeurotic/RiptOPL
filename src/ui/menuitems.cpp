@@ -243,7 +243,9 @@ static void itemExecSelect(struct menu_item *curMenu)
                     return;
                 }
                 moduleUpdateMenuInternal((opl_io_module_t *)support->owner, 0, 0);
-                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode);
+                // The menu keeps running, so Select can be pressed again before the worker gets here.
+                // Each list update asks both cards; one that is still waiting covers every press.
+                ioPutRequestUnlessWaiting(IO_MENU_UPDATE_DEFFERED, &support->mode);
             } else {
                 // Normal initialization.
                 itemInitSupport(support);
