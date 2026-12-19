@@ -146,7 +146,7 @@ static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *ar
         out[1] = ip >> 16;
         out[2] = ip >> 8;
         out[3] = ip;
-        return ip != 0 ? 4 : 0;
+        return cmd == MSTACK_DEVCTL_UDPFS_SERVER && ip == 0 ? 0 : 4; /* 0: no server yet */
     }
     if (cmd != MSTACK_DEVCTL_UDP_XCHG || req == NULL || arglen < MSTACK_XCHG_REQ_HDR ||
         req->len > MSTACK_XCHG_REQ_MAX || arglen < MSTACK_XCHG_REQ_HDR + req->len ||

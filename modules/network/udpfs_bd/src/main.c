@@ -21,7 +21,8 @@ IRX_ID(MODNAME, 0x2, 0x1A);
 extern struct irx_export_table _exp_fhi __attribute__((section("data")));
 #endif
 
-static uint32_t parse_server_ip(const char *s)
+/* Reads "A.B.C.D" into *ip, IP_ADDR order. Anything else returns 0 and leaves *ip alone. */
+static int parse_server_ip(const char *s, uint32_t *ip)
 {
     int cp = 0;
     int digits = 0;
@@ -47,7 +48,8 @@ static uint32_t parse_server_ip(const char *s)
     if (cp != 3 || digits == 0)
         return 0;
 
-    return (part[0] << 24) | (part[1] << 16) | (part[2] << 8) | part[3];
+    *ip = (part[0] << 24) | (part[1] << 16) | (part[2] << 8) | part[3];
+    return 1;
 }
 
 /* Patched by OPL before in-game BDM_UFS_MODE handoff so ee_core needs no extra config bytes.
@@ -66,10 +68,11 @@ int _start(int argc, char *argv[])
     udpfs_core_set_server(udpfs_bd_default_server.server_ip);
 
     for (i = 1; i < argc; i++) {
-        if (!strncmp(argv[i], "server=", 7)) {
-            uint32_t ip = parse_server_ip(&argv[i][7]);
+        uint32_t ip;
+
+        /* An address that cannot be read does not open the session to every server. */
+        if (!strncmp(argv[i], "server=", 7) && parse_server_ip(&argv[i][7], &ip))
             udpfs_core_set_server(ip);
-        }
     }
 
     /* Start udpfs as local IOP file system: "udpfs:" */

@@ -121,9 +121,10 @@ int DelayThread(int usec)
     return 0;
 }
 
+static uint32_t own_ip = IP_ADDR(192, 168, 1, 10);
 uint32_t ms_ip_get_ip(void)
 {
-    return IP_ADDR(192, 168, 1, 10);
+    return own_ip;
 }
 
 int AddDrv(iomanX_iop_device_t *device)
@@ -275,6 +276,9 @@ int main(void)
         assert(ip[0] == 192 && ip[1] == 168 && ip[2] == 1 && ip[3] == 10);
         assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_IP, NULL, 0, ip, 3) == -EINVAL);
         assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_IP, NULL, 0, NULL, 4) == -EINVAL);
+        own_ip = 0; /* 0.0.0.0 is an answer here, not "none yet" as for the server below */
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_IP, NULL, 0, ip, 4) == 4 && ip[0] == 0);
+        own_ip = IP_ADDR(192, 168, 1, 10);
     }
 
     /* udpfs_server: the server udpfs_bd recorded, in the same byte order; 0 while there is none */

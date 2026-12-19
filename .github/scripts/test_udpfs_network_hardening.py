@@ -5,6 +5,7 @@
 * IP conflict: the ministack export, the udpfs_ioman devctl and the loader all use one query value,
   the scan only queues the notice, and the menu frame hook shows it on the GUI thread.
 * Server address: the udpfs_ioman devctl and the loader's reader agree on the value and the bytes.
+* Server filter: both drivers' own start code reads server=A.B.C.D; one that cannot be read lifts no filter.
 
 Ported from the original's test of the same name; RiptOPL already carried these fixes. The
 original's Makefile sub-make and RA workflow checks do not apply: RiptOPL builds every IRX from
@@ -143,41 +144,70 @@ int main()
 # --- optional server=A.B.C.D IP filter on udpfs_ioman and udpfs_bd ---
 ioman_main = read("modules/network/udpfs_ioman/src/main.c")
 bd_main = read("modules/network/udpfs_bd/src/main.c")
-check("udpfs_ioman and udpfs_bd parse server= identically",
-      body(ioman_main, "static uint32_t parse_server_ip(") == body(bd_main, "static uint32_t parse_server_ip(") and
-      'if (!strncmp(argv[i], "server=", 7))' in ioman_main and
-      'if (!strncmp(argv[i], "server=", 7))' in bd_main)
+parse = body(ioman_main, "static int parse_server_ip(")
+check("udpfs_ioman and udpfs_bd parse server= identically", parse == body(bd_main, "static int parse_server_ip("))
 check("udpfsLoadModules passes server= when gUdpfsServerIp is non-zero",
       'snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d"' in body(udpfs, "static void udpfsLoadModules("))
 check("bdmsupport passes server= to udpfs_bd when gUdpfsServerIp is non-zero",
       bdm.count('snprintf(serverArg, sizeof(serverArg), "server=%d.%d.%d.%d"') == 2)
 if not failures:
-    parse_code = (
-        "#include <cassert>\n"
-        "#include <cstdint>\n"
-        f"{body(ioman_main, 'static uint32_t parse_server_ip(')}\n"
-        "int main()\n"
-        "{\n"
-        '    assert(parse_server_ip("192.168.185.10") == 0xC0A8B90Au);\n'
-        '    assert(parse_server_ip("0.0.0.0") == 0u);\n'
-        '    assert(parse_server_ip("255.255.255.255") == 0xFFFFFFFFu);\n'
-        '    assert(parse_server_ip("") == 0u);\n'
-        '    assert(parse_server_ip("192.168.1") == 0u);\n'
-        '    assert(parse_server_ip("192.168.1.1.1") == 0u);\n'
-        '    assert(parse_server_ip("192.168.1.256") == 0u);\n'
-        '    assert(parse_server_ip("192..1.1") == 0u);\n'
-        '    assert(parse_server_ip(".1.2.3") == 0u);\n'
-        '    assert(parse_server_ip("1.2.3.") == 0u);\n'
-        '    assert(parse_server_ip("192.168.1.a") == 0u);\n'
-        "    return 0;\n"
-        "}\n"
-    )
-    with tempfile.TemporaryDirectory() as tmp:
-        source, exe = Path(tmp) / "parse_server_ip.cpp", Path(tmp) / "parse_server_ip"
-        source.write_text(parse_code, encoding="utf-8")
-        subprocess.run([*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                        str(source), "-o", str(exe)], check=True)
-        check("parse_server_ip validates dotted IPv4 addresses", subprocess.run([str(exe)], check=False).returncode == 0)
+    # The address a launch writes into udpfs_bd's image, then each driver's start code with a loader's arguments.
+    written = bd_main[bd_main.index("static volatile struct\n"):bd_main.index("0u};") + len("0u};")]
+    for feature, main in (("FEATURE_UDPFS_IOMAN", ioman_main), ("FEATURE_UDPFS_BD", bd_main)):
+        start_code = r'''
+#include <cassert>
+#include <cstdint>
+#include <cstring>
+#include <initializer_list>
+enum { MODULE_RESIDENT_END };
+static uint32_t filter; /* what the transport is told: 0 = any server */
+static void udpfs_core_set_server(uint32_t ip) { filter = ip; }
+#ifdef FEATURE_UDPFS_BD
+static int udpfs_bd_init() { return 0; }
+''' + written + r'''
+#else
+static int udpfs_init() { return 0; }
+#endif
+''' + parse + body(main, "int _start(int argc, char *argv[])") + r'''
+static uint32_t start(std::initializer_list<const char *> arguments)
+{
+    char *argv[4] = {};
+    int argc = 1;
+    for (const char *argument : arguments)
+        argv[argc++] = const_cast<char *>(argument);
+    filter = 0;
+    _start(argc, argv);
+    return filter;
+}
+int main()
+{
+    uint32_t ip;
+    assert(parse_server_ip("192.168.185.10", &ip) && ip == 0xC0A8B90Au);
+    assert(parse_server_ip("0.0.0.0", &ip) && ip == 0u);
+    assert(parse_server_ip("255.255.255.255", &ip) && ip == 0xFFFFFFFFu);
+    ip = 7;
+    for (const char *bad : {"", "192.168.1", "192.168.1.1.1", "192.168.1.256", "192..1.1", ".1.2.3", "1.2.3.", "192.168.1.a"})
+        assert(!parse_server_ip(bad, &ip) && ip == 7);
+
+    assert(start({}) == 0 && start({"ip=10.0.0.1"}) == 0 && start({"server=192.168.1.256"}) == 0);
+    assert(start({"server=192.168.185.10"}) == 0xC0A8B90Au);
+    assert(start({"server=192.168.185.10", "server="}) == 0xC0A8B90Au);
+#ifdef FEATURE_UDPFS_BD
+    /* The game's copy: pinned by the launch, unless an argument names another server, or any. */
+    udpfs_bd_default_server.server_ip = 0x0A0D18C8u;
+    assert(start({}) == 0x0A0D18C8u && start({"server=10.13.24.2000"}) == 0x0A0D18C8u);
+    assert(start({"server=192.168.185.10"}) == 0xC0A8B90Au && start({"server=0.0.0.0"}) == 0);
+#endif
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            source, exe = Path(tmp) / "start.cpp", Path(tmp) / "start"
+            source.write_text(start_code, encoding="utf-8")
+            subprocess.run([*shlex.split(os.environ.get("CXX", "c++")), "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                            "-D" + feature, str(source), "-o", str(exe)], check=True)
+            check(f"{feature}: server= sets the filter, and one that cannot be read leaves it alone",
+                  subprocess.run([str(exe)], check=False).returncode == 0)
 
 if failures:
     raise SystemExit("FAIL:\n  " + "\n  ".join(failures))
