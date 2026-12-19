@@ -99,7 +99,7 @@ struct bdm_device_data_t {
     unsigned int FoldersCreated;
     char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX], bdmDriver[32], bdmPrefix[64];
     unsigned int identifiedUnmountSeq, volumeId;
-    int identityPending;
+    int identityPending, identityProbePending, connectScanPending;
 };
 static unsigned int BdmGeneration;
 static volatile unsigned int BdmUnmountSeq;
@@ -158,6 +158,7 @@ Library &library() { return l; }
 }
 @WITHHELD@
 @FINGERPRINT@
+@RECONCILE@
 @UPDATE@
 static void stick(unsigned int serial, unsigned int clusters) { volume[0] = serial; volume[2] = clusters; }
 
@@ -168,9 +169,22 @@ int main() {
     opl_io_module_t owner{};
     item_list_t list{0, 0, &owner, &data};
 
+    bdmDeviceList[0].priv = &data;
+    assert(!bdmSlotReconciliationPending(0) && !bdmSlotReconciliationPending(1));
+    driver = ""; // root opens before the driver identity is ready
+    assert(bdmUpdateDeviceData(&list) == 0 && bdmSlotReconciliationPending(0));
+    mounted = false; // an absent, never-published device is no longer a pending reconciliation
+    assert(bdmUpdateDeviceData(&list) == 0 && !bdmSlotReconciliationPending(0));
+    mounted = true;
+    driver = "";
+    assert(bdmUpdateDeviceData(&list) == 0 && bdmSlotReconciliationPending(0));
+    driver = "usb";
     stick(0xAAAA0001u, 500000);
     assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // stick A connects
-    assert(!data.identityPending && data.volumeId != BDM_VOLUME_ID_UNKNOWN);
+    assert(!data.identityPending && data.volumeId != BDM_VOLUME_ID_UNKNOWN && !bdmSlotReconciliationPending(0));
+    data.connectScanPending = 1;
+    assert(bdmSlotReconciliationPending(0));
+    data.connectScanPending = 0;
     data.bdmULSizePrev = 0;                                                 // its list was read
     devctls = 0;
     assert(bdmUpdateDeviceData(&list) == 0 && devctls == 0);                // nothing changed: nothing asked
@@ -203,10 +217,12 @@ int main() {
     const unsigned int pendingSeq = data.identifiedUnmountSeq;
     volIdFails = true;
     assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && data.identifiedUnmountSeq == pendingSeq);
+    assert(bdmSlotReconciliationPending(0));
     devctls = 0;
     assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && devctls == 1);
     volIdFails = false;
     assert(bdmUpdateDeviceData(&list) == 0 && !data.identityPending && data.identifiedUnmountSeq == BdmUnmountSeq);
+    assert(!bdmSlotReconciliationPending(0));
 
     // A removal while the unit cannot be opened proves nothing either way: asked again next probe.
     ++BdmUnmountSeq;
@@ -214,6 +230,7 @@ int main() {
     mounted = false;
     data.bdmMissCount = 0;
     (void)bdmUpdateDeviceData(&list); // a miss (debounced)
+    assert(bdmSlotReconciliationPending(0));
     mounted = true;
     assert(data.identifiedUnmountSeq == before);
     assert(bdmUpdateDeviceData(&list) == 0 && data.identifiedUnmountSeq == BdmUnmountSeq);
@@ -295,7 +312,8 @@ int main() {
 
 if not failures:
     program = (PROGRAM
-               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
+               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint)
+               .replace('@RECONCILE@', function_text(SUPPORT, 'int bdmSlotReconciliationPending(int mode)')).replace('@UPDATE@', update))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'swap.cpp'
         exe = Path(tmp) / 'swap'

@@ -26,6 +26,8 @@ cache_class = header[header.index("class ImageCache;"):header.index("/** Initial
 cache_class = cache_class.replace("private:", "public:")
 functions = "\n".join(function(s) for s in (
     "void cacheClearItem(cache_entry_t *item, int freeTxt)",
+    "void ImageCache::requestQueued()",
+    "void ImageCache::requestFinished()",
     "static int cacheSameArt(",
     "image_cache_t *cacheInitCache(",
     "void cacheNewGeneration(void)",
@@ -54,11 +56,13 @@ program = r'''
 #define GS_CLUT_STORAGE_CSM1 0
 typedef struct { void *Mem, *Clut; int Vram, VramClut, ClutStorageMode; } GSTEXTURE;
 typedef struct {} item_list_t;
-static int unloaded, released, guiFrameId = 70;
+static int unloaded, released, guiFrameId = 70, intr;
+static void DIntr() { assert(intr++ == 0); }
+static void EIntr() { assert(--intr == 0); }
 static struct { unsigned int failEpoch; } gArtW = {5};
 constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
 static void rmUnloadTexture(GSTEXTURE *t) { unloaded++; t->Vram = 0; }
-static void rmReleaseTexture(GSTEXTURE *t) { released++; free(t->Mem); t->Mem = NULL; }
+static void rmReleaseTexture(GSTEXTURE *t) { assert(!intr); released++; free(t->Mem); t->Mem = NULL; }
 @ENTRY@
 @CLASS@
 @FUNCTIONS@
@@ -91,6 +95,11 @@ int main(void)
     // cover cache (the same art, made after it) with one, and a disc cache.
     cacheNewGeneration();
     image_cache_t *oldCov = cacheInitCache(0, "ART", 1, "COV", 6);
+    for (int i = 0; i < 10000; ++i) {
+        oldCov->requestQueued(); oldCov->requestQueued();
+        oldCov->requestFinished(); assert(oldCov->activeRequests_ == 1);
+        oldCov->requestFinished(); assert(oldCov->activeRequests_ == 0 && !intr);
+    }
     image_cache_t *oldApps = cacheInitCache(1, "ART", 1, "COV", 6);
     image_cache_t *oldIco = cacheInitCache(2, "ART", 1, "ICO", 4);
     image_cache_t *attr = cacheInitCache(-1, "mass0:/THM/x", 0, "COV", 4); // a theme's own images: never handed over

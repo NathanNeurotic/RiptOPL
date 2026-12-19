@@ -1065,6 +1065,34 @@ constexpr int MENU_GENERAL_UPDATE_DELAY = 60;
 */
 constexpr int MENU_BG_RESCAN_MIN_INACTIVE_FRAMES = 60;
 
+// A periodic poll may wait behind a slow request. Do not start the old idle batch after
+// navigation or visible art resumes. Explicit refresh, view changes and BDM events use the
+// existing non-discretionary handler and are never dropped here. Stamp only work that runs.
+static void menuIdleDeferredUpdate(void *data)
+{
+    const int mode = *static_cast<short int *>(data);
+    if (mode < 0 || mode >= MODE_COUNT || bdmGetGeneration() != lastSeenBdmGeneration)
+        return;
+    item_list_t *support = list_support[mode].support;
+    if (!support || !support->enabled)
+        return;
+    // A previously accepted reconciliation retry is not discretionary. Do not drop it merely
+    // because the player resumed browsing while it waited. No new retry is scheduled here.
+    const bool reconcile = support->updateDelay == 0 && bdmSlotReconciliationPending(mode);
+    if (!reconcile && (guiInactiveFrames < MENU_BG_RESCAN_MIN_INACTIVE_FRAMES || cacheHasPendingArt()))
+        return;
+    if (support->updateDelay > 0) {
+        if (!gAutoRefresh)
+            return;
+        lastAutoRefresh[mode] = frameCounter;
+    } else if (support->updateDelay == 0) {
+        lastBgRescan[mode] = clock();
+    } else {
+        return;
+    }
+    menuDeferredUpdate(data);
+}
+
 void menuUpdateHook()
 {
     int i;
@@ -1095,17 +1123,15 @@ void menuUpdateHook()
     int longIdle = (guiInactiveFrames >= MENU_BG_RESCAN_MIN_INACTIVE_FRAMES);
 
     // schedule updates of all the list handlers
-    // Periodic background rescans. Both steady-state rescans enqueue standard requests and are
-    // rendered with the unified busy overlay.
+    // Periodic background rescans use the idle handler, which rechecks the gate at dispatch.
     if (gAutoRefresh && longIdle && !artBusy) {
         for (i = 0; i < MODE_COUNT; i++) {
             item_list_t *support = list_support[i].support;
             // The due frame can be busy with input, art or a previous scan. Keep it
             // due until an idle frame accepts it, without catching up missed periods.
             if (support && support->enabled && support->updateDelay > 0 &&
-                frameCounter - lastAutoRefresh[i] >= (unsigned int)support->updateDelay &&
-                ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode) == IO_OK)
-                lastAutoRefresh[i] = frameCounter;
+                frameCounter - lastAutoRefresh[i] >= (unsigned int)support->updateDelay)
+                ioPutRequest(IO_IDLE_REFRESH, &support->mode);
         }
     }
 
@@ -1187,14 +1213,15 @@ void menuUpdateHook()
                     continue;
 
                 if (genChanged || (longIdle && (now - lastBgRescan[mode]) >= MENU_BG_RESCAN_MIN_INTERVAL_TICKS)) {
-                    // Stamp the throttle only on an accepted request, so a rejected one retries on
-                    // the next tick instead of being silently skipped for a full interval.
-                    int accepted = (ioPutRequest(IO_MENU_UPDATE_DEFFERED, &list_support[i].support->mode) == IO_OK);
-                    if (accepted)
+                    // Real events keep the urgent path. A queued periodic probe is still optional
+                    // until the worker starts it, so its throttle is stamped by the idle handler.
+                    const int type = genChanged ? IO_MENU_UPDATE_DEFFERED : IO_IDLE_REFRESH;
+                    int accepted = (ioPutRequest(type, &list_support[i].support->mode) == IO_OK);
+                    if (accepted && genChanged)
                         lastBgRescan[mode] = now;
-                    else if (genChanged)
+                    else if (!accepted && genChanged)
                         genConsumed = 0;
-                    else if (mode == emptyProbeSlot && !bdmSlotEverConnected(mode))
+                    else if (!accepted && mode == emptyProbeSlot && !bdmSlotEverConnected(mode))
                         retryEmpty = true;
                 }
             }
@@ -1878,6 +1905,7 @@ static void init(void)
 
     // handler for deffered menu updates
     ioRegisterHandler(IO_MENU_UPDATE_DEFFERED, &menuDeferredUpdate);
+    ioRegisterHandler(IO_IDLE_REFRESH, &menuIdleDeferredUpdate);
     cacheInit();
 
     gSelectButton = (InitConsoleRegionData() == CONSOLE_REGION_JAPAN) ? KEY_CIRCLE : KEY_CROSS;
