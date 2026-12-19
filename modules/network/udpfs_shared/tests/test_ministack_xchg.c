@@ -277,6 +277,18 @@ int main(void)
         assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_IP, NULL, 0, NULL, 4) == -EINVAL);
     }
 
+    /* udpfs_server: the server udpfs_bd recorded, in the same byte order; 0 while there is none */
+    {
+        uint8_t ip[4];
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, ip, 4) == 0);
+        mstack_set_udpfs_server(IP_ADDR(10, 13, 24, 200));
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, ip, 4) == 4);
+        assert(ip[0] == 10 && ip[1] == 13 && ip[2] == 24 && ip[3] == 200);
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, ip, 3) == -EINVAL);
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, NULL, 4) == -EINVAL);
+        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_IP, NULL, 0, ip, 4) == 4 && ip[0] == 192);
+    }
+
     /* bad_args */
     {
         static mstack_xchg_req_t req;

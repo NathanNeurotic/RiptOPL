@@ -32,6 +32,7 @@
 #include "include/favsupport.h" // loadFavourites -- a hidden page leaves All Games
 #include "include/gamesource.h"
 #include "modules/iopcore/common/cdvd_config.h"
+#include "modules/network/udpfs_ministack/include/mstack_xchg.h" // MSTACK_DEVCTL_UDPFS_SERVER
 
 #include <usbhdfsd-common.h>
 
@@ -814,10 +815,14 @@ int bdmGetLoadedNetProtocol(void)
 
 void bdmGetLoadedUdpfsServerIp(int ip[4])
 {
-    if ((udpbdModLoaded || udpbdNicClaimed) && gBdmSupport.loadedNetProtocol() == NET_BOOT_UDPFS)
-        memcpy(ip, udpfsBdLoadedServerIp, sizeof(udpfsBdLoadedServerIp));
-    else
-        memcpy(ip, gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
+    static unsigned char address[64] __attribute__((aligned(64)));
+    const bool resident = (udpbdModLoaded || udpbdNicClaimed) && gBdmSupport.loadedNetProtocol() == NET_BOOT_UDPFS;
+
+    memcpy(ip, resident ? udpfsBdLoadedServerIp : gUdpfsServerIp, sizeof(udpfsBdLoadedServerIp));
+    // Without a filter (0.0.0.0) udpfs_bd took the first server to answer. Only the driver knows which one.
+    if (resident && fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDPFS_SERVER, NULL, 0, address, 4) == 4)
+        for (int i = 0; i < 4; i++)
+            ip[i] = address[i];
 }
 
 int bdmUdpfsServerIpNeedsRestart(void)

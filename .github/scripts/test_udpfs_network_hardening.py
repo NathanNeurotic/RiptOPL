@@ -12,6 +12,7 @@ ps2.yaml and has no RA release workflow yet.
 """
 from pathlib import Path
 import os
+import re
 import shlex
 import subprocess
 import tempfile
@@ -72,6 +73,11 @@ check("loader uses the same devctl value", f"#define UDPFS_DEVCTL_IP_CONFLICT {v
 check("ministack exports arp_ip_conflict in slot 7",
       "DECLARE_EXPORT(arp_ip_conflict)" in read("modules/network/udpfs_ministack/src/exports.tab") and
       "DECLARE_IMPORT(7, arp_ip_conflict)" in read("modules/network/udpfs_ministack/include/mstack.h"))
+# Imports bind by slot number, not by name: a wrong one links, then calls another function on the console.
+slots = re.findall(r"DECLARE_EXPORT\((\w+)\)", read("modules/network/udpfs_ministack/src/exports.tab"))
+imports = re.findall(r"DECLARE_IMPORT\((\d+), (\w+)\)", read("modules/network/udpfs_ministack/include/mstack.h"))
+check("every ministack import names the function exported in its slot",
+      len(imports) == len(slots) - 4 and all(slots[int(slot)] == name for slot, name in imports))
 check("udpfs_ioman imports it", "I_arp_ip_conflict" in read("modules/network/udpfs_ioman/src/imports.lst"))
 check("udpfs_bd does not need it", "I_arp_ip_conflict" not in read("modules/network/udpfs_bd/src/imports.lst"))
 conflict = body(udpfs, "static void udpfsCheckIpConflict(void)")

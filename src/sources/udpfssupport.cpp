@@ -1115,13 +1115,13 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
         return;
     }
     settings->iso_handle = iso_handle;
-    // Pin in-game udpfs_fhi to the server that owns this handle (else the configured server IP,
-    // else 0 = any) so another UDPFS host on the LAN (such as xeRAbora) cannot answer in its place.
+    // Pin in-game udpfs_fhi to the server that owns this handle (else the filter udpfs_ioman was loaded
+    // with, 0 = any) so another UDPFS host on the LAN (such as xeRAbora) cannot answer in its place.
     {
         int srv[4];
         udpfsConnectedServer(srv);
         if ((srv[0] | srv[1] | srv[2] | srv[3]) == 0)
-            memcpy(srv, gUdpfsServerIp, sizeof(srv));
+            memcpy(srv, udpfsLoadedServerIp, sizeof(srv));
         settings->server_ip = (u32)(srv[0] & 0xFF) | ((u32)(srv[1] & 0xFF) << 8) |
                               ((u32)(srv[2] & 0xFF) << 16) | ((u32)(srv[3] & 0xFF) << 24);
     }

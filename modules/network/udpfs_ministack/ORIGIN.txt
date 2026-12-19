@@ -33,3 +33,9 @@ Ported from xeRAbora 2.6.0's Open-PS2-Loader (hacan359, ra branch): handle_rx_ud
 a handler, so a datagram for UDP port 0 -- the port a free slot holds -- is dropped instead of being dispatched
 through a NULL handler. Real-source host test: ../udpfs_shared/tests/test_ministack_rx_length.c. Keep this change
 when re-vendoring.
+
+Local UDPFS server record: udpfs_bd names the server its device comes from through mstack_set_udpfs_server(),
+export slot 8 (slots 4-7 unchanged), and the "mstack:" device answers it to the EE (MSTACK_DEVCTL_UDPFS_SERVER).
+A launch pins the game's own udpfs_bd to that server; with no address set it would take the first to answer.
+Host tests: ../udpfs_shared/tests/test_ministack_xchg.c, ../udpfs_shared/tests/test_udpfs_bd_server.c and
+.github/scripts/test_netblock_oplcore.py. Keep this change when re-vendoring.

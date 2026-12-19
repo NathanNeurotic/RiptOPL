@@ -26,7 +26,7 @@ void udpfs_core_exit(void);
 /* Query connection status (returns 1 if connected, 0 otherwise) */
 int udpfs_core_is_connected(void);
 
-/* Address of the connected server, IP_ADDR() order, 0 while disconnected (udpfs_ioman only) */
+/* Address of the connected server, IP_ADDR() order, 0 while disconnected */
 uint32_t udpfs_core_server_ip(void);
 
 /* Open file or directory

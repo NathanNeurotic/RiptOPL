@@ -206,9 +206,9 @@ check('settings->iso_handle = l->handle;\n    settings->server_ip = raPcLaunchHo
 opl_launch = function(read('src/sources/udpfssupport.cpp'), 'static void udpfsLaunchOplCore(', 'udpfssupport.cpp')
 check('settings->iso_handle = iso_handle;' in opl_launch and
       'udpfsConnectedServer(srv);' in opl_launch and
-      'if ((srv[0] | srv[1] | srv[2] | srv[3]) == 0)\n            memcpy(srv, gUdpfsServerIp, sizeof(srv));' in opl_launch and
+      'if ((srv[0] | srv[1] | srv[2] | srv[3]) == 0)\n            memcpy(srv, udpfsLoadedServerIp, sizeof(srv));' in opl_launch and
       'settings->server_ip = (u32)(srv[0] & 0xFF) | ((u32)(srv[1] & 0xFF) << 8) |\n                              ((u32)(srv[2] & 0xFF) << 16) | ((u32)(srv[3] & 0xFF) << 24);' in opl_launch,
-      'udpfssupport.cpp: a listed game pins server_ip to the connected server (or gUdpfsServerIp fallback), never leaving an earlier PC launch IP')
+      'udpfssupport.cpp: a listed game pins server_ip to the connected server (else the filter the driver was loaded with, not an address still waiting for a restart), never leaving an earlier PC launch IP')
 check('#define I_mmce_read_offset DECLARE_IMPORT(6, mmce_read_offset)' in mcemu_utils and
       '#define I_mmce_write_offset DECLARE_IMPORT(7, mmce_write_offset)' in mcemu_utils and
       '#ifdef MMCE_DRIVER\nI_mmce_read_offset\nI_mmce_write_offset\n#endif' in mcemu_imports and 'UDPFS_DRIVER' not in mcemu_imports,
