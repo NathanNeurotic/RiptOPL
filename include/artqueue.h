@@ -9,7 +9,6 @@ constexpr unsigned char ART_TIER_BACKGROUND = 2; // selected BG
 constexpr unsigned char ART_TIER_SECONDARY = 3;  // selected ICO, LGO, decorators
 constexpr unsigned char ART_TIER_LOOKAHEAD = 4;  // speculative off-screen COV
 constexpr int ART_QUEUE_LANES = 5;
-constexpr int ART_SCROLL_DEFER_FRAMES = 4;
 
 // Tagged, not anonymous, because the record now carries its OWN queue links: art no longer rides an
 // ioman request node, it rides this one.
@@ -96,16 +95,7 @@ public:
     int queued() const { return queued_; }
     int active() const { return active_; }
     bool navActive() const { return navActive_ != 0; }
-    void setNavActive(bool held)
-    {
-        navActive_ = held ? 1 : 0;
-        if (held) {
-            if (navHeldFrames_ < 255)
-                navHeldFrames_++;
-        } else {
-            navHeldFrames_ = 0;
-        }
-    }
+    void setNavActive(bool held) { navActive_ = held ? 1 : 0; }
     // From here on pop() starts nothing, while every queued request stays valid (the menu's last
     // frames may still reference them). Launch/exit hold until reset(); Check for Updates lets go
     // with resumeStarts() when it returns to the menu.
@@ -124,7 +114,6 @@ private:
     volatile int queued_ = 0;
     volatile int active_ = 0;
     volatile int navActive_ = 0;
-    volatile int navHeldFrames_ = 0;
     volatile int holdStarts_ = 0;
 };
 

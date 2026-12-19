@@ -246,11 +246,6 @@ int cacheHasPendingArt(void)
     return (gArtQ.queued() > 0) || (gArtQ.active() > 0);
 }
 
-int cacheArtNavActive(void)
-{
-    return gArtQ.navActive() ? 1 : 0;
-}
-
 int ImageCache::slotKeyedOther(int i, const char *value) const
 {
     return i >= 0 && i < count_ && strlen(value) < sizeof(content_[i].key) && strcmp(content_[i].key, value) != 0;
@@ -649,7 +644,7 @@ static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisib
         load_image_request_t *next = chain->next;
 
         chain->next = NULL;
-        if (chain->focusEpoch == keepFocusEpoch || (!includeVisible && chain->tier == ART_TIER_VISIBLE)) {
+        if (chain->focusEpoch == keepFocusEpoch || (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_LOOKAHEAD))) {
             if (keepTail)
                 keepTail->next = chain;
             else
@@ -675,8 +670,8 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
     // Defer timed COV cancellation to cacheTickArt() so a newly selected neighbor cover
     // is adopted into keepFocusEpoch first instead of aborting its own running read.
     artAbortStaleInFlight(keepFocusEpoch, 0, 0);
-    // Keep queued visible-neighbour covers until the current frame finishes drawing so
-    // Coverflow/Grid/PSBBNFlow can adopt still-visible neighbours without churning them.
+    // Keep queued visible and lookahead covers until the frame draws so a newly selected
+    // or still-visible neighbour can adopt its request. Prune the rest after rendering.
     artPruneQueuedByFocus(keepFocusEpoch, false);
 }
 
