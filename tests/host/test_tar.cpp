@@ -5,8 +5,29 @@
 #include <string>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
+
+// mcman exposes only the 32-bit seek call. Force the archive engine through that
+// fallback here so a host run exercises the same path as a memory-card archive.
+static int g_fakeCardSeek;
+static int g_fakeSeeks32;
+static long long fakeLseek64(int fd, long long offset, int whence)
+{
+    if (g_fakeCardSeek)
+        return -1;
+    return lseek(fd, (off_t)offset, whence);
+}
+static off_t fakeLseek32(int fd, off_t offset, int whence)
+{
+    g_fakeSeeks32++;
+    return lseek(fd, offset, whence);
+}
+#define lseek64 fakeLseek64
+#define lseek fakeLseek32
 #include "../../src/platform/tar.cpp"
+#undef lseek64
+#undef lseek
 #include "check.h"
 #include "kernel.h"
 
@@ -74,6 +95,23 @@ int main()
     TarEntryBase *p = tarFindPrefixExact(TAR_KIND_ART, "slus_203.70_");
     CHECK(p != NULL);
     CHECK(tarFindPrefixExact(TAR_KIND_ART, "SLES_") == NULL);
+
+    // lseek64() fails on mc0:/mc1:, while the 32-bit call works. Re-scan and read
+    // with that failure injected so every archive seek uses seekAny64().
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    unlink((dir + "art_cache.bin").c_str());
+    g_fakeCardSeek = 1;
+    g_fakeSeeks32 = 0;
+    CHECK(tarLoadFile(TAR_KIND_ART, tar.c_str()) == 0);
+    e = tarFindExact(TAR_KIND_ART, "SLUS_203.70_COV.png");
+    CHECK(e != NULL);
+    if (e) {
+        std::vector<char> cardBuf(1000);
+        CHECK(tarRead(TAR_KIND_ART, e, cardBuf.data(), cardBuf.size()) == 1000);
+        CHECK(memcmp(cardBuf.data(), cover.data(), cover.size()) == 0);
+    }
+    CHECK(g_fakeSeeks32 > 0);
+    g_fakeCardSeek = 0;
 
     // The cache file next to the archive reproduces the same index (cache path is taken on reload).
     struct stat st;
@@ -161,6 +199,18 @@ int main()
     CHECK(tarThemePath((dir + "ART/art.tar").c_str()) == 0);              // the art archive itself
     CHECK(tarThemePath((dir + "x.tar/conf_theme.cfg").c_str()) == 0);     // only a thm_ archive
     CHECK(tarThemePath("mass0:THM_Test.TAR\\sound") == 1);                 // any case, either separator
+    // Theme archives are the .tar feature that can be addressed directly from
+    // mc0:/ or mc1:. Exercise their scan and member read with the card seek
+    // failure injected as well.
+    g_fakeCardSeek = 1;
+    g_fakeSeeks32 = 0;
+    void *cardTheme = NULL;
+    int cardThemeLen = 0;
+    CHECK(tarThemeRead((thm + "conf_theme.cfg").c_str(), &cardTheme, &cardThemeLen) == 1);
+    CHECK(cardTheme != NULL && cardThemeLen == (int)cfg.size());
+    CHECK(g_fakeSeeks32 > 0);
+    free(cardTheme);
+    g_fakeCardSeek = 0;
     void *mem = (void *)1;
     int len = 0;
     CHECK(tarThemeRead((dir + "thm_Test/conf_theme.cfg").c_str(), &mem, &len) == 0 && mem == NULL); // not ours

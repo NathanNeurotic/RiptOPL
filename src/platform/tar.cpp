@@ -18,6 +18,7 @@
 #include "include/tar.h"
 #include "include/raii.h"
 #include "include/sema_lock.h"
+#include "include/seek64.h"
 #include "include/ioman.h" // LOG -- this engine shipped with ZERO tracing, which made every "art.tar
                            // doesn't work" report unfalsifiable (the CHT path announces its hit at
                            // supportbase.c; ART said nothing at all).
@@ -296,18 +297,18 @@ static int tarParseFile(TarKind kind, const char *path)
 
         if (typeflag != '\0' && typeflag != '0') {
             // Skip directory or non-file entries (e.g. typeflag '5')
-            if (lseek64(fd.get(), paddedSize, SEEK_CUR) == (u64)-1)
+            if (seekAny64(fd.get(), (long long)paddedSize, SEEK_CUR) < 0)
                 return -1;
             continue;
         }
 
-        u64 dataOffset = lseek64(fd.get(), 0, SEEK_CUR);
-        if (dataOffset == (u64)-1)
+        long long dataOffset = seekAny64(fd.get(), 0, SEEK_CUR);
+        if (dataOffset < 0)
             return -1;
 
         if (oversized) {
             LOG("TAR skip oversized entry (%lu bytes > %d) in %s\n", (unsigned long)rawSize, MAX_FILE_SIZE, path);
-            if (lseek64(fd.get(), paddedSize, SEEK_CUR) == (u64)-1)
+            if (seekAny64(fd.get(), (long long)paddedSize, SEEK_CUR) < 0)
                 return -1;
             continue;
         }
@@ -368,7 +369,7 @@ static int tarParseFile(TarKind kind, const char *path)
             if (basename != NULL)
                 cleanName = basename + 1;
             if (strlen(cleanName) > nameMax) {
-                if (lseek64(fd.get(), paddedSize, SEEK_CUR) < 0)
+                if (seekAny64(fd.get(), (long long)paddedSize, SEEK_CUR) < 0)
                     return -1;
                 continue;
             }
@@ -379,7 +380,7 @@ static int tarParseFile(TarKind kind, const char *path)
 
         s_count[kind]++;
 
-        if (lseek64(fd.get(), paddedSize, SEEK_CUR) == (u64)-1)
+        if (seekAny64(fd.get(), (long long)paddedSize, SEEK_CUR) < 0)
             return -1;
     }
 
@@ -609,7 +610,10 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize)
     if (!fd)
         return 0;
 
-    if (lseek64(fd.get(), entry->offset, SEEK_SET) != entry->offset)
+    if (entry->offset > 0x7fffffffffffffffULL)
+        return 0;
+    long long at = seekAny64(fd.get(), (long long)entry->offset, SEEK_SET);
+    if (at < 0 || (u64)at != entry->offset)
         return 0;
 
     u32 total = 0;
