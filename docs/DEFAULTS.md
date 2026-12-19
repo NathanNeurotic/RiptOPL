@@ -27,6 +27,7 @@ Settings row, the page it is on and the key it is saved under, see
 | Exit To (main menu's Exit) | OSDSYS (With Update) (the console's own exit) | Settings → General & System |
 | Network Connectivity | Off (no network adapter or network games until you choose Manual or Auto) | Settings → Game Sources |
 | SMB Version | SMB2/3 (a settings file from before this row counts as SMBv1) | Settings → Network |
+| UDPFS server | 0.0.0.0 (the first server to answer) | Settings → Network, while Protocol is UDPFS |
 | NFS Export, NFS Writes | `/`, and Off (read only) | Settings → Network, while Protocol is NFS |
 | Ember Export | Empty (Ember games come from the NFS Export) | Settings → Network, while Protocol is NFS |
 | Ember Share | Empty (Ember games come from the Share) | Settings → Network, while Protocol is SMB |

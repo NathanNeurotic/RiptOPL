@@ -487,6 +487,11 @@ effect** (OPL shows the usual restart-to-apply notice).
   usual OPL folders (`CD`, `DVD`,
   `ART`, `CFG`, …); **Files** mode's served *directory* needs the same `CD/` + `DVD/` subfolders —
   OPL never lists ISOs sitting loose at the served root.
+- For games on Neutrino, **only one** UDPFS server on the network. Neutrino loads its own UDPFS drivers, which
+  take the first server to answer. **Settings → Network → UDPFS server** picks the server for the menu and for
+  games on the `<OPL>` core; Neutrino does not get that address. xeRAbora 2.6.0 and later run a UDPFS server of
+  their own, for starting games from the PC. If a Neutrino game finds the wrong server, stop the other one or set
+  that game's **Loader Core** to **<OPL>**.
 - A **static** PS2 IP. UDPFS/UDPBD have no DHCP client — they use the static address fields from
   **Settings → Network**. When either UDP protocol is selected, RiptOPL locks **IP Address Type** to
   **Static** and enables those address fields. The user's DHCP choice is preserved as the SMB/HTTP
