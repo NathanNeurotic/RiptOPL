@@ -1009,6 +1009,12 @@ static void udpfsCloseFiles(int isoFile, const int *vmcFiles)
         fileXioClose(isoFile);
 }
 
+// An address as cdvdman_settings_udpfs holds it: the first octet lowest.
+static u32 udpfsServerWord(const int ip[4])
+{
+    return (u32)(ip[0] & 0xFF) | ((u32)(ip[1] & 0xFF) << 8) | ((u32)(ip[2] & 0xFF) << 16) | ((u32)(ip[3] & 0xFF) << 24);
+}
+
 static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, config_set_t *configSet)
 {
     int index, compatmask, result;
@@ -1023,6 +1029,13 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     int vmc_files[2] = {-1, -1};
     udpfs_vmc_infos_t vmc_infos[2];
     vmc_superblock_t vmc_superblock;
+
+    // What the launch reads, and the handles it leaves to the game, must come from one server: on another the same
+    // name or number is another file, or none. With no address set, a dropped session can come back from another
+    // server, so the one connected is read here and compared after the last open (0 = none at that moment).
+    int server[4];
+    udpfsConnectedServer(server);
+    const u32 serverBefore = udpfsServerWord(server);
 
     // VMCs first, before any state is prepared: a card that is missing or bad may still be declined.
     memset(vmc_infos, 0, sizeof(vmc_infos));
@@ -1115,16 +1128,6 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
         return;
     }
     settings->iso_handle = iso_handle;
-    // Pin in-game udpfs_fhi to the server that owns this handle (else the filter udpfs_ioman was loaded
-    // with, 0 = any) so another UDPFS host on the LAN (such as xeRAbora) cannot answer in its place.
-    {
-        int srv[4];
-        udpfsConnectedServer(srv);
-        if ((srv[0] | srv[1] | srv[2] | srv[3]) == 0)
-            memcpy(srv, udpfsLoadedServerIp, sizeof(srv));
-        settings->server_ip = (u32)(srv[0] & 0xFF) | ((u32)(srv[1] & 0xFF) << 8) |
-                              ((u32)(srv[2] & 0xFF) << 16) | ((u32)(srv[3] & 0xFF) << 24);
-    }
 
     // Each VMC is opened read-write (iomanX FIO_O_RDWR) and kept open the same way, so mmce_mcemu can
     // write saves to it in game. udpfsd refuses a write open on a read-only share or a file already
@@ -1160,6 +1163,21 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
             memcpy(&((u32 *)&mmce_mcemu_irx)[slotWord], &vmc_infos[vmc_id], sizeof(udpfs_vmc_infos_t));
         }
     }
+
+    udpfsConnectedServer(server);
+    const u32 serverAfter = udpfsServerWord(server);
+    if (serverBefore != 0 && serverAfter != 0 && serverAfter != serverBefore) {
+        LOG("UDPFSSUPPORT: launch aborted, server %d.%d.%d.%d answered in place of the one that opened the files\n",
+            server[0], server[1], server[2], server[3]);
+        udpfsCloseFiles(iso_file, vmc_files);
+        sbUnprepare(&settings->common);
+        host::ui().msgBox(_l(_STR_UDPFS_SERVER_CHANGED), 0, NULL);
+        return;
+    }
+    // Pin in-game udpfs_fhi to the server that owns the handles (else the filter udpfs_ioman was loaded
+    // with, 0 = any) so another UDPFS host on the LAN (such as xeRAbora) cannot answer in its place.
+    const u32 owner = serverBefore != 0 ? serverBefore : serverAfter;
+    settings->server_ip = owner != 0 ? owner : udpfsServerWord(udpfsLoadedServerIp);
 
     // MMCE cross-device game-id (#261), before deinit frees `game`; slots with a VMC keep their card.
     sysAddHistoryRecord(filename);

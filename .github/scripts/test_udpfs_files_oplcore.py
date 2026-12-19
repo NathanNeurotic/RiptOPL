@@ -5,8 +5,9 @@ handle for it (ioctl2 0x80). After the reset the EE core loads udpfs_smap, udpfs
 and udpfs_cdvdman reads the disc through udpfs_fhi's "udpfsfhi" exports. A game's VMCs are opened
 read-write and kept open the same way; mmce_mcemu (the MMCE build, which UDPFS shares) moves their pages
 through udpfs_cdvdman's udpfs_vmc_read/udpfs_vmc_write, exported at the oplutils ordinals of MMCE's own
-page calls. This checks that wiring in the sources and runs the real in-game reader and VMC exports
-(device-udpfs.c) against a stub udpfs_fhi.
+page calls. This checks that wiring in the sources, runs the end of the real launch against a session that
+moves to another server, and runs the real in-game reader and VMC exports (device-udpfs.c) against a stub
+udpfs_fhi.
 """
 from pathlib import Path
 import re
@@ -73,7 +74,9 @@ check('_STR_NET_NEEDS_NEUTRINO' not in udpfs, 'udpfssupport.cpp: UDPFS Files is 
 check(launch.find('GAME_FORMAT_USBLD') < pick, 'launch: a split (UL) game is refused before either core')
 
 leg = function(udpfs, 'static void udpfsLaunchOplCore(', 'udpfssupport.cpp')
-order = ['sbPrepare(game, configSet, irx_size, static_cast<void **>(irx), &index, 1);',
+order = ['const u32 serverBefore = udpfsServerWord(server);',
+         'sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock)',
+         'sbPrepare(game, configSet, irx_size, static_cast<void **>(irx), &index, 1);',
          'settings = (struct cdvdman_settings_udpfs *)((u8 *)irx + index);',
          'sbEnsureIgrUsbDrivers(compatmask);',
          'settings->common.mediaLsnCount = sbGetMediaLsnCount(partname, isoBytes);',
@@ -85,6 +88,7 @@ order = ['sbPrepare(game, configSet, irx_size, static_cast<void **>(irx), &index
          'settings->iso_handle = iso_handle;',
          'vmc_files[vmc_id] = fileXioOpen(vmc_path, 0x3, 0666);',
          'nativeVmcSlotWord(&mmce_mcemu_irx, size_mmce_mcemu_irx, vmc_id, mmceMcemuSlots, sizeof(udpfs_vmc_infos_t))',
+         'const u32 serverAfter = udpfsServerWord(server);',
          'mmceSendGameID(game->startup, NULL, vmcMask);',
          'host::app().deinit(NO_EXCEPTION, itemList->mode);',
          'settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;',
@@ -105,7 +109,7 @@ vmc_bail = after[after.find('if (vmc_infos[vmc_id].fd < 0) {'):after.find('vmcMa
 check('fileXioClose(vmc_files[vmc_id]);' in vmc_bail and '_STR_ERR_VMC_CONTINUE' in vmc_bail and
       'udpfsCloseFiles(iso_file, vmc_files);\n                    sbUnprepare(&settings->common);\n                    return;' in vmc_bail,
       'udpfsLaunchOplCore: a VMC the server will not open read-write may be skipped; declining closes everything and stays in the menu')
-check(after.count('fileXioClose') == 1 and after.count('udpfsCloseFiles(') == 1,
+check(after.count('fileXioClose') == 1 and after.count('udpfsCloseFiles(') == 2,
       'udpfsLaunchOplCore: the ISO and the VMCs stay open across the reset')
 pre = leg[:leg.find('compatmask = sbPrepare(')]
 check('sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock) > 0' in pre and '_STR_ERR_VMC_CONTINUE' in pre,
@@ -203,12 +207,129 @@ check(0 <= core_init.find('udprdma_set_server(g_socket, g_only_server);') < core
 pc_launch = function(read('src/sources/pclaunch.cpp'), 'static void pcLaunch(', 'pclaunch.cpp')
 check('settings->iso_handle = l->handle;\n    settings->server_ip = raPcLaunchHostIP();' in pc_launch,
       'pclaunch.cpp: the handle goes with the PC that sent it')
-opl_launch = function(read('src/sources/udpfssupport.cpp'), 'static void udpfsLaunchOplCore(', 'udpfssupport.cpp')
-check('settings->iso_handle = iso_handle;' in opl_launch and
-      'udpfsConnectedServer(srv);' in opl_launch and
-      'if ((srv[0] | srv[1] | srv[2] | srv[3]) == 0)\n            memcpy(srv, udpfsLoadedServerIp, sizeof(srv));' in opl_launch and
-      'settings->server_ip = (u32)(srv[0] & 0xFF) | ((u32)(srv[1] & 0xFF) << 8) |\n                              ((u32)(srv[2] & 0xFF) << 16) | ((u32)(srv[3] & 0xFF) << 24);' in opl_launch,
-      'udpfssupport.cpp: a listed game pins server_ip to the connected server (else the filter the driver was loaded with, not an address still waiting for a restart), never leaving an earlier PC launch IP')
+# A listed game is pinned to the server its files were opened on. The real launch from its first open to its last,
+# with the session moving at each point where it can: with no address set, another server may take it over, and the
+# numbers the first one gave are then other files. Such a launch opens nothing in the game and returns to the menu.
+first_look = leg[leg.find('    int server[4];\n'):leg.find('    // VMCs first, before any state is prepared')]
+opens = leg[leg.find('    int iso_file = fileXioOpen('):leg.find('    // MMCE cross-device game-id (#261)')]
+server_program = r'''
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <initializer_list>
+typedef unsigned int u32;
+#define LOG(...) do { } while (0)
+#define UDPFS_DEVCTL_SERVER_IP 0x55460002
+enum { _STR_ERR_FILE_INVALID, _STR_ERR_VMC_CONTINUE, _STR_UDPFS_SERVER_CHANGED, NOTHING };
+static const char *const texts[] = {"invalid", "skip %s in slot %d?", "changed"};
+static const char *_l(int id) { return texts[id]; }
+struct cdvdman_settings_udpfs { struct { int unused; } common; int iso_handle; u32 server_ip; };
+typedef struct { int active, fd, flags, specs; } udpfs_vmc_infos_t;
+static u32 mmce_mcemu_irx[sizeof(udpfs_vmc_infos_t) / sizeof(u32)];
+static int size_mmce_mcemu_irx, mmceMcemuSlots[2];
+static int nativeVmcSlotWord(void *, int, int, int *, unsigned int) { return -1; }
+
+static const int A[4] = {10, 13, 24, 200}, B[4] = {10, 13, 24, 7}, DOWN[4] = {0, 0, 0, 0};
+enum { NEVER, WHILE_PREPARING, AFTER_ISO, AFTER_VMC1, AFTER_VMC2, IN_DIALOG };
+static const int *session, *moves_to; /* the connected server, and the one it moves to */
+static int moves_at;
+static void reached(int point) { if (point == moves_at) session = moves_to; }
+
+static int udpfsIomanModLoaded = 1, udpfsLoadedServerIp[4];
+static int fileXioDevctl(const char *, int cmd, void *, unsigned int, void *buf, unsigned int buflen)
+{
+    assert(cmd == UDPFS_DEVCTL_SERVER_IP && buflen == 4);
+    for (int i = 0; i < 4; i++)
+        ((unsigned char *)buf)[i] = session[i];
+    return session != DOWN;
+}
+static int files, opened, cards_refused, unprepared, shown;
+static int fileXioOpen(const char *, int flags, int)
+{
+    const int card = flags == 3;
+    if (card && cards_refused)
+        return -13;
+    files++;
+    reached(AFTER_ISO + opened++);
+    return opened;
+}
+static int fileXioIoctl2(int fd, int cmd, void *, unsigned int, void *, unsigned int) { assert(cmd == 0x80); return 40 + fd; }
+static int fileXioClose(int) { return --files; }
+static void sbUnprepare(void *) { unprepared++; }
+struct Ui {
+    void warning(const char *, int) { assert(0); }
+    int msgBox(const char *text, int, void *)
+    {
+        shown = text == texts[_STR_UDPFS_SERVER_CHANGED] ? _STR_UDPFS_SERVER_CHANGED : _STR_ERR_VMC_CONTINUE;
+        reached(IN_DIALOG);
+        return 1;
+    }
+};
+namespace host { static Ui &ui() { static Ui u; return u; } }
+''' + ''.join(function(udpfs, head, 'udpfssupport.cpp') for head in (
+    'static void udpfsConnectedServer(int ip[4])', 'static void udpfsCloseFiles(', 'static u32 udpfsServerWord(')) + r'''
+static u32 pinned; /* the server the game is given, as in a sockaddr */
+static const u32 not_started = 0xFFFFFFFF;
+static void launch(void)
+{
+    struct cdvdman_settings_udpfs image = {}, *settings = &image;
+    char partname[] = "udpfs:DVD/GAME.ISO", vmc_name[2][32] = {"CARD1", "CARD2"};
+    const char *udpfsPrefix = "udpfs:";
+    int vmc_id, size_mcemu_irx = 0, vmcMask = 0, vmc_files[2] = {-1, -1};
+    udpfs_vmc_infos_t vmc_infos[2] = {};
+    vmc_infos[0].active = vmc_infos[1].active = 1;
+    image.server_ip = 0x01020304; /* an earlier launch from the PC that did not boot */
+''' + first_look + r'''
+    reached(WHILE_PREPARING);
+''' + opens + r'''
+    assert(settings->iso_handle == 41 && vmcMask == (cards_refused ? 0 : 3));
+    (void)size_mcemu_irx;
+    pinned = settings->server_ip;
+}
+static u32 launchWith(const int *from, int point, const int *to)
+{
+    session = from;
+    moves_at = point;
+    moves_to = to;
+    files = opened = unprepared = 0;
+    shown = NOTHING;
+    pinned = not_started;
+    launch();
+    if (pinned == not_started)
+        assert(files == 0 && unprepared == 1 && shown == _STR_UDPFS_SERVER_CHANGED);
+    else
+        assert(files == (cards_refused ? 1 : 3) && unprepared == 0 && shown != _STR_UDPFS_SERVER_CHANGED);
+    return pinned;
+}
+int main(void)
+{
+    const u32 a = 0xC8180D0A;
+
+    assert(launchWith(A, NEVER, A) == a);
+    for (int point : {WHILE_PREPARING, AFTER_ISO, AFTER_VMC1, AFTER_VMC2})
+        assert(launchWith(A, point, B) == not_started);
+    /* A card the server will not open for writing: the question may wait for minutes. */
+    cards_refused = 1;
+    assert(launchWith(A, NEVER, A) == a && shown == _STR_ERR_VMC_CONTINUE);
+    assert(launchWith(A, IN_DIALOG, B) == not_started);
+    cards_refused = 0;
+
+    /* Down at one of the two looks: the handles are still those of the server seen at the other. */
+    assert(launchWith(A, AFTER_VMC2, DOWN) == a);
+    assert(launchWith(DOWN, WHILE_PREPARING, A) == a);
+    /* Down at both: the address the driver was loaded with, else any server. */
+    assert(launchWith(DOWN, NEVER, DOWN) == 0);
+    memcpy(udpfsLoadedServerIp, A, sizeof(A));
+    assert(launchWith(DOWN, NEVER, DOWN) == a);
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    cpp, exe = Path(tmp) / 'server.cpp', Path(tmp) / 'server'
+    cpp.write_text(server_program, encoding='utf-8')
+    built = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], capture_output=True, text=True)
+    ran = subprocess.run([str(exe)], capture_output=True, text=True) if built.returncode == 0 else built
+    check(ran.returncode == 0, 'udpfsLaunchOplCore: the game is pinned to the one server its files were opened on: ' + ran.stderr[:1500])
 check('#define I_mmce_read_offset DECLARE_IMPORT(6, mmce_read_offset)' in mcemu_utils and
       '#define I_mmce_write_offset DECLARE_IMPORT(7, mmce_write_offset)' in mcemu_utils and
       '#ifdef MMCE_DRIVER\nI_mmce_read_offset\nI_mmce_write_offset\n#endif' in mcemu_imports and 'UDPFS_DRIVER' not in mcemu_imports,

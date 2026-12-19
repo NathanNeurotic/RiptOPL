@@ -731,8 +731,6 @@ constexpr int CORE_IRX_ILINK = 0x80;
 #define CORE_IRX_UDPFS_FILES 0x2000 // OPL-core UDPFS Files game: udpfs_smap + udpfs_ministack + udpfs_fhi
 #define CORE_IRX_IGRMBOX 0x4000 // In-Game Menu on: igrmbox, the menu's mailbox (the silent pause, the held frame)
 
-// The OPL-core UDPBD / UDPFS modes (UDPFS Files included). Their driver owns the SMAP adapter in game,
-// so nothing else may put a network stack on it: no SMB/RA SMAP + SMSTCPIP pair, no udptty.
 static u32 gSysUdpfsBdServerIp = 0;
 
 void sysSetUdpfsBdServerIp(u32 ip)
@@ -740,6 +738,8 @@ void sysSetUdpfsBdServerIp(u32 ip)
     gSysUdpfsBdServerIp = ip;
 }
 
+// The OPL-core UDPBD / UDPFS modes (UDPFS Files included). Their driver owns the SMAP adapter in game,
+// so nothing else may put a network stack on it: no SMB/RA SMAP + SMSTCPIP pair, no udptty.
 static int sysModeIsNetBlock(const char *mode_str)
 {
     return !strcmp(mode_str, "BDM_UDP_MODE") || !strcmp(mode_str, "BDM_UFS_MODE") || !strcmp(mode_str, "UDPFS_MODE");

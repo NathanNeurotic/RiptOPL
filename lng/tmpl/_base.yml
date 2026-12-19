@@ -3240,4 +3240,7 @@ gui_strings:
   label: UDPFS_SERVER
   string: UDPFS server
 - label: HINT_UDPFS_SERVER
-  string: "Optional IP address of the UDPFS server. Leave 0.0.0.0 to discover automatically."
+  string: "Optional IP address of the UDPFS server. Leave 0.0.0.0 to discover automatically. Games on Neutrino still use the first server that answers."
+- comment: Shown when another UDPFS server took over while a game was being prepared, so the game was not started.
+  label: UDPFS_SERVER_CHANGED
+  string: "The game was not started: a different UDPFS server answered while it was being prepared. Enter your server's address as the UDPFS server in Network Settings, then try again."

@@ -805,6 +805,15 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
         return;
     }
 
+    // A UDPFS IMG device is a disk image on one server, and the sectors mapped below mean nothing on another. With
+    // no address set, a dropped session can come back from another server, so the one the game is pinned to is read
+    // before the first file is mapped and compared after the last.
+    int netBlockProtocol = bdmGetLoadedNetProtocol();
+    const bool udpfsImage = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && netBlockProtocol == NET_BOOT_UDPFS;
+    int udpfsServerIp[4] = {0, 0, 0, 0};
+    if (udpfsImage)
+        bdmGetLoadedUdpfsServerIp(udpfsServerIp);
+
     char vmc_name[32], vmc_path[256];
     int vmc_id, have_error, vmc_fragments, size_mcemu_irx = 0;
     bdm_vmc_infos_t bdm_vmc_infos;
@@ -1030,6 +1039,18 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
                        (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL,
                        game->startup, configSet);
 
+    if (udpfsImage) {
+        int now[4];
+        bdmGetLoadedUdpfsServerIp(now);
+        if (memcmp(now, udpfsServerIp, sizeof(now)) != 0) {
+            LOG("BDMSUPPORT launch aborted: UDPFS server %d.%d.%d.%d answered in place of %d.%d.%d.%d\n", now[0], now[1], now[2],
+                now[3], udpfsServerIp[0], udpfsServerIp[1], udpfsServerIp[2], udpfsServerIp[3]);
+            sbUnprepare(&settings->common);
+            host::ui().msgBox(_l(_STR_UDPFS_SERVER_CHANGED), 0, NULL);
+            return;
+        }
+    }
+
     if (gRememberLastPlayed) {
         configSetStr(configGetByType(CONFIG_LAST), "last_played", game->startup);
         host::app().saveConfig(CONFIG_LAST, 0);
@@ -1076,12 +1097,6 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     // Δ8: Neutrino never reaches this point (gNeutrinoLauncher.tryLaunch handled it at the top), so
     // everything from here on is the NATIVE (embedded cdvdman) launch only. The udp device gets
     // here when its game's Loader Core is <OPL>, or when its Neutrino leg fell back.
-    // Read before the teardown: which network block chain is resident decides the in-game modules,
-    // and the loaded UDPFS server IP keeps the replacement udpfs_bd aligned with the mapped device.
-    int netBlockProtocol = bdmGetLoadedNetProtocol();
-    int udpfsServerIp[4] = {0, 0, 0, 0};
-    if (netBlockProtocol == NET_BOOT_UDPFS)
-        bdmGetLoadedUdpfsServerIp(udpfsServerIp);
 
     // MMCE cross-device game-id (#261): push the disc id to a present SD2PSX/MemCard PRO2 (either slot)
     // so it switches its per-game folder, even though this game is not on the MMCE. Self-probes +

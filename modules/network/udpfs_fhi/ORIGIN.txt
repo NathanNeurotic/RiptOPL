@@ -24,4 +24,5 @@ LOCAL CHANGES vs upstream udpfs_fhi.c:
     (test_udpfs_shared_transport.py checks them), except irx_imports.h, which like imports.lst adds oplutils.
   - udpfs_fhi_start asks udpfs_cdvdman (oplutils [8]) for the one server the handle belongs to and binds the
     session to it (udpfs_core_set_server, udprdma_set_server): a game started from the PC must never read that
-    handle from another UDPFS server that answers the broadcast first. 0, a game from the list, takes any.
+    handle from another UDPFS server that answers the broadcast first. A game from the list gets the server the
+    menu opened it on. 0, when the menu could not tell, takes any.
