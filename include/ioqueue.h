@@ -31,6 +31,7 @@ public:
     bool hasPending() const { return head_ != NULL; }
     int pending(int type) const;
     unsigned int total(int type) const;
+    void debugStatus(char *buf, unsigned int size) const;
     // Drain and block (or unblock) new requests; timeoutTicks < 0 waits unbounded.
     int blockOps(int block, int timeoutTicks);
 
@@ -67,6 +68,8 @@ private:
     Request *tail_ = NULL;
     // The request the worker is executing (still linked at the head until it returns), or NULL.
     Request *volatile current_ = NULL;
+    volatile unsigned int debugStart_ = 0;
+    volatile unsigned int debugCompleted_ = 0;
 
     Handler handlers_[kMaxHandlers] = {};
     int handlerCount_ = 0;

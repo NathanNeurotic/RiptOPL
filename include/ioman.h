@@ -51,6 +51,7 @@ int ioHasPendingRequests(void);
  * frozen (one request that never finishes). Unsynchronised reads, display only.
  */
 int ioGetPending(int type);
+void ioDebugStatus(char *buf, unsigned int size);
 
 
 /** Helper thread safe printf */
