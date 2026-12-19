@@ -148,10 +148,10 @@ static int _ist(udp_socket_t *udp_socket, void *arg, const uint8_t *hdr, uint16_
             uint16_t service_id = disc.service_id;
             M_DEBUG("_ist: DISCOVERY svc=0x%04X\n", service_id);
 
-            if (service_id == s->service_id && _server_allowed(s, disc_pkt)) {
-                s->peer_ip = _source_ip(disc_pkt);
+            /* Not s->peer_ip: the sender is another console looking for its server. Only INFORM names ours, and
+             * this can arrive while udprdma_discover still waits for our server's MAC address. */
+            if (service_id == s->service_id && _server_allowed(s, disc_pkt))
                 SetEventFlag(s->event_flag, EF_RX_DISC);
-            }
             break;
         }
 

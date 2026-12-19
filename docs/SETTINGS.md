@@ -41,8 +41,8 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
   other setting: those stay in effect for this session and are included in a later save.
 * Four things write to the memory card at once, without Save Changes, and leaving the hub
   without saving does not undo them:
-  * accepting the restart offered after a network protocol or SMB Version change that needs one:
-    this saves every setting, including other unsaved changes, then restarts RiptOPL;
+  * accepting the restart offered after a network protocol, SMB Version or UDPFS server change that
+    needs one: this saves every setting, including other unsaved changes, then restarts RiptOPL;
   * POPSTARTER Network Settings, on **OK** (POPSTARTER's own `IPCONFIG.DAT` and `SMBCONFIG.DAT`);
   * its POPS UDPFS Network Settings sub-page, on **OK** (`SYS-CONF/IPCONFIG.DAT` and
     `UDPFSCONFIG.DAT`, and `POPSTARTER/PATHMAP.INI` when one of its three switches changed);
@@ -156,6 +156,7 @@ HTTP and [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md) for the RA rows.
 | --- | --- | --- |
 | Protocol | SMB, UDPFS, UDPBD, HTTP or NFS. | `network_protocol`, `net_protocol_pick` |
 | Access | UDPFS only: Files (filesystem share) or IMG (block image). | `udpfs_access` |
+| UDPFS server | UDPFS only, optional: the IP address of your server, for a network with more than one. 0.0.0.0 (the default) takes the first to answer. It covers the menu and games on the `<OPL>` core, not games on Neutrino ([why](NEUTRINO.md#requirements)). | `udpfs_ip` *(net)* |
 | SMB Version | SMB only: SMB2/3 (new installs) or SMBv1. | `smb_dialect` |
 | Advanced Options | Unlocks Ethernet Link Mode and the SMB port. Not saved. | |
 | Ethernet Link Mode | Auto or a fixed speed and duplex. | `eth_linkmode` *(net)* |
@@ -316,7 +317,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 | Devices | Drives | General & System: HDD spin-down, the In-Game Read Buffer rows, write operations |
 | Network | Connection | Network: Protocol, Access, SMB Version, Advanced Options, Ethernet Link Mode, Reconnect |
 | Network | This console | Network: the PS2's address rows |
-| Network | Server | Network: the PC's address, share, NFS and HTTP rows |
+| Network | Server | Network: the PC's address, share, UDPFS server, NFS and HTTP rows |
 | Display | Screen | Interface: Video Mode, Widescreen, position and overscan, GameID barcode |
 | Display | Text | Interface: font size, Show Legend, notifications |
 | Theme & Artwork | Theme, Artwork, Background | Theme Settings |

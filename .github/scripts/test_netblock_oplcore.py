@@ -3,7 +3,8 @@
 The udp BDM device used to be Neutrino-only. Now the native launch picks a ninth CDVDMAN variant
 (bdm_udp_cdvdman, which exports dev9 and bdm), hands the EE core BDM_UDP_MODE or BDM_UFS_MODE, and the
 EE core reloads the block chain the menu used after the IOP reset. This checks that wiring end to end
-in the sources and runs the real core picker (bdmNetBlockCoreLoader) against every config state.
+in the sources, runs the real core picker (bdmNetBlockCoreLoader) against every config state, and follows
+a UDPFS server's address from the menu's driver into the game's copy of it.
 """
 from pathlib import Path
 import re
@@ -30,6 +31,15 @@ def function(text, head, where):
         failures.append('%s: %s not found' % (where, head))
         return ''
     return text[i:text.index('\n}\n', i) + 3]
+
+
+def between(text, start, end, where):
+    i = text.find(start)
+    j = text.find(end, i)
+    if i < 0 or j < 0:
+        failures.append('%s: %s ... %s not found' % (where, start, end))
+        return ''
+    return text[i:j + len(end)]
 
 
 bdm = read('src/sources/bdmsupport.cpp')
@@ -140,6 +150,14 @@ read_at = launch.find('int netBlockProtocol = bdmGetLoadedNetProtocol();')
 teardown = launch.find('host::app().deinit(NO_EXCEPTION, itemList->mode);', read_at)
 check(read_at >= 0 and teardown > read_at,
       'bdmLaunchGame (bdmlaunch.cpp): the resident protocol is read before the teardown')
+native = function(launch, 'void BdmLauncher::launch(', 'src/sources/bdmlaunch.cpp')
+steps = ['bdmGetLoadedUdpfsServerIp(udpfsServerIp);', 'bdmCheckNativeVmcLayout(', 'USBMASS_IOCTL_GET_FRAGLIST',
+         'sbCheatsMissingContinue(', 'sbLoadPnachPatches(', 'bdmGetLoadedUdpfsServerIp(now);', 'if (gRememberLastPlayed)',
+         'host::app().deinit(']
+at = [native.find(s) for s in steps]
+check(all(a >= 0 for a in at) and at == sorted(at),
+      'BdmLauncher::launch: the UDPFS server is read before the first file is mapped and again after the last question '
+      '(missing or out of order: %r)' % [s for s, a in zip(steps, at) if a < 0])
 branch = launch[launch.find('} else if (bdmDriverIsUDPBD(bdmCurrentDriver)) {'):]
 branch = branch[:branch.find('\n    }\n')]
 check('FAKE_MODULE_FLAG_DEV9' in branch and 'FAKE_MODULE_FLAG_SMAP' in branch,
@@ -297,6 +315,137 @@ with tempfile.TemporaryDirectory() as directory:
     built = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], capture_output=True, text=True)
     ran = subprocess.run([str(exe)], capture_output=True, text=True) if built.returncode == 0 else built
     check(ran.returncode == 0, 'the address handed to the game: ' + ran.stderr[:1500])
+# 7. UDPFS IMG: the game's udpfs_bd is pinned to the server the menu's device comes from, also when no address is set
+# and the menu took the first server to answer. The production steps in order: the driver's record and the mstack:
+# device that answers for it, the loader's query, the launch's two looks at it, its packing and the patch into the
+# embedded module. A server that took the device over while the game's files were mapped stops the launch.
+xchg = read('modules/network/udpfs_ministack/src/ministack_xchg.c')
+server_program = r'''
+#include <assert.h>
+#include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include "modules/network/udpfs_ministack/include/mstack_xchg.h"
+typedef uint32_t u32;
+struct iomanX_iop_file_t;
+static uint32_t ms_ip_get_ip(void) { return 0xC0A8010A; }
+int mstack_xchg(const mstack_xchg_req_t *, mstack_xchg_reply_t *) { return -EIO; }
+''' + between(xchg, 'static volatile uint32_t xchg_udpfs_server', ';', 'ministack_xchg.c') + '\n' + \
+    function(xchg, 'void mstack_set_udpfs_server(uint32_t ip)', 'ministack_xchg.c') + \
+    function(xchg, 'static int xchg_devctl(', 'ministack_xchg.c') + r'''
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
+static int udpbdModLoaded, udpbdNicClaimed, udpfsBdLoadedServerIp[4], gUdpfsServerIp[4];
+static struct { int loadedNetProtocol() { return NET_BOOT_UDPFS; } } gBdmSupport;
+static int fileXioDevctl(const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
+{
+    assert(!strcmp(name, "mstack:") && ((uintptr_t)buf & 63) == 0); // the IOP writes it by DMA
+    return udpbdModLoaded ? xchg_devctl(NULL, "", cmd, arg, arglen, buf, buflen) : -ENODEV;
+}
+''' + function(bdm, 'void bdmGetLoadedUdpfsServerIp(int ip[4])', 'src/sources/bdmsupport.cpp') + \
+    'static u32 gSysUdpfsBdServerIp;\n' + function(system, 'void sysSetUdpfsBdServerIp(u32 ip)', 'src/platform/system.cpp') + \
+    between(read('modules/network/udpfs_bd/src/main.c'), 'static volatile struct\n{', '0u};', 'udpfs_bd/src/main.c') + r'''
+static u32 udpfs_bd_irx[64];
+static int size_udpfs_bd_irx = sizeof(udpfs_bd_irx);
+#define LOG(...) do { } while (0)
+enum { _STR_UDPFS_SERVER_CHANGED = 7 };
+static int _l(int id) { return id; }
+static int unprepared, told;
+static void sbUnprepare(void *) { unprepared++; }
+struct Ui { void msgBox(int text, int, void *) { told = text; } };
+namespace host { static Ui &ui() { static Ui u; return u; } }
+static int loadedProtocol = NET_BOOT_UDPFS;
+static int bdmGetLoadedNetProtocol(void) { return loadedProtocol; }
+static struct { char bdmDriver[8]; } device = {"udp"}, *pDeviceData = &device;
+static int bdmDriverIsUDPBD(const char *driver) { return !strcmp(driver, "udp"); }
+static bool started;        /* the launch went on ... */
+static int launchServer[4]; /* ... with this server */
+/* The launch's two looks at the server. In between it maps the game's files, and another server may take over. */
+static void map_files(u32 takes_over)
+{
+    struct { struct { int unused; } common; } image = {}, *settings = &image;
+''' + between(native, '    int netBlockProtocol = bdmGetLoadedNetProtocol();', 'bdmGetLoadedUdpfsServerIp(udpfsServerIp);', 'src/sources/bdmlaunch.cpp') + r'''
+    if (takes_over)
+        mstack_set_udpfs_server(takes_over);
+''' + between(native, '    if (udpfsImage) {\n        int now[4];', '\n    }\n', 'src/sources/bdmlaunch.cpp') + r'''
+    started = true;
+    memcpy(launchServer, udpfsServerIp, sizeof(launchServer));
+}
+static bool starts(u32 takes_over)
+{
+    started = false;
+    unprepared = told = 0;
+    map_files(takes_over);
+    assert(started ? unprepared == 0 && told == 0 : unprepared == 1 && told == _STR_UDPFS_SERVER_CHANGED);
+    return started;
+}
+/* What the game's udpfs_bd starts with: the menu's copy, as the launch leaves it. */
+static u32 launch(void)
+{
+    const size_t at = 37, words_in = sizeof(udpfs_bd_default_server) / sizeof(u32);
+    u32 before[64];
+    int udpfsServerIp[4];
+    assert(starts(0));
+    memcpy(udpfsServerIp, launchServer, sizeof(udpfsServerIp));
+    {
+        ''' + between(launch, 'u32 serverIp = ', 'sysSetUdpfsBdServerIp(serverIp);', 'src/sources/bdmlaunch.cpp') + r'''
+    }
+    memset(udpfs_bd_irx, 0x55, sizeof(udpfs_bd_irx));
+    memcpy(&udpfs_bd_irx[at], (const void *)&udpfs_bd_default_server, sizeof(udpfs_bd_default_server));
+    memcpy(before, udpfs_bd_irx, sizeof(before));
+    {
+        ''' + between(system, 'u32 serverIp = gSysUdpfsBdServerIp;', 'break;\n            }\n        }', 'src/platform/system.cpp') + r'''
+    }
+    for (size_t i = 0; i < 64; i++) // only the address, the struct's last word, may change
+        assert(i == at + words_in - 1 || udpfs_bd_irx[i] == before[i]);
+    return udpfs_bd_irx[at + words_in - 1];
+}
+static void address(int ip[4], u32 value)
+{
+    for (int i = 0; i < 4; i++)
+        ip[i] = (value >> (24 - 8 * i)) & 0xFF;
+}
+int main(void)
+{
+    const u32 menu = 0x0A0D18C8, other = 0x0A0D1807;
+
+    /* No address set. Until a server answers, the game may use any; then it keeps the menu's. */
+    udpbdNicClaimed = udpbdModLoaded = 1;
+    assert(launch() == 0);
+    mstack_set_udpfs_server(menu);
+    assert(launch() == menu);
+    /* An address saved since, its restart declined, does not move the device. */
+    address(gUdpfsServerIp, other);
+    assert(launch() == menu);
+    mstack_set_udpfs_server(other); // a reconnect found another server
+    assert(launch() == other);
+    /* Another one answers while the files are mapped: those sectors are not on its image. The next launch is fine. */
+    assert(!starts(menu) && launch() == menu);
+    assert(starts(menu)); // the same server after a short break
+    /* No other device cares: a UDPBD one, or USB while the UDPFS driver is loaded. */
+    loadedProtocol = NET_BOOT_UDPBD;
+    assert(starts(other));
+    loadedProtocol = NET_BOOT_UDPFS;
+    strcpy(device.bdmDriver, "usb");
+    assert(starts(menu));
+    strcpy(device.bdmDriver, "udp");
+
+    /* An address set before the driver loaded counts from the start, also without the mstack: device. */
+    address(udpfsBdLoadedServerIp, menu);
+    mstack_set_udpfs_server(0);
+    assert(launch() == menu);
+    udpbdModLoaded = 0;
+    assert(launch() == menu);
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as directory:
+    cpp, exe = Path(directory) / 'server.cpp', Path(directory) / 'server'
+    cpp.write_text(server_program, encoding='utf-8')
+    built = subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-I' + str(root), str(cpp), '-o', str(exe)],
+                           capture_output=True, text=True)
+    ran = subprocess.run([str(exe)], capture_output=True, text=True) if built.returncode == 0 else built
+    check(ran.returncode == 0, 'the UDPFS server the game is pinned to: ' + ran.stderr[:1500])
 check('cfMode ? 0 : host::launch().raWorkBytes(' not in system and 'if (sysModeHasNoRATelemetry(mode_str)) {' in system,
       'system.cpp: every RA gate goes through sysModeHasNoRATelemetry')
 
@@ -305,4 +454,4 @@ if failures:
     for f in failures:
         print('  - ' + f)
     sys.exit(1)
-print('net-block OPL core: picker, launch, CDVDMAN variant, EE reload and module packing all wired')
+print('net-block OPL core: picker, launch, CDVDMAN variant, EE reload, module packing and UDPFS server all wired')

@@ -731,6 +731,13 @@ constexpr int CORE_IRX_ILINK = 0x80;
 #define CORE_IRX_UDPFS_FILES 0x2000 // OPL-core UDPFS Files game: udpfs_smap + udpfs_ministack + udpfs_fhi
 #define CORE_IRX_IGRMBOX 0x4000 // In-Game Menu on: igrmbox, the menu's mailbox (the silent pause, the held frame)
 
+static u32 gSysUdpfsBdServerIp = 0;
+
+void sysSetUdpfsBdServerIp(u32 ip)
+{
+    gSysUdpfsBdServerIp = ip;
+}
+
 // The OPL-core UDPBD / UDPFS modes (UDPFS Files included). Their driver owns the SMAP adapter in game,
 // so nothing else may put a network stack on it: no SMB/RA SMAP + SMSTCPIP pair, no udptty.
 static int sysModeIsNetBlock(const char *mode_str)
@@ -984,6 +991,18 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount++].ptr = (void *)&smap_udpbd_irx;
     }
     if (modules & CORE_IRX_UDPFS) {
+        // Patch udpfs_bd_irx's embedded default server IP (0 = accept any) with the server that owns
+        // the mapped BDM device, without adding bytes to ee_core.
+        u32 serverIp = gSysUdpfsBdServerIp;
+        gSysUdpfsBdServerIp = 0;
+        u32 *words = (u32 *)&udpfs_bd_irx;
+        size_t count = (size_t)size_udpfs_bd_irx / sizeof(u32);
+        for (size_t i = 0; i + 2 < count; i++) {
+            if (words[i] == 0x55465353u && words[i + 1] == 0x42444950u) {
+                words[i + 2] = serverIp;
+                break;
+            }
+        }
         irxptr_tab[modcount].info = size_udpfs_smap_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_SMAP);
         irxptr_tab[modcount++].ptr = (void *)&udpfs_smap_irx;
         irxptr_tab[modcount].info = size_udpfs_ministack_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_MINISTACK);

@@ -300,6 +300,19 @@ struct UIItem diaNetConfig[] = {
     {UI_BUTTON, NETCFG_HTTP_TEST, 1, 1, _STR_HINT_HTTP_TEST, 0, 0, {.label = {NULL, _STR_TEST}}},
     {UI_BREAK},
 
+    //  ---- Optional UDPFS server IP filter. 0.0.0.0 discovers automatically; a non-zero address
+    //  pins udpfs_ioman / udpfs_bd to that server. Hidden unless the protocol row is UDPFS.
+    {UI_LABEL, NETCFG_LBL_UDPFS_SERVER, 1, 1, -1, -40, 0, {.label = {NULL, _STR_UDPFS_SERVER}}},
+    {UI_SPACER},
+    {UI_INT, NETCFG_UDPFS_IP_0, 1, 1, _STR_HINT_UDPFS_SERVER, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_LABEL, NETCFG_UDPFS_DOT_0, 1, 1, -1, 0, 0, {.label = {".", -1}}},
+    {UI_INT, NETCFG_UDPFS_IP_1, 1, 1, _STR_HINT_UDPFS_SERVER, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_LABEL, NETCFG_UDPFS_DOT_1, 1, 1, -1, 0, 0, {.label = {".", -1}}},
+    {UI_INT, NETCFG_UDPFS_IP_2, 1, 1, _STR_HINT_UDPFS_SERVER, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_LABEL, NETCFG_UDPFS_DOT_2, 1, 1, -1, 0, 0, {.label = {".", -1}}},
+    {UI_INT, NETCFG_UDPFS_IP_3, 1, 1, _STR_HINT_UDPFS_SERVER, 0, 0, {.intvalue = {0, 0, 0, 255}}},
+    {UI_BREAK},
+
     // POPSTARTER Network Settings (its own IPCONFIG.DAT / SMBCONFIG.DAT editor) is reached from the
     // POPSTARTER page only: it is POPSTARTER's server setup, not the PS2's network setup.
 
@@ -2422,19 +2435,19 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - mystyq - nuno6573 - Okeanos", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - MrSlopster - mystyq", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"oMrRexD - pcm720 - Pentaa555 - Polo35 - RandQalan", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"nuno6573 - Okeanos - oMrRexD - pcm720 - Pentaa555", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"reprep - Rmarinho01 - sahlberg - saildot4k", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Polo35 - RandQalan - reprep - Rmarinho01 - sahlberg", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"seaweedflow - shaan - ShaolinAssassin - SP193", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"saildot4k - seaweedflow - shaan - ShaolinAssassin - SP193", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},

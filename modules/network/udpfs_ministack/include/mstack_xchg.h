@@ -18,6 +18,10 @@
 #define MSTACK_XCHG_REQ_MAX    256
 #define MSTACK_XCHG_REPLY_MAX  1016 /* reply struct = 1024 bytes, a 64-byte multiple for the EE DMA */
 
+/* buf <- the address of the server udpfs_bd's device comes from, written as MSTACK_DEVCTL_GET_IP does.
+ * Returns 4, or 0 until udpfs_bd has found a server. A launch gives it to the game's own udpfs_bd. */
+#define MSTACK_DEVCTL_UDPFS_SERVER 0x4D530003
+
 /* dst_ip and src_ip are in network byte order, as sin_addr.s_addr. */
 typedef struct
 {
@@ -38,5 +42,8 @@ typedef struct
 } mstack_xchg_reply_t;
 
 #define MSTACK_XCHG_REQ_HDR ((unsigned int)(sizeof(mstack_xchg_req_t) - MSTACK_XCHG_REQ_MAX))
+
+/* IOP only: udpfs_bd records that server here (IP_ADDR order). */
+void mstack_set_udpfs_server(uint32_t ip);
 
 #endif /* MSTACK_XCHG_H */

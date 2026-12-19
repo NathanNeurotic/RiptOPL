@@ -257,6 +257,8 @@ static int udpfsGetModulesLoaded() { return udpfs; }
 static int bdmIsUDPBDLoaded() { return udpbd; }
 static int bdmGetLoadedNetProtocol() { return NET_BOOT_UDPBD; }
 static int ethGetRequestedSmbDialect() { return -1; }
+static int udpfsServerIpNeedsRestart() { return 0; }
+static int bdmUdpfsServerIpNeedsRestart() { return 0; }
 ''' + busy + function(gui, 'static int guiGetResidentNetProtocol(void)') + function(gui, 'int guiNetProtocolNeedsRestart(void)') + r'''
 static int asks(int protocol) { gNetworkProtocol = protocol; return guiNetProtocolNeedsRestart(); }
 int main()

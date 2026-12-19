@@ -14,6 +14,7 @@
 
 #include "main.h"
 #include "udpfs_core.h"
+#include "mstack_xchg.h" /* mstack_set_udpfs_server */
 
 
 /* Block device handle - pre-opened by server */
@@ -129,6 +130,10 @@ static int udpfs_bd_try_connect(void)
     g_udpbd.write = udpfs_bd_write;
     g_udpbd.flush = udpfs_bd_flush;
     g_udpbd.stop = udpfs_bd_stop;
+
+    /* Name the server before the device appears, for a launch to pin the game's udpfs_bd to. It stays
+     * recorded while the session is down: the device a launch has already mapped is still that server's. */
+    mstack_set_udpfs_server(udpfs_core_server_ip());
 
     /* Connect to BDM */
     bdm_connect_bd(&g_udpbd);

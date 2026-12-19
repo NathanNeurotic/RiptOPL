@@ -220,6 +220,15 @@ enum UI_ITEMS {
     NETCFG_NFS_EXPORT,
     NETCFG_LBL_NFS_WRITES,
     NETCFG_NFS_WRITES,
+    // Optional UDPFS server IP filter (Network Protocol UDPFS). Appended so existing runs stay intact.
+    NETCFG_LBL_UDPFS_SERVER,
+    NETCFG_UDPFS_IP_0,
+    NETCFG_UDPFS_IP_1,
+    NETCFG_UDPFS_IP_2,
+    NETCFG_UDPFS_IP_3,
+    NETCFG_UDPFS_DOT_0,
+    NETCFG_UDPFS_DOT_1,
+    NETCFG_UDPFS_DOT_2,
     // UDPFS Assault PATHMAP.INI options on the POPS UDPFS page, a consecutive run (bit i = _0 + i).
     NETCFG_POPS_PATHMAP_0,
     NETCFG_POPS_PATHMAP_1,

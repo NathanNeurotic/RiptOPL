@@ -148,6 +148,9 @@ int bdmEnsureTypedSource(int bdmType, u32 timeoutMs);
 // not gNetBootProtocol, for anything DESCRIBING the live device -- the picker can change without a
 // reboot while the loaded IRX cannot.
 int bdmGetLoadedNetProtocol(void);
+// The server udpfs_bd's device comes from. Until it has found one, the filter it was loaded with (0.0.0.0 = any).
+void bdmGetLoadedUdpfsServerIp(int ip[4]);
+int bdmUdpfsServerIpNeedsRestart(void);            // 1 if udpfs_bd is resident with a different server IP filter than gUdpfsServerIp
 int bdmSupportIsUDPBD(const item_list_t *support); // 1 if this support is the UDPBD block device (UDPBD or UDPFS block)
 int bdmModeIsPCCF(int mode);                       // 1 if this BDM mode slot is the PC CARD CF device
 int bdmModeIsUSB(int mode);                        // 1 if this BDM mode slot is a USB mass-storage device

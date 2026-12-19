@@ -316,6 +316,8 @@ Code credit:
   - Fgr-35 (freergam3r) - wired Xbox 360 controller support in the menu and in-game PADEMU,
     from his OPL fork (github.com/Fgr-35/opl-with-shanwan-x360-one-support-and-fix-for-gt4-IGR),
     and the ShanWan 2563:0575 pad findings (github.com/Fgr-35/Modified-drivers-for-usb-controller-in-opl).
+  - MrSlopster - the UDPFS server setting: found why a second UDPFS server on the network left the
+    game list empty, and wrote and tested on a real PS2 the fix (issue #828, PR #834).
 
 Cheat pack (the standard kit's CHT/cht.tar, tools/cheat_pack.py):
   - El_isra and the OPL-Widescreen-Cheats contributors - master codes and widescreen codes
@@ -391,3 +393,4 @@ row has no confirmed public profile):
   Pentaa555            https://github.com/Pentaa555
   Windows10User2       https://github.com/Windows10User2
   Rmarinho01           https://github.com/Rmarinho01
+  MrSlopster           https://github.com/MrSlopster

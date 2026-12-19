@@ -48,3 +48,4 @@ in slot 7 and answer devctl 0x55460001 without network traffic or the UDPFS lock
 The C++ loader queues a one-shot GUI warning. Keep this change when re-vendoring.
 Local server query: devctl 0x55460002 answers the connected server's address (udpfs_core_server_ip in
 ../udpfs_shared/src), which the loader compares with POPSTARTER's UDPFSCONFIG.DAT. Keep it when re-vendoring.
+Local server filter (#828): main.c takes server=A.B.C.D and then accepts that server only. Keep it when re-vendoring.

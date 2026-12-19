@@ -15,12 +15,10 @@
 /* Initialize core UDPFS (socket + discovery) */
 int udpfs_core_init(void);
 
-#ifdef FEATURE_UDPFS_FHI
 /* Accept only the server at this address (IP_ADDR; 0 = any) in every later
  * udpfs_core_init, reconnects included.
  */
 void udpfs_core_set_server(uint32_t ip);
-#endif
 
 /* Cleanup core UDPFS */
 void udpfs_core_exit(void);
@@ -28,7 +26,7 @@ void udpfs_core_exit(void);
 /* Query connection status (returns 1 if connected, 0 otherwise) */
 int udpfs_core_is_connected(void);
 
-/* Address of the connected server, IP_ADDR() order, 0 while disconnected (udpfs_ioman only) */
+/* Address of the connected server, IP_ADDR() order, 0 while disconnected */
 uint32_t udpfs_core_server_ip(void);
 
 /* Open file or directory

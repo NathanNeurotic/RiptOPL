@@ -14,4 +14,7 @@
 #define I_udp_packet_send_ll DECLARE_IMPORT(6, udp_packet_send_ll)
 #define I_arp_ip_conflict    DECLARE_IMPORT(7, arp_ip_conflict)
 
+/* mstack_xchg.h */
+#define I_mstack_set_udpfs_server DECLARE_IMPORT(8, mstack_set_udpfs_server)
+
 #endif

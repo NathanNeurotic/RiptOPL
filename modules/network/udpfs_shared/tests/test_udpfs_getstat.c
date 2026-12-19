@@ -10,7 +10,7 @@
  *   - on the second kind the stat comes from OPEN_REPLY, and the handle is closed again;
  *   - a folder that the server will not open as a file is opened as a folder;
  *   - a missing path reports the server's own error and leaves no handle open.
- * Also: udpfs_core_server_ip() keeps the server's address when another PS2 looks for a server.
+ * Also: udpfs_core_server_ip() names the server while connected, and the filter reaches the transport.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +30,8 @@ static uint8_t requests[16];
 static int request_count, open_handles;
 static void *rx_buffer;
 
-static uint32_t peer_ip; /* the transport's: every DISCOVERY and INFORM received sets it */
+static uint32_t peer_ip; /* the transport's: the server that answered */
+static uint32_t only_server_seen;
 static int connected = 1;
 
 static int failures;
@@ -54,6 +55,11 @@ udprdma_socket_t *udprdma_create(uint16_t port, uint16_t service_id)
     return &the_socket;
 }
 void udprdma_destroy(udprdma_socket_t *socket) { (void)socket; }
+void udprdma_set_server(udprdma_socket_t *socket, uint32_t ip)
+{
+    (void)socket;
+    only_server_seen = ip;
+}
 int udprdma_discover(udprdma_socket_t *socket, uint32_t timeout_ms)
 {
     (void)socket;
@@ -169,11 +175,17 @@ int main(void)
     iox_stat_t st;
 
     check("no server address before the first connection", udpfs_core_server_ip() == 0);
+    only_server_seen = 0xDEADBEEF;
     peer_ip = 0x0A0D18C8; /* 10.13.24.200 answers */
     udpfs_core_init();
+    check("default server filter is 0 (accept any)", only_server_seen == 0);
     check("server address after connecting", udpfs_core_server_ip() == 0x0A0D18C8);
-    peer_ip = 0x0A0D1824; /* a DISCOVERY from another PS2, 10.13.24.36 */
-    check("another PS2 looking for a server is not the server", udpfs_core_server_ip() == 0x0A0D18C8);
+    udpfs_core_set_server(0xC0A8B90A); /* 192.168.185.10 */
+    udpfs_core_init();
+    check("pinned server filter passed to udprdma_set_server", only_server_seen == 0xC0A8B90A);
+    udpfs_core_set_server(0);
+    udpfs_core_init();
+    check("cleared server filter restores accept-any", only_server_seen == 0);
     connected = 0;
     check("no server address while disconnected", udpfs_core_server_ip() == 0);
     connected = 1;

@@ -9,6 +9,8 @@
  * port slots and no unbind), and the PC answers to the address and port written in the request
  * text. The reply is copied in the SMAP receive context and picked up by polling, so the exchange
  * needs no kernel objects and shares no lock with UDPFS traffic.
+ *
+ * The device also answers two addresses: the ministack's own, and the UDPFS server udpfs_bd uses.
  */
 #include <errno.h>
 #include <stddef.h>
@@ -40,6 +42,8 @@ static volatile uint16_t xchg_len;
 /* FIFO reads start at frame offset 40 (word-aligned, the UDP checksum), so the payload is at +2.
    Room for the largest reply plus that offset, rounded up to whole words. */
 static uint8_t xchg_rx[MSTACK_XCHG_REPLY_MAX + 8] __attribute__((aligned(64)));
+
+static volatile uint32_t xchg_udpfs_server; /* IP_ADDR order; 0 = none yet */
 
 #define XCHG_FIFO_OFFSET 40 /* ETH 14 + IP 20 + UDP 8 = 42: read from the word below */
 #define XCHG_ANY_SOURCE  0xFFFFFFFF
@@ -120,6 +124,11 @@ int mstack_xchg(const mstack_xchg_req_t *req, mstack_xchg_reply_t *reply)
     return xchg_len;
 }
 
+void mstack_set_udpfs_server(uint32_t ip)
+{
+    xchg_udpfs_server = ip;
+}
+
 static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
 {
     const mstack_xchg_req_t *req = (const mstack_xchg_req_t *)arg;
@@ -128,8 +137,8 @@ static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *ar
     (void)name;
     if (cmd == MSTACK_DEVCTL_VERSION)
         return MSTACK_XCHG_VERSION;
-    if (cmd == MSTACK_DEVCTL_GET_IP) {
-        uint32_t ip = ms_ip_get_ip();
+    if (cmd == MSTACK_DEVCTL_GET_IP || cmd == MSTACK_DEVCTL_UDPFS_SERVER) {
+        uint32_t ip = cmd == MSTACK_DEVCTL_GET_IP ? ms_ip_get_ip() : xchg_udpfs_server;
         uint8_t *out = (uint8_t *)buf;
         if (out == NULL || buflen < 4)
             return -EINVAL;
@@ -137,7 +146,7 @@ static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *ar
         out[1] = ip >> 16;
         out[2] = ip >> 8;
         out[3] = ip;
-        return 4;
+        return cmd == MSTACK_DEVCTL_UDPFS_SERVER && ip == 0 ? 0 : 4; /* 0: no server yet */
     }
     if (cmd != MSTACK_DEVCTL_UDP_XCHG || req == NULL || arglen < MSTACK_XCHG_REQ_HDR ||
         req->len > MSTACK_XCHG_REQ_MAX || arglen < MSTACK_XCHG_REQ_HDR + req->len ||

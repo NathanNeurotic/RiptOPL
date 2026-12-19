@@ -173,6 +173,8 @@ static t_ip_info liveIp = {};
 static struct ip4_addr liveDns = {};
 
 static int bdmIsUDPBDLoaded() { return udpbdLoaded; }
+static int udpfsServerIpNeedsRestart() { return 0; }
+static int bdmUdpfsServerIpNeedsRestart() { return 0; }
 static int bdmGetLoadedNetProtocol() { return NET_BOOT_UDPBD; }
 static int udpfsGetModulesLoaded() { return udpfsLoaded; }
 static int requestedSmbDialect = -1;

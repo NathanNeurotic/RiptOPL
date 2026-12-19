@@ -1638,6 +1638,15 @@ void configReadNetwork(config_set_t *configNet)
     configGetStrCopy(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath, sizeof(gHttpBasePath));
     httpNormalizeBasePath(gHttpBasePath, sizeof(gHttpBasePath));
 
+    if (configGetStr(configNet, CONFIG_NET_UDPFS_IP_ADDR, &temp)) {
+        int ip[4];
+        if (sscanf(temp, "%d.%d.%d.%d", &ip[0], &ip[1], &ip[2], &ip[3]) == 4 &&
+            ip[0] >= 0 && ip[0] <= 255 && ip[1] >= 0 && ip[1] <= 255 &&
+            ip[2] >= 0 && ip[2] <= 255 && ip[3] >= 0 && ip[3] <= 255) {
+            memcpy(gUdpfsServerIp, ip, sizeof(gUdpfsServerIp));
+        }
+    }
+
     configGetStrCopy(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport, sizeof(gNfsExport));
     configGetStrCopy(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport, sizeof(gNfsEmberExport));
     configGetInt(configNet, CONFIG_NET_NFS_WRITES, &gNfsWrites);
@@ -2442,6 +2451,8 @@ static void _saveConfig()
         configSetStr(configNet, CONFIG_NET_HTTP_IP_ADDR, temp);
         configSetInt(configNet, CONFIG_NET_HTTP_PORT, gHttpPort);
         configSetStr(configNet, CONFIG_NET_HTTP_BASE_PATH, gHttpBasePath);
+        snprintf(temp, sizeof(temp), "%d.%d.%d.%d", gUdpfsServerIp[0], gUdpfsServerIp[1], gUdpfsServerIp[2], gUdpfsServerIp[3]);
+        configSetStr(configNet, CONFIG_NET_UDPFS_IP_ADDR, temp);
         configSetStr(configNet, CONFIG_NET_NFS_EXPORT, gNfsExport);
         configSetStr(configNet, CONFIG_NET_NFS_EMBER_EXPORT, gNfsEmberExport);
         configSetInt(configNet, CONFIG_NET_NFS_WRITES, gNfsWrites);

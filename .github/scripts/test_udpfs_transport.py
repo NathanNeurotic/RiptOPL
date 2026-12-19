@@ -40,12 +40,16 @@ def main():
         flags = ["-I" + str(ROOT / path) for path in targets["udpfs_ioman"]["include_dirs"]]
         flags += ["-D" + value for value in targets["udpfs_ioman"]["defines"]]
         run("getstat", TESTS / "test_udpfs_getstat.c", flags)
+        # udpfs_bd.c logs a 64-bit count with %u, which the host's printf would reject.
+        flags = ["-I" + str(ROOT / path) for path in targets["udpfs_bd"]["include_dirs"]]
+        flags += ["-D" + value for value in targets["udpfs_bd"]["defines"]] + ["-Wno-format"]
+        run("bd_server", TESTS / "test_udpfs_bd_server.c", flags)
         run("announce", TESTS / "test_ministack_announce.c", [])
         run("conflict", TESTS / "test_ministack_conflict.c", [])
         run("xchg", TESTS / "test_ministack_xchg.c", ["-I" + str(NETWORK / "udpfs_ministack/src")])
         run("rx_length", TESTS / "test_ministack_rx_length.c", [])
         run("ack_wrap", NETWORK / "udpfs_ioman/tests/test_ack_sequence.c", [])
-    print("PASS: UDPFS Files/IMG sessions, stat on open-only servers, ACK wrap, discovery ARP, real IP-conflict handler, frame length and mstack: exchange")
+    print("PASS: UDPFS Files/IMG sessions, stat on open-only servers, the server udpfs_bd names, ACK wrap, discovery ARP, real IP-conflict handler, frame length and mstack: exchange")
 
 
 if __name__ == "__main__":

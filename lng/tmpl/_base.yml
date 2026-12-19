@@ -3236,3 +3236,11 @@ gui_strings:
 - comment: Shown once before launching an OPL-core game when an internal HDD IGR Path is set on a RiptOPLite build that omits the required HDD drivers.
   label: IGR_HDD_DRIVERS_MISSING
   string: "This build does not include the internal HDD drivers needed for that IGR Path. Use a full RiptOPL build, RiptOPLite with HDD support, or an mc0:/ or mass:/ path. IGR will fall back to the PS2 browser."
+- comment: Optional UDPFS server IP filter on the Network page. 0.0.0.0 discovers automatically.
+  label: UDPFS_SERVER
+  string: UDPFS server
+- label: HINT_UDPFS_SERVER
+  string: "Optional IP address of the UDPFS server. Leave 0.0.0.0 to discover automatically. Games on Neutrino still use the first server that answers."
+- comment: Shown when another UDPFS server took over while a game was being prepared, so the game was not started.
+  label: UDPFS_SERVER_CHANGED
+  string: "The game was not started: a different UDPFS server answered while it was being prepared. Enter your server's address as the UDPFS server in Network Settings, then try again."
