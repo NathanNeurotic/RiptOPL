@@ -2754,7 +2754,7 @@ bool thmCanWarmArt(item_list_t *list, const char *startup)
 {
     if (!gEnableArt || list == NULL || startup == NULL || startup[0] == '\0')
         return false;
-    if (cacheHasPendingArt() || cacheArtNavActive())
+    if (cacheHasPendingArt())
         return false;
     if (cacheRequestIsSIO2(list, startup))
         return false;
@@ -2790,8 +2790,8 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // Ask for the selected row's cover first, then warm up to 2 neighbours per side once the
-        // art queue is idle and the local ART/ index is ready (never on SIO2 or network transports).
+        // Ask for the selected cover first. Use spare worker time to warm neighbours, even
+        // during navigation, on local non-SIO2 devices with a ready ART index.
         image_cache_t *selectedCache = NULL;
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
             !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
@@ -2808,8 +2808,10 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
         const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
         if (selectedCache != NULL && selectedCache->count() > 2 && thmCanWarmArt(list, selStartup)) {
             submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
+            const int firstSide = getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1) ? 1 : 0;
             for (int step = 0; step < 2; step++) {
-                for (int side = 0; side < 2; side++) {
+                for (int s = 0; s < 2; s++) {
+                    const int side = (firstSide + s) % 2;
                     submenu_list_t *walk = walkSide[side];
                     submenu_list_t *cand = side ? walk->prev : walk->next;
                     if (cand == NULL || cand == walk)

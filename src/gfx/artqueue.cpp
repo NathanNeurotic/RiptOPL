@@ -76,7 +76,7 @@ load_image_request_t *ArtQueue::pop()
     load_image_request_t *req = NULL;
 
     DIntr();
-    if (holdStarts_ || navHeldFrames_ >= ART_SCROLL_DEFER_FRAMES) {
+    if (holdStarts_) {
         EIntr();
         return NULL;
     }
@@ -171,6 +171,5 @@ void ArtQueue::reset()
     queued_ = 0;
     active_ = 0;
     navActive_ = 0;
-    navHeldFrames_ = 0;
     holdStarts_ = 0;
 }

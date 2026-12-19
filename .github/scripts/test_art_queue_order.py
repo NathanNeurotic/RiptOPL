@@ -318,26 +318,41 @@ int main(void)
     }
     drain();
 
-    // 7. Held-scroll defer: holding a direction for ART_SCROLL_DEFER_FRAMES defers non-SIO2 pops
-    //    until released, while single taps (1-3 frames) start immediately.
+    // 7. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
+    //    priority over lookahead, SIO2 still waits, and the explicit launch hold still wins.
     load_image_request_t usbCov = {.sio2 = 0, .tier = ART_TIER_PRIORITY, .value = (char *)"USB_COV"};
-    gArtQ.pushFront(&usbCov);
-    for (int f = 0; f < ART_SCROLL_DEFER_FRAMES; f++)
+    load_image_request_t usbWarm = {.sio2 = 0, .tier = ART_TIER_LOOKAHEAD, .value = (char *)"USB_LOOK"};
+    for (int f = 0; f < 60; f++)
         gArtQ.setNavActive(true);
+    gArtQ.push(&usbWarm);
+    gArtQ.pushFront(&usbCov);
+    gArtQ.holdStarts();
     if (gArtQ.pop() != NULL) {
-        printf("FAIL scroll defer: held scroll must defer non-SIO2 pop\n");
+        printf("FAIL launch hold: no art may start during hold\n");
+        failed = 1;
+    }
+    gArtQ.resumeStarts();
+    if (gArtQ.pop() != &usbCov || gArtQ.pop() != &usbWarm) {
+        printf("FAIL scroll streaming: non-SIO2 selected art and lookahead must run while held, in order\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    drain();
+    gArtQ.pushFront(&sio2);
+    if (gArtQ.pop() != NULL) {
+        printf("FAIL scroll streaming: SIO2 must still defer during held navigation\n");
         failed = 1;
     }
     gArtQ.setNavActive(false);
-    if (gArtQ.pop() != &usbCov) {
-        printf("FAIL scroll defer: releasing scroll must resume pop immediately\n");
+    if (gArtQ.pop() != &sio2) {
+        printf("FAIL scroll streaming: SIO2 must resume after release\n");
         failed = 1;
     }
     gArtQ.current_ = NULL;
     drain();
 
     if (!failed)
-        printf("art queue order: selected cover first, promote-to-front, SIO2 defer, 5-lane priority and held-scroll defer verified\n");
+        printf("art queue order: selected cover first, promote-to-front, SIO2 defer, 5-lane priority and device-specific scroll streaming verified\n");
     return failed;
 }
 '''
