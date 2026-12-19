@@ -24,7 +24,9 @@ table = source[source.index("static iomanX_iop_device_ops_t udpfs_device_ops"):]
 for _, name, _, _ in entries:
     assert name + "_locked" in table, name
 watchdog = function("static int udpfs_watchdog(")
-assert watchdog.index("WaitSema") < watchdog.index("udpfs_core_init") < watchdog.index("SignalSema")
+assert watchdog.index("WaitSema") < watchdog.index("udpfs_connect()") < watchdog.index("SignalSema")
+connect = function("static void udpfs_connect(")
+assert connect.index("udpfs_core_init()") < connect.index("udpfs_core_server_ip()") < connect.index("g_udpfs_owner = ip")
 deinit = function("static int udpfs_deinit_dev(")
 assert deinit.index("WaitSema") < deinit.index("TerminateThread") < deinit.index("udpfs_core_exit") < deinit.index("DeleteSema")
 
