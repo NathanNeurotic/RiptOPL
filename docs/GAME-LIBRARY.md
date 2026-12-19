@@ -149,7 +149,7 @@ files that belong to it. It asks twice:
 
 The game's parts go through the device's own delete, which also rebuilds `ul.cfg` for a USBLD
 game. Every part must be gone before anything else is removed; if one is left, nothing else
-goes and a message says so. Then the game's CFG, its PNG art (any letter case;
+goes and a message says so. Then the game's CFG, its art (any letter case; PNG, JPG and JPEG;
 OPL Manager names too) and its cheats go, and so does its line in `hidden.txt`.
 
 Delete is still refused on a starred game and on the Favourites page: unstar it first. The APA
