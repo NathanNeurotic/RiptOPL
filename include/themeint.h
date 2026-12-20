@@ -75,7 +75,7 @@ extern const char *const elementsType[ELEM_TYPE_COUNT];
 
 // Cover cache size for COV elements. Sized so the visible set and its warmed neighbours fit together; a decoded
 // cover is well under 100 KB at shipped theme sizes, so this trades ~1 MB of EE RAM for not re-reading USB.
-constexpr int COVER_CACHE_SLOTS = 20;
+constexpr int COVER_CACHE_SLOTS = 28;
 
 // Virtual screen size as last read by thmReloadScreenExtents().
 extern int gThmScreenWidth;

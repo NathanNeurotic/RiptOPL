@@ -2789,8 +2789,10 @@ bool thmCanWarmArt(item_list_t *list, const char *startup, bool selectedLoaded)
 {
     if (!gEnableArt || list == NULL || startup == NULL || startup[0] == '\0')
         return false;
-    if (cacheRequestIsSIO2(list, startup))
-        return false;
+    if (cacheRequestIsSIO2(list, startup)) {
+        return list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST &&
+               guiInactiveFrames >= 12 && !cacheHasPendingForegroundArt() && thmBdmArtIndexReady(list);
+    }
     if (list->mode == UDPFS_MODE || list->mode == ETH_MODE || list->mode == HTTP_MODE ||
         list->mode == FAV_MODE || list->mode == APP_MODE)
         return false;
@@ -2804,6 +2806,8 @@ int thmWarmRadius(item_list_t *list, const char *startup, int cacheCount, bool s
     if (cacheCount < 3 || !thmCanWarmArt(list, startup, selectedLoaded))
         return 0;
     const int maxRadius = (cacheCount - 1) / 2;
+    if (cacheRequestIsSIO2(list, startup))
+        return maxRadius < 3 ? maxRadius : 3;
     if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST && !thmBdmArtIndexReady(list))
         return maxRadius < 4 ? maxRadius : 4;
     return maxRadius;
@@ -2842,11 +2846,17 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             }
         }
 
+        static int sListNavBackwards = 0;
+        if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
+            sListNavBackwards = 1;
+        else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
+            sListNavBackwards = 0;
+
         const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
         const int warmRadius = selectedCache != NULL ? thmWarmRadius(list, selStartup, selectedCache->count(), selectedLoaded) : 0;
         if (warmRadius > 0) {
             submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
-            const int firstSide = getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1) ? 1 : 0;
+            const int firstSide = sListNavBackwards;
             for (int step = 0; step < warmRadius; step++) {
                 for (int s = 0; s < 2; s++) {
                     const int side = (firstSide + s) % 2;

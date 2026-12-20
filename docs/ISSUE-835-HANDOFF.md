@@ -29,14 +29,21 @@ Testing the first single-file `texcache.cpp` build on physical PS2 hardware show
 - **MX4SIO launch observation (`NFS Most Wanted Black`)**:
   - Debug colors showed dark purple (`LAUNCH_MARK_LOADER`, `0x800080`), PlayStation 2 logo with audio, bright green (`ee_core/src/syshook.c:120`, `WipeUserMemory()`, `0x00FF00`), then black screen (no magenta watchdog, no white `sysLoadElf() error`).
   - `eecore.elf`, `elfldr.elf`, `bdm_cdvdman.irx`, `mx4sio_bd_mini_fork.irx`, `mx4sio_bd_full_fork.irx`, `bdm_drv.irx`, and `bdmfs_fatfs_fork.irx` in `build/issue835-safe-llvm` are byte-for-byte identical to the rollback baseline `build/control-llvm` (`a5b9c2e73`).
-  - Confirm on `a5b9c2e73` control (`control-llvm` / `control-gcc`) whether `NFS Most Wanted Black` boots cleanly on MX4SIO or whether the hang is game/baseline-specific or triggered by launching while `IO1/0` + `png` are mid-read.
+
+## Hardware video findings (second ELF pass, `768d806ab`)
+
+Testing `768d806ab` on physical PS2 hardware confirmed that MX4SIO launch (`Mister Moskeeto`) booted cleanly through PlayStation 2 logo, `WipeUserMemory()`, in-game playback, IGR menu, and clean Power Off, and that HDD Coverflow loaded covers rapidly once indexed (`37 ms`). Remaining art bottlenecks observed in the HUD:
+
+- **12-second MX4SIO `ArtIndex` starvation (`03:20` to `03:32`)**: `IX` stayed at `IX2/3/0` while scrolling Coverflow because `!hasCoverPending()` blocked `artIndexPumpPending` whenever visible side covers remained queued. Five consecutive missing covers each paid `497-526 ms` in `open()` plus aborted partial sweeps (`789-1155 ms` total) while hits cost `10-21 ms` `open()` (`49-72 ms` total).
+- **133 ms SIO2 settle floor (`ART_MIN_SETTLE_FRAMES = 8`)**: even with `Art Delay = 0 (Instant)`, MX4SIO waited 8 frames after every stop before enqueueing covers, and had zero idle lookahead even after `ArtIndex` finished.
+- **Coverflow padding covers and cache depth**: Coverflow enqueued off-screen sliding padding covers and disc icons during animations, reset lookahead direction on key release, and used 20 cover cache slots versus Grid (7x2)'s 28.
 
 ## Ported changes
 
 1. `src/gfx/texcache.cpp`: bounds speculative lookahead admission to four in-flight requests (`ART_LOOKAHEAD_MAX_INFLIGHT = 4`) or two spare cache slots (`inFlight >= cache->count_ - 2`), resetting `*cacheId = -1` on refusal while keeping foreground admission unchanged.
-2. `include/artqueue.h`, `src/gfx/artqueue.cpp`, `include/texcache.h`, `src/gfx/artload.cpp`: adds `hasForegroundPending()` (Lanes 0-2) and `hasCoverPending()` (Lanes 0-1), aborts stale in-flight `ART_TIER_LOOKAHEAD` on focus change, preserves `ART_TIER_SECONDARY` across non-visible focus prunes, and pumps `ArtIndex` in 32-entry slices when `!hasCoverPending() && !navActive()`.
+2. `include/artqueue.h`, `src/gfx/artqueue.cpp`, `include/texcache.h`, `src/gfx/artload.cpp`: adds `hasForegroundPending()` (Lanes 0-2), `hasCoverPending()` (Lanes 0-1), and `hasPriorityPending()` (Lane 0), aborts stale in-flight `ART_TIER_LOOKAHEAD` on focus change, preserves `ART_TIER_SECONDARY` across non-visible focus prunes, and pumps `ArtIndex` in 64-entry slices when `!hasPriorityPending() && !navActive()`.
 3. `include/artindex.h`, `include/artindexint.h`, `src/gfx/artindex.cpp`, `src/gfx/textures.cpp`: schedules lazy background `mass*:` hash indexing (`artIndexScheduleDir`) on the first successful open hit so missing covers do not pay a directory walk first.
-4. `include/themeint.h`, `src/gfx/themeelems.cpp`, `src/gfx/coverflow.cpp`: removes the `cacheHasPendingArt()` blocker from `thmCanWarmArt`, adds `thmWarmRadius` for full-cache Lane-4 lookahead, warms 1 adjacent BG into a spare 3rd slot when foreground art is idle, and defers uncached disc `ICO` requests in `thmDrawDiscDecorator` until visible covers settle.
+4. `include/texcacheint.h`, `include/themeint.h`, `src/gfx/themeelems.cpp`, `src/gfx/coverflow.cpp`: lowers `ART_MIN_SETTLE_FRAMES` from 8 to 3 (50 ms), bumps `COVER_CACHE_SLOTS` from 20 to 28, removes the `cacheHasPendingArt()` blocker from `thmCanWarmArt`, allows idle-only index-backed BDM SIO2 lookahead (radius 3, `guiInactiveFrames >= 12`), adds sticky scroll direction for List/Coverflow lookahead, skips off-screen sliding padding covers and disc icons in Coverflow, warms 1 adjacent BG into a spare 3rd slot when foreground art is idle, and defers uncached disc `ICO` requests in `thmDrawDiscDecorator` until visible covers settle.
 5. `src/gfx/grid.cpp`: switches leaving-page cells (`steps < 0`) to cached-only textures (`getGameImageCached` / `gridBackTextureCached`) without disc decorators, moves `selBack` off priority 1 to cached-first + settled priority 0, and adds bounded next-page Lane-4 lookahead into Grid's spare cache slots.
 6. `src/ui/menusys.cpp`: gates the `needsVcdDisplayId` PS1 caption probe behind `guiInactiveFrames >= max(list->delay, 2)` so scrolling past PS1 titles does not start a priority-32 disc-header read mid-scroll.
 
@@ -51,8 +58,8 @@ Testing the first single-file `texcache.cpp` build on physical PS2 hardware show
 
 - On `issue835-safe-art-performance` (latest rebuild):
   - LLVM build (`python tools/build.py --toolchain llvm --out-dir build/issue835-safe-llvm`) succeeded:
-    - `riptopl.elf`: 4,925,268 bytes (SHA-256 `2550665900F8BEE6DC82264DF0A9933B7A70E6CB503AFF340DB3713A1B170B0F`)
-    - `riptopl-packed.elf`: 2,007,280 bytes (SHA-256 `C5FC4B9DB4DD0B392B50132874A5C434AEE5EEAF24D9EC515B64CDF5898793B5`)
+    - `riptopl.elf`: 4,925,524 bytes (SHA-256 `114817CED6093F52B4E96C6EC1C5A2E0118238CDBD2B20A0FBEF8D5566CBA414`)
+    - `riptopl-packed.elf`: 2,007,536 bytes (SHA-256 `D7171C082EDF444334FFF376B69632CB1213B29880E2001FADB614878CECC227`)
   - Launch/MX4SIO binaries (`eecore.elf`, `elfldr.elf`, `bdm_cdvdman.irx`, `mx4sio_bd_mini_fork.irx`, `mx4sio_bd_full_fork.irx`, `bdm_drv.irx`, `bdmfs_fatfs_fork.irx`) verified byte-for-byte identical to `control-llvm` (`a5b9c2e73`).
   - `python tools/check_irx_addresses.py build/issue835-safe-llvm` passed (342 IOP modules, 56,448 address pairs checked, 0 outside their module).
   - `python tools/analyze_coupling.py --check` passed with zero new upward dependencies.

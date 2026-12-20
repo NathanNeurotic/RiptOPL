@@ -30,7 +30,7 @@ extern ArtWorker gArtW;
 
    USB, ATA and the network transports keep the user's setting, 0 included: they share nothing with
    the pad, which is the entire reason this floor is scoped to SIO2 rather than applied globally. */
-constexpr int ART_MIN_SETTLE_FRAMES = 8;
+constexpr int ART_MIN_SETTLE_FRAMES = 3;
 
 // Frames a queued art request may go undrawn before the worker abandons it. Generous enough that a
 // brief hitch does not throw away a wanted load, short enough that a scroll's worth of superseded

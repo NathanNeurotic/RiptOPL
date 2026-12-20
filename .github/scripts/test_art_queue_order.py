@@ -84,6 +84,7 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
     'load_image_request_t *ArtQueue::pop(',
     'bool ArtQueue::hasForegroundPending(',
     'bool ArtQueue::hasCoverPending(',
+    'bool ArtQueue::hasPriorityPending(',
 )) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
 # The real class declaration and tier constants, private opened up so the harness can seed and inspect the queue.
 _hdr = read('include/artqueue.h')
@@ -357,12 +358,23 @@ int main(void)
     }
     gArtQ.current_ = NULL;
     gArtQ.push(&fgVis);
-    if (!gArtQ.hasForegroundPending() || !gArtQ.hasCoverPending()) {
-        printf("FAIL fg: queued visible cover must count as foreground and cover pending\n");
+    if (!gArtQ.hasForegroundPending() || !gArtQ.hasCoverPending() || gArtQ.hasPriorityPending()) {
+        printf("FAIL fg: queued visible cover must count as foreground and cover pending, not priority\n");
         failed = 1;
     }
-    if (gArtQ.pop() != &fgVis || !gArtQ.hasForegroundPending() || !gArtQ.hasCoverPending()) {
-        printf("FAIL fg: active visible cover must count as foreground and cover pending\n");
+    if (gArtQ.pop() != &fgVis || !gArtQ.hasForegroundPending() || !gArtQ.hasCoverPending() || gArtQ.hasPriorityPending()) {
+        printf("FAIL fg: active visible cover must count as foreground and cover pending, not priority\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    load_image_request_t fgPri = {.tier = ART_TIER_PRIORITY, .value = (char *)"FG_PRI"};
+    gArtQ.pushFront(&fgPri);
+    if (!gArtQ.hasPriorityPending() || !gArtQ.hasCoverPending() || !gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: queued priority cover must count as priority, cover, and foreground pending\n");
+        failed = 1;
+    }
+    if (gArtQ.pop() != &fgPri || !gArtQ.hasPriorityPending() || !gArtQ.hasCoverPending() || !gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: active priority cover must count as priority, cover, and foreground pending\n");
         failed = 1;
     }
     gArtQ.current_ = NULL;

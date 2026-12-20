@@ -978,8 +978,8 @@ static void cacheArtWorkerThread(void *arg)
     while (!gArtW.terminate) {
         if (gArtW.loadsCancelled || gArtQ.holding() || artIndexCancelPendingRequested()) {
             artIndexAbortPending();
-        } else if (!gArtQ.hasCoverPending() && !gArtQ.navActive() && artIndexHasPending()) {
-            artIndexPumpPending(32);
+        } else if (!gArtQ.hasPriorityPending() && !gArtQ.navActive() && artIndexHasPending()) {
+            artIndexPumpPending(64);
             RotateThreadReadyQueue(ART_THREAD_PRIORITY);
             continue;
         }
@@ -1000,8 +1000,8 @@ static void cacheArtWorkerThread(void *arg)
                 artIndexAbortPending();
                 if (gArtW.loadsCancelled || gArtQ.holding())
                     break;
-            } else if (!gArtQ.hasCoverPending() && !gArtQ.navActive() && artIndexHasPending()) {
-                artIndexPumpPending(32);
+            } else if (!gArtQ.hasPriorityPending() && !gArtQ.navActive() && artIndexHasPending()) {
+                artIndexPumpPending(64);
                 RotateThreadReadyQueue(ART_THREAD_PRIORITY);
                 continue;
             }

@@ -208,3 +208,15 @@ bool ArtQueue::hasCoverPending() const
     EIntr();
     return pending;
 }
+
+bool ArtQueue::hasPriorityPending() const
+{
+    bool pending = false;
+
+    DIntr();
+    load_image_request_t *cur = current_;
+    if ((cur != NULL && cur->tier == ART_TIER_PRIORITY) || heads_[ART_TIER_PRIORITY] != NULL)
+        pending = true;
+    EIntr();
+    return pending;
+}
