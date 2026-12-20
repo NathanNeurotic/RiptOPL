@@ -71,12 +71,12 @@ static int RA_TelemetryWanted(struct EECoreConfig_t *config)
    addresses and the start marks travel to raudp as a load-argument string. */
 static void RA_Hex32(unsigned int v, char *out)
 {
-    int i;
+    int i = 8;
 
-    for (i = 7; i >= 0; i--) {
-        out[i] = "0123456789ABCDEF"[v & 0xF];
+    do {
+        out[--i] = "0123456789ABCDEF"[v & 0xF];
         v >>= 4;
-    }
+    } while (i > 0);
     out[8] = ',';
 }
 
@@ -165,8 +165,10 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 
 #ifdef RETROACHIEVEMENTS
     // Without imgdrv, UDNL cannot open the image and stops the IOP for good.
-    if (LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL) < 1)
+    if (LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL) < 1) {
+        SifFreeIopHeap(pIOP_buffer);
         return 0;
+    }
 #else
     LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL);
 #endif
@@ -441,16 +443,20 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                driver sets RA datagrams aside). Bits 1 and 2: Caduceus, and a
                configured companion that discovery may not look past. */
             args[RA_ARG_RX] = '0' + ((config->GameMode == ETH_MODE || config->GameMode == HTTP_MODE) ? 0 : 1) +
-                              (config->raClientMode == 1 ? 2 : 0) + (config->raHostPinned ? 4 : 0);
+                              (config->raClientMode == 1) * 2 + config->raHostPinned * 4; // raHostPinned is 0 or 1
 
             /* The serial seeds the packet header, so the PC has it before the
                first snapshot is written. */
             args[RA_ARG_ID - 1] = ',';
-            memset(&args[RA_ARG_ID], ' ', RA_ARG_MARKS - RA_ARG_ID);
-            for (n = 0; n < RA_ARG_ID_MAX && config->GameID[n] != '\0'; n++)
-                args[RA_ARG_ID + n] = config->GameID[n];
-            for (n = 0; n < RA_MARKS; n++)
+            const char *id = config->GameID;
+            n = RA_ARG_ID;
+            do { // do loops: LLVM keeps the first test of a for, and every byte counts here
+                args[n] = *id != '\0' ? *id++ : ' ';
+            } while (++n < RA_ARG_MARKS);
+            n = 0;
+            do {
                 RA_Hex32(ra_marks[n], &args[RA_ARG_MARKS + n * 8]);
+            } while (++n < RA_MARKS);
             _Static_assert(sizeof(config->raHost) == RA_ARG_TAIL_MAX + 1, "raHost holds the longest host argument");
             _strcpy(&args[RA_ARG_HOST], config->raHost); // the launcher's snprintf always ends it
             n = strlen(args) + 1;
@@ -492,15 +498,17 @@ int New_Reset_Iop(const char *arg, int arglen)
     iop_reboot_count++;
 
 #ifdef RETROACHIEVEMENTS
-    /* The short way (xeRAbora 2.8.0's loader): the first IOPRP reset a game asks for (sysLoadElf
-       left the count at 1) finds the IOP as the ELF load's own reset left it, so the reboot to the
-       base state and the first round of our modules are left out. Without room, or when the image
-       does not go in, the IOP is untouched and the full way runs.
+    /* The short way (xeRAbora 2.8.0's loader): the first reset a game asks for (sysLoadElf
+       left the count at 1) finds the IOP as the ELF load's own reset left it, so when it names an
+       image the reboot to the base state and the first round of our modules are left out. Without
+       room, or when the image does not go in, the full way runs. So does every reset after a failed
+       one, which takes the count back to 1 but leaves the IOP in an unknown state.
 
        DEVIATION from upstream, which takes it for every ELF load and for resets without an image
        too. The ELF load would then depend on the module loader of the menu's IOP, or of a game's,
        answering: those calls have no timeout, and the full reset needs none of them. */
-    int shortWay = iop_reboot_count == 2 && arglen > EE_RESET_PREFIX_BYTES &&
+    static int resetFailed;
+    int shortWay = iop_reboot_count == 2 && !resetFailed && arglen > EE_RESET_PREFIX_BYTES &&
                    arglen <= (int)sizeof(((SifCmdResetData_t *)0)->arg) && IopHasRebootRoom();
     if (shortWay)
         goto load_game_image;
@@ -577,8 +585,10 @@ reset_finished:
         g_freeze_diag_reset_failures++;
 #endif
 #ifdef RETROACHIEVEMENTS
-    if (!reset_ok)
+    if (!reset_ok) {
         ra_snap_iop = 0;
+        resetFailed = 1;
+    }
 #endif
     DPRINTF("Exiting services...\n");
     SifExitIopHeap();

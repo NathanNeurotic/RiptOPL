@@ -646,7 +646,8 @@ Hand testers a **run-pinned nightly.link build**, never a bare artifact link.
   re-measured since.
 * **The first IOP reset a game asks for takes a short way (xeRAbora 2.8.0).** The ELF load leaves the
   IOP with RiptOPL's modules only, so that reset reboots from there, without the reboot to the base
-  state (`New_Reset_Iop` in `ee_core/src/iopmgr.c`). It asks for IOP memory first, because UDNL stops
+  state (`New_Reset_Iop` in `ee_core/src/iopmgr.c`). Only a reset that names an IOP image does; one without an
+  image, or with a bad packet, takes the full reset. It asks for IOP memory first, because UDNL stops
   the IOP for good when it finds none, and falls back to the full reset. xeRAbora's own loader also
   takes the short way when it leaves the menu. RiptOPL does not: those module-loader calls have no
   timeout, and the full reset is what recovers an IOP with a stuck driver.

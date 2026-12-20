@@ -46,7 +46,7 @@ static unsigned last_payload_length;
 static char last_payload[RESET_ARG_MAX + 1];
 static unsigned int ra_snap_iop;
 #ifdef RETROACHIEVEMENTS
-static int marks, mark_order[16], probes, no_room;
+static int resetFailed, marks, mark_order[16], probes, no_room;
 #define RA_MARK_STEP(step) (mark_order[marks++ & 15] = (step))
 #include "modules/network/common/ra_snap.h"
 static int IopHasRebootRoom(void) {probes++;return !no_room;}
@@ -124,6 +124,7 @@ static void prepare(int stage) {
  telemetry_ready=1;patches_active=elf_success=execs=ticks_at_exec=0;
  iop_reboot_count=1;set_reg_disabled=1;set_reg_hook=0;ra_snap_iop=99;
 #ifdef RETROACHIEVEMENTS
+ resetFailed=0;
  no_room=1; /* the full way, unless a case asks for the short one */
 #endif
  disable_padOpen_hook=0;g_compat_mask=COMPAT_MODE_6;g_ee_core_config.igrStack=igr_stack_bytes;
@@ -245,6 +246,9 @@ int main(void) {
  assert(iop_reboot_count==2 && set_reg_hook==4);
  /* The image does not go in: the same. */
  SHORT_PREPARE();fail_stage=1;assert(New_Reset_Iop(arg,11) && base_resets==1 && special_calls==3 && iop_reboot_count==2);
+ /* A failed reset may leave the IOP anywhere: the game's next try takes the full way. */
+ SHORT_PREPARE();no_room=1;fail_stage=2;assert(!New_Reset_Iop(arg,11) && probes==1 && iop_reboot_count==1);
+ no_room=fail_stage=base_resets=probes=0;assert(New_Reset_Iop(arg,11) && probes==0 && base_resets==1);
  /* Both ways fail: reported once. */
  SHORT_PREPARE();no_room=1;fail_stage=1;
  assert(!New_Reset_Iop(arg,11) && iop_reboot_count==1 && set_reg_hook==0 && ra_snap_iop==0);
@@ -256,7 +260,7 @@ int main(void) {
  assert(execs==1 && ticks_at_exec==0);
  puts("PASS: reset failures and direct launches with telemetry, patches only, or neither");
 }
-'''.replace("@RESET@", function(manager, "int New_Reset_Iop("))
+'''.replace("@RESET@", function(manager, "int New_Reset_Iop(").replace("    static int resetFailed;\n", ""))
 program = program.replace("@RA_START@", function(hooks, "static void StartStandaloneRaVblank("))
 program = program.replace("@DMA@", function(hooks, "u32 New_SifSetDma("))
 program = program.replace("@ELF@", function(hooks, "void sysLoadElf("))
