@@ -51,7 +51,7 @@ constexpr int BGM_IO_YIELD_US = 2000;           // 2 ms slice for lower-priority
 // background queue from starving refills; the larger ring also covers stalls that are IOP-bound,
 // where EE thread priority cannot help.
 constexpr int BGM_THREAD_BASE_PRIO = 0x1E;
-constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) and art (34) once audio cushion is primed
+constexpr int BGM_IO_CUSHION_PRIO = 35; // yield below ioman (32) once audio cushion is primed; art (72) stays below
 // bgmIoThread runs libvorbis ov_read (MDCT/synthesis), stdio reopen/setvbuf, and fileXio SIF RPCs.
 // 4 KiB left almost no headroom above adjacent .bss; 32 KiB lives in .bss (zero ELF size cost).
 constexpr int BGM_THREAD_STACK_SIZE = 0x8000;
@@ -303,7 +303,7 @@ void BgmPlayer::ioThreadMain(void *arg)
             ChangeThreadPriority(ioThreadId_, BGM_IO_CUSHION_PRIO);
         } else if (!ioLowPrio_ && bufferedChunks_ >= BGM_IO_YIELD_MIN_CHUNKS &&
                    (gBgmArtPending || ioHasPendingRequests())) {
-            // While refilling at priority 31 (above ioman 32 and art 34), yield a short slice once
+            // While refilling at priority 31 (above ioman 32 and art 72), yield a short slice once
             // a safe audio cushion is buffered so Vorbis synthesis does not starve art PNG decode.
             DelayThread(BGM_IO_YIELD_US);
         }

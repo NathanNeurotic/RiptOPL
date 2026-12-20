@@ -557,11 +557,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // parked as absent. Never evict a decoded texture mid-scroll on SIO2/MMCE where bus contention
     // with pad polling exists. USB, HDD, and SMB stream-evict smoothly without holding.
     int navHoldsCache = isSio2 && gArtQ.navActive();
-    // Keep speculative lookahead bounded so it cannot occupy the whole texture cache or
-    // starve visible/configuration work. Removing this cap (issue 835, PR 857) froze the menu on a
-    // switch to the BDM HDD page after full-speed scrolling on three devices, as an earlier
-    // deep-lookahead build had (docs/ISSUE-835-HANDOFF.md, third pass). Keep it until that is understood.
-    constexpr int ART_LOOKAHEAD_MAX_INFLIGHT = 6;
+    // Speculative lookahead may fill the cache up to two free slots, as the warming from October to
+    // 9 December could (issue 835). A fixed cap of six in flight, counted with the visible covers still
+    // loading, left about one cover of lead per side in a fast scroll. Lookahead sits in Lane 4, so the
+    // queue still serves selected, visible and background art first, and the art thread runs below
+    // every other thread (ART_THREAD_PRIORITY), so a deep queue only uses CPU nothing else wants.
     int inFlight = 0;
 
     for (i = 0; i < cache->count_; i++) {
@@ -579,7 +579,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         }
     }
 
-    if (lookahead && (inFlight >= ART_LOOKAHEAD_MAX_INFLIGHT || inFlight >= cache->count_ - 2)) {
+    if (lookahead && inFlight >= cache->count_ - 2) {
         *cacheId = -1;
         return NULL;
     }

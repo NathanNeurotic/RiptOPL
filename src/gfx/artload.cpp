@@ -26,10 +26,12 @@
 extern void *_gp;
 
 // Art thread priority. LOWER NUMBER WINS on the EE. BGM playback/decode are 30/31 (sound.c), the
-// GUI/pad thread is 31 (opl.c) or 2 in HIRES, and the shared io worker is 32 (ioman.c). 34 puts
-// art just below them so it never preempts input, audio, or foreground I/O, while keeping decodes
-// responsive on normal CPUs.
-constexpr int ART_THREAD_PRIORITY = 34;
+// GUI/pad thread is 31 (opl.c) or 2 in HIRES, and the shared io worker is 32 (ioman.c). 72 puts art
+// below every other thread, as from October to 9 December, when covers kept up with a full-speed
+// scroll. At 34 (13 December) deep lookahead kept art busy above the music feeder's cushion priority
+// (35) and the clock-sync and RetroAchievements network threads (40); with the lookahead cap removed
+// that build froze on a device switch, and the 72 build did not (issue 835, owner's console test).
+constexpr int ART_THREAD_PRIORITY = 72;
 
 // Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
 // measured size rather than a guess. .bss only; it adds nothing to the ELF.
