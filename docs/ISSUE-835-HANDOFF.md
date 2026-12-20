@@ -70,10 +70,14 @@ Only one USB drive appeared in File Manager (`mass2:/ USB`) during that run; PR 
   - `python tools/analyze_coupling.py --check` passed with zero new upward dependencies.
   - WSL `sh tests/host/run.sh` passed all 18 suites.
   - WSL focused scripts passed: `test_art_queue_order.py`, `test_ripps2_art_port.py`, `test_usb_launch_and_clog_fixes.py`, `test_cache_allocation.py`, `test_cache_rehome.py`, `test_hires_texture_ownership.py`, `test_ps1_retrogem_metadata.py`, and `test_udpfs_art.py`.
-- Re-test of the updated ELF on physical PS2 hardware is pending.
+- Live physical PS2 hardware verification of `44a6d7e2e` (`mc0:/APPS/00_RIPTOPL_835_44A6.ELF`, 1080i HIRES with `mc0:/APPS/settings_riptopl.cfg`):
+  - All devices enumerated cleanly, including both USB drives (`USB 1`, `USB 2`, `Internal HDD exFAT`, `MMCE`, `UDPFS`).
+  - Zero freezes across 449 completed art loads (`D449`), all five layouts (Coverflow, PSBBN Flow, Grid 6x2, Grid 7x2, List), and rapid 1080i HIRES device switching (`10:04:05` to `10:18:51` live HUD clock).
+  - `ArtIndex` indexed all three BDM `ART/` folders cleanly on first miss (`IX3/36/0`, `0` failed sweeps), with `OE0`, `TF0`, worst open `W271ms`, and only `X40` total dropped requests across the entire multi-device stress session.
+  - Per-device measured cover speeds: `34 ms` on USB 1 (`W44ms`), `66 ms` on USB 2 (`W73ms`), `51 ms` on Internal HDD exFAT (`48-79 ms` in Grid, `139-151 ms` deferred `ICO` icons landing after covers), `35 ms` on MMCE (`O:6/6 W33ms`), `53-70 ms` on UDPFS (`X3 -> X3` across 13 rapid steps).
+  - Grid 6x2 and Grid 7x2 filled 12 to 13 covers within ~1.5 s per page turn (`48-79 ms` per cover) and rehomed cleanly across L3 layout switches.
 
 ## Next steps
 
-1. Re-test `build/issue835-safe-llvm/bin/riptopl.elf` on hardware under aggressive Grid/List/Coverflow navigation and check HUD `Q`, `X`, `IX`, `IO`, and `png` timings.
-2. Compare `NFS Most Wanted Black` (and a second MX4SIO title) against `build/control-llvm` / `build/control-gcc` (`a5b9c2e73`) to separate baseline/game MX4SIO compatibility from any teardown interaction.
-3. Do not restore the `exit(0)` failure handling unless a tested replacement guarantees a valid post-`deinitEx` state.
+1. Optional: copy `riptopl-packed.elf` (`44a6d7e2e`) over `mc0:/APPS/RIPTOPL.ELF` if desired for default boot, and run an in-game launch check on USB/HDD/MX4SIO.
+2. Do not restore the `exit(0)` failure handling unless a tested replacement guarantees a valid post-`deinitEx` state.
