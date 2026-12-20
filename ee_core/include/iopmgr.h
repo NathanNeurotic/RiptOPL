@@ -14,6 +14,7 @@ int New_Reset_Iop(const char *arg, int arglen);
 int Reset_Iop(const char *arg, int flag);
 #ifdef RETROACHIEVEMENTS
 #include "../../modules/network/common/ra_snap.h"
+extern unsigned int ra_marks[RA_MARKS];
 void RA_Mark(int step); /* stamp one RA_MARK_* step of the game's start */
 #define RA_MARK_STEP(step) RA_Mark(step)
 #else

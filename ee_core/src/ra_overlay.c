@@ -58,6 +58,9 @@ struct ra_gs_source_regs
     u64 display2;
 };
 extern struct ra_gs_source_regs GSMSourceGSRegs;
+/* iopmgr.c's start marks. They are here to fill the gap in front of the aligned buffer below:
+   elsewhere they cost ee_core's stack 64 bytes. */
+unsigned int ra_marks[RA_MARKS];
 static struct ra_event ra_ovl_event __attribute__((aligned(64)));
 static unsigned int ra_ovl_seen;
 static unsigned int ra_ovl_start;

@@ -1776,7 +1776,7 @@ int _start(int argc, char *argv[])
                 ra_game_id[i] = argv[1][RA_ARG_ID + i];
             ra_game_id[i] = '\0';
         }
-        if (len >= RA_ARG_MARKS + RA_MARKS_LEN && argv[1][RA_ARG_MARKS - 1] == ',' &&
+        if (len >= RA_ARG_MARKS + RA_MARKS_LEN &&
             ra_hex_run(&argv[1][RA_ARG_MARKS], RA_MARKS_LEN) == RA_MARKS_LEN) {
             int i;
 

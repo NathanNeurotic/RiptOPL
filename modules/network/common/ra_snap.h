@@ -137,7 +137,7 @@ struct ra_event
      RA_ARG_RX     ASCII flags 0..7: bit 0 permits network reads while
                    the game runs; bit 1 selects the Caduceus bridge;
                    bit 2 pins discovery to the configured host
-     RA_ARG_ID     the game's serial, space-padded to RA_ARG_ID_MAX
+     RA_ARG_ID     the game's serial, space-padded up to the marks
      RA_ARG_MARKS  RA_MARKS_LEN hex digits, the start marks above; spaces
                    from a loader that stamps none (POPStarter's rapops)
      RA_ARG_HOST   the companion's IPv4 in dotted form; then, only when the
