@@ -443,6 +443,9 @@ jobs:
           "$RUNNER_TEMP/wiki-sync/bin/pip" install --quiet -r .github/requirements-docs.txt
           cd .github/scripts && "$RUNNER_TEMP/wiki-sync/bin/python" test_wiki_sync.py
 
+      - name: Check docs-sync preserves README disclosures and credits
+        run: python3 .github/scripts/test_docs_sync.py
+
   # ship/POPS/usbhdfsd.irx.ilink is a checked-in binary built from modules/bdmassault/ilink_bd_assault.
   # Rebuild it with that module's own Makefile in the PS2DEVPINNED container (the toolchain it was
   # built with, which reproduces it exactly) and require every checked-in copy to be that output.

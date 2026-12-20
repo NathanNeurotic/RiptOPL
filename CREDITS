@@ -240,6 +240,8 @@ Contributor:
     Launchstation's Crystal theme (`src/dash_bg.c`, BSD Zero Clause License). The
     seamless timing and launch convergence are implemented for RiptOPL's renderer.
 
+  - matcxz - the README navigation and collapsible sections contribution (PR #855).
+
 ps2build C++ edition:
 
   - This repository, built on ps2build in collaboration with techwritescode.
@@ -394,3 +396,4 @@ row has no confirmed public profile):
   Windows10User2       https://github.com/Windows10User2
   Rmarinho01           https://github.com/Rmarinho01
   MrSlopster           https://github.com/MrSlopster
+  matcxz               https://github.com/matcxz
