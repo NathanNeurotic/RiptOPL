@@ -723,8 +723,11 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
         const int warmCount = budget < maxWarm ? budget : maxWarm;
         struct submenu_list *cand = sGridNavBackwards ? (pageFirst != NULL ? pageFirst->prev : NULL) : cell;
         for (int step = 0; step < warmCount && cand != NULL && cand != pageFirst; step++) {
-            if (!cand->item.isFolder)
-                getGameImageTextureEx(selected->cache, thmGetItemSource(menu, cand), &cand->item, ART_REQUEST_LOOKAHEAD);
+            if (!cand->item.isFolder) {
+                mutable_image_t *candImg = (mutable_image_t *)thmGetElemForItem(menu, cand, elem)->extended;
+                if (candImg != NULL && candImg->cache != NULL && candImg->cache->count() > perPage + 2 && !isHiddenArtworkCache(candImg->cache))
+                    getGameImageTextureEx(candImg->cache, thmGetItemSource(menu, cand), &cand->item, ART_REQUEST_LOOKAHEAD);
+            }
             cand = sGridNavBackwards ? cand->prev : cand->next;
         }
     }

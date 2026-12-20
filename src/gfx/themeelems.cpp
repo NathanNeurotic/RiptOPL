@@ -2804,8 +2804,8 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // Ask for the selected cover first. Warm neighbours into Lane 4 up to cache capacity
-        // on local non-SIO2 devices so scrolling hits RAM instead of cold storage.
+        // Ask for the selected cover first. Warm neighbours into Lane 4 after the visible-row loop
+        // below so resident visible decorator icons receive current-frame stamps before warming.
         image_cache_t *selectedCache = NULL;
         bool selectedLoaded = false;
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
@@ -2817,41 +2817,6 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             if (selImg != NULL && selImg->cache != NULL) {
                 selectedCache = selImg->cache;
                 selectedLoaded = getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1) != NULL;
-            }
-        }
-
-        static int sListNavBackwards = 0;
-        if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
-            sListNavBackwards = 1;
-        else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
-            sListNavBackwards = 0;
-
-        const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
-        const int warmRadius = selectedCache != NULL ? thmWarmRadius(list, selStartup, selectedCache->count(), selectedLoaded) : 0;
-        if (warmRadius > 0) {
-            submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
-            const int firstSide = sListNavBackwards;
-            for (int step = 0; step < warmRadius; step++) {
-                for (int s = 0; s < 2; s++) {
-                    const int side = (firstSide + s) % 2;
-                    submenu_list_t *walk = walkSide[side];
-                    submenu_list_t *cand = side ? walk->prev : walk->next;
-                    if (cand == NULL || cand == walk)
-                        continue;
-                    walkSide[side] = cand;
-                    if (cand->item.isFolder)
-                        continue;
-                    image_cache_t *warmCache = NULL;
-                    if (itemsList->decoratorImage != NULL) {
-                        warmCache = itemsList->decoratorImage->cache;
-                    } else if (itemsList->coverElem != NULL) {
-                        mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, cand, itemsList->coverElem)->extended;
-                        if (warmImg != NULL)
-                            warmCache = warmImg->cache;
-                    }
-                    if (warmCache != NULL && warmCache->count() > 2)
-                        getGameImageTextureEx(warmCache, list, &cand->item, ART_REQUEST_LOOKAHEAD);
-                }
             }
         }
 
@@ -2969,6 +2934,41 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
 
             posY += MENU_ITEM_HEIGHT;
             ps = ps->next;
+        }
+
+        static int sListNavBackwards = 0;
+        if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
+            sListNavBackwards = 1;
+        else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
+            sListNavBackwards = 0;
+
+        const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
+        const int warmRadius = selectedCache != NULL ? thmWarmRadius(list, selStartup, selectedCache->count(), selectedLoaded) : 0;
+        if (warmRadius > 0) {
+            submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
+            const int firstSide = sListNavBackwards;
+            for (int step = 0; step < warmRadius; step++) {
+                for (int s = 0; s < 2; s++) {
+                    const int side = (firstSide + s) % 2;
+                    submenu_list_t *walk = walkSide[side];
+                    submenu_list_t *cand = side ? walk->prev : walk->next;
+                    if (cand == NULL || cand == walk)
+                        continue;
+                    walkSide[side] = cand;
+                    if (cand->item.isFolder)
+                        continue;
+                    image_cache_t *warmCache = NULL;
+                    if (itemsList->decoratorImage != NULL) {
+                        warmCache = itemsList->decoratorImage->cache;
+                    } else if (itemsList->coverElem != NULL) {
+                        mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, cand, itemsList->coverElem)->extended;
+                        if (warmImg != NULL)
+                            warmCache = warmImg->cache;
+                    }
+                    if (warmCache != NULL && warmCache->count() > 2)
+                        getGameImageTextureEx(warmCache, list, &cand->item, ART_REQUEST_LOOKAHEAD);
+                }
+            }
         }
     }
 }
