@@ -1348,10 +1348,7 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
     if (texLoadAbortRequested())
         return ERR_LOAD_ABORTED;
     const int result = texLoad(texture, filePath);
-    if (result >= 0) {
-        if (caseInsensitive)
-            artIndexScheduleDir(filePath);
-    } else if (result == ERR_BAD_FILE) {
+    if (result == ERR_BAD_FILE) {
         artIndexNoteAbsent(filePath);
         // This miss walked the whole folder, and so would every later one. Listing it now costs about one more walk
         // and answers all of those from RAM. (On MMCE, which is never listed, this asks nothing.)

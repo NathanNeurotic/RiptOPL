@@ -283,7 +283,6 @@ void cacheParkAbsent(int *cacheId, int *uid);
  */
 int cacheHasPendingArt(void);
 int cacheHasPendingForegroundArt(void);
-int cacheHasPendingCovers(void);
 int cacheRequestIsSIO2(struct item_list *list, const char *value);
 
 // NO LONGER STUBS. Both were `static inline { return 1; }` for as long as art rode the shared IO

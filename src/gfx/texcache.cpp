@@ -559,7 +559,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     int navHoldsCache = isSio2 && gArtQ.navActive();
     // Keep speculative lookahead bounded so it cannot occupy the whole texture cache or
     // starve visible/configuration work. Foreground requests retain the existing behavior.
-    constexpr int ART_LOOKAHEAD_MAX_INFLIGHT = 4;
+    constexpr int ART_LOOKAHEAD_MAX_INFLIGHT = 6;
     int inFlight = 0;
 
     for (i = 0; i < cache->count_; i++) {

@@ -38,14 +38,19 @@ Testing `768d806ab` on physical PS2 hardware confirmed that MX4SIO launch (`Mist
 - **133 ms SIO2 settle floor (`ART_MIN_SETTLE_FRAMES = 8`)**: even with `Art Delay = 0 (Instant)`, MX4SIO waited 8 frames after every stop before enqueueing covers, and had zero idle lookahead even after `ArtIndex` finished.
 - **Coverflow padding covers and cache depth**: Coverflow enqueued off-screen sliding padding covers and disc icons during animations, reset lookahead direction on key release, and used 20 cover cache slots versus Grid (7x2)'s 28.
 
-## Ported changes
+## Hardware video findings (third ELF pass, `629237102`)
 
-1. `src/gfx/texcache.cpp`: bounds speculative lookahead admission to four in-flight requests (`ART_LOOKAHEAD_MAX_INFLIGHT = 4`) or two spare cache slots (`inFlight >= cache->count_ - 2`), resetting `*cacheId = -1` on refusal while keeping foreground admission unchanged.
-2. `include/artqueue.h`, `src/gfx/artqueue.cpp`, `include/texcache.h`, `src/gfx/artload.cpp`: adds `hasForegroundPending()` (Lanes 0-2), `hasCoverPending()` (Lanes 0-1), and `hasPriorityPending()` (Lane 0), aborts stale in-flight `ART_TIER_LOOKAHEAD` on focus change, preserves `ART_TIER_SECONDARY` across non-visible focus prunes, and pumps `ArtIndex` in 64-entry slices when `!hasPriorityPending() && !navActive()`.
-3. `include/artindex.h`, `include/artindexint.h`, `src/gfx/artindex.cpp`, `src/gfx/textures.cpp`: schedules lazy background `mass*:` hash indexing (`artIndexScheduleDir`) on the first successful open hit so missing covers do not pay a directory walk first.
-4. `include/texcacheint.h`, `include/themeint.h`, `src/gfx/themeelems.cpp`, `src/gfx/coverflow.cpp`: lowers `ART_MIN_SETTLE_FRAMES` from 8 to 3 (50 ms), bumps `COVER_CACHE_SLOTS` from 20 to 28, removes the `cacheHasPendingArt()` blocker from `thmCanWarmArt`, allows idle-only index-backed BDM SIO2 lookahead (radius 3, `guiInactiveFrames >= 12`), adds sticky scroll direction for List/Coverflow lookahead, skips off-screen sliding padding covers and disc icons in Coverflow, warms 1 adjacent BG into a spare 3rd slot when foreground art is idle, and defers uncached disc `ICO` requests in `thmDrawDiscDecorator` until visible covers settle.
-5. `src/gfx/grid.cpp`: switches leaving-page cells (`steps < 0`) to cached-only textures (`getGameImageCached` / `gridBackTextureCached`) without disc decorators, moves `selBack` off priority 1 to cached-first + settled priority 0, and adds bounded next-page Lane-4 lookahead into Grid's spare cache slots.
-6. `src/ui/menusys.cpp`: gates the `needsVcdDisplayId` PS1 caption probe behind `guiInactiveFrames >= max(list->delay, 2)` so scrolling past PS1 titles does not start a priority-32 disc-header read mid-scroll.
+Testing `629237102` on physical PS2 hardware in 1080i HIRES froze permanently on the Coverflow menu (`Call of Duty World at War` on Internal HDD exFAT, `D398`, `Q7 A1 png162 50ms O:2/8 W1917@1/0/0h OE1 IX1/71/0 TF1`) after switching MMCE -> UDPFS -> USB -> exFAT HDD following Drive Status and File Manager. Video 2 (`768d806ab`) did not freeze, pointing directly at the four additions in `629237102` (`COVER_CACHE_SLOTS = 28`, `ART_MIN_SETTLE_FRAMES = 3`, idle SIO2 lookahead, and lazy `ArtIndex::scheduleDir` / inner-loop `pumpPending`) plus the baseline 100 ms `ART_STALE_COV_ABORT_US` abort storm that was killing normal USB covers and `ArtIndex::build()` sweeps mid-read.
+
+Only one USB drive appeared in File Manager (`mass2:/ USB`) during that run; PR #854 does not modify BDM/USB enumeration (`bdmsupport.cpp`, `bdmdevices.cpp`, or any `.irx` module), and a BDM hotplug invalidation fired during scanning (`OE1 TF1`, `IX3 -> IX1`).
+
+## Ported changes (simplified)
+
+1. `src/gfx/texcache.cpp`: bounds speculative lookahead admission to six in-flight requests (`ART_LOOKAHEAD_MAX_INFLIGHT = 6`) or two spare cache slots (`inFlight >= cache->count_ - 2`), resetting `*cacheId = -1` on refusal while keeping foreground admission unchanged.
+2. `include/artqueue.h`, `src/gfx/artqueue.cpp`, `include/texcache.h`, `src/gfx/artload.cpp`: adds `hasForegroundPending()` (Lanes 0-2) for Grid lookahead gating and raises `ART_STALE_COV_ABORT_US` from 100 ms to 1500 ms so normal USB/HDD/MX4SIO covers and `ArtIndex::build()` sweeps complete into RAM instead of aborting mid-read on scroll while genuinely wedged multi-second reads still abort. Reverts `ArtIndex` scheduling, inner-loop pumping, in-flight lookahead aborts, `ART_MIN_SETTLE_FRAMES = 8`, and `COVER_CACHE_SLOTS = 20` back to `a5b9c2e73`.
+3. `include/themeint.h`, `src/gfx/themeelems.cpp`, `src/gfx/coverflow.cpp`: removes the `cacheHasPendingArt()` blocker from `thmCanWarmArt` (keeping SIO2 lookahead disabled), caps BDM warm radius at 4 before `ArtIndex` completes and full `(count - 1) / 2` once indexed, keeps sticky scroll direction for List/Coverflow lookahead, skips off-screen sliding padding covers and disc icons in Coverflow, removes speculative 640x480 BG lookahead, and defers uncached 24px disc `ICO` requests in `thmDrawDiscDecorator` until `guiInactiveFrames >= 20 && !cacheHasPendingArt()`.
+4. `src/gfx/grid.cpp`: switches leaving-page cells (`steps < 0`) to cached-only textures (`getGameImageCached` / `gridBackTextureCached`) without disc decorators, moves `selBack` off priority 1 to cached-first + settled priority 0, and adds bounded next-page Lane-4 lookahead into Grid's spare cache slots.
+5. `src/ui/menusys.cpp`: gates the `needsVcdDisplayId` PS1 caption probe behind `guiInactiveFrames >= max(list->delay, 2)` so scrolling past PS1 titles does not start a priority-32 disc-header read mid-scroll.
 
 ## Deliberately excluded
 
@@ -58,13 +63,13 @@ Testing `768d806ab` on physical PS2 hardware confirmed that MX4SIO launch (`Mist
 
 - On `issue835-safe-art-performance` (latest rebuild):
   - LLVM build (`python tools/build.py --toolchain llvm --out-dir build/issue835-safe-llvm`) succeeded:
-    - `riptopl.elf`: 4,925,524 bytes (SHA-256 `114817CED6093F52B4E96C6EC1C5A2E0118238CDBD2B20A0FBEF8D5566CBA414`)
-    - `riptopl-packed.elf`: 2,007,536 bytes (SHA-256 `D7171C082EDF444334FFF376B69632CB1213B29880E2001FADB614878CECC227`)
+    - `riptopl.elf`: 4,923,220 bytes (SHA-256 `99A24ABF4EE30B66FC48DBCF5310D7DE95CB6E2D7AEE2FCF1B94622B2AA4E495`)
+    - `riptopl-packed.elf`: 2,006,544 bytes (SHA-256 `F761702D6996C9D07CB4F2639DECD7FFCD9A2DBAFCA3312D40BEF2AB79C5FE0D`)
   - Launch/MX4SIO binaries (`eecore.elf`, `elfldr.elf`, `bdm_cdvdman.irx`, `mx4sio_bd_mini_fork.irx`, `mx4sio_bd_full_fork.irx`, `bdm_drv.irx`, `bdmfs_fatfs_fork.irx`) verified byte-for-byte identical to `control-llvm` (`a5b9c2e73`).
   - `python tools/check_irx_addresses.py build/issue835-safe-llvm` passed (342 IOP modules, 56,448 address pairs checked, 0 outside their module).
   - `python tools/analyze_coupling.py --check` passed with zero new upward dependencies.
   - WSL `sh tests/host/run.sh` passed all 18 suites.
-  - WSL focused scripts passed with ASan/UBSan enabled: `test_art_queue_order.py`, `test_ripps2_art_port.py`, `test_cache_allocation.py`, `test_cache_rehome.py`, `test_hires_texture_ownership.py`, `test_ps1_retrogem_metadata.py`, and `test_udpfs_art.py`.
+  - WSL focused scripts passed: `test_art_queue_order.py`, `test_ripps2_art_port.py`, `test_usb_launch_and_clog_fixes.py`, `test_cache_allocation.py`, `test_cache_rehome.py`, `test_hires_texture_ownership.py`, `test_ps1_retrogem_metadata.py`, and `test_udpfs_art.py`.
 - Re-test of the updated ELF on physical PS2 hardware is pending.
 
 ## Next steps

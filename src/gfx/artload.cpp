@@ -172,7 +172,7 @@ unsigned int cacheDebugKeyTooLong(void)
 // age beside the counters so the previous PNG's duration cannot mask a stall.
 static const char *volatile artStage = "-";
 static volatile clock_t artStageStart;
-constexpr unsigned int ART_STALE_COV_ABORT_US = 100 * 1000;
+constexpr unsigned int ART_STALE_COV_ABORT_US = 1500 * 1000;
 static volatile clock_t sArtLoadStart = 0;
 static volatile int sArtLoadStartValid = 0;
 
@@ -249,11 +249,6 @@ int cacheHasPendingArt(void)
 int cacheHasPendingForegroundArt(void)
 {
     return gArtQ.hasForegroundPending() ? 1 : 0;
-}
-
-int cacheHasPendingCovers(void)
-{
-    return gArtQ.hasCoverPending() ? 1 : 0;
 }
 
 int ImageCache::slotKeyedOther(int i, const char *value) const
@@ -654,8 +649,7 @@ static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisib
         load_image_request_t *next = chain->next;
 
         chain->next = NULL;
-        if (chain->focusEpoch == keepFocusEpoch ||
-            (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_SECONDARY || chain->tier == ART_TIER_LOOKAHEAD))) {
+        if (chain->focusEpoch == keepFocusEpoch || (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_LOOKAHEAD))) {
             if (keepTail)
                 keepTail->next = chain;
             else
@@ -688,15 +682,9 @@ void cachePruneStaleFocusArt(unsigned int keepFocusEpoch)
 
 void cachePruneStaleVisibleArt(void)
 {
-    if (!gArtW.running)
+    if (!gArtW.running || gArtQ.queued() == 0)
         return;
-    if (gArtQ.queued() > 0)
-        artPruneQueuedByFocus(gArtW.focusEpoch, true);
-    DIntr();
-    load_image_request_t *cur = gArtQ.current();
-    if (cur != NULL && cur->tier == ART_TIER_LOOKAHEAD && cur->focusEpoch != gArtW.focusEpoch)
-        cur->abortRequested = 1;
-    EIntr();
+    artPruneQueuedByFocus(gArtW.focusEpoch, true);
 }
 
 // Runs on the ART THREAD, never on the GUI thread and no longer on the ioman worker. The request
@@ -978,7 +966,7 @@ static void cacheArtWorkerThread(void *arg)
     while (!gArtW.terminate) {
         if (gArtW.loadsCancelled || gArtQ.holding() || artIndexCancelPendingRequested()) {
             artIndexAbortPending();
-        } else if (!gArtQ.hasPriorityPending() && !gArtQ.navActive() && artIndexHasPending()) {
+        } else if (gArtQ.queued() == 0 && artIndexHasPending()) {
             artIndexPumpPending(64);
             RotateThreadReadyQueue(ART_THREAD_PRIORITY);
             continue;
@@ -996,16 +984,6 @@ static void cacheArtWorkerThread(void *arg)
         }
 
         for (;;) {
-            if (gArtW.loadsCancelled || gArtQ.holding() || artIndexCancelPendingRequested()) {
-                artIndexAbortPending();
-                if (gArtW.loadsCancelled || gArtQ.holding())
-                    break;
-            } else if (!gArtQ.hasPriorityPending() && !gArtQ.navActive() && artIndexHasPending()) {
-                artIndexPumpPending(64);
-                RotateThreadReadyQueue(ART_THREAD_PRIORITY);
-                continue;
-            }
-
             load_image_request_t *req = gArtQ.pop();
 
             if (!req)
@@ -1100,8 +1078,7 @@ void cacheTickArt(void)
     // silently stopped forever" impossible. It also re-arms the queue the instant a held direction
     // is released, without waiting for the next enqueue.
     bgmSetArtPending(cacheHasPendingArt());
-    if (gArtW.running && !gArtW.loadsCancelled && !gArtQ.holding() &&
-        (gArtQ.queued() > 0 || (!gArtQ.navActive() && artIndexHasPending())) && gArtQ.active() == 0)
+    if (gArtW.running && gArtQ.queued() > 0 && gArtQ.active() == 0)
         cacheWakeArtWorker();
 }
 

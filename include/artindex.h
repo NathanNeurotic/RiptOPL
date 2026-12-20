@@ -48,7 +48,6 @@ int artIndexPendingBusy(void);
 int artIndexHasPending(void);
 int artIndexPumpPending(int maxEntries);
 int artIndexHasValidDir(const char *dir);
-void artIndexScheduleDir(const char *fullPath);
 
 /* 1 = this file may exist, probe it normally. 0 = it is definitely NOT there, skip the open.
  *
