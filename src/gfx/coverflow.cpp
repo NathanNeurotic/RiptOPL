@@ -236,15 +236,23 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         sCfNavBackwards = 0;
 
     // Full-cache Lane-4 lookahead on local non-SIO2 devices, biased toward travel direction.
+    // It starts at the edge of the VISIBLE covers, not of the draw window: during a slide the window
+    // includes the two padding covers, which draw cached-only, so starting past them meant nothing
+    // ever asked for the next cover to slide in. A fast scroll is one long slide (issue 835).
     if (covers[centerIdx] && !covers[centerIdx]->item.isFolder && centerCache != NULL) {
         item_list_t *list = static_cast<item_list_t *>(sourceList);
         const char *selStartup = list != NULL ? gsOf(list)->startup(list, covers[centerIdx]->item.id) : NULL;
         const int warmRadius = thmWarmRadius(list, selStartup, centerCache->count(), centerLoaded);
-        const int extraSteps = warmRadius > maxDist ? (warmRadius - maxDist) : 0;
-        if (extraSteps > 0) {
+        const int visFirst = COVERFLOW_PAD;
+        const int visLast = coverTotal - COVERFLOW_PAD;
+        int visMaxDist = centerIdx - visFirst;
+        if (visLast - 1 - centerIdx > visMaxDist)
+            visMaxDist = visLast - 1 - centerIdx;
+        const int extraSteps = warmRadius > visMaxDist ? (warmRadius - visMaxDist) : 0;
+        if (extraSteps > 0 && visLast > visFirst) {
             struct submenu_list *edge[2] = {
-                (drawLast > 0 && covers[drawLast - 1]) ? covers[drawLast - 1] : covers[centerIdx],
-                covers[drawFirst] ? covers[drawFirst] : covers[centerIdx],
+                covers[visLast - 1] ? covers[visLast - 1] : covers[centerIdx],
+                covers[visFirst] ? covers[visFirst] : covers[centerIdx],
             };
             const int firstSide = sCfNavBackwards;
             for (int step = 0; step < extraSteps; step++) {
@@ -259,7 +267,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
                     if (cand->item.isFolder)
                         continue;
                     bool inWindow = false;
-                    for (int w = drawFirst; w < drawLast; w++) {
+                    for (int w = visFirst; w < visLast; w++) {
                         if (covers[w] == cand) {
                             inWindow = true;
                             break;
