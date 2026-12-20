@@ -9,9 +9,15 @@ ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/docs-sync.yml").read_text(encoding="utf-8")
 
+pattern_match = re.search(
+    r"external_tools_pattern = \(\s*((?:r'[^']*'\s*)+)"
+    r"\)",
+    WORKFLOW,
+    re.DOTALL,
+)
+assert pattern_match, "external_tools_pattern block missing from docs-sync.yml"
 EXTERNAL_TOOLS_PATTERN = re.compile(
-    r"## External Tools & Services\n.*?"
-    r"(?=\n(?:<details>\n<summary><strong>Acknowledgements</strong></summary>\n\n)?## |\Z)",
+    "".join(re.findall(r"r'([^']*)'", pattern_match.group(1))),
     re.DOTALL,
 )
 
@@ -25,15 +31,24 @@ def replace_external_tools(text: str) -> str:
 
 
 assert "external_tools_pattern" in WORKFLOW
-assert "<summary><strong>Acknowledgements</strong></summary>" in WORKFLOW
+assert "<summary" in WORKFLOW and "Acknowledgements" in WORKFLOW
 assert README.count("<details>") == README.count("</details>")
 assert "<details>\n<summary><strong>Acknowledgements</strong></summary>\n\n## Acknowledgements" in README
 
 synced = replace_external_tools(README)
+assert synced.count("GENERATED EXTERNAL TOOLS") == 1
 assert synced.count("<details>") == synced.count("</details>")
 assert "<details>\n<summary><strong>Acknowledgements</strong></summary>\n\n## Acknowledgements" in synced
 
-legacy = "## External Tools & Services\n\nold generated text\n## Acknowledgements\n\ncredits\n"
-assert "## Acknowledgements" in replace_external_tools(legacy)
+fixtures = {
+    "legacy": "## External Tools & Services\n\nold generated text\n## Acknowledgements\n\ncredits\n",
+    "details attributes": "## External Tools & Services\n\nold generated text\n<details open> \n\n<summary> <strong>Acknowledgements</strong> </summary>\n\n## Acknowledgements\n\ncredits\n</details>\n",
+}
+for name, fixture in fixtures.items():
+    result = replace_external_tools(fixture)
+    assert result.count("GENERATED EXTERNAL TOOLS") == 1, name
+    assert "## Acknowledgements" in result, name
+    if name == "details attributes":
+        assert "<details open>" in result and "</details>" in result, name
 
 print("PASS: docs-sync preserves the Acknowledgements disclosure")
