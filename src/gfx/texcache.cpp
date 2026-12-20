@@ -557,13 +557,17 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // parked as absent. Never evict a decoded texture mid-scroll on SIO2/MMCE where bus contention
     // with pad polling exists. USB, HDD, and SMB stream-evict smoothly without holding.
     int navHoldsCache = isSio2 && gArtQ.navActive();
+    // Keep speculative lookahead bounded so it cannot occupy the whole texture cache or
+    // starve visible/configuration work. Foreground requests retain the existing behavior.
+    constexpr int ART_LOOKAHEAD_MAX_INFLIGHT = 6;
+    int inFlight = 0;
 
     for (i = 0; i < cache->count_; i++) {
         currEntry = &cache->content_[i];
-        if (currEntry->qr && lookahead)
-            return NULL;
-        if (currEntry->qr)
+        if (currEntry->qr) {
+            inFlight++;
             continue;
+        }
         if (navHoldsCache && currEntry->lastUsed > 0)
             continue; // holds a decoded image; leave it alone until the scroll stops
         if (currEntry->lastUsed < rtime) {
@@ -573,17 +577,16 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         }
     }
 
+    if (lookahead && (inFlight >= ART_LOOKAHEAD_MAX_INFLIGHT || inFlight >= cache->count_ - 2)) {
+        *cacheId = -1;
+        return NULL;
+    }
+
     // BACKPRESSURE, lock-free (see gArtQ.queued() above). Art is the one request type that is
-    // free to drop: the slot is never claimed, and the next frame simply asks again. Refusing to
-    // deepen an already-deep queue keeps the config save, the deferred menu rebuild and device
-    // init from starving behind hundreds of queued art reads on a slow device.
-    // NO QUEUE-DEPTH CAP, and no in-flight gate. uOPL and rebuild-66 -- the two builds hardware
-    // agrees are fast -- both enqueue every visible miss unconditionally, with no throttle of any
-    // kind, and this fork's art was the only one that was slow. The cap was added to stop art
-    // burying a config save; that is now handled where it belongs (the visible cover is a priority
-    // request that runs next, and background device rescans yield to pending art), so the throttle
-    // was pure latency. Refusing a request also cost more than it saved: a refusal resets the row's
-    // cacheId and the whole claim is redone next frame.
+    // free to drop: the slot is never claimed, and the next frame simply asks again. The bounded
+    // lookahead gate above prevents speculative work from occupying the whole cache, while
+    // visible and other foreground requests retain their existing admission behavior. Refusing a
+    // request resets the row's cacheId and the whole claim is retried on the next frame.
     // gArtW.running is part of the gate: if the worker never started, nothing would ever clear qr and
     // the slot would be dead for the session. Better to draw no art than to poison the cache.
     if (oldestEntry && gArtW.running) {

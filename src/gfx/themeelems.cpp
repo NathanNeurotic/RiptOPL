@@ -1287,7 +1287,9 @@ void thmDrawDiscDecorator(const theme_element_t *elem, struct menu_list *menu, s
         return;
     if (item->item.isFolder || !gEnableArt || !gEnableDiscArt)
         return;
-    GSTEXTURE *disc = getGameImageTexture(gTheme->discCache, thmGetItemSource(menu, item), &item->item);
+    GSTEXTURE *disc = (cacheHasPendingArt() || guiInactiveFrames < 20)
+                          ? getGameImageCached(gTheme->discCache, &item->item)
+                          : getGameImageTexture(gTheme->discCache, thmGetItemSource(menu, item), &item->item);
     if (disc == NULL || disc->Mem == NULL)
         return;
     int side = coverW / 4;
@@ -1384,7 +1386,7 @@ GSTEXTURE *getGameImageTexture(image_cache_t *cache, void *support, struct subme
 // Draw-what-we-have companion to the above: same eligibility checks, but it only ever returns art
 // that is ALREADY loaded -- no slot claim, no queued read. Used by rows that are deliberately not
 // requesting this frame so they keep showing their thumbnail instead of flicking to the placeholder.
-static GSTEXTURE *getGameImageCached(image_cache_t *cache, struct submenu_item *item)
+GSTEXTURE *getGameImageCached(image_cache_t *cache, struct submenu_item *item)
 {
     if (item == NULL || item->isFolder || !gEnableArt)
         return NULL;
@@ -2750,27 +2752,39 @@ void drawBDMIndex(struct menu_list *menu, struct submenu_list *item, config_set_
         rmDrawPixmap(indexTex, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
 }
 
-bool thmCanWarmArt(item_list_t *list, const char *startup)
+static bool thmBdmArtIndexReady(item_list_t *list)
+{
+    const char *prefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
+    if (prefix == NULL || prefix[0] == '\0')
+        return false;
+    char artDir[192];
+    if (snprintf(artDir, sizeof(artDir), "%sART", prefix) >= (int)sizeof(artDir))
+        return false;
+    return artIndexHasValidDir(artDir) != 0;
+}
+
+bool thmCanWarmArt(item_list_t *list, const char *startup, bool selectedLoaded)
 {
     if (!gEnableArt || list == NULL || startup == NULL || startup[0] == '\0')
-        return false;
-    if (cacheHasPendingArt())
         return false;
     if (cacheRequestIsSIO2(list, startup))
         return false;
     if (list->mode == UDPFS_MODE || list->mode == ETH_MODE || list->mode == HTTP_MODE ||
         list->mode == FAV_MODE || list->mode == APP_MODE)
         return false;
-    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) {
-        const char *prefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
-        if (prefix == NULL || prefix[0] == '\0')
-            return false;
-        char artDir[192];
-        if (snprintf(artDir, sizeof(artDir), "%sART", prefix) >= (int)sizeof(artDir))
-            return false;
-        return artIndexHasValidDir(artDir) != 0;
-    }
+    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST)
+        return selectedLoaded || thmBdmArtIndexReady(list);
     return true;
+}
+
+int thmWarmRadius(item_list_t *list, const char *startup, int cacheCount, bool selectedLoaded)
+{
+    if (cacheCount < 3 || !thmCanWarmArt(list, startup, selectedLoaded))
+        return 0;
+    const int maxRadius = (cacheCount - 1) / 2;
+    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST && !thmBdmArtIndexReady(list))
+        return maxRadius < 4 ? maxRadius : 4;
+    return maxRadius;
 }
 
 void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
@@ -2790,46 +2804,19 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // Ask for the selected cover first. Use spare worker time to warm neighbours, even
-        // during navigation, on local non-SIO2 devices with a ready ART index.
+        // Ask for the selected cover first. Warm neighbours into Lane 4 after the visible-row loop
+        // below so resident visible decorator icons receive current-frame stamps before warming.
         image_cache_t *selectedCache = NULL;
+        bool selectedLoaded = false;
         if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
             !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
             selectedCache = itemsList->decoratorImage->cache;
-            getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
+            selectedLoaded = getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1) != NULL;
         } else if (itemsList->coverElem != NULL && !item->item.isFolder) {
             mutable_image_t *selImg = (mutable_image_t *)thmGetElemForItem(menu, item, itemsList->coverElem)->extended;
             if (selImg != NULL && selImg->cache != NULL) {
                 selectedCache = selImg->cache;
-                getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1);
-            }
-        }
-
-        const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
-        if (selectedCache != NULL && selectedCache->count() > 2 && thmCanWarmArt(list, selStartup)) {
-            submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
-            const int firstSide = getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1) ? 1 : 0;
-            for (int step = 0; step < 2; step++) {
-                for (int s = 0; s < 2; s++) {
-                    const int side = (firstSide + s) % 2;
-                    submenu_list_t *walk = walkSide[side];
-                    submenu_list_t *cand = side ? walk->prev : walk->next;
-                    if (cand == NULL || cand == walk)
-                        continue;
-                    walkSide[side] = cand;
-                    if (cand->item.isFolder)
-                        continue;
-                    image_cache_t *warmCache = NULL;
-                    if (itemsList->decoratorImage != NULL) {
-                        warmCache = itemsList->decoratorImage->cache;
-                    } else if (itemsList->coverElem != NULL) {
-                        mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, cand, itemsList->coverElem)->extended;
-                        if (warmImg != NULL)
-                            warmCache = warmImg->cache;
-                    }
-                    if (warmCache != NULL && warmCache->count() > 2)
-                        getGameImageTextureEx(warmCache, list, &cand->item, ART_REQUEST_LOOKAHEAD);
-                }
+                selectedLoaded = getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1) != NULL;
             }
         }
 
@@ -2947,6 +2934,41 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
 
             posY += MENU_ITEM_HEIGHT;
             ps = ps->next;
+        }
+
+        static int sListNavBackwards = 0;
+        if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
+            sListNavBackwards = 1;
+        else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
+            sListNavBackwards = 0;
+
+        const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
+        const int warmRadius = selectedCache != NULL ? thmWarmRadius(list, selStartup, selectedCache->count(), selectedLoaded) : 0;
+        if (warmRadius > 0) {
+            submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
+            const int firstSide = sListNavBackwards;
+            for (int step = 0; step < warmRadius; step++) {
+                for (int s = 0; s < 2; s++) {
+                    const int side = (firstSide + s) % 2;
+                    submenu_list_t *walk = walkSide[side];
+                    submenu_list_t *cand = side ? walk->prev : walk->next;
+                    if (cand == NULL || cand == walk)
+                        continue;
+                    walkSide[side] = cand;
+                    if (cand->item.isFolder)
+                        continue;
+                    image_cache_t *warmCache = NULL;
+                    if (itemsList->decoratorImage != NULL) {
+                        warmCache = itemsList->decoratorImage->cache;
+                    } else if (itemsList->coverElem != NULL) {
+                        mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, cand, itemsList->coverElem)->extended;
+                        if (warmImg != NULL)
+                            warmCache = warmImg->cache;
+                    }
+                    if (warmCache != NULL && warmCache->count() > 2)
+                        getGameImageTextureEx(warmCache, list, &cand->item, ART_REQUEST_LOOKAHEAD);
+                }
+            }
         }
     }
 }

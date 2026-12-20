@@ -187,15 +187,19 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
 
     // Submit the selected cover before the left-to-right draw loop so the FIFO
     // cannot place neighbouring covers ahead of it on a cold cache.
+    image_cache_t *centerCache = NULL;
+    bool centerLoaded = false;
     if (covers[centerIdx]) {
         mutable_image_t *centerImg = (mutable_image_t *)thmGetElemForItem(menu, covers[centerIdx], elem)->extended;
-        if (centerImg)
+        if (centerImg) {
+            centerCache = centerImg->cache;
             // PRIORITY, for the same reason the list's cover panel is: submitting first only wins
             // the race on a frame where the queue has room. The depth cap refuses by ARRIVAL, so
             // with neighbours already in flight from earlier frames the centre cover -- the one the
             // user is looking at -- was turned away and re-asked next frame, behind the same
             // backlog. Coverflow was left out when the list draw path got this treatment.
-            getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1);
+            centerLoaded = getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1) != NULL;
+        }
     }
 
 
@@ -217,7 +221,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         int sideIdx[2] = {centerIdx - d, centerIdx + d};
         for (int s = 0; s < 2; s++) {
             int k = sideIdx[s];
-            if (k < drawFirst || k >= drawLast || !covers[k])
+            if (k < drawFirst || k >= drawLast || k < COVERFLOW_PAD || k >= coverTotal - COVERFLOW_PAD || !covers[k])
                 continue;
             mutable_image_t *nimg = (mutable_image_t *)thmGetElemForItem(menu, covers[k], elem)->extended;
             if (nimg && !isHiddenArtworkCache(nimg->cache))
@@ -225,17 +229,25 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         }
     }
 
-    // Bounded, index-safe lookahead in spare worker time, including during navigation.
-    if (covers[centerIdx] && !covers[centerIdx]->item.isFolder) {
+    static int sCfNavBackwards = 0;
+    if (getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_L1))
+        sCfNavBackwards = 1;
+    else if (getKeyPressed(KEY_RIGHT) || getKeyPressed(KEY_R1))
+        sCfNavBackwards = 0;
+
+    // Full-cache Lane-4 lookahead on local non-SIO2 devices, biased toward travel direction.
+    if (covers[centerIdx] && !covers[centerIdx]->item.isFolder && centerCache != NULL) {
         item_list_t *list = static_cast<item_list_t *>(sourceList);
         const char *selStartup = list != NULL ? gsOf(list)->startup(list, covers[centerIdx]->item.id) : NULL;
-        if (thmCanWarmArt(list, selStartup)) {
+        const int warmRadius = thmWarmRadius(list, selStartup, centerCache->count(), centerLoaded);
+        const int extraSteps = warmRadius > maxDist ? (warmRadius - maxDist) : 0;
+        if (extraSteps > 0) {
             struct submenu_list *edge[2] = {
                 (drawLast > 0 && covers[drawLast - 1]) ? covers[drawLast - 1] : covers[centerIdx],
                 covers[drawFirst] ? covers[drawFirst] : covers[centerIdx],
             };
-            const int firstSide = getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_L1) ? 1 : 0;
-            for (int step = 0; step < 2; step++) {
+            const int firstSide = sCfNavBackwards;
+            for (int step = 0; step < extraSteps; step++) {
                 for (int s = 0; s < 2; s++) {
                     const int side = (firstSide + s) % 2;
                     struct submenu_list *walk = edge[side];
@@ -291,7 +303,9 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         int csw = (coverElem->width > 0) ? coverElem->width : 1;   // div-guard
         int csh = (coverElem->height > 0) ? coverElem->height : 1; // div-guard
 
-        GSTEXTURE *texture = getGameImageTexture(cimg->cache, sourceList, &covers[i]->item);
+        const bool padSlide = (i < COVERFLOW_PAD || i >= coverTotal - COVERFLOW_PAD);
+        GSTEXTURE *texture = padSlide ? getGameImageCached(cimg->cache, &covers[i]->item)
+                                      : getGameImageTexture(cimg->cache, sourceList, &covers[i]->item);
         int hasArt = (texture && texture->Mem);
         if (!hasArt)
             texture = cimg->defaultTexture ? &cimg->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
@@ -363,7 +377,8 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
             rmDrawPixmap(texture, box.x, box.y, ALIGN_CENTER, box.w, box.h, SCALING_RATIO, coverColor, elem->reflection);
         }
         thmCoverCropEnd();
-        thmDrawDiscDecorator(elem, menu, covers[i], box.x, box.y, drawW, drawH, 4, coverColor);
+        if (!padSlide)
+            thmDrawDiscDecorator(elem, menu, covers[i], box.x, box.y, drawW, drawH, 4, coverColor);
     }
 
     rmSetReflectionYOffset(0); // don't leak the offset to any other reflection draw

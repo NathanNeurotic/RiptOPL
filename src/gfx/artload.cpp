@@ -172,7 +172,7 @@ unsigned int cacheDebugKeyTooLong(void)
 // age beside the counters so the previous PNG's duration cannot mask a stall.
 static const char *volatile artStage = "-";
 static volatile clock_t artStageStart;
-constexpr unsigned int ART_STALE_COV_ABORT_US = 100 * 1000;
+constexpr unsigned int ART_STALE_COV_ABORT_US = 1500 * 1000;
 static volatile clock_t sArtLoadStart = 0;
 static volatile int sArtLoadStartValid = 0;
 
@@ -244,6 +244,11 @@ void cacheDebugLastLoad(int *lastMs, int *lastOkMs, int *width, int *height)
 int cacheHasPendingArt(void)
 {
     return (gArtQ.queued() > 0) || (gArtQ.active() > 0);
+}
+
+int cacheHasPendingForegroundArt(void)
+{
+    return gArtQ.hasForegroundPending() ? 1 : 0;
 }
 
 int ImageCache::slotKeyedOther(int i, const char *value) const

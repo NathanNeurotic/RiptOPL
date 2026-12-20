@@ -29,7 +29,7 @@ def read(rel):
 
 
 def function_text(source, where, signature):
-    match = re.search(r'^' + re.escape(signature) + r'[^;{]*\)\s*\{', source, re.M)
+    match = re.search(r'^' + re.escape(signature) + r'[^;{]*\)(?:\s*const)?\s*\{', source, re.M)
     if match is None:
         failures.append('%s: %s...) not found' % (where, signature))
         return ''
@@ -82,6 +82,7 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
     'void ArtQueue::pushFront(',
     'void ArtQueue::promote(',
     'load_image_request_t *ArtQueue::pop(',
+    'bool ArtQueue::hasForegroundPending(',
 )) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
 # The real class declaration and tier constants, private opened up so the harness can seed and inspect the queue.
 _hdr = read('include/artqueue.h')
@@ -318,7 +319,66 @@ int main(void)
     }
     drain();
 
-    // 7. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
+    // 7. hasForegroundPending() reports Lanes 0-2 (covers + BG) and ignores Lane-3 secondary (ICO/COV2)
+    //    and Lane-4 lookahead; hasCoverPending() reports Lanes 0-1 only.
+    load_image_request_t fgLook = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"LOOK_ONLY"};
+    load_image_request_t fgSec = {.tier = ART_TIER_SECONDARY, .value = (char *)"FG_ICO"};
+    load_image_request_t fgBg = {.tier = ART_TIER_BACKGROUND, .value = (char *)"FG_BG"};
+    load_image_request_t fgVis = {.tier = ART_TIER_VISIBLE, .value = (char *)"FG_VIS"};
+    gArtQ.push(&fgLook);
+    if (gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: queued lookahead must not count as foreground pending\n");
+        failed = 1;
+    }
+    if (gArtQ.pop() != &fgLook || gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: active lookahead must not count as foreground pending\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    gArtQ.push(&fgSec);
+    if (gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: queued secondary (ICO/COV2) must not count as foreground pending\n");
+        failed = 1;
+    }
+    if (gArtQ.pop() != &fgSec || gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: active secondary (ICO/COV2) must not count as foreground pending\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    gArtQ.push(&fgBg);
+    if (!gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: queued background must count as foreground pending\n");
+        failed = 1;
+    }
+    if (gArtQ.pop() != &fgBg || !gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: active background must count as foreground pending\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    gArtQ.push(&fgVis);
+    if (!gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: queued visible cover must count as foreground pending\n");
+        failed = 1;
+    }
+    if (gArtQ.pop() != &fgVis || !gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: active visible cover must count as foreground pending\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    load_image_request_t fgPri = {.tier = ART_TIER_PRIORITY, .value = (char *)"FG_PRI"};
+    gArtQ.pushFront(&fgPri);
+    if (!gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: queued priority cover must count as foreground pending\n");
+        failed = 1;
+    }
+    if (gArtQ.pop() != &fgPri || !gArtQ.hasForegroundPending()) {
+        printf("FAIL fg: active priority cover must count as foreground pending\n");
+        failed = 1;
+    }
+    gArtQ.current_ = NULL;
+    drain();
+
+    // 8. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
     //    priority over lookahead, SIO2 still waits, and the explicit launch hold still wins.
     load_image_request_t usbCov = {.sio2 = 0, .tier = ART_TIER_PRIORITY, .value = (char *)"USB_COV"};
     load_image_request_t usbWarm = {.sio2 = 0, .tier = ART_TIER_LOOKAHEAD, .value = (char *)"USB_LOOK"};

@@ -111,6 +111,16 @@ static GSTEXTURE *gridBackTexture(struct menu_list *menu, struct submenu_list *i
     return t != NULL && t->Mem != NULL ? t : NULL;
 }
 
+static GSTEXTURE *gridBackTextureCached(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem)
+{
+    (void)menu;
+    image_cache_t *cache = gridBackCache(elem);
+    if (cache == NULL || item->item.isFolder)
+        return NULL;
+    GSTEXTURE *t = getGameImageCached(cache, &item->item);
+    return t != NULL && t->Mem != NULL ? t : NULL;
+}
+
 // ---- the case flip (RIPPS2 builds 82/97/100): hold the right stick to one side and the selected case turns
 // over to its back cover, the way the stick leans. It stays turned when the cursor moves on, until the stick
 // turns it home. Only once its back cover is in memory.
@@ -354,19 +364,21 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
         rmDrawPixmap(back, x, y, ALIGN_CENTER, tw, h, SCALING_RATIO, color, 0);
         return;
     }
-    GSTEXTURE *texture = getGameImageTexture(image->cache, thmGetItemSource(menu, item), &item->item);
+    const bool leaving = (steps < 0);
+    GSTEXTURE *texture = leaving ? getGameImageCached(image->cache, &item->item)
+                                 : getGameImageTexture(image->cache, thmGetItemSource(menu, item), &item->item);
     GSTEXTURE *art = texture != NULL && texture->Mem != NULL ? texture : NULL; // Cover Shape crops art only
     if (texture == NULL || texture->Mem == NULL) {
         if (gTheme->gridCoverless) {
             drawCoverlessTile(menu, item, elem, (int)x, (int)y, tw, h, (color & 0xFFFFFF) == (gDefaultCol & 0xFFFFFF), (color >> 24) & 0xFF);
-            if (fabsf(turn) < 0.2f)
+            if (!leaving && fabsf(turn) < 0.2f)
                 thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
             return;
         }
         texture = image->defaultTexture ? &image->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
     }
     if (texture == NULL || texture->Mem == NULL) {
-        if (fabsf(turn) < 0.2f)
+        if (!leaving && fabsf(turn) < 0.2f)
             thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
         return;
     }
@@ -397,7 +409,7 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
     thmCoverCropEnd();
     if (vignette)
         drawVignette((int)x, (int)y, rmWideScale(tw), h, vignette);
-    if (fabsf(turn) < 0.2f)
+    if (!leaving && fabsf(turn) < 0.2f)
         thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
 }
 
@@ -612,10 +624,14 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
     // The selected cover first, at priority, so its neighbours cannot crowd it out of the queue.
     mutable_image_t *selected = (mutable_image_t *)thmGetElemForItem(menu, item, elem)->extended;
     GSTEXTURE *selFront = selected ? getGameImageTextureEx(selected->cache, thmGetItemSource(menu, item), &item->item, 1) : NULL;
-    // Its back cover once its front is there; the flip turns it over on a hold of the right stick.
+    // Its back cover once its front is there; keep it at secondary priority after visible art settles
+    // so an invisible back cover never preempts visible front covers on screen.
     GSTEXTURE *selBack = NULL;
-    if (gTheme->gridFlip && selFront != NULL && selFront->Mem != NULL)
-        selBack = gridBackTexture(menu, item, elem, 1);
+    if (gTheme->gridFlip && selFront != NULL && selFront->Mem != NULL) {
+        selBack = gridBackTextureCached(menu, item, elem);
+        if (selBack == NULL && (gridFlipTurn(item) != 0.0f || (guiInactiveFrames >= 2 && !cacheHasPendingForegroundArt())))
+            selBack = gridBackTexture(menu, item, elem, 0);
+    }
     gridFlipUpdate(item->item.isFolder ? NULL : item, selBack != NULL);
 
     // Cell pitch on screen: covers draw at SCALING_RATIO, so in widescreen they are narrower.
@@ -643,7 +659,7 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
             for (int slot = 0; slot < perPage && old != NULL; slot++, old = old->next) {
                 float turn = gridFlipTurn(old);
                 drawCell(menu, old, elem, x0 + (slot % columns) * stepX, y0 + (slot / columns) * stepY + oshiftY, outDim, 100, turn,
-                         turn != 0.0f ? gridBackTexture(menu, old, elem, 0) : NULL, 0, -1);
+                         turn != 0.0f ? gridBackTextureCached(menu, old, elem) : NULL, 0, -1);
             }
         }
     }
@@ -656,6 +672,7 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
     struct submenu_list *cell = menu->item->submenu;
     for (int i = 0; i < first && cell != NULL; i++)
         cell = cell->next;
+    struct submenu_list *pageFirst = cell;
     float selX = 0.0f, selY = 0.0f;
     int shown = 0;
     for (int slot = 0; slot < perPage && cell != NULL; slot++, cell = cell->next) {
@@ -687,6 +704,32 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
         drawCell(menu, item, elem, selX, selY, inSel, GRID_SELECTED_SCALE, turn, selBack, 0, 0);
         if (frame)
             drawFrameBorder((int)selX, (int)selY, drawnSelW, coverH, gTheme->selTextColor);
+    }
+
+    // Track page/row scroll direction and warm the adjacent page into spare cache slots
+    // once the visible page's foreground art has settled.
+    static int sGridNavBackwards = 0;
+    if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
+        sGridNavBackwards = 1;
+    else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
+        sGridNavBackwards = 0;
+
+    if (gridSlideFrom < 0 && !cacheHasPendingForegroundArt() && selected != NULL && selected->cache != NULL &&
+        !item->item.isFolder && selected->cache->count() > perPage + 2) {
+        item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+        const char *selStartup = list != NULL ? gsOf(list)->startup(list, item->item.id) : NULL;
+        const int maxWarm = thmWarmRadius(list, selStartup, selected->cache->count(), selFront != NULL);
+        const int budget = selected->cache->count() - perPage - 2;
+        const int warmCount = budget < maxWarm ? budget : maxWarm;
+        struct submenu_list *cand = sGridNavBackwards ? (pageFirst != NULL ? pageFirst->prev : NULL) : cell;
+        for (int step = 0; step < warmCount && cand != NULL && cand != pageFirst; step++) {
+            if (!cand->item.isFolder) {
+                mutable_image_t *candImg = (mutable_image_t *)thmGetElemForItem(menu, cand, elem)->extended;
+                if (candImg != NULL && candImg->cache != NULL && candImg->cache->count() > perPage + 2 && !isHiddenArtworkCache(candImg->cache))
+                    getGameImageTextureEx(candImg->cache, thmGetItemSource(menu, cand), &cand->item, ART_REQUEST_LOOKAHEAD);
+            }
+            cand = sGridNavBackwards ? cand->prev : cand->next;
+        }
     }
 
     // Under the grid, clear of the selected cover's growth on the bottom row.
