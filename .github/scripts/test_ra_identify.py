@@ -5,6 +5,7 @@ The hash counts only whole; with one, raudp tells the PC client every second whi
 so a client that has never seen the game loads its set. A list from an older client
 carries no hash and must send nothing new, and the Caduceus bridge has no such message.
 A build with a hardcore key adds the mods and proof (xeRAbora 2.5.0), and RAI1 carries them.
+Beside it goes "RAT1 <marks>", the start's eight time stamps (xeRAbora 2.8.0).
 """
 from pathlib import Path
 import subprocess
@@ -13,14 +14,18 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 source = (root / 'modules/network/raudp/raudp.c').read_text(encoding='utf-8')
 functions = ''
-for name in ('static void ra_identify(void)', 'static int ra_hex_run(const char *s, int max)',
+for name in ('static void ra_identify(void)', 'static void ra_send_marks(void)', 'static int ra_hex_run(const char *s, int max)',
              'static void ra_parse_host(const char *tail)'):
     start = source.index(name)
     functions += source[start:source.index('\n}', start) + 2] + '\n'
 # The announcement runs once a second, beside the keepalive, and never from the Caduceus path alone.
 thread = source[source.index('static void ra_thread(void *arg)'):source.index('static int ra_hex_run(')]
 assert '#define RA_CTL_MAX 128' in source
-assert 'if (iter % RA_KEEPALIVE_TICKS == 0)\n            ra_identify();' in thread
+assert 'if (iter % RA_KEEPALIVE_TICKS == 0) {\n            ra_identify();\n            ra_send_marks();' in thread
+# _start's own lines for the marks field, run against a whole load argument.
+begin = source.index('        if (len >= RA_ARG_MARKS + RA_MARKS_LEN')
+functions += ('static void parse_marks(char **argv, int len) {\n' +
+              source[begin:source.index('        if (len > RA_ARG_HOST', begin)] + '}\n')
 program = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -31,6 +36,7 @@ typedef uint32_t u32;
 #define RA_CTL_MAX 128
 static const char ra_version[] = "1.2.0-dbae059";
 static char ra_game_id[16], ra_game_hash[RA_HASH_LEN + 1], ra_game_proof[RA_ARG_PROOF_LEN + 1], sent[RA_CTL_MAX + 1], seen_host[32];
+static char ra_start_marks[RA_MARKS_LEN + 1];
 static int ra_caduceus, sends, sent_len;
 static u32 ra_server_ip;
 static u32 inet_addr(const char *s) { snprintf(seen_host, sizeof(seen_host), "%s", s); return 0x0501A8C0; }
@@ -97,6 +103,21 @@ int main(void) {
     ra_caduceus = 1; ra_identify(); assert(!sends); ra_caduceus = 0;
     ra_game_id[0] = '\0'; ra_identify(); assert(!sends);
     puts("PASS: nothing goes to the Caduceus bridge, and nothing without a serial");
+
+    /* RAT1: whole marks only. The client reads 64 digits from offset 5 (xeRAbora 2.8.0 console.c). */
+    char arg[RA_ARG_MAX + 1]; char *argv[2] = {NULL, arg};
+    #define MARKS "0000000100000002000000030000000400000005000000060000000789abCDEF"
+    sends = 0; ra_send_marks(); assert(!sends);
+    memset(arg, ' ', sizeof(arg)); arg[RA_ARG_MARKS - 1] = ','; arg[RA_ARG_HOST - 1] = ','; arg[RA_ARG_HOST] = '\0';
+    parse_marks(argv, RA_ARG_HOST); ra_send_marks(); assert(!sends); /* POPStarter's blank field */
+    memcpy(&arg[RA_ARG_MARKS], MARKS, RA_MARKS_LEN); arg[RA_ARG_MARKS + 63] = 'g';
+    parse_marks(argv, RA_ARG_HOST); ra_send_marks(); assert(!sends);
+    memcpy(&arg[RA_ARG_MARKS], MARKS, RA_MARKS_LEN);
+    parse_marks(argv, RA_ARG_MARKS + RA_MARKS_LEN - 1); ra_send_marks(); assert(!sends);
+    parse_marks(argv, RA_ARG_HOST); ra_send_marks();
+    assert(sends == 1 && sent_len == 5 + 64 && !strcmp(sent, "RAT1 " MARKS));
+    ra_caduceus = 1; ra_send_marks(); assert(sends == 1); ra_caduceus = 0;
+    puts("PASS: xeRAbora 2.8.0: whole start marks go out as RAT1, blank or broken ones and Caduceus get nothing");
     return 0;
 }
 '''

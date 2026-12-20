@@ -76,6 +76,7 @@ static void Invalidate_PadBuffer(void) { Pad_Data.pad_buf = NULL; }
 static int Install_PadOpen_Hook(int a, int b, int mode) { (void)a; (void)b; (void)mode; return 1; }
 /* A tracked game's reset leaves the IOP snapshot buffer; an untracked one leaves none. */
 static int tracked;
+#define RA_MARK_STEP(step) ((void)0)
 static int New_Reset_Iop(const char *arg, int len) { (void)arg; (void)len; ra_snap_iop = tracked ? 0x1000 : 0; return 1; }
 @HANDLERS@
 @INSTALL@

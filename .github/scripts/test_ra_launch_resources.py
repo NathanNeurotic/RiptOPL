@@ -6,6 +6,7 @@ load argument must follow the RA_ARG_* layout raudp parses, and every module
 failure, including a module that declines residency, must give the buffer back.
 """
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -21,6 +22,7 @@ def function(source, signature):
 
 wanted = function(iop, "static int RA_TelemetryWanted(struct EECoreConfig_t *config)")
 hex32 = function(iop, "static void RA_Hex32(unsigned int v, char *out)")
+reboot_room = function(iop, "static int IopHasRebootRoom(void)")
 special_reset = function(iop, "static int ResetIopSpecial(")
 load_begin = special_reset.index("    ra_snap_iop = 0;\n    if (RA_TelemetryWanted(config)")
 load_end = special_reset.rindex("\n#endif")
@@ -41,7 +43,8 @@ harness = r"""
 #include "modules/network/common/ra_snap.h"
 #define RETROACHIEVEMENTS 1
 #define RA_PROBE 0
-#define IPCONFIG_MAX_LEN 128
+#define IPCONFIG_MAX_LEN 64
+#define LF_ARG_MAX 252
 #define ETH_MODE 3
 #define HTTP_MODE 4
 #define OPL_MODULE_ID_RAUDP 111
@@ -70,6 +73,9 @@ typedef struct EECoreConfig_t {
     int GameMode, raClientMode, raHostPinned, raNetPad;
 } EECoreConfig_t;
 static int moduleStartResult;
+static unsigned int ra_marks[RA_MARKS];
+static int marked;
+static void RA_Mark(int step) { assert(step == RA_MARK_MODULES); marked++; ra_marks[step] = 0x89ABCDEFu; }
 static int current_id, fail_network_id, network_result, network_start, network_calls;
 static int network_ids[2];
 static int EnableDebug, module_result, module_start, module_calls, allocations, frees, fail_alloc, snap_bytes;
@@ -79,6 +85,7 @@ static int g_ipconfig_len, last_argc;
 static char buffer[RA_SNAP_TOTAL];
 static char module_data[8];
 static void delay(int n) { (void)n; }
+static void _strcpy(char *dst, const char *src) { strcpy(dst, src); }
 static int RA_SnapBytes(void) { return snap_bytes; }
 static void *SifAllocIopHeap(unsigned n) {
     allocations++;
@@ -118,6 +125,13 @@ static int LoadMemModule(int mode, void *p, unsigned size, int argc, const char 
 static void *RA_OverlayEventBuffer(void) { return (void *)0x00123440; }
 """
 harness += wanted + "\n" + hex32 + "\n" + transport + "\n" + module_loader + "\n"
+harness += r"""
+static int room_frees; static unsigned room_free_bytes; static void *room_given;
+static void *room_alloc(unsigned n) { return room_given = n <= room_free_bytes ? buffer : NULL; }
+static void room_free(void *p) { assert(p == room_given); room_frees += p != NULL; }
+#define IOP_REBOOT_ROOM (""" + re.search(r"#define IOP_REBOOT_ROOM \((.*)\)", iop).group(1) + r""")
+"""
+harness += reboot_room.replace("SifAllocIopHeap(", "room_alloc(").replace("SifFreeIopHeap(", "room_free(") + "\n"
 harness += "static void load_ra(EECoreConfig_t *config) {\n    int raNetworkReady = 1;\n" + network_body + "\n" + load_body + "\n}\n"
 harness += r"""
 static void reset(void) {
@@ -134,6 +148,7 @@ int main(void) {
     memcpy(g_ipconfig, "192.168.1.9\0" "255.255.255.0\0" "192.168.1.1", 38);
     g_ipconfig_len=38;
     snap_bytes=697;
+    for (int i = 0; i < RA_MARKS; i++) ra_marks[i] = i;
     reset(); load_ra(&c);
     assert(allocations==1 && module_calls==1 && !frees);
     assert(last_size==RA_SNAP_TOTAL_FOR(697) && last_size<RA_SNAP_TOTAL);
@@ -142,6 +157,8 @@ int main(void) {
     assert(last_args[RA_ARG_RX-1]==',' && last_args[RA_ARG_RX]=='0'+2+4);
     assert(last_args[RA_ARG_ID-1]==',' && !memcmp(&last_args[RA_ARG_ID],"SLUS_212.69    ",RA_ARG_ID_MAX));
     assert(last_args[RA_ARG_HOST-1]==',' && !strcmp(&last_args[RA_ARG_HOST],"192.168.1.5"));
+    assert(last_args[RA_ARG_MARKS-1]==' ' && marked==1);
+    assert(!memcmp(&last_args[RA_ARG_MARKS],"0000000000000001000000020000000300000004000000050000000689ABCDEF",RA_MARKS_LEN));
     assert(last_argc==RA_ARG_HOST+12+38 && !memcmp(&last_args[RA_ARG_HOST+12],g_ipconfig,38));
     puts("PASS: a small Caduceus list takes only its rounded snapshot; the argument follows RA_ARG_*");
 
@@ -207,6 +224,10 @@ int main(void) {
     reset(); c.GameMode=BDM_CF_MODE; c.raNetPad=1; snap_bytes=697; load_ra(&c);
     assert(network_calls==0);
     puts("PASS: UDPFS modes load raudp_ms without lwIP/SMAP; CF mode skips optional network stack");
+    /* The short reset asks for its room in one piece, and gives the test block back. */
+    room_free_bytes=IOP_REBOOT_ROOM;assert(IopHasRebootRoom() && room_frees==1);
+    room_free_bytes--;assert(!IopHasRebootRoom() && room_frees==1);
+    puts("PASS: a reboot from the running IOP is tried only with room for the image and UDNL's copy");
     return 0;
 }
 """

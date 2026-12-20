@@ -130,8 +130,8 @@ int _start(int argc, char *argv[])
     args[RA_ARG_RX - 1] = ',';
     args[RA_ARG_RX] = '0' + 1 + (g_cfg.client_mode ? 2 : 0) + (g_cfg.host_pinned ? 4 : 0);
     args[RA_ARG_ID - 1] = ',';
-    for (i = 0; i < RA_ARG_ID_MAX; i++)
-        args[RA_ARG_ID + i] = ' ';
+    for (i = RA_ARG_ID; i < RA_ARG_HOST - 1; i++)
+        args[i] = ' '; /* the marks too: POPS has none, and raudp then sends no RAT1 */
     for (i = 0; i < RA_ARG_ID_MAX && g_cfg.game_id[i] != '\0'; i++)
         args[RA_ARG_ID + i] = g_cfg.game_id[i];
     args[RA_ARG_HOST - 1] = ',';

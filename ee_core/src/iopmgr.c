@@ -32,6 +32,20 @@
 extern int _iop_reboot_count;
 
 #ifdef RETROACHIEVEMENTS
+/* ee_core's stack is what its code and data leave free (see ee_core/linkfile), and LLVM's RA build
+   has the least. Most modules load with no mode or arguments: one copy of those three zeros, not
+   one a call, saves about 120 bytes. */
+static __attribute__((noinline)) int LoadPlainModule(int id)
+{
+    return LoadOPLModule(id, 0, 0, NULL);
+}
+#define LoadOPLModule(id, mode, len, args)                                                    \
+    ((__builtin_constant_p(mode) && (mode) == 0 && __builtin_constant_p(len) && (len) == 0) ? \
+         LoadPlainModule(id) :                                                                \
+         (LoadOPLModule)(id, mode, len, args))
+#endif
+
+#ifdef RETROACHIEVEMENTS
 /* Snapshot buffer in IOP RAM. The EE allocates it so it knows the address and
    can DMA straight into it without touching the SIF command table, which the
    game shares -- a command number is an index into a table the game owns, and
@@ -53,17 +67,39 @@ static int RA_TelemetryWanted(struct EECoreConfig_t *config)
     return RA_SnapBytes() > 0 || config->raNetPad != 0; /* RA_SetupWatchList ran in eecoreInit, before any reset */
 }
 
-/* Eight hex digits; there is no sprintf in ee_core. The buffer addresses travel
-   to raudp as a load-argument string. */
+/* Eight hex digits and the comma behind them; there is no sprintf in ee_core. The buffer
+   addresses and the start marks travel to raudp as a load-argument string. */
 static void RA_Hex32(unsigned int v, char *out)
 {
-    int i;
+    int i = 8;
 
-    for (i = 7; i >= 0; i--) {
-        out[i] = "0123456789ABCDEF"[v & 0xF];
+    do {
+        out[--i] = "0123456789ABCDEF"[v & 0xF];
         v >>= 4;
-    }
-    out[8] = '\0';
+    } while (i > 0);
+    out[8] = ',';
+}
+
+void RA_Mark(int step)
+{
+    u32 count;
+
+    __asm__ volatile("mfc0 %0, $9"
+                     : "=r"(count));
+    ra_marks[step] = count;
+}
+
+/* IOP heap a reboot straight from the running IOP must find: the IOPRP image, UDNL's own copy of
+   it and the loader modules take well under this. UDNL is loaded without waiting and stops the IOP
+   for good when it finds no memory, so this is asked before anything is loaded. */
+#define IOP_REBOOT_ROOM (512 * 1024)
+
+static int IopHasRebootRoom(void)
+{
+    void *room = SifAllocIopHeap(IOP_REBOOT_ROOM); // binds the heap service itself
+
+    SifFreeIopHeap(room); // the IOP refuses a NULL
+    return room != NULL;
 }
 #endif
 
@@ -127,7 +163,15 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     *(void **)(UNCACHED_SEG(&((unsigned char *)imgdrv_irx)[imgdrv_offset_ioprpimg])) = pIOP_buffer;
     *(u32 *)(UNCACHED_SEG(&((unsigned char *)imgdrv_irx)[imgdrv_offset_ioprpsiz])) = size_IOPRP_img;
 
+#ifdef RETROACHIEVEMENTS
+    // Without imgdrv, UDNL cannot open the image and stops the IOP for good.
+    if (LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL) < 1) {
+        SifFreeIopHeap(pIOP_buffer);
+        return 0;
+    }
+#else
     LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL);
+#endif
 
     DIntr();
     ee_kmode_enter();
@@ -153,6 +197,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     while (!SifIopSync()) {
         ;
     }
+    RA_MARK_STEP(RA_MARK_REBOOTED);
 
     SifInitRpc(0);
     SifInitIopHeap();
@@ -263,7 +308,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                 raNetworkReady = 0;
             else {
                 memcpy(smapArgs, g_ipconfig, g_ipconfig_len);
-                memcpy(smapArgs + g_ipconfig_len, "-ra_optional", sizeof("-ra_optional"));
+                _strcpy(smapArgs + g_ipconfig_len, "-ra_optional");
                 raNetworkReady = LoadOPLModule(OPL_MODULE_ID_SMAP, OPL_MODULE_OPTIONAL, g_ipconfig_len + sizeof("-ra_optional"), smapArgs) > 0;
             }
         }
@@ -374,18 +419,20 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        this game's snapshot, not the largest supported one. */
     ra_snap_iop = 0;
     if (RA_TelemetryWanted(config) && raNetworkReady && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
-        const int needSnap = RA_SnapBytes() > 0;
-        void *snap = needSnap ? SifAllocIopHeap(RA_SNAP_TOTAL_FOR(RA_SnapBytes())) : NULL;
+        const int snapBytes = RA_SnapBytes();
+        const int needSnap = snapBytes > 0;
+        void *snap = needSnap ? SifAllocIopHeap(RA_SNAP_TOTAL_FOR(snapBytes)) : NULL;
 
         if (!needSnap || snap != NULL) {
             /* argv[1] by the RA_ARG_* offsets in ra_snap.h; argv[2..4]:
                SMAP's ipconfig strings, for raudp's own address and next hop. */
             char args[RA_ARG_MAX + 1 + IPCONFIG_MAX_LEN];
-            int k, n;
+            _Static_assert(sizeof(args) <= LF_ARG_MAX, "LOADFILE takes the longest argument whole");
+            int n;
 
-            ra_snap_iop = (unsigned int)snap;
-            RA_Hex32(ra_snap_iop, &args[RA_ARG_SNAP]);
-            args[RA_ARG_EVENT - 1] = ',';
+            RA_Mark(RA_MARK_MODULES);
+            /* RA_Hex32 writes the comma behind each number, the next field's separator. */
+            RA_Hex32((unsigned int)snap, &args[RA_ARG_SNAP]);
             RA_Hex32((unsigned int)RA_OverlayEventBuffer(), &args[RA_ARG_EVENT]);
 
             /* Bit 0: may raudp read from the network in play? Both roads it
@@ -395,40 +442,38 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                client waits on. There it listens passively instead (the SMAP
                driver sets RA datagrams aside). Bits 1 and 2: Caduceus, and a
                configured companion that discovery may not look past. */
-            args[RA_ARG_RX - 1] = ',';
             args[RA_ARG_RX] = '0' + ((config->GameMode == ETH_MODE || config->GameMode == HTTP_MODE) ? 0 : 1) +
-                              (config->raClientMode == 1 ? 2 : 0) + (config->raHostPinned ? 4 : 0);
+                              (config->raClientMode == 1) * 2 + config->raHostPinned * 4; // raHostPinned is 0 or 1
 
             /* The serial seeds the packet header, so the PC has it before the
                first snapshot is written. */
             args[RA_ARG_ID - 1] = ',';
-            for (n = 0; n < RA_ARG_ID_MAX && config->GameID[n] != '\0'; n++)
-                args[RA_ARG_ID + n] = config->GameID[n];
-            for (; n < RA_ARG_ID_MAX; n++)
-                args[RA_ARG_ID + n] = ' ';
-            args[RA_ARG_HOST - 1] = ',';
+            const char *id = config->GameID;
+            n = RA_ARG_ID;
+            do { // do loops: LLVM keeps the first test of a for, and every byte counts here
+                args[n] = *id != '\0' ? *id++ : ' ';
+            } while (++n < RA_ARG_MARKS);
+            n = 0;
+            do {
+                RA_Hex32(ra_marks[n], &args[RA_ARG_MARKS + n * 8]);
+            } while (++n < RA_MARKS);
             _Static_assert(sizeof(config->raHost) == RA_ARG_TAIL_MAX + 1, "raHost holds the longest host argument");
-            for (n = 0; n < RA_ARG_TAIL_MAX && config->raHost[n] != '\0'; n++)
-                args[RA_ARG_HOST + n] = config->raHost[n];
-            args[RA_ARG_HOST + n] = '\0';
-            n += RA_ARG_HOST + 1;
+            _strcpy(&args[RA_ARG_HOST], config->raHost); // the launcher's snprintf always ends it
+            n = strlen(args) + 1;
+            memcpy(&args[n], g_ipconfig, IPCONFIG_MAX_LEN);
 
-            for (k = 0; k < g_ipconfig_len && k < IPCONFIG_MAX_LEN; k++)
-                args[n + k] = g_ipconfig[k];
-
-            if (LoadOPLModule(OPL_MODULE_ID_RAUDP, 0, n + k, args) < 1) {
+            if (LoadOPLModule(OPL_MODULE_ID_RAUDP, 0, n + g_ipconfig_len, args) < 1) {
                 /* Telemetry is optional: give the buffer back and leave the
                    game's own modules alone. */
-                ra_snap_iop = 0;
                 if (snap != NULL)
                     SifFreeIopHeap(snap);
+            } else {
+                ra_snap_iop = (unsigned int)snap;
             }
-        } else {
-            /* No buffer, so nothing can be sent. Leaving ra_snap_iop at zero
-               makes ra.c's per-frame path a no-op, and there is no reason to
-               start the module just to have it idle. */
-            ra_snap_iop = 0;
         }
+        /* Else no buffer, so nothing can be sent. Leaving ra_snap_iop at zero
+           makes ra.c's per-frame path a no-op, and there is no reason to
+           start the module just to have it idle. */
     }
 #endif
     return 1;
@@ -452,6 +497,25 @@ int New_Reset_Iop(const char *arg, int arglen)
 
     iop_reboot_count++;
 
+#ifdef RETROACHIEVEMENTS
+    /* The short way (xeRAbora 2.8.0's loader): the first reset a game asks for (sysLoadElf
+       left the count at 1) finds the IOP as the ELF load's own reset left it, so when it names an
+       image the reboot to the base state and the first round of our modules are left out. Without
+       room, or when the image does not go in, the full way runs. So does every reset after a failed
+       one, which takes the count back to 1 but leaves the IOP in an unknown state.
+
+       DEVIATION from upstream, which takes it for every ELF load and for resets without an image
+       too. The ELF load would then depend on the module loader of the menu's IOP, or of a game's,
+       answering: those calls have no timeout, and the full reset needs none of them. */
+    static int resetFailed;
+    int shortWay = iop_reboot_count == 2 && !resetFailed && arglen > EE_RESET_PREFIX_BYTES &&
+                   arglen <= (int)sizeof(((SifCmdResetData_t *)0)->arg) && IopHasRebootRoom();
+    if (shortWay)
+        goto load_game_image;
+full_reset:
+    LoadFileExit(); // the short way may have bound it to the IOP that is about to reboot
+#endif
+
     // Reseting IOP.
     while (!Reset_Iop("", 0)) {
         ;
@@ -470,11 +534,21 @@ int New_Reset_Iop(const char *arg, int arglen)
     if (EnableDebug)
         DBGCOL(0x00A5FF, IOPMGR, "ResetIopSpecial (without args) finished!");
 
+#ifdef RETROACHIEVEMENTS
+load_game_image:
+#endif
     if (arglen > 0) {
         int payloadLen = eeResetPayloadLength(arglen, sizeof(((SifCmdResetData_t *)0)->arg), RESET_ARG_MAX + 1);
         if (arg != NULL && payloadLen >= 0) {
-            if (!ResetIopSpecial(&arg[EE_RESET_PREFIX_BYTES], payloadLen))
+            if (!ResetIopSpecial(&arg[EE_RESET_PREFIX_BYTES], payloadLen)) {
+#ifdef RETROACHIEVEMENTS
+                if (shortWay) {
+                    shortWay = 0;
+                    goto full_reset;
+                }
+#endif
                 goto reset_finished;
+            }
             if (EnableDebug)
                 DBGCOL(0x00FFFF, IOPMGR, "ResetIopSpecial (with args) finished!");
         } else {
@@ -511,8 +585,10 @@ reset_finished:
         g_freeze_diag_reset_failures++;
 #endif
 #ifdef RETROACHIEVEMENTS
-    if (!reset_ok)
+    if (!reset_ok) {
         ra_snap_iop = 0;
+        resetFailed = 1;
+    }
 #endif
     DPRINTF("Exiting services...\n");
     SifExitIopHeap();

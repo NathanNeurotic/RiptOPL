@@ -118,13 +118,28 @@ struct ra_event
 #define RA_AGENT_VERSION "0.0.0"
 #endif
 
+/* Steps of a game's start that ee_core stamps with the EE Count register (294.912 MHz), reported
+   as "RAT1 <marks>" (xeRAbora 2.8.0). The last two belong to the latest IOP reboot. */
+#define RA_MARK_BEGIN    0 /* the ELF load begins */
+#define RA_MARK_IOP      1 /* the IOP carries our modules */
+#define RA_MARK_WIPED    2 /* user memory wiped */
+#define RA_MARK_ELF      3 /* the ELF is in memory */
+#define RA_MARK_ENTER    4 /* control goes to the ELF */
+#define RA_MARK_RESET    5 /* the game requests an IOP reset */
+#define RA_MARK_REBOOTED 6 /* the IOP is back */
+#define RA_MARK_MODULES  7 /* our modules are loaded */
+#define RA_MARKS         8
+#define RA_MARKS_LEN     (RA_MARKS * 8) /* eight hex digits a step, nothing between them */
+
 /* The load argument ee_core hands raudp as argv[1], comma separated:
      RA_ARG_SNAP   eight hex digits, the snapshot buffer in IOP RAM
      RA_ARG_EVENT  eight hex digits, the event buffer in EE RAM
      RA_ARG_RX     ASCII flags 0..7: bit 0 permits network reads while
                    the game runs; bit 1 selects the Caduceus bridge;
                    bit 2 pins discovery to the configured host
-     RA_ARG_ID     the game's serial, space-padded to RA_ARG_ID_MAX
+     RA_ARG_ID     the game's serial, space-padded up to the marks
+     RA_ARG_MARKS  RA_MARKS_LEN hex digits, the start marks above; spaces
+                   from a loader that stamps none (POPStarter's rapops)
      RA_ARG_HOST   the companion's IPv4 in dotted form; then, only when the
                    watch list carries an image hash, ',' and its RA_HASH_LEN
                    hex digits; then, only in a build with a hardcore key
@@ -137,7 +152,8 @@ struct ra_event
 #define RA_ARG_RX        18
 #define RA_ARG_ID        20
 #define RA_ARG_ID_MAX    15
-#define RA_ARG_HOST      (RA_ARG_ID + RA_ARG_ID_MAX + 1)
+#define RA_ARG_MARKS     (RA_ARG_ID + RA_ARG_ID_MAX + 1)
+#define RA_ARG_HOST      (RA_ARG_MARKS + RA_MARKS_LEN + 1)
 #define RA_ARG_HOST_MAX  15
 #define RA_ARG_PROOF_LEN (2 + RA_HASH_LEN)
 /* The host field at its longest: the address, ',' and the hash, ',' and the mods and proof. */
