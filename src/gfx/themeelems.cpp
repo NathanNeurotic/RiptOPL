@@ -13,7 +13,6 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
-#include "include/artindex.h"
 #include "include/coverglide.h"
 #include "include/favsupport.h"
 #include "include/gamesource.h"
@@ -2752,19 +2751,15 @@ void drawBDMIndex(struct menu_list *menu, struct submenu_list *item, config_set_
         rmDrawPixmap(indexTex, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
 }
 
-static bool thmBdmArtIndexReady(item_list_t *list)
-{
-    const char *prefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
-    if (prefix == NULL || prefix[0] == '\0')
-        return false;
-    char artDir[192];
-    if (snprintf(artDir, sizeof(artDir), "%sART", prefix) >= (int)sizeof(artDir))
-        return false;
-    return artIndexHasValidDir(artDir) != 0;
-}
-
+// Issue 835. USB, HDD and i.LINK warm on every frame, as Beta-4636 did, whether or not the selected cover has
+// arrived and whether or not the ART folder has been listed yet. A queued lookahead read survives a step only if
+// the next frame asks for it again (cacheLoadImage drops one whose focusEpoch is old). Gating warming on
+// "selected loaded or index built" therefore emptied the lookahead on every step of a fast scroll, and on a
+// complete art set the mass index is never built (it is built on the first miss), so the gate never opened.
+// A miss before the index exists costs one slow open, and that miss builds the index (texFindArt).
 bool thmCanWarmArt(item_list_t *list, const char *startup, bool selectedLoaded)
 {
+    (void)selectedLoaded;
     if (!gEnableArt || list == NULL || startup == NULL || startup[0] == '\0')
         return false;
     if (cacheRequestIsSIO2(list, startup))
@@ -2772,8 +2767,6 @@ bool thmCanWarmArt(item_list_t *list, const char *startup, bool selectedLoaded)
     if (list->mode == UDPFS_MODE || list->mode == ETH_MODE || list->mode == HTTP_MODE ||
         list->mode == FAV_MODE || list->mode == APP_MODE)
         return false;
-    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST)
-        return selectedLoaded || thmBdmArtIndexReady(list);
     return true;
 }
 
@@ -2781,10 +2774,7 @@ int thmWarmRadius(item_list_t *list, const char *startup, int cacheCount, bool s
 {
     if (cacheCount < 3 || !thmCanWarmArt(list, startup, selectedLoaded))
         return 0;
-    const int maxRadius = (cacheCount - 1) / 2;
-    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST && !thmBdmArtIndexReady(list))
-        return maxRadius < 4 ? maxRadius : 4;
-    return maxRadius;
+    return (cacheCount - 1) / 2;
 }
 
 void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)

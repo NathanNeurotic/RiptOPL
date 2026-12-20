@@ -706,15 +706,17 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
             drawFrameBorder((int)selX, (int)selY, drawnSelW, coverH, gTheme->selTextColor);
     }
 
-    // Track page/row scroll direction and warm the adjacent page into spare cache slots
-    // once the visible page's foreground art has settled.
+    // Track page/row scroll direction and warm the adjacent page into spare cache slots on every
+    // frame. Lookahead waits in Lane 4 behind the visible page's covers, so it needs no gate of its
+    // own; skipping it while those covers were pending let the next frame drop every queued read
+    // (old focusEpoch), so a fast page turn never had the next page warming (issue 835).
     static int sGridNavBackwards = 0;
     if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
         sGridNavBackwards = 1;
     else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
         sGridNavBackwards = 0;
 
-    if (gridSlideFrom < 0 && !cacheHasPendingForegroundArt() && selected != NULL && selected->cache != NULL &&
+    if (gridSlideFrom < 0 && selected != NULL && selected->cache != NULL &&
         !item->item.isFolder && selected->cache->count() > perPage + 2) {
         item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
         const char *selStartup = list != NULL ? gsOf(list)->startup(list, item->item.id) : NULL;
