@@ -23,6 +23,7 @@ public:
     int hasPending() const { return pending_.active ? 1 : 0; }
     int pumpPending(int maxEntries);
     int hasValidDir(const char *dir);
+    void scheduleDir(const char *fullPath);
     // 1 = this file may exist, probe it normally; 0 = definitely NOT there, skip the open.
     int mayExist(const char *fullPath);
     int mayExistCached(const char *fullPath);

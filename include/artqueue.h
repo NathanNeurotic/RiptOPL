@@ -94,6 +94,8 @@ public:
     load_image_request_t *current() const { return current_; }
     int queued() const { return queued_; }
     int active() const { return active_; }
+    bool hasForegroundPending() const;
+    bool hasCoverPending() const;
     bool navActive() const { return navActive_ != 0; }
     void setNavActive(bool held) { navActive_ = held ? 1 : 0; }
     // From here on pop() starts nothing, while every queued request stays valid (the menu's last

@@ -72,6 +72,11 @@ int artIndexHasValidDir(const char *dir)
     return gArtIndex.hasValidDir(dir);
 }
 
+void artIndexScheduleDir(const char *fullPath)
+{
+    gArtIndex.scheduleDir(fullPath);
+}
+
 int artIndexMayExist(const char *fullPath)
 {
     return gArtIndex.mayExist(fullPath);
@@ -326,6 +331,38 @@ int ArtIndex::pumpPending(int maxEntries)
         return 0;
     }
 
+    if (pending_.d == NULL) {
+        DIR *opened = opendir(pending_.dir);
+        if (opened == NULL) {
+            const char *colon = strchr(pending_.dir, ':');
+            if (colon != NULL && colon[1] != '\0' && colon[1] != '/') {
+                char alt[kDirMax + 1];
+                int head = (int)(colon - pending_.dir) + 1;
+                if (snprintf(alt, sizeof(alt), "%.*s/%s", head, pending_.dir, colon + 1) < (int)sizeof(alt))
+                    opened = opendir(alt);
+            }
+        }
+        if (opened == NULL) {
+            char dir[kDirMax];
+            snprintf(dir, sizeof(dir), "%s", pending_.dir);
+            const unsigned int generation = pending_.generation;
+            clearPendingFields();
+            if (gen_ == generation) {
+                allocSlot(dir);
+                sweepFailed_++;
+            }
+            return 0;
+        }
+        unsigned int *buf = (unsigned int *)malloc((size_t)pending_.capacity * sizeof(unsigned int));
+        if (buf == NULL) {
+            closedir(opened);
+            clearPendingFields();
+            return 0;
+        }
+        pending_.d = opened;
+        pending_.hashes = buf;
+    }
+
     DIR *d = pending_.d;
     unsigned int *hashes = pending_.hashes;
     int n = pending_.count;
@@ -388,6 +425,33 @@ int ArtIndex::hasValidDir(const char *dir)
     return valid;
 }
 
+void ArtIndex::scheduleDir(const char *fullPath)
+{
+    if (fullPath == NULL || fullPath[0] == '\0')
+        return;
+    if (ownerThread_ < 0 || GetThreadId() != ownerThread_)
+        return;
+    if (notIndexed(fullPath) || strncmp(fullPath, "mass", 4) != 0)
+        return;
+    if (pending_.active || cancelPending_ || (hardAbortFlag_ != NULL && *hardAbortFlag_ != 0))
+        return;
+
+    char dir[kDirMax];
+    const char *base;
+    if (!splitPath(fullPath, dir, sizeof(dir), &base))
+        return;
+    if (cachedSlotFor(dir) != NULL)
+        return;
+
+    snprintf(pending_.dir, sizeof(pending_.dir), "%s", dir);
+    pending_.d = NULL;
+    pending_.hashes = NULL;
+    pending_.count = 0;
+    pending_.capacity = kMaxHashes;
+    pending_.generation = gen_;
+    pending_.active = true;
+}
+
 // Sweep one directory into a fresh slot. Returns the slot, which may be marked invalid -- an invalid
 // slot is still worth keeping, because it stops us re-sweeping a directory that cannot be indexed on
 // every single probe.
@@ -402,7 +466,7 @@ ArtIndex::Dir *ArtIndex::build(const char *dir)
     int capacity = hashOnly ? kMaxHashes : kMaxEntries;
     int n = 0;
 
-    if (hashOnly && pending_.active && strcmp(pending_.dir, dir) == 0 && pending_.generation == generation) {
+    if (hashOnly && pending_.active && pending_.d != NULL && strcmp(pending_.dir, dir) == 0 && pending_.generation == generation) {
         d = pending_.d;
         hashes = pending_.hashes;
         n = pending_.count;

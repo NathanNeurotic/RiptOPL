@@ -173,3 +173,38 @@ void ArtQueue::reset()
     navActive_ = 0;
     holdStarts_ = 0;
 }
+
+bool ArtQueue::hasForegroundPending() const
+{
+    bool pending = false;
+
+    DIntr();
+    load_image_request_t *cur = current_;
+    if (cur != NULL && cur->tier < ART_TIER_SECONDARY) {
+        pending = true;
+    } else {
+        for (int lane = 0; lane < ART_TIER_SECONDARY; lane++) {
+            if (heads_[lane] != NULL) {
+                pending = true;
+                break;
+            }
+        }
+    }
+    EIntr();
+    return pending;
+}
+
+bool ArtQueue::hasCoverPending() const
+{
+    bool pending = false;
+
+    DIntr();
+    load_image_request_t *cur = current_;
+    if (cur != NULL && cur->tier <= ART_TIER_VISIBLE) {
+        pending = true;
+    } else if (heads_[ART_TIER_PRIORITY] != NULL || heads_[ART_TIER_VISIBLE] != NULL) {
+        pending = true;
+    }
+    EIntr();
+    return pending;
+}

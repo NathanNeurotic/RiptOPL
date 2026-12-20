@@ -187,15 +187,19 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
 
     // Submit the selected cover before the left-to-right draw loop so the FIFO
     // cannot place neighbouring covers ahead of it on a cold cache.
+    image_cache_t *centerCache = NULL;
+    bool centerLoaded = false;
     if (covers[centerIdx]) {
         mutable_image_t *centerImg = (mutable_image_t *)thmGetElemForItem(menu, covers[centerIdx], elem)->extended;
-        if (centerImg)
+        if (centerImg) {
+            centerCache = centerImg->cache;
             // PRIORITY, for the same reason the list's cover panel is: submitting first only wins
             // the race on a frame where the queue has room. The depth cap refuses by ARRIVAL, so
             // with neighbours already in flight from earlier frames the centre cover -- the one the
             // user is looking at -- was turned away and re-asked next frame, behind the same
             // backlog. Coverflow was left out when the list draw path got this treatment.
-            getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1);
+            centerLoaded = getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1) != NULL;
+        }
     }
 
 
@@ -225,17 +229,19 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         }
     }
 
-    // Bounded, index-safe lookahead in spare worker time, including during navigation.
-    if (covers[centerIdx] && !covers[centerIdx]->item.isFolder) {
+    // Full-cache Lane-4 lookahead on local non-SIO2 devices, biased toward travel direction.
+    if (covers[centerIdx] && !covers[centerIdx]->item.isFolder && centerCache != NULL) {
         item_list_t *list = static_cast<item_list_t *>(sourceList);
         const char *selStartup = list != NULL ? gsOf(list)->startup(list, covers[centerIdx]->item.id) : NULL;
-        if (thmCanWarmArt(list, selStartup)) {
+        const int warmRadius = thmWarmRadius(list, selStartup, centerCache->count(), centerLoaded);
+        const int extraSteps = warmRadius > maxDist ? (warmRadius - maxDist) : 0;
+        if (extraSteps > 0) {
             struct submenu_list *edge[2] = {
                 (drawLast > 0 && covers[drawLast - 1]) ? covers[drawLast - 1] : covers[centerIdx],
                 covers[drawFirst] ? covers[drawFirst] : covers[centerIdx],
             };
             const int firstSide = getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_L1) ? 1 : 0;
-            for (int step = 0; step < 2; step++) {
+            for (int step = 0; step < extraSteps; step++) {
                 for (int s = 0; s < 2; s++) {
                     const int side = (firstSide + s) % 2;
                     struct submenu_list *walk = edge[side];

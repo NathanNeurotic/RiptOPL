@@ -3583,8 +3583,9 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // Deep VCD ID inspection is cosmetic and must be explicit-theme-demand only. ItemText is
     // the sole render element that consumes the caption id, so a family without ItemText does
     // zero .VCD opens/seeks here. The resolver itself is opportunistic and yields to art/BGM.
+    const int ps1CaptionDelay = list != NULL && list->delay > 2 ? list->delay : 2;
     if (elems->needsVcdDisplayId && list != NULL && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
-        selected_item->item->current != NULL) {
+        selected_item->item->current != NULL && guiInactiveFrames >= ps1CaptionDelay) {
         const int id = selected_item->item->current->item.id;
         const char *name = gsOf(list)->startup(list, id);
         if (name != NULL) {

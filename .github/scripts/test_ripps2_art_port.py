@@ -335,9 +335,13 @@ int main(void) {
     abortFlag = 0;
     assert(ask("mass0:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 100);
     assert(ask("mass0:ART/SLUS_000.02_COV") == ERR_BAD_FILE && cost() == 0);
-    /* A cold BG on mass* also opens directly without blocking on a directory sweep first. */
+    /* A cold BG/COV on mass* opens directly with zero extra I/O, and schedules background indexing. */
     artIndexInvalidateDevice("mass");
     assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
+    assert(artIndexHasPending() == 1 && artIndexHasValidDir("mass0:ART") == 0);
+    while (artIndexPumpPending(32)) {}
+    assert(artIndexHasPending() == 0 && artIndexHasValidDir("mass0:ART") == 1 && cost() == 1);
+    assert(ask("mass0:ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 0);
     /* MMCE is never listed. */
     assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 100);
     assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 0);
@@ -369,6 +373,7 @@ static int findQueries, mayExistQueries, cachedQueries, opens;
 static int noted;
 static char notedPath[256];
 static void artIndexNoteAbsent(const char *path) { ++noted; strcpy(notedPath, path); }
+static void artIndexScheduleDir(const char *) {}
 static int artIndexMayExistCached(const char *) { ++cachedQueries; return 1; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
