@@ -46,15 +46,25 @@ static unsigned last_payload_length;
 static char last_payload[RESET_ARG_MAX + 1];
 static unsigned int ra_snap_iop;
 #ifdef RETROACHIEVEMENTS
+static int marks, mark_order[16], probes, no_room;
+#define RA_MARK_STEP(step) (mark_order[marks++ & 15] = (step))
+#include "modules/network/common/ra_snap.h"
+static int iop_has_our_modules;
+static int IopHasRebootRoom(void) {probes++;return !no_room;}
+#else
+#define RA_MARK_STEP(step) ((void)0)
+#endif
+#ifdef RETROACHIEVEMENTS
 static int RA_PatchesActive(void) { return patches_active; }
 #endif
 static int igr_stack_bytes[4];
 static struct {void *igrStack;} g_ee_core_config;
 static int _end;
 static void SifInitRpc(int n) {(void)n;}
-static int Reset_Iop(const char *s,int n) {(void)s;(void)n;return 1;}
+static int base_resets, live_inits;
+static int Reset_Iop(const char *s,int n) {(void)s;(void)n;base_resets++;return 1;}
 static int SifIopSync(void) {return 1;}
-static void SifInitIopHeap(void) {}
+static void SifInitIopHeap(void) {live_inits += base_resets==0;}
 static void LoadFileInit(void) {}
 static void sbv_patch_enable_lmb(void) {}
 static int ResetIopSpecial(const char *a,unsigned int n) {
@@ -198,6 +208,40 @@ int main(void) {
   assert(ticks==0);
 #endif
  }
+#ifdef RETROACHIEVEMENTS
+ /* xeRAbora 2.8.0's short way: the game's first reset reboots straight from our own modules. */
+ #define SHORT_PREPARE() (prepare(0), elf_success=1, sysLoadElf("game.elf",0,NULL), \
+                          special_calls=base_resets=probes=exits=live_inits=0)
+ iop_has_our_modules=0;prepare(0);elf_success=1;base_resets=probes=marks=0;
+ sysLoadElf("game.elf",0,NULL);
+ assert(base_resets==1 && special_calls==1 && probes==0 && iop_has_our_modules==1); /* the ELF load: always the full way */
+ assert(marks==5);
+ for(int i=0;i<5;i++) assert(mark_order[i]==i); /* BEGIN, IOP, WIPED, ELF, ENTER */
+ SHORT_PREPARE();marks=0;
+ assert(New_SifSetDma(&dma,1)==1 && mark_order[0]==RA_MARK_RESET);
+ assert(base_resets==0 && probes==1 && special_calls==1 && live_inits==1 && last_payload_length==1);
+ assert(exits==3 && iop_reboot_count==2 && set_reg_hook==4 && !iop_has_our_modules);
+ /* One time only: the IOP now carries the game's image. */
+ special_calls=base_resets=probes=0;
+ assert(New_SifSetDma(&dma,1)==1 && base_resets==1 && special_calls==2 && probes==0);
+ /* A second ELF started by the game goes the full way, and arms its own first reset. */
+ prepare(0);elf_success=1;base_resets=0;sysLoadElf("second.elf",0,NULL);
+ assert(base_resets==1 && iop_has_our_modules==1);
+ /* A reset without an image, or with a packet that is no good, loads our modules only. */
+ SHORT_PREPARE();assert(New_Reset_Iop(NULL,0) && !base_resets && special_calls==1 && last_payload_length==0);
+ SHORT_PREPARE();assert(New_Reset_Iop(full_arg,83) && !base_resets && special_calls==1 && last_payload_length==0);
+ /* No room: nothing is loaded into the running IOP, the full way runs. */
+ SHORT_PREPARE();no_room=1;assert(New_Reset_Iop(arg,11) && probes==1 && base_resets==1 && special_calls==2);no_room=0;
+ assert(iop_reboot_count==2 && set_reg_hook==4);
+ /* The image does not go in: the same. */
+ SHORT_PREPARE();fail_stage=1;assert(New_Reset_Iop(arg,11) && base_resets==1 && special_calls==3 && iop_reboot_count==2);
+ /* Both ways fail: reported once, and the next reset takes the full way. */
+ SHORT_PREPARE();no_room=1;fail_stage=1;
+ assert(!New_Reset_Iop(arg,11) && iop_reboot_count==1 && set_reg_hook==0 && ra_snap_iop==0 && !iop_has_our_modules);no_room=0;
+ /* A failed ELF load arms nothing. */
+ prepare(1);sysLoadElf("game.elf",0,NULL);assert(!iop_has_our_modules);
+ puts("PASS: the first game reset takes the short way once, falls back to the full one, and the ELF load never takes it");
+#endif
  prepare(0);elf_success=1;telemetry_ready=0;sysLoadElf("game.elf",0,NULL);
  assert(execs==1 && ticks_at_exec==0);
  prepare(0);elf_success=1;g_compat_mask=0;sysLoadElf("game.elf",0,NULL);

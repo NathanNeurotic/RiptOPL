@@ -86,6 +86,7 @@ RESET_STUBS = r'''
 static int g_compat_mask, disable_padOpen_hook, padScans, resetResult = 1;
 struct _iop_reset_pkt { int arglen; char arg[16]; };
 typedef struct { void *src; } SifDmaTransfer_t;
+#define RA_MARK_STEP(step) ((void)0)
 static int New_Reset_Iop(const char *arg, int len) { (void)arg; (void)len; return resetResult; }
 static int Install_PadOpen_Hook(u32 a, u32 b, int mode)
 {

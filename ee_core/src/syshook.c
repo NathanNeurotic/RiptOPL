@@ -72,6 +72,8 @@ u32 New_SifSetDma(SifDmaTransfer_t *sdd, s32 len)
             padOpen_hooked = Install_PadOpen_Hook(0x00100000, 0x01ff0000, PADOPEN_HOOK);
     }
 
+    RA_MARK_STEP(RA_MARK_RESET);
+
     struct _iop_reset_pkt *reset_pkt = (struct _iop_reset_pkt *)sdd->src;
 
     // does IOP reset
@@ -97,6 +99,7 @@ void sysLoadElf(char *filename, int argc, char **argv)
     int r;
     t_ExecData elf;
 
+    RA_MARK_STEP(RA_MARK_BEGIN);
     SifInitRpc(0);
 
     DPRINTF("t_loadElf()\n");
@@ -108,6 +111,7 @@ void sysLoadElf(char *filename, int argc, char **argv)
     set_reg_disabled = 1;
     if (!reset_ok)
         goto load_failed;
+    RA_MARK_STEP(RA_MARK_IOP);
 
     iop_reboot_count = 1;
 
@@ -127,11 +131,13 @@ void sysLoadElf(char *filename, int argc, char **argv)
     // WipeUserMemory((void *)ModStorageEnd, (void *)GetMemorySize());
 
     FlushCache(0);
+    RA_MARK_STEP(RA_MARK_WIPED);
 
     DPRINTF(" done\n");
 
     DPRINTF("t_loadElf: loading elf...");
     r = LoadElf(filename, &elf);
+    RA_MARK_STEP(RA_MARK_ELF);
 
     if (!r) {
         DPRINTF(" done\n");
@@ -154,6 +160,7 @@ void sysLoadElf(char *filename, int argc, char **argv)
         /* No RA tick is armed here: ExecPS2 resets the kernel state, so a
            handler added now would be gone while RA_Intc_ID still claims it,
            blocking the install at the game's IOP reset (see Reset_Padhook). */
+        RA_MARK_STEP(RA_MARK_ENTER);
         DPRINTF("t_loadElf: executing...\n");
         CleanExecPS2((void *)elf.epc, (void *)elf.gp, argc, argv);
     }

@@ -65,6 +65,39 @@ static void RA_Hex32(unsigned int v, char *out)
     }
     out[8] = '\0';
 }
+
+static u32 ra_marks[RA_MARKS];
+
+void RA_Mark(int step)
+{
+    u32 count;
+
+    __asm__ volatile("mfc0 %0, $9"
+                     : "=r"(count));
+    ra_marks[step] = count;
+}
+
+/* 1 from the ELF load's reset until the game's first one: the IOP then holds our modules only. */
+static int iop_has_our_modules = 0;
+
+/* Room in the IOP heap for a reboot straight from the running IOP: the IOPRP image, UDNL's own
+   copy of it, and the two loader modules. UDNL is loaded without waiting and stops the IOP for
+   good when it finds no memory, so this is asked before anything is loaded. */
+#define IOP_REBOOT_SLACK (64 * 1024)
+
+static int IopHasRebootRoom(void)
+{
+    void *image, *room;
+    unsigned int size;
+
+    if (GetOPLModInfo(OPL_MODULE_ID_IOPRP, &image, &size) != 0)
+        return 0;
+    room = SifAllocIopHeap(((size + 0xF) & ~0xF) * 2 + IOP_REBOOT_SLACK);
+    if (room == NULL)
+        return 0;
+    SifFreeIopHeap(room);
+    return 1;
+}
 #endif
 
 static int imgdrv_offset_ioprpimg = 0;
@@ -127,7 +160,12 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     *(void **)(UNCACHED_SEG(&((unsigned char *)imgdrv_irx)[imgdrv_offset_ioprpimg])) = pIOP_buffer;
     *(u32 *)(UNCACHED_SEG(&((unsigned char *)imgdrv_irx)[imgdrv_offset_ioprpsiz])) = size_IOPRP_img;
 
-    LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL);
+    if (LoadMemModule(0, imgdrv_irx, size_imgdrv_irx, 0, NULL) < 1) {
+        // Without imgdrv, UDNL cannot open the image and stops the IOP for good.
+        DPRINTF("ResetIopSpecial: imgdrv did not load\n");
+        SifFreeIopHeap(pIOP_buffer);
+        return 0;
+    }
 
     DIntr();
     ee_kmode_enter();
@@ -153,6 +191,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     while (!SifIopSync()) {
         ;
     }
+    RA_MARK_STEP(RA_MARK_REBOOTED);
 
     SifInitRpc(0);
     SifInitIopHeap();
@@ -381,8 +420,10 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             /* argv[1] by the RA_ARG_* offsets in ra_snap.h; argv[2..4]:
                SMAP's ipconfig strings, for raudp's own address and next hop. */
             char args[RA_ARG_MAX + 1 + IPCONFIG_MAX_LEN];
+            _Static_assert(sizeof(args) <= LF_ARG_MAX, "LOADFILE takes the longest argument whole");
             int k, n;
 
+            RA_Mark(RA_MARK_MODULES);
             ra_snap_iop = (unsigned int)snap;
             RA_Hex32(ra_snap_iop, &args[RA_ARG_SNAP]);
             args[RA_ARG_EVENT - 1] = ',';
@@ -406,6 +447,9 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
                 args[RA_ARG_ID + n] = config->GameID[n];
             for (; n < RA_ARG_ID_MAX; n++)
                 args[RA_ARG_ID + n] = ' ';
+            args[RA_ARG_MARKS - 1] = ',';
+            for (n = 0; n < RA_MARKS; n++)
+                RA_Hex32(ra_marks[n], &args[RA_ARG_MARKS + n * 8]);
             args[RA_ARG_HOST - 1] = ',';
             _Static_assert(sizeof(config->raHost) == RA_ARG_TAIL_MAX + 1, "raHost holds the longest host argument");
             for (n = 0; n < RA_ARG_TAIL_MAX && config->raHost[n] != '\0'; n++)
@@ -441,7 +485,12 @@ int New_Reset_Iop(const char *arg, int arglen)
 {
     USE_LOCAL_EECORE_CONFIG;
     int reset_ok = 0;
+    const char *payload = NULL; // the game's IOPRP command line, if its packet carries a valid one
+    int payloadLen = 0;
 #ifdef RETROACHIEVEMENTS
+    const int elfLoad = !set_reg_disabled; // only sysLoadElf clears it
+    const int tryShort = !elfLoad && iop_has_our_modules;
+    iop_has_our_modules = 0;
     ra_snap_iop = 0;
 #endif
     DPRINTF("New_Reset_Iop start!\n");
@@ -451,6 +500,38 @@ int New_Reset_Iop(const char *arg, int arglen)
     SifInitRpc(0);
 
     iop_reboot_count++;
+
+    if (arglen > 0) {
+        payloadLen = eeResetPayloadLength(arglen, sizeof(((SifCmdResetData_t *)0)->arg), RESET_ARG_MAX + 1);
+        if (arg != NULL && payloadLen >= 0) {
+            payload = &arg[EE_RESET_PREFIX_BYTES];
+        } else {
+            payloadLen = 0;
+            DPRINTF("New_Reset_Iop: invalid reset packet, using default IOP reset\n");
+        }
+    }
+
+#ifdef RETROACHIEVEMENTS
+    /* The short way (xeRAbora 2.8.0's loader): the first reset a game asks for finds the IOP as
+       sysLoadElf's own reset left it, so the reboot to the base state and the first round of our
+       modules are left out. Without room, or when the image does not go in, the IOP is untouched
+       and the full way below runs.
+
+       DEVIATION from upstream, which takes it for every ELF load and later reset too. The ELF load
+       would then depend on the module loader of the menu's IOP, or of a game's, answering: those
+       calls have no timeout, and the full reset is what recovers an IOP whose loader or drivers
+       are stuck. */
+    if (tryShort) {
+        SifInitIopHeap();
+        LoadFileInit();
+        if (IopHasRebootRoom() && ResetIopSpecial(payload, payloadLen)) {
+            if (EnableDebug)
+                DBGCOL(0x00FFFF, IOPMGR, "ResetIopSpecial (short way) finished!");
+            goto modules_loaded;
+        }
+        LoadFileExit();
+    }
+#endif
 
     // Reseting IOP.
     while (!Reset_Iop("", 0)) {
@@ -470,18 +551,16 @@ int New_Reset_Iop(const char *arg, int arglen)
     if (EnableDebug)
         DBGCOL(0x00A5FF, IOPMGR, "ResetIopSpecial (without args) finished!");
 
-    if (arglen > 0) {
-        int payloadLen = eeResetPayloadLength(arglen, sizeof(((SifCmdResetData_t *)0)->arg), RESET_ARG_MAX + 1);
-        if (arg != NULL && payloadLen >= 0) {
-            if (!ResetIopSpecial(&arg[EE_RESET_PREFIX_BYTES], payloadLen))
-                goto reset_finished;
-            if (EnableDebug)
-                DBGCOL(0x00FFFF, IOPMGR, "ResetIopSpecial (with args) finished!");
-        } else {
-            DPRINTF("New_Reset_Iop: invalid reset packet, using default IOP reset\n");
-        }
+    if (payload != NULL) {
+        if (!ResetIopSpecial(payload, payloadLen))
+            goto reset_finished;
+        if (EnableDebug)
+            DBGCOL(0x00FFFF, IOPMGR, "ResetIopSpecial (with args) finished!");
     }
 
+#ifdef RETROACHIEVEMENTS
+modules_loaded:
+#endif
     if (iop_reboot_count >= 2) {
 #ifdef PADEMU
         config->PadEmuSettings |= (LoadOPLModule(OPL_MODULE_ID_MCEMU, 0, 0, NULL) > 0) << 24;
@@ -513,6 +592,7 @@ reset_finished:
 #ifdef RETROACHIEVEMENTS
     if (!reset_ok)
         ra_snap_iop = 0;
+    iop_has_our_modules = reset_ok && elfLoad;
 #endif
     DPRINTF("Exiting services...\n");
     SifExitIopHeap();

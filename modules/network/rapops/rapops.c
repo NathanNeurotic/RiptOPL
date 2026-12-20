@@ -134,6 +134,9 @@ int _start(int argc, char *argv[])
         args[RA_ARG_ID + i] = ' ';
     for (i = 0; i < RA_ARG_ID_MAX && g_cfg.game_id[i] != '\0'; i++)
         args[RA_ARG_ID + i] = g_cfg.game_id[i];
+    args[RA_ARG_MARKS - 1] = ',';
+    for (i = 0; i < RA_MARKS_LEN; i++)
+        args[RA_ARG_MARKS + i] = ' '; /* POPS has no start marks: raudp sends no RAT1 */
     args[RA_ARG_HOST - 1] = ',';
     for (i = 0; i < RA_ARG_TAIL_MAX && g_cfg.host[i] != '\0'; i++)
         args[RA_ARG_HOST + i] = g_cfg.host[i];
