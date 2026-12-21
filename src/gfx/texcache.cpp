@@ -462,14 +462,17 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // A request started before cacheInvalidateFailMemo() can finish after it, parking
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
-                    if (entry->tarDeferred && lookahead && entry->failEpoch == gArtW.failEpoch)
-                        return NULL; // Park speculative misses until the row is visible.
-                    if (!entry->tarDeferred && entry->failEpoch == gArtW.failEpoch) {
-                        if (!keepMissKey) {
-                            *cacheId = -2;
-                            *UID = (int)gArtW.failEpoch;
+                    if (entry->failEpoch == gArtW.failEpoch) {
+                        if (entry->tarDeferred) {
+                            if (lookahead)
+                                return NULL; // Park until the row is visible.
+                        } else {
+                            if (!keepMissKey) {
+                                *cacheId = -2;
+                                *UID = (int)gArtW.failEpoch;
+                            }
+                            return NULL;
                         }
-                        return NULL;
                     }
                 } else {
                     entry->lastUsed = guiFrameId;
