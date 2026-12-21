@@ -868,7 +868,7 @@ static void cacheLoadImage(load_image_request_t *req)
         else if (req->artArchive == ART_ARCHIVE_EXACT && req->artArchivePath != NULL)
             result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
         else if (req->artArchive == ART_ARCHIVE_LOOKAHEAD) {
-            if (req->tier != ART_TIER_LOOKAHEAD ||
+            if (req->tier == ART_TIER_VISIBLE || req->tier == ART_TIER_PRIORITY ||
                 tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix()))
                 result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
             else {
