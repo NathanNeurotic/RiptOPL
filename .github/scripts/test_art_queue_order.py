@@ -40,54 +40,6 @@ def function_text(source, where, signature):
 texcache = read('src/gfx/texcache.cpp')
 themes = read('src/gfx/themes.cpp') + read('src/gfx/themeelems.cpp') + read('src/gfx/coverflow.cpp')
 
-# --- Lookahead adoption and foreground cache-slot recovery ----------------------------------
-cache_get = function_text(texcache, 'src/gfx/texcache.cpp', 'GSTEXTURE *cacheGetTextureEx(')
-if cache_get.count('gArtQ.promoteVisible(req);') != 2:
-    failures.append('texcache.cpp: both pending-request adoption paths must promote visible lookahead covers')
-if 'cachePruneStaleLookaheadArt();' not in cache_get:
-    failures.append('texcache.cpp: foreground cache misses must reclaim stale lookahead before deferring a frame')
-if 'pinnedThisFrame' not in cache_get or 'cache->count_ - pinnedThisFrame - 2' not in cache_get:
-    failures.append('texcache.cpp: lookahead must reserve two slots after accounting for textures stamped this frame')
-if 'currEntry->lastUsed == guiFrameId || (navHoldsCache && currEntry->lastUsed > 0)' not in texcache:
-    failures.append('texcache.cpp: lookahead reserve must count textures protected during SIO2 navigation, not only this-frame pins')
-if 'cacheCanWarmArtLookahead' in texcache or 'archiveMode = ART_ARCHIVE_LOOKAHEAD;' not in cache_get:
-    failures.append('texcache.cpp: BDM lookahead must remain queued for source-local loose-file art while TAR is unresolved')
-artload_src = read('src/gfx/artload.cpp')
-if 'tarReadLookaheadFile(TAR_KIND_ART, sourcePrefix' not in artload_src or 'req->artSourcePrefix' not in artload_src:
-    failures.append('artload.cpp: BDM lookahead must use a source-bound, lifetime-safe TAR read')
-if 'tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix())' in artload_src:
-    failures.append('artload.cpp: lookahead must never compare the TAR device with the cache folder prefix')
-if 'req->tier == ART_TIER_LOOKAHEAD' not in artload_src or 'tarDeferred = true;' not in artload_src:
-    failures.append('artload.cpp: skipped speculative TAR misses must remain retryable while promoted requests may fall through')
-if 'unsigned char tarDeferred;' not in read('include/texcache.h') or 'cacheCanRetryDeferredArt' not in read('src/gfx/texcache.cpp'):
-    failures.append('texcache.cpp: a speculative TAR miss must not become a permanent absence before the source archive is safe')
-if 'tarSourcePrefix' not in read('include/texcache.h') or 'entry->tarSourcePrefix' not in read('src/gfx/texcache.cpp'):
-    failures.append('texcache.cpp: deferred TAR retries must carry the BDM source root with the cache entry')
-if 'tarReadLookaheadFile' not in read('include/tar.h') or 'tarCanUseForLookaheadUnlocked' not in read('src/platform/tar.cpp'):
-    failures.append('tar.cpp: source check and TAR read must share an invalidation-safe lock')
-
-settingsio = read('src/app/settingsio.cpp')
-save_worker = function_text(settingsio, 'src/app/settingsio.cpp', 'static void _saveConfig(')
-save_entry = function_text(settingsio, 'src/app/settingsio.cpp', 'int saveConfig(')
-save_finish = function_text(settingsio, 'src/app/settingsio.cpp', 'static void finishSaveConfig(')
-if 'const int types = gSaveConfigTypes;' not in save_worker or 'lscstatus' in save_worker:
-    failures.append('settingsio.cpp: a late save callback must use its own immutable request mask')
-if 'gSaveConfigPending' not in save_entry or 'guiHandleDeferedIO(&gSaveConfigBusy' not in save_entry:
-    failures.append('settingsio.cpp: a timed-out save must remain pending independently of the GUI wait flag')
-if not ('gSaveConfigPending = 0;' in save_finish and 'gSaveConfigBusy = 0;' in save_finish):
-    failures.append('settingsio.cpp: save completion must release both pending and wait state')
-pending_at = save_entry.find('if (gSaveConfigPending)')
-types_at = save_entry.find('gSaveConfigTypes = types;')
-defer_at = save_entry.find('guiHandleDeferedIO(&gSaveConfigBusy')
-if pending_at < 0 or types_at < 0 or defer_at < 0 or not (pending_at < types_at < defer_at):
-    failures.append('settingsio.cpp: overlapping saves must be rejected before replacing the queued mask')
-if 'gSaveConfigFollowupTypes' not in settingsio or 'ioPutRequest(IO_CUSTOM_SIMPLEACTION' not in save_finish:
-    failures.append('settingsio.cpp: overlapping saves must merge and queue a follow-up mask')
-menusys = read('src/ui/menusys.cpp')
-menu_save = function_text(menusys, 'src/ui/menusys.cpp', 'static void _menuSaveConfig(')
-if 'configClone(itemConfig)' not in menu_save or 'configWrite(saveConfig)' not in menu_save:
-    failures.append('menusys.cpp: per-game save must write a clone after releasing the menu lock')
-
 # --- The cache floor that makes a `count == 1` guard dead code ---------------------------------
 if not re.search(r'if \(cachePattern != NULL && cacheCount < 2\)\s*\n\s*cacheCount = 2;', themes):
     failures.append('themes.c: per-game art caches are no longer floored at 2 slots -- re-check '
@@ -129,8 +81,6 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
     'void ArtQueue::push(',
     'void ArtQueue::pushFront(',
     'void ArtQueue::promote(',
-    'void ArtQueue::promoteVisible(',
-    'load_image_request_t *ArtQueue::detachAll(',
     'load_image_request_t *ArtQueue::pop(',
     'bool ArtQueue::hasForegroundPending(',
 )) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
@@ -144,19 +94,15 @@ worker = read('src/gfx/artload.cpp')
 errors = read('include/textures.h')
 functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
 functions += '''
-struct FailedSlot { int lastUsed, failEpoch, sourceMode; unsigned char tarDeferred; };
+struct FailedSlot { int lastUsed, failEpoch, sourceMode; };
 struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
-static struct { int transientFail, paused, running; unsigned int focusEpoch; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
+static struct { int transientFail, paused; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
-static void publishFailure(FailedRequest *req, int result, bool tarDeferred) {
+static void publishFailure(FailedRequest *req, int result) {
 ''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    gArtW.noteRead(', 1)[0] + '''
 }
 '''
-
-artload = read('src/gfx/artload.cpp')
-functions += function_text(artload, 'src/gfx/artload.cpp', 'static void artPruneQueuedByFocus(')
-functions += function_text(artload, 'src/gfx/artload.cpp', 'void cachePruneStaleLookaheadArt(')
 
 HARNESS = r'''
 #include <initializer_list>
@@ -173,7 +119,6 @@ typedef struct load_image_request {
     volatile int abortRequested;
     unsigned char sio2;
     unsigned char tier;
-    unsigned int focusEpoch;
     char *value;
 } load_image_request_t;
 
@@ -189,8 +134,6 @@ typedef struct {
 
 @CLASS@
 static ArtQueue gArtQ;
-static int prunedLookahead = 0;
-static void artFreeChain(load_image_request_t *req) { if (req != NULL) prunedLookahead++; }
 
 @FUNCTIONS@
 
@@ -237,22 +180,16 @@ int main(void)
     for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
         FailedSlot slot = {1, 0};
         FailedRequest req = {&slot, 0, 42};
-        publishFailure(&req, result, false);
+        publishFailure(&req, result);
         bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
         if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42) || gArtW.paused != retry)
             return 1;
         gArtW.paused = 0;
         req.abortRequested = 1;
-        publishFailure(&req, result, false);
+        publishFailure(&req, result);
         if (slot.lastUsed != -1 || gArtW.paused) // a cancelled read says nothing about the picture
             return 1;
     }
-    FailedSlot deferredSlot = {1, 0, 0, 0};
-    FailedRequest deferredReq = {&deferredSlot, 0, 42};
-    publishFailure(&deferredReq, ERR_BAD_FILE, true);
-    if (deferredSlot.lastUsed != 0 || deferredSlot.failEpoch != 42 || deferredSlot.tarDeferred != 1)
-        return 1; // a skipped speculative TAR lookup must be retryable, not a confirmed absence
-
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The
     //    ones already passed stay queued (they are still on screen as neighbours). The cover the user
     //    is LOOKING AT must be read first -- under #770's FIFO tier it was read last.
@@ -382,55 +319,7 @@ int main(void)
     }
     drain();
 
-    // 7. An adopted lookahead cover moves to VISIBLE, below the selected cover but ahead of BG/secondary.
-    load_image_request_t adopted = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"ADOPTED"};
-    load_image_request_t visible = {.tier = ART_TIER_VISIBLE, .value = (char *)"VISIBLE"};
-    load_image_request_t selected = {.tier = ART_TIER_PRIORITY, .value = (char *)"SELECTED"};
-    load_image_request_t background = {.tier = ART_TIER_BACKGROUND, .value = (char *)"BACKGROUND"};
-    load_image_request_t secondary = {.tier = ART_TIER_SECONDARY, .value = (char *)"SECONDARY"};
-    gArtQ.push(&adopted);
-    gArtQ.push(&secondary);
-    gArtQ.push(&background);
-    gArtQ.push(&visible);
-    gArtQ.pushFront(&selected);
-    gArtQ.promoteVisible(&adopted);
-    {
-        const char *want[] = {"SELECTED", "ADOPTED", "VISIBLE", "BACKGROUND", "SECONDARY"};
-        expectOrder("adopt lookahead as visible", want, 5);
-    }
-    gArtQ.promoteVisible(&selected); // must not demote the selected lane
-    gArtQ.promoteVisible(&visible);  // already visible: leave FIFO order alone
-    {
-        const char *want[] = {"SELECTED", "ADOPTED", "VISIBLE", "BACKGROUND", "SECONDARY"};
-        expectOrder("visible promotion does not demote or reorder", want, 5);
-    }
-    drain();
-
-    // 8. On a focus change, free only stale Lane-4 work; keep queued visible/background requests.
-    load_image_request_t staleLook = {.tier = ART_TIER_LOOKAHEAD, .focusEpoch = 1, .value = (char *)"STALE_LOOK"};
-    load_image_request_t currentLook = {.tier = ART_TIER_LOOKAHEAD, .focusEpoch = 2, .value = (char *)"CURRENT_LOOK"};
-    load_image_request_t staleVisible = {.tier = ART_TIER_VISIBLE, .focusEpoch = 1, .value = (char *)"STALE_VISIBLE"};
-    load_image_request_t staleBg = {.tier = ART_TIER_BACKGROUND, .focusEpoch = 1, .value = (char *)"STALE_BG"};
-    gArtW.running = 1;
-    gArtW.focusEpoch = 2;
-    prunedLookahead = 0;
-    gArtQ.push(&staleLook);
-    gArtQ.push(&currentLook);
-    gArtQ.push(&staleVisible);
-    gArtQ.push(&staleBg);
-    cachePruneStaleLookaheadArt();
-    {
-        const char *want[] = {"STALE_VISIBLE", "STALE_BG", "CURRENT_LOOK"};
-        expectOrder("prune stale lookahead only", want, 3);
-    }
-    if (prunedLookahead != 1) {
-        printf("FAIL prune stale lookahead: dropped %d requests, expected 1\n", prunedLookahead);
-        failed = 1;
-    }
-    gArtW.running = 0;
-    drain();
-
-    // 9. hasForegroundPending() reports Lanes 0-2 (covers + BG) and ignores Lane-3 secondary (ICO/COV2)
+    // 7. hasForegroundPending() reports Lanes 0-2 (covers + BG) and ignores Lane-3 secondary (ICO/COV2)
     //    and Lane-4 lookahead; hasCoverPending() reports Lanes 0-1 only.
     load_image_request_t fgLook = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"LOOK_ONLY"};
     load_image_request_t fgSec = {.tier = ART_TIER_SECONDARY, .value = (char *)"FG_ICO"};
@@ -489,7 +378,7 @@ int main(void)
     gArtQ.current_ = NULL;
     drain();
 
-    // 10. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
+    // 8. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
     //    priority over lookahead, SIO2 still waits, and the explicit launch hold still wins.
     load_image_request_t usbCov = {.sio2 = 0, .tier = ART_TIER_PRIORITY, .value = (char *)"USB_COV"};
     load_image_request_t usbWarm = {.sio2 = 0, .tier = ART_TIER_LOOKAHEAD, .value = (char *)"USB_LOOK"};

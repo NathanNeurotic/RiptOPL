@@ -3,8 +3,6 @@
 
 #include "include/iosupport.h"
 
-constexpr int ART_TAR_SOURCE_PREFIX_MAX = 16;
-
 /// A single cache entry...
 typedef struct
 {
@@ -66,13 +64,6 @@ typedef struct
     // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
     // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
     unsigned char psbbn;
-    // A BDM lookahead missed while generic TAR was unresolved/foreign. Keep it distinct from a
-    // confirmed absence so a later visible request (or a now-safe same-device TAR state) can retry.
-    unsigned char tarDeferred;
-    // Device root captured with a BDM lookahead request, for example "mass0:". The TAR retry gate
-    // must compare the archive's device with the request's device, never with the cache's "ART"
-    // folder prefix. Empty means that this entry has no source-bound TAR request.
-    char tarSourcePrefix[ART_TAR_SOURCE_PREFIX_MAX];
     short sourceMode; // the same filename can be present on one page and absent on another
 } cache_entry_t;
 
@@ -332,8 +323,6 @@ void cacheDropQueuedArt(void);
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
 // Prune queued neighbour/lookahead requests not adopted into the current focus epoch after a frame draws.
 void cachePruneStaleVisibleArt(void);
-// Reclaim stale queued lookahead only when a foreground request cannot claim a cache slot.
-void cachePruneStaleLookaheadArt(void);
 // Abort any in-flight art read from an earlier selection immediately (including covers),
 // used when switching to the Info screen so Info artwork does not wait behind a scrolled-past cover.
 void cacheAbortStaleFocusArt(void);

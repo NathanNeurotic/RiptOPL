@@ -12,7 +12,6 @@
 #include "include/ioman.h"
 #include "include/launchdiag.h" // UDPBD hang-triage stage markers (gated on gLaunchDiag)
 #include "include/gui.h"
-#include "include/guiwait.h"
 #include "include/guigame.h"
 #include "include/renderman.h"
 #include "include/lang.h"
@@ -58,7 +57,6 @@
 #include "include/sound.h"
 #include "include/xparam.h"
 #include "include/grid.h" // GRID_LAYOUTS -- clamp a hand-edited grid_layout
-#include <kernel.h>
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioDopen/fileXioIoctl2/fileXioDclose used by BDM autolaunch
@@ -80,58 +78,12 @@
 // ------------------ Configuration handling ----------------
 // ----------------------------------------------------------
 
-static int lscstatus = CONFIG_ALL; // boot-time load mask; saves use their own request snapshot
+static int lscstatus = CONFIG_ALL;
 static int lscret = 0;
-static volatile int gSaveConfigPending = 0; // stays set until the queued/running callback returns
-static volatile int gSaveConfigBusy = 0;    // GUI wait flag; timeout does not cancel the callback
-static volatile int gSaveConfigTypes = 0;   // immutable settings-group mask for one pending save
-static volatile int gSaveConfigFollowupTypes = 0; // merged requests that arrived while that save was pending
 static char gLastSaveTarget[sizeof(gCustomSettingsPath)];
 static int gLastSaveWasStagedOplHome = 0;
 static int gHddSettingsFallbackNotice = 0;
 static int gBootHddCommonFallback = 0;
-
-static void _saveConfig();
-
-static void finishSaveConfig(void)
-{
-    int followupTypes;
-
-    // Clear the GUI wait flag first. A timed-out guiHandleDeferedIO waiter may be gone already, and
-    // a new request must never observe a half-cleared save state. The callback's immutable mask is
-    // then retired. Any requests that arrived while the callback ran become the next immutable
-    // mask and stay pending until their own callback returns.
-    DIntr();
-    gSaveConfigBusy = 0;
-    gSaveConfigTypes = 0;
-    followupTypes = gSaveConfigFollowupTypes;
-    gSaveConfigFollowupTypes = 0;
-    if (followupTypes) {
-        gSaveConfigTypes = followupTypes;
-        gSaveConfigPending = 1;
-    } else {
-        gSaveConfigPending = 0;
-    }
-    EIntr();
-
-    if (followupTypes) {
-        // This runs on the I/O worker, so enqueue directly instead of entering another GUI wait.
-        // IoQueue protects its append with endSema_, which is independent of the worker's batch
-        // semaphore and therefore permits one callback to schedule the next.
-        int queued = ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&_saveConfig));
-        if (queued != IO_OK) {
-            // Preserve the merged mask for a later explicit save. During normal operation this can
-            // only be queue shutdown or allocation failure, and silently discarding the request is
-            // the data-loss path this latch exists to prevent.
-            DIntr();
-            gSaveConfigFollowupTypes |= gSaveConfigTypes;
-            gSaveConfigTypes = 0;
-            gSaveConfigPending = 0;
-            EIntr();
-            diagLog("settings: could not queue follow-up save (%d)", queued);
-        }
-    }
-}
 
 static int checkLoadConfigMMCE(int types)
 {
@@ -2412,12 +2364,11 @@ static int commitSelectedHddOplHome(void)
 
 static void _saveConfig()
 {
-    const int types = gSaveConfigTypes;
     char temp[256];
     char customSettingsTarget[sizeof(gCustomSettingsPath)] = {0};
     int customSettingsExplicit = 0;
 
-    if (types & CONFIG_OPL) {
+    if (lscstatus & CONFIG_OPL) {
         config_set_t *configOPL = configGetByType(CONFIG_OPL);
         settingsSave(configOPL);
         screenPosSave(configOPL); // each video mode's position (RIPPS2 build 124)
@@ -2474,10 +2425,10 @@ static void _saveConfig()
     // already getting -- a game launch, or a settings save (which asks for CONFIG_LAST for exactly
     // this reason). configSetStr marks the set modified only when the text really changed, so a
     // session that never touched L3 still leaves the file alone.
-    if (types & CONFIG_LAST)
+    if (lscstatus & CONFIG_LAST)
         libViewStoreToConfig(configGetByType(CONFIG_LAST));
 
-    if (types & CONFIG_NETWORK) {
+    if (lscstatus & CONFIG_NETWORK) {
         config_set_t *configNet = configGetByType(CONFIG_NETWORK);
 
         snprintf(temp, sizeof(temp), "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
@@ -2515,15 +2466,15 @@ static void _saveConfig()
     // selected next-boot home differs, write only the changed sets through pfs1: and commit the
     // selector only after that write succeeds. The normal automatic +OPL case still uses pfs0:.
     if (gBootHomeApa && gCustomSettingsPath[0] == '\0' && hddOplHomeSelectionNeedsTargetSave()) {
-        if (!saveSelectedHddOplHome(types) ||
+        if (!saveSelectedHddOplHome(lscstatus) ||
             (hddOplHomeSelectionPending() && !commitSelectedHddOplHome())) {
             lscret = 0;
-            finishSaveConfig();
+            lscstatus = 0;
             return;
         }
         gLastSaveWasStagedOplHome = 1;
         lscret = 1;
-        finishSaveConfig();
+        lscstatus = 0;
         return;
     }
 
@@ -2541,7 +2492,7 @@ static void _saveConfig()
                 snprintf(gLastSaveTarget, sizeof(gLastSaveTarget), "%s", "hdd0:__common/OPL");
             gLastSaveErrno = ENODEV;
             lscret = 0;
-            finishSaveConfig();
+            lscstatus = 0;
             return;
         }
         configSetMove(hddSaveHome);
@@ -2593,7 +2544,7 @@ static void _saveConfig()
                 if (gLastSaveErrno == 0)
                     gLastSaveErrno = ENODEV;
                 lscret = 0;
-                finishSaveConfig();
+                lscstatus = 0;
                 return;
             }
         } else {
@@ -2602,7 +2553,7 @@ static void _saveConfig()
             if (createMcSettingsFolder(customSettingsTarget) < 0) {
                 LOG("CONFIG custom settings folder %s could not be created (errno %d)\n", customSettingsTarget, gLastSaveErrno);
                 lscret = 0;
-                finishSaveConfig();
+                lscstatus = 0;
                 return;
             }
             configSetMove(customSettingsTarget);
@@ -2610,7 +2561,7 @@ static void _saveConfig()
         }
     }
 
-    lscret = configWriteChecked(types);
+    lscret = configWriteChecked(lscstatus);
 
     // Save icons for EVERY memory-card save home, not just the legacy mc?:OPL/ one. The block above
     // only stamps icons when there is no boot identity, so an appdir-on-MC boot (settings beside the
@@ -2635,7 +2586,7 @@ static void _saveConfig()
         }
         if (lscret > 0 && hddOplHomeSelectionPending() && !commitSelectedHddOplHome())
             lscret = 0;
-        finishSaveConfig();
+        lscstatus = 0;
         return;
     }
 
@@ -2651,7 +2602,7 @@ static void _saveConfig()
                 LOG("BOOT re-resolved boot dir for save: %s -> %s\n", before, gBootDir);
                 configSetMove(gBootDir); // keep the pending values; re-point the files to the verified mount
             }
-            lscret = configWriteChecked(types);
+            lscret = configWriteChecked(lscstatus);
         }
     }
     // <= 0, not == 0: configWriteChecked can only return 0 or a positive sum today, but the guard
@@ -2662,7 +2613,7 @@ static void _saveConfig()
     // ended up on mass0: on a memory-card boot.
     if (gBootDir[0] == '\0') {
         if (lscret <= 0)
-            lscret = trySaveAlternateDevice(types);
+            lscret = trySaveAlternateDevice(lscstatus);
         // Record where discovery landed so the NEXT boot skips the hunt (the redirect is a
         // legacy-discovery aid; with a known boot dir the custom-path block above owns it).
         if (lscret > 0)
@@ -2670,7 +2621,7 @@ static void _saveConfig()
     }
     if (lscret > 0 && hddOplHomeSelectionPending() && !commitSelectedHddOplHome())
         lscret = 0;
-    finishSaveConfig();
+    lscstatus = 0;
 }
 
 void applyConfig(int themeID, int langID, int skipDeviceRefresh)
@@ -2779,26 +2730,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
 int saveConfig(int types, int showUI)
 {
     char notification[128];
-
-    // A timeout ends the GUI wait, not an already queued/running I/O callback. Keep the current
-    // callback's immutable mask and merge this request into the follow-up mask instead of dropping
-    // the change or replacing the values the callback is still writing.
-    DIntr();
-    if (gSaveConfigPending) {
-        gSaveConfigFollowupTypes |= types;
-        EIntr();
-        diagLog("settings: previous save is still pending; merged a follow-up save");
-        return 1; // accepted for the callback that finishSaveConfig() will queue
-    }
-
-    // If a queue append failed during shutdown or allocation pressure, preserve that mask and fold
-    // it into the next explicit save rather than losing it at the next initialization.
-    types |= gSaveConfigFollowupTypes;
-    gSaveConfigFollowupTypes = 0;
-    gSaveConfigPending = 1;
-    gSaveConfigTypes = types;
-    gSaveConfigBusy = 1;
-    EIntr();
+    lscstatus = types;
     lscret = 0;
     // Reset before the attempt. gLastSaveErrno is only ever ASSIGNED at the three real failure sites
     // in configWrite, never cleared -- so a stale value from an earlier save could be reported for a
@@ -2809,14 +2741,7 @@ int saveConfig(int types, int showUI)
     gLastSaveWasStagedOplHome = 0;
     gHddSettingsFallbackNotice = 0;
 
-    const DeferredIoStart start = guiHandleDeferedIO(&gSaveConfigBusy, _l(_STR_SAVING_SETTINGS), IO_CUSTOM_SIMPLEACTION,
-                                                       reinterpret_cast<void *>(&_saveConfig), OPL_DEFERRED_IO_TIMEOUT_MS);
-    if (start != DeferredIoStart::Submitted) {
-        // A rejected request will never call _saveConfig, so release the pending latch here.
-        finishSaveConfig();
-        if (gLastSaveErrno == 0)
-            gLastSaveErrno = EBUSY;
-    }
+    guiHandleDeferedIO(&lscstatus, _l(_STR_SAVING_SETTINGS), IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&_saveConfig), OPL_DEFERRED_IO_TIMEOUT_MS);
 
     if (showUI) {
         if (lscret) {
@@ -2851,10 +2776,11 @@ int saveConfig(int types, int showUI)
 
             guiMsgBox(notification, 0, NULL);
         } else {
-            // A timeout ends the GUI wait; it does not cancel a callback that is already queued or
-            // running on the I/O worker. Its final write may still complete later. Do not claim a
-            // device/path write failed when the outcome is not yet known; the pending-save latch
-            // prevents another request from replacing this callback's immutable settings mask.
+            // Distinguish "the write failed" from "the write never ran". guiHandleDeferedIO abandons
+            // its wait after OPL_DEFERRED_IO_TIMEOUT_MS and clears the status WITHOUT _saveConfig
+            // having executed -- the IO worker is single-threaded and shared with cover-art loads, so
+            // a queue full of slow art can starve the save past the bound. In that case nothing ever
+            // touched the config, so reporting a write error against the config path is a lie.
             if (gLastDeferredTimedOut)
                 snprintf(notification, sizeof(notification), "%s", _l(_STR_ERR_DEVICE_BUSY_TIMEOUT));
             else {

@@ -68,38 +68,8 @@ static u32 s_count[TAR_KIND_MAX] = {};
 static u32 s_cap[TAR_KIND_MAX] = {};
 static const TarDevice *s_dev[TAR_KIND_MAX] = {};
 static int s_inactive[TAR_KIND_MAX] = {};
-// GUI-thread lookahead reads this while the ART worker may be building the index. A non-NULL
-// s_index is not enough: tarParseFile publishes entries incrementally while the sweep is running.
-static volatile int s_sweepComplete[TAR_KIND_MAX] = {};
 static char s_exactPath[TAR_KIND_MAX][256] = {};
 static int s_isExact[TAR_KIND_MAX] = {};
-// Generic ART state is shared by the GUI invalidation path and the art worker. Lookahead must hold
-// this semaphore from its source check through the read so invalidation cannot free the index or
-// replace its device between those operations.
-static int s_tarSema = -1;
-static volatile int s_tarSemaInit = 0;
-
-static void tarEnsureSema(void)
-{
-    if (s_tarSema >= 0)
-        return;
-
-    // The first lookahead can arrive from either the GUI or the art worker. Use a tiny one-time
-    // CAS gate instead of taking the semaphore before it exists. Once published, all state access
-    // is serialized by s_tarSema itself.
-    if (__sync_bool_compare_and_swap(&s_tarSemaInit, 0, 1)) {
-        ee_sema_t sema;
-        sema.option = sema.attr = 0;
-        sema.init_count = 1;
-        sema.max_count = 1;
-        s_tarSema = CreateSema(&sema);
-        __sync_synchronize();
-        s_tarSemaInit = 2;
-    } else {
-        while (s_tarSemaInit == 1)
-            ;
-    }
-}
 
 static const char *stripFolderPrefix(const char *name)
 {
@@ -140,7 +110,6 @@ static void tarCloseInternal(TarKind kind)
     s_count[kind] = 0;
     s_cap[kind] = 0;
     s_dev[kind] = NULL;
-    s_sweepComplete[kind] = 0;
     s_exactPath[kind][0] = '\0';
     s_isExact[kind] = 0;
 }
@@ -469,21 +438,17 @@ int tarLoadFromAnyDevice(TarKind kind)
         tarCloseInternal(kind);
 
     if (s_inactive[kind])
-        return -1; // The previous full sweep already proved no archive exists.
+        return -1;
 
     if (s_index[kind] && s_dev[kind]) {
         char tarPath[256];
-        // Reuse only a fully published index. A partially built index must never be served.
-        if (s_sweepComplete[kind] &&
-            buildTarPath(s_dev[kind], kind, tarPath, sizeof(tarPath)) == 0) {
+        if (buildTarPath(s_dev[kind], kind, tarPath, sizeof(tarPath)) == 0) {
             if (raii::UniqueFd probe {open(tarPath, O_RDONLY)})
                 return 0;
         }
         tarCloseInternal(kind);
     }
 
-    // From here until the final store below, a GUI-thread lookahead must use loose files only.
-    s_sweepComplete[kind] = 0;
     int found = 0;
 
     for (int i = 0; gDevices[i].prefix; i++) {
@@ -515,8 +480,6 @@ int tarLoadFromAnyDevice(TarKind kind)
         s_inactive[kind] = 1;
     }
 
-    // Publish completion only after the index (or the no-archive latch) is final.
-    s_sweepComplete[kind] = 1;
     return found ? 0 : -1;
 }
 
@@ -666,10 +629,6 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize)
 
 void tarInvalidate(TarKind kind)
 {
-    if ((unsigned int)kind >= TAR_KIND_MAX)
-        return;
-    tarEnsureSema();
-    raii::SemaLock lock(s_tarSema);
     tarCloseInternal(kind);
     s_inactive[kind] = 0;
 }
@@ -678,75 +637,6 @@ const char *tarGetDevicePrefix(TarKind kind)
 {
     return s_dev[kind] ? s_dev[kind]->prefix : NULL;
 }
-
-static int tarCanUseForLookaheadUnlocked(TarKind kind, const char *sourcePrefix)
-{
-    const char *archivePrefix;
-    const char *archiveColon;
-    const char *sourceColon;
-    size_t archiveLen, sourceLen;
-
-    if ((unsigned int)kind >= TAR_KIND_MAX || s_isExact[kind] || !s_sweepComplete[kind])
-        return 0; // Exact-path, uninitialized and partially indexed states are not safe.
-    if (s_inactive[kind])
-        return 1; // The completed generic sweep found no archive on any device.
-    if (s_index[kind] == NULL || s_dev[kind] == NULL || sourcePrefix == NULL)
-        return 0;
-
-    archivePrefix = s_dev[kind]->prefix;
-    archiveColon = strchr(archivePrefix, ':');
-    sourceColon = strchr(sourcePrefix, ':');
-    if (archiveColon == NULL || sourceColon == NULL)
-        return 0;
-
-    archiveLen = (size_t)(archiveColon - archivePrefix + 1);
-    sourceLen = (size_t)(sourceColon - sourcePrefix + 1);
-    return archiveLen == sourceLen && strncmp(archivePrefix, sourcePrefix, archiveLen) == 0;
-}
-
-int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix)
-{
-    if ((unsigned int)kind >= TAR_KIND_MAX)
-        return 0;
-    tarEnsureSema();
-    raii::SemaLock lock(s_tarSema);
-    return tarCanUseForLookaheadUnlocked(kind, sourcePrefix);
-}
-
-int tarReadLookaheadFile(TarKind kind, const char *sourcePrefix, const char *filename, void **buf, u32 *size)
-{
-    TarEntryBase *entry;
-    void *data;
-
-    if (buf == NULL || size == NULL)
-        return -1;
-    *buf = NULL;
-    *size = 0;
-    if ((unsigned int)kind >= TAR_KIND_MAX || sourcePrefix == NULL || filename == NULL)
-        return -1;
-
-    tarEnsureSema();
-    raii::SemaLock lock(s_tarSema);
-    if (!tarCanUseForLookaheadUnlocked(kind, sourcePrefix))
-        return -1;
-
-    entry = tarFind(kind, filename);
-    if (entry == NULL || entry->rawSize == 0)
-        return -1;
-
-    data = malloc(entry->rawSize);
-    if (data == NULL)
-        return -1;
-    if (tarRead(kind, entry, data, entry->rawSize) != entry->rawSize) {
-        free(data);
-        return -1;
-    }
-
-    *buf = data;
-    *size = entry->rawSize;
-    return 0;
-}
-
 
 // ---- Theme archives (THM/thm_<Name>.tar) ----
 // The theme loader, the art worker (a theme's attribute pictures), the sound effects and the music all look up the

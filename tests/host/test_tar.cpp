@@ -73,64 +73,6 @@ int main()
 
     CHECK(tarLoadFile(TAR_KIND_ART, tar.c_str()) == 0);
 
-    // BDM lookahead must not start an unfinished global sweep or read a shared archive on PFS.
-    {
-        void *savedIndex = s_index[TAR_KIND_ART];
-        const TarDevice *savedDev = s_dev[TAR_KIND_ART];
-        int savedInactive = s_inactive[TAR_KIND_ART];
-        int savedExact = s_isExact[TAR_KIND_ART];
-        int savedComplete = s_sweepComplete[TAR_KIND_ART];
-
-        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:")); // explicit path is not speculative-safe
-
-        s_isExact[TAR_KIND_ART] = 0;
-        s_inactive[TAR_KIND_ART] = 0;
-        s_dev[TAR_KIND_ART] = &gDevices[0];
-        s_index[TAR_KIND_ART] = savedIndex;
-        s_sweepComplete[TAR_KIND_ART] = 0;
-        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:")); // partial index is never safe
-
-        s_sweepComplete[TAR_KIND_ART] = 1;
-        CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
-        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
-
-        // The source-bound read must accept the same-device generic index and return an owned
-        // buffer. The synthetic archive is placed under the mount root that the test device uses,
-        // so tarRead() exercises the same path construction as the console loader.
-        std::string sourceDir = dir + "ART";
-        mkdir(sourceDir.c_str(), 0777);
-        write_file(sourceDir + "/art.tar", archive);
-        TarDevice sourceDevice = {"mass0:", dir.c_str()};
-        s_dev[TAR_KIND_ART] = &sourceDevice;
-        void *lookaheadData = NULL;
-        u32 lookaheadSize = 0;
-        CHECK(tarReadLookaheadFile(TAR_KIND_ART, "mass0:", "SLUS_203.70_COV.png", &lookaheadData, &lookaheadSize) == 0);
-        CHECK(lookaheadData != NULL && lookaheadSize == cover.size());
-        if (lookaheadData) {
-            CHECK(memcmp(lookaheadData, cover.data(), cover.size()) == 0);
-            free(lookaheadData);
-        }
-        CHECK(tarReadLookaheadFile(TAR_KIND_ART, "pfs0:", "SLUS_203.70_COV.png", &lookaheadData, &lookaheadSize) < 0);
-        CHECK(lookaheadData == NULL && lookaheadSize == 0);
-
-        s_index[TAR_KIND_ART] = NULL;
-        s_sweepComplete[TAR_KIND_ART] = 0;
-        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
-
-        s_dev[TAR_KIND_ART] = NULL;
-        s_inactive[TAR_KIND_ART] = 1;
-        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
-        s_sweepComplete[TAR_KIND_ART] = 1;
-        CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
-        CHECK(tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
-
-        s_index[TAR_KIND_ART] = savedIndex;
-        s_dev[TAR_KIND_ART] = savedDev;
-        s_inactive[TAR_KIND_ART] = savedInactive;
-        s_isExact[TAR_KIND_ART] = savedExact;
-        s_sweepComplete[TAR_KIND_ART] = savedComplete;
-    }
-
     TarEntryBase *e = tarFindExact(TAR_KIND_ART, "SLUS_203.70_COV.png");
     CHECK(e != NULL);
     if (e) {
@@ -170,17 +112,6 @@ int main()
     }
     CHECK(g_fakeSeeks32 > 0);
     g_fakeCardSeek = 0;
-
-    // An exact-path load is not a completed generic sweep. Once the generic sweep
-    // completes without finding an archive, loose-file lookahead is safe on any source.
-    CHECK(tarClose(TAR_KIND_ART) == 0);
-    CHECK(!s_sweepComplete[TAR_KIND_ART]);
-    CHECK(tarLoadFromAnyDevice(TAR_KIND_ART) < 0);
-    CHECK(s_sweepComplete[TAR_KIND_ART] && s_inactive[TAR_KIND_ART]);
-    CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
-    CHECK(tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
-    tarInvalidate(TAR_KIND_ART);
-    CHECK(!s_sweepComplete[TAR_KIND_ART] && !s_inactive[TAR_KIND_ART]);
 
     // The cache file next to the archive reproduces the same index (cache path is taken on reload).
     struct stat st;

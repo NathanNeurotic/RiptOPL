@@ -134,44 +134,6 @@ static int artTarLoadImage(const char *value, const char *suffix, GSTEXTURE *tex
     return entry != NULL ? artTarDecode(entry, value, suffix, texture) : -1;
 }
 
-// BDM lookahead uses a source-bound TAR operation. The generic tarFind()/tarRead() pair returns a
-// pointer into a process-wide index, so a concurrent tarInvalidate() could free the entry between
-// the lookup and the read. tarReadLookaheadFile keeps the source check, lookup, allocation and read
-// under one lock, then hands us an independent buffer to decode.
-static int artTarLoadImageLookahead(const char *value, const char *suffix, const char *sourcePrefix, GSTEXTURE *texture)
-{
-    char prefix[64], aliasName[64], artPath[72], alias[72];
-    const char *names[2];
-    int nameCount = 0;
-    int hasAlias;
-
-    if (sourcePrefix == NULL)
-        return -1;
-
-    hasAlias = snprintf(artPath, sizeof(artPath), "ART/%s_%s", value, suffix) < (int)sizeof(artPath) &&
-               texArtAlias(artPath, alias, sizeof(alias));
-    if (snprintf(prefix, sizeof(prefix), "%s_%s.png", value, suffix) >= (int)sizeof(prefix))
-        return -1;
-    names[nameCount++] = prefix;
-    if (hasAlias && snprintf(aliasName, sizeof(aliasName), "%s.png", alias + 4) < (int)sizeof(aliasName))
-        names[nameCount++] = aliasName;
-
-    for (int i = 0; i < nameCount; i++) {
-        void *buffer = NULL;
-        u32 size = 0;
-        if (tarReadLookaheadFile(TAR_KIND_ART, sourcePrefix, names[i], &buffer, &size) == 0) {
-            int result = texLoadFromMemory(texture, buffer, size);
-            if (result < 0)
-                LOG("ART TAR: '%s' found (%u bytes) but could not be decoded (%d)\n", value, size, result);
-            free(buffer);
-            return result;
-        }
-    }
-
-    LOG("ART TAR: '%s_%s' not in the source-bound archive index\n", value, suffix);
-    return -1;
-}
-
 void cacheInvalidateFailMemo(void)
 {
     // Now has teeth. The callers that mean "new art may have appeared" (applyConfig, every list
@@ -680,7 +642,7 @@ void cacheAbortStaleFocusArt(void)
     artAbortStaleInFlight(gArtW.focusEpoch, 1, 1);
 }
 
-static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisible, bool lookaheadOnly = false)
+static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisible)
 {
     load_image_request_t *chain, *keepHead = NULL, *keepTail = NULL;
 
@@ -689,9 +651,7 @@ static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisib
         load_image_request_t *next = chain->next;
 
         chain->next = NULL;
-        if (chain->focusEpoch == keepFocusEpoch ||
-            (lookaheadOnly && chain->tier != ART_TIER_LOOKAHEAD) ||
-            (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_LOOKAHEAD))) {
+        if (chain->focusEpoch == keepFocusEpoch || (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_LOOKAHEAD))) {
             if (keepTail)
                 keepTail->next = chain;
             else
@@ -728,16 +688,6 @@ void cachePruneStaleVisibleArt(void)
         return;
     artPruneQueuedByFocus(gArtW.focusEpoch, true);
 }
-
-// A foreground cache miss gets one chance to reclaim Lane-4 work left over from the previous focus.
-// Keep stale visible/background/secondary requests: they may still be needed by this frame's draw.
-void cachePruneStaleLookaheadArt(void)
-{
-    if (!gArtW.running || gArtQ.queued() == 0)
-        return;
-    artPruneQueuedByFocus(gArtW.focusEpoch, true, true);
-}
-
 
 // Runs on the ART THREAD, never on the GUI thread and no longer on the ioman worker. The request
 // arrives already unlinked and already counted ACTIVE by artPop, so every exit below goes through
@@ -861,7 +811,6 @@ static void cacheLoadImage(load_image_request_t *req)
     staged.ClutStorageMode = GS_CLUT_STORAGE_CSM1;
 
     int result = -1;
-    bool tarDeferred = false;
 
     // Time the load itself -- open, read off the device, decode -- with nothing else in the window.
     // This is the number that separates the two remaining explanations for slow art, which no amount
@@ -895,24 +844,16 @@ static void cacheLoadImage(load_image_request_t *req)
         fallBack = result == ERR_BAD_FILE && !req->abortRequested;
     }
 
-    // Source-owned and exact archive paths were resolved on the GUI thread because support-private
-    // state can be rewritten during a list rebuild. BDM lookahead carries a conditional generic mode:
-    // the source-bound read rechecks the completed index and holds its lifetime lock through the
-    // member read. If it fails, the normal loose-file path below still runs on the selected source.
+    // The archive decision was made on the GUI thread at enqueue (cacheResolveArtArchive). Nothing
+    // here may re-derive it: every input to that answer is support-private state a list rebuild
+    // rewrites underneath this thread.
     if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
         setArtStage("tar");
-        if (req->artArchive == ART_ARCHIVE_DISABLED)
-            result = -1;
-        else if (req->artArchive == ART_ARCHIVE_EXACT && req->artArchivePath != NULL)
+        if (req->artArchive < 0)
+            result = -1; // source has a home we cannot reach -- never fall back to another device's archive
+        else if (req->artArchive > 0 && req->artArchivePath != NULL)
             result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
-        else if (req->artArchive == ART_ARCHIVE_LOOKAHEAD) {
-            result = artTarLoadImageLookahead(req->value, req->cache->suffix(), req->artSourcePrefix, &staged);
-            if (result < 0 && req->tier == ART_TIER_LOOKAHEAD) {
-                // An unsafe or absent generic archive is a transient lookahead miss. A promoted
-                // request is foreground work and falls through to the ordinary loose-file result.
-                tarDeferred = true;
-            }
-        } else
+        else
             result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
     }
 
@@ -997,7 +938,6 @@ static void cacheLoadImage(load_image_request_t *req)
 
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
-        req->entry->tarDeferred = (unsigned char)tarDeferred;
     }
     gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, false);
     req->entry->qr = NULL;

@@ -1155,8 +1155,6 @@ void menuPs1IdResolved(const char *name, int kind, const char *id)
 static void _menuSaveConfig()
 {
     int result;
-    config_set_t *saveConfig;
-    char savePath[128];
     bdm_config_diag_snapshot_t diag;
 
     // bdmLogConfigWrite* report device identity by OPENING every BDM root -- up to nine blocking
@@ -1169,9 +1167,6 @@ static void _menuSaveConfig()
     // snapshot while the sema IS held, then report from the copy with no lock and no borrowed
     // pointers. In a release build all three calls are no-ops; a diagnostic build is the one we hand
     // to a tester, and it has to measure the save rather than itself.
-    saveConfig = NULL;
-    savePath[0] = '\0';
-
     WaitSema(menuSemaId);
     if (itemConfig == NULL) {
         actionStatus = 0;
@@ -1179,32 +1174,16 @@ static void _menuSaveConfig()
         SignalSema(menuSemaId);
         return;
     }
-    // The GUI can replace or free itemConfig after this callback times out. Clone the complete
-    // target while the menu lock is held, then release the live object before doing device I/O.
-    // configWrite() owns the clone for this callback and never dereferences the menu's mutable
-    // pointer.
-    saveConfig = configClone(itemConfig);
-    if (saveConfig == NULL) {
-        itemConfigBorrowed = false;
-        actionStatus = 0;
-        menuSaveResult = 0;
-        SignalSema(menuSemaId);
-        return;
-    }
-    if (saveConfig->filename() != NULL)
-        snprintf(savePath, sizeof(savePath), "%s", saveConfig->filename());
-    bdmCaptureConfigWriteDiag(itemConfigList, saveConfig, &diag);
-    itemConfigBorrowed = false;
-    itemConfigId = -1; // to invalidate cache and force reload
-    itemConfigGeneration++;
+    bdmCaptureConfigWriteDiag(itemConfigList, itemConfig, &diag);
     SignalSema(menuSemaId);
 
     bdmLogConfigWriteEntry(&diag);
 
-    result = configWrite(saveConfig);
-    configFree(saveConfig);
-
     WaitSema(menuSemaId);
+    result = configWrite(itemConfig);
+    itemConfigBorrowed = false;
+    itemConfigId = -1; // to invalidate cache and force reload
+    itemConfigGeneration++;
     menuSaveResult = result; // publish BEFORE actionStatus=0 -- that flag is the waiter's release signal
     actionStatus = 0;
     SignalSema(menuSemaId);
@@ -1213,8 +1192,8 @@ static void _menuSaveConfig()
 
     if (!result) {
         // gLastSaveErrno was latched inside configWrite at the real failure site.
-        setErrorMessagePathCode(_STR_ERROR_SAVING_SETTINGS_TO, savePath, gLastSaveErrno);
-        diagLog("game settings: not saved to %s, error %d", savePath, gLastSaveErrno);
+        setErrorMessagePathCode(_STR_ERROR_SAVING_SETTINGS_TO, itemConfig ? itemConfig->filename() : "", gLastSaveErrno);
+        diagLog("game settings: not saved to %s, error %d", itemConfig ? itemConfig->filename() : "", gLastSaveErrno);
     }
 }
 

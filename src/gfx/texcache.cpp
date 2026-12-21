@@ -326,33 +326,6 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
     return 0;
 }
 
-// A generic ART index is only safe for a BDM lookahead when its archive device is the device that
-// owns the row. Resolve the device root on the GUI thread while the support object is stable, and
-// carry only the root through the request. The cache's prefix is "ART", so it cannot answer this
-// question on the worker.
-static size_t cacheResolveArtSourcePrefix(item_list_t *list, char *out, size_t outSize)
-{
-    char *source;
-    const char *colon;
-    size_t length;
-
-    if (list == NULL || list->mode < BDM_MODE || list->mode > BDM_MODE_LAST || out == NULL || outSize < 2)
-        return 0;
-
-    source = gsOf(list)->prefix(list);
-    if (source == NULL)
-        return 0;
-    colon = strchr(source, ':');
-    if (colon == NULL)
-        return 0;
-    length = (size_t)(colon - source + 1);
-    if (length >= outSize)
-        return 0;
-    memcpy(out, source, length);
-    out[length] = '\0';
-    return length;
-}
-
 // Abort every background still queued or loading for a game other than `value`. Scans EVERY slot:
 // initMutableImage floors each per-game art cache at 2, so the `cache->count_ == 1` guard this used to
 // sit behind made it dead code, and an abandoned background kept its decode running in front of the
@@ -397,17 +370,7 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     if (cacheId < 0 || cacheId >= count_)
         return false;
     const cache_entry_t *entry = &content_[cacheId];
-    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
-           entry->failEpoch == gArtW.failEpoch && !entry->tarDeferred;
-}
-
-static bool cacheCanRetryDeferredArt(const cache_entry_t *entry, bool lookahead)
-{
-    if (!entry->tarDeferred)
-        return false;
-    // A visible request gets the normal foreground TAR lookup. A speculative request retries only
-    // after its own source can safely use the completed generic index (or TAR has been disabled).
-    return !lookahead || !gEnableArtTar || tarCanUseForLookahead(TAR_KIND_ART, entry->tarSourcePrefix);
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
 }
 
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
@@ -463,12 +426,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
-                        if (isPriority) {
-                            if (!(req->sio2 && gArtQ.navActive()))
-                                gArtQ.promote(req);
-                        } else if (!lookahead && req->tier == ART_TIER_LOOKAHEAD) {
-                            gArtQ.promoteVisible(req);
-                        }
+                        if (isPriority && !(req->sio2 && gArtQ.navActive()))
+                            gArtQ.promote(req);
                     }
                     return NULL;
                 } else if (entry->lastUsed == 0) {
@@ -476,18 +435,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (cacheCanRetryDeferredArt(entry, lookahead)) {
-                            entry->tarDeferred = 0;
-                            entry->failEpoch = 0;
-                        } else {
-                            // Keep the real slot id for a deferred TAR miss. A later visible row
-                            // must be able to distinguish it from a confirmed absence.
-                            if (!keepMissKey && !entry->tarDeferred) {
-                                *cacheId = -2;
-                                *UID = (int)gArtW.failEpoch;
-                            }
-                            return NULL;
+                        if (!keepMissKey) {
+                            *cacheId = -2;
+                            *UID = (int)gArtW.failEpoch;
                         }
+                        return NULL;
                     }
                 } else {
                     entry->lastUsed = guiFrameId;
@@ -531,25 +483,16 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
-                        if (isPriority) {
-                            if (!(req->sio2 && gArtQ.navActive()))
-                                gArtQ.promote(req);
-                        } else if (!lookahead && req->tier == ART_TIER_LOOKAHEAD) {
-                            gArtQ.promoteVisible(req);
-                        }
+                        if (isPriority && !(req->sio2 && gArtQ.navActive()))
+                            gArtQ.promote(req);
                     }
                     return NULL;
                 }
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (cacheCanRetryDeferredArt(entry, lookahead)) {
-                            entry->tarDeferred = 0;
-                            entry->failEpoch = 0;
-                            break; // visible, or now-safe lookahead: re-probe through the normal queue
-                        }
-                        *cacheId = (keepMissKey || entry->tarDeferred) ? i : -2;
-                        *UID = (keepMissKey || entry->tarDeferred) ? entry->UID : (int)gArtW.failEpoch;
+                        *cacheId = keepMissKey ? i : -2;
+                        *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;
                         return NULL;
                     }
                     break; // stale memo: fall through and re-probe
@@ -620,7 +563,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // queue still serves selected, visible and background art first, and the art thread runs below
     // every other thread (ART_THREAD_PRIORITY), so a deep queue only uses CPU nothing else wants.
     int inFlight = 0;
-    int pinnedThisFrame = 0;
 
     for (i = 0; i < cache->count_; i++) {
         currEntry = &cache->content_[i];
@@ -628,10 +570,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             inFlight++;
             continue;
         }
-        // Count every slot the foreground cannot claim, including older decoded textures
-        // protected while SIO2 navigation is held. The lookahead reserve must be real capacity.
-        if (currEntry->lastUsed == guiFrameId || (navHoldsCache && currEntry->lastUsed > 0))
-            pinnedThisFrame++;
         if (navHoldsCache && currEntry->lastUsed > 0)
             continue; // holds a decoded image; leave it alone until the scroll stops
         if (currEntry->lastUsed < rtime) {
@@ -641,77 +579,37 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         }
     }
 
-    // Keep two genuinely claimable slots beyond requests and textures stamped this frame.
-    int lookaheadLimit = cache->count_ - pinnedThisFrame - 2;
-    if (lookaheadLimit < 0)
-        lookaheadLimit = 0;
-    if (lookahead && inFlight >= lookaheadLimit) {
+    if (lookahead && inFlight >= cache->count_ - 2) {
         *cacheId = -1;
         return NULL;
     }
 
-    // A focus change keeps old Lane-4 requests briefly so this frame can adopt overlapping covers.
-    // If a foreground miss still has no claimable slot, reclaim only stale lookahead and retry.
-    // Current-focus lookahead, queued visible art, and textures stamped this frame remain protected.
-    if (!lookahead && oldestEntry == NULL && gArtQ.queued() > 0) {
-        cachePruneStaleLookaheadArt();
-        inFlight = 0;
-        oldestEntry = NULL;
-        rtime = guiFrameId;
-        *cacheId = -1;
-        for (i = 0; i < cache->count_; i++) {
-            currEntry = &cache->content_[i];
-            if (currEntry->qr) {
-                inFlight++;
-                continue;
-            }
-            if (navHoldsCache && currEntry->lastUsed > 0)
-                continue;
-            if (currEntry->lastUsed < rtime) {
-                oldestEntry = currEntry;
-                rtime = currEntry->lastUsed;
-                *cacheId = i;
-            }
-        }
-    }
-
     // BACKPRESSURE, lock-free (see gArtQ.queued() above). Art is the one request type that is
     // free to drop: the slot is never claimed, and the next frame simply asks again. The bounded
-    // lookahead gate leaves two slots outside speculative work; if a focus change still leaves
-    // stale Lane-4 requests blocking a foreground miss, the retry above reclaims only those stale
-    // requests. Refusing a request resets the row's cacheId and retries the claim next frame.
+    // lookahead gate above prevents speculative work from occupying the whole cache, while
+    // visible and other foreground requests retain their existing admission behavior. Refusing a
+    // request resets the row's cacheId and the whole claim is retried on the next frame.
     // gArtW.running is part of the gate: if the worker never started, nothing would ever clear qr and
     // the slot would be dead for the session. Better to draw no art than to poison the cache.
     if (oldestEntry && gArtW.running) {
         // Resolve the archive HERE, while support-private state is stable -- see cacheResolveArtArchive.
         char archivePath[256];
-        char sourcePrefix[ART_TAR_SOURCE_PREFIX_MAX];
-        int archiveMode = ART_ARCHIVE_GENERIC;
+        int archiveMode = 0;
         size_t archiveLen = 0;
-        size_t sourcePrefixLen = 0;
         size_t valueLen = strlen(value);
 
         if (gEnableArtTar) {
             archiveMode = cacheResolveArtArchive(list, value, archivePath, sizeof(archivePath));
-            if (archiveMode == ART_ARCHIVE_EXACT) {
+            if (archiveMode == 1) {
                 archiveLen = strlen(archivePath);
                 // "Use this archive" with nothing to use means the home is unreachable, not that the
                 // generic sweep is appropriate -- that fallback would serve another device's art.
                 if (archiveLen == 0)
-                    archiveMode = ART_ARCHIVE_DISABLED;
-            }
-            // Preserve local-file lookahead when TAR is unresolved or belongs to another device.
-            // The worker rechecks the completed generic index immediately before any TAR lookup.
-            if (lookahead && archiveMode == ART_ARCHIVE_GENERIC &&
-                list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) {
-                archiveMode = ART_ARCHIVE_LOOKAHEAD;
-                sourcePrefixLen = cacheResolveArtSourcePrefix(list, sourcePrefix, sizeof(sourcePrefix));
+                    archiveMode = -1;
             }
         }
 
-        load_image_request_t *req = static_cast<load_image_request_t *>(malloc(sizeof(load_image_request_t) + valueLen + 1 +
-                                                                                 (archiveLen ? archiveLen + 1 : 0) +
-                                                                                 (sourcePrefixLen ? sourcePrefixLen + 1 : 0)));
+        load_image_request_t *req = static_cast<load_image_request_t *>(malloc(sizeof(load_image_request_t) + valueLen + 1 + (archiveLen ? archiveLen + 1 : 0)));
         if (!req) {
             *cacheId = -1; // nothing cleared yet at this point, so the slot is untouched
             return NULL;
@@ -727,12 +625,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             strcpy(req->artArchivePath, archivePath);
         } else {
             req->artArchivePath = NULL;
-        }
-        if (sourcePrefixLen) {
-            req->artSourcePrefix = req->value + valueLen + 1 + (archiveLen ? archiveLen + 1 : 0);
-            strcpy(req->artSourcePrefix, sourcePrefix);
-        } else {
-            req->artSourcePrefix = NULL;
         }
         req->cacheUID = cache->nextUID_;
         req->epoch = gArtW.epoch;           // the view this cover belongs to; see cacheDropQueuedArt()
@@ -757,8 +649,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
         cacheClearItem(oldestEntry, 1);
         oldestEntry->sourceMode = list->mode;
-        if (sourcePrefixLen)
-            memcpy(oldestEntry->tarSourcePrefix, sourcePrefix, sourcePrefixLen + 1);
         oldestEntry->qr = req;
         oldestEntry->UID = cache->nextUID_;
 

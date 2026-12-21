@@ -70,36 +70,6 @@ void ArtQueue::promote(load_image_request_t *req)
     EIntr();
 }
 
-void ArtQueue::promoteVisible(load_image_request_t *req)
-{
-    if (req == NULL)
-        return;
-    DIntr();
-    if (current_ != req && req->queueEpoch == epoch_) {
-        int oldLane = req->tier < ART_QUEUE_LANES ? (int)req->tier : ART_QUEUE_LANES - 1;
-        if (oldLane > ART_TIER_VISIBLE) {
-            if (req->prev)
-                req->prev->next = req->next;
-            else
-                heads_[oldLane] = req->next;
-            if (req->next)
-                req->next->prev = req->prev;
-            else
-                tails_[oldLane] = req->prev;
-            req->tier = ART_TIER_VISIBLE;
-            req->prev = NULL;
-            req->next = heads_[ART_TIER_VISIBLE];
-            if (heads_[ART_TIER_VISIBLE])
-                heads_[ART_TIER_VISIBLE]->prev = req;
-            else
-                tails_[ART_TIER_VISIBLE] = req;
-            heads_[ART_TIER_VISIBLE] = req;
-        }
-    }
-    EIntr();
-}
-
-
 // Called ONLY by the worker.
 load_image_request_t *ArtQueue::pop()
 {
