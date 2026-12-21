@@ -584,6 +584,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // queue still serves selected, visible and background art first, and the art thread runs below
     // every other thread (ART_THREAD_PRIORITY), so a deep queue only uses CPU nothing else wants.
     int inFlight = 0;
+    int pinnedThisFrame = 0;
 
     for (i = 0; i < cache->count_; i++) {
         currEntry = &cache->content_[i];
@@ -591,6 +592,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             inFlight++;
             continue;
         }
+        if (currEntry->lastUsed == guiFrameId)
+            pinnedThisFrame++;
         if (navHoldsCache && currEntry->lastUsed > 0)
             continue; // holds a decoded image; leave it alone until the scroll stops
         if (currEntry->lastUsed < rtime) {
@@ -600,7 +603,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         }
     }
 
-    if (lookahead && inFlight >= cache->count_ - 2) {
+    // Keep two genuinely claimable slots beyond requests and textures stamped this frame.
+    int lookaheadLimit = cache->count_ - pinnedThisFrame - 2;
+    if (lookaheadLimit < 0)
+        lookaheadLimit = 0;
+    if (lookahead && inFlight >= lookaheadLimit) {
         *cacheId = -1;
         return NULL;
     }

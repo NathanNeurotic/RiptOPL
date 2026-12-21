@@ -46,6 +46,8 @@ if cache_get.count('gArtQ.promoteVisible(req);') != 2:
     failures.append('texcache.cpp: both pending-request adoption paths must promote visible lookahead covers')
 if 'cachePruneStaleLookaheadArt();' not in cache_get:
     failures.append('texcache.cpp: foreground cache misses must reclaim stale lookahead before deferring a frame')
+if 'pinnedThisFrame' not in cache_get or 'cache->count_ - pinnedThisFrame - 2' not in cache_get:
+    failures.append('texcache.cpp: lookahead must reserve two slots after accounting for textures stamped this frame')
 if 'cacheCanWarmArtLookahead(list)' not in cache_get or 'tarCanUseForLookahead(TAR_KIND_ART, sourcePrefix)' not in texcache:
     failures.append('texcache.cpp: BDM lookahead must not initiate a cross-device ART archive sweep')
 
