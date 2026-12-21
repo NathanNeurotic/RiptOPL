@@ -79,27 +79,37 @@ int main()
         const TarDevice *savedDev = s_dev[TAR_KIND_ART];
         int savedInactive = s_inactive[TAR_KIND_ART];
         int savedExact = s_isExact[TAR_KIND_ART];
+        int savedComplete = s_sweepComplete[TAR_KIND_ART];
 
         CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:")); // explicit path is not speculative-safe
 
         s_isExact[TAR_KIND_ART] = 0;
         s_inactive[TAR_KIND_ART] = 0;
         s_dev[TAR_KIND_ART] = &gDevices[0];
+        s_index[TAR_KIND_ART] = savedIndex;
+        s_sweepComplete[TAR_KIND_ART] = 0;
+        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:")); // partial index is never safe
+
+        s_sweepComplete[TAR_KIND_ART] = 1;
         CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
         CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
 
-        s_index[TAR_KIND_ART] = NULL; // the generic archive scan has not finished indexing
+        s_index[TAR_KIND_ART] = NULL;
+        s_sweepComplete[TAR_KIND_ART] = 0;
         CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
 
-        s_index[TAR_KIND_ART] = NULL;
         s_dev[TAR_KIND_ART] = NULL;
-        s_inactive[TAR_KIND_ART] = 1; // generic scan completed without finding an archive
+        s_inactive[TAR_KIND_ART] = 1;
+        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
+        s_sweepComplete[TAR_KIND_ART] = 1;
         CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
+        CHECK(tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
 
         s_index[TAR_KIND_ART] = savedIndex;
         s_dev[TAR_KIND_ART] = savedDev;
         s_inactive[TAR_KIND_ART] = savedInactive;
         s_isExact[TAR_KIND_ART] = savedExact;
+        s_sweepComplete[TAR_KIND_ART] = savedComplete;
     }
 
     TarEntryBase *e = tarFindExact(TAR_KIND_ART, "SLUS_203.70_COV.png");
@@ -141,6 +151,17 @@ int main()
     }
     CHECK(g_fakeSeeks32 > 0);
     g_fakeCardSeek = 0;
+
+    // An exact-path load is not a completed generic sweep. Once the generic sweep
+    // completes without finding an archive, loose-file lookahead is safe on any source.
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(!s_sweepComplete[TAR_KIND_ART]);
+    CHECK(tarLoadFromAnyDevice(TAR_KIND_ART) < 0);
+    CHECK(s_sweepComplete[TAR_KIND_ART] && s_inactive[TAR_KIND_ART]);
+    CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
+    CHECK(tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
+    tarInvalidate(TAR_KIND_ART);
+    CHECK(!s_sweepComplete[TAR_KIND_ART] && !s_inactive[TAR_KIND_ART]);
 
     // The cache file next to the archive reproduces the same index (cache path is taken on reload).
     struct stat st;

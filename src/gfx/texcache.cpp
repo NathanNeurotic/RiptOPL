@@ -373,19 +373,6 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
 }
 
-static bool cacheCanWarmArtLookahead(item_list_t *list)
-{
-    if (!gEnableArtTar || list == NULL || list->mode < BDM_MODE || list->mode > BDM_MODE_LAST)
-        return true;
-
-    // A generic ART sweep can probe every mounted device, including pfs0:. Do not let a
-    // speculative BDM read start that sweep or read an archive from another device. The normal
-    // selected/visible request still performs the full lookup; lookahead resumes once the sweep
-    // has settled with no archive, or with an archive on this BDM device.
-    const char *sourcePrefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
-    return tarCanUseForLookahead(TAR_KIND_ART, sourcePrefix);
-}
-
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
@@ -612,12 +599,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         return NULL;
     }
 
-    if (lookahead && !cacheCanWarmArtLookahead(list)) {
-        *cacheId = -1;
-        return NULL;
-    }
-
-    // A focus change keeps old Lane-4 requests briefly so this frame can adopt overlapping covers.
+""    // A focus change keeps old Lane-4 requests briefly so this frame can adopt overlapping covers.
     // If a foreground miss still has no claimable slot, reclaim only stale lookahead and retry.
     // Current-focus lookahead, queued visible art, and textures stamped this frame remain protected.
     if (!lookahead && oldestEntry == NULL && gArtQ.queued() > 0) {
@@ -652,19 +634,24 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     if (oldestEntry && gArtW.running) {
         // Resolve the archive HERE, while support-private state is stable -- see cacheResolveArtArchive.
         char archivePath[256];
-        int archiveMode = 0;
+        int archiveMode = ART_ARCHIVE_GENERIC;
         size_t archiveLen = 0;
         size_t valueLen = strlen(value);
 
         if (gEnableArtTar) {
             archiveMode = cacheResolveArtArchive(list, value, archivePath, sizeof(archivePath));
-            if (archiveMode == 1) {
+            if (archiveMode == ART_ARCHIVE_EXACT) {
                 archiveLen = strlen(archivePath);
                 // "Use this archive" with nothing to use means the home is unreachable, not that the
                 // generic sweep is appropriate -- that fallback would serve another device's art.
                 if (archiveLen == 0)
-                    archiveMode = -1;
+                    archiveMode = ART_ARCHIVE_DISABLED;
             }
+            // Preserve local-file lookahead when TAR is unresolved or belongs to another device.
+            // The worker rechecks the completed generic index immediately before any TAR lookup.
+            if (lookahead && archiveMode == ART_ARCHIVE_GENERIC &&
+                list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST)
+                archiveMode = ART_ARCHIVE_LOOKAHEAD;
         }
 
         load_image_request_t *req = static_cast<load_image_request_t *>(malloc(sizeof(load_image_request_t) + valueLen + 1 + (archiveLen ? archiveLen + 1 : 0)));

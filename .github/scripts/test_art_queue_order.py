@@ -48,8 +48,23 @@ if 'cachePruneStaleLookaheadArt();' not in cache_get:
     failures.append('texcache.cpp: foreground cache misses must reclaim stale lookahead before deferring a frame')
 if 'pinnedThisFrame' not in cache_get or 'cache->count_ - pinnedThisFrame - 2' not in cache_get:
     failures.append('texcache.cpp: lookahead must reserve two slots after accounting for textures stamped this frame')
-if 'cacheCanWarmArtLookahead(list)' not in cache_get or 'tarCanUseForLookahead(TAR_KIND_ART, sourcePrefix)' not in texcache:
-    failures.append('texcache.cpp: BDM lookahead must not initiate a cross-device ART archive sweep')
+if 'cacheCanWarmArtLookahead' in texcache or 'archiveMode = ART_ARCHIVE_LOOKAHEAD;' not in cache_get:
+    failures.append('texcache.cpp: BDM lookahead must remain queued for source-local loose-file art while TAR is unresolved')
+if 'tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix())' not in read('src/gfx/artload.cpp'):
+    failures.append('artload.cpp: BDM lookahead must re-check completed same-device TAR state immediately before generic lookup')
+
+settingsio = read('src/app/settingsio.cpp')
+save_worker = function_text(settingsio, 'src/app/settingsio.cpp', 'static void _saveConfig(')
+save_entry = function_text(settingsio, 'src/app/settingsio.cpp', 'int saveConfig(')
+save_finish = function_text(settingsio, 'src/app/settingsio.cpp', 'static void finishSaveConfig(')
+if 'const int types = gSaveConfigTypes;' not in save_worker or 'lscstatus' in save_worker:
+    failures.append('settingsio.cpp: a late save callback must use its own immutable request mask')
+if 'gSaveConfigPending' not in save_entry or 'guiHandleDeferedIO(&gSaveConfigBusy' not in save_entry:
+    failures.append('settingsio.cpp: a timed-out save must remain pending independently of the GUI wait flag')
+if not ('gSaveConfigPending = 0;' in save_finish and 'gSaveConfigBusy = 0;' in save_finish):
+    failures.append('settingsio.cpp: save completion must release both pending and wait state')
+if not (save_entry.find('if (gSaveConfigPending)') < save_entry.find('gSaveConfigTypes = types;') < save_entry.find('guiHandleDeferedIO(&gSaveConfigBusy')):
+    failures.append('settingsio.cpp: overlapping saves must be rejected before replacing the queued mask')
 
 # --- The cache floor that makes a `count == 1` guard dead code ---------------------------------
 if not re.search(r'if \(cachePattern != NULL && cacheCount < 2\)\s*\n\s*cacheCount = 2;', themes):

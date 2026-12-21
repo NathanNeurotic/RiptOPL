@@ -856,16 +856,22 @@ static void cacheLoadImage(load_image_request_t *req)
         fallBack = result == ERR_BAD_FILE && !req->abortRequested;
     }
 
-    // The archive decision was made on the GUI thread at enqueue (cacheResolveArtArchive). Nothing
-    // here may re-derive it: every input to that answer is support-private state a list rebuild
-    // rewrites underneath this thread.
+    // Source-owned and exact archive paths were resolved on the GUI thread because support-private
+    // state can be rewritten during a list rebuild. BDM lookahead carries a conditional generic mode:
+    // re-check the completed index against this cache's prefix immediately before TAR lookup. If it
+    // fails, the normal loose-file path below still runs on the selected source.
     if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
         setArtStage("tar");
-        if (req->artArchive < 0)
-            result = -1; // source has a home we cannot reach -- never fall back to another device's archive
-        else if (req->artArchive > 0 && req->artArchivePath != NULL)
+        if (req->artArchive == ART_ARCHIVE_DISABLED)
+            result = -1;
+        else if (req->artArchive == ART_ARCHIVE_EXACT && req->artArchivePath != NULL)
             result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
-        else
+        else if (req->artArchive == ART_ARCHIVE_LOOKAHEAD) {
+            if (tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix()))
+                result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
+            else
+                result = -1; // incomplete/foreign index: this request remains loose-files-only
+        } else
             result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
     }
 

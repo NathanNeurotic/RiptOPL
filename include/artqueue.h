@@ -10,6 +10,13 @@ constexpr unsigned char ART_TIER_SECONDARY = 3;  // selected ICO, LGO, decorator
 constexpr unsigned char ART_TIER_LOOKAHEAD = 4;  // speculative off-screen COV
 constexpr int ART_QUEUE_LANES = 5;
 
+enum ArtArchiveMode : signed char {
+    ART_ARCHIVE_DISABLED = -1,
+    ART_ARCHIVE_GENERIC = 0,
+    ART_ARCHIVE_EXACT = 1,
+    ART_ARCHIVE_LOOKAHEAD = 2
+};
+
 // Tagged, not anonymous, because the record now carries its OWN queue links: art no longer rides an
 // ioman request node, it rides this one.
 typedef struct load_image_request
@@ -53,14 +60,16 @@ typedef struct load_image_request
     // store, the app list, the HDD prefix -- that the prio-30 IO worker rewrites during a list
     // rebuild, so the
     // art worker must never ask the question itself.
-    //   1 = read artArchivePath and nothing else   0 = ordinary multi-device sweep
-    //  -1 = this row's source has no archive home; probe no archive at all
+    //   1 = read artArchivePath and nothing else
+    //   0 = ordinary foreground multi-device sweep
+    //   2 = BDM lookahead: generic TAR only after a completed same-source sweep
+    //  -1 = no safe archive home; use loose files only
     signed char artArchive;
     // 1 once the picture was loaded from ART/PSBBN (Cover Art PSBBN), published into entry->psbbn
     unsigned char psbbn;
     // Priority lane in ArtQueue (ART_TIER_*).
     unsigned char tier;
-    // Trails value in the SAME allocation (NULL unless artArchive == 1), so a request costs nothing
+    // Trails value in the SAME allocation (NULL unless artArchive == ART_ARCHIVE_EXACT), so a request costs nothing
     // extra on the common path. Art has no queue-depth cap, so a fixed 256-byte field here would be
     // paid hundreds of times over on a slow device.
     char *artArchivePath;
