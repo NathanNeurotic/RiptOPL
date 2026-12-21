@@ -312,8 +312,8 @@ def build(out_dir, cheat_files, patch_source, pins, master_files=None):
 
 
 def fetch_cheats(pins):
-    """The pinned OPL-Widescreen-Cheats CHT/ files (install_ports.download retries)."""
-    from install_ports import download
+    """The pinned OPL-Widescreen-Cheats CHT/ files (download retries)."""
+    from download import download
     ws = pins["opl_widescreen_cheats"]
     # The public upstream first; the mirror (private) only where this build's token can read it. The
     # content digest, not the host, decides whether the files are the pinned ones.
@@ -331,14 +331,14 @@ def fetch_cheats(pins):
 
 def fetch_patches(pins):
     """The pinned xeRAbora patch_data.c."""
-    from install_ports import download
+    from download import download
     px = pins["pcsx2_patches"]
     return download(f"https://raw.githubusercontent.com/{px['repository']}/{px['commit']}/{px['path']}")
 
 
 def fetch_masters(pins):
     """Read the pinned public master-code repository; never extract archive paths."""
-    from install_ports import download
+    from download import download
     pin = pins["bare_mastercodes"]
     data = download(f"https://codeload.github.com/{pin['repository']}/tar.gz/{pin['commit']}")
     files = {}

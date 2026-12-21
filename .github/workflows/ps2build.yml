@@ -21,7 +21,6 @@ jobs:
         toolchain: [gcc, llvm]
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
       PS2BUILD_TOOLCHAIN: ${{ matrix.toolchain }}
       # Experiment: the toolchain download dies with HTTP/2 "stream error ... INTERNAL_ERROR" / HTTP 521 from the
       # Cloudflare-fronted host on GitHub runners only. Force ps2build (Go) onto HTTP/1.1 to see whether it is the
@@ -55,10 +54,6 @@ jobs:
           # The drill sends the CLI download to a closed port, so the official attempt fails and the mirror installs.
           PS2BUILD_SDK_OFFICIAL_URL: ${{ inputs.mirror-drill && 'https://127.0.0.1:9' || '' }}
         run: sh tools/ps2build_sdk.sh ${{ matrix.toolchain == 'llvm' && '--llvm' || '' }} "$PS2BUILD_HOME"
-      - name: Install matching ogg/vorbis packages (not shipped by the SDK)
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        run: tools/install_ps2build.sh
       - name: Cache the ps2build SDK
         # Saved only from rebuild/main: a pull request that misses the cache must not add a second, different
         # SDK under the same key, which later jobs of that pull request would restore instead.

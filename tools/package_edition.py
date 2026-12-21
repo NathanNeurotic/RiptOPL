@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import zipfile
 
 from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive_name, update_channel
-from install_ports import download
+from download import download
 import cheat_pack
 from neutrino_archive import archive_version
 
