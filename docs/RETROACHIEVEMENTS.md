@@ -28,9 +28,9 @@ When per-game Compatibility Mode 6 disables IGR, the RA build uses a dedicated V
 PRs #702–#705: an SCPH-50001 with an expansion-bay network adapter, a static IP and [xeRAbora](https://github.com/hacan359/xerabora)
 v0.1.0-alpha.10. Launched from MMCE, Need for Speed: Underground 2 streamed 25,200 snapshots with none
 lost and unlocked an achievement with the overlay on screen; the same build also tracked the game from
-USB. That is one console, one game and a static address. DHCP, the other launch paths and the edge
-cases below remain development-grade and should still be validated individually before being treated
-as finished.
+USB. That first session was one console, one game and a static address.
+
+A separate test ([#850](https://github.com/NathanNeurotic/RiptOPL/issues/850)) on an SCPH-90010 confirms the RA kit's NULD runtime over UDPFS Files with Persona 3 FES (SLUS_216.21 undub) and xeRAbora v2.5.0: LIVE showed the console and active set, with 2,712 snapshots and 2 skipped; FMV/cutscenes streamed normally. The report does not confirm an achievement unlock or gold overlay. DHCP, other launch paths and the edge cases below remain development-grade and should still be validated individually before being treated as finished.
 
 | Part | State |
 | --- | --- |
