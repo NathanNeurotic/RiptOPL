@@ -95,6 +95,11 @@ const char *tarGetDevicePrefix(TarKind kind);
 // no archive was found, or the generic archive is indexed on sourcePrefix. Exact-path loads and
 // partially built indexes are never safe for speculative lookup.
 int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix);
+// Source-bound, lifetime-safe lookahead read. The completed-index check, member lookup and file
+// read share one TAR lock, so tarInvalidate() cannot free or replace the index between them. On
+// success the caller owns *buf and must free it. Returns 0 on success and -1 on any miss or unsafe
+// TAR state.
+int tarReadLookaheadFile(TarKind kind, const char *sourcePrefix, const char *filename, void **buf, u32 *size);
 
 // A theme packed as one archive, THM/thm_<Name>.tar: the files of its folder at the top (an enclosing thm_<Name>/
 // folder is accepted too). Its files are named by paths that run through the archive, e.g.

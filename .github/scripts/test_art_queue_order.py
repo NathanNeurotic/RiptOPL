@@ -52,12 +52,19 @@ if 'currEntry->lastUsed == guiFrameId || (navHoldsCache && currEntry->lastUsed >
     failures.append('texcache.cpp: lookahead reserve must count textures protected during SIO2 navigation, not only this-frame pins')
 if 'cacheCanWarmArtLookahead' in texcache or 'archiveMode = ART_ARCHIVE_LOOKAHEAD;' not in cache_get:
     failures.append('texcache.cpp: BDM lookahead must remain queued for source-local loose-file art while TAR is unresolved')
-if 'tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix())' not in read('src/gfx/artload.cpp'):
-    failures.append('artload.cpp: BDM lookahead must re-check completed same-device TAR state immediately before generic lookup')
-if 'req->tier == ART_TIER_VISIBLE || req->tier == ART_TIER_PRIORITY' not in read('src/gfx/artload.cpp') or 'tarDeferred = true;' not in read('src/gfx/artload.cpp'):
-    failures.append('artload.cpp: only promoted visible/priority requests may start foreground TAR; skipped speculative TAR misses must remain retryable')
+artload_src = read('src/gfx/artload.cpp')
+if 'tarReadLookaheadFile(TAR_KIND_ART, sourcePrefix' not in artload_src or 'req->artSourcePrefix' not in artload_src:
+    failures.append('artload.cpp: BDM lookahead must use a source-bound, lifetime-safe TAR read')
+if 'tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix())' in artload_src:
+    failures.append('artload.cpp: lookahead must never compare the TAR device with the cache folder prefix')
+if 'req->tier == ART_TIER_LOOKAHEAD' not in artload_src or 'tarDeferred = true;' not in artload_src:
+    failures.append('artload.cpp: skipped speculative TAR misses must remain retryable while promoted requests may fall through')
 if 'unsigned char tarDeferred;' not in read('include/texcache.h') or 'cacheCanRetryDeferredArt' not in read('src/gfx/texcache.cpp'):
     failures.append('texcache.cpp: a speculative TAR miss must not become a permanent absence before the source archive is safe')
+if 'tarSourcePrefix' not in read('include/texcache.h') or 'entry->tarSourcePrefix' not in read('src/gfx/texcache.cpp'):
+    failures.append('texcache.cpp: deferred TAR retries must carry the BDM source root with the cache entry')
+if 'tarReadLookaheadFile' not in read('include/tar.h') or 'tarCanUseForLookaheadUnlocked' not in read('src/platform/tar.cpp'):
+    failures.append('tar.cpp: source check and TAR read must share an invalidation-safe lock')
 
 settingsio = read('src/app/settingsio.cpp')
 save_worker = function_text(settingsio, 'src/app/settingsio.cpp', 'static void _saveConfig(')
@@ -69,8 +76,17 @@ if 'gSaveConfigPending' not in save_entry or 'guiHandleDeferedIO(&gSaveConfigBus
     failures.append('settingsio.cpp: a timed-out save must remain pending independently of the GUI wait flag')
 if not ('gSaveConfigPending = 0;' in save_finish and 'gSaveConfigBusy = 0;' in save_finish):
     failures.append('settingsio.cpp: save completion must release both pending and wait state')
-if not (save_entry.find('if (gSaveConfigPending)') < save_entry.find('gSaveConfigTypes = types;') < save_entry.find('guiHandleDeferedIO(&gSaveConfigBusy')):
+pending_at = save_entry.find('if (gSaveConfigPending)')
+types_at = save_entry.find('gSaveConfigTypes = types;')
+defer_at = save_entry.find('guiHandleDeferedIO(&gSaveConfigBusy')
+if pending_at < 0 or types_at < 0 or defer_at < 0 or not (pending_at < types_at < defer_at):
     failures.append('settingsio.cpp: overlapping saves must be rejected before replacing the queued mask')
+if 'gSaveConfigFollowupTypes' not in settingsio or 'ioPutRequest(IO_CUSTOM_SIMPLEACTION' not in save_finish:
+    failures.append('settingsio.cpp: overlapping saves must merge and queue a follow-up mask')
+menusys = read('src/ui/menusys.cpp')
+menu_save = function_text(menusys, 'src/ui/menusys.cpp', 'static void _menuSaveConfig(')
+if 'configClone(itemConfig)' not in menu_save or 'configWrite(saveConfig)' not in menu_save:
+    failures.append('menusys.cpp: per-game save must write a clone after releasing the menu lock')
 
 # --- The cache floor that makes a `count == 1` guard dead code ---------------------------------
 if not re.search(r'if \(cachePattern != NULL && cacheCount < 2\)\s*\n\s*cacheCount = 2;', themes):

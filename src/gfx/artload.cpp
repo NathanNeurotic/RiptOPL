@@ -134,6 +134,44 @@ static int artTarLoadImage(const char *value, const char *suffix, GSTEXTURE *tex
     return entry != NULL ? artTarDecode(entry, value, suffix, texture) : -1;
 }
 
+// BDM lookahead uses a source-bound TAR operation. The generic tarFind()/tarRead() pair returns a
+// pointer into a process-wide index, so a concurrent tarInvalidate() could free the entry between
+// the lookup and the read. tarReadLookaheadFile keeps the source check, lookup, allocation and read
+// under one lock, then hands us an independent buffer to decode.
+static int artTarLoadImageLookahead(const char *value, const char *suffix, const char *sourcePrefix, GSTEXTURE *texture)
+{
+    char prefix[64], aliasName[64], artPath[72], alias[72];
+    const char *names[2];
+    int nameCount = 0;
+    int hasAlias;
+
+    if (sourcePrefix == NULL)
+        return -1;
+
+    hasAlias = snprintf(artPath, sizeof(artPath), "ART/%s_%s", value, suffix) < (int)sizeof(artPath) &&
+               texArtAlias(artPath, alias, sizeof(alias));
+    if (snprintf(prefix, sizeof(prefix), "%s_%s.png", value, suffix) >= (int)sizeof(prefix))
+        return -1;
+    names[nameCount++] = prefix;
+    if (hasAlias && snprintf(aliasName, sizeof(aliasName), "%s.png", alias + 4) < (int)sizeof(aliasName))
+        names[nameCount++] = aliasName;
+
+    for (int i = 0; i < nameCount; i++) {
+        void *buffer = NULL;
+        u32 size = 0;
+        if (tarReadLookaheadFile(TAR_KIND_ART, sourcePrefix, names[i], &buffer, &size) == 0) {
+            int result = texLoadFromMemory(texture, buffer, size);
+            if (result < 0)
+                LOG("ART TAR: '%s' found (%u bytes) but could not be decoded (%d)\n", value, size, result);
+            free(buffer);
+            return result;
+        }
+    }
+
+    LOG("ART TAR: '%s_%s' not in the source-bound archive index\n", value, suffix);
+    return -1;
+}
+
 void cacheInvalidateFailMemo(void)
 {
     // Now has teeth. The callers that mean "new art may have appeared" (applyConfig, every list
@@ -859,8 +897,8 @@ static void cacheLoadImage(load_image_request_t *req)
 
     // Source-owned and exact archive paths were resolved on the GUI thread because support-private
     // state can be rewritten during a list rebuild. BDM lookahead carries a conditional generic mode:
-    // re-check the completed index against this cache's prefix immediately before TAR lookup. If it
-    // fails, the normal loose-file path below still runs on the selected source.
+    // the source-bound read rechecks the completed index and holds its lifetime lock through the
+    // member read. If it fails, the normal loose-file path below still runs on the selected source.
     if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
         setArtStage("tar");
         if (req->artArchive == ART_ARCHIVE_DISABLED)
@@ -868,11 +906,10 @@ static void cacheLoadImage(load_image_request_t *req)
         else if (req->artArchive == ART_ARCHIVE_EXACT && req->artArchivePath != NULL)
             result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
         else if (req->artArchive == ART_ARCHIVE_LOOKAHEAD) {
-            if (req->tier == ART_TIER_VISIBLE || req->tier == ART_TIER_PRIORITY ||
-                tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix()))
-                result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
-            else {
-                result = -1; // incomplete/foreign index: this request remains loose-files-only
+            result = artTarLoadImageLookahead(req->value, req->cache->suffix(), req->artSourcePrefix, &staged);
+            if (result < 0 && req->tier == ART_TIER_LOOKAHEAD) {
+                // An unsafe or absent generic archive is a transient lookahead miss. A promoted
+                // request is foreground work and falls through to the ordinary loose-file result.
                 tarDeferred = true;
             }
         } else

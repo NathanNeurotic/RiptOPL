@@ -58,6 +58,7 @@
 #include "include/sound.h"
 #include "include/xparam.h"
 #include "include/grid.h" // GRID_LAYOUTS -- clamp a hand-edited grid_layout
+#include <kernel.h>
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioDopen/fileXioIoctl2/fileXioDclose used by BDM autolaunch
@@ -84,16 +85,52 @@ static int lscret = 0;
 static volatile int gSaveConfigPending = 0; // stays set until the queued/running callback returns
 static volatile int gSaveConfigBusy = 0;    // GUI wait flag; timeout does not cancel the callback
 static volatile int gSaveConfigTypes = 0;   // immutable settings-group mask for one pending save
+static volatile int gSaveConfigFollowupTypes = 0; // merged requests that arrived while that save was pending
 static char gLastSaveTarget[sizeof(gCustomSettingsPath)];
 static int gLastSaveWasStagedOplHome = 0;
 static int gHddSettingsFallbackNotice = 0;
 static int gBootHddCommonFallback = 0;
 
+static void _saveConfig();
+
 static void finishSaveConfig(void)
 {
-    gSaveConfigTypes = 0;
-    gSaveConfigPending = 0;
+    int followupTypes;
+
+    // Clear the GUI wait flag first. A timed-out guiHandleDeferedIO waiter may be gone already, and
+    // a new request must never observe a half-cleared save state. The callback's immutable mask is
+    // then retired. Any requests that arrived while the callback ran become the next immutable
+    // mask and stay pending until their own callback returns.
+    DIntr();
     gSaveConfigBusy = 0;
+    gSaveConfigTypes = 0;
+    followupTypes = gSaveConfigFollowupTypes;
+    gSaveConfigFollowupTypes = 0;
+    if (followupTypes) {
+        gSaveConfigTypes = followupTypes;
+        gSaveConfigPending = 1;
+    } else {
+        gSaveConfigPending = 0;
+    }
+    EIntr();
+
+    if (followupTypes) {
+        // This runs on the I/O worker, so enqueue directly instead of entering another GUI wait.
+        // IoQueue protects its append with endSema_, which is independent of the worker's batch
+        // semaphore and therefore permits one callback to schedule the next.
+        int queued = ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&_saveConfig));
+        if (queued != IO_OK) {
+            // Preserve the merged mask for a later explicit save. During normal operation this can
+            // only be queue shutdown or allocation failure, and silently discarding the request is
+            // the data-loss path this latch exists to prevent.
+            DIntr();
+            gSaveConfigFollowupTypes |= gSaveConfigTypes;
+            gSaveConfigTypes = 0;
+            gSaveConfigPending = 0;
+            EIntr();
+            diagLog("settings: could not queue follow-up save (%d)", queued);
+        }
+    }
 }
 
 static int checkLoadConfigMMCE(int types)
@@ -2743,18 +2780,25 @@ int saveConfig(int types, int showUI)
 {
     char notification[128];
 
-    // A timeout ends the GUI wait, not an already queued/running I/O callback. Never let a
-    // subsequent save replace the request mask or result fields while that callback still owns them.
+    // A timeout ends the GUI wait, not an already queued/running I/O callback. Keep the current
+    // callback's immutable mask and merge this request into the follow-up mask instead of dropping
+    // the change or replacing the values the callback is still writing.
+    DIntr();
     if (gSaveConfigPending) {
-        diagLog("settings: previous save is still pending; refusing an overlapping save");
-        if (showUI)
-            guiMsgBox(_l(_STR_ERR_DEVICE_BUSY_TIMEOUT), 0, NULL);
-        return 0;
+        gSaveConfigFollowupTypes |= types;
+        EIntr();
+        diagLog("settings: previous save is still pending; merged a follow-up save");
+        return 1; // accepted for the callback that finishSaveConfig() will queue
     }
 
+    // If a queue append failed during shutdown or allocation pressure, preserve that mask and fold
+    // it into the next explicit save rather than losing it at the next initialization.
+    types |= gSaveConfigFollowupTypes;
+    gSaveConfigFollowupTypes = 0;
     gSaveConfigPending = 1;
     gSaveConfigTypes = types;
     gSaveConfigBusy = 1;
+    EIntr();
     lscret = 0;
     // Reset before the attempt. gLastSaveErrno is only ever ASSIGNED at the three real failure sites
     // in configWrite, never cleared -- so a stale value from an earlier save could be reported for a

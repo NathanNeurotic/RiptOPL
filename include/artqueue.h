@@ -73,6 +73,9 @@ typedef struct load_image_request
     // extra on the common path. Art has no queue-depth cap, so a fixed 256-byte field here would be
     // paid hundreds of times over on a slow device.
     char *artArchivePath;
+    // Trails the value and records the BDM device root (for example "mass0:") for a lookahead TAR
+    // read. The archive lookup and the retry gate both use this source identity.
+    char *artSourcePrefix;
     char *value;
 } load_image_request_t;
 

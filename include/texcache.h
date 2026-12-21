@@ -3,6 +3,8 @@
 
 #include "include/iosupport.h"
 
+constexpr int ART_TAR_SOURCE_PREFIX_MAX = 16;
+
 /// A single cache entry...
 typedef struct
 {
@@ -67,6 +69,10 @@ typedef struct
     // A BDM lookahead missed while generic TAR was unresolved/foreign. Keep it distinct from a
     // confirmed absence so a later visible request (or a now-safe same-device TAR state) can retry.
     unsigned char tarDeferred;
+    // Device root captured with a BDM lookahead request, for example "mass0:". The TAR retry gate
+    // must compare the archive's device with the request's device, never with the cache's "ART"
+    // folder prefix. Empty means that this entry has no source-bound TAR request.
+    char tarSourcePrefix[ART_TAR_SOURCE_PREFIX_MAX];
     short sourceMode; // the same filename can be present on one page and absent on another
 } cache_entry_t;
 

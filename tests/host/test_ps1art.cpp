@@ -75,6 +75,14 @@ void rmReleaseTexture(GSTEXTURE *texture)
 int tarLoadFile(TarKind, const char *) { return -1; }
 // The PS1 host harness does not link tar.cpp; fail closed if ART TAR lookahead is ever enabled.
 int tarCanUseForLookahead(TarKind, const char *) { return 0; }
+int tarReadLookaheadFile(TarKind, const char *, const char *, void **buf, u32 *size)
+{
+    if (buf != NULL)
+        *buf = NULL;
+    if (size != NULL)
+        *size = 0;
+    return -1;
+}
 TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
 TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }

@@ -94,6 +94,25 @@ int main()
         CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
         CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
 
+        // The source-bound read must accept the same-device generic index and return an owned
+        // buffer. The synthetic archive is placed under the mount root that the test device uses,
+        // so tarRead() exercises the same path construction as the console loader.
+        std::string sourceDir = dir + "ART";
+        mkdir(sourceDir.c_str(), 0777);
+        write_file(sourceDir + "/art.tar", archive);
+        TarDevice sourceDevice = {"mass0:", dir.c_str()};
+        s_dev[TAR_KIND_ART] = &sourceDevice;
+        void *lookaheadData = NULL;
+        u32 lookaheadSize = 0;
+        CHECK(tarReadLookaheadFile(TAR_KIND_ART, "mass0:", "SLUS_203.70_COV.png", &lookaheadData, &lookaheadSize) == 0);
+        CHECK(lookaheadData != NULL && lookaheadSize == cover.size());
+        if (lookaheadData) {
+            CHECK(memcmp(lookaheadData, cover.data(), cover.size()) == 0);
+            free(lookaheadData);
+        }
+        CHECK(tarReadLookaheadFile(TAR_KIND_ART, "pfs0:", "SLUS_203.70_COV.png", &lookaheadData, &lookaheadSize) < 0);
+        CHECK(lookaheadData == NULL && lookaheadSize == 0);
+
         s_index[TAR_KIND_ART] = NULL;
         s_sweepComplete[TAR_KIND_ART] = 0;
         CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));

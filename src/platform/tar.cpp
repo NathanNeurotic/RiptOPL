@@ -73,6 +73,33 @@ static int s_inactive[TAR_KIND_MAX] = {};
 static volatile int s_sweepComplete[TAR_KIND_MAX] = {};
 static char s_exactPath[TAR_KIND_MAX][256] = {};
 static int s_isExact[TAR_KIND_MAX] = {};
+// Generic ART state is shared by the GUI invalidation path and the art worker. Lookahead must hold
+// this semaphore from its source check through the read so invalidation cannot free the index or
+// replace its device between those operations.
+static int s_tarSema = -1;
+static volatile int s_tarSemaInit = 0;
+
+static void tarEnsureSema(void)
+{
+    if (s_tarSema >= 0)
+        return;
+
+    // The first lookahead can arrive from either the GUI or the art worker. Use a tiny one-time
+    // CAS gate instead of taking the semaphore before it exists. Once published, all state access
+    // is serialized by s_tarSema itself.
+    if (__sync_bool_compare_and_swap(&s_tarSemaInit, 0, 1)) {
+        ee_sema_t sema;
+        sema.option = sema.attr = 0;
+        sema.init_count = 1;
+        sema.max_count = 1;
+        s_tarSema = CreateSema(&sema);
+        __sync_synchronize();
+        s_tarSemaInit = 2;
+    } else {
+        while (s_tarSemaInit == 1)
+            ;
+    }
+}
 
 static const char *stripFolderPrefix(const char *name)
 {
@@ -639,6 +666,10 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize)
 
 void tarInvalidate(TarKind kind)
 {
+    if ((unsigned int)kind >= TAR_KIND_MAX)
+        return;
+    tarEnsureSema();
+    raii::SemaLock lock(s_tarSema);
     tarCloseInternal(kind);
     s_inactive[kind] = 0;
 }
@@ -648,7 +679,7 @@ const char *tarGetDevicePrefix(TarKind kind)
     return s_dev[kind] ? s_dev[kind]->prefix : NULL;
 }
 
-int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix)
+static int tarCanUseForLookaheadUnlocked(TarKind kind, const char *sourcePrefix)
 {
     const char *archivePrefix;
     const char *archiveColon;
@@ -671,6 +702,49 @@ int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix)
     archiveLen = (size_t)(archiveColon - archivePrefix + 1);
     sourceLen = (size_t)(sourceColon - sourcePrefix + 1);
     return archiveLen == sourceLen && strncmp(archivePrefix, sourcePrefix, archiveLen) == 0;
+}
+
+int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix)
+{
+    if ((unsigned int)kind >= TAR_KIND_MAX)
+        return 0;
+    tarEnsureSema();
+    raii::SemaLock lock(s_tarSema);
+    return tarCanUseForLookaheadUnlocked(kind, sourcePrefix);
+}
+
+int tarReadLookaheadFile(TarKind kind, const char *sourcePrefix, const char *filename, void **buf, u32 *size)
+{
+    TarEntryBase *entry;
+    void *data;
+
+    if (buf == NULL || size == NULL)
+        return -1;
+    *buf = NULL;
+    *size = 0;
+    if ((unsigned int)kind >= TAR_KIND_MAX || sourcePrefix == NULL || filename == NULL)
+        return -1;
+
+    tarEnsureSema();
+    raii::SemaLock lock(s_tarSema);
+    if (!tarCanUseForLookaheadUnlocked(kind, sourcePrefix))
+        return -1;
+
+    entry = tarFind(kind, filename);
+    if (entry == NULL || entry->rawSize == 0)
+        return -1;
+
+    data = malloc(entry->rawSize);
+    if (data == NULL)
+        return -1;
+    if (tarRead(kind, entry, data, entry->rawSize) != entry->rawSize) {
+        free(data);
+        return -1;
+    }
+
+    *buf = data;
+    *size = entry->rawSize;
+    return 0;
 }
 
 

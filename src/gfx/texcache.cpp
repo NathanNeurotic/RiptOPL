@@ -326,6 +326,33 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
     return 0;
 }
 
+// A generic ART index is only safe for a BDM lookahead when its archive device is the device that
+// owns the row. Resolve the device root on the GUI thread while the support object is stable, and
+// carry only the root through the request. The cache's prefix is "ART", so it cannot answer this
+// question on the worker.
+static size_t cacheResolveArtSourcePrefix(item_list_t *list, char *out, size_t outSize)
+{
+    char *source;
+    const char *colon;
+    size_t length;
+
+    if (list == NULL || list->mode < BDM_MODE || list->mode > BDM_MODE_LAST || out == NULL || outSize < 2)
+        return 0;
+
+    source = gsOf(list)->prefix(list);
+    if (source == NULL)
+        return 0;
+    colon = strchr(source, ':');
+    if (colon == NULL)
+        return 0;
+    length = (size_t)(colon - source + 1);
+    if (length >= outSize)
+        return 0;
+    memcpy(out, source, length);
+    out[length] = '\0';
+    return length;
+}
+
 // Abort every background still queued or loading for a game other than `value`. Scans EVERY slot:
 // initMutableImage floors each per-game art cache at 2, so the `cache->count_ == 1` guard this used to
 // sit behind made it dead code, and an abandoned background kept its decode running in front of the
@@ -374,13 +401,13 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
            entry->failEpoch == gArtW.failEpoch && !entry->tarDeferred;
 }
 
-static bool cacheCanRetryDeferredArt(image_cache_t *cache, const cache_entry_t *entry, bool lookahead)
+static bool cacheCanRetryDeferredArt(const cache_entry_t *entry, bool lookahead)
 {
     if (!entry->tarDeferred)
         return false;
     // A visible request gets the normal foreground TAR lookup. A speculative request retries only
     // after its own source can safely use the completed generic index (or TAR has been disabled).
-    return !lookahead || !gEnableArtTar || tarCanUseForLookahead(TAR_KIND_ART, cache->prefix());
+    return !lookahead || !gEnableArtTar || tarCanUseForLookahead(TAR_KIND_ART, entry->tarSourcePrefix);
 }
 
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
@@ -449,7 +476,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (cacheCanRetryDeferredArt(cache, entry, lookahead)) {
+                        if (cacheCanRetryDeferredArt(entry, lookahead)) {
                             entry->tarDeferred = 0;
                             entry->failEpoch = 0;
                         } else {
@@ -516,7 +543,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (cacheCanRetryDeferredArt(cache, entry, lookahead)) {
+                        if (cacheCanRetryDeferredArt(entry, lookahead)) {
                             entry->tarDeferred = 0;
                             entry->failEpoch = 0;
                             break; // visible, or now-safe lookahead: re-probe through the normal queue
@@ -658,8 +685,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     if (oldestEntry && gArtW.running) {
         // Resolve the archive HERE, while support-private state is stable -- see cacheResolveArtArchive.
         char archivePath[256];
+        char sourcePrefix[ART_TAR_SOURCE_PREFIX_MAX];
         int archiveMode = ART_ARCHIVE_GENERIC;
         size_t archiveLen = 0;
+        size_t sourcePrefixLen = 0;
         size_t valueLen = strlen(value);
 
         if (gEnableArtTar) {
@@ -674,11 +703,15 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             // Preserve local-file lookahead when TAR is unresolved or belongs to another device.
             // The worker rechecks the completed generic index immediately before any TAR lookup.
             if (lookahead && archiveMode == ART_ARCHIVE_GENERIC &&
-                list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST)
+                list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) {
                 archiveMode = ART_ARCHIVE_LOOKAHEAD;
+                sourcePrefixLen = cacheResolveArtSourcePrefix(list, sourcePrefix, sizeof(sourcePrefix));
+            }
         }
 
-        load_image_request_t *req = static_cast<load_image_request_t *>(malloc(sizeof(load_image_request_t) + valueLen + 1 + (archiveLen ? archiveLen + 1 : 0)));
+        load_image_request_t *req = static_cast<load_image_request_t *>(malloc(sizeof(load_image_request_t) + valueLen + 1 +
+                                                                                 (archiveLen ? archiveLen + 1 : 0) +
+                                                                                 (sourcePrefixLen ? sourcePrefixLen + 1 : 0)));
         if (!req) {
             *cacheId = -1; // nothing cleared yet at this point, so the slot is untouched
             return NULL;
@@ -694,6 +727,12 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             strcpy(req->artArchivePath, archivePath);
         } else {
             req->artArchivePath = NULL;
+        }
+        if (sourcePrefixLen) {
+            req->artSourcePrefix = req->value + valueLen + 1 + (archiveLen ? archiveLen + 1 : 0);
+            strcpy(req->artSourcePrefix, sourcePrefix);
+        } else {
+            req->artSourcePrefix = NULL;
         }
         req->cacheUID = cache->nextUID_;
         req->epoch = gArtW.epoch;           // the view this cover belongs to; see cacheDropQueuedArt()
@@ -718,6 +757,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
         cacheClearItem(oldestEntry, 1);
         oldestEntry->sourceMode = list->mode;
+        if (sourcePrefixLen)
+            memcpy(oldestEntry->tarSourcePrefix, sourcePrefix, sourcePrefixLen + 1);
         oldestEntry->qr = req;
         oldestEntry->UID = cache->nextUID_;
 
