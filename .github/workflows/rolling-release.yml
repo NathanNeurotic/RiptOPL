@@ -95,7 +95,6 @@ jobs:
         include: ${{ fromJSON(needs.modular-matrix.outputs.include) }}
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
       PS2BUILD_TOOLCHAIN: ${{ matrix.target.toolchain }}
       # Set only by a stable dispatch: the version string and Check for Updates of every build (tools/stable_channel.py).
       RIPTOPL_STABLE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.stable_version || '' }}
@@ -131,11 +130,8 @@ jobs:
         env:
           PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
         run: sh tools/ps2build_sdk.sh ${{ matrix.target.toolchain == 'llvm' && '--llvm' || '' }} "$PS2BUILD_HOME"
-      - name: Install matching audio packages and fetch assets
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
+      - name: Fetch assets
         run: |
-          sh tools/install_ps2build.sh
           python tools/assets.py fetch
           python tools/assets.py lang
       - name: Cache the ps2build SDK

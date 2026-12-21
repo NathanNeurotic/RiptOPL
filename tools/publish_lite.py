@@ -83,7 +83,7 @@ def _check(manifest, edition, device, sha, kit, elf_bytes, compiler="gcc", chann
 
 
 # The SDK suite every lite build must share with the full kits (build_edition.sdk_suite).
-SDK_SUITE = ("ps2build_version", "components", "ports")
+SDK_SUITE = ("ps2build_version", "components")
 
 
 def app_folder(elf):

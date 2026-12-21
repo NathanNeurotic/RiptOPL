@@ -12,7 +12,6 @@ import sys
 
 from build_configuration import CONFIGURATIONS, DEBUG_UPDATER, apply_configuration
 from lite_devices import DEVICES as LITE_DEVICES, MODULAR_DEVICES, apply_lite, device_title, elf_name, modular_network
-from install_ports import LIBRARIES
 from stable_channel import release_channel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -287,7 +286,7 @@ def main():
     manifest = {
         "repository": "NathanNeurotic/RiptOPL", "source_commit": source, "dirty": dirty,
         "edition": args.edition, **options, "sdk": "ps2build", "compiler": args.toolchain,
-        "configuration": args.configuration, **sdk_suite(args.toolchain),
+        "configuration": args.configuration, **sdk_suite(),
         "definition_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
         "elf_sha256": hashlib.sha256(elf.read_bytes()).hexdigest(),
         "version": (ROOT / "asm/opl_version.h").read_text().strip(),
@@ -324,21 +323,17 @@ def main():
     return 0
 
 
-def sdk_suite(toolchain):
+def sdk_suite():
     import yaml
 
-    """The SDK a build linked: ps2build's version, its component versions and the linked ports.
+    """The SDK a build linked: ps2build's version and its component versions.
     publish_editions.py and publish_lite.py refuse builds whose suite differs from the full kits'."""
     sdk = Path(os.environ.get("PS2BUILD_HOME", shutil.which("ps2build") or "")).resolve()
     if sdk.is_file():
         sdk = sdk.parent
-    world = sdk / ("packages-llvm" if toolchain == "llvm" else "packages") / "world"
     return {
         "ps2build_version": subprocess.check_output(["ps2build", "--version"], text=True).strip(),
         "components": yaml.safe_load((sdk / "versions.yaml").read_text()) if (sdk / "versions.yaml").exists() else {},
-        # install_ports.py may keep a cached ogg/vorbis through a host outage; record which one was linked.
-        "ports": {package: hashlib.sha256(b"".join((world / package / "lib" / lib).read_bytes() for lib in libraries)).hexdigest()
-                  for package, libraries in LIBRARIES.items() if (world / package).is_dir()},
     }
 
 
@@ -357,7 +352,7 @@ def stage_lite(args, options, source, dirty, canonical, elf, output, stage):
         "repository": "NathanNeurotic/RiptOPL", "source_commit": source, "dirty": dirty,
         "edition": args.edition, **options, "device": args.device, "device_title": title, "elf": name,
         "sdk": "ps2build", "compiler": args.toolchain, "configuration": args.configuration,
-        **sdk_suite(args.toolchain),
+        **sdk_suite(),
         "definition_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
         "elf_sha256": hashlib.sha256(elf.read_bytes()).hexdigest(),
         "elf_size": elf.stat().st_size,

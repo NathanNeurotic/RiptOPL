@@ -292,7 +292,7 @@ class PublisherTests(unittest.TestCase):
             manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": source or self.sha,
                         "dirty": dirty, "edition": edition, "compiler": options["compiler"], "sdk": "ps2build",
                         "ra": options["ra"], "configuration": configuration,
-                        "ps2build_version": "test", "components": {}, "ports": {},
+                        "ps2build_version": "test", "components": {},
                         "version": f'#define OPL_VERSION "v1.2.0-Beta-4030-abcdef0-PS2BUILD-{edition}-LLVM"',
                         "elf_sha256": hashlib.sha256(payload).hexdigest(),
                         "neutrino_archive": {"filename": ra_neutrino if options["ra"] else "neutrino_v1.8.0.7z",
@@ -327,7 +327,7 @@ class PublisherTests(unittest.TestCase):
                 stage.mkdir()
                 payload = b"\x7fELF" + configuration.encode()
                 manifest = {"source_commit": self.sha, "dirty": False, "edition": edition, "compiler": options["compiler"],
-                            "configuration": configuration, "ps2build_version": "test", "components": {}, "ports": {},
+                            "configuration": configuration, "ps2build_version": "test", "components": {},
                             "elf_sha256": hashlib.sha256(payload).hexdigest(), **changes.get(configuration, {})}
                 (stage / "RIPTOPL.ELF").write_bytes(payload)
                 if configuration in publish_editions.UPDATABLE[edition]:

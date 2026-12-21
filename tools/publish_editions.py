@@ -235,7 +235,7 @@ def bundle_configurations(root, expected_sha, *, editions=None, compiler=None, c
                             or common_version(manifest) is None or common_version(manifest) != common_version(kit)
                             or manifest["compiler"] != expected_compiler or manifest["configuration"] != configuration
                             or manifest["ps2build_version"] != kit["ps2build_version"]
-                            or manifest["components"] != kit["components"] or manifest["ports"] != kit["ports"]
+                            or manifest["components"] != kit["components"]
                             or manifest.get(digest) != hashlib.sha256(elf).hexdigest()):
                         raise ValueError(f"invalid configuration build: {edition}/{label}")
                     unpacked = digest == "unpacked_elf_sha256"
@@ -289,7 +289,7 @@ def bundle_bug_report(root, edition, expected_sha, compiler=None, channel="rolli
             or common_version(manifest) is None or common_version(manifest) != common_version(kit)
             or manifest["compiler"] != expected_compiler or manifest["configuration"] != "diag"
             or manifest["ps2build_version"] != kit["ps2build_version"]
-            or manifest["components"] != kit["components"] or manifest["ports"] != kit["ports"]
+            or manifest["components"] != kit["components"]
             or manifest.get("unpacked_elf_sha256") != hashlib.sha256(elf).hexdigest()):
         raise ValueError(f"invalid bug-report build: {edition}")
     check_unpacked_layout(elf)  # no update asset: the bug-report build has no updater
@@ -322,7 +322,7 @@ def verify(root, expected_sha, *, editions=None, compiler=None, channel="rolling
             raise ValueError(f"invalid source/edition manifest for {edition}")
         included_neutrino(options, bundled_neutrino(manifest))  # refuse an unpinned RA runtime before any publish
         suites_by_compiler.setdefault(expected_compiler, []).append(
-            (manifest["ps2build_version"], manifest["components"], manifest["ports"]))
+            (manifest["ps2build_version"], manifest["components"]))
         sums = {}
         for line in (path / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
             digest, name = line.split("  ", 1)

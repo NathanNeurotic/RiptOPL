@@ -4,8 +4,7 @@ name: ps2build SDK Watch
 # official ps2build releases (github.com/ps2build) which release is newest. Unpinned, that was 11 release-API
 # requests per matrix job, about 70 jobs per push. This watch asks instead, once a week.
 #
-#   check  .github/scripts/ps2build_sdk_watch.py: ps2build's release manifest, plus one release-API request per
-#          extra package (none for PS2BUILD_SDK_HOLD), plus a look through the private
+#   check  .github/scripts/ps2build_sdk_watch.py: ps2build's release manifest, plus a look through the private
 #          NathanNeurotic/old-ps2build-mirror for the release that holds exactly
 #          the newest versions. Nothing newer: the run ends here.
 #   warm   installs the new SDK once per toolchain and caches it on rebuild/main (only what changed is
@@ -74,7 +73,6 @@ jobs:
     # The same environment as the build jobs, so the cached SDK is the one they would have installed.
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
       PS2BUILD_TOOLCHAIN: ${{ matrix.toolchain }}
       GODEBUG: http2client=0
     steps:
@@ -110,29 +108,6 @@ jobs:
         run: |
           echo "::error::The new ps2build SDK could not be installed (the official install failed, and no ps2build-mirror release holds these versions yet), so it is not cached. The pull request waits for the next run."
           exit 1
-      - name: Install matching ogg/vorbis packages (not shipped by the SDK)
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        run: sh tools/install_ps2build.sh
-      - name: Stop unless the pinned ogg/vorbis packages were installed
-        # The SDK can come from the cache while ogg/vorbis are new. If the official host fails then and the new pins
-        # name no ps2build-mirror release yet, tools/install_ports.py takes the newest mirror release's own package,
-        # which can be older. Saved under the new pins, it would send every build job that restores this cache to
-        # the official host for the pinned package, and an exact cache entry is never replaced. So nothing is saved,
-        # and the pull request waits for the next run, unless the installed packages are the pinned ones.
-        run: |
-          . .github/ps2build-sdk.env
-          case "$PS2BUILD_TOOLCHAIN" in llvm) world=packages-llvm/world ;; *) world=packages/world ;; esac
-          for package in ogg vorbis; do
-            case "$package" in ogg) pinned=$OGG_VERSION ;; *) pinned=$VORBIS_VERSION ;; esac
-            # .release is "version source" (tools/install_ports.py); only the version is compared.
-            installed=$(cut -d' ' -f1 "$PS2DEV_INSTALL_DIR/$world/$package/.release" 2>/dev/null || true)
-            if [ -z "$pinned" ] || [ "$installed" != "$pinned" ]; then
-              echo "::error::$package ${installed:-(none)} is installed, not the pinned ${pinned:-(none)} (the official host probably failed, and no ps2build-mirror release holds it yet), so the SDK is not cached. The pull request waits for the next run."
-              exit 1
-            fi
-          done
-          echo "ogg $OGG_VERSION and vorbis $VORBIS_VERSION are installed, as pinned."
       - name: Cache the ps2build SDK
         if: ${{ steps.sdk-cache.outputs.cache-hit != 'true' && env.PS2BUILD_SDK_STALE != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

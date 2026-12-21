@@ -28,7 +28,6 @@ jobs:
           - {toolchain: llvm, target: {edition: ra, configuration: ingame_debug}}
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
       PS2BUILD_TOOLCHAIN: ${{ matrix.toolchain }}
       GODEBUG: http2client=0
     steps:
@@ -61,11 +60,8 @@ jobs:
         env:
           PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
         run: sh tools/ps2build_sdk.sh ${{ matrix.toolchain == 'llvm' && '--llvm' || '' }} "$PS2BUILD_HOME"
-      - name: Install matching ports and prepare assets
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
+      - name: Prepare assets
         run: |
-          sh tools/install_ps2build.sh
           python tools/assets.py fetch
           python tools/assets.py lang
       - name: Cache the ps2build SDK
