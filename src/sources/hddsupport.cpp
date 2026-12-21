@@ -318,20 +318,7 @@ static void hddDvrCleanUp(int keepMounts)
 // Milliseconds (cacheCancelPendingImageLoadsTimed sleeps via DelayThread(1000), NOT util.c's delay(),
 // whose "tick" is a ~0.25 s NOP spin). Generous because an un-abortable whole-file cover read on this
 // device has been measured at several seconds, and the alternative is remounting under a live reader.
-constexpr int HDD_ART_QUIESCE_MS = 6000;
-
-// Stop starting new reads before cancelling the queue. An already active
-// device RPC may take several seconds and cannot always be interrupted.
-static bool hddQuiesceArtForRemount(void)
-{
-    const bool alreadyHeld = cacheArtStartsHeld();
-    if (!alreadyHeld)
-        cacheHoldArtStarts();
-    const bool idle = cacheCancelPendingImageLoadsTimed(HDD_ART_QUIESCE_MS) != 0;
-    if (!alreadyHeld)
-        cacheResumeArtStarts();
-    return idle;
-}
+constexpr int HDD_ART_QUIESCE_MS = 2000;
 // How long the menu thread waits for the I/O worker to go idle before it uses pfs0:/pfs1: or the VCD list the
 // worker builds. The unbounded ioBlockOps wait used here before let one request stuck on a device freeze the menu
 // for good. Ticks of ioBlockOpsTimed, about a quarter second each (see LAUNCH_IO_DRAIN_TICKS in opl.cpp): ~10 s.
@@ -2425,7 +2412,8 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
 
     // There is exactly ONE pfs0: slot and the remount below is destructive to any HDD art read still
     // in flight, so quiesce first -- the same discipline, and the same reason, as the VCD leg.
-    if (!hddQuiesceArtForRemount()) {
+    cacheAbortMmceImageLoadsTimed(HDD_ART_QUIESCE_MS);
+    if (!cacheCancelPendingImageLoadsTimed(HDD_ART_QUIESCE_MS)) {
         LOG("HDD EMBER: art did not quiesce; refusing the pfs0: remount\n");
         host::ui().msgBox(_l(_STR_PLEASE_WAIT), 0, NULL);
         return;
@@ -2515,7 +2503,8 @@ static void hddDoLaunchVcd(item_list_t *itemList, const char *name, const char *
     } else {
         // Tier 2: the HDD game's canonical POPSTARTER home. Resolve + keep pfs0: on __common/POPS.
         // There is exactly one live pfs0: data-home mount, so quiesce workers before borrowing it.
-        if (!hddQuiesceArtForRemount()) {
+        cacheAbortMmceImageLoadsTimed(HDD_ART_QUIESCE_MS);
+        if (!cacheCancelPendingImageLoadsTimed(HDD_ART_QUIESCE_MS)) {
             LOG("HDD VCD: art did not quiesce; refusing the pfs0: remount\n");
             host::ui().msgBox(_l(_STR_PLEASE_WAIT), 0, NULL);
             return;

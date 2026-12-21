@@ -58,8 +58,6 @@ public:
     // rebuild is most of where the art throughput went (~0.7 loads/sec observed, against the >12/sec the
     // 55-81 ms hits imply).
     unsigned int failEpoch = 1;
-    // A newly loaded exact archive can make a previously deferred read useful.
-    volatile unsigned int archiveEpoch = 1;
     // Diagnostics only (drawn by the debug HUD in gui.c). gArtRefused counts requests the backpressure
     // gate turned away, gArtDone counts loads that finished -- together they say whether the pipeline is
     // moving or wedged, which is not something a still image of the menu can tell you.

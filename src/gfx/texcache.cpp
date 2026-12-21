@@ -280,16 +280,6 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
     return bdmModeIsSIO2(mode);
 }
 
-static int cacheFormatBdmArtArchivePath(const char *prefix, char *path, int pathSize)
-{
-    const char *colon = prefix != NULL ? strchr(prefix, ':') : NULL;
-    if (colon == NULL || path == NULL || pathSize <= 0)
-        return -1;
-    // Generic archives live at the device root even when games use a subdirectory.
-    int n = snprintf(path, pathSize, "%.*s:/ART/art.tar", (int)(colon - prefix), prefix);
-    return n > 0 && n < pathSize ? 1 : -1;
-}
-
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same
 // rule and for the same reason as cacheRequestIsSIO2 directly above. FAV and APP rows are PROXIES,
 // so answering it means reading the FAV store / the app list, and the HDD answer reads the HDD
@@ -327,12 +317,6 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
 
     if (mode == HDD_MODE)
         return hddGetArtArchivePath(list, path, pathSize);
-
-    // BDM artwork belongs to the row's device. The generic sweep selects the
-    // first archive on any device, which can contain the same game ID.
-    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) {
-        return cacheFormatBdmArtArchivePath(gsOf(list)->prefix(list), path, pathSize);
-    }
 
     // Apps Art Source (#585): the generic sweep serves the first device that has an archive, which may not be the
     // chosen one. App pictures are then read as files from the chosen device only.
@@ -386,17 +370,7 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     if (cacheId < 0 || cacheId >= count_)
         return false;
     const cache_entry_t *entry = &content_[cacheId];
-    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
-           !entry->tarDeferred && entry->failEpoch == gArtW.failEpoch;
-}
-
-bool ImageCache::isDeferred(int cacheId, int uid) const
-{
-    if (cacheId < 0 || cacheId >= count_)
-        return false;
-    const cache_entry_t *entry = &content_[cacheId];
-    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
-           entry->tarDeferred && entry->failEpoch == gArtW.failEpoch;
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
 }
 
 // The queue lane of art that is on screen and not the selected cover.
@@ -406,15 +380,6 @@ static unsigned char cacheOnScreenTier(const image_cache_t *cache)
     if (strcmp(suffix, "COV") == 0)
         return ART_TIER_VISIBLE;
     return strcmp(suffix, "BG") == 0 ? ART_TIER_BACKGROUND : ART_TIER_SECONDARY;
-}
-
-static bool cacheRetryDeferredArt(unsigned char deferred, unsigned int then, unsigned int now, bool lookahead)
-{
-    if (deferred == 3)
-        return (unsigned int)((unsigned int)clock() - then) >= 30 * 1000 * 1000;
-    // Shared-archive searches remain foreground-only. A cold exact archive
-    // gets another lookahead attempt after the worker loads an exact archive.
-    return !lookahead || (deferred == 1 && then != now);
 }
 
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
@@ -481,16 +446,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (entry->tarDeferred) {
-                            if (!cacheRetryDeferredArt(entry->tarDeferred, entry->tarDeferredEpoch, gArtW.archiveEpoch, lookahead))
-                                return NULL; // Park until the row is visible.
-                        } else {
-                            if (!keepMissKey) {
-                                *cacheId = -2;
-                                *UID = (int)gArtW.failEpoch;
-                            }
-                            return NULL;
+                        if (!keepMissKey) {
+                            *cacheId = -2;
+                            *UID = (int)gArtW.failEpoch;
                         }
+                        return NULL;
                     }
                 } else {
                     entry->lastUsed = guiFrameId;
@@ -543,14 +503,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                 }
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
-                    if (entry->tarDeferred && entry->failEpoch == gArtW.failEpoch) {
-                        if (!cacheRetryDeferredArt(entry->tarDeferred, entry->tarDeferredEpoch, gArtW.archiveEpoch, lookahead)) {
-                            *cacheId = i;
-                            *UID = entry->UID;
-                            return NULL;
-                        }
-                        break; // Recheck the archive now that this row is visible.
-                    }
                     if (entry->failEpoch == gArtW.failEpoch) {
                         *cacheId = keepMissKey ? i : -2;
                         *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;
@@ -683,7 +635,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->value = (char *)req + sizeof(load_image_request_t);
         strcpy(req->value, value);
         req->artArchive = (signed char)archiveMode;
-        req->artSharedFallback = list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST;
         if (archiveLen) {
             req->artArchivePath = req->value + valueLen + 1;
             strcpy(req->artArchivePath, archivePath);
@@ -840,12 +791,6 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     if (idTex != NULL)
         return idTex;
     if (*cacheId != -2) {
-        if (isPriority == ART_REQUEST_LOOKAHEAD && cache->isDeferred(*cacheId, *cacheUid)) {
-            // Warm the name provisionally without losing the serial's slot.
-            // A visible request still checks the serial first.
-            int nameId = -1, nameUid = 0;
-            return cacheGetTextureEx(cache, list, &nameId, &nameUid, name, isPriority, false);
-        }
         // The id art is still loading (a re-probe after the name slot was evicted, say). Keep drawing the name
         // art the cache still holds instead of flashing the placeholder; NULL when there is none.
         return cache->residentByValue(list->mode, name);

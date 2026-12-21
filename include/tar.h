@@ -80,7 +80,6 @@ typedef enum {
 
 int tarLoadFromAnyDevice(TarKind kind);
 int tarLoadFile(TarKind kind, const char *path);
-int tarIsExactLoaded(TarKind kind, const char *path);
 int tarClose(TarKind kind);
 
 TarEntryBase *tarFind(TarKind kind, const char *filename);

@@ -93,30 +93,18 @@ class_text = _tiers + '\n#define private public\n' + _hdr[_hdr.index('class ArtQ
 worker = read('src/gfx/artload.cpp')
 errors = read('include/textures.h')
 functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
-functions += function_text(texcache, 'src/gfx/texcache.cpp', 'static int cacheFormatBdmArtArchivePath(')
 functions += '''
-static const char *loadedArchive;
-constexpr int TAR_KIND_ART = 0;
-static int tarIsExactLoaded(int, const char *path) {
-    return path && loadedArchive && strcmp(path, loadedArchive) == 0;
-}
-'''
-functions += function_text(texcache, 'src/gfx/texcache.cpp', 'static bool cacheRetryDeferredArt(')
-functions += function_text(worker, 'src/gfx/artload.cpp', 'static bool artDeferArchiveRead(')
-functions += '''
-struct FailedSlot { int lastUsed, failEpoch, sourceMode, tarDeferred, tarDeferredEpoch; };
+struct FailedSlot { int lastUsed, failEpoch, sourceMode; };
 struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
-static struct { int transientFail, paused, archiveEpoch; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
+static struct { int transientFail, paused; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
-static void publishFailure(FailedRequest *req, int result, bool tarDeferred = false) {
+static void publishFailure(FailedRequest *req, int result) {
 ''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    gArtW.noteRead(', 1)[0] + '''
 }
 '''
 
 HARNESS = r'''
-#include <cassert>
-#include <ctime>
 #include <initializer_list>
 #include <stdio.h>
 #include <string.h>
@@ -131,8 +119,6 @@ typedef struct load_image_request {
     volatile int abortRequested;
     unsigned char sio2;
     unsigned char tier;
-    signed char artArchive;
-    char *artArchivePath;
     char *value;
 } load_image_request_t;
 
@@ -191,39 +177,6 @@ static void drain(void)
 
 int main(void)
 {
-    {
-        char path[64];
-        assert(cacheFormatBdmArtArchivePath("mass3:/Games/", path, sizeof(path)) == 1);
-        assert(strcmp(path, "mass3:/ART/art.tar") == 0);
-        assert(cacheFormatBdmArtArchivePath(NULL, path, sizeof(path)) == -1);
-        assert(cacheFormatBdmArtArchivePath("invalid", path, sizeof(path)) == -1);
-        assert(cacheFormatBdmArtArchivePath("mass0:/", path, 4) == -1);
-        load_image_request_t req = {};
-        req.tier = ART_TIER_LOOKAHEAD;
-        req.artArchive = 0;
-        assert(artDeferArchiveRead(&req));
-        req.artArchive = 1;
-        req.artArchivePath = path;
-        strcpy(path, "mass3:/ART/art.tar");
-        assert(artDeferArchiveRead(&req));
-        loadedArchive = "mass2:/ART/art.tar";
-        assert(artDeferArchiveRead(&req));
-        loadedArchive = path;
-        assert(!artDeferArchiveRead(&req));
-        req.tier = ART_TIER_VISIBLE;
-        loadedArchive = NULL;
-        assert(!artDeferArchiveRead(&req));
-        req.tier = ART_TIER_LOOKAHEAD;
-        req.artArchive = -1;
-        assert(!artDeferArchiveRead(&req));
-        assert(!cacheRetryDeferredArt(1, 4, 4, true));
-        assert(cacheRetryDeferredArt(1, 4, 5, true));
-        assert(!cacheRetryDeferredArt(2, 4, 5, true));
-        assert(cacheRetryDeferredArt(2, 4, 4, false));
-        unsigned int now = (unsigned int)clock();
-        assert(!cacheRetryDeferredArt(3, now, 0, false));
-        assert(cacheRetryDeferredArt(3, now - 31u * 1000u * 1000u, 0, false));
-    }
     for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
         FailedSlot slot = {1, 0};
         FailedRequest req = {&slot, 0, 42};
@@ -235,17 +188,6 @@ int main(void)
         req.abortRequested = 1;
         publishFailure(&req, result);
         if (slot.lastUsed != -1 || gArtW.paused) // a cancelled read says nothing about the picture
-            return 1;
-    }
-    {
-        FailedSlot slot = {1, 0};
-        FailedRequest req = {&slot, 0, 42};
-        publishFailure(&req, ERR_BAD_FILE, true);
-        if (!slot.tarDeferred || slot.lastUsed != 0 || slot.failEpoch != 42)
-            return 1;
-        slot = {1, 0};
-        publishFailure(&req, ERR_BAD_DEPTH, true);
-        if (!slot.tarDeferred)
             return 1;
     }
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The

@@ -71,11 +71,7 @@ int main()
         eof();
     write_file(tar, archive);
 
-    CHECK(!tarIsExactLoaded(TAR_KIND_ART, tar.c_str()));
     CHECK(tarLoadFile(TAR_KIND_ART, tar.c_str()) == 0);
-    CHECK(tarIsExactLoaded(TAR_KIND_ART, tar.c_str()));
-    CHECK(!tarIsExactLoaded(TAR_KIND_ART, (dir + "other.tar").c_str()));
-    CHECK(!tarIsExactLoaded(TAR_KIND_ART, NULL));
 
     TarEntryBase *e = tarFindExact(TAR_KIND_ART, "SLUS_203.70_COV.png");
     CHECK(e != NULL);

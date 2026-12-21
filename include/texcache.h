@@ -51,9 +51,6 @@ typedef struct
     // bumps the global; a memo from an older generation is ignored, so "new art may have appeared"
     // (applyConfig, a list rebuild) makes rows re-probe exactly as it always claimed to.
     unsigned int failEpoch;
-    // 1: archive was cold; 2: shared lookup needed; 3: archive load failed.
-    unsigned char tarDeferred;
-    unsigned int tarDeferredEpoch;
 
     // 1 when a PS1 row settled on THIS slot as its name fallback, because its disc-id art was asked for
     // and parked absent. The row's one (cacheId, UID) pair cannot hold both the id's absence memo and
@@ -92,7 +89,6 @@ public:
     int slotKeyedOther(int i, const char *value) const;
     // True only for a confirmed absence in the current fail generation (including keyed misses).
     bool isKnownAbsent(int cacheId, int uid) const;
-    bool isDeferred(int cacheId, int uid) const;
     /// 1 when slot `i` is still this row's (UID matches), keyed `value`, and marked as its name fallback.
     int holdsFallback(int i, int uid, const char *value) const;
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.
@@ -348,7 +344,6 @@ void cacheShutdownArtLoads(void);
 // but nothing is released, so the fade's menu frames still see valid requests. deinit()/deinitEx()
 // call it before the fade and cacheShutdownArtLoads() after the last menu frame.
 void cacheHoldArtStarts(void);
-bool cacheArtStartsHeld(void);
 
 // Check for Updates: the same hold for a wait that returns to a live menu. The menu keeps drawing behind the
 // opaque wait screen, so without it covers kept loading from the drive the update writes to, into the memory the
