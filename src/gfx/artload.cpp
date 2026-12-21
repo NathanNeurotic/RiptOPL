@@ -642,7 +642,7 @@ void cacheAbortStaleFocusArt(void)
     artAbortStaleInFlight(gArtW.focusEpoch, 1, 1);
 }
 
-static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisible)
+static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisible, bool lookaheadOnly = false)
 {
     load_image_request_t *chain, *keepHead = NULL, *keepTail = NULL;
 
@@ -651,7 +651,9 @@ static void artPruneQueuedByFocus(unsigned int keepFocusEpoch, bool includeVisib
         load_image_request_t *next = chain->next;
 
         chain->next = NULL;
-        if (chain->focusEpoch == keepFocusEpoch || (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_LOOKAHEAD))) {
+        if (chain->focusEpoch == keepFocusEpoch ||
+            (lookaheadOnly && chain->tier != ART_TIER_LOOKAHEAD) ||
+            (!includeVisible && (chain->tier == ART_TIER_VISIBLE || chain->tier == ART_TIER_LOOKAHEAD))) {
             if (keepTail)
                 keepTail->next = chain;
             else
@@ -688,6 +690,16 @@ void cachePruneStaleVisibleArt(void)
         return;
     artPruneQueuedByFocus(gArtW.focusEpoch, true);
 }
+
+// A foreground cache miss gets one chance to reclaim Lane-4 work left over from the previous focus.
+// Keep stale visible/background/secondary requests: they may still be needed by this frame's draw.
+void cachePruneStaleLookaheadArt(void)
+{
+    if (!gArtW.running || gArtQ.queued() == 0)
+        return;
+    artPruneQueuedByFocus(gArtW.focusEpoch, true, true);
+}
+
 
 // Runs on the ART THREAD, never on the GUI thread and no longer on the ioman worker. The request
 // arrives already unlinked and already counted ACTIVE by artPop, so every exit below goes through

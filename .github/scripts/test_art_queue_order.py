@@ -40,6 +40,15 @@ def function_text(source, where, signature):
 texcache = read('src/gfx/texcache.cpp')
 themes = read('src/gfx/themes.cpp') + read('src/gfx/themeelems.cpp') + read('src/gfx/coverflow.cpp')
 
+# --- Lookahead adoption and foreground cache-slot recovery ----------------------------------
+cache_get = function_text(texcache, 'src/gfx/texcache.cpp', 'GSTEXTURE *cacheGetTextureEx(')
+if cache_get.count('gArtQ.promoteVisible(req);') != 2:
+    failures.append('texcache.cpp: both pending-request adoption paths must promote visible lookahead covers')
+if 'cachePruneStaleLookaheadArt();' not in cache_get:
+    failures.append('texcache.cpp: foreground cache misses must reclaim stale lookahead before deferring a frame')
+if 'cacheCanWarmArtLookahead(list)' not in cache_get or 'tarCanUseForLookahead(TAR_KIND_ART, sourcePrefix)' not in texcache:
+    failures.append('texcache.cpp: BDM lookahead must not initiate a cross-device ART archive sweep')
+
 # --- The cache floor that makes a `count == 1` guard dead code ---------------------------------
 if not re.search(r'if \(cachePattern != NULL && cacheCount < 2\)\s*\n\s*cacheCount = 2;', themes):
     failures.append('themes.c: per-game art caches are no longer floored at 2 slots -- re-check '
@@ -81,6 +90,7 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
     'void ArtQueue::push(',
     'void ArtQueue::pushFront(',
     'void ArtQueue::promote(',
+    'void ArtQueue::promoteVisible(',
     'load_image_request_t *ArtQueue::pop(',
     'bool ArtQueue::hasForegroundPending(',
 )) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
@@ -96,13 +106,17 @@ functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int
 functions += '''
 struct FailedSlot { int lastUsed, failEpoch, sourceMode; };
 struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
-static struct { int transientFail, paused; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
+static struct { int transientFail, paused, running; unsigned int focusEpoch; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
 static void publishFailure(FailedRequest *req, int result) {
 ''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    gArtW.noteRead(', 1)[0] + '''
 }
 '''
+
+artload = read('src/gfx/artload.cpp')
+functions += function_text(artload, 'src/gfx/artload.cpp', 'static void artPruneQueuedByFocus(')
+functions += function_text(artload, 'src/gfx/artload.cpp', 'void cachePruneStaleLookaheadArt(')
 
 HARNESS = r'''
 #include <initializer_list>
@@ -119,6 +133,7 @@ typedef struct load_image_request {
     volatile int abortRequested;
     unsigned char sio2;
     unsigned char tier;
+    unsigned int focusEpoch;
     char *value;
 } load_image_request_t;
 
@@ -134,6 +149,8 @@ typedef struct {
 
 @CLASS@
 static ArtQueue gArtQ;
+static int prunedLookahead = 0;
+static void artFreeChain(load_image_request_t *req) { if (req != NULL) prunedLookahead++; }
 
 @FUNCTIONS@
 
@@ -319,7 +336,55 @@ int main(void)
     }
     drain();
 
-    // 7. hasForegroundPending() reports Lanes 0-2 (covers + BG) and ignores Lane-3 secondary (ICO/COV2)
+    // 7. An adopted lookahead cover moves to VISIBLE, below the selected cover but ahead of BG/secondary.
+    load_image_request_t adopted = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"ADOPTED"};
+    load_image_request_t visible = {.tier = ART_TIER_VISIBLE, .value = (char *)"VISIBLE"};
+    load_image_request_t selected = {.tier = ART_TIER_PRIORITY, .value = (char *)"SELECTED"};
+    load_image_request_t background = {.tier = ART_TIER_BACKGROUND, .value = (char *)"BACKGROUND"};
+    load_image_request_t secondary = {.tier = ART_TIER_SECONDARY, .value = (char *)"SECONDARY"};
+    gArtQ.push(&adopted);
+    gArtQ.push(&secondary);
+    gArtQ.push(&background);
+    gArtQ.push(&visible);
+    gArtQ.pushFront(&selected);
+    gArtQ.promoteVisible(&adopted);
+    {
+        const char *want[] = {"SELECTED", "ADOPTED", "VISIBLE", "BACKGROUND", "SECONDARY"};
+        expectOrder("adopt lookahead as visible", want, 5);
+    }
+    gArtQ.promoteVisible(&selected); // must not demote the selected lane
+    gArtQ.promoteVisible(&visible);  // already visible: leave FIFO order alone
+    {
+        const char *want[] = {"SELECTED", "ADOPTED", "VISIBLE", "BACKGROUND", "SECONDARY"};
+        expectOrder("visible promotion does not demote or reorder", want, 5);
+    }
+    drain();
+
+    // 8. On a focus change, free only stale Lane-4 work; keep queued visible/background requests.
+    load_image_request_t staleLook = {.tier = ART_TIER_LOOKAHEAD, .focusEpoch = 1, .value = (char *)"STALE_LOOK"};
+    load_image_request_t currentLook = {.tier = ART_TIER_LOOKAHEAD, .focusEpoch = 2, .value = (char *)"CURRENT_LOOK"};
+    load_image_request_t staleVisible = {.tier = ART_TIER_VISIBLE, .focusEpoch = 1, .value = (char *)"STALE_VISIBLE"};
+    load_image_request_t staleBg = {.tier = ART_TIER_BACKGROUND, .focusEpoch = 1, .value = (char *)"STALE_BG"};
+    gArtW.running = 1;
+    gArtW.focusEpoch = 2;
+    prunedLookahead = 0;
+    gArtQ.push(&staleLook);
+    gArtQ.push(&currentLook);
+    gArtQ.push(&staleVisible);
+    gArtQ.push(&staleBg);
+    cachePruneStaleLookaheadArt();
+    {
+        const char *want[] = {"STALE_VISIBLE", "STALE_BG", "CURRENT_LOOK"};
+        expectOrder("prune stale lookahead only", want, 3);
+    }
+    if (prunedLookahead != 1) {
+        printf("FAIL prune stale lookahead: dropped %d requests, expected 1\n", prunedLookahead);
+        failed = 1;
+    }
+    gArtW.running = 0;
+    drain();
+
+    // 9. hasForegroundPending() reports Lanes 0-2 (covers + BG) and ignores Lane-3 secondary (ICO/COV2)
     //    and Lane-4 lookahead; hasCoverPending() reports Lanes 0-1 only.
     load_image_request_t fgLook = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"LOOK_ONLY"};
     load_image_request_t fgSec = {.tier = ART_TIER_SECONDARY, .value = (char *)"FG_ICO"};
@@ -378,7 +443,7 @@ int main(void)
     gArtQ.current_ = NULL;
     drain();
 
-    // 8. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
+    // 10. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
     //    priority over lookahead, SIO2 still waits, and the explicit launch hold still wins.
     load_image_request_t usbCov = {.sio2 = 0, .tier = ART_TIER_PRIORITY, .value = (char *)"USB_COV"};
     load_image_request_t usbWarm = {.sio2 = 0, .tier = ART_TIER_LOOKAHEAD, .value = (char *)"USB_LOOK"};

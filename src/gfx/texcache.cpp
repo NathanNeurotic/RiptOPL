@@ -373,6 +373,19 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
 }
 
+static bool cacheCanWarmArtLookahead(item_list_t *list)
+{
+    if (!gEnableArtTar || list == NULL || list->mode < BDM_MODE || list->mode > BDM_MODE_LAST)
+        return true;
+
+    // A generic ART sweep can probe every mounted device, including pfs0:. Do not let a
+    // speculative BDM read start that sweep or read an archive from another device. The normal
+    // selected/visible request still performs the full lookup; lookahead resumes once the sweep
+    // has settled with no archive, or with an archive on this BDM device.
+    const char *sourcePrefix = gsOf(list)->prefix(list);
+    return tarCanUseForLookahead(TAR_KIND_ART, sourcePrefix);
+}
+
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
@@ -426,8 +439,12 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
-                        if (isPriority && !(req->sio2 && gArtQ.navActive()))
-                            gArtQ.promote(req);
+                        if (isPriority) {
+                            if (!(req->sio2 && gArtQ.navActive()))
+                                gArtQ.promote(req);
+                        } else if (!lookahead && req->tier == ART_TIER_LOOKAHEAD) {
+                            gArtQ.promoteVisible(req);
+                        }
                     }
                     return NULL;
                 } else if (entry->lastUsed == 0) {
@@ -483,8 +500,12 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
-                        if (isPriority && !(req->sio2 && gArtQ.navActive()))
-                            gArtQ.promote(req);
+                        if (isPriority) {
+                            if (!(req->sio2 && gArtQ.navActive()))
+                                gArtQ.promote(req);
+                        } else if (!lookahead && req->tier == ART_TIER_LOOKAHEAD) {
+                            gArtQ.promoteVisible(req);
+                        }
                     }
                     return NULL;
                 }
@@ -584,11 +605,41 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         return NULL;
     }
 
+    if (lookahead && !cacheCanWarmArtLookahead(list)) {
+        *cacheId = -1;
+        return NULL;
+    }
+
+    // A focus change keeps old Lane-4 requests briefly so this frame can adopt overlapping covers.
+    // If a foreground miss still has no claimable slot, reclaim only stale lookahead and retry.
+    // Current-focus lookahead, queued visible art, and textures stamped this frame remain protected.
+    if (!lookahead && oldestEntry == NULL && gArtQ.queued() > 0) {
+        cachePruneStaleLookaheadArt();
+        inFlight = 0;
+        oldestEntry = NULL;
+        rtime = guiFrameId;
+        *cacheId = -1;
+        for (i = 0; i < cache->count_; i++) {
+            currEntry = &cache->content_[i];
+            if (currEntry->qr) {
+                inFlight++;
+                continue;
+            }
+            if (navHoldsCache && currEntry->lastUsed > 0)
+                continue;
+            if (currEntry->lastUsed < rtime) {
+                oldestEntry = currEntry;
+                rtime = currEntry->lastUsed;
+                *cacheId = i;
+            }
+        }
+    }
+
     // BACKPRESSURE, lock-free (see gArtQ.queued() above). Art is the one request type that is
     // free to drop: the slot is never claimed, and the next frame simply asks again. The bounded
-    // lookahead gate above prevents speculative work from occupying the whole cache, while
-    // visible and other foreground requests retain their existing admission behavior. Refusing a
-    // request resets the row's cacheId and the whole claim is retried on the next frame.
+    // lookahead gate leaves two slots outside speculative work; if a focus change still leaves
+    // stale Lane-4 requests blocking a foreground miss, the retry above reclaims only those stale
+    // requests. Refusing a request resets the row's cacheId and retries the claim next frame.
     // gArtW.running is part of the gate: if the worker never started, nothing would ever clear qr and
     // the slot would be dead for the session. Better to draw no art than to poison the cache.
     if (oldestEntry && gArtW.running) {

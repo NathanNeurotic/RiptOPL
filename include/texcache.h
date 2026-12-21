@@ -323,6 +323,8 @@ void cacheDropQueuedArt(void);
 void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
 // Prune queued neighbour/lookahead requests not adopted into the current focus epoch after a frame draws.
 void cachePruneStaleVisibleArt(void);
+// Reclaim stale queued lookahead only when a foreground request cannot claim a cache slot.
+void cachePruneStaleLookaheadArt(void);
 // Abort any in-flight art read from an earlier selection immediately (including covers),
 // used when switching to the Info screen so Info artwork does not wait behind a scrolled-past cover.
 void cacheAbortStaleFocusArt(void);

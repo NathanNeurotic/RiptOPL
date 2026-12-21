@@ -81,6 +81,8 @@ public:
     void pushFront(load_image_request_t *req);
     // Move a queued request to the head in O(1); no-op for the running request or one at the head.
     void promote(load_image_request_t *req);
+    // Promote an adopted neighbour to the visible lane without outranking the selected cover.
+    void promoteVisible(load_image_request_t *req);
     // Called ONLY by the worker. NULL when empty, or when the head is an SIO2 cover and the user is
     // holding a direction.
     load_image_request_t *pop();

@@ -638,6 +638,32 @@ const char *tarGetDevicePrefix(TarKind kind)
     return s_dev[kind] ? s_dev[kind]->prefix : NULL;
 }
 
+int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix)
+{
+    const char *archivePrefix;
+    const char *archiveColon;
+    const char *sourceColon;
+    size_t archiveLen, sourceLen;
+
+    if ((unsigned int)kind >= TAR_KIND_MAX || s_isExact[kind])
+        return 0;
+    if (s_inactive[kind])
+        return 1; // The generic sweep completed without finding an archive.
+    if (s_index[kind] == NULL || s_dev[kind] == NULL || sourcePrefix == NULL)
+        return 0; // Search is incomplete, or the archive came from an explicit path.
+
+    archivePrefix = s_dev[kind]->prefix;
+    archiveColon = strchr(archivePrefix, ':');
+    sourceColon = strchr(sourcePrefix, ':');
+    if (archiveColon == NULL || sourceColon == NULL)
+        return 0;
+
+    archiveLen = (size_t)(archiveColon - archivePrefix + 1);
+    sourceLen = (size_t)(sourceColon - sourcePrefix + 1);
+    return archiveLen == sourceLen && strncasecmp(archivePrefix, sourcePrefix, archiveLen) == 0;
+}
+
+
 // ---- Theme archives (THM/thm_<Name>.tar) ----
 // The theme loader, the art worker (a theme's attribute pictures), the sound effects and the music all look up the
 // one THM index, and loading another theme's archive frees it: the lookup and the read happen under this lock.

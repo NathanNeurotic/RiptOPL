@@ -73,6 +73,35 @@ int main()
 
     CHECK(tarLoadFile(TAR_KIND_ART, tar.c_str()) == 0);
 
+    // BDM lookahead must not start an unfinished global sweep or read a shared archive on PFS.
+    {
+        void *savedIndex = s_index[TAR_KIND_ART];
+        const TarDevice *savedDev = s_dev[TAR_KIND_ART];
+        int savedInactive = s_inactive[TAR_KIND_ART];
+        int savedExact = s_isExact[TAR_KIND_ART];
+
+        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:")); // explicit path is not speculative-safe
+
+        s_isExact[TAR_KIND_ART] = 0;
+        s_inactive[TAR_KIND_ART] = 0;
+        s_dev[TAR_KIND_ART] = &gDevices[0];
+        CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
+        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "pfs0:"));
+
+        s_index[TAR_KIND_ART] = NULL; // the generic archive scan has not finished indexing
+        CHECK(!tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
+
+        s_index[TAR_KIND_ART] = NULL;
+        s_dev[TAR_KIND_ART] = NULL;
+        s_inactive[TAR_KIND_ART] = 1; // generic scan completed without finding an archive
+        CHECK(tarCanUseForLookahead(TAR_KIND_ART, "mass0:"));
+
+        s_index[TAR_KIND_ART] = savedIndex;
+        s_dev[TAR_KIND_ART] = savedDev;
+        s_inactive[TAR_KIND_ART] = savedInactive;
+        s_isExact[TAR_KIND_ART] = savedExact;
+    }
+
     TarEntryBase *e = tarFindExact(TAR_KIND_ART, "SLUS_203.70_COV.png");
     CHECK(e != NULL);
     if (e) {
