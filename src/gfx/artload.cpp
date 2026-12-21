@@ -117,11 +117,36 @@ static int artTarDecode(TarEntryBase *entry, const char *value, const char *suff
     return result;
 }
 
-static int artTarLoadImageExact(const char *value, const char *suffix, const char *exactPath, GSTEXTURE *texture)
+// The art worker alone owns this small cache. Repeatedly opening a missing
+// archive for every visible cover can cost seconds on a slow device.
+static bool artLoadExactArchive(const char *path, unsigned int failEpoch)
+{
+    static char missing[8][256] = {};
+    static unsigned int epoch = 0, next = 0;
+    if (tarIsExactLoaded(TAR_KIND_ART, path))
+        return true;
+    if (epoch != failEpoch) {
+        memset(missing, 0, sizeof(missing));
+        epoch = failEpoch;
+        next = 0;
+    }
+    for (unsigned int i = 0; i < 8; ++i)
+        if (missing[i][0] && strcmp(missing[i], path) == 0)
+            return false;
+    if (tarLoadFile(TAR_KIND_ART, path) == 0)
+        return true;
+    if (strlen(path) < sizeof(missing[0])) {
+        strcpy(missing[next], path);
+        next = (next + 1) % 8;
+    }
+    return false;
+}
+
+static int artTarLoadImageExact(const char *value, const char *suffix, const char *exactPath, unsigned int failEpoch, GSTEXTURE *texture)
 {
     TarEntryBase *entry;
 
-    if (tarLoadFile(TAR_KIND_ART, exactPath) < 0)
+    if (!artLoadExactArchive(exactPath, failEpoch))
         return -1;
 
     entry = artTarFindPiece(value, suffix, 1);
@@ -132,6 +157,12 @@ static int artTarLoadImage(const char *value, const char *suffix, GSTEXTURE *tex
 {
     TarEntryBase *entry = artTarFindPiece(value, suffix, 0);
     return entry != NULL ? artTarDecode(entry, value, suffix, texture) : -1;
+}
+
+static bool artDeferArchiveRead(const load_image_request_t *req)
+{
+    return req->tier == ART_TIER_LOOKAHEAD &&
+           (req->artArchive == 0 || (req->artArchive > 0 && !tarIsExactLoaded(TAR_KIND_ART, req->artArchivePath)));
 }
 
 void cacheInvalidateFailMemo(void)
@@ -837,6 +868,7 @@ static void cacheLoadImage(load_image_request_t *req)
     // a read fault or an abort ends the load with that result, so the cover is asked for again as any failed read is,
     // instead of the Normal lookup's absence parking it as missing.
     int fallBack = 1;
+    bool tarDeferred = false;
     if (gCoverArt == COVER_ART_PSBBN && req->cache->isPrefixRelative() && artSuffix != NULL && !strcmp(artSuffix, "COV")) {
         static char psbbnSuffix[] = ART_PSBBN_SUFFIX;
         result = gsOf(handler)->image(handler, req->cache->prefix(), 1, req->value, psbbnSuffix, &staged, GS_PSM_CT24);
@@ -849,10 +881,15 @@ static void cacheLoadImage(load_image_request_t *req)
     // rewrites underneath this thread.
     if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
         setArtStage("tar");
-        if (req->artArchive < 0)
+        if (artDeferArchiveRead(req)) {
+            // A cold archive can require a long scan and sidecar write. Leave
+            // that work to a visible request; loose-file lookahead still runs.
+            tarDeferred = true;
+            result = -1;
+        } else if (req->artArchive < 0)
             result = -1; // source has a home we cannot reach -- never fall back to another device's archive
         else if (req->artArchive > 0 && req->artArchivePath != NULL)
-            result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
+            result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, req->failEpoch, &staged);
         else
             result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
     }
@@ -938,6 +975,7 @@ static void cacheLoadImage(load_image_request_t *req)
 
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
+        req->entry->tarDeferred = tarDeferred && result == ERR_BAD_FILE;
     }
     gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, false);
     req->entry->qr = NULL;

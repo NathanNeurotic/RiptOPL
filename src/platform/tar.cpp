@@ -412,10 +412,15 @@ static int tarParseFile(TarKind kind, const char *path)
 //  3. THE "NO ARCHIVE ANYWHERE" LATCH IS NOT OURS TO CLEAR. s_inactive belongs to the generic sweep;
 //     clearing it here re-armed a full device probe (a failed open costs seconds on USB) after every
 //     exact load. Only tarClose()/tarInvalidate() may clear it.
+int tarIsExactLoaded(TarKind kind, const char *path)
+{
+    return path != NULL && s_isExact[kind] && s_index[kind] != NULL &&
+           strcmp(s_exactPath[kind], path) == 0;
+}
+
 int tarLoadFile(TarKind kind, const char *path)
 {
-    if (s_isExact[kind] && s_index[kind] != NULL &&
-        strcmp(s_exactPath[kind], path) == 0)
+    if (tarIsExactLoaded(kind, path))
         return 0;
 
     tarCloseInternal(kind);

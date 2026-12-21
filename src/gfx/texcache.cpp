@@ -280,6 +280,16 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
     return bdmModeIsSIO2(mode);
 }
 
+static int cacheFormatBdmArtArchivePath(const char *prefix, char *path, int pathSize)
+{
+    const char *colon = prefix != NULL ? strchr(prefix, ':') : NULL;
+    if (colon == NULL || path == NULL || pathSize <= 0)
+        return -1;
+    // Generic archives live at the device root even when games use a subdirectory.
+    int n = snprintf(path, pathSize, "%.*s:/ART/art.tar", (int)(colon - prefix), prefix);
+    return n > 0 && n < pathSize ? 1 : -1;
+}
+
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same
 // rule and for the same reason as cacheRequestIsSIO2 directly above. FAV and APP rows are PROXIES,
 // so answering it means reading the FAV store / the app list, and the HDD answer reads the HDD
@@ -317,6 +327,12 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
 
     if (mode == HDD_MODE)
         return hddGetArtArchivePath(list, path, pathSize);
+
+    // BDM artwork belongs to the row's device. The generic sweep selects the
+    // first archive on any device, which can contain the same game ID.
+    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST) {
+        return cacheFormatBdmArtArchivePath(gsOf(list)->prefix(list), path, pathSize);
+    }
 
     // Apps Art Source (#585): the generic sweep serves the first device that has an archive, which may not be the
     // chosen one. App pictures are then read as files from the chosen device only.
@@ -370,7 +386,8 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     if (cacheId < 0 || cacheId >= count_)
         return false;
     const cache_entry_t *entry = &content_[cacheId];
-    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
+           !entry->tarDeferred && entry->failEpoch == gArtW.failEpoch;
 }
 
 // The queue lane of art that is on screen and not the selected cover.
@@ -445,7 +462,9 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // A request started before cacheInvalidateFailMemo() can finish after it, parking
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
-                    if (entry->failEpoch == gArtW.failEpoch) {
+                    if (entry->tarDeferred && lookahead && entry->failEpoch == gArtW.failEpoch)
+                        return NULL; // Park speculative misses until the row is visible.
+                    if (!entry->tarDeferred && entry->failEpoch == gArtW.failEpoch) {
                         if (!keepMissKey) {
                             *cacheId = -2;
                             *UID = (int)gArtW.failEpoch;
@@ -503,6 +522,14 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                 }
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
+                    if (entry->tarDeferred && entry->failEpoch == gArtW.failEpoch) {
+                        if (lookahead) {
+                            *cacheId = i;
+                            *UID = entry->UID;
+                            return NULL;
+                        }
+                        break; // Recheck the archive now that this row is visible.
+                    }
                     if (entry->failEpoch == gArtW.failEpoch) {
                         *cacheId = keepMissKey ? i : -2;
                         *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;

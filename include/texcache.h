@@ -51,6 +51,8 @@ typedef struct
     // bumps the global; a memo from an older generation is ignored, so "new art may have appeared"
     // (applyConfig, a list rebuild) makes rows re-probe exactly as it always claimed to.
     unsigned int failEpoch;
+    // The loose file was absent while the source archive was not loaded yet.
+    unsigned char tarDeferred;
 
     // 1 when a PS1 row settled on THIS slot as its name fallback, because its disc-id art was asked for
     // and parked absent. The row's one (cacheId, UID) pair cannot hold both the id's absence memo and

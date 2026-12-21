@@ -72,7 +72,9 @@ void rmReleaseTexture(GSTEXTURE *texture)
     texture->Mem = NULL;
     texture->Clut = NULL;
 }
-int tarLoadFile(TarKind, const char *) { return -1; }
+static int gTarLoadAttempts;
+int tarLoadFile(TarKind, const char *) { ++gTarLoadAttempts; return -1; }
+int tarIsExactLoaded(TarKind, const char *) { return 0; }
 TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
 TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
@@ -200,6 +202,13 @@ static void resetRows()
 
 int main()
 {
+    CHECK(!artLoadExactArchive("mass0:/ART/art.tar", 100));
+    CHECK(!artLoadExactArchive("mass0:/ART/art.tar", 100));
+    CHECK(gTarLoadAttempts == 1);
+    CHECK(!artLoadExactArchive("mass1:/ART/art.tar", 100));
+    CHECK(gTarLoadAttempts == 2);
+    CHECK(!artLoadExactArchive("mass0:/ART/art.tar", 101));
+    CHECK(gTarLoadAttempts == 3);
     gArtW.running = 1;
 
     // A carousel showing exactly as many rows as the cache has slots: the coverflow warming budget.
