@@ -660,7 +660,7 @@ int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix)
 
     archiveLen = (size_t)(archiveColon - archivePrefix + 1);
     sourceLen = (size_t)(sourceColon - sourcePrefix + 1);
-    return archiveLen == sourceLen && strncasecmp(archivePrefix, sourcePrefix, archiveLen) == 0;
+    return archiveLen == sourceLen && strncmp(archivePrefix, sourcePrefix, archiveLen) == 0;
 }
 
 
