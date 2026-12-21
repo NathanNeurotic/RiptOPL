@@ -48,6 +48,8 @@ if 'cachePruneStaleLookaheadArt();' not in cache_get:
     failures.append('texcache.cpp: foreground cache misses must reclaim stale lookahead before deferring a frame')
 if 'pinnedThisFrame' not in cache_get or 'cache->count_ - pinnedThisFrame - 2' not in cache_get:
     failures.append('texcache.cpp: lookahead must reserve two slots after accounting for textures stamped this frame')
+if 'currEntry->lastUsed == guiFrameId || (navHoldsCache && currEntry->lastUsed > 0)' not in texcache:
+    failures.append('texcache.cpp: lookahead reserve must count textures protected during SIO2 navigation, not only this-frame pins')
 if 'cacheCanWarmArtLookahead' in texcache or 'archiveMode = ART_ARCHIVE_LOOKAHEAD;' not in cache_get:
     failures.append('texcache.cpp: BDM lookahead must remain queued for source-local loose-file art while TAR is unresolved')
 if 'tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix())' not in read('src/gfx/artload.cpp'):

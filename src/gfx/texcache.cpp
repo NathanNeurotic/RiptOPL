@@ -601,7 +601,9 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             inFlight++;
             continue;
         }
-        if (currEntry->lastUsed == guiFrameId)
+        // Count every slot the foreground cannot claim, including older decoded textures
+        // protected while SIO2 navigation is held. The lookahead reserve must be real capacity.
+        if (currEntry->lastUsed == guiFrameId || (navHoldsCache && currEntry->lastUsed > 0))
             pinnedThisFrame++;
         if (navHoldsCache && currEntry->lastUsed > 0)
             continue; // holds a decoded image; leave it alone until the scroll stops
