@@ -823,6 +823,7 @@ static void cacheLoadImage(load_image_request_t *req)
     staged.ClutStorageMode = GS_CLUT_STORAGE_CSM1;
 
     int result = -1;
+    bool tarDeferred = false;
 
     // Time the load itself -- open, read off the device, decode -- with nothing else in the window.
     // This is the number that separates the two remaining explanations for slow art, which no amount
@@ -867,10 +868,13 @@ static void cacheLoadImage(load_image_request_t *req)
         else if (req->artArchive == ART_ARCHIVE_EXACT && req->artArchivePath != NULL)
             result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
         else if (req->artArchive == ART_ARCHIVE_LOOKAHEAD) {
-            if (tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix()))
+            if (req->tier != ART_TIER_LOOKAHEAD ||
+                tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix()))
                 result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
-            else
+            else {
                 result = -1; // incomplete/foreign index: this request remains loose-files-only
+                tarDeferred = true;
+            }
         } else
             result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
     }
@@ -956,6 +960,7 @@ static void cacheLoadImage(load_image_request_t *req)
 
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
+        req->entry->tarDeferred = (unsigned char)tarDeferred;
     }
     gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, false);
     req->entry->qr = NULL;

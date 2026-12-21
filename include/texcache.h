@@ -64,6 +64,9 @@ typedef struct
     // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
     // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
     unsigned char psbbn;
+    // A BDM lookahead missed while generic TAR was unresolved/foreign. Keep it distinct from a
+    // confirmed absence so a later visible request (or a now-safe same-device TAR state) can retry.
+    unsigned char tarDeferred;
     short sourceMode; // the same filename can be present on one page and absent on another
 } cache_entry_t;
 

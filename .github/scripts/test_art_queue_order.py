@@ -52,6 +52,10 @@ if 'cacheCanWarmArtLookahead' in texcache or 'archiveMode = ART_ARCHIVE_LOOKAHEA
     failures.append('texcache.cpp: BDM lookahead must remain queued for source-local loose-file art while TAR is unresolved')
 if 'tarCanUseForLookahead(TAR_KIND_ART, req->cache->prefix())' not in read('src/gfx/artload.cpp'):
     failures.append('artload.cpp: BDM lookahead must re-check completed same-device TAR state immediately before generic lookup')
+if 'req->tier != ART_TIER_LOOKAHEAD' not in read('src/gfx/artload.cpp') or 'tarDeferred = true;' not in read('src/gfx/artload.cpp'):
+    failures.append('artload.cpp: a promoted visible request must regain foreground TAR lookup; skipped speculative TAR misses must remain retryable')
+if 'unsigned char tarDeferred;' not in read('include/texcache.h') or 'cacheCanRetryDeferredArt' not in read('src/gfx/texcache.cpp'):
+    failures.append('texcache.cpp: a speculative TAR miss must not become a permanent absence before the source archive is safe')
 
 settingsio = read('src/app/settingsio.cpp')
 save_worker = function_text(settingsio, 'src/app/settingsio.cpp', 'static void _saveConfig(')

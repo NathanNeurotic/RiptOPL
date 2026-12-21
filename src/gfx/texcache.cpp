@@ -370,7 +370,17 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     if (cacheId < 0 || cacheId >= count_)
         return false;
     const cache_entry_t *entry = &content_[cacheId];
-    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
+           entry->failEpoch == gArtW.failEpoch && !entry->tarDeferred;
+}
+
+static bool cacheCanRetryDeferredArt(image_cache_t *cache, const cache_entry_t *entry, bool lookahead)
+{
+    if (!entry->tarDeferred)
+        return false;
+    // A visible request gets the normal foreground TAR lookup. A speculative request retries only
+    // after its own source can safely use the completed generic index (or TAR has been disabled).
+    return !lookahead || !gEnableArtTar || tarCanUseForLookahead(TAR_KIND_ART, cache->prefix());
 }
 
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
@@ -439,11 +449,18 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // an absent answer from the OLD generation. Honour only this generation's
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        if (!keepMissKey) {
-                            *cacheId = -2;
-                            *UID = (int)gArtW.failEpoch;
+                        if (cacheCanRetryDeferredArt(cache, entry, lookahead)) {
+                            entry->tarDeferred = 0;
+                            entry->failEpoch = 0;
+                        } else {
+                            // Keep the real slot id for a deferred TAR miss. A later visible row
+                            // must be able to distinguish it from a confirmed absence.
+                            if (!keepMissKey && !entry->tarDeferred) {
+                                *cacheId = -2;
+                                *UID = (int)gArtW.failEpoch;
+                            }
+                            return NULL;
                         }
-                        return NULL;
                     }
                 } else {
                     entry->lastUsed = guiFrameId;
@@ -499,8 +516,13 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->failEpoch == gArtW.failEpoch) {
-                        *cacheId = keepMissKey ? i : -2;
-                        *UID = keepMissKey ? entry->UID : (int)gArtW.failEpoch;
+                        if (cacheCanRetryDeferredArt(cache, entry, lookahead)) {
+                            entry->tarDeferred = 0;
+                            entry->failEpoch = 0;
+                            break; // visible, or now-safe lookahead: re-probe through the normal queue
+                        }
+                        *cacheId = (keepMissKey || entry->tarDeferred) ? i : -2;
+                        *UID = (keepMissKey || entry->tarDeferred) ? entry->UID : (int)gArtW.failEpoch;
                         return NULL;
                     }
                     break; // stale memo: fall through and re-probe
