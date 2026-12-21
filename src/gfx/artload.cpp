@@ -122,6 +122,7 @@ static int artTarDecode(TarEntryBase *entry, const char *value, const char *suff
 static bool artLoadExactArchive(const char *path, unsigned int failEpoch)
 {
     static char missing[8][256] = {};
+    static unsigned int failedAt[8] = {};
     static unsigned int epoch = 0, next = 0;
     if (tarIsExactLoaded(TAR_KIND_ART, path))
         return true;
@@ -130,24 +131,30 @@ static bool artLoadExactArchive(const char *path, unsigned int failEpoch)
         epoch = failEpoch;
         next = 0;
     }
+    const unsigned int now = (unsigned int)clock(); // clock() ticks in microseconds here
+    constexpr unsigned int retryUs = 30 * 1000 * 1000;
     for (unsigned int i = 0; i < 8; ++i)
-        if (missing[i][0] && strcmp(missing[i], path) == 0)
-            return false;
-    if (tarLoadFile(TAR_KIND_ART, path) == 0)
+        if (missing[i][0] && strcmp(missing[i], path) == 0) {
+            if ((unsigned int)(now - failedAt[i]) < retryUs)
+                return false;
+            missing[i][0] = '\0';
+            break;
+        }
+    if (tarLoadFile(TAR_KIND_ART, path) == 0) {
+        ++gArtW.archiveEpoch;
         return true;
+    }
     if (strlen(path) < sizeof(missing[0])) {
         strcpy(missing[next], path);
+        failedAt[next] = (unsigned int)clock();
         next = (next + 1) % 8;
     }
     return false;
 }
 
-static int artTarLoadImageExact(const char *value, const char *suffix, const char *exactPath, unsigned int failEpoch, GSTEXTURE *texture)
+static int artTarLoadImageExact(const char *value, const char *suffix, GSTEXTURE *texture)
 {
     TarEntryBase *entry;
-
-    if (!artLoadExactArchive(exactPath, failEpoch))
-        return -1;
 
     entry = artTarFindPiece(value, suffix, 1);
     return entry != NULL ? artTarDecode(entry, value, suffix, texture) : -1;
@@ -516,6 +523,11 @@ void cacheHoldArtStarts(void)
     cacheWakeArtWorker();
 }
 
+bool cacheArtStartsHeld(void)
+{
+    return gArtQ.holding();
+}
+
 void cacheResumeArtStarts(void)
 {
     gArtQ.resumeStarts();
@@ -868,7 +880,7 @@ static void cacheLoadImage(load_image_request_t *req)
     // a read fault or an abort ends the load with that result, so the cover is asked for again as any failed read is,
     // instead of the Normal lookup's absence parking it as missing.
     int fallBack = 1;
-    bool tarDeferred = false;
+    unsigned char tarDeferred = 0;
     if (gCoverArt == COVER_ART_PSBBN && req->cache->isPrefixRelative() && artSuffix != NULL && !strcmp(artSuffix, "COV")) {
         static char psbbnSuffix[] = ART_PSBBN_SUFFIX;
         result = gsOf(handler)->image(handler, req->cache->prefix(), 1, req->value, psbbnSuffix, &staged, GS_PSM_CT24);
@@ -884,12 +896,22 @@ static void cacheLoadImage(load_image_request_t *req)
         if (artDeferArchiveRead(req)) {
             // A cold archive can require a long scan and sidecar write. Leave
             // that work to a visible request; loose-file lookahead still runs.
-            tarDeferred = true;
+            tarDeferred = 1;
             result = -1;
         } else if (req->artArchive < 0)
             result = -1; // source has a home we cannot reach -- never fall back to another device's archive
-        else if (req->artArchive > 0 && req->artArchivePath != NULL)
-            result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, req->failEpoch, &staged);
+        else if (req->artArchive > 0 && req->artArchivePath != NULL) {
+            if (artLoadExactArchive(req->artArchivePath, req->failEpoch))
+                result = artTarLoadImageExact(req->value, req->cache->suffix(), &staged);
+            if (result < 0 && req->artSharedFallback) {
+                // Keep the existing shared-archive workflow for visible rows.
+                // Speculation stays on the row's own device.
+                if (req->tier == ART_TIER_LOOKAHEAD)
+                    tarDeferred = 2;
+                else
+                    result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
+            }
+        }
         else
             result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
     }
@@ -975,7 +997,8 @@ static void cacheLoadImage(load_image_request_t *req)
 
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
-        req->entry->tarDeferred = tarDeferred && result == ERR_BAD_FILE;
+        req->entry->tarDeferred = tarDeferred;
+        req->entry->tarDeferredEpoch = gArtW.archiveEpoch;
     }
     gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, false);
     req->entry->qr = NULL;

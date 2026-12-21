@@ -101,11 +101,12 @@ static int tarIsExactLoaded(int, const char *path) {
     return path && loadedArchive && strcmp(path, loadedArchive) == 0;
 }
 '''
+functions += function_text(texcache, 'src/gfx/texcache.cpp', 'static bool cacheRetryDeferredArt(')
 functions += function_text(worker, 'src/gfx/artload.cpp', 'static bool artDeferArchiveRead(')
 functions += '''
-struct FailedSlot { int lastUsed, failEpoch, sourceMode, tarDeferred; };
+struct FailedSlot { int lastUsed, failEpoch, sourceMode, tarDeferred, tarDeferredEpoch; };
 struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
-static struct { int transientFail, paused; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
+static struct { int transientFail, paused, archiveEpoch; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
 static void publishFailure(FailedRequest *req, int result, bool tarDeferred = false) {
@@ -214,6 +215,10 @@ int main(void)
         req.tier = ART_TIER_LOOKAHEAD;
         req.artArchive = -1;
         assert(!artDeferArchiveRead(&req));
+        assert(!cacheRetryDeferredArt(1, 4, 4, true));
+        assert(cacheRetryDeferredArt(1, 4, 5, true));
+        assert(!cacheRetryDeferredArt(2, 4, 5, true));
+        assert(cacheRetryDeferredArt(2, 4, 4, false));
     }
     for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
         FailedSlot slot = {1, 0};
@@ -236,7 +241,7 @@ int main(void)
             return 1;
         slot = {1, 0};
         publishFailure(&req, ERR_BAD_DEPTH, true);
-        if (slot.tarDeferred)
+        if (!slot.tarDeferred)
             return 1;
     }
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The

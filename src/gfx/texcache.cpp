@@ -399,6 +399,13 @@ static unsigned char cacheOnScreenTier(const image_cache_t *cache)
     return strcmp(suffix, "BG") == 0 ? ART_TIER_BACKGROUND : ART_TIER_SECONDARY;
 }
 
+static bool cacheRetryDeferredArt(unsigned char deferred, unsigned int then, unsigned int now, bool lookahead)
+{
+    // Shared-archive searches remain foreground-only. A cold exact archive
+    // gets another lookahead attempt after the worker loads an exact archive.
+    return !lookahead || (deferred == 1 && then != now);
+}
+
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
@@ -464,7 +471,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     // (original #1037); a stale one falls through and is asked again.
                     if (entry->failEpoch == gArtW.failEpoch) {
                         if (entry->tarDeferred) {
-                            if (lookahead)
+                            if (!cacheRetryDeferredArt(entry->tarDeferred, entry->tarDeferredEpoch, gArtW.archiveEpoch, lookahead))
                                 return NULL; // Park until the row is visible.
                         } else {
                             if (!keepMissKey) {
@@ -526,7 +533,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
                 if (entry->lastUsed == 0) { // known absent, from this generation
                     if (entry->tarDeferred && entry->failEpoch == gArtW.failEpoch) {
-                        if (lookahead) {
+                        if (!cacheRetryDeferredArt(entry->tarDeferred, entry->tarDeferredEpoch, gArtW.archiveEpoch, lookahead)) {
                             *cacheId = i;
                             *UID = entry->UID;
                             return NULL;
@@ -665,6 +672,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->value = (char *)req + sizeof(load_image_request_t);
         strcpy(req->value, value);
         req->artArchive = (signed char)archiveMode;
+        req->artSharedFallback = list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST;
         if (archiveLen) {
             req->artArchivePath = req->value + valueLen + 1;
             strcpy(req->artArchivePath, archivePath);

@@ -56,6 +56,8 @@ typedef struct load_image_request
     //   1 = read artArchivePath and nothing else   0 = ordinary multi-device sweep
     //  -1 = this row's source has no archive home; probe no archive at all
     signed char artArchive;
+    // Direct BDM rows may fall back to the shared archive for visible art.
+    unsigned char artSharedFallback;
     // 1 once the picture was loaded from ART/PSBBN (Cover Art PSBBN), published into entry->psbbn
     unsigned char psbbn;
     // Priority lane in ArtQueue (ART_TIER_*).

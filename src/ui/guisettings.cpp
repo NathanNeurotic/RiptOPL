@@ -3367,8 +3367,10 @@ static int guiSettingsShowTheme(void)
             saveIconReset();
         const int previousArtTar = gEnableArtTar;
         diaGetInt(ui, UICFG_ENABLE_ART_TAR, &gEnableArtTar);
-        if (gEnableArtTar != previousArtTar)
+        if (gEnableArtTar != previousArtTar) {
             tarInvalidate(TAR_KIND_ART); // let the next art request probe again
+            cacheInvalidateFailMemo();
+        }
         int artDelayIdx = displayedArtDelay;
         diaGetInt(ui, UICFG_ART_DELAY, &artDelayIdx);
         if (artDelayIdx != displayedArtDelay && artDelayIdx >= 0 && artDelayIdx < (int)(sizeof(artDelayValues) / sizeof(artDelayValues[0]))) {

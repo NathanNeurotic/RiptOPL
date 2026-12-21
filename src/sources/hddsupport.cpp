@@ -324,9 +324,12 @@ constexpr int HDD_ART_QUIESCE_MS = 6000;
 // device RPC may take several seconds and cannot always be interrupted.
 static bool hddQuiesceArtForRemount(void)
 {
-    cacheHoldArtStarts();
+    const bool alreadyHeld = cacheArtStartsHeld();
+    if (!alreadyHeld)
+        cacheHoldArtStarts();
     const bool idle = cacheCancelPendingImageLoadsTimed(HDD_ART_QUIESCE_MS) != 0;
-    cacheResumeArtStarts();
+    if (!alreadyHeld)
+        cacheResumeArtStarts();
     return idle;
 }
 // How long the menu thread waits for the I/O worker to go idle before it uses pfs0:/pfs1: or the VCD list the

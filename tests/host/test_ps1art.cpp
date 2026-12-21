@@ -202,6 +202,11 @@ static void resetRows()
 
 int main()
 {
+    CHECK(!cacheArtStartsHeld());
+    cacheHoldArtStarts();
+    CHECK(cacheArtStartsHeld());
+    cacheResumeArtStarts();
+    CHECK(!cacheArtStartsHeld());
     CHECK(!artLoadExactArchive("mass0:/ART/art.tar", 100));
     CHECK(!artLoadExactArchive("mass0:/ART/art.tar", 100));
     CHECK(gTarLoadAttempts == 1);
