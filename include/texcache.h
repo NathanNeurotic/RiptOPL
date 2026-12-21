@@ -51,7 +51,7 @@ typedef struct
     // bumps the global; a memo from an older generation is ignored, so "new art may have appeared"
     // (applyConfig, a list rebuild) makes rows re-probe exactly as it always claimed to.
     unsigned int failEpoch;
-    // 1: archive was cold; 2: a visible request must check the shared archive.
+    // 1: archive was cold; 2: shared lookup needed; 3: archive load failed.
     unsigned char tarDeferred;
     unsigned int tarDeferredEpoch;
 
@@ -92,6 +92,7 @@ public:
     int slotKeyedOther(int i, const char *value) const;
     // True only for a confirmed absence in the current fail generation (including keyed misses).
     bool isKnownAbsent(int cacheId, int uid) const;
+    bool isDeferred(int cacheId, int uid) const;
     /// 1 when slot `i` is still this row's (UID matches), keyed `value`, and marked as its name fallback.
     int holdsFallback(int i, int uid, const char *value) const;
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.

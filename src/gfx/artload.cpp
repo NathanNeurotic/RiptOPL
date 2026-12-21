@@ -349,7 +349,7 @@ int ImageCache::adoptFallback(short mode, const char *name, int *cacheId, int *u
         if (entry->qr == NULL && entry->lastUsed == 0) {
             // The name is parked absent too. Only this generation's park answers for both values;
             // the name claim that parked it was made right after the id's absence in that same one.
-            if (entry->failEpoch != gArtW.failEpoch)
+            if (entry->tarDeferred || entry->failEpoch != gArtW.failEpoch)
                 return 0;
             *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
             *uid = (int)gArtW.failEpoch;
@@ -903,6 +903,8 @@ static void cacheLoadImage(load_image_request_t *req)
         else if (req->artArchive > 0 && req->artArchivePath != NULL) {
             if (artLoadExactArchive(req->artArchivePath, req->failEpoch))
                 result = artTarLoadImageExact(req->value, req->cache->suffix(), &staged);
+            else
+                tarDeferred = 3;
             if (result < 0 && req->artSharedFallback) {
                 // Keep the existing shared-archive workflow for visible rows.
                 // Speculation stays on the row's own device.
@@ -998,7 +1000,7 @@ static void cacheLoadImage(load_image_request_t *req)
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
         req->entry->tarDeferred = tarDeferred;
-        req->entry->tarDeferredEpoch = gArtW.archiveEpoch;
+        req->entry->tarDeferredEpoch = tarDeferred == 3 ? (unsigned int)clock() : gArtW.archiveEpoch;
     }
     gArtW.noteRead(req->cache, req->entry->sourceMode, req->value, false);
     req->entry->qr = NULL;

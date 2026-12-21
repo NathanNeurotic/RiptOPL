@@ -116,6 +116,7 @@ static void publishFailure(FailedRequest *req, int result, bool tarDeferred = fa
 
 HARNESS = r'''
 #include <cassert>
+#include <ctime>
 #include <initializer_list>
 #include <stdio.h>
 #include <string.h>
@@ -219,6 +220,9 @@ int main(void)
         assert(cacheRetryDeferredArt(1, 4, 5, true));
         assert(!cacheRetryDeferredArt(2, 4, 5, true));
         assert(cacheRetryDeferredArt(2, 4, 4, false));
+        unsigned int now = (unsigned int)clock();
+        assert(!cacheRetryDeferredArt(3, now, 0, false));
+        assert(cacheRetryDeferredArt(3, now - 31u * 1000u * 1000u, 0, false));
     }
     for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
         FailedSlot slot = {1, 0};
