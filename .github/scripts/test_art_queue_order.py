@@ -126,12 +126,12 @@ worker = read('src/gfx/artload.cpp')
 errors = read('include/textures.h')
 functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
 functions += '''
-struct FailedSlot { int lastUsed, failEpoch, sourceMode; };
+struct FailedSlot { int lastUsed, failEpoch, sourceMode; unsigned char tarDeferred; };
 struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
 static struct { int transientFail, paused, running; unsigned int focusEpoch; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
-static void publishFailure(FailedRequest *req, int result) {
+static void publishFailure(FailedRequest *req, int result, bool tarDeferred) {
 ''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    gArtW.noteRead(', 1)[0] + '''
 }
 '''
@@ -219,16 +219,22 @@ int main(void)
     for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
         FailedSlot slot = {1, 0};
         FailedRequest req = {&slot, 0, 42};
-        publishFailure(&req, result);
+        publishFailure(&req, result, false);
         bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
         if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42) || gArtW.paused != retry)
             return 1;
         gArtW.paused = 0;
         req.abortRequested = 1;
-        publishFailure(&req, result);
+        publishFailure(&req, result, false);
         if (slot.lastUsed != -1 || gArtW.paused) // a cancelled read says nothing about the picture
             return 1;
     }
+    FailedSlot deferredSlot = {1, 0, 0, 0};
+    FailedRequest deferredReq = {&deferredSlot, 0, 42};
+    publishFailure(&deferredReq, ERR_BAD_FILE, true);
+    if (deferredSlot.lastUsed != 0 || deferredSlot.failEpoch != 42 || deferredSlot.tarDeferred != 1)
+        return 1; // a skipped speculative TAR lookup must be retryable, not a confirmed absence
+
     // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The
     //    ones already passed stay queued (they are still on screen as neighbours). The cover the user
     //    is LOOKING AT must be read first -- under #770's FIFO tier it was read last.
