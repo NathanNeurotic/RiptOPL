@@ -91,8 +91,9 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize);
 void tarInvalidate(TarKind kind);
 
 const char *tarGetDevicePrefix(TarKind kind);
-// True only when ART archive lookup has settled and cannot probe/read a different device:
-// no archive was found, or the generic archive is already indexed on sourcePrefix.
+// True only after the generic archive sweep has settled and cannot probe/read a different device:
+// no archive was found, or the generic archive is indexed on sourcePrefix. Exact-path loads and
+// partially built indexes are never safe for speculative lookup.
 int tarCanUseForLookahead(TarKind kind, const char *sourcePrefix);
 
 // A theme packed as one archive, THM/thm_<Name>.tar: the files of its folder at the top (an enclosing thm_<Name>/

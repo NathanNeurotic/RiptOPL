@@ -599,7 +599,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         return NULL;
     }
 
-""    // A focus change keeps old Lane-4 requests briefly so this frame can adopt overlapping covers.
+    // A focus change keeps old Lane-4 requests briefly so this frame can adopt overlapping covers.
     // If a foreground miss still has no claimable slot, reclaim only stale lookahead and retry.
     // Current-focus lookahead, queued visible art, and textures stamped this frame remain protected.
     if (!lookahead && oldestEntry == NULL && gArtQ.queued() > 0) {
