@@ -118,9 +118,8 @@ bring-up / unusable-IP fallback, and the misplaced RA settings rows.</p>
 PRs #702–#705: an SCPH-50001 with an expansion-bay network adapter, a static IP and <a href="https://github.com/hacan359/xerabora">xeRAbora</a>
 v0.1.0-alpha.10. Launched from MMCE, Need for Speed: Underground 2 streamed 25,200 snapshots with none
 lost and unlocked an achievement with the overlay on screen; the same build also tracked the game from
-USB. That is one console, one game and a static address. DHCP, the other launch paths and the edge
-cases below remain development-grade and should still be validated individually before being treated
-as finished.</p>
+USB. That first session was one console, one game and a static address.</p>
+<p>A separate test (<a href="https://github.com/NathanNeurotic/RiptOPL/issues/850">#850</a>) on an SCPH-90010 confirms the RA kit's NULD runtime over UDPFS Files with Persona 3 FES (SLUS_216.21 undub) and xeRAbora v2.5.0: LIVE showed the console and active set, with 2,712 snapshots and 2 skipped; FMV/cutscenes streamed normally. The report does not confirm an achievement unlock or gold overlay. DHCP, other launch paths and the edge cases below remain development-grade and should still be validated individually before being treated as finished.</p>
 <table>
 <thead>
 <tr>
@@ -241,6 +240,11 @@ run one achievement service per PC.</p>
 <code>&lt;device&gt;/RA/&lt;serial&gt;.wl</code> if the game is tracked.</li>
 <li><strong>test PC link</strong> — confirms the console can find the client at all, without touching a game.</li>
 </ul>
+<p>With <strong>UDPFS Files</strong> selected, the menu-side <code>mstack:</code> exchange is intended to carry these requests, but
+<a href="https://github.com/NathanNeurotic/RiptOPL/issues/850">#850</a> reports that both menu actions time out on
+hardware even though the subsequent NULD game launch streams telemetry. Until that menu-side path is
+verified, use SMB to generate the <code>.wl</code>: switch to SMB, restart RiptOPL, run the support check, then switch
+back to UDPFS and restart before launching. The <code>.wl</code> remains in the shared folder's <code>RA/</code> directory.</p>
 <p>A game the console has a watch list for shows the badge and the cover mark after the next list
 refresh. Switch telemetry on and launch it.</p>
 <p>One per-game setting, on the game's <strong>Modes</strong> page:</p>
@@ -267,8 +271,8 @@ client for its watch list. The check runs in the background and reports its resu
 <code>mc0:/OPL/RA/SLUS_201.74.wl</code> and <code>mc0:/OPL/RA/hashes.txt</code>. The settings device must remain available
 through the support check and launch preparation. RiptOPL also keeps the returned list in
 memory for the current session, so a failed file save does not discard that result.
-If the menu is using UDPBD or UDPFS, switch that network protocol off before asking the PC client
-for support; it cannot take over their network stack. A previously saved watch list can still be used.</p>
+If the menu is using UDPBD, switch that network protocol off before asking the PC client for support;
+UDPBD cannot share the adapter with the menu's network stack. A previously saved watch list can still be used.</p>
 <p><strong>Launch PS2 Disc</strong> keeps the existing normal disc boot path. Use it when you want to launch
 without achievements, including when the PC has no watch list for that game.</p>
 <p>The RA path retains the console's physical-disc drivers and PS2LOGO authentication, then adds the
@@ -316,11 +320,19 @@ path. Disc boot, telemetry across game IOP resets and the IGR return path still 
 </tr>
 <tr>
 <td>Neutrino core (<code>$CoreLoader</code>)</td>
-<td>RA kit's NULD (formerly ORBIT) runtime only (below); <strong>not hardware-tested</strong></td>
+<td>RA kit's NULD (formerly ORBIT) runtime only (below); <strong>hardware-tested over UDPFS Files</strong> (#850). Other Neutrino launch paths remain unverified.</td>
 </tr>
 <tr>
-<td>UDPFS (Files and Image)</td>
-<td>Files and Image default to the RA kit's NULD (formerly ORBIT) runtime. Choosing <code>&lt;OPL&gt;</code> per game now streams RA telemetry and network gamepad over the shared UDPFS ministack (<code>raudp_ms.irx</code>); <strong>NOT TESTED on hardware</strong></td>
+<td>UDPFS Files → NULD</td>
+<td>Default core; <strong>hardware-tested</strong> on SCPH-90010 with Persona 3 FES (SLUS_216.21 undub), xeRAbora v2.5.0: LIVE showed the console and set active; 2,712 snapshots, 2 skipped (#850). The report does not confirm an achievement unlock or gold overlay.</td>
+</tr>
+<tr>
+<td>UDPFS Image → NULD</td>
+<td>Uses the RA kit's NULD runtime by default; <strong>not hardware-tested</strong>.</td>
+</tr>
+<tr>
+<td>UDPFS Files/Image → <code>&lt;OPL&gt;</code></td>
+<td>The optional OPL-core path uses the shared UDPFS ministack (<code>raudp_ms.irx</code>) for RA telemetry and network gamepad; <strong>not hardware-tested</strong></td>
 </tr>
 <tr>
 <td>UDPBD on <code>&lt;OPL&gt;</code></td>
@@ -368,7 +380,9 @@ made (no NULD runtime, no companion address, a failed write, or the two argument
 Neutrino's 256-byte budget) launches the game without achievements and says so. <strong>RiptOPL does not claim
 console unlock cards, and remote reset is not provided by this runtime</strong>; unlocks appear on the companion.
 NULD v1.2.14 can show an unlock box and pause the game for about 2.5 s when the client sends <code>RAU1</code>; RiptOPL
-hands over no titles for it, and client support for <code>RAU1</code> is unverified. <strong>NOT TESTED on hardware.</strong></p>
+hands over no titles for it, and client support for <code>RAU1</code> is unverified. <strong>The <code>RAU1</code> unlock-box/pause
+behavior remains untested on hardware.</strong> The base NULD telemetry path is hardware-confirmed over UDPFS Files
+in #850; see the launch-path table above.</p>
 <h3 id="do-not-expect-a-game-with-achievements-to-run-from-a-network-share">Do not expect a game with achievements to run from a network share</h3>
 <p>A game that streams its own disc over the NIC is competing with telemetry for that NIC. This build no
 longer <em>reads</em> from the network in play on such a launch — <code>raudp</code> stops walking the SMAP receive ring
@@ -799,8 +813,18 @@ crash. That is the ceiling — GS raster timing and real SMAP behaviour are not 
 </tr>
 <tr>
 <td>8</td>
-<td>Menu check, protocol = UDPBD / UDPFS</td>
+<td>Menu check, protocol = UDPBD</td>
 <td>clean refusal + hash written to <code>RA/hashes.txt</code>, no wedge</td>
+</tr>
+<tr>
+<td>8a</td>
+<td>Menu check, protocol = UDPFS Files</td>
+<td>the <code>mstack:</code> exchange reaches xeRAbora and writes <code>.wl</code>; #850 reports both menu actions timing out on hardware, so this remains unverified (use the SMB workaround above)</td>
+</tr>
+<tr>
+<td>8b</td>
+<td>UDPFS Files game through RA-kit NULD, valid <code>.wl</code></td>
+<td>xeRAbora LIVE shows the active set and receives snapshots; #850 observed 2,712 snapshots and 2 skipped on SCPH-90010. Verify unlock/overlay separately.</td>
 </tr>
 <tr>
 <td>9</td>
