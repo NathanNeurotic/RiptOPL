@@ -91,6 +91,12 @@ Two actions on a game's own menu:
   `<device>/RA/<serial>.wl` if the game is tracked.
 * **test PC link** — confirms the console can find the client at all, without touching a game.
 
+With **UDPFS Files** selected, the menu-side `mstack:` exchange is intended to carry these requests, but
+[#850](https://github.com/NathanNeurotic/RiptOPL/issues/850) reports that both menu actions time out on
+hardware even though the subsequent NULD game launch streams telemetry. Until that menu-side path is
+verified, use SMB to generate the `.wl`: switch to SMB, restart RiptOPL, run the support check, then switch
+back to UDPFS and restart before launching. The `.wl` remains in the shared folder's `RA/` directory.
+
 A game the console has a watch list for shows the badge and the cover mark after the next list
 refresh. Switch telemetry on and launch it.
 
@@ -121,8 +127,8 @@ Disc watch lists and hash logs use `RA/` inside the active settings folder: for 
 `mc0:/OPL/RA/SLUS_201.74.wl` and `mc0:/OPL/RA/hashes.txt`. The settings device must remain available
 through the support check and launch preparation. RiptOPL also keeps the returned list in
 memory for the current session, so a failed file save does not discard that result.
-If the menu is using UDPBD or UDPFS, switch that network protocol off before asking the PC client
-for support; it cannot take over their network stack. A previously saved watch list can still be used.
+If the menu is using UDPBD, switch that network protocol off before asking the PC client for support;
+UDPBD cannot share the adapter with the menu's network stack. A previously saved watch list can still be used.
 
 **Launch PS2 Disc** keeps the existing normal disc boot path. Use it when you want to launch
 without achievements, including when the PC has no watch list for that game.
@@ -150,8 +156,10 @@ Telemetry lives inside OPL's own loader core, which only exists for launches OPL
 | MMCE | yes |
 | Physical PS2 disc, **RA: launch disc** | implemented; **not hardware-tested** |
 | HTTP | local watch-list loading is wired into OPL-core launch; combined HTTP/RA operation is not hardware-validated, and it shares the ETH/SMB risk below |
-| Neutrino core (`$CoreLoader`) | RA kit's NULD (formerly ORBIT) runtime only (below); **not hardware-tested** |
-| UDPFS (Files and Image) | Files and Image default to the RA kit's NULD (formerly ORBIT) runtime. Choosing `<OPL>` per game now streams RA telemetry and network gamepad over the shared UDPFS ministack (`raudp_ms.irx`); **NOT TESTED on hardware** |
+| Neutrino core (`$CoreLoader`) | RA kit's NULD (formerly ORBIT) runtime only (below); **hardware-tested over UDPFS Files** (#850). Other Neutrino launch paths remain unverified. |
+| UDPFS Files → NULD | Default core; **hardware-tested** on SCPH-90010 with Persona 3 FES (SLUS_216.21 undub), xeRAbora v2.5.0: LIVE showed the console and set active; 2,712 snapshots, 2 skipped (#850). The report does not confirm an achievement unlock or gold overlay. |
+| UDPFS Image → NULD | Uses the RA kit's NULD runtime by default; **not hardware-tested**. |
+| UDPFS Files/Image → `<OPL>` | The optional OPL-core path uses the shared UDPFS ministack (`raudp_ms.irx`) for RA telemetry and network gamepad; **not hardware-tested** |
 | UDPBD on `<OPL>` | **no** telemetry: OPL's RA module cannot share the adapter with the UDPBD driver |
 | PS1 / USB VCD (POPStarter) | yes, through its own module (below); **NOT TESTED on hardware** |
 | PS1 / Ember, MMCE, APA HDD, SMB and non-USB BDM | **no** |
@@ -193,7 +201,9 @@ made (no NULD runtime, no companion address, a failed write, or the two argument
 Neutrino's 256-byte budget) launches the game without achievements and says so. **RiptOPL does not claim
 console unlock cards, and remote reset is not provided by this runtime**; unlocks appear on the companion.
 NULD v1.2.14 can show an unlock box and pause the game for about 2.5 s when the client sends `RAU1`; RiptOPL
-hands over no titles for it, and client support for `RAU1` is unverified. **NOT TESTED on hardware.**
+hands over no titles for it, and client support for `RAU1` is unverified. **The `RAU1` unlock-box/pause
+behavior remains untested on hardware.** The base NULD telemetry path is hardware-confirmed over UDPFS Files
+in #850; see the launch-path table above.
 
 ### Do not expect a game with achievements to run from a network share
 
@@ -601,7 +611,9 @@ Hand testers a **run-pinned nightly.link build**, never a bare artifact link.
 | 5 | SMB launch with telemetry | the game's own SMB stream unaffected |
 | 6 | Menu check, protocol = SMB | title + counts, `.wl` written |
 | 7 | Menu check, protocol = Off | RA raises the stack, same result |
-| 8 | Menu check, protocol = UDPBD / UDPFS | clean refusal + hash written to `RA/hashes.txt`, no wedge |
+| 8 | Menu check, protocol = UDPBD | clean refusal + hash written to `RA/hashes.txt`, no wedge |
+| 8a | Menu check, protocol = UDPFS Files | the `mstack:` exchange reaches xeRAbora and writes `.wl`; #850 reports both menu actions timing out on hardware, so this remains unverified (use the SMB workaround above) |
+| 8b | UDPFS Files game through RA-kit NULD, valid `.wl` | xeRAbora LIVE shows the active set and receives snapshots; #850 observed 2,712 snapshots and 2 skipped on SCPH-90010. Verify unlock/overlay separately. |
 | 9 | Neutrino-core game | clean refusal, no hash attempt |
 | 10 | PS1/VCD entry | clean refusal |
 | 11 | HDD/APA entry | the read-only check maps the HDL extents; a watch list still loads |
