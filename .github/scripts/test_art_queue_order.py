@@ -93,6 +93,7 @@ functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig
     'void ArtQueue::pushFront(',
     'void ArtQueue::promote(',
     'void ArtQueue::promoteVisible(',
+    'load_image_request_t *ArtQueue::detachAll(',
     'load_image_request_t *ArtQueue::pop(',
     'bool ArtQueue::hasForegroundPending(',
 )) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
