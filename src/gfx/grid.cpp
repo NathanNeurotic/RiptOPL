@@ -720,7 +720,7 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
         !item->item.isFolder && selected->cache->count() > perPage + 2) {
         item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
         const char *selStartup = list != NULL ? gsOf(list)->startup(list, item->item.id) : NULL;
-        const int maxWarm = thmWarmRadius(list, selStartup, selected->cache->count(), selFront != NULL);
+        const int maxWarm = thmWarmRadius(list, selStartup, selected->cache->count());
         const int budget = selected->cache->count() - perPage - 2;
         const int warmCount = budget < maxWarm ? budget : maxWarm;
         struct submenu_list *cand = sGridNavBackwards ? (pageFirst != NULL ? pageFirst->prev : NULL) : cell;

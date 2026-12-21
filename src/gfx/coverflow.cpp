@@ -188,7 +188,6 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
     // Submit the selected cover before the left-to-right draw loop so the FIFO
     // cannot place neighbouring covers ahead of it on a cold cache.
     image_cache_t *centerCache = NULL;
-    bool centerLoaded = false;
     if (covers[centerIdx]) {
         mutable_image_t *centerImg = (mutable_image_t *)thmGetElemForItem(menu, covers[centerIdx], elem)->extended;
         if (centerImg) {
@@ -198,7 +197,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
             // with neighbours already in flight from earlier frames the centre cover -- the one the
             // user is looking at -- was turned away and re-asked next frame, behind the same
             // backlog. Coverflow was left out when the list draw path got this treatment.
-            centerLoaded = getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1) != NULL;
+            getGameImageTextureEx(centerImg->cache, sourceList, &covers[centerIdx]->item, 1);
         }
     }
 
@@ -242,7 +241,7 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
     if (covers[centerIdx] && !covers[centerIdx]->item.isFolder && centerCache != NULL) {
         item_list_t *list = static_cast<item_list_t *>(sourceList);
         const char *selStartup = list != NULL ? gsOf(list)->startup(list, covers[centerIdx]->item.id) : NULL;
-        const int warmRadius = thmWarmRadius(list, selStartup, centerCache->count(), centerLoaded);
+        const int warmRadius = thmWarmRadius(list, selStartup, centerCache->count());
         const int visFirst = COVERFLOW_PAD;
         const int visLast = coverTotal - COVERFLOW_PAD;
         int visMaxDist = centerIdx - visFirst;

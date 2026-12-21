@@ -665,5 +665,60 @@ int main()
         cacheDestroyCache(covCache);
     }
 
+    // Covers asked for ahead of the cursor (issue 835).
+    {
+        const int onScreen = 0, ahead = ART_REQUEST_LOOKAHEAD;
+        auto ask = [](image_cache_t *cache, int r, int how) {
+            return cacheGetTextureEx(cache, &source, &rows[r].cacheId, &rows[r].uid, rows[r].name, how);
+        };
+        // They wait behind everything on screen, and once their own row is on screen they take the place of any other
+        // art of their kind: covers, then the background, then icons.
+        resetRows();
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 8), *bg = cacheInitCache(0, "ART", 1, "BG", 3);
+        image_cache_t *icon = cacheInitCache(0, "ART", 1, "ICO", 3);
+        guiFrameId++;
+        ask(cache, 0, ahead);
+        ask(cache, 1, ahead);
+        ask(cache, 2, ahead);
+        ask(icon, 4, ahead);
+        ask(bg, 3, onScreen);
+        for (int f = 0; f < 2; f++) { // drawn again while it waits: that must not move it again
+            guiFrameId++;
+            ask(cache, 1, onScreen);
+            ask(cache, 2, onScreen);
+            ask(icon, 4, onScreen);
+        }
+        const int order[] = {2, 1, 3, 4, 0};
+        for (int r : order) {
+            load_image_request_t *req = gArtQ.pop();
+            CHECK(req != NULL && !strcmp(req->value, rows[r].name));
+            cacheLoadImage(req);
+        }
+        CHECK(gArtQ.pop() == NULL);
+        cacheDestroyCache(cache);
+        cacheDestroyCache(bg);
+        cacheDestroyCache(icon);
+
+        // They leave two slots free, so the next cover on screen never has to wait for one.
+        resetRows();
+        cache = cacheInitCache(0, "ART", 1, "COV", 8);
+        for (int f = 0; f < 2; f++, drainWorker()) {
+            guiFrameId++;
+            for (int r = 0; r < 4; r++)
+                ask(cache, r, onScreen);
+        }
+        guiFrameId++;
+        for (int r = 0; r < 4; r++)
+            CHECK(ask(cache, r, onScreen) != NULL);
+        for (int r = 4; r < 8; r++)
+            ask(cache, r, ahead);
+        CHECK(gArtQ.queued() == 2 && rows[6].cacheId == -1 && rows[7].cacheId == -1);
+        ask(cache, 6, onScreen);
+        ask(cache, 7, onScreen);
+        CHECK(gArtQ.queued() == 4 && rows[6].cacheId >= 0 && rows[7].cacheId >= 0);
+        drainWorker();
+        cacheDestroyCache(cache);
+    }
+
     TEST_DONE("ps1art");
 }

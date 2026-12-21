@@ -79,8 +79,9 @@ public:
 
     void push(load_image_request_t *req);
     void pushFront(load_image_request_t *req);
-    // Move a queued request to the head in O(1); no-op for the running request or one at the head.
-    void promote(load_image_request_t *req);
+    // Move a queued request to the head of a lane in O(1); no-op for the running request, one already there, and one
+    // in a better lane.
+    void promote(load_image_request_t *req, unsigned char tier = ART_TIER_PRIORITY);
     // Called ONLY by the worker. NULL when empty, or when the head is an SIO2 cover and the user is
     // holding a direction.
     load_image_request_t *pop();

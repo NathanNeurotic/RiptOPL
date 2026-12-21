@@ -37,14 +37,14 @@ void ArtQueue::pushFront(load_image_request_t *req)
     EIntr();
 }
 
-void ArtQueue::promote(load_image_request_t *req)
+void ArtQueue::promote(load_image_request_t *req, unsigned char tier)
 {
     if (req == NULL)
         return;
 
     DIntr();
-    // Guard against promoting the request the worker is already executing, or one already at lane 0 head.
-    if (current_ != req && req->queueEpoch == epoch_ && (req->prev != NULL || req->tier != ART_TIER_PRIORITY)) {
+    // Guard against promoting the request the worker is already executing, or one already at the lane's head.
+    if (current_ != req && req->queueEpoch == epoch_ && (req->tier > tier || (req->tier == tier && req->prev != NULL))) {
         int oldLane = req->tier < ART_QUEUE_LANES ? (int)req->tier : ART_QUEUE_LANES - 1;
         load_image_request_t *prev = req->prev;
         load_image_request_t *next = req->next;
@@ -58,14 +58,14 @@ void ArtQueue::promote(load_image_request_t *req)
         else
             tails_[oldLane] = prev;
 
-        req->tier = ART_TIER_PRIORITY;
+        req->tier = tier;
         req->prev = NULL;
-        req->next = heads_[ART_TIER_PRIORITY];
-        if (heads_[ART_TIER_PRIORITY])
-            heads_[ART_TIER_PRIORITY]->prev = req;
+        req->next = heads_[tier];
+        if (heads_[tier])
+            heads_[tier]->prev = req;
         else
-            tails_[ART_TIER_PRIORITY] = req;
-        heads_[ART_TIER_PRIORITY] = req;
+            tails_[tier] = req;
+        heads_[tier] = req;
     }
     EIntr();
 }

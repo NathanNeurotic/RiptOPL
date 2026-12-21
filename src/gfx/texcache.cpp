@@ -373,6 +373,15 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
 }
 
+// The queue lane of art that is on screen and not the selected cover.
+static unsigned char cacheOnScreenTier(const image_cache_t *cache)
+{
+    const char *suffix = cache->suffix() != NULL ? cache->suffix() : "";
+    if (strcmp(suffix, "COV") == 0)
+        return ART_TIER_VISIBLE;
+    return strcmp(suffix, "BG") == 0 ? ART_TIER_BACKGROUND : ART_TIER_SECONDARY;
+}
+
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
 {
     int i, rtime;
@@ -422,12 +431,14 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     if (req != NULL) {
                         // Any pending cover touched by THIS frame is still useful to the new
                         // selection neighborhood. Adopt it into the current generation even when
-                        // it is merely a neighbour; only the highlighted cover gets queue promotion.
+                        // it is merely a neighbour.
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
                         if (isPriority && !(req->sio2 && gArtQ.navActive()))
                             gArtQ.promote(req);
+                        else if (!lookahead && req->tier == ART_TIER_LOOKAHEAD)
+                            gArtQ.promote(req, cacheOnScreenTier(cache)); // asked for ahead, now on screen
                     }
                     return NULL;
                 } else if (entry->lastUsed == 0) {
@@ -479,12 +490,14 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     if (req != NULL) {
                         // Any pending cover touched by THIS frame is still useful to the new
                         // selection neighborhood. Adopt it into the current generation even when
-                        // it is merely a neighbour; only the highlighted cover gets queue promotion.
+                        // it is merely a neighbour.
                         // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
                         // the OLD generation and the worker discarded work the new frame still wanted.
                         req->focusEpoch = gArtW.focusEpoch;
                         if (isPriority && !(req->sio2 && gArtQ.navActive()))
                             gArtQ.promote(req);
+                        else if (!lookahead && req->tier == ART_TIER_LOOKAHEAD)
+                            gArtQ.promote(req, cacheOnScreenTier(cache)); // asked for ahead, now on screen
                     }
                     return NULL;
                 }
@@ -562,14 +575,16 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // loading, left about one cover of lead per side in a fast scroll. Lookahead sits in Lane 4, so the
     // queue still serves selected, visible and background art first, and the art thread runs below
     // every other thread (ART_THREAD_PRIORITY), so a deep queue only uses CPU nothing else wants.
-    int inFlight = 0;
+    int taken = 0; // slots a cover on screen could not claim: being loaded, or drawn in this frame
 
     for (i = 0; i < cache->count_; i++) {
         currEntry = &cache->content_[i];
         if (currEntry->qr) {
-            inFlight++;
+            taken++;
             continue;
         }
+        if (currEntry->lastUsed == guiFrameId)
+            taken++;
         if (navHoldsCache && currEntry->lastUsed > 0)
             continue; // holds a decoded image; leave it alone until the scroll stops
         if (currEntry->lastUsed < rtime) {
@@ -579,7 +594,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         }
     }
 
-    if (lookahead && inFlight >= cache->count_ - 2) {
+    if (lookahead && taken >= cache->count_ - 2) {
         *cacheId = -1;
         return NULL;
     }
@@ -636,16 +651,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->queueEpoch = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread
         req->psbbn = 0;
-        if (isPriority)
-            req->tier = ART_TIER_PRIORITY;
-        else if (lookahead)
-            req->tier = ART_TIER_LOOKAHEAD;
-        else if (cache->suffix_ != NULL && strcmp(cache->suffix_, "COV") == 0)
-            req->tier = ART_TIER_VISIBLE;
-        else if (cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
-            req->tier = ART_TIER_BACKGROUND;
-        else
-            req->tier = ART_TIER_SECONDARY;
+        req->tier = isPriority ? ART_TIER_PRIORITY : lookahead ? ART_TIER_LOOKAHEAD : cacheOnScreenTier(cache);
 
         cacheClearItem(oldestEntry, 1);
         oldestEntry->sourceMode = list->mode;
