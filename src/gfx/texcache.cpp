@@ -382,7 +382,7 @@ static bool cacheCanWarmArtLookahead(item_list_t *list)
     // speculative BDM read start that sweep or read an archive from another device. The normal
     // selected/visible request still performs the full lookup; lookahead resumes once the sweep
     // has settled with no archive, or with an archive on this BDM device.
-    const char *sourcePrefix = gsOf(list)->prefix(list);
+    const char *sourcePrefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
     return tarCanUseForLookahead(TAR_KIND_ART, sourcePrefix);
 }
 
