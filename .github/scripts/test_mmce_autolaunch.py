@@ -58,8 +58,11 @@ program = defines + r"""
 #define diagLog(...) ((void)0)
 #define DEBUG_PRINTF(...) ((void)0)
 #define _l(x) 0
-int warnings;
-namespace host { struct Ui { void warning(int,int) { ++warnings; } }; Ui ui(){ return {}; } }
+int warnings, message;
+namespace host {
+struct Ui { void warning(int, int) { ++warnings; } void toastId(int id) { message = id; } };
+Ui ui() { return {}; }
+}
 int gMMCEIGRSlot, gMMCEEnableGameID, loads, pings, sends, failed;
 int gAutoLaunchBDMGame = 1, gAutoLaunchGame = 0;
 struct config_set_t { int gameid, migrated, igr; };
@@ -73,7 +76,7 @@ int configGetInt(config_set_t *cfg, const char *key, int *out) {
 }
 void mmceLoadModules() { ++loads; }
 constexpr int MMCE_MODE_COUNT = 2;
-int boots, message;
+int boots;
 int fileXioDevctl(const char *device, int cmd, void *data, int size, void *, int) {
     if (cmd == 1) ++pings;
     else if (cmd == 4) {
@@ -93,9 +96,7 @@ struct MmceSupport {
 MmceSupport gMmceSupport;
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
-constexpr int MMCE_ART_ABORT_WAIT_TICKS = 500;
 enum { _STR_MMCE_BOOTCARD_LOADED = 1, _STR_MMCE_BOOTCARD_NO_CARD };
-void guiShowToastId(int id) { message = id; }
 """ + function(mmce, "static void mmceSendBootCard(") + r"""
 const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
 int records;

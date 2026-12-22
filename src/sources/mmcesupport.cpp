@@ -286,7 +286,7 @@ static void mmceSendBootCard(void)
         if ((gMMCEIGRSlot == 0 || ((gMMCEIGRSlot >> slot) & 1)) && fileXioDevctl(device, 0x1, NULL, 0, NULL, 0) >= 0)
             loaded += fileXioDevctl(device, 0x4, &bootCard, sizeof(bootCard), NULL, 0) >= 0;
     }
-    guiShowToastId(loaded ? _STR_MMCE_BOOTCARD_LOADED : _STR_MMCE_BOOTCARD_NO_CARD);
+    host::ui().toastId(loaded ? _STR_MMCE_BOOTCARD_LOADED : _STR_MMCE_BOOTCARD_NO_CARD);
 }
 
 void mmceLoadBootCard(void)
