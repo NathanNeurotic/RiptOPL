@@ -363,7 +363,7 @@ if table:
 build_fn = function(INDEX, "ArtIndex::Dir *ArtIndex::build(")
 if "errno = 0;" not in build_fn or "readError = errno;" not in build_fn:
     failures.append("The art index must distinguish end of directory from a readdir I/O error")
-if not 0 <= build_fn.find("if (readError != 0)") < build_fn.find("slot->valid = 1;"):
+if not 0 <= build_fn.find("|| readError != 0") < build_fn.find("slot->valid = 1;"):
     failures.append("An incomplete listing must be rejected before the slot is published")
 
 if failures:

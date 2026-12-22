@@ -1134,9 +1134,9 @@ void menuUpdateHook()
             invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
             // The listing is only as current as the device it was read from. A hardware event describes
-            // massN: only (see below), so it drops only the BDM listings, an exFAT HDD's among them. An APA
-            // HDD's ART folder (pfs0:) is still what it was, and listing it again costs a whole directory
-            // sweep on the art worker.
+            // massN: only (see below), so only BDM listings are in question, and those of drives that are still
+            // mounted stay. An APA HDD's ART folder (pfs0:) is still what it was, and listing it again costs a
+            // whole directory sweep on the art worker.
             if (forced)
                 artIndexInvalidate();
             else
@@ -1373,6 +1373,7 @@ void reset(void)
     bdmIopWasReset();
     hddIopWasReset();
     mmceIopWasReset();
+    artIndexIopWasReset();
     udpfsIopWasReset();
 
     bootTrace("memory card library");

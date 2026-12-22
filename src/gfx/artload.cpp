@@ -459,7 +459,7 @@ static int artCancel(bool (*drop)(const load_image_request_t *), int ms)
 
     artIndexRequestDiscardPending();
     cacheWakeArtWorker(); // a sleeping worker has to let go of a half-read folder index
-    while (artDrop(drop) || artIndexPendingBusy()) {
+    while (artDrop(drop) || artIndexHasPending()) {
         if (ms-- <= 0)
             return 0;
         DelayThread(1000);
@@ -676,8 +676,7 @@ static void cacheArtWorkerThread(void *arg)
     while (!gArtW.terminate) {
         if (gArtW.loadsCancelled || gArtQ.holding() || artIndexCancelPendingRequested()) {
             artIndexAbortPending();
-        } else if (gArtQ.queued() == 0 && artIndexHasPending()) {
-            artIndexPumpPending(64);
+        } else if (gArtQ.queued() == 0 && artIndexPumpPending()) {
             RotateThreadReadyQueue(ART_THREAD_PRIORITY);
             continue;
         }

@@ -953,7 +953,8 @@ static int texReadData(GSTEXTURE *texture, png_structp pngPtr, png_infop infoPtr
     return 0;
 }
 
-static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const void *memBuf, u32 memSize)
+// openMode: open()'s mode for filePath, which may say where the file is in its folder (artIndexMayExist).
+static int texLoadAll(GSTEXTURE *texture, const char *filePath, int openMode, int texId, const void *memBuf, u32 memSize)
 {
     png_texture_t pngTexture = {NULL, 0, 0, NULL}; // this load's palette, see texPrepareClut
     int fd = -1;
@@ -1008,7 +1009,7 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
             int menuAtOpen = ioGetPending(IO_MENU_UPDATE_DEFFERED);
             int bgmAtOpen = gBgmInRead;
             clock_t openStart = clock();
-            fd = open(filePath, O_RDONLY, 0);
+            fd = open(filePath, O_RDONLY, openMode);
             gTexLastOpenMs = (int)((clock() - openStart) / 1000);
             if (gTexLastOpenMs > gTexWorstOpenMs) {
                 gTexWorstOpenMs = gTexLastOpenMs;
@@ -1060,7 +1061,7 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
             readFunction = &texReadMemBoundedFunction;
         } else {
             errno = 0;
-            fd = open(filePath, O_RDONLY, 0);
+            fd = open(filePath, O_RDONLY, openMode);
             if (fd < 0) {
                 // Diagnostic (debug builds only): make a stale/mis-keyed ART folder self-evident.
                 // The "no art on HDD" report is usually content -- grep this path to compare the active
@@ -1204,29 +1205,29 @@ static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const
 }
 
 // A picture of a theme packed as one .tar comes from the archive (tar.h tarThemeRead), never the device path.
-static int texLoad(GSTEXTURE *texture, const char *filePath)
+static int texLoad(GSTEXTURE *texture, const char *filePath, int openMode)
 {
     void *buf;
     int size, result;
     int inTar = tarThemeRead(filePath, &buf, &size);
 
     if (inTar == 0)
-        return texLoadAll(texture, filePath, -1, NULL, 0);
-    result = inTar > 0 ? texLoadAll(texture, NULL, -1, buf, size) : ERR_BAD_FILE;
+        return texLoadAll(texture, filePath, openMode, -1, NULL, 0);
+    result = inTar > 0 ? texLoadAll(texture, NULL, 0, -1, buf, size) : ERR_BAD_FILE;
     free(buf);
     return result;
 }
 
 int texLoadInternal(GSTEXTURE *texture, int texId)
 {
-    return texLoadAll(texture, NULL, texId, NULL, 0);
+    return texLoadAll(texture, NULL, 0, texId, NULL, 0);
 }
 
 // Decode a PNG already resident in a RAM buffer (e.g. a .tar art entry read with tarRead). The buffer
 // stays owned by the caller (free it after this returns); the decoded pixels are copied into texture.
 int texLoadFromMemory(GSTEXTURE *texture, const void *buf, u32 size)
 {
-    return texLoadAll(texture, NULL, -1, buf, size);
+    return texLoadAll(texture, NULL, 0, -1, buf, size);
 }
 
 void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
@@ -1336,25 +1337,20 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
     if (found == 0)
         return ERR_BAD_FILE;
     if (found == 1)
-        return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath);
+        return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath, 0);
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    // Cold case-insensitive opens (mass*, mmce*) must not block on a full ART/ directory walk before
-    // opening a picture that exists: check only a completed index first, and build the index on the
-    // first miss so later misses answer from RAM.
-    if (!(caseInsensitive ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
+    // On mass* the first picture of a folder waits for its listing, which costs about what opening ONE file without it
+    // does. Every one after it is found at once.
+    const int openMode = artIndexMayExist(filePath);
+    if (openMode == 0)
         return ERR_BAD_FILE;
     if (texLoadAbortRequested())
         return ERR_LOAD_ABORTED;
-    const int result = texLoad(texture, filePath);
-    if (result == ERR_BAD_FILE) {
+    const int result = texLoad(texture, filePath, openMode);
+    if (result == ERR_BAD_FILE)
         artIndexNoteAbsent(filePath);
-        // This miss walked the whole folder, and so would every later one. Listing it now costs about one more walk
-        // and answers all of those from RAM. (On MMCE, which is never listed, this asks nothing.)
-        if (caseInsensitive)
-            artIndexMayExist(filePath);
-    }
     return result;
 }
 
@@ -1439,11 +1435,12 @@ int texDiscoverLoad(GSTEXTURE *texture, const char *path, int texId)
     //
     // Only ever skips work: artIndexMayExist returns 1 for anything it is not certain about, so the
     // worst case is exactly the behaviour that was here before.
-    if (!artIndexMayExist(filePath)) {
+    const int openMode = artIndexMayExist(filePath);
+    if (openMode == 0) {
         LOG("texDiscoverLoad: '%s' absent per directory index (no device access)\n", filePath);
         return ERR_BAD_FILE;
     }
 
-    result = texLoad(texture, filePath);
+    result = texLoad(texture, filePath, openMode);
     return (result >= 0) ? 0 : result;
 }
