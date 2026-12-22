@@ -46,7 +46,6 @@ libview = (ROOT / "src/ui/libview.cpp").read_text(encoding="utf-8")
 stage = function_text(libview, "int libViewStageAdvance(")
 assert "libDirty[mode] = 1;" in stage
 assert "libViewMarkDirty(support->mode);" not in toggle
-assert toggle.index("if (!libViewStageAdvance(support->mode))") < toggle.index("cacheDropQueuedArt();")
 # The mode-dirty escape must stay ABOVE the otherwise-skipping generation gate.
 assert needs.index("bdmModeMountedRoot(itemList->mode) && host::library().consumeDirty(itemList->mode)") < needs.index("pDeviceData->bdmDeviceTick == BdmGeneration")
 
@@ -82,7 +81,7 @@ static int gAllGames;
 typedef struct { short mode; } item_list_t;
 struct menu_item { void *userdata; };
 static int queueReject, stageReject, folderDepth;
-static int dirty, queues, scans, cacheDrops, warnings;
+static int dirty, queues, scans, warnings;
 static int staged, pending;
 static char sequence[64];
 static void record(char c) { size_t n = strlen(sequence); sequence[n] = c; sequence[n + 1] = 0; }
@@ -103,7 +102,6 @@ static int libViewStageAdvance(int mode) {
     if (stageReject) return 0;
     staged = 1; pending = 1; record('D'); dirty++; return 1;
 }
-static void cacheDropQueuedArt(void) { record('C'); cacheDrops++; }
 static void sfxPlay(int sound) { (void)sound; }
 static int libViewPendingTarget(int mode) { (void)mode; return target; }
 static const char *_l(int id) { caption = id; return "caption"; }
@@ -114,7 +112,7 @@ static void guiShowToast(const char *s, int icon) {
 
 static void reset_case(void) {
     queueReject = stageReject = folderDepth = 0;
-    dirty = queues = scans = cacheDrops = warnings = staged = pending = 0;
+    dirty = queues = scans = warnings = staged = pending = 0;
     sequence[0] = 0;
 }
 static void consume_bdm_scan(void) {
@@ -127,22 +125,22 @@ int main(void) {
     reset_case();
     itemExecToggleView(&menu);
     consume_bdm_scan();
-    if (!staged || queues != 1 || scans != 1 || cacheDrops != 1 ||
-        warnings != 1 || caption != _STR_VCD_ON || strcmp(sequence, "QFSDC"))
+    if (!staged || queues != 1 || scans != 1 ||
+        warnings != 1 || caption != _STR_VCD_ON || strcmp(sequence, "QFSD"))
         { printf("FAIL root L3: %s scans=%d\n", sequence, scans); return 1; }
 
     reset_case();
     queueReject = 1;
     itemExecToggleView(&menu);
     consume_bdm_scan();
-    if (staged || scans || cacheDrops || dirty || strcmp(sequence, "Q"))
+    if (staged || scans || dirty || strcmp(sequence, "Q"))
         { printf("FAIL rejected queue: %s\n", sequence); return 1; }
 
     reset_case();
     stageReject = 1;
     itemExecToggleView(&menu);
     consume_bdm_scan();
-    if (staged || scans || cacheDrops || dirty || strcmp(sequence, "QFS"))
+    if (staged || scans || dirty || strcmp(sequence, "QFS"))
         { printf("FAIL rejected stage: %s\n", sequence); return 1; }
 
     if (warnings) return 1;

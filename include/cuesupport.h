@@ -189,9 +189,10 @@ int cueResolveGameImage(const char *devPrefix, const char *name, char *out, int 
 // RetroGEM art/CFG memo both use it, so metadata always matches the ID reported at launch.
 int cueResolveFirstDiscImage(const char *devPrefix, const char *name, char *out, int outSize);
 
-// Resolve the launched game's PS1 serial (disc 1: the first discs.txt entry, else Ember's image)
-// and emit the RetroGEM optical barcode. Best-effort: no GameID or read failure blocks Ember.
-void cuePrepareRetroGemBarcode(const char *devPrefix, const char *name);
+// Resolve the launched game's PS1 serial (disc 1: the first discs.txt entry, else Ember's image) and send it
+// where the settings say: as the RetroGEM optical barcode, and to the MMCE cards of Send GameID on Launch.
+// Best-effort: no GameID or read failure blocks Ember.
+void cueSendGameID(const char *devPrefix, const char *name);
 
 // 1 when a published row is an Ember title rather than a POPSTARTER one. THE row-kind test; use it
 // for launch dispatch and art fallback instead of asking which view the page is on.

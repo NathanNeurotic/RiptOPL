@@ -194,11 +194,8 @@ static inline int texPngHeaderIsSmallT8(const unsigned char *h, int len, unsigne
 }
 
 constexpr int ERR_BAD_FILE = -1; // open() failed = the file is not there (genuine absence)
-constexpr int ERR_READ_STRUCT = -2;
-constexpr int ERR_INFO_STRUCT = -3;
-constexpr int ERR_SET_JMP = -4;
+constexpr int ERR_BAD_DATA = -4; // damaged or cut off
 constexpr int ERR_BAD_DIMENSION = -5;
-constexpr int ERR_MISSING_ALPHA = -6;
 constexpr int ERR_BAD_DEPTH = -7;
 constexpr int ERR_LOAD_ABORTED = -8;
 // The file OPENED but its bytes could not be staged/read (read() error on a contended bus, OOM, empty
@@ -241,7 +238,9 @@ void texDebugWorstOpen(int *ms, int *pending, int *wasMiss, int *menu, int *bgm)
  * thread (theme loads decode PNGs on the GUI thread). Defined in artload.cpp. */
 void cacheDebugArtPhase(const char *phase);
 void texSetLoadAbortFlag(volatile int *abortRequested);
-void texSetLoadBackground(bool background);
+// The memory of a GSTEXTURE's pixels (128-byte aligned): one from texAlloc, or from the heap, goes back with texRelease.
+void *texAlloc(u32 size);
+void texRelease(void *mem);
 void texFree(GSTEXTURE *texture);
 
 #endif

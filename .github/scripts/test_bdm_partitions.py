@@ -58,17 +58,22 @@ void bdm_connect_fs(struct file_system *fs);
 
 STUB_SYSMEM = r'''
 #pragma once
+#include <assert.h>
 #include <stdlib.h>
 #define ALLOC_FIRST 0
 extern int allocs, frees, fail_alloc;
-static inline void *AllocSysMemory(int mode, int size, void *ptr) { (void)mode; (void)ptr; if (fail_alloc) return NULL; allocs++; return calloc(1, (size_t)size); }
-static inline int FreeSysMemory(void *ptr) { if (ptr) frees++; free(ptr); return 0; }
+/* The console's memory list is broken while a call changes it, and a thread that comes in meanwhile walks it for ever.
+   So every call needs interrupts off. */
+extern int intr_off;
+static inline void *AllocSysMemory(int mode, int size, void *ptr) { assert(intr_off); (void)mode; (void)ptr; if (fail_alloc) return NULL; allocs++; return calloc(1, (size_t)size); }
+static inline int FreeSysMemory(void *ptr) { assert(intr_off); if (ptr) frees++; free(ptr); return 0; }
 '''
 
 STUB_INTRMAN = r'''
 #pragma once
-static inline int CpuSuspendIntr(int *state) { *state = 0; return 0; }
-static inline int CpuResumeIntr(int state) { (void)state; return 0; }
+extern int intr_off;
+static inline int CpuSuspendIntr(int *state) { *state = intr_off; intr_off = 1; return 0; }
+static inline int CpuResumeIntr(int state) { intr_off = state; return 0; }
 '''
 
 HARNESS = r'''
@@ -81,7 +86,7 @@ HARNESS = r'''
 extern void part_init(void);
 extern struct block_device *bd_cache_create(struct block_device *bd);
 
-int allocs, frees, fail_alloc;
+int allocs, frees, fail_alloc, intr_off;
 static struct block_device *connected[16];
 static int nconnected;
 void bdm_connect_bd(struct block_device *bd) { connected[nconnected++] = bd; }

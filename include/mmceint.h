@@ -57,19 +57,14 @@ struct MmceSlotState
 class MmceSupport
 {
 public:
-    // Module/transport lifecycle. The public mmceLoadModules/mmceArmGameIDTransport/mmceSendGameID/
-    // mmceReset entry point (include/mmcesupport.h) is a thin forwarder to these.
+    // Module/transport lifecycle. The public mmceLoadModules/mmceArmGameIDTransport/mmceSendGameID
+    // (include/mmcesupport.h) are thin forwarders to these.
     void loadModules();
     void armGameIDTransport();
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
-    // 0 = not sent, -1 = sent asynchronously.
-    int sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs);
-    // Shared-SIO2 settle for MX4SIO only.
-    int gameIdSettle(int timeoutMs);
+    void sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs);
     // Recover a failed device probe, not a routine launch gate.
     int waitSwapDoneOn(const char *device, const char *why, int *start);
-    // Reset present MMCE cards to the default channel and clear GameID.
-    int resetCards();
 
     // Fs-settle after a GameID card switch (the 0x8 devctl re-mounts the card; on Gen2 the busy bit
     // can clear before the filesystem surface is back).
@@ -83,8 +78,7 @@ public:
     // initialization action. Keep the request one-shot so repeated button presses cannot queue
     // multiple mmceman starts or reset a slot while its first probe is still running.
     unsigned char manualInitPending[MMCE_MODE_COUNT] = {};
-    int modLoaded = 0;        // latched by loadModules; read by sendGameID's arm check
-    int gameIdTargetMask = 0; // slots notified by this launch
+    int modLoaded = 0; // latched by loadModules; read by sendGameID's arm check
 };
 
 extern MmceSupport gMmceSupport;

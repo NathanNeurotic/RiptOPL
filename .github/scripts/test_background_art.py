@@ -44,6 +44,8 @@ static void *controlledMemalign(size_t alignment, size_t size) {
     return malloc(size);
 }
 #define memalign controlledMemalign
+static void *texAlloc(u32 size) { return memalign(128, size); }
+static void texRelease(void *mem) { free(mem); }
 static void gsKit_texture_to_psm16(GSTEXTURE *texture) {
     const s8 matrix[16] = {-4,2,-3,3,0,-2,1,-1,-3,3,-4,2,1,-1,0,-2};
     u16 *out = (u16 *)memalign(128, (size_t)texture->Width * texture->Height * 2);

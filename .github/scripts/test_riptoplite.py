@@ -36,11 +36,7 @@ class DefinitionTests(unittest.TestCase):
                     for feature, (define, modules) in lite.MODULAR_FEATURES.items():
                         enabled = code != "CORE" and feature in code
                         self.assertEqual(enabled, define in main["defines"])
-                        # The menu MMCE driver is shared by X and M for SIO2 protection.
-                        # All other feature modules must still follow their own feature.
-                        self.assertEqual((modules - {"mmceman_fork"}) if enabled else set(),
-                                         (modules - {"mmceman_fork"}) & names)
-                    self.assertEqual("X" in code or "M" in code, "mmceman_fork" in names)
+                        self.assertEqual(modules if enabled else set(), modules & names)
                     self.assertEqual(lite.DVR if "H" in code and "S" in code else set(), lite.DVR & names)
                     self.assertEqual(network, "RIPTOPL_UPDATER" in main["defines"])
                     self.assertEqual(network, "mbedtls" in main["libs"])

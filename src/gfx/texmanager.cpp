@@ -6,6 +6,7 @@
 #include <gsKit.h>
 #include "gsTexManager.h"
 #include "include/texmanager.h"
+#include "include/textures.h" // texRelease
 
 #include <kernel.h>
 #include <malloc.h>
@@ -60,7 +61,7 @@ static void _pendingFreeAll(void)
 {
     while (__pending != NULL) {
         PendingFree *next = __pending->next;
-        free(__pending->mem);
+        texRelease(__pending->mem);
         free(__pending->clut);
         free(__pending);
         __pending = next;
@@ -381,7 +382,7 @@ void gsKit_TexManager_release(GSGLOBAL *gsGlobal, GSTEXTURE *tex)
         pending->next = __pending;
         __pending = pending;
     } else if (!referenced) {
-        free(tex->Mem);
+        texRelease(tex->Mem);
         free(tex->Clut);
     } // no record for pixels a live queue still uploads: leave them allocated rather than free them under the replay
     tex->Mem = NULL;
@@ -397,7 +398,7 @@ static void _pendingFreeRetired(void)
         PendingFree *entry = *link;
         if (frameAtLeast(__committed, entry->frame + (__latency ? 1 : 0))) {
             *link = entry->next;
-            free(entry->mem);
+            texRelease(entry->mem);
             free(entry->clut);
             free(entry);
         } else {

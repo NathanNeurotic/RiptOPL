@@ -225,6 +225,7 @@ static void SyncDCache(const void *, const void *) {}
 static void gsKit_texture_send_inline(GSGLOBAL *, u32 *, int, int, u32, u32, u32, u8) { uploadCount++; inlineUploads++; }
 static void gsKit_texture_send(u32 *, int, int, u32, u32, u32, u8) { uploadCount++; directUploads++; }
 #include "src/gfx/texmanager.cpp"
+void texRelease(void *mem) { free(mem); }
 #undef free
 static int failures;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)

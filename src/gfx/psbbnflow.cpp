@@ -153,7 +153,7 @@ static void drawCover(struct menu_list *menu, struct submenu_list *item, theme_e
     mutable_image_t *image = (mutable_image_t *)coverElem->extended;
     if (image == NULL || isHiddenArtworkCache(image->cache))
         return;
-    GSTEXTURE *texture = getGameImageTexture(image->cache, thmGetItemSource(menu, item), &item->item);
+    GSTEXTURE *texture = getGameImageTextureEx(image->cache, thmGetItemSource(menu, item), &item->item, ART_RANK_VISIBLE + abs(position) / 1000);
     GSTEXTURE *art = texture != NULL && texture->Mem != NULL ? texture : NULL; // Cover Shape crops art only
     if (texture == NULL || texture->Mem == NULL)
         texture = image->defaultTexture ? &image->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
@@ -286,10 +286,10 @@ static void drawPsbbnFlow(struct menu_list *menu, struct submenu_list *item, con
     if (item == NULL)
         return;
 
-    // Admit the focal cover first. The cache owns async I/O and texture lifetimes.
+    // The focal cover is asked for first, so that it has a slot when the others take the last ones.
     mutable_image_t *selected = (mutable_image_t *)thmGetElemForItem(menu, item, elem)->extended;
     if (selected)
-        getGameImageTextureEx(selected->cache, thmGetItemSource(menu, item), &item->item, 1);
+        getGameImageTextureEx(selected->cache, thmGetItemSource(menu, item), &item->item, ART_RANK_SELECTED);
 
     // One card past the visible tail fades in or out as the row moves.
     struct submenu_list *tail[PSBBN_FLOW_TAIL + 2] = {item};
@@ -303,27 +303,6 @@ static void drawPsbbnFlow(struct menu_list *menu, struct submenu_list *item, con
         if (next == previous)
             previousInTail = 1;
     }
-    // Enqueue visible neighbours closest-first before the far-tail-first painter's-order draw loop.
-    const int sizeY = focalSize(elem), sizeX = rmWideScale(sizeY);
-    for (int i = 1; i < count; i++) {
-        if (flow > 0 && tail[i] == previous)
-            continue;
-        psbbn_flow_card_t card = psbbnFlowCard(i * 1000 + flow, sizeX, sizeY, elem->posX, elem->posY);
-        if (card.alpha <= 0 || card.hl <= 0 || card.hr <= 0 || card.xr <= card.xl || card.xr < 0 || card.xl > gThmScreenWidth)
-            continue;
-        mutable_image_t *nimg = (mutable_image_t *)thmGetElemForItem(menu, tail[i], elem)->extended;
-        if (nimg)
-            getGameImageTextureEx(nimg->cache, thmGetItemSource(menu, tail[i]), &tail[i]->item, 0);
-    }
-    if (previous != NULL && previous != item && (!previousInTail || flow > 0)) {
-        psbbn_flow_card_t card = psbbnFlowCard(-1000 + flow, sizeX, sizeY, elem->posX, elem->posY);
-        if (card.alpha > 0 && card.hl > 0 && card.hr > 0 && card.xr > card.xl && card.xr >= 0 && card.xl <= gThmScreenWidth) {
-            mutable_image_t *pimg = (mutable_image_t *)thmGetElemForItem(menu, previous, elem)->extended;
-            if (pimg)
-                getGameImageTextureEx(pimg->cache, thmGetItemSource(menu, previous), &previous->item, 0);
-        }
-    }
-
     // Far tail first; the focal cover and outgoing foreground must stay on top.
     for (int i = count - 1; i >= 0; i--) {
         if (flow > 0 && i > 0 && tail[i] == previous)
@@ -332,6 +311,8 @@ static void drawPsbbnFlow(struct menu_list *menu, struct submenu_list *item, con
     }
     if (previous != NULL && previous != item && (!previousInTail || flow > 0))
         drawCover(menu, previous, elem, -1000 + flow, 0);
+    const int shown = count > PSBBN_FLOW_TAIL + 1 ? PSBBN_FLOW_TAIL + 1 : count;
+    thmReadAhead(menu, item, tail[shown - 1], shown, true, elem);
 
     if (flow == 0) {
         // The count sits under the focal cover's lower right corner, as in PSBBN. Drawn unclipped (width 0):

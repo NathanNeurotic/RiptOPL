@@ -1,18 +1,11 @@
-"""Pin the art queue order that issue #772 depends on.
+"""Pin the order the art worker reads pictures in, and what a failed read may claim.
 
-#770 replaced "the newest priority request goes to the FRONT" with a FIFO priority tier and stopped
-promoting a request that was already priority. While scrolling Coverflow, every cover passed stays
-on screen as a neighbour and keeps its priority request alive, so the cover actually SELECTED ended
-up behind all of them -- zack's "covers pop in late while scrolling" (#772). #773 restored the old
-order; this test keeps it restored.
+The picture the screen needs soonest is read first: the selected cover before its neighbours (#772), then the
+background, the small pictures, and last the covers ahead of the screen (#835). The drawing code gives each picture its
+place in cache_entry_t::rank, anew every frame, so a cover scrolled into the middle needs no moving within the queue.
+What a frame does not ask for any more is dropped; tests/host/test_ps1art.cpp covers that with the real cache.
 
-Also pins the BG half of the same report. The "latest selection wins" abort for per-game
-backgrounds used to be guarded by `cache->count == 1`, but initMutableImage floors EVERY per-game
-art cache at 2 slots, so that guard made the abort dead code: an abandoned background's decode kept
-running in front of the next cover. The abort now lives in cacheAbortOtherBackgrounds, which scans
-every slot, and is tested here with a real 2-slot cache.
-
-Everything below is compiled from the production source text of src/gfx/texcache.c, not a copy.
+The harness compiles the production text of include/artqueue.h and src/gfx/artqueue.cpp, not a copy.
 """
 from pathlib import Path
 import re
@@ -28,66 +21,24 @@ def read(rel):
     return (root / rel).read_text(encoding='utf-8').replace('\r\n', '\n')
 
 
-def function_text(source, where, signature):
-    match = re.search(r'^' + re.escape(signature) + r'[^;{]*\)(?:\s*const)?\s*\{', source, re.M)
-    if match is None:
-        failures.append('%s: %s...) not found' % (where, signature))
-        return ''
-    end = source.index('\n}', match.start())
-    return source[match.start():end] + '\n}\n'
-
-
-texcache = read('src/gfx/texcache.cpp')
-themes = read('src/gfx/themes.cpp') + read('src/gfx/themeelems.cpp') + read('src/gfx/coverflow.cpp')
-
-# --- The cache floor that makes a `count == 1` guard dead code ---------------------------------
-if not re.search(r'if \(cachePattern != NULL && cacheCount < 2\)\s*\n\s*cacheCount = 2;', themes):
-    failures.append('themes.c: per-game art caches are no longer floored at 2 slots -- re-check '
-                    'whether cacheAbortOtherBackgrounds still needs to scan every slot')
-
-# --- The BG abort must be the tested helper, called for BG caches whatever their size ----------
-if re.search(r'cache->count_?\s*==\s*1\s*&&\s*cache->suffix', texcache):
-    failures.append('texcache.c: the BG abort is guarded by cache->count == 1 again -- BG caches '
-                    'have at least 2 slots, so it would never fire')
-if not re.search(r'strcmp\(cache->suffix_, "BG"\) == 0\)\s*\n\s*cacheAbortOtherBackgrounds\(cache, value\);',
-                 texcache):
-    failures.append('texcache.c: cacheGetTextureEx no longer calls cacheAbortOtherBackgrounds for '
-                    'BG caches')
-
-# --- Coverflow still holds a new background until its cover has had its turn -----------------
-if 'coverflowCoverSettled' not in themes or \
-        'texture = getGameImageCached(gameImage->cache, &item->item);' not in themes:
-    failures.append('themes.c: the Coverflow background gate (coverflowCoverSettled) is gone -- a '
-                    'full-screen BG read would start ahead of the carousel covers again (#772)')
-if re.search(r'texture = getGameImageTextureEx\(gameImage->cache, menu->item->userdata, &item->item, 1\);\s*\n\s*\} else \{',
-             themes):
-    failures.append('themes.c: the per-game background is requested as a PRIORITY image again (#772)')
-if 'const int isPriority = (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3))) ? 1 : 0;' not in themes:
-    failures.append('themeelems.cpp: drawGameImage must request only COV and SCR* with priority 1 (not ICO/LGO)')
-if 'thmCoverPending(' not in themes:
-    failures.append('themeelems.cpp: List mode must hold BG behind pending COV via thmCoverPending')
 theme_cfg = read('misc/conf_theme_OPL.cfg')
 if re.search(r'^info1[12]:\s*\n(?:[^\n]*\n){0,8}\s*default=(?:APP|ELF)\b', theme_cfg, re.M):
     failures.append('conf_theme_OPL.cfg: #Media/#Format must default to missing instead of APP/ELF')
 bgm_src = read('src/core/bgm.cpp')
 if 'artMayExist' not in bgm_src[bgm_src.index('void bgmFocusTick('):bgm_src.index('ioPutRequest(IO_CUSTOM_SIMPLEACTION')]:
     failures.append('bgm.cpp: bgmFocusTick must gate on artMayExist before queuing I/O when theme BGM is already playing')
-artworker_src = read('src/gfx/artworker.cpp')
-if 'cachePruneStaleFocusArt(focusEpoch)' not in artworker_src[artworker_src.index('void ArtWorker::updateFocus('):]:
-    failures.append('artworker.cpp: ArtWorker::updateFocus must call cachePruneStaleFocusArt(focusEpoch)')
+
+# The order of the ranks themselves.
+texcache_h = read('include/texcache.h')
+ranks = [int(re.search(r'constexpr int ART_RANK_%s = (\d+);' % name, texcache_h).group(1))
+         for name in ('SELECTED', 'VISIBLE', 'BACKGROUND', 'ICON', 'AHEAD', 'LAST')]
+if ranks != sorted(set(ranks)):
+    failures.append('texcache.h: selected, visible, background, icon, ahead, last: each rank must come after the one before')
 
 artqueue = read('src/gfx/artqueue.cpp')
-functions = ''.join(function_text(artqueue, 'src/gfx/artqueue.cpp', sig) for sig in (
-    'void ArtQueue::push(',
-    'void ArtQueue::pushFront(',
-    'void ArtQueue::promote(',
-    'load_image_request_t *ArtQueue::pop(',
-    'bool ArtQueue::hasForegroundPending(',
-)) + function_text(texcache, 'src/gfx/texcache.cpp', 'void cacheAbortOtherBackgrounds(')
-# The real class declaration and tier constants, private opened up so the harness can seed and inspect the queue.
+functions = artqueue[artqueue.index('void ArtQueue::push('):]
 _hdr = read('include/artqueue.h')
-_tiers = _hdr[_hdr.index('constexpr unsigned char ART_TIER_PRIORITY'):_hdr.index('// Tagged, not anonymous')]
-class_text = _tiers + '\n#define private public\n' + _hdr[_hdr.index('class ArtQueue'):_hdr.index('#endif')] + '#undef private\n'
+class_text = _hdr[_hdr.index('class ArtQueue'):_hdr.index('#endif')]
 
 # Exercise the worker's actual failure path without a console decoder.
 worker = read('src/gfx/artload.cpp')
@@ -112,25 +63,14 @@ HARNESS = r'''
 static void DIntr(void) {}
 static void EIntr(void) {}
 
+struct cache_entry_t { int rank; };
+@BUSES@
 typedef struct load_image_request {
     struct load_image_request *next;
-    struct load_image_request *prev;
-    unsigned int queueEpoch;
-    volatile int abortRequested;
+    cache_entry_t *entry;
     unsigned char sio2;
-    unsigned char tier;
-    char *value;
+    const char *value;
 } load_image_request_t;
-
-typedef struct {
-    void *qr;
-    char key[64];
-} cache_entry_t;
-
-typedef struct {
-    int count_;
-    cache_entry_t *content_;
-} image_cache_t;
 
 @CLASS@
 static ArtQueue gArtQ;
@@ -139,49 +79,39 @@ static ArtQueue gArtQ;
 
 static int failed = 0;
 
-static void expectOrder(const char *what, const char **want, int n)
+static void expect(const char *what, std::initializer_list<const char *> want)
 {
-    int i = 0;
-
-    for (int lane = 0; lane < ART_QUEUE_LANES; lane++) {
-        load_image_request_t *prev = NULL, *cur;
-        for (cur = gArtQ.heads_[lane]; cur; cur = cur->next, i++) {
-            if (i >= n || strcmp(cur->value, want[i]) != 0) {
-                printf("FAIL %s: position %d is %s, expected %s\n", what, i, cur->value, i < n ? want[i] : "(end)");
-                failed = 1;
-                return;
-            }
-            if (cur->prev != prev) {
-                printf("FAIL %s: prev link broken at %s\n", what, cur->value);
-                failed = 1;
-            }
-            prev = cur;
-        }
-        if (gArtQ.tails_[lane] != prev) {
-            printf("FAIL %s: tail pointer does not match the last request in lane %d\n", what, lane);
+    for (const char *name : want) {
+        load_image_request_t *req = gArtQ.pop();
+        if (req == NULL || strcmp(req->value, name) != 0) {
+            printf("FAIL %s: %s came, expected %s\n", what, req ? req->value : "nothing", name);
             failed = 1;
         }
+        if (req != NULL && (gArtQ.current() != req || !gArtQ.active())) {
+            printf("FAIL %s: the queue must know the request being read\n", what);
+            failed = 1;
+        }
+        gArtQ.release();
     }
-    if (i != n) {
-        printf("FAIL %s: %d queued, expected %d\n", what, i, n);
+}
+
+static void check(const char *what, bool ok)
+{
+    if (!ok) {
+        printf("FAIL %s\n", what);
         failed = 1;
     }
 }
 
-static void drain(void)
-{
-    while (gArtQ.pop() != NULL)
-        gArtQ.current_ = NULL;
-    gArtQ.active_ = 0;
-}
+static bool isB(const load_image_request_t *req) { return req->value[0] == 'B'; }
 
 int main(void)
 {
-    for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
+    for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_BAD_DATA}) {
         FailedSlot slot = {1, 0};
         FailedRequest req = {&slot, 0, 42};
         publishFailure(&req, result);
-        bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
+        bool retry = result == ERR_FILE_IO || result == ERR_BAD_DATA;
         if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42) || gArtW.paused != retry)
             return 1;
         gArtW.paused = 0;
@@ -190,229 +120,56 @@ int main(void)
         if (slot.lastUsed != -1 || gArtW.paused) // a cancelled read says nothing about the picture
             return 1;
     }
-    // 1. Scrolling Coverflow A -> B -> C -> D. Each newly selected cover is a priority request. The
-    //    ones already passed stay queued (they are still on screen as neighbours). The cover the user
-    //    is LOOKING AT must be read first -- under #770's FIFO tier it was read last.
-    load_image_request_t a = {.value = "COV_A"}, b = {.value = "COV_B"};
-    load_image_request_t c = {.value = "COV_C"}, d = {.value = "COV_D"};
-    gArtQ.pushFront(&a);
-    gArtQ.pushFront(&b);
-    gArtQ.pushFront(&c);
-    gArtQ.pushFront(&d);
-    {
-        const char *want[] = {"COV_D", "COV_C", "COV_B", "COV_A"};
-        expectOrder("scroll A->D", want, 4);
-    }
-    load_image_request_t *first = gArtQ.pop();
-    if (first != &d) {
-        printf("FAIL scroll A->D: the selected cover (COV_D) must be read first, got %s\n", first ? first->value : "NULL");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    drain();
 
-    // 2. A neighbour already warming at the back of the queue becomes the selection: promote moves
-    //    it to the front in one splice, and the tail pointer follows when it was the tail.
-    load_image_request_t n1 = {.value = "NEIGHBOUR_1"}, n2 = {.value = "NEIGHBOUR_2"};
-    load_image_request_t n3 = {.value = "NEIGHBOUR_3"};
-    gArtQ.push(&n1);
-    gArtQ.push(&n2);
-    gArtQ.push(&n3);
-    gArtQ.promote(&n3);
-    {
-        const char *want[] = {"NEIGHBOUR_3", "NEIGHBOUR_1", "NEIGHBOUR_2"};
-        expectOrder("promote the tail", want, 3);
-    }
-    gArtQ.promote(&n1); // from the middle
-    {
-        const char *want[] = {"NEIGHBOUR_1", "NEIGHBOUR_3", "NEIGHBOUR_2"};
-        expectOrder("promote the middle", want, 3);
-    }
-    gArtQ.promote(&n1); // already at the head: no-op
-    {
-        const char *want[] = {"NEIGHBOUR_1", "NEIGHBOUR_3", "NEIGHBOUR_2"};
-        expectOrder("promote the head", want, 3);
-    }
-    drain();
+    cache_entry_t slot[5] = {{4}, {3}, {2}, {1}, {0}};
+    load_image_request_t a = {NULL, &slot[0], 0, "A"}, b = {NULL, &slot[1], 0, "B"}, c = {NULL, &slot[2], 0, "C"};
+    load_image_request_t d = {NULL, &slot[3], 0, "D"}, e = {NULL, &slot[4], 0, "E"};
 
-    // 3. The request the worker is executing is never spliced back into the queue.
-    load_image_request_t run = {.value = "RUNNING"}, q1 = {.value = "QUEUED"};
-    gArtQ.push(&run);
-    gArtQ.push(&q1);
-    if (gArtQ.pop() != &run) {
-        printf("FAIL running: expected RUNNING to pop first\n");
-        failed = 1;
-    }
-    gArtQ.promote(&run);
-    {
-        const char *want[] = {"QUEUED"};
-        expectOrder("promote the running request", want, 1);
-    }
-    gArtQ.current_ = NULL;
-    drain();
+    // Scrolling from A to E: the cover the cursor is on is read first, then the ones nearest to it (#772).
+    for (load_image_request_t *req : {&a, &b, &c, &d, &e})
+        gArtQ.push(req);
+    check("five are waiting", gArtQ.queued() == 5 && !gArtQ.active());
+    expect("scrolled to E", {"E", "D"});
+    // The cursor turns back to B while the others still wait.
+    slot[0].rank = 1, slot[1].rank = 0, slot[2].rank = 1;
+    expect("turned back to B", {"B", "A", "C"}); // as near as each other: the one asked for first goes first
+    check("all read", gArtQ.pop() == NULL && gArtQ.queued() == 0);
 
-    // 4. SIO2 defer (#340): an SIO2 head is not started while a direction is held.
-    load_image_request_t sio2 = {.sio2 = 1, .value = (char *)"SIO2_COVER"};
-    gArtQ.pushFront(&sio2);
-    gArtQ.navActive_ = 1;
-    if (gArtQ.pop() != NULL) {
-        printf("FAIL sio2: an SIO2 cover must not start while a direction is held\n");
-        failed = 1;
-    }
-    gArtQ.navActive_ = 0;
-    if (gArtQ.pop() != &sio2) {
-        printf("FAIL sio2: the deferred SIO2 cover must start once navigation stops\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    drain();
-
-    // 5. Latest background wins, in a real 2-slot cache (the floor initMutableImage applies). A
-    //    background still pending for another game is aborted; the one for the game now selected, an
-    //    idle slot, and a slot with no key are left alone.
-    load_image_request_t oldBg = {.value = "OLD_GAME"}, newBg = {.value = "NEW_GAME"};
-    cache_entry_t slots[2];
-    image_cache_t bg = {2, slots};
-    memset(slots, 0, sizeof(slots));
-    slots[0].qr = &oldBg;
-    strcpy(slots[0].key, "OLD_GAME");
-    slots[1].qr = &newBg;
-    strcpy(slots[1].key, "NEW_GAME");
-    cacheAbortOtherBackgrounds(&bg, "NEW_GAME");
-    if (!oldBg.abortRequested) {
-        printf("FAIL bg: the abandoned background (slot 0 of 2) was not aborted\n");
-        failed = 1;
-    }
-    if (newBg.abortRequested) {
-        printf("FAIL bg: the selected game's own background was aborted\n");
-        failed = 1;
-    }
-    oldBg.abortRequested = 0;
-    slots[1].qr = NULL; // idle slot
-    slots[0].key[0] = '\0'; // pending request with no reunion key: nothing to compare, leave it
-    cacheAbortOtherBackgrounds(&bg, "NEW_GAME");
-    if (oldBg.abortRequested) {
-        printf("FAIL bg: a request without a key must not be aborted\n");
-        failed = 1;
-    }
-
-    // 6. Five-lane priority ordering: PRIORITY > VISIBLE > BACKGROUND > SECONDARY > LOOKAHEAD,
-    //    and promote() moves an item from a lower lane straight to lane 0 head.
-    load_image_request_t tLook = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"LOOK"};
-    load_image_request_t tSec = {.tier = ART_TIER_SECONDARY, .value = (char *)"ICO"};
-    load_image_request_t tBg = {.tier = ART_TIER_BACKGROUND, .value = (char *)"BG"};
-    load_image_request_t tVis = {.tier = ART_TIER_VISIBLE, .value = (char *)"VIS"};
-    load_image_request_t tPri = {.tier = ART_TIER_PRIORITY, .value = (char *)"COV"};
-    gArtQ.push(&tLook);
-    gArtQ.push(&tSec);
-    gArtQ.push(&tBg);
-    gArtQ.push(&tVis);
-    gArtQ.pushFront(&tPri);
-    {
-        const char *want[] = {"COV", "VIS", "BG", "ICO", "LOOK"};
-        expectOrder("five-lane tier order", want, 5);
-    }
-    gArtQ.promote(&tLook);
-    {
-        const char *want[] = {"LOOK", "COV", "VIS", "BG", "ICO"};
-        expectOrder("cross-lane promote to priority head", want, 5);
-    }
-    drain();
-
-    // 7. hasForegroundPending() reports Lanes 0-2 (covers + BG) and ignores Lane-3 secondary (ICO/COV2)
-    //    and Lane-4 lookahead; hasCoverPending() reports Lanes 0-1 only.
-    load_image_request_t fgLook = {.tier = ART_TIER_LOOKAHEAD, .value = (char *)"LOOK_ONLY"};
-    load_image_request_t fgSec = {.tier = ART_TIER_SECONDARY, .value = (char *)"FG_ICO"};
-    load_image_request_t fgBg = {.tier = ART_TIER_BACKGROUND, .value = (char *)"FG_BG"};
-    load_image_request_t fgVis = {.tier = ART_TIER_VISIBLE, .value = (char *)"FG_VIS"};
-    gArtQ.push(&fgLook);
-    if (gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: queued lookahead must not count as foreground pending\n");
-        failed = 1;
-    }
-    if (gArtQ.pop() != &fgLook || gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: active lookahead must not count as foreground pending\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    gArtQ.push(&fgSec);
-    if (gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: queued secondary (ICO/COV2) must not count as foreground pending\n");
-        failed = 1;
-    }
-    if (gArtQ.pop() != &fgSec || gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: active secondary (ICO/COV2) must not count as foreground pending\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    gArtQ.push(&fgBg);
-    if (!gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: queued background must count as foreground pending\n");
-        failed = 1;
-    }
-    if (gArtQ.pop() != &fgBg || !gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: active background must count as foreground pending\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    gArtQ.push(&fgVis);
-    if (!gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: queued visible cover must count as foreground pending\n");
-        failed = 1;
-    }
-    if (gArtQ.pop() != &fgVis || !gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: active visible cover must count as foreground pending\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    load_image_request_t fgPri = {.tier = ART_TIER_PRIORITY, .value = (char *)"FG_PRI"};
-    gArtQ.pushFront(&fgPri);
-    if (!gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: queued priority cover must count as foreground pending\n");
-        failed = 1;
-    }
-    if (gArtQ.pop() != &fgPri || !gArtQ.hasForegroundPending()) {
-        printf("FAIL fg: active priority cover must count as foreground pending\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    drain();
-
-    // 8. #835: sustained navigation must not suspend non-SIO2 art. Selected art retains
-    //    priority over lookahead, SIO2 still waits, and the explicit launch hold still wins.
-    load_image_request_t usbCov = {.sio2 = 0, .tier = ART_TIER_PRIORITY, .value = (char *)"USB_COV"};
-    load_image_request_t usbWarm = {.sio2 = 0, .tier = ART_TIER_LOOKAHEAD, .value = (char *)"USB_LOOK"};
-    for (int f = 0; f < 60; f++)
-        gArtQ.setNavActive(true);
-    gArtQ.push(&usbWarm);
-    gArtQ.pushFront(&usbCov);
-    gArtQ.holdStarts();
-    if (gArtQ.pop() != NULL) {
-        printf("FAIL launch hold: no art may start during hold\n");
-        failed = 1;
-    }
-    gArtQ.resumeStarts();
-    if (gArtQ.pop() != &usbCov || gArtQ.pop() != &usbWarm) {
-        printf("FAIL scroll streaming: non-SIO2 selected art and lookahead must run while held, in order\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    drain();
-    gArtQ.pushFront(&sio2);
-    if (gArtQ.pop() != NULL) {
-        printf("FAIL scroll streaming: SIO2 must still defer during held navigation\n");
-        failed = 1;
-    }
+    // A cover on an MMCE card is not started while a direction is held (#340); one on MX4SIO or any other drive is.
+    a.sio2 = ART_BUS_MMCE;
+    b.sio2 = ART_BUS_MX4SIO;
+    slot[0].rank = 0;
+    gArtQ.push(&a);
+    gArtQ.push(&b);
+    gArtQ.setNavActive(true);
+    expect("direction held", {"B"});
+    check("the MMCE card waits", gArtQ.pop() == NULL && gArtQ.queued() == 1);
     gArtQ.setNavActive(false);
-    if (gArtQ.pop() != &sio2) {
-        printf("FAIL scroll streaming: SIO2 must resume after release\n");
-        failed = 1;
-    }
-    gArtQ.current_ = NULL;
-    drain();
+    expect("released", {"A"});
+
+    // A launch starts nothing more until it is called off.
+    gArtQ.push(&c);
+    gArtQ.holdStarts();
+    check("launch holds", gArtQ.holding() && gArtQ.pop() == NULL);
+    gArtQ.resumeStarts();
+    expect("launch called off", {"C"});
+
+    // Taking requests out leaves the others in their order.
+    slot[1].rank = 7;
+    for (load_image_request_t *req : {&a, &b, &c, &d})
+        gArtQ.push(req);
+    check("only B is taken out", gArtQ.detach(isB) == &b && b.next == NULL && gArtQ.queued() == 3);
+    slot[0].rank = 2, slot[2].rank = 1, slot[3].rank = 1;
+    expect("the rest", {"C", "D", "A"});
+    gArtQ.push(&a);
+    gArtQ.push(&b);
+    int n = 0;
+    for (load_image_request_t *req = gArtQ.detach(NULL); req != NULL; req = req->next)
+        n++;
+    check("everything is taken out", n == 2 && gArtQ.queued() == 0 && gArtQ.pop() == NULL);
 
     if (!failed)
-        printf("art queue order: selected cover first, promote-to-front, SIO2 defer, 5-lane priority and device-specific scroll streaming verified\n");
+        printf("art queue order: soonest needed first, pad bus waits, launch holds, dropped requests leave cleanly\n");
     return failed;
 }
 '''
@@ -423,7 +180,7 @@ def compile_and_run(name, program):
         src = Path(tmp) / (name + '.cpp')
         exe = Path(tmp) / (name + ('.exe' if sys.platform == 'win32' else ''))
         src.write_text(program, encoding='utf-8')
-        build = subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wno-unused-function', '-fpermissive', '-Wno-write-strings', '-o', str(exe), str(src)],
+        build = subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wno-unused-function', '-o', str(exe), str(src)],
                                capture_output=True, text=True, check=False)
         if build.returncode != 0:
             failures.append('%s harness did not compile:\n%s' % (name, build.stderr))
@@ -434,40 +191,12 @@ def compile_and_run(name, program):
             failures.append('%s harness reported failures' % name)
 
 
-# Drive the real admission loop. Only a launch hold delays a popped request (official
-# OPL has no music wait), and navigation must still cancel a request before device I/O.
-gate = worker[worker.index('setArtStage("hold");'):worker.index('cacheLoadImage(req);', worker.index('setArtStage("hold");'))]
-if 'bgm' in gate.lower():
-    failures.append('art worker must not wait on the music buffer before a load')
-WAIT = r"""
-#include <cassert>
-static unsigned elapsed, hold, cancel;
-static struct { bool terminate; int epoch, focusEpoch; } gArtW;
-static struct { bool holding() { return elapsed < hold; } } gArtQ;
-static void setArtStage(const char *) {}
-static void DelayThread(unsigned us) {
-    elapsed += us;
-    assert(elapsed < 3000000);
-    if (elapsed >= cancel) ++gArtW.focusEpoch;
-}
-static void check(unsigned launch, unsigned stale, unsigned expected) {
-    elapsed = 0; hold = launch; cancel = stale;
-    gArtW = {};
-    struct Request { int epoch, focusEpoch, abortRequested; } request = {}, *req = &request;
-    @GATE@
-    assert(elapsed == expected && req->abortRequested == (expected == stale));
-}
-int main() {
-    const unsigned never = ~0u;
-    check(0, never, 0);
-    check(1700000, never, 1700000);
-    check(1700000, 50000, 50000);
-}
-"""
+# A popped request goes straight to the drive: nothing between the two waits for the music buffer or anything else.
+if not re.search(r'break; // nothing it may start now\n\n\s*cacheLoadImage\(req\);', worker):
+    failures.append('artload.cpp: the art worker must read a popped request at once')
 
 if not failures:
-    compile_and_run('art_wait', WAIT.replace('@GATE@', gate))
-    compile_and_run('art_queue_order', HARNESS.replace('@CLASS@', class_text).replace('@FUNCTIONS@', functions))
+    compile_and_run('art_queue_order', HARNESS.replace('@BUSES@', re.search(r'enum \{ ART_BUS_OTHER[^}]*\};', texcache_h).group(0)).replace('@CLASS@', class_text).replace('@FUNCTIONS@', functions))
 
 if failures:
     print('Art queue order checks FAILED:')

@@ -1,8 +1,8 @@
 #ifndef __ARTWORKER_H
 #define __ARTWORKER_H
 
-// State of the cover-art worker thread (see src/texcache.cpp): its thread and lifecycle flags, the epochs that
-// supersede queued work, the selection-focus tracker and the diagnostics the debug HUD draws.
+// State of the cover-art worker thread (see src/gfx/artload.cpp): its thread and lifecycle flags, the
+// selection-focus tracker and the diagnostics the debug HUD draws.
 //
 // The data members are deliberately public: the worker (a different thread from the GUI) and the GUI-side
 // enqueue path read and write individual words lock-free, and every reader/writer pair has been reasoned
@@ -15,8 +15,7 @@
 class ImageCache;
 typedef ImageCache image_cache_t;
 
-// Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
-// measured size rather than a guess. .bss only; it adds nothing to the ELF.
+// Matches ioman's worker stack. .bss only; it adds nothing to the ELF.
 constexpr int ART_THREAD_STACK_SIZE = (96 * 1024);
 
 class ArtWorker
@@ -28,8 +27,7 @@ public:
 
     // Wake the worker if it is running (no-op otherwise).
     void wake();
-    // Record the selected cover; a change starts a new focus epoch so deep lookahead for the old
-    // neighbourhood is dropped. Returns nothing: callers read focusEpoch.
+    // Record the selected game: a change starts a new focus epoch and tells the game music.
     void updateFocus(item_list_t *list, const char *value);
 
     // PAUSE BETWEEN READS THAT FAIL. A read that failed without proving the picture absent is asked for again (see
@@ -86,23 +84,9 @@ public:
     // particular why this is NOT wired to cacheCancelPendingImageLoads(), which themes.c calls on the
     // first theme load of every boot.
     int loadsCancelled = 0;
-    // Art epoch. Bumped when the ENTIRE view a queue of covers belongs to is discarded, which the
-    // per-row cancellation below cannot detect on its own.
-    //
-    // That cancellation drops a request whose row has scrolled away, keyed on entry->lastUsed going
-    // stale. On an L3 ISO<->VCD toggle nothing scrolls: the old rows keep being drawn (which is why the
-    // previous view's titles sit there looking stale) so every stamp keeps refreshing, and not one of
-    // those now-pointless covers is cancelled. They are FIFO ahead of the IO_MENU_UPDATE_DEFFERED that
-    // rebuilds the list, and art shares the single ioman worker with that rebuild -- so the page cannot
-    // become correct until every cover for the view being thrown away has been read off the device
-    // first. That is the whole "slow to be correct" symptom, and it is why the fork feels faster here:
-    // its art runs on a dedicated thread and never sits in front of the rebuild.
-    unsigned int epoch = 0;
-    // Selection-focus epoch. The selected cover is the only priority art request, so it is also the
-    // authoritative signal that the useful prefetch neighborhood changed. Keep only a hash+length here:
-    // VCD basenames may exceed the cache reunion key, and a collision can at worst preserve a little
-    // obsolete prefetch -- it can never select the wrong texture or affect identity. GUI thread writes;
-    // the art worker only compares the epoch captured in each request.
+    // Counts the changes of the selected game, so the PS1 disc id lookup can tell whether its game is still the
+    // one the user looks at (cacheArtFocusEpoch). Keep only a hash+length here: VCD basenames may exceed the
+    // cache reunion key, and a collision can at worst miss one change. GUI thread writes.
     volatile unsigned int focusEpoch = 1;
     item_list_t *focusList = NULL;
     unsigned int focusHash = 0;

@@ -68,5 +68,11 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    and non-ASCII letters was listed as "?". Test: test_ember_fatfs_images.py. POPSTARTER loads
    its own FatFs in code page 869, so the name handed to it is converted back
    (include/fatoemname.h, test_fat_oem_name.py).
+10. A file is opened from its place in the folder. FatFs reads a folder from the top for every open, which in
+   the menu's ART folder of 9,500 files took 0.6 to 6 seconds per cover. src/fs_driver.c BDM_IOCTL_LIST hands
+   an open folder over in blocks, a hash and a place per file (../../vmc/genvmc/vmc_alloc.h); fs_open takes
+   that place as its mode; fatfs/ff.c dir_find starts there (ff_find_from, fatfs/include/ff.h). The name is
+   still compared, and a file not found from there on is looked for from the top. src/fs_driver.c fs_dclose:
+   closing a folder whose drive is gone frees its structure. Test: test_art_index_fatfs.py.
 
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.

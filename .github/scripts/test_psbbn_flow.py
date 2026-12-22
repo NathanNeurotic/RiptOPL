@@ -104,12 +104,12 @@ typedef struct theme_element { void *extended; int width, posX, posY, font; } th
 struct submenu_list { struct { int id; } item; struct submenu_list *prev, *next; };
 struct menu_item { struct submenu_list *submenu, *last; };
 struct menu_list { struct menu_item *item; };
-static int guiFrameId = 100, gThmScreenWidth = 640;
+static int guiFrameId = 100;
 static struct { u64 textColor; void *psbbnFlow; } theme, *gTheme = &theme;
 static int gCoverflowAnimSpeed, cfIsAnimating, cfAnimDirection, cfAnimFrameCount;
 static clock_t cfAnimStartTime;
 static u64 gDefaultCol;
-static int drawn[9], positions[9], rims[9], nDrawn, priorities, prepassCount, frames;
+static int drawn[9], positions[9], rims[9], nDrawn, selectedAsked, aheadFirst, aheadLast, aheadShown, frames;
 static char counter[32];
 #define ALIGN_LEFT 0
 static int fntCalcDimensions(int, const char *s) { return strlen(s) * 8; }
@@ -121,7 +121,11 @@ static void thmDrawDiscDecorator(const theme_element_t *, struct menu_list *, st
 static void fntRenderString(int, int, int, int, int, int, const char *s, u64) { snprintf(counter, sizeof(counter), "%s", s); }
 static theme_element_t *thmGetElemForItem(struct menu_list *, struct submenu_list *, theme_element_t *e) { return e; }
 static void *thmGetItemSource(struct menu_list *, struct submenu_list *) { return NULL; }
-static void getGameImageTextureEx(int *, void *, void *, int priority) { if (priority) priorities++; else prepassCount++; }
+constexpr int ART_RANK_SELECTED = 0;
+static void getGameImageTextureEx(int *, void *, void *, int rank) { assert(rank == ART_RANK_SELECTED && nDrawn == 0); selectedAsked++; }
+static void thmReadAhead(struct menu_list *, struct submenu_list *first, struct submenu_list *last, int visible, bool wrap, theme_element_t *) {
+ assert(wrap);aheadFirst=first->item.id;aheadLast=last->item.id;aheadShown=visible;
+}
 static void drawCover(struct menu_list *, struct submenu_list *i, theme_element_t *, int p, int rim) {
  assert(nDrawn<9);drawn[nDrawn]=i->item.id;rims[nDrawn]=rim;positions[nDrawn++]=p;
 }
@@ -136,11 +140,13 @@ static void checkRows(int count,int selected,int flow) {
  struct menu_item page={count?rows:NULL,count?&rows[count-1]:NULL};
  struct menu_list menu={&page}; int cache=1;mutable_image_t image={&cache};
  theme_element_t elem={&image,204,454,240,0};
- nDrawn=priorities=prepassCount=frames=0;counter[0]=0;guiFrameId++;
+ nDrawn=selectedAsked=aheadShown=frames=0;counter[0]=0;guiFrameId++;
  startOffset=flow;startFrame=guiFrameId;
  drawPsbbnFlow(&menu,count?&rows[selected]:NULL,NULL,&elem);
- assert(frames==1 && priorities==(count?1:0) && nDrawn<=count && nDrawn<=9);
- if(count==10 && flow==0) assert(prepassCount==PSBBN_FLOW_TAIL);
+ assert(frames==1 && selectedAsked==(count?1:0) && nDrawn<=count && nDrawn<=9);
+ // Reading ahead starts beside the covers shown at rest: before the selected one and after the tail.
+ int shown=count<PSBBN_FLOW_TAIL+1?count:PSBBN_FLOW_TAIL+1;
+ assert(aheadShown==shown && (!count || (aheadFirst==selected && aheadLast==(selected+shown-1)%count)));
  int selectedDraws=0,rimDraws=0;
  for(int i=0;i<nDrawn;i++) {
   assert(drawn[i]>=0 && drawn[i]<count);
@@ -195,6 +201,7 @@ covers = r'''
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "include/psbbnflow.h"
 typedef unsigned long long u64;
 typedef struct {int Width,Height;void *Mem;} GSTEXTURE;
@@ -225,7 +232,8 @@ static float thmCoverAspect(const theme_element_t *) {return 0.0f;}
 static void thmCoverCropBegin(struct menu_list *,struct submenu_list *,GSTEXTURE *,float) {} // Cover Shape Mixed: no crop
 static void thmCoverCropEnd(void) {}
 static int rmCoverCropUV(GSTEXTURE *,float *) {return 0;}
-static GSTEXTURE *getGameImageTexture(int *,void *,submenu_item_t *) {return loaded;}
+constexpr int ART_RANK_VISIBLE=1;static int askedRank;
+static GSTEXTURE *getGameImageTextureEx(int *,void *,submenu_item_t *,int rank) {askedRank=rank;return loaded;}
 static void rmDrawBlendedTriangles(GSTEXTURE *t,int count,const float *,const float *uv,const u64 *) {
  batches++;tris+=count;
  if(!t) {assert(uv==NULL);return;}
@@ -253,6 +261,7 @@ int main(void) {
  reset();drawCover(menu,&row,&elem,0,0);assert(batches==1 && tris==PSBBN_FLOW_ROUND_POINTS);
  // Turned tail card: perspective strips spanning the whole crop.
  reset();loaded=&square;drawCover(menu,&row,&elem,1000,0);
+ assert(askedRank==ART_RANK_VISIBLE+1); // the nearer to the selected one, the sooner it is read
  assert(batches==1 && tris==2*PSBBN_FLOW_STRIPS && uMin==0 && uMax==256 && vMin==0 && vMax==256);
  // Outgoing covers stay flat; fully faded or off-tail cards draw nothing.
  reset();drawCover(menu,&row,&elem,-400,0);assert(batches==1 && tris==PSBBN_FLOW_ROUND_POINTS);

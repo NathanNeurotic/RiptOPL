@@ -53,6 +53,13 @@ against a simulated device and fails on the SDK original):
    menu on SMBv1. The slot is taken and released with interrupts off (intrman, a new import of
    bdm_drv) because the USB, MX4SIO, iLink and ATA drivers call bdm_connect_bd from their own
    threads and bdm has no lock of its own. Pinned by .github/scripts/test_bdm_cache.py.
+6. AllocSysMemory and FreeSysMemory are only called with interrupts off, and src/part_driver_mbr.c
+   and src/part_driver_gpt.c read their sectors into the stack of BDM's thread instead. While
+   AllocSysMemory moves the entries of the console's memory list, one entry points to itself; a
+   thread that comes in just then and walks the list never comes back. Seen in a memory dump of a
+   frozen SCPH-39001 (22 December 2026): BDM stood in AllocSysMemory, called by part_connect_*,
+   which run again on every connect event for a partition without a known file system. Both tests
+   check it. Worth offering upstream to ps2sdk.
 Changes 2-4 are pinned by .github/scripts/test_bdm_partitions.py.
 
 DELIBERATELY UNCHANGED: the MBR/GPT parsers are otherwise the SDK's (change 4 aside). In particular, never require an

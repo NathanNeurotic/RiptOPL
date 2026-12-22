@@ -26,7 +26,6 @@ failed before the change, and each test was checked by breaking the fix on purpo
 | Finding | What is there | Suggested change |
 |---|---|---|
 | LIST-03, P2HIST-01 | `menuDeferredUpdate` (`src/app/opl.cpp`) skips the APPS rebuild only for BDM's PS1-retry passes (`ps1RetryOnly`). MMCE's PS1 retries (up to 15), and the PS1 retries of ETH and UDPFS, each rebuild APPS and Favourites. | A retry-only flag for those three sources, read where `ps1RetryOnly` is set. Only for retries of a failed scan, not for first scans, changed files or presence changes. `test_io_queue_trims.py` covers the opl.cpp side; `MmceSource::needsUpdate` needs a fuller host harness first. |
-| ART-03, DRV-01 | HDD and SMB covers stream in 4 KB reads. | Larger refills (e.g. 64 KB) in `texInitFileReader` for `pfs` and `smb`, still cancellable between reads. Measure on a console. |
 | GFX-02 | Every visible row measures its title every frame; a long title bisects with a full measure per step. | Cache the fitted text per font, text, width and font generation. |
 | GFX-04 | `gsKit_finish()` spins at priority 31 while the GS draws. | Sleep to the vsync, then check FINISH. First check that no thread frees a texture the DMA still reads. Needs a console. |
 | GFX-07 | `_menuSaveConfig` already writes its diagnostics outside `menuSemaId`, but `configWrite(itemConfig)` and `_menuLoadConfig`'s read still run under it. | Read and write a copy outside the lock. |
@@ -68,5 +67,4 @@ failed before the change, and each test was checked by breaking the fix on purpo
 ## Also seen while checking
 
 - The File Manager can copy or delete art but re-arms nothing when it closes (also on `rebuild/main`).
-- A cover that never decodes also holds back that game's background (`thmCoverPending`, `src/gfx/themeelems.cpp`).
 - The new MX4SIO driver also loads for games; its speed there is not measured.

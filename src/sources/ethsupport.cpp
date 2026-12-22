@@ -1285,7 +1285,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
 
     // Launch metadata, not Ember identity: resolve the GameID from the real image while the device
     // and the GUI are still live. A miss never blocks the launch.
-    cuePrepareRetroGemBarcode(gEthSupport.ps1Prefix(), cueName);
+    cueSendGameID(gEthSupport.ps1Prefix(), cueName);
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember reads its game through the SMB or NFS mount that is
     // live right now, so that mount must survive the teardown. KEEPIOP_EXCEPTION keeps the IOP pad

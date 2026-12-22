@@ -3244,3 +3244,10 @@ gui_strings:
 - comment: Shown when another UDPFS server took over while a game was being prepared, so the game was not started.
   label: UDPFS_SERVER_CHANGED
   string: "The game was not started: a different UDPFS server answered while it was being prepared. Enter your server's address as the UDPFS server in Network Settings, then try again."
+- comment: Start menu entry that switches an MMCE card (SD2PSX, MemCard PRO2) back to its boot card.
+  label: MMCE_BOOTCARD
+  string: Load MMCE BootCard
+- label: MMCE_BOOTCARD_LOADED
+  string: BootCard loaded
+- label: MMCE_BOOTCARD_NO_CARD
+  string: No MMCE card answered

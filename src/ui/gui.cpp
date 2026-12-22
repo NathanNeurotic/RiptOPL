@@ -344,13 +344,6 @@ void Gui::pollPads()
     else
         guiInactiveFrames++;
 
-    // Art thread's per-frame tick, and it must sit HERE, immediately after the poll: it samples the
-    // currently HELD direction so the worker can refuse to start an SIO2 cover mid-navigation, and
-    // that sample is only meaningful against a pad state read this frame. It also re-wakes a worker
-    // that has queued work but nothing running, which closes the lost-wakeup class outright.
-    // O(1), never blocks, and every call inside it is GUI-thread-only by design.
-    cacheTickArt();
-
     // Per-game background music: switches track once the highlight has settled on a game.
     bgmFocusTick(&cacheHasPendingArt, &artIndexMayExistCached, &artIndexNoteAbsent);
 }
@@ -378,6 +371,7 @@ void Gui::mainLoop()
         // handle inputs and render screen
         menuWatchStep(MENUWATCH_SHOW);
         show();
+        cacheTickArt(); // before this thread sleeps: the covers this frame did not ask for need not be read any more
 
         // Render overlaying gui thingies :)
         menuWatchStep(MENUWATCH_OVERLAYS);

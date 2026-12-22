@@ -85,19 +85,19 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 (`mmce_gameid`), ACK wait cycles (`mmce_wait_cycles`), use alarms (`mmce_use_alarms`)
 and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
 Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
-**Send GameID on Launch** selects the physical cards to notify when starting a game,
-including direct game launches from PSBBN. **IGR Bootcard Slot(s)** selects the cards
-to return to their boot card on an OPL-core reset. A Neutrino software VMC reserves
+**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game
+or an Ember game, including direct game launches from PSBBN. POPSTARTER games do not
+send it, because POPSTARTER loads its drivers from the memory card.
+**IGR Bootcard Slot(s)** selects the cards to return to their boot card on an OPL-core
+reset. **Load MMCE BootCard** in the Start menu does that right away, for the same
+cards, or for both while **IGR Bootcard Slot(s)** is **Off**. A Neutrino software VMC reserves
 its slot and suppresses the direct GameID command for that slot. This includes
 active `-mc0=` and `-mc1=` paths in Extra Args. A loader or working directory
-(`-cwd=`) on `mc0:` or `mc1:` also protects that slot.
+(`-cwd=`) on `mc0:` or `mc1:` does not: RiptOPL shows a warning and sends the ID.
 
 The Pixel FX GameID barcode controls display profiles. Some cards also detect games
 by watching the PS2 history file on the first formatted card. That can switch a card
-even when **Send GameID on Launch** is **Off**. RiptOPL skips the Neutrino history
-write when the loader, working directory or an active VMC argument points to
-a memory card or MMCE card. A VMC on a different physical card from its emulated
-slot can therefore affect both cards.
+even when **Send GameID on Launch** is **Off**.
 
 ## General & System
 

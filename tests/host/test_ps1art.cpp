@@ -9,6 +9,7 @@
 #include "../../src/gfx/texcache.cpp"
 #include "../../src/gfx/artload.cpp"
 #include "check.h"
+#include <initializer_list>
 
 // ---- link stand-ins for everything outside the cache the two real sources reach for ----------------------
 
@@ -58,12 +59,12 @@ int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
 void artIndexSetAbortFlag(volatile int *) {}
 void artIndexSetHardAbortFlag(volatile int *) {}
+void artIndexInvalidate(void) {}
 void artIndexAbortPending(void) {}
 void artIndexRequestDiscardPending(void) {}
 int artIndexCancelPendingRequested(void) { return 0; }
-int artIndexPendingBusy(void) { return 0; }
 int artIndexHasPending(void) { return 0; }
-int artIndexPumpPending(int) { return 0; }
+int artIndexPumpPending(void) { return 0; }
 void rmUnloadTexture(GSTEXTURE *) {}
 void rmReleaseTexture(GSTEXTURE *texture)
 {
@@ -82,7 +83,6 @@ int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
 void texSetLoadAbortFlag(volatile int *) {}
-void texSetLoadBackground(bool) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);
@@ -152,7 +152,7 @@ public:
     static int gIdArt, gPsbbnArt, gPsbbnReads, gPsbbnTransient;
     static int gBrokenError, gBrokenReads; // what reading a "BROKEN" picture returns, 0 = it loads
 };
-int FakeSource::gBrokenError = ERR_SET_JMP, FakeSource::gBrokenReads = 0;
+int FakeSource::gBrokenError = ERR_BAD_DATA, FakeSource::gBrokenReads = 0;
 int FakeSource::gIdArt = 0, FakeSource::gPsbbnArt = 0, FakeSource::gPsbbnReads = 0, FakeSource::gPsbbnTransient = 0;
 
 // ---- the frame loop --------------------------------------------------------------------------------------
@@ -630,42 +630,135 @@ int main()
         cacheDestroyCache(grid);
     }
 
-    // Stale cover abort: fast scrolled-past covers keep running under the 400 ms grace window,
-    // slow stale covers abort on cacheTickArt() once elapsed >= ART_STALE_COV_ABORT_US, and
-    // cacheAbortStaleFocusArt() aborts stale covers immediately (Info-screen switch).
+    // Scrolled away: what the frame just drawn did not ask for is dropped, and a cover being read is told to stop.
     {
         resetRows();
-        image_cache_t *covCache = cacheInitCache(0, "ART", 1, "COV", 4);
-        cacheUpdateSelectedFocus(&source, "NAME0", 1);
-        int cid = -1, uid = -1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        auto ask = [&](int r) { return cacheGetTextureEx(cache, &source, &rows[r].cacheId, &rows[r].uid, rows[r].name, ART_RANK_VISIBLE); };
+        auto frameOf = [&](std::initializer_list<int> wanted) {
+            guiFrameId++;
+            for (int r : wanted)
+                ask(r);
+            cacheTickArt();
+        };
+        frameOf({0, 1});
+        load_image_request_t *reading = gArtQ.pop();
+        CHECK(reading != NULL && !strcmp(reading->value, "NAME0"));
+        frameOf({1, 0, 2});
+        CHECK(!reading->abortRequested && gArtQ.queued() == 2); // still wanted
+        frameOf({2, 3});
+        CHECK(reading->abortRequested && gArtQ.queued() == 2); // NAME0 and NAME1 are gone
+        cacheLoadImage(reading);
+        drainWorker();
+        const int before = gDeviceReads;
+        frameOf({0, 1, 2, 3}); // back again: only what was given up is read
+        CHECK(ask(2) != NULL && ask(3) != NULL && gArtQ.queued() == 2);
+        drainWorker();
+        CHECK(ask(0) != NULL && ask(1) != NULL && gDeviceReads == before + 2);
+        // A page that asks for nothing, such as the game settings, cancels everything.
+        frameOf({4, 5});
+        reading = gArtQ.pop();
         guiFrameId++;
-        char name0[] = "NAME0";
-        cacheGetTexture(covCache, &source, &cid, &uid, name0);
-        load_image_request_t *cur = gArtQ.pop();
-        CHECK(cur != NULL);
-        CHECK(cur->abortRequested == 0);
-
-        // Scroll to another game while NAME0's cover is active.
-        cacheUpdateSelectedFocus(&source, "NAME1", 1);
-        sArtLoadStart = clock();
-        sArtLoadStartValid = 1;
-        cachePruneStaleFocusArt(gArtW.focusEpoch);
-        CHECK(cur->abortRequested == 0); // still under the 400 ms grace window
-
-        // Slow read crosses the grace window while settled on NAME1: cacheTickArt() aborts it.
-        sArtLoadStart = clock() - (clock_t)ART_STALE_COV_ABORT_US - 1000;
         cacheTickArt();
-        CHECK(cur->abortRequested == 1);
+        CHECK(reading->abortRequested && gArtQ.queued() == 0 && gArtQ.pop() == NULL);
+        cacheLoadImage(reading);
+        CHECK(!cacheHasPendingArt());
+        cacheDestroyCache(cache);
+    }
 
-        // Info-screen switch aborts a stale cover immediately regardless of elapsed time.
-        cur->abortRequested = 0;
-        sArtLoadStart = clock();
-        cacheAbortStaleFocusArt();
-        CHECK(cur->abortRequested == 1);
+    // The picture the screen needs soonest is read next, whatever the order they were asked for in, and a row that
+    // moves while its picture waits moves that too (issue 835).
+    {
+        auto ask = [](image_cache_t *cache, int r, int rank) {
+            return cacheGetTextureEx(cache, &source, &rows[r].cacheId, &rows[r].uid, rows[r].name, rank);
+        };
+        resetRows();
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 8), *bg = cacheInitCache(0, "ART", 1, "BG", 3);
+        image_cache_t *icon = cacheInitCache(0, "ART", 1, "ICO", 3);
+        guiFrameId++;
+        ask(cache, 0, ART_RANK_AHEAD);
+        ask(cache, 1, ART_RANK_AHEAD + 1);
+        ask(cache, 2, ART_RANK_AHEAD + 2);
+        ask(icon, 4, ART_RANK_ICON);
+        ask(bg, 3, ART_RANK_BACKGROUND);
+        ask(cache, 5, ART_RANK_VISIBLE + 1);
+        ask(cache, 6, ART_RANK_VISIBLE + 1); // as far from the cursor: the one asked for first goes first
+        guiFrameId++;
+        ask(cache, 0, ART_RANK_AHEAD + 1);
+        ask(cache, 1, ART_RANK_AHEAD);
+        ask(cache, 2, ART_RANK_SELECTED);
+        ask(icon, 4, ART_RANK_ICON);
+        ask(bg, 3, ART_RANK_BACKGROUND);
+        ask(cache, 5, ART_RANK_VISIBLE + 1);
+        ask(cache, 6, ART_RANK_VISIBLE + 1);
+        cacheTickArt();
+        const int order[] = {2, 5, 6, 3, 4, 1, 0};
+        for (int r : order) {
+            load_image_request_t *req = gArtQ.pop();
+            CHECK(req != NULL && !strcmp(req->value, rows[r].name));
+            cacheLoadImage(req);
+        }
+        CHECK(gArtQ.pop() == NULL);
+        cacheDestroyCache(cache);
+        cacheDestroyCache(bg);
+        cacheDestroyCache(icon);
 
-        sArtLoadStartValid = 0;
-        cacheLoadImage(cur); // releases slot and frees request via the abort path
-        cacheDestroyCache(covCache);
+        // Reading ahead leaves two slots free, so the next cover on screen never has to wait for one.
+        resetRows();
+        cache = cacheInitCache(0, "ART", 1, "COV", 6);
+        guiFrameId++;
+        for (int r = 0; r < 3; r++)
+            ask(cache, r, ART_RANK_VISIBLE + r);
+        for (int r = 3; r < 7; r++)
+            ask(cache, r, ART_RANK_AHEAD + r);
+        CHECK(gArtQ.queued() == 4 && rows[3].cacheId >= 0 && rows[4].cacheId == -1 && rows[6].cacheId == -1);
+        ask(cache, 5, ART_RANK_VISIBLE);
+        ask(cache, 6, ART_RANK_VISIBLE);
+        CHECK(gArtQ.queued() == 6 && rows[5].cacheId >= 0 && rows[6].cacheId >= 0);
+        drainWorker();
+
+        // Room is made by the picture nobody needed for longest, of those the last frame used by the one it needed least.
+        guiFrameId++;
+        const int kept[] = {0, 1, 2, 3, 5};
+        for (int r : kept)
+            CHECK(ask(cache, r, ART_RANK_VISIBLE + r) != NULL);
+        ask(cache, 7, ART_RANK_SELECTED); // takes the place of 6
+        drainWorker();
+        guiFrameId++;
+        CHECK(ask(cache, 7, ART_RANK_SELECTED) != NULL);
+        ask(cache, 4, ART_RANK_VISIBLE); // takes the place of 5
+        drainWorker();
+        for (int r = 0; r < 4; r++)
+            CHECK(ask(cache, r, ART_RANK_VISIBLE) != NULL);
+        CHECK(ask(cache, 5, ART_RANK_AHEAD) == NULL && ask(cache, 6, ART_RANK_AHEAD) == NULL && gArtQ.queued() == 0);
+        cacheDestroyCache(cache);
+    }
+
+    // Covers from an MMCE card wait until the buttons rest, and are not started while a direction is held (#340). MX4SIO is
+    // on the pad's bus too but gives it back after every 16 KB: its covers load at once, like those of any other drive.
+    {
+        resetRows();
+        FakeSource mmce;
+        mmce.mode = MMCE_MODE;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        auto ask = [&](item_list_t *list, int r) { return cacheGetTextureEx(cache, list, &rows[r].cacheId, &rows[r].uid, rows[r].name, ART_RANK_VISIBLE); };
+        guiInactiveFrames = 0;
+        guiFrameId++;
+        gArtQ.setNavActive(true);
+        ask(&mmce, 0);
+        CHECK(gArtQ.queued() == 0 && rows[0].cacheId == -1);
+        gMx4sio = 1;
+        ask(&source, 1);
+        drainWorker();
+        CHECK(ask(&source, 1) != NULL);
+        gMx4sio = 0;
+        guiInactiveFrames = ART_MIN_SETTLE_FRAMES;
+        ask(&mmce, 0);
+        CHECK(gArtQ.queued() == 1 && gArtQ.pop() == NULL);
+        gArtQ.setNavActive(false);
+        drainWorker();
+        CHECK(ask(&mmce, 0) != NULL);
+        cacheDestroyCache(cache);
     }
 
     TEST_DONE("ps1art");
