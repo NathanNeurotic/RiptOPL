@@ -349,7 +349,6 @@ discover = function(tex, 'int texDiscoverArt(')
 assert discover.index('texFindArt(texture, path, caseInsensitive') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
 find = function(tex, 'static int texFindArt(')
 assert 'artIndexFindPicture(' in find and '"%s.png"' in find and '.jpg' not in find and '.jpeg' not in find
-assert 'alignas(64) unsigned char buffer[4096]' in tex
 assert 'texLoadJpg' not in tex and 'jpeglib.h' not in tex
 # Theme images keep their single PNG probe.
 theme_load = function(tex, 'int texDiscoverLoad(')

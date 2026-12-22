@@ -18,14 +18,9 @@ typedef struct load_image_request
     // in flight, someone is telling us new art may have appeared and our answer may predate it, so
     // the memo lands stale and the row probes again. Wrong in the cheap direction.
     unsigned int failEpoch;
-    // Chunk-level abort, read by textures.c via texSetLoadAbortFlag. Lets a cancel interrupt a load
-    // that is ALREADY RUNNING.
-    //
-    // ⚠ It cannot shorten an MX4SIO cover. texShouldUseMemoryReader sends every "mass*" path down
-    // the whole-file staging fast path: one lseek and one read() of the entire PNG, a single
-    // un-interruptible IOP RPC. The flag is only checked in the CHUNKED staging loop and inside the
-    // streaming PNG reader. For the device #340 is actually about, NOT ISSUING the read is the only
-    // lever -- which is what the SIO2 defer in pop() is for.
+    // Read by textures.cpp (texSetLoadAbortFlag) between the 64 KB pieces of a file and while it unpacks. Lets a
+    // cancel end a load that is ALREADY RUNNING, but not the read() it is in: for the pad on the SD card's bus (#340),
+    // not starting the read is the only way, which is what the SIO2 defer in pop() is for.
     volatile int abortRequested;
     // Resolved on the GUI THREAD at enqueue: does this cover ride SIO2, the controller's own bus?
     // Not resolvable on the worker -- answering it reads the support's private device data, which a

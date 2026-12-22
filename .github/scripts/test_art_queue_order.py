@@ -106,11 +106,11 @@ static bool isB(const load_image_request_t *req) { return req->value[0] == 'B'; 
 
 int main(void)
 {
-    for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_SET_JMP}) {
+    for (int result : {ERR_BAD_FILE, ERR_BAD_DEPTH, ERR_BAD_DIMENSION, ERR_FILE_IO, ERR_BAD_DATA}) {
         FailedSlot slot = {1, 0};
         FailedRequest req = {&slot, 0, 42};
         publishFailure(&req, result);
-        bool retry = result == ERR_FILE_IO || result == ERR_SET_JMP;
+        bool retry = result == ERR_FILE_IO || result == ERR_BAD_DATA;
         if (slot.lastUsed != (retry ? -1 : 0) || slot.failEpoch != (retry ? 0 : 42) || gArtW.paused != retry)
             return 1;
         gArtW.paused = 0;

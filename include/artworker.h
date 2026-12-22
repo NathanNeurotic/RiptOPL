@@ -15,8 +15,7 @@
 class ImageCache;
 typedef ImageCache image_cache_t;
 
-// Matches ioman's worker stack. The identical libpng decode runs on that stack today, so this is a
-// measured size rather than a guess. .bss only; it adds nothing to the ELF.
+// Matches ioman's worker stack. .bss only; it adds nothing to the ELF.
 constexpr int ART_THREAD_STACK_SIZE = (96 * 1024);
 
 class ArtWorker

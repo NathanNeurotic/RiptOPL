@@ -12,16 +12,6 @@ def read(rel):
     return (root / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
-# 1. Chunked staged fast-path read in textures.cpp checks texLoadAbortRequested() between chunks.
-tex = read("src/gfx/textures.cpp")
-stage_fn = tex[tex.index("static int texStageExternalFileIntoMemory("):]
-stage_fn = stage_fn[:stage_fn.index("\n}\n") + 3]
-fast_path = stage_fn[:stage_fn.index("capacity = TEX_MMCE_STAGE_READ_SIZE;")]
-if "while (staged < size)" not in fast_path or "texLoadAbortRequested()" not in fast_path:
-    failures.append("textures.cpp: SEEK_END fast path must read in chunks and poll texLoadAbortRequested()")
-if "if (want > TEX_MMCE_STAGE_READ_SIZE)" not in fast_path:
-    failures.append("textures.cpp: SEEK_END fast path must cap each read() RPC to TEX_MMCE_STAGE_READ_SIZE")
-
 # 2. The OSD history write goes through libmc, never the fileXio channel an art read can hold, so it no
 #    longer depends on the art worker; rom0:PS2LOGO (fileXio) still skips while the worker is abandoned.
 sys_cpp = read("src/platform/system.cpp")

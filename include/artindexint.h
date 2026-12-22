@@ -83,9 +83,9 @@ private:
         int count;
         Pic *pics; // the .png/.jpg/.jpeg entries, sorted by hash, `picCount` of them; NULL = names not kept
         int picCount;
-        char *names;       // the pictures' names as the device lists them (PFS minds letter case)
-        volatile int valid; // 0 = this slot answers "don't know" for everything
-        int fd = -1;       // mass*: the folder, open while the slot is in use; its driver refuses it once the drive is gone
+        char *names;           // the pictures' names as the device lists them (PFS minds letter case)
+        volatile int valid;    // 0 = this slot answers "don't know" for everything
+        int fd = -1;           // mass*: the folder, open while the slot is in use; its driver refuses it once the drive is gone
         volatile bool listing; // mass*: pump() has yet to say that this is the whole folder
     };
 

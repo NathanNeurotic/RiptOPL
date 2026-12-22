@@ -539,7 +539,6 @@ static void cacheLoadImage(load_image_request_t *req)
 
     setArtStage("png");
     texSetLoadAbortFlag(&req->abortRequested);
-    texSetLoadBackground(isBg);
     artIndexSetAbortFlag(&req->abortRequested);
 
     // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
@@ -575,7 +574,6 @@ static void cacheLoadImage(load_image_request_t *req)
     }
 
     artIndexSetAbortFlag(NULL);
-    texSetLoadBackground(false);
     texSetLoadAbortFlag(NULL);
 
     // ABANDONED WHILE WE WERE IN THE READ. cacheEnd() gave up waiting for this thread and deinit has

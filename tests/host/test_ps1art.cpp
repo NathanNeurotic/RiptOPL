@@ -82,7 +82,6 @@ int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
 void texSetLoadAbortFlag(volatile int *) {}
-void texSetLoadBackground(bool) {}
 void texFree(GSTEXTURE *texture)
 {
     free(texture->Mem);
@@ -152,7 +151,7 @@ public:
     static int gIdArt, gPsbbnArt, gPsbbnReads, gPsbbnTransient;
     static int gBrokenError, gBrokenReads; // what reading a "BROKEN" picture returns, 0 = it loads
 };
-int FakeSource::gBrokenError = ERR_SET_JMP, FakeSource::gBrokenReads = 0;
+int FakeSource::gBrokenError = ERR_BAD_DATA, FakeSource::gBrokenReads = 0;
 int FakeSource::gIdArt = 0, FakeSource::gPsbbnArt = 0, FakeSource::gPsbbnReads = 0, FakeSource::gPsbbnTransient = 0;
 
 // ---- the frame loop --------------------------------------------------------------------------------------
