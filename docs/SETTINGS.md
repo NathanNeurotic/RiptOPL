@@ -87,7 +87,9 @@ and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library pag
 Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
 **Send GameID on Launch** selects the physical cards to notify when starting a game,
 including direct game launches from PSBBN. **IGR Bootcard Slot(s)** selects the cards
-to return to their boot card on an OPL-core reset. A Neutrino software VMC reserves
+to return to their boot card on an OPL-core reset. **Load MMCE BootCard** in the Start
+menu does that right away, for the same cards, or for both while **IGR Bootcard Slot(s)**
+is **Off**. A Neutrino software VMC reserves
 its slot and suppresses the direct GameID command for that slot. This includes
 active `-mc0=` and `-mc1=` paths in Extra Args. A loader or working directory
 (`-cwd=`) on `mc0:` or `mc1:` also protects that slot.

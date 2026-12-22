@@ -61,5 +61,7 @@ extern int mmceMcemuSlots[2];
 int mmceGameIdSettle(int timeoutMs, bool historyWritten);
 // Arm the MMCE transport at menu/settings time for GameID or MX4SIO SIO2 protection.
 void mmceArmGameIDTransport(void);
+// Switch the MMCE cards back to their BootCard. Returns at once; a message on screen says how it went.
+void mmceLoadBootCard(void);
 
 #endif

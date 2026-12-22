@@ -74,9 +74,13 @@ int configGetInt(config_set_t *cfg, const char *key, int *out) {
 }
 void mmceLoadModules() { ++loads; }
 constexpr int MMCE_MODE_COUNT = 2;
-int fileXioDevctl(const char *device, int cmd, void *data, int, void *, int) {
+int boots, message;
+int fileXioDevctl(const char *device, int cmd, void *data, int size, void *, int) {
     if (cmd == 1) ++pings;
-    else {
+    else if (cmd == 4) {
+        assert(size == 4 && *(int *)data == 0x01000000); // type 1: the boot card
+        boots |= 1 << (device[4] - '0');
+    } else {
         assert(cmd == 8 && !strcmp((char *)data, "SLUS_203.12"));
         sends |= 1 << (device[4] - '0');
     }
@@ -86,6 +90,7 @@ struct MmceSlotState { int present; };
 struct MmceSupport {
     int modLoaded, gameIdTargetMask;
     MmceSlotState slots[MMCE_MODE_COUNT];
+    void loadModules() { modLoaded = 1; }
     int sendGameID(const char *, const char *, int, const char *);
     int gameIdSettle(int) { settleCalls++; settleMask = gameIdTargetMask; return 0; }
     static int settleCalls, settleMask;
@@ -96,6 +101,10 @@ int delayCalls = 0, lastDelayUs = 0;
 void DelayThread(int us);
 const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
+constexpr int MMCE_ART_ABORT_WAIT_TICKS = 500;
+enum { _STR_MMCE_BOOTCARD_LOADED = 1, _STR_MMCE_BOOTCARD_NO_CARD };
+void guiShowToastId(int id) { message = id; }
+""" + function(mmce, "static void mmceSendBootCard(") + r"""
 const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
 int records;
 int sysAddHistoryRecord(const char *) { ++records; return 1; }
@@ -252,6 +261,18 @@ int main() {
     gMmceSupport.slots[0].present = 0;
     assert(mmceGameIdSettle(5000, true) == 0);
     assert(delayCalls == 1 && lastDelayUs == 2500 * 1000 && MmceSupport::settleMask == 3);
+    // Load MMCE BootCard goes to the cards of IGR Bootcard Slot(s), or to both while that is off.
+    for (gMMCEIGRSlot = 0; gMMCEIGRSlot <= 3; ++gMMCEIGRSlot) {
+        gMmceSupport.modLoaded = boots = failed = 0;
+        mmceSendBootCard();
+        assert(gMmceSupport.modLoaded && boots == (gMMCEIGRSlot ? gMMCEIGRSlot : 3) && message == _STR_MMCE_BOOTCARD_LOADED);
+        failed = 4;
+        mmceSendBootCard();
+        assert(message == _STR_MMCE_BOOTCARD_NO_CARD);
+        failed = 1; boots = 0;
+        mmceSendBootCard();
+        assert(!boots && message == _STR_MMCE_BOOTCARD_NO_CARD);
+    }
     failed = 0;
     const char *id = "SLUS_203.12";
     syncRc[0] = syncRc[1] = 1;

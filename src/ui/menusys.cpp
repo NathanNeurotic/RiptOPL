@@ -40,6 +40,7 @@
 #endif
 #include "include/texcache.h"
 #include "include/ioman.h"
+#include "include/mmcesupport.h"
 #include "include/sound.h"
 #include "include/gamesource.h"
 #include "include/favsupport.h"   // gFAVStartMode -- the Favourites tab counts as "something to show"
@@ -1756,6 +1757,8 @@ static void menuInitMainMenu(void)
     }
     if (hasWritableGames)
         submenuAppendItem(&mainMenu, -1, NULL, MENU_HIDE_GAMES, _STR_MANAGE_HIDDEN_GAMES);
+    if (gMMCEStartMode || gMMCEEnableGameID)
+        submenuAppendItem(&mainMenu, -1, NULL, MENU_MMCE, _STR_MMCE_BOOTCARD);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
 #ifdef RIPTOPL_UPDATER
     submenuAppendItem(&mainMenu, -1, NULL, MENU_UPDATE, _STR_UPDATE_CHECK);
@@ -3446,6 +3449,8 @@ void menuHandleInputMenu()
 #endif
         } else if (id == MENU_DRIVE_STATUS) {
             guiShowDriveStatus();
+        } else if (id == MENU_MMCE) {
+            mmceLoadBootCard();
         } else if (id == MENU_FILE_MANAGER) {
             if (menuCheckParentalLock() == 0) // it can delete and run anything
                 guiShowFileManager();

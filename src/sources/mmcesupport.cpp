@@ -329,6 +329,27 @@ int mmceGameIdSettle(int timeoutMs, bool historyWritten)
     return gMmceSupport.gameIdSettle(timeoutMs);
 }
 
+// The Start menu's Load MMCE BootCard, on the I/O worker: what the in-game reset sends (mmceigr), to the cards chosen
+// under IGR Bootcard Slot(s) or, with that off, to both.
+static void mmceSendBootCard(void)
+{
+    int bootCard = 1 << 24, loaded = 0; // set card: type 1 (boot), mode 0, number 0
+
+    gMmceSupport.loadModules();
+    for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
+        const char *device = slot == 0 ? "mmce0:/" : "mmce1:/";
+        // Ask first: an empty slot answers that after 0.2 s, the command only after a full second.
+        if ((gMMCEIGRSlot == 0 || ((gMMCEIGRSlot >> slot) & 1)) && fileXioDevctl(device, 0x1, NULL, 0, NULL, 0) >= 0)
+            loaded += fileXioDevctl(device, 0x4, &bootCard, sizeof(bootCard), NULL, 0) >= 0;
+    }
+    guiShowToastId(loaded ? _STR_MMCE_BOOTCARD_LOADED : _STR_MMCE_BOOTCARD_NO_CARD);
+}
+
+void mmceLoadBootCard(void)
+{
+    ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceSendBootCard));
+}
+
 // Fs-settle after a GameID card switch. The 0x8 devctl physically re-mounts the card, and on Gen2
 // the busy bit can clear before the FILESYSTEM surface is back. Probe
 // the switched slot until a directory open answers: poll-first so a fast card costs ~0 ms; bounded
