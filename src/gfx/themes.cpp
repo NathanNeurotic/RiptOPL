@@ -342,78 +342,6 @@ static void splitFilteredDecoratorCoverCaches(theme_t *theme)
     }
 }
 
-// True if `cache` is referenced by a COV GAME_IMAGE OUTSIDE the vcd family (games/apps/favs main+info).
-// separateVcdCoverCache only acts when the vcd covers' cache is genuinely SHARED with a non-vcd family;
-// if the cache is vcd-private (e.g. a theme with vcd COV covers but no games COV cover), cloning and
-// re-pointing the vcd covers would leave the original cache unreferenced -> a one-time leak. Skip then.
-static int vcdCoverCacheSharedOutsideVcd(theme_t *theme, image_cache_t *cache)
-{
-    // favsVcd* is on the VCD side (it is re-pointed with vcd* below); favsApps* is outside it.
-    theme_elems_t *groups[8] = {&theme->mainElems, &theme->infoElems, &theme->appsMainElems,
-                                &theme->appsInfoElems, &theme->favsMainElems, &theme->favsInfoElems,
-                                &theme->favsAppsMainElems, &theme->favsAppsInfoElems};
-    for (int g = 0; g < 8; g++) {
-        theme_element_t *e = groups[g]->first;
-        while (e != NULL) {
-            if (e->type == ELEM_TYPE_GAME_IMAGE) {
-                mutable_image_t *gi = (mutable_image_t *)e->extended;
-                if (gi != NULL && gi->cache == cache)
-                    return 1;
-            }
-            e = e->next;
-        }
-    }
-    return 0;
-}
-
-// Give the L3 VCD/PS1 view its OWN COV cover cache so it never shares cache slots with the games view.
-// The VCD list reuses the device's own game list (identical submenu item ids), and findDuplicate unifies
-// every "COV" GAME_IMAGE cache by suffix -- so without this the VCD covers and the ISO covers collide in
-// one (cache userId, item id)-keyed cache and thrash on every L3 toggle (eliminator1403's no-covers /
-// flash-then-wrong-cover hardware report). splitDecoratorCoverCache only separates DECORATOR covers and
-// no-ops on themes whose items list has no decorator (e.g. the default Coverflow theme), so the selected/
-// carousel cover (vcdMain2) would still share the games cache; this handles that case unconditionally.
-// Clones the COV cache used by the vcd family and re-points its non-decorator COV game-images onto it.
-static void separateVcdCoverCache(theme_t *theme)
-{
-    if (theme == NULL)
-        return;
-
-    image_cache_t *source = NULL;
-    theme_element_t *elem = theme->vcdMainElems.first;
-    while (elem != NULL) {
-        if (elem->type == ELEM_TYPE_GAME_IMAGE) {
-            mutable_image_t *gameImage = (mutable_image_t *)elem->extended;
-            if (gameImage != NULL && gameImage->cache != NULL && gameImage->cache->suffix() != NULL &&
-                strcmp(gameImage->cache->suffix(), "COV") == 0 && !isDecoratorCoverImage(theme, gameImage)) {
-                source = gameImage->cache; // the COV cache shared with the games view (via findDuplicate)
-                break;
-            }
-        }
-        elem = elem->next;
-    }
-    // Only separate when the cache is genuinely shared with a non-vcd family. If it is vcd-private there
-    // is nothing to separate, and cloning + re-pointing would orphan (leak) the original cache.
-    if (source == NULL || !vcdCoverCacheSharedOutsideVcd(theme, source))
-        return;
-
-    image_cache_t *replacement = cloneImageCache(theme, source);
-    if (replacement == NULL)
-        return;
-
-    int replacementAssigned = 0;
-    replaceSharedCoverCache(theme, &theme->vcdMainElems, source, replacement, &replacementAssigned);
-    replaceSharedCoverCache(theme, &theme->vcdInfoElems, source, replacement, &replacementAssigned);
-    // PS1 favourites draw from favsVcd* when the theme declares it (the Favourites PS1 view and the PS1
-    // covers on the All shelf). Keep them on the same VCD cache the vcd family moves to, so a PS1 row
-    // never loads its cover into the games cache on one view and the VCD cache on another.
-    replaceSharedCoverCache(theme, &theme->favsVcdMainElems, source, replacement, &replacementAssigned);
-    replaceSharedCoverCache(theme, &theme->favsVcdInfoElems, source, replacement, &replacementAssigned);
-
-    if (!replacementAssigned)
-        cacheDestroyCache(replacement);
-}
-
 // Link every non-decorator ItemsList of a family to that family's existing COV element (the
 // selected-cover game-image / coverflow carousel). Runs AFTER the cache splits above, so the
 // linked element's cache pointer is already final; the link itself is to the element, which
@@ -594,10 +522,6 @@ static void validateGUIElems(const char *themePath, config_set_t *themeConfig, t
     // replaceSharedCoverCache can never re-point another list's decorator, so after the first
     // effective clone per source cache the later calls find no sharers and destroy their clone.
     splitFilteredDecoratorCoverCaches(theme);
-
-    // The L3 VCD view reuses the device's own game list (same item ids), so its selected/carousel covers
-    // must not share a COV cache with the ISO list -- otherwise toggling thrashes the same cache slots.
-    separateVcdCoverCache(theme);
 
     // Default (decorator-less) Lists never demanded covers beyond the selection, so viewport
     // artwork loaded one highlight at a time (#296). Give each such List a non-owning link to
@@ -1680,7 +1604,7 @@ static int thmLoad(const char *themePath)
     // VCD/PS1 view main family: vcdMain<j> override, else fall back to appsMain<j> (the square box),
     // else main<j>. The apps fallback means a theme that defines no vcdMain still gets the square VCD
     // look it had before this family existed. An ItemsList reached via this fallback claims the 4th
-    // slot (vcdItemsList) in addGUIElem, giving the VCD list its OWN cover cache (separateVcdCoverCache).
+    // slot (vcdItemsList) in addGUIElem.
     for (j = 0; j < i; j++)
         addGUIElemSlot(themePath, themeConfig, newT, &newT->vcdMainElems, vcdMainChain, 3, j);
 
