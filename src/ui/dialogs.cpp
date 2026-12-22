@@ -1970,6 +1970,10 @@ struct UIItem diaPadEmuConfig[] = {
     {UI_SPACER},
     {UI_BOOL, PADCFG_PADEMU_VIB, 1, 1, _STR_HINT_PADEMU_VIB, 0, 0, {.intvalue = {1, 1}}},
     {UI_BREAK},
+    {UI_LABEL, PADCFG_PADEMU_DS4CLONE_STR, 1, 1, -1, -50, 0, {.label = {NULL, _STR_PADEMU_DS4_CLONE}}},
+    {UI_SPACER},
+    {UI_BOOL, PADCFG_PADEMU_DS4CLONE, 1, 1, _STR_HINT_PADEMU_DS4_CLONE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
 
     {UI_SPLITTER},
     {UI_BREAK},

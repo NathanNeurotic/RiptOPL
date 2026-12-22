@@ -1907,6 +1907,7 @@ static void init(void)
         guiSetBootStatus(_l(_STR_BOOT_LOADING_CONFIG));
         guiRenderGreetingScreen();
         _loadConfig(); // only try to restore config if emergency key is not being pressed
+        padApplyDs4CloneFromConfig(); // DS4 clone start-up for the menu pad driver (global PADEMU settings)
 #ifdef __OPLDIAG
         // #545: which settings home this boot chose, and why, before the menu covers it. Untranslated
         // developer text, diagnostic builds only -- a tester's photo answers what a log cannot.

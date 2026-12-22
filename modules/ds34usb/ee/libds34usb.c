@@ -11,6 +11,7 @@
 #define DS34USB_SET_LED    6
 #define DS34USB_GET_DATA   7
 #define DS34USB_RESET      8
+#define DS34USB_OPTIONS    9
 
 #define DS34USB_BIND_RPC_ID 0x18E3878E
 
@@ -150,4 +151,15 @@ int ds34usb_reset()
         return 0;
 
     return (SifCallRpc(&ds34usb, DS34USB_RESET, 0, NULL, 0, NULL, 0, NULL, NULL) == 0);
+}
+
+// Option bits for the IOP pad driver: bit 0 = start fake DS4 pads like a PC does.
+int ds34usb_set_options(u8 options)
+{
+    if (!ds34usb_inited)
+        return 0;
+
+    rpcbuf[0] = options;
+
+    return (SifCallRpc(&ds34usb, DS34USB_OPTIONS, 0, rpcbuf, 1, NULL, 0, NULL, NULL) == 0);
 }
