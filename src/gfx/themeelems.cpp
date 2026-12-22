@@ -2793,6 +2793,15 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
+        // Stamp resident visible icons before a new request can evict one.
+        if (itemsList->decoratorImage && !isHiddenArtworkCache(itemsList->decoratorImage->cache) &&
+            !itemsList->hidden && !psbbnFlowIsMoving()) {
+            submenu_list_t *row = menu->item->pagestart;
+            for (int n = 0; row && n < itemsList->displayedItems; ++n, row = row->next)
+                if (!row->item.isFolder)
+                    getGameImageCached(itemsList->decoratorImage->cache, &row->item);
+        }
+
         // Ask for the selected cover first. Warm neighbours into Lane 4 after the visible-row loop
         // below so resident visible decorator icons receive current-frame stamps before warming.
         image_cache_t *selectedCache = NULL;
@@ -2922,6 +2931,15 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
 
             posY += MENU_ITEM_HEIGHT;
             ps = ps->next;
+        }
+
+        // Visible decorators use foreground admission. Off-screen warming below retains
+        // the two-slot reserve used by speculative requests.
+        if (itemsList->decoratorImage && !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
+            submenu_list_t *row = psbbnFlowIsMoving() || itemsList->hidden ? NULL : menu->item->pagestart;
+            for (int n = 0; row && n < itemsList->displayedItems; ++n, row = row->next)
+                if (!row->item.isFolder && row != item)
+                    getGameImageTexture(itemsList->decoratorImage->cache, list, &row->item);
         }
 
         static int sListNavBackwards = 0;

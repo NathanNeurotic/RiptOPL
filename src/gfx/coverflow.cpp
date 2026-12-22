@@ -185,6 +185,18 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
     int drawFirst = cfIsAnimating ? 0 : COVERFLOW_PAD;
     int drawLast = cfIsAnimating ? coverTotal : coverTotal - COVERFLOW_PAD;
 
+    // Protect resident slide padding before any new request can claim a slot.
+    if (cfIsAnimating) {
+        for (int k = drawFirst; k < drawLast; ++k) {
+            if ((k >= COVERFLOW_PAD && k < coverTotal - COVERFLOW_PAD) || !covers[k])
+                continue;
+            theme_element_t *padElem = thmGetElemForItem(menu, covers[k], elem);
+            mutable_image_t *padImg = padElem ? (mutable_image_t *)padElem->extended : NULL;
+            if (padImg)
+                getGameImageCached(padImg->cache, &covers[k]->item);
+        }
+    }
+
     // Submit the selected cover before the left-to-right draw loop so the FIFO
     // cannot place neighbouring covers ahead of it on a cold cache.
     image_cache_t *centerCache = NULL;

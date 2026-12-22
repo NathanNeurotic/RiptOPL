@@ -54,6 +54,25 @@ if not re.search(r'strcmp\(cache->suffix_, "BG"\) == 0\)\s*\n\s*cacheAbortOtherB
     failures.append('texcache.c: cacheGetTextureEx no longer calls cacheAbortOtherBackgrounds for '
                     'BG caches')
 
+# Padding must be stamped before any cover request can evict it. Visible list icons
+# must be stamped before selection requests and admitted before speculative warming.
+coverflow = read('src/gfx/coverflow.cpp')
+cf = coverflow[coverflow.index('static void drawCoverFlow('):]
+pad = cf.find('getGameImageCached(padImg->cache')
+center = cf.find('getGameImageTextureEx(centerImg->cache')
+warm = cf.find('ART_REQUEST_LOOKAHEAD')
+if min(pad, center, warm) < 0 or not pad < center < warm:
+    failures.append('coverflow.cpp: stamp resident padding before selected and lookahead requests')
+
+elements = read('src/gfx/themeelems.cpp')
+rows = elements[elements.index('void drawItemsList('):]
+stamp = rows.find('getGameImageCached(itemsList->decoratorImage->cache, &row->item)')
+selected = rows.find('getGameImageTextureEx(selectedCache,')
+visible = rows.find('getGameImageTexture(itemsList->decoratorImage->cache, list, &row->item)')
+warm = rows.find('ART_REQUEST_LOOKAHEAD')
+if min(stamp, selected, visible, warm) < 0 or not stamp < selected < visible < warm:
+    failures.append('themeelems.cpp: stamp visible decorators, request foreground icons, then warm')
+
 # --- Coverflow still holds a new background until its cover has had its turn -----------------
 if 'coverflowCoverSettled' not in themes or \
         'texture = getGameImageCached(gameImage->cache, &item->item);' not in themes:
