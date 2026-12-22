@@ -213,13 +213,13 @@ First reproduce with a known complete card and record firmware/device state. A r
 comparison is more useful than repeatedly recreating cards. For POPStarter and Ember, follow
 <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/VCD.md">PS1 core and device restrictions</a> rather than applying PS2-core options.</p>
 <h3 id="when-riptopl-waits-for-the-card">When RiptOPL waits for the card</h3>
-<p>A game and Neutrino both on the internal exFAT drive can start immediately after
-the GameID command. If Neutrino loads from the targeted card's own filesystem
-(<code>mmce0:</code> or <code>mmce1:</code>), RiptOPL watches for the switch for up to 3.5 seconds.
-It can then wait up to 180 seconds for a busy card and check that the filesystem
-is accessible again. An MX4SIO game has a separate settle check of about five
-seconds because it shares the bus with the card. <strong>START</strong> can shorten the
-interactive card wait. Direct game launches run without a controller prompt.</p>
+<p>RiptOPL sends the GameID and starts the game, on every device and for Ember games
+too. It does not wait for the card to switch, and apps start without asking the
+card at all.</p>
+<p>One kind of launch can still wait: a game on the MMCE card itself, with either core, if
+the card does not answer at that moment or a VMC set for the game cannot be opened.
+RiptOPL waits up to 7.5 seconds for a silent card and up to 180 seconds for one
+that says it is busy. The wait is shown on screen, and <strong>START</strong> ends it.</p>
 <p><a href="https://gitlab.com/akilluminati247">akilluminati47</a> added the busy wait after a
 Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
 Confirm the active card on the device before saving.</p>
