@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""The picture reader of src/gfx/textures.cpp: every kind of PNG, damaged ones, files in pieces, and the cover blocks.
-
-With a text file that lists pictures, it prints a checksum of each one's pixels instead."""
+"""The picture reader of src/gfx/textures.cpp: every kind of PNG, damaged ones, files in pieces, and the cover blocks."""
 from pathlib import Path
 import random
 import struct
 import subprocess
-import sys
 import tempfile
 import zlib
 
@@ -29,7 +26,6 @@ PROGRAM = r'''
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
-#include <iostream>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -235,17 +231,6 @@ static void blocks()
 
 int main(int argc, char **argv)
 {
-    if (!strcmp(argv[1], "sum")) {
-        for (std::string path; std::getline(std::cin, path);) {
-            GSTEXTURE t;
-            const std::vector<u8> png = load(path.c_str());
-            const int result = decode(&t, png);
-            const std::vector<u8> out = result == 0 ? pixels(t) : std::vector<u8>();
-            printf("%d %u %u %02X %08lx %s\n", result, result ? 0 : t.Width, result ? 0 : t.Height, t.PSM, crc32(0, out.data(), out.size()), path.c_str());
-            texFree(&t);
-        }
-        return 0;
-    }
     pictures(argv[1], atoi(argv[2]));
     for (int i = 3; i + 1 < argc; i += 2)
         refused(argv[i], atoi(argv[i + 1]));
@@ -336,11 +321,8 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         folder = Path(directory)
         (folder / 'reader.cpp').write_text(PROGRAM.replace('@CODE@', code), encoding='utf-8')
-        fast = ['-O2'] if len(sys.argv) > 1 else ['-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']
-        subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', *fast, str(folder / 'reader.cpp'), '-lz', '-o', str(folder / 'reader')], check=True)
-        if len(sys.argv) > 1:
-            subprocess.run([str(folder / 'reader'), 'sum'], input=Path(sys.argv[1]).read_text(encoding='utf-8'), text=True, check=True)
-            return
+        subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                        str(folder / 'reader.cpp'), '-lz', '-o', str(folder / 'reader')], check=True)
         rng, count = random.Random(835), 0
         for color, depth in ((0, 1), (0, 2), (0, 4), (0, 8), (2, 8), (3, 1), (3, 2), (3, 4), (3, 8), (4, 8), (6, 8)):
             for interlaced in (0, 1):

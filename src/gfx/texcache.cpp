@@ -12,14 +12,12 @@
 #include "include/renderman.h"
 #include "include/tar.h"
 #include "include/gamesource.h"
-#include "include/sound.h"      // BGM low-water admission: don't start art while audio reserve is critical
 #include "include/bdmsupport.h" // bdmModeIsSIO2 -- is this cover on the pad's bus?
 #include "include/appsupport.h" // appGetArtMode -- APP rows are proxies for another device
 #include "include/favsupport.h" // favGetArtMode -- so are FAV rows
 #include "include/hddsupport.h" // hddGetArtArchivePath -- exact HDD tar home
 #include <stdint.h> // uintptr_t
-#include <kernel.h>
-#include <delaythread.h> // DelayThread -- must be included explicitly, it is not pulled in by kernel.h
+#include <delaythread.h>
 
 void cacheClearItem(cache_entry_t *item, int freeTxt)
 {
@@ -534,7 +532,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         } else {
             req->artArchivePath = NULL;
         }
-        req->cacheUID = cache->nextUID_;
         req->failEpoch = gArtW.failEpoch; // the generation an "absent" answer would belong to
         req->abortRequested = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread

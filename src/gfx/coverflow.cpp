@@ -10,7 +10,6 @@
 #include "include/ioman.h"
 #include "include/fntsys.h"
 #include "include/lang.h"
-#include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
 #include "include/coverglide.h"

@@ -67,5 +67,4 @@ failed before the change, and each test was checked by breaking the fix on purpo
 ## Also seen while checking
 
 - The File Manager can copy or delete art but re-arms nothing when it closes (also on `rebuild/main`).
-- A cover that never decodes also holds back that game's background (`thmCoverPending`, `src/gfx/themeelems.cpp`).
 - The new MX4SIO driver also loads for games; its speed there is not measured.

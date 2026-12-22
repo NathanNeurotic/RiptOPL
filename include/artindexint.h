@@ -1,8 +1,6 @@
 #ifndef __ARTINDEXINT_H
 #define __ARTINDEXINT_H
 
-#include <dirent.h>
-
 // ArtIndex (src/gfx/artindex.cpp): the in-RAM listing of an art directory, so "this cover does
 // not exist" can be answered without asking the device. See artindex.h for the design rule (an
 // uncertain answer is always "go and look") and why the whole module exists. One instance,

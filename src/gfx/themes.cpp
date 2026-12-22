@@ -345,7 +345,7 @@ static void splitFilteredDecoratorCoverCaches(theme_t *theme)
 // Link every non-decorator ItemsList of a family to that family's existing COV element (the
 // selected-cover game-image / coverflow carousel). Runs AFTER the cache splits above, so the
 // linked element's cache pointer is already final; the link itself is to the element, which
-// survives the splits untouched. Families without a COV element simply get no warming.
+// survives the splits untouched. Families without a COV element simply read nothing ahead.
 static void linkItemsListCoverElems(theme_elems_t *elems)
 {
     theme_element_t *e;
@@ -525,9 +525,9 @@ static void validateGUIElems(const char *themePath, config_set_t *themeConfig, t
 
     // Default (decorator-less) Lists never demanded covers beyond the selection, so viewport
     // artwork loaded one highlight at a time (#296). Give each such List a non-owning link to
-    // its family's COV element; drawItemsList uses it to warm the visible page through the
-    // normal per-frame cache path. After the splits, so linked caches are final. Info
-    // families too: a devices=-filtered ItemsList can live there (validateFilteredItemsLists).
+    // its family's COV element; drawItemsList reads the covers next to the selected one ahead
+    // for it (thmReadAhead). After the splits, so linked caches are final. Info families too:
+    // a devices=-filtered ItemsList can live there (validateFilteredItemsLists).
     linkItemsListCoverElems(&theme->mainElems);
     linkItemsListCoverElems(&theme->infoElems);
     linkItemsListCoverElems(&theme->appsMainElems);

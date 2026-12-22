@@ -11,8 +11,6 @@ typedef struct load_image_request
     image_cache_t *cache;
     cache_entry_t *entry;
     item_list_t *list;
-    // only for comparison if the deferred action is still valid
-    int cacheUID;
     // Fail generation CURRENT WHEN THIS PROBE WAS ISSUED. An "absent" park is stamped with this and
     // not with the live global, deliberately: if cacheInvalidateFailMemo() fires while the read is
     // in flight, someone is telling us new art may have appeared and our answer may predate it, so

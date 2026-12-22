@@ -309,12 +309,9 @@ int cacheHasPendingArt(void);
 // Arming them is part of the point of giving art its own thread: with a worker running concurrently,
 // those races stop being theoretical.
 //
-// waitTicks is MILLISECONDS at this tick size (the wait is DelayThread(1000), not util.c's delay(),
-// whose "tick" is a ~0.25 s NOP spin). The existing call-site constants are all sane read that way.
-//
-// Both return 1 when nothing is left outstanding, 0 if the budget expired.
-int cacheAbortMmceImageLoadsTimed(int waitTicks);
-int cacheCancelPendingImageLoadsTimed(int waitTicks);
+// Both return 1 when nothing is left outstanding, 0 if that took longer than ms milliseconds.
+int cacheAbortMmceImageLoadsTimed(int ms);
+int cacheCancelPendingImageLoadsTimed(int ms);
 
 // STUB, and it MUST STAY ONE. themes.c calls this on the first theme load (curT == NULL), which is
 // every boot -- at that point the cache is not even initialised and nothing can be queued, so the

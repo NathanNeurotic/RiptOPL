@@ -1900,7 +1900,7 @@ static theme_elems_t *thmPs2Family(theme_element_t *elem)
 // time (thmCoverCropBegin): PS2 sends PS1 and app rows to the PS2 family, PS1 or APP sends every row to that family.
 //
 // Single chokepoint for the selected-cover panel (drawGameImage), the coverflow carousel and the
-// items-list cover warming. Only the ELEMENT is redirected -- geometry, case overlay, placeholder
+// covers read ahead (thmReadAhead). Only the ELEMENT is redirected -- geometry, case overlay, placeholder
 // and cover cache; the texture lookup stays on the page's own list, so art resolution, the
 // Favourites index proxying and per-row art gating are all untouched.
 theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem)

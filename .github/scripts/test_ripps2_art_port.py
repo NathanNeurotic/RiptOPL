@@ -294,7 +294,7 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG"));
     assert(noted == 1 && !strcmp(notedPath, "mmce0:ART/ID_BG.png"));
     assert(texDiscoverArt(nullptr, "mmce0:ART/ID_LGO") == ERR_FILE_IO && noted == 1);
-        assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
+    assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
     assert(opens == 16 && mayExistQueries == 16 && !strcmp(last, "mass2:ART/ID_ICO.png"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));

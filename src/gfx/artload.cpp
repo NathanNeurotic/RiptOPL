@@ -12,7 +12,7 @@
 #include "include/tar.h"
 #include "include/gamesource.h"
 #include "include/pad.h"        // getKeyPressed -- the SIO2 nav gate, GUI thread only
-#include "include/sound.h"      // BGM low-water admission: don't start art while audio reserve is critical
+#include "include/sound.h"      // bgmSetArtPending -- the music feeder knows when covers are being read
 #include "include/bdmsupport.h" // bdmModeIsSIO2 -- is this cover on the pad's bus?
 #include "include/appsupport.h" // appGetArtMode -- APP rows are proxies for another device
 #include "include/favsupport.h" // favGetArtMode -- so are FAV rows
