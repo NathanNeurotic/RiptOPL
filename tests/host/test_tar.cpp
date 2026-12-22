@@ -123,6 +123,24 @@ int main()
     CHECK(e != NULL && e->rawSize == 1000);
     CHECK(tarFindExact(TAR_KIND_ART, "SLUS_999.99_SCR.png") != NULL);
 
+    // Another thread may call tarInvalidate while the art worker holds an entry: that entry must stay readable.
+    std::vector<char> held(1000);
+    tarInvalidate(TAR_KIND_ART);
+    CHECK(tarRead(TAR_KIND_ART, e, held.data(), held.size()) == 1000);
+    CHECK(memcmp(held.data(), cover.data(), cover.size()) == 0);
+    tarApplyInvalidate(TAR_KIND_ART); // the worker's own drop, between two covers
+    CHECK(tarFindExact(TAR_KIND_ART, "SLUS_203.70_COV.png") == NULL);
+
+    // With no archive on any device the probing stops. Only a tarInvalidate starts it again, not every cover.
+    CHECK(chdir(dirbuf) == 0 && mkdir("mass0:", 0755) == 0 && mkdir("mass0:/ART", 0755) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "new.png") == NULL);
+    write_file("mass0:/ART/art.tar", put("new.png", "new") + eof());
+    tarApplyInvalidate(TAR_KIND_ART);
+    CHECK(tarFind(TAR_KIND_ART, "new.png") == NULL);
+    tarInvalidate(TAR_KIND_ART);
+    tarApplyInvalidate(TAR_KIND_ART);
+    CHECK(tarFind(TAR_KIND_ART, "new.png") != NULL);
+
     // The ART lookup accepts member names through 63 characters, including the full PNG suffix.
     // A version-4 sidecar must not hide a long member behind its old truncated name.
     const std::string longCover = std::string(40, 'n') + "_COV.png";

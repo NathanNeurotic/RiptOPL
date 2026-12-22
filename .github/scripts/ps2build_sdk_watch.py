@@ -4,10 +4,8 @@
 .github/ps2build-sdk.env pins every version of the SDK, so build jobs never ask the official ps2build
 releases (github.com/ps2build) which release is newest. Unpinned, every build job asked once per package,
 9 to 11 requests per job and ~70 jobs per push. This script is now the only place that asks.
-.github/workflows/ps2build-sdk-watch.yml runs it once a week: one read of ps2build's release manifest for
-the SDK components and llvm-toolchain, one release-API request for each name the manifest lacks (the extra
-packages), and none for the names in PS2BUILD_SDK_HOLD. An extra package with no official GitHub release
-(ogg and vorbis publish tags only) keeps its pin; the mirror provides it.
+.github/workflows/ps2build-sdk-watch.yml runs it once a week: one read of ps2build's release manifest, one
+release-API request for each name the manifest lacks, and none for the names in PS2BUILD_SDK_HOLD.
 
 When something is newer, it writes the bumped pin file and the pull request that proposes it. It also
 pins the NathanNeurotic/old-ps2build-mirror release that holds exactly the new versions (its tag, and the
@@ -63,11 +61,6 @@ def sleep(seconds):  # replaced by the tests
     time.sleep(seconds)
 
 
-def extra_var(name):
-    """ogg -> OGG_VERSION, as tools/ps2build_sdk.sh names an extra package's version."""
-    return name.upper().replace("-", "_") + "_VERSION"
-
-
 def read_pin(text):
     """The NAME=value assignments of a pin file, quotes removed. A later assignment wins, as in sh."""
     values = {}
@@ -92,8 +85,6 @@ def entries(values):
         name, _, version = pair.partition("=")
         found.append((name, version))
     found.append(("llvm-toolchain", values.get("PS2BUILD_LLVM_TOOLCHAIN", "latest")))
-    for name in values.get("PS2BUILD_EXTRAS", "").split():
-        found.append((name, values.get(extra_var(name), "latest")))
     return found
 
 
@@ -198,7 +189,7 @@ def mirror_get(path, accept="application/vnd.github+json"):
 
 
 def mirror_versions(pin):
-    """{name: version} of a mirror release's pin.env (which carries no PS2BUILD_EXTRAS line)."""
+    """{name: version} of a mirror release's pin.env."""
     versions = {}
     for pair in pin.get("PS2BUILD_COMPONENTS", "").split():
         name, _, version = pair.partition("=")
@@ -210,17 +201,7 @@ def mirror_versions(pin):
 def holds_exactly(pin, wanted):
     """The mirror release's pin.env names every wanted version."""
     have = mirror_versions(pin)
-    return all((have.get(name) if name in have else pin.get(extra_var(name))) == version
-               for name, version in wanted.items())
-
-
-def sdk_only(wanted, values):
-    """The wanted versions the SDK's mirror release must hold: all of them, or without the extra packages when
-    PS2BUILD_EXTRAS_TAG pins a separate mirror release for those."""
-    if not values.get("PS2BUILD_EXTRAS_TAG"):
-        return wanted
-    extras = set(values.get("PS2BUILD_EXTRAS", "").split())
-    return {name: version for name, version in wanted.items() if name not in extras}
+    return all(have.get(name) == version for name, version in wanted.items())
 
 
 def checked_release(repo, release, wanted):
@@ -367,18 +348,8 @@ def main(argv=None):
     args.out.mkdir(parents=True, exist_ok=True)
     status = args.out / "status"
 
-    extra_names = set(values.get("PS2BUILD_EXTRAS", "").split())
     try:
-        newest = {}
-        for name, version in pinned:
-            if name in holds:
-                continue
-            try:
-                newest[name] = latest_official(name)
-            except urllib.error.HTTPError as error:
-                if error.code != 404 or name not in extra_names or unpinned(version):
-                    raise
-                print(f"{name}: no official GitHub release; keeping {version} (the mirror provides it)", flush=True)
+        newest = {name: latest_official(name) for name, _ in pinned if name not in holds}
     except urllib.error.HTTPError as error:
         if error.code >= 500 or error.code == 429:
             print(f"::warning::{OFFICIAL} answered HTTP {error.code}; trying again next run.")
@@ -401,7 +372,7 @@ def main(argv=None):
     repo = values.get("PS2BUILD_SDK_MIRROR") or "NathanNeurotic/old-ps2build-mirror"
     tag, sums = values.get("PS2BUILD_SDK_TAG", ""), values.get("PS2BUILD_SDK_SUMS_SHA256", "")
     try:
-        mirror = mirror_release(repo, sdk_only(wanted, values), tag)
+        mirror = mirror_release(repo, wanted, tag)
     except (OSError, ValueError) as error:
         print(f"warning: could not read the {repo} releases ({error})", flush=True)
         mirror, looked = None, False
@@ -423,10 +394,8 @@ def main(argv=None):
         mirror_note = "Mirror fallback: unchanged (the watch could not read the mirror's releases)."
 
     components = [pair.partition("=")[0] for pair in values.get("PS2BUILD_COMPONENTS", "").split()]
-    extras = values.get("PS2BUILD_EXTRAS", "").split()
     updates = {"PS2BUILD_COMPONENTS": " ".join(f"{name}={wanted[name]}" for name in components),
                "PS2BUILD_LLVM_TOOLCHAIN": wanted["llvm-toolchain"],
-               **{extra_var(name): wanted[name] for name in extras},
                "PS2BUILD_SDK_TAG": tag, "PS2BUILD_SDK_SUMS_SHA256": sums}
     new_text = rewrite(text, updates)
     if new_text == text:

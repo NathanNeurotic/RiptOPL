@@ -33,7 +33,7 @@ jobs:
           python3 .github/scripts/test_reset_arg_bounds.py
           python3 .github/scripts/test_release_editions.py
           python3 .github/scripts/test_ps2build_configurations.py
-          python3 .github/scripts/test_install_ports.py
+          python3 .github/scripts/test_download.py
           python3 .github/scripts/test_ps2build_sdk_watch.py
           python3 .github/scripts/test_reset_failure_lifecycle.py
           python3 .github/scripts/test_iop_pad.py
@@ -443,6 +443,9 @@ jobs:
           "$RUNNER_TEMP/wiki-sync/bin/pip" install --quiet -r .github/requirements-docs.txt
           cd .github/scripts && "$RUNNER_TEMP/wiki-sync/bin/python" test_wiki_sync.py
 
+      - name: Check docs-sync preserves README disclosures and credits
+        run: python3 .github/scripts/test_docs_sync.py
+
   # ship/POPS/usbhdfsd.irx.ilink is a checked-in binary built from modules/bdmassault/ilink_bd_assault.
   # Rebuild it with that module's own Makefile in the PS2DEVPINNED container (the toolchain it was
   # built with, which reproduces it exactly) and require every checked-in copy to be that output.
@@ -493,7 +496,6 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      PS2DEV_INSTALL_DIR: ${{ github.workspace }}/.ps2dev
       # Experiment: the toolchain download dies with HTTP/2 "stream error ... INTERNAL_ERROR" / HTTP 521 from the
       # Cloudflare-fronted host on GitHub runners only. Force ps2build (Go) onto HTTP/1.1 to see whether it is the
       # h2 stream that gets reset.
@@ -526,10 +528,6 @@ jobs:
           PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
         run: sh tools/ps2build_sdk.sh "$PS2BUILD_HOME"
 
-      - name: Install the ogg/vorbis packages (not shipped by the SDK)
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        run: tools/install_ps2build.sh
       - name: Cache the ps2build SDK
         # Saved only from rebuild/main: a pull request that misses the cache must not add a second, different
         # SDK under the same key, which later jobs of that pull request would restore instead.

@@ -13,32 +13,26 @@ outputs and cannot be published as the three standard release kits.
 Status: MAIN FLAVOUR PORTED (GSM1080P + PADEMU, no debug/RA/IGS/RTL/DTL). Other flavours still
 need SDK definitions; the legacy Makefile cannot compile the converted C++ sources. Build:
 
-    tools/install_ps2build.sh      # newest ps2build SDK if missing + ogg/vorbis packages (not shipped by the SDK)
+    sh tools/ps2build_sdk.sh ~/.local/share/ps2build    # the pinned ps2build SDK (--llvm adds LLVM)
     tools/assets.py all            # translations, lwNBD, bin2c blobs, asm/opl_version.h
     python3 tools/build.py         # -> build/bin/riptopl-packed.elf
 
 ### GCC and LLVM setup (PR #18 and follow-up)
 
-The LLVM source compatibility changes are in PR #18. Use ps2build and sdk-world
-`v2026.10.12.2` or newer, sdk-core `v2026.10.12.1` or newer, and the separately
-installed `llvm-toolchain v0.3.3` or newer.
+The LLVM source compatibility changes are in PR #18. Use the releases pinned in
+`.github/ps2build-sdk.env` or newer. sdk-world must be `v0.2.0` or newer: the first
+release with the ogg and vorbis packages RiptOPL links.
 The default suite update does not install the optional LLVM compiler:
 
 ```sh
 ps2build update
 ps2build update llvm-toolchain
-python tools/install_ports.py --toolchain all
 python tools/assets.py all
 python tools/build.py --toolchain gcc --out-dir build/gcc
 python tools/build.py --toolchain llvm --out-dir build/llvm
 ```
 
 Use `python3` instead of `python` on Linux hosts that expose only that command.
-`install_ports.py` finds the SDK beside `ps2build` on PATH, or accepts `--sdk PATH`.
-It installs the matching released ogg/vorbis archives into `packages/world` for GCC and
-`packages-llvm/world` for LLVM. It preserves each archive's license and reports the downloaded
-archive's SHA-256. `OGG_VERSION` and `VORBIS_VERSION` can pin release tags. The existing Linux
-bootstrap script delegates to it, with `PS2BUILD_TOOLCHAIN` selecting the compiler (default GCC).
 
 Native Windows asset preparation needs Git for Windows, Python with PyYAML, and the installed
 SDK. It uses Git's own shell for the existing download scripts, the running Python interpreter
@@ -75,8 +69,8 @@ Emulator-tested through the C++ conversion (builds up to IoQueue/ArtQueue confir
 Sources under src/ are now C++ (see CPP-CONVERSION-PLAN.md), so the Makefile can no longer build them.
 
 CI (GitHub Actions):
-- Every ps2build job builds with the SDK pinned in `.github/ps2build-sdk.env`: every component, llvm-toolchain and
-  the ogg/vorbis packages at an exact release, so `tools/ps2build_sdk.sh --resolve` makes no network call. (Until
+- Every ps2build job builds with the SDK pinned in `.github/ps2build-sdk.env`: every component and llvm-toolchain
+  at an exact release, so `tools/ps2build_sdk.sh --resolve` makes no network call. (Until
   November 2026 each job asked git.techwritescode.dev's release API for the newest version of 11 packages: about 70
   jobs per push, 20k to 70k requests a day on tech's server.) The SDK cached under the pinned versions is restored; an
   older cached SDK is updated in place (`ps2build update <component> --version <tag>` for what changed); with nothing
@@ -85,18 +79,16 @@ CI (GitHub Actions):
   [NathanNeurotic/old-ps2build-mirror](https://github.com/NathanNeurotic/old-ps2build-mirror) release named by
   `PS2BUILD_SDK_TAG` installed, checked against its `SHA256SUMS` (whose own hash is pinned too). With no mirror
   release pinned, the newest one is taken; when it does not hold the pinned versions it gets a warning and is not
-  cached under them. `tools/install_ps2build.sh` adds the ogg/vorbis packages the same way; GitHub has tags but no
-  releases for them, so they come from the mirror release named by `PS2BUILD_EXTRAS_TAG` (else `PS2BUILD_SDK_TAG`).
-  `PS2BUILD_HOME`/`PS2DEV_INSTALL_DIR` point at `$GITHUB_WORKSPACE/.ps2dev`.
+  cached under them. `PS2BUILD_HOME` points at `$GITHUB_WORKSPACE/.ps2dev`.
 - `ps2build-sdk-watch.yml` is the only job that asks the release API: once a week (Mondays, 16:17 UTC), one request
   per package. When something is newer it caches the new SDK on rebuild/main (one install per toolchain, so the ~70
   build jobs restore it instead of downloading it), pushes the bumped pins with the matching mirror release to the
   `ci/ps2build-sdk-watch` branch, opens a draft pull request and starts the four SDK workflows on that branch. It
   never merges. To stay on a release after a broken upstream one, name the package in `PS2BUILD_SDK_HOLD`.
   `.github/scripts/test_ps2build_sdk_watch.py` fails when a version in the pin file is left unpinned.
-- The mirror may be a private repository. The SDK and ports steps then read it through the GitHub API with the
+- The mirror may be a private repository. The SDK step then reads it through the GitHub API with the
   `PS2BUILD_MIRROR_TOKEN` repository secret (a fine-grained token with read-only Contents access to the mirror only),
-  passed as `PS2BUILD_SDK_MIRROR_TOKEN`. Without the secret (pull requests from forks never get it) they use the public
+  passed as `PS2BUILD_SDK_MIRROR_TOKEN`. Without the secret (pull requests from forks never get it) it uses the public
   download links, so a private mirror is then unreachable and only the official server is used.
 - `flavours.yml` builds the main flavour only; the PS2DEV/OFFICIAL x PINNED/ROLLING container matrix, DIAG and RA are gone until
   `ps2.yaml` can express them. A transient HTTP/2 stream error while downloading the toolchain was seen once (re-run fixed it).
@@ -131,10 +123,9 @@ Provided by the SDK packages: kernel, cdvd, filexio, mc, patches, poweroff, vux,
 ps2ips, ps2ip-nm, smap, dev9, libsd, bdm/bdmfs_fatfs, usbd, usbd_mini, usbhdfsd,
 usbmass_bd(_mini), IEEE1394_bd(_mini), iLinkman, mx4sio_bd(_mini), eesync-nano, mcman, mcserv,
 cdvdfsv, udnl, udnl-t300, smbman, mmceman/mmcedrv/mmceigr, ioptrap, siocookie, gskit, dmakit,
-freetype, png, z, elf-loader-nocolour, `audio` (+ `audsrv-compat`).
+freetype, png, z, elf-loader-nocolour, `audio` (+ `audsrv-compat`), ogg and vorbis (since sdk-world `v0.2.0`).
 
 GAPS (must be vendored or built in-repo):
-- `libvorbis`, `libvorbisfile`, `libogg`: not in the SDK. Once released at git.techwritescode.dev/ps2/{ogg,vorbis}; on GitHub ([ps2build/ogg](https://github.com/ps2build/ogg), [ps2build/vorbis](https://github.com/ps2build/vorbis)) they are tags only, so the mirror carries the packages; `tools/install_ps2build.sh` installs the pinned versions into packages/world.
 - `libwnbdsvr` / lwNBD and `lwnbdsvr.irx`: already fetched by `tools/download_lwNBD.sh`. Pin it
   and build it as in-repo targets.
 - `libaudsrv`: use `audsrv-compat` + `embed_irx: ["audio:audsrv"]`. The SDK audsrv is a different

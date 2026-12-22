@@ -2431,15 +2431,15 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"LocalH - lucaslmgv - Luden - Marcus R. Brown - Maximus32", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"LocalH - lucaslmgv - Luden - Marcus R. Brown - matcxz", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - MrSlopster - mystyq", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Maximus32 - mihhru - misfire - mistys13 - MrSlopster", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"nuno6573 - Okeanos - oMrRexD - pcm720 - Pentaa555", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mystyq - nuno6573 - Okeanos - oMrRexD - pcm720 - Pentaa555", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},

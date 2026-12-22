@@ -119,7 +119,7 @@ def write_manifest(path, **fields):
 
 class ChannelTests(unittest.TestCase):
     VERSION = '#define OPL_VERSION "v1.2.0-Beta-4000-abcdef0-PS2BUILD-Korium-GCC"\n'
-    SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}, "ports": {"libogg": "def"}}
+    SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}}
 
     def make_root(self, root, sha, tamper=None, modular=None, missing_kit_file=None):
         kit = {**self.SUITE, "version": self.VERSION}
@@ -153,8 +153,8 @@ class ChannelTests(unittest.TestCase):
                         "version": self.VERSION.replace("Korium-GCC", f"{options['title']}-{lite.device_title(device)}-GCC")}
             if tamper == (edition, device):
                 manifest["source_commit"] = "b" * 40
-            elif tamper == ("ports", edition, device):
-                manifest["ports"] = {"libogg": "cached"}
+            elif tamper == ("components", edition, device):
+                manifest["components"] = {"ps2sdk": "cached"}
             elif tamper == ("version", edition, device):
                 manifest["version"] = manifest["version"].replace("4000", "4001")
             write_manifest(stage, **manifest)
@@ -277,7 +277,7 @@ class ChannelTests(unittest.TestCase):
     def test_a_build_with_another_sdk_suite_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            self.make_root(root, "a" * 40, tamper=("ports", "lite", "usb"))
+            self.make_root(root, "a" * 40, tamper=("components", "lite", "usb"))
             with self.assertRaisesRegex(ValueError, "invalid lite build: lite/usb"):
                 publish_lite.assemble(root, "a" * 40)
 

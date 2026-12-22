@@ -51,7 +51,7 @@ STALE=0
 
 [ -f "$PIN" ] || { echo "error: pin file $PIN not found" >&2; exit 2; }
 PS2BUILD_SDK_MIRROR= PS2BUILD_SDK_TAG= PS2BUILD_SDK_SUMS_SHA256= PS2BUILD_COMPONENTS= PS2BUILD_LLVM_TOOLCHAIN=
-PS2BUILD_EXTRAS= PS2BUILD_EXTRAS_TAG= PS2BUILD_EXTRAS_SUMS_SHA256= PS2BUILD_SDK_RESOLVED=
+PS2BUILD_SDK_RESOLVED=
 # shellcheck disable=SC1090
 case $PIN in /*) . "$PIN" ;; *) . "./$PIN" ;; esac
 [ -n "$PS2BUILD_COMPONENTS" ] || { echo "error: $PIN sets no PS2BUILD_COMPONENTS" >&2; exit 2; }
@@ -67,7 +67,7 @@ MIRROR_API=${PS2BUILD_SDK_MIRROR_API_URL:-https://api.github.com}
 
 log() { echo "ps2build-sdk: $*"; }
 
-# Sent with every request, so upstream can tell ours apart (tools/install_ports.py sends the same).
+# Sent with every request, so upstream can tell ours apart.
 USER_AGENT="RiptOPL-build/1.0 (+https://github.com/NathanNeurotic/RiptOPL)"
 
 warn() {
@@ -128,7 +128,7 @@ mirror_fetch() { # release (latest or a tag) name file: one file of a ps2build-m
 }
 
 # Versions, tags and hashes from the network end up in a pin file that later steps source, and some are
-# split into words and evaluated, so anything but these characters is refused (an empty result, as if the
+# split into words, so anything but these characters is refused (an empty result, as if the
 # value were missing). Only PS2BUILD_COMPONENTS ("name=version ...") may hold spaces and "=".
 pin_value() { # name file -> the value a pin.env assigns, without quotes
     case $1 in PS2BUILD_COMPONENTS) chars='A-Za-z0-9._+= -' ;; *) chars='A-Za-z0-9._+-' ;; esac
@@ -151,8 +151,6 @@ version_in() { # component "name=version ..." -> version
 
 version_of() { version_in "$1" "$PS2BUILD_COMPONENTS"; }
 
-extra_var() { echo "$1" | tr 'a-z-' 'A-Z_'; } # ogg -> OGG, read as OGG_VERSION
-
 latest_tag() { # repository -> its newest official release tag; ps2build's manifest first
     if [ -n "$MANIFEST_FILE" ] && [ -s "$MANIFEST_FILE" ]; then
         tag=$(python3 -I -c 'import json,sys,re
@@ -171,7 +169,6 @@ resolve_official() { # fill in each unpinned version with the newest official re
     lookup=0 # a fully pinned file asks nobody anything
     for entry in $PS2BUILD_COMPONENTS; do case $entry in *=*) ;; *) lookup=1 ;; esac; done
     [ "$PS2BUILD_LLVM_TOOLCHAIN" = latest ] && lookup=1
-    for name in $PS2BUILD_EXTRAS; do eval "[ \"\${$(extra_var "$name")_VERSION:-latest}\" = latest ]" && lookup=1; done
     if [ "$lookup" = 1 ]; then
         MANIFEST_FILE=$(mktemp)
         fetch "$MANIFEST_URL" "$MANIFEST_FILE" || { rm -f "$MANIFEST_FILE"; MANIFEST_FILE=; warn "cannot fetch ps2build's release manifest; asking the release API instead"; }
@@ -186,15 +183,8 @@ resolve_official() { # fill in each unpinned version with the newest official re
     else
         llvm_version=$PS2BUILD_LLVM_TOOLCHAIN
     fi
-    extras=
-    for name in $PS2BUILD_EXTRAS; do
-        eval "version=\${$(extra_var "$name")_VERSION:-latest}"
-        [ "$version" = latest ] && { version=$(latest_tag "$name") || return 1; }
-        extras="$extras $(extra_var "$name")_VERSION=$version"
-    done
     PS2BUILD_COMPONENTS=$resolved
     PS2BUILD_LLVM_TOOLCHAIN=$llvm_version
-    for assignment in $extras; do eval "$assignment"; done
     [ -z "$MANIFEST_FILE" ] || rm -f "$MANIFEST_FILE"
     MANIFEST_FILE=
 }
@@ -215,17 +205,6 @@ resolve_mirror() { # the release API is down: the newest mirror release defines 
     if [ "$PS2BUILD_LLVM_TOOLCHAIN" = latest ]; then
         PS2BUILD_LLVM_TOOLCHAIN=$(mirror_value PS2BUILD_LLVM_TOOLCHAIN "$pin_tmp") || { rm -f "$pin_tmp"; return 1; }
     fi
-    for name in $PS2BUILD_EXTRAS; do
-        var=$(extra_var "$name")_VERSION
-        eval "version=\${$var:-latest}"
-        [ "$version" = latest ] || continue
-        if [ -n "$PS2BUILD_EXTRAS_TAG" ]; then # the SDK mirror cannot say what the separate extras release holds
-            log "$var is unpinned, and the extras come from $PS2BUILD_EXTRAS_TAG; pin it"
-            rm -f "$pin_tmp"
-            return 1
-        fi
-        eval "$var=\$(mirror_value $var \"\$pin_tmp\")" || { rm -f "$pin_tmp"; return 1; }
-    done
     PS2BUILD_SDK_TAG=$(pin_value PS2BUILD_SDK_TAG "$pin_tmp")
     PS2BUILD_SDK_SUMS_SHA256=$(pin_value PS2BUILD_SDK_SUMS_SHA256 "$pin_tmp")
     rm -f "$pin_tmp"
@@ -242,13 +221,6 @@ write_pin() { # the resolved versions, in the pin format later steps read
         echo "PS2BUILD_SDK_SUMS_SHA256=$PS2BUILD_SDK_SUMS_SHA256"
         echo "PS2BUILD_COMPONENTS=\"$PS2BUILD_COMPONENTS\""
         echo "PS2BUILD_LLVM_TOOLCHAIN=$PS2BUILD_LLVM_TOOLCHAIN"
-        echo "PS2BUILD_EXTRAS=\"$PS2BUILD_EXTRAS\""
-        echo "PS2BUILD_EXTRAS_TAG=$PS2BUILD_EXTRAS_TAG"
-        echo "PS2BUILD_EXTRAS_SUMS_SHA256=$PS2BUILD_EXTRAS_SUMS_SHA256"
-        for name in $PS2BUILD_EXTRAS; do
-            var=$(extra_var "$name")_VERSION
-            eval "echo \"$var=\${$var}\""
-        done
     } > "$1"
 }
 
@@ -266,7 +238,7 @@ fi
 
 if [ "$MODE" = resolve ]; then
     write_pin "$DEST"
-    # The key covers what lands in DEST: the components, llvm-toolchain for --llvm, and the extra packages.
+    # The key covers what lands in DEST: the components, and llvm-toolchain for --llvm.
     key=$(grep -v '^PS2BUILD_SDK_\(TAG\|SUMS_SHA256\)=' "$DEST" | { if [ "$LLVM" = 1 ]; then cat; else grep -v '^PS2BUILD_LLVM_TOOLCHAIN='; fi; } \
         | sha256sum | cut -c1-16)
     log "versions: $PS2BUILD_COMPONENTS$([ "$LLVM" = 1 ] && echo " llvm-toolchain=$PS2BUILD_LLVM_TOOLCHAIN")"
@@ -333,16 +305,6 @@ adopt_mirror_pin() { # pin.env of the newest mirror release: install that, and s
         warn "the newest ps2build-mirror release $tag does not hold the wanted SDK: ${older% }"
     fi
     PS2BUILD_SDK_TAG=$tag PS2BUILD_SDK_SUMS_SHA256=$sums PS2BUILD_COMPONENTS=$components PS2BUILD_LLVM_TOOLCHAIN=$llvm
-    if [ -z "$PS2BUILD_EXTRAS_TAG" ]; then # with a separate extras release, the extras keep their own pins
-        for name in $PS2BUILD_EXTRAS; do
-            var=$(extra_var "$name")_VERSION
-            eval "$var=\$(mirror_value $var \"\$1\")" || return 1
-        done
-    fi
-    # Later steps (the ogg/vorbis packages) then take the same release.
-    if [ "$PS2BUILD_SDK_RESOLVED" = 1 ]; then
-        write_pin "$PIN"
-    fi
 }
 
 from_mirror() {

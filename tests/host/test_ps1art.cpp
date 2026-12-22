@@ -76,6 +76,8 @@ int tarLoadFile(TarKind, const char *) { return -1; }
 TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
 TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
+static int gTarApplies;
+void tarApplyInvalidate(TarKind) { gTarApplies++; }
 int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
@@ -209,6 +211,7 @@ int main()
         int f, flicker = 0;
         for (f = 0; f < 10; f++)
             frame(cache, 0, 5); // settle: id probe, id absent, name load
+        CHECK(gTarApplies > 0); // a load starts with tarApplyInvalidate, with Art TAR off too
         int readsSettled = gDeviceReads;
         for (f = 0; f < 200; f++)
             flicker += frame(cache, 0, 5);
