@@ -121,7 +121,7 @@ Review the LICENSE file for further details.<br>
 
 ## See RiptOPL
 
-The built-in PSBBN theme shares the same library across List, Grid, Coverflow and PSBBN Flow. Change **Settings → Theme Settings → Theme View**, or hold **L3** while browsing.
+The built-in PSBBN theme shares the same library across List, Grid, Coverflow and PSBBN Flow. Change **Settings → Theme & Artwork → Theme → Theme View**, or hold **L3** while browsing.
 
 | List | Grid |
 | --- | --- |
@@ -184,7 +184,7 @@ edition is merged, including the RA browser, client and ORBIT integration; see t
 1. Extract the archive for the standard RiptOPL or [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition (Lite has device-specific standalone ELFs). Copy the supplied app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager. See the [download contract](ROLLING_RELEASE.md#download-contract) for the three ps2build release channels and their contents.
 2. Copy `ART/` to the device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to `mc0:/neutrino/` or `mc1:/neutrino/`. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list). The PSU contains the app files only.
 3. Prepare your game's source: `CD/` or `DVD/` for folder-based PS2 libraries, HDLoader partitions for APA, or `games.csv` for HTTP. See [How to use](#how-to-use).
-4. In **Settings → Game Sources**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto** and pick the **Protocol** under it, then enter your server's settings in **Network**.
+4. In **Settings → Devices → Start modes**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto**, then pick the **Protocol** and enter your server's settings under **Settings → Network**.
 5. Use the server's Test action where available, then choose **Save Changes** before launching a game. A successful menu test is not proof that gameplay works.
 6. Launch one test game. If it fails, record the exact build, compiler, game source and launch core before changing settings; see [Frequent Issues](#frequent-issues).
 
@@ -239,10 +239,10 @@ This section is a fast feature map to improve discoverability of core OPL capabi
 - **MMCE support:** OPL supports MMCE devices using the Memory Card Mass Storage protocol for SD-based loading through the Memory Card slot.
 - **MX4SIO support:** OPL supports MX4SIO adapters for SD-based loading through the Memory Card slot. See the **USB/MMCE/MX4SIO/iLink** section for filesystem and layout guidance.
 - **Internal HDD exFAT support:** the internal ATA HDD can be loaded as **exFAT** — mounted through the Block Device Manager (BDMAssault / "BDMA") into the same `massN:` namespace as USB/MX4SIO — in addition to APA/PFS, including GPT partitioning for large disks, for PS2 **and** PS1 (POPSTARTER) games. See the **HDD** section for formatting, the BDMA equip, and fragmentation guidance.
-- **Themes:** Place theme assets in the `THM` folder, then select and apply themes from OPL settings. **UDPFS Files** also reads `udpfs:/THM` once the server is reachable: with Network Connectivity **Auto** this is available during boot; with **Manual** it appears after the UDPFS page starts the connection. The built-in `<OPL>` theme has four views, List, Coverflow, PSBBN Flow and Grid: pick one under **Settings → Theme Settings → Theme View**, or hold L3 on the main page to switch (fresh configurations start with List) — see the [Theme Engine reference](docs/THEME_ENGINE.md) to author your own themes.
+- **Themes:** Place theme assets in the `THM` folder, then select and apply themes from OPL settings. **UDPFS Files** also reads `udpfs:/THM` once the server is reachable: with Network Connectivity **Auto** this is available during boot; with **Manual** it appears after the UDPFS page starts the connection. The built-in `<OPL>` theme has four views, List, Coverflow, PSBBN Flow and Grid: pick one under **Settings → Theme & Artwork → Theme → Theme View**, or hold L3 on the main page to switch (fresh configurations start with List) — see the [Theme Engine reference](docs/THEME_ENGINE.md) to author your own themes.
 - **Per-game background music:** With Background Music enabled, RiptOPL can stream a title-specific Ogg Vorbis track from the game's source `ART/` folder as `<startup-key>_BGM.ogg`; a game without one gets the theme music. See [Per-game background music](docs/INTERFACE.md#per-game-background-music) for naming and source details.
 - **Cheats / PS2RD:** OPL supports PS2RD `.cht` cheat files from the `CHT` folder, with both auto-apply and launch-time selection modes.
-- **Pad emulation (DS3/DS4):** On any build with PADEMU (the default), a DualShock 3 or DualShock 4 plugged into the console's USB port can navigate the OPL menu right away, with nothing to enable first. To play games with it, turn on **Pad Emulator** under **Settings**, then **Controller Settings** (globally, or per game via **Game Settings**). One caveat: pad emulation shares the SIO2 bus with MX4SIO SD-card loading, so running both can cause a game to hang on a black screen; leave Pad Emulator off if you boot from an MX4SIO card.
+- **Pad emulation (DS3/DS4):** On any build with PADEMU (the default), a DualShock 3 or DualShock 4 plugged into the console's USB port can navigate the OPL menu right away, with nothing to enable first. To play games with it, turn on **Pad Emulator** under **Settings → Controller → Controller Emulation** (globally, or per game via **Game Settings**). One caveat: pad emulation shares the SIO2 bus with MX4SIO SD-card loading, so running both can cause a game to hang on a black screen; leave Pad Emulator off if you boot from an MX4SIO card.
 - **GSM (video mode handling):** Builds that include GSM allow game video mode handling/overrides for display compatibility.
 - **VMC (Virtual Memory Cards):** Create and use VMC images (8MB to 64MB) via the `VMC` folder and per-game options.
 - **Per-game settings workflow:** Highlight a game, open **Game Settings**, adjust options (such as compatibility modes, cheats, GSM, PADEMU, and VMC), then save so settings persist per title.
@@ -259,7 +259,7 @@ This build layers several features on top of upstream OPL:
   the game/app list, with an alpha-faded reflection, animated scrolling, 3 or 5 covers
   (the **Coverflow (3)** and **Coverflow (5)** Theme Views), and aspect-correct covers in both 4:3
   and widescreen. Tune it live under
-  **Theme Settings → Layout Settings**. Authoring details
+  **Settings → Theme & Artwork → Theme → Layout Settings**. Authoring details
   and every theme value live in the **[Theme Engine reference](docs/THEME_ENGINE.md)**.
 - **PSBBN Flow view (built-in, optional):** the [PSBBN Definitive Project](https://github.com/CosmicScale/PSBBN-Definitive-Project) Game Collection look: a
   rounded square focal cover with a tail of covers turned away into the distance, adapted from
@@ -275,12 +275,12 @@ This build layers several features on top of upstream OPL:
   **`ART/art.tar`** (entries named `<GAMEID>_<suffix>.png`; VCD entries first use the filename without
   `.VCD`, or the displayed `PP.<name>` / `__.<name>` install name, then fall back to a parsed PS1 ID)
   instead of thousands of loose files.
-  Enable **Cover Art .tar Archive** under **Theme Settings** (default **off**); when on, each
+  Enable **Cover Art .tar Archive** under **Settings → Theme & Artwork → Artwork** (default **off**); when on, each
   cover is read from the archive and *falls back to the loose `.png`* when it isn't there, so the
   two coexist. A small `art_cache.bin` index written beside the archive lets later boots skip the
   re-scan. The format matches wOPL/sOPL art packs, so existing `.tar` packs work unchanged.
 - **Favorites tab:** press **R3** on any game to star it; a virtual **Favorites** page
-  (alongside the device tabs, switched on in **Game Sources**) gathers your starred games
+  (alongside the device tabs, switched on under **Settings → Devices → Start modes**) gathers your starred games
   from every device into one list, and a star marks favorited titles everywhere. Favorites
   are stored in a shared `favourites.bin`, and RiptOPL will **import an existing uOPL / wOPL
   `favourites.bin` file** if it finds one. This is a **one-way import**: the next favorites write replaces that file with RiptOPL’s `OFAV` format, which those loaders cannot read back. Keep a copy of the original if you also use them.
@@ -411,7 +411,7 @@ This build layers several features on top of upstream OPL:
   supply your own, from hardware and media you lawfully own. Please report Ember problems to *us*
   first rather than to Gageformer: the launching is ours.
 
-  **Ember settings.** The **PS Emulation Settings** page carries five Ember rows: *Ember Display Mode*
+  **Ember settings.** **Settings → PS1 Games → Ember** has five rows: *Ember Display Mode*
   (**Default** / **240p** / **480i** / **480p**), *Ember Timing* (**Default** / **Auto** / **NTSC** /
   **PAL**), *Ember Dithering* (**Default** / **On** / **Off**), *Ember Shading* (**Default** /
   **15-bit** / **24-bit (experimental)**) and *Ember Controller* (**Default** / **Auto** / **Analog** /
@@ -442,7 +442,7 @@ This build layers several features on top of upstream OPL:
   are certain you do not need SMB; the alternate builds are here for the `USBDELAY` cases.
 
 - **Where [POPSTARTER](https://www.psx-place.com/resources/popstarter.683/)'s VCDs come from:** the PS1 library belongs to a device page, not a separate
-  device tab. The **PS2/PS1 Game Display** setting is on **Interface**. **Both (L3)** (the default) switches between separate PS2 and PS1
+  device tab. The **PS2/PS1 Game Display** setting is under **Settings → Library → Lists**. **Both (L3)** (the default) switches between separate PS2 and PS1
   views; **Mixed** starts with both in one list and L3 cycles Mixed → PS2 → PS1; **PS2** and **PS1**
   lock every applicable device page to one library and make L3 fully inert (no hint, sound,
   notification, or pause). APPS and Favorites remain independent. Wherever L3 does something, the
@@ -476,24 +476,22 @@ This build layers several features on top of upstream OPL:
   target a complete `neutrino/` folder on iLink explicitly. iLink is a FAT-model Neutrino backend;
   post-2692 builds automatically pair `-bsd=ilink` with `-qb` so Neutrino keeps the mounted iLink
   environment RiptOPL hands it. See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
-- **Category settings layout:** the start menu's settings are organised into nine category pages
-  instead of one flat list — **Game Sources** (device selection + start modes), **General & System**,
-  **Language** (the menu language and the game-facing OSD defaults), **Network**, **Interface** (theme,
-  artwork, Coverflow, PS2/PS1 Game Display), **Game Launching** (incl. the global Neutrino defaults), **PS Emulation Settings** (both PS1 cores: POPSTARTER
-  and Ember), **Controller Settings** and
-  **Audio Settings** — each with chained sub-pages, plus a **Save Changes** entry at the foot of the
-  index. Leaving the start/settings menu returns to the page you paused on when it is still visible;
+- **Category settings layout:** Settings is one screen with ten categories: **Library** (the lists and
+  what they show), **Devices** (which drives and pages start), **Network**, **Display**,
+  **Theme & Artwork**, **PS2 Games** (cores, in-game reset, Neutrino defaults), **PS1 Games**
+  (POPSTARTER and Ember), **Controller**, **Sound** and **System**. Larger categories have tabs, each row
+  explains itself at the bottom, and changes that are not saved yet are counted. Leaving the start/settings menu returns to the page you paused on when it is still visible;
   it no longer falls back to the first USB page. Every row, page by page, with its saved key:
   **[docs/SETTINGS.md](docs/SETTINGS.md)**.
 - **DualSense / DualShock 5 (USB):** optional controller support — available as `APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF` (and `APP_RIPTOPL-EXTRAS-DS5/`) in the
   RiptOPL release's `RIPTOPL-VARIANTS-<version>.zip`, or build with
   `python tools/build_edition.py riptopl --configuration ds5`.
-- **1080p GSM video mode:** forced progressive 1080p (1920×1080) GSM mode is built directly into all standard builds (`make GSM1080P=1`). Full GSM documentation: **[docs/GSM.md](docs/GSM.md)**. Selecting 1080p in the per-game GSM picker is guarded by a **three-step confirmation**; if a game loses the picture, disable/change its GSM override before relaunching. **Triangle + Cross** at boot affects only the OPL menu and requires a 480p-capable display/connection; **Triangle + Circle** forces the interlaced Auto mode instead.
+- **1080p GSM video mode:** forced progressive 1080p (1920×1080) GSM mode is built directly into all standard builds. Full GSM documentation: **[docs/GSM.md](docs/GSM.md)**. Selecting 1080p in the per-game GSM picker is guarded by a **three-step confirmation**; if a game loses the picture, disable/change its GSM override before relaunching. **Triangle + Cross** at boot affects only the OPL menu and requires a 480p-capable display/connection; **Triangle + Circle** forces the interlaced Auto mode instead.
 - **Fresh-start defaults:** a fresh install starts with cover art, notifications and the
   PS2 logo on; widescreen, sound effects and boot sound start
   off (see [Fresh-start defaults](docs/DEFAULTS.md)). Video mode stays **Auto**. Every storage device ships **off**, so the first boot
   lands on the start menu with no tabs — enable exactly the devices your console has under
-  **Game Sources**. Change any of it under Settings.
+  **Settings → Devices → Start modes**.
 - **Private master settings, shared support files:** `settings_riptopl.cfg` is separate from stock OPL's master file. Other configuration and data can still be shared; favorites migration from uOPL/wOPL is one-way. See [Where your files live](#where-your-files-live).
 
 </details>
@@ -517,7 +515,7 @@ and then, still holding them, press the second half:
 
 The console's own power button works too: **one press** powers off, **two presses** reset.
 
-**In-Game Menu (beta)** (*Settings -> Game Launching*, off by default; credit: [akilluminati47](https://gitlab.com/akilluminati247)): with it on, the reset combination pauses an OPL-core game under a panel with **Resume**, **Cheats** (switch the game's cheats on or off while playing), **Achievements** ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions), **Exit Game** and **Power Off**. The pause is silent and Resume gives back the exact picture. PCSX2 and games the menu cannot draw on keep the plain combination. NOT TESTED on hardware; see [docs/IGR.md](docs/IGR.md#the-in-game-menu-beta).
+**In-Game Menu (beta)** (*Settings → PS2 Games → In-game reset*, off by default; credit: [akilluminati47](https://gitlab.com/akilluminati247)): with it on, the reset combination pauses an OPL-core game under a panel with **Resume**, **Cheats** (switch the game's cheats on or off while playing), **Achievements** ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions), **Exit Game** and **Power Off**. The pause is silent and Resume gives back the exact picture. PCSX2 and games the menu cannot draw on keep the plain combination. NOT TESTED on hardware; see [docs/IGR.md](docs/IGR.md#the-in-game-menu-beta).
 
 Three cases where the combinations do nothing, all expected: before the game has opened a controller
 (the hook patches the game's own pad-open call - `scePadPortOpen` or `scePad2CreateSocket`), when
@@ -525,9 +523,9 @@ per-game compatibility **Mode 6 - Disable
 IGR** is set, and under the **Neutrino core**, which has no IGR at all - which is why Mode 6 is greyed
 out there. PS1 titles use POPSTARTER's or Ember's own IGR, not this one.
 
-**IGR Path** (*Settings -> General & System*) boots a custom ELF from `mc0:`/`mc1:` or a FAT32 USB drive (`mass:/`) on reset instead of
+**IGR Path** (*Settings → System → General*) boots a custom ELF from `mc0:`/`mc1:` or a FAT32 USB drive (`mass:/`) on reset instead of
 exiting to the PS2 browser; give it RiptOPL's own ELF to come back to RiptOPL. A USB path also needs two driver files on the
-memory card - see [docs/IGR.md](docs/IGR.md#where-a-reset-takes-you). **IGR Bootcard Slot(s)** (*Settings -> Game Sources ->
+memory card - see [docs/IGR.md](docs/IGR.md#where-a-reset-takes-you). **IGR Bootcard Slot(s)** (*Settings → Devices → Start modes →
 MMCE Settings*) sends a switch-to-bootcard command as the reset happens.
 
 ### Game list
@@ -645,8 +643,8 @@ Back up all data before considering a reformat; a screen colour alone does not d
 
 ## Network
 
-RiptOPL loads games over the LAN with **SMB**, **NFS**, **UDPFS** and **UDPBD**; pick one with **Network
-Connectivity** and **Protocol** under **Game Sources**. HTTP has its own guide in [docs/HTTP.md](docs/HTTP.md).
+RiptOPL loads games over the LAN with **SMB**, **NFS**, **UDPFS** and **UDPBD**; switch **Network
+Connectivity** on under **Settings → Devices → Start modes** and pick the **Protocol** under **Settings → Network**. HTTP has its own guide in [docs/HTTP.md](docs/HTTP.md).
 
 ### SMB
 
@@ -673,8 +671,8 @@ are supported using the folder structure above.
 > restart. For SMBv1 use PS2-Servers' SMBv1 card, or Samba with `min protocol = NT1`.
 >
 > **RiptOPL network defaults:** the network protocol selector defaults to **Off** — under
-> **Game Sources** set **Network Connectivity** to **Manual** or **Auto** and **Protocol** (under it,
-> or on **Network**) to **SMB**, before the **NET Games** tab appears. The Network page
+> **Settings → Devices → Start modes** set **Network Connectivity** to **Manual** or **Auto**, and under
+> **Settings → Network** set **Protocol** to **SMB**, before the **NET Games** tab appears. The Network page
 > ships static defaults (PS2 `192.168.1.10`, PC `192.168.1.100`, share `games`, user `guest`);
 > adjust them to your LAN. The default **SMB Port is `445`**, the standard port Windows, Samba, a NAS and
 > the Neutrino core use. The **Network** page opens with **Advanced Options** on, so
@@ -742,9 +740,8 @@ RiptOPLite has no NFS. NOT TESTED on hardware or in PCSX2, and only tested again
 ### UDPFS (OPL core or Neutrino)
 
 UDPFS is a newer network transport (Neutrino's UDPRDMA) offered
-alongside UDPBD. **Game Sources** holds the **Network Connectivity** row (Off / Manual / Auto) with
-**Protocol** (**SMB / UDPFS / UDPBD / HTTP / NFS**) indented under it; the same **Protocol** row is on
-**Network** too, and changing it on either page changes both. Setting Connectivity to **Off** keeps
+alongside UDPBD. **Settings → Devices → Start modes** holds the **Network Connectivity** row (Off / Manual /
+Auto), and **Settings → Network** holds **Protocol** (**SMB / UDPFS / UDPBD / HTTP / NFS**). Setting Connectivity to **Off** keeps
 your protocol: turning it back on brings the same one back. **Network** also holds
 **SMB Version** (SMBv1 / SMB2/3, live only while Protocol is SMB, see [SMB](#smb)),
 and **Access** (Files / IMG — locked to Files
@@ -772,18 +769,18 @@ network-boot section of **[docs/NEUTRINO.md](docs/NEUTRINO.md#4-network-boot--th
 
 ## HDD
 	
-Both PS2 HDD types are **off by default** in RiptOPL — enable the one you use under **Game
-Sources**. For PS2, 48-bit LBA internal HDDs are supported. The HDD can be formatted as:
+Both PS2 HDD types are **off by default** in RiptOPL — enable the one you use under **Settings →
+Devices → Start modes**. For PS2, 48-bit LBA internal HDDs are supported. The HDD can be formatted as:
 
 - APA partitioning with PFS filesystem (up to 2TB)
 	- RiptOPL mounts an existing data partition. A usable `hdd_partition` selection in `__common/OPL/conf_hdd.cfg` takes priority, followed by existing `+OPL`, then `__common/OPL/`. No partition is created, resized or formatted. `+OPL` uses its root for support folders; `__common` uses `OPL/`.
 	- **Table protection:** RiptOPL is a game loader, not a partition manager. It writes only inside PFS partitions (settings, art, VCD and Ember renames) and never to the APA partition table: its driver refuses formatting and creating, deleting or renaming partitions, and raw sector writes. So HDL games can't be deleted or renamed from RiptOPL, and neither can one-game `PP.*` PS1 installs; use a PC tool. If a disk reports **code 402** (or "Formatted: NO" elsewhere), **do not format it** — your games are almost certainly still there. See **[docs/APA-SAFETY.md](docs/APA-SAFETY.md)** and the PC recovery tool in [`tools/pc/apa-recovery`](tools/pc/apa-recovery/README.md).
 	- **4Kn drives** (4096-byte *logical* sectors) are refused: every PS2 driver counts in 512-byte sectors. 512e drives (4K physical, 512 logical, nearly every modern disk) work normally.
 - MBR partitioning (up to 2TB) or GPT partitioning (capacities above the MBR limit, subject to the driver and tested hardware) with the exFAT filesystem
-	- Enable **BDM HDD** in **Game Sources**. The exFAT HDD then mounts through the Block Device Manager (BDMAssault / "BDMA") into the shared `massN:` namespace — the same path as USB/MX4SIO — and appears as an **HDD (exFAT)** games list with the HDD icon.
+	- Enable **Internal HDD (exFAT)** and **BDM Devices Start Mode** under **Settings → Devices → Start modes**. The exFAT HDD then mounts through the Block Device Manager (BDMAssault / "BDMA") into the shared `massN:` namespace — the same path as USB/MX4SIO — and appears as an **HDD (exFAT)** games list with the HDD icon.
 	- Files should be added contiguously or synchronously to avoid fragmentation. For example, drag and drop files one at a time, or ensure that files are added sequentially.
 	- When formatting drives for the exFAT filesystem, please make sure the `Allocation unit size` is set to `Default`.
-	- **PS1 games:** PS1 `*.VCD` titles in the HDD's `POPS/` folder list under the **L3** PS1 view like any other device. To boot them, use the BDMA rows on **Settings → PS Emulation Settings**. **VCD BDMA Apply on Launch** is on by default and equips the matching exFAT driver automatically; turn it off to reveal the manual **BDMA Source** / **BDMA Mode** pickers and set **BDMA Mode → HDD (exFAT)** by hand so POPSTARTER can read the exFAT volume. See **[docs/VCD.md](docs/VCD.md)**.
+	- **PS1 games:** PS1 `*.VCD` titles in the HDD's `POPS/` folder list under the **L3** PS1 view like any other device. To boot them, use the BDMA rows on **Settings → PS1 Games → Drivers**. **VCD BDMA Apply on Launch** is on by default and equips the matching exFAT driver automatically; turn it off to reveal the manual **BDMA Source** / **BDMA Mode** pickers and set **BDMA Mode → HDD (exFAT)** by hand so POPSTARTER can read the exFAT volume. See **[docs/VCD.md](docs/VCD.md)**.
 
 ## APPS
 
@@ -877,7 +874,7 @@ whichever answer you give.
 
 For **BDM-backed apps** (USB, i.LINK, MX4SIO and exFAT/ATA volumes), RiptOPL loads the ELF
 through its shared `massN:` mount. Some apps misinterpret `mass` as "USB" and then initialize the wrong
-driver when started from ATA, i.LINK or SD storage. **Settings → Game Launching → App Handoff Path**
+driver when started from ATA, i.LINK or SD storage. **Settings → PS2 Games → Starting → App Handoff Path**
 controls the device spelling in an eligible app's launch argument (`argv[0]`), not its actual filesystem
 or the location of the ELF:
 
@@ -998,7 +995,7 @@ Back up the device before any reformat; do not reformat solely because of the sc
 Hold **Triangle + Cross** while RiptOPL initializes to force **480p for the OPL menu**. Your display
 and connection must accept 480p. On a TV that only takes interlaced signals (a CRT, for example),
 hold **Triangle + Circle** instead: it forces **Auto**, the region's interlaced mode. Once visible,
-choose a suitable menu mode under **Interface** and save. **START** skips saved configuration and
+choose a suitable menu mode under **Settings → Display → Screen** and save. **START** skips saved configuration and
 uses defaults if you need to undo a saved menu setup.
 
 When you change the video mode, keeping it takes a **hold** of Accept (about 2 seconds, until the bar

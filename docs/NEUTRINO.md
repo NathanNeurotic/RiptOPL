@@ -83,7 +83,7 @@ Copy Neutrino's **whole `neutrino/` folder**, not only `neutrino.elf`. RiptOPL v
 install before launch: `config/system.toml` (or the flat SAS-layout `system.toml`) must exist
 beside the ELF. An ELF-only/incomplete folder is skipped and the next fallback is tried.
 
-Open **Settings → Game Launching → Neutrino Defaults**. **Neutrino Path** is a full-path text field.
+Open **Settings → PS2 Games → Neutrino**. **Neutrino Path** is a full-path text field.
 Until you explicitly set one, it displays **`<not set>`**. An empty value is intentional and keeps
 the compatibility-first automatic behavior.
 
@@ -306,7 +306,7 @@ settings:
 | `-gc=<modes>` | only if a supported Neutrino compatibility mode is selected (Mode 3, 7 or 10) |
 | `-dbc` | only if **Debug Colors** is enabled |
 | `-logo` | only if **PS2 Logo** is enabled — and never on mmce, UDPBD, DVR or the UDPFS legs: rom0:PS2LOGO's extra IOP reboot drops the resident backend stack (issue #56 class), so the global toggle is suppressed there. A hand-typed `-logo` in the global/per-game args bypasses that suppression and carries the same resident-backend-stack risk. Internal ATA/exFAT can keep the PS2 Logo enabled with quick boot; that combination still needs a physical-console retest |
-| `-gsm=<mode>[:<comp>]` | only if a **Neutrino Video** mode resolves for the game (per-game picker, or the global **Settings → Game Launching → Neutrino Video** default when the per-game picker is "Default"). The `:<comp>` half is appended only when a **Neutrino GSM Fix** type is set — it is never emitted on its own |
+| `-gsm=<mode>[:<comp>]` | only if a **Neutrino Video** mode resolves for the game (per-game picker, or the global **Settings → PS2 Games → Neutrino → Neutrino Video** default when the per-game picker is "Default"). The `:<comp>` half is appended only when a **Neutrino GSM Fix** type is set — it is never emitted on its own |
 
 > **Revision 2692 iLink result:** Neutrino failed on an SCPH-39001 from iLink in all four SDK
 > flavours. That build emitted the documented `-bsd=ilink` token but, unlike its USB handoff, did not
@@ -322,7 +322,7 @@ per-game**, so a game can extend the global set.
 
 ### Global default args — applies to every Neutrino launch
 
-**Game Launching → Neutrino Defaults → Advanced Arguments** (config key `neutrino_args` in
+**Settings → PS2 Games → Neutrino → Neutrino Advanced Arguments** (config key `neutrino_args` in
 `settings_riptopl.cfg`).
 
 ### Per-game args — applies to one title
@@ -374,7 +374,7 @@ enter new Neutrino options if upstream adds them before RiptOPL has a named cont
 
 ### Automatic `-elf=` (enabled by default)
 
-**Game Launching → Auto Boot ELF (-elf)** controls `neutrino_elf_arg`. It defaults on, making
+**Settings → PS2 Games → Neutrino → Auto Boot ELF (-elf)** controls `neutrino_elf_arg`. It defaults on, making
 Neutrino launches also pass
 `-elf=cdrom0:\<STARTUP>;1` -- the game's boot-file path -- so Neutrino's per-GameID
 `config/<GameID>.toml` compatibility lookup can resolve before its IOP reset. It is only
@@ -397,9 +397,9 @@ For the full list of flags Neutrino accepts, see the
 
 ## 4. Network boot — the Network Protocol selector
 
-RiptOPL streams games from a PC over the LAN, chosen with the **Game Sources → Network
-Connectivity** row (**Off** / Manual / Auto) plus the **Protocol** selector — **SMB / UDPFS /
-UDPBD / HTTP / NFS** — shown indented under it and on **Network** (one setting, both places). HTTP uses OPL’s core and has its own [guide](HTTP.md). **NFS** works like SMB, with its own **NFS Export** and **NFS Writes** rows and no login; Neutrino runs it only with a build that has the NFS backend (see [NFS through Neutrino](#nfs-through-neutrino-experimental)). **UDPFS** is the modern
+RiptOPL streams games from a PC over the LAN, chosen with the **Network
+Connectivity** row (**Off** / Manual / Auto) under **Settings → Devices → Start modes** and the **Protocol** row — **SMB / UDPFS /
+UDPBD / HTTP / NFS** — under **Settings → Network**. HTTP uses OPL’s core and has its own [guide](HTTP.md). **NFS** works like SMB, with its own **NFS Export** and **NFS Writes** rows and no login; Neutrino runs it only with a build that has the NFS backend (see [NFS through Neutrino](#nfs-through-neutrino-experimental)). **UDPFS** is the modern
 network-boot protocol ([Rick Gaiser](https://github.com/rickgaiser)'s **UDPRDMA** transport); **UDPBD** is the older SUDPBDv2 protocol,
 kept for users still running the `udpbd-server`. Both appear in OPL as their own games list — with
 covers and per-game settings — and boot on either core: OPL's own by default, or the external [Neutrino](https://github.com/ps2max32/neutrino) core per game or globally. **SMB** uses
@@ -595,7 +595,7 @@ When a game's core is **Neutrino**:
   > **The "1080p impression" trick:** on 1080-class displays, `1080i x3` (`-gsm=1080ix3`) is the
   > community workaround for progressive-looking output — the same effect people previously got by
   > launching Neutrino from PS2BBLE/OSDmenu with `-gsm=1080ix3`. Set it per game, or globally via
-  > **Settings → Game Launching → Neutrino Video** and leave games on "Default". Neutrino itself exposes only the
+  > **Settings → PS2 Games → Neutrino → Neutrino Video** and leave games on "Default". Neutrino itself exposes only the
   > listed `1080i` modes; it does not expose RiptOPL's separate, GSM-synthetic forced-progressive
   > 1080p mode used by the native OPL core.
   OPL compat **modes 1, 2, 4, 5, 6, 8 and 9** are greyed under Neutrino. Modes 1 (Accurate Reads),

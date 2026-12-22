@@ -82,8 +82,8 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 | Show Hidden Games | Lists games you hid. Shown under Library → Lists. | `show_hidden` |
 
 **MMCE Settings** covers IGR Bootcard Slot(s) (`mmceigr_slot`), Send GameID on Launch
-(`mmce_gameid`), ACK wait cycles (`mmce_wait_cycles`), use alarms (`mmce_use_alarms`)
-and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
+(`mmce_gameid`), Wait cycles after /ACK low (`mmce_wait_cycles`), Use timeout alarms
+(`mmce_use_alarms`) and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
 Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
 **Send GameID on Launch** selects the physical cards to notify when starting a PS2 game
 or an Ember game, including direct game launches from PSBBN. POPSTARTER games do not
@@ -197,6 +197,9 @@ Settings**.
 | [RetroAchievements](https://retroachievements.org/) badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
 | RA mark in game list | Prefix puts "RA " before the name, Suffix puts " [RA]" after it. | `ra_badge_suffix` |
 | Experimental achievement cards | Off by default; needs telemetry. On: an unlock shows a small text card instead of the gold pulse. | `ra_experimental_cards` |
+| RA network gamepad (experimental) | Off by default. Buttons from the PC client's PAD tab work in this menu, and on port 1 in a tracked game after 30 seconds. | `ra_netpad` |
+| Games from the PC (experimental) | Off by default. The xeRAbora PC client can start a game over the network (UDPFS). | `ra_pc_games` |
+| RA exact memory read | Off by default. Writes the data cache to RAM before every RA read, which can cost speed. | `ra_flush` |
 
 See [RETROACHIEVEMENTS.md](RETROACHIEVEMENTS.md).
 
@@ -231,7 +234,10 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | Theme | The menu theme. See [INTERFACE.md](INTERFACE.md). | `theme` |
 | Theme View | List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid or Grid (7x2); holding L3 cycles it too. | `theme_view`, `coverflow_count`, `grid_compact` |
 | Layout Settings *(Modify)* | Center scale, animation speed, side-cover dimming, grid layout. | `coverflow_scale`, `coverflow_anim`, `coverflow_dim`, `grid_layout` |
-| Cover Art | Loads cover art for games. | `enable_coverart` |
+| Cover Art *(On/Off)* | Loads cover art for games. | `enable_coverart` |
+| Cover Shape | Mixed (the default) draws each cover in its own box. PS2, PS1 or APP draws every cover in that box, with the art cropped to fit. | `cover_shape` |
+| Cover Art *(Normal, PSBBN or Crop)* | Which pictures are used. Normal (the default) reads `ART/<game ID>_COV`. PSBBN reads the square pictures in `ART/PSBBN/<game ID>.png` and the Normal cover where there is none. Crop cuts the logo strip off every Normal cover. | `cover_art` |
+| PS1 Art Naming | Both (the default) shows art named after the file at once and reads the selected game's disc ID. GameID uses disc IDs only, File/Folder Name only the file or folder name. | `ps1_art_naming` |
 | Apps Art Source | Where APPS pictures come from. App Device (default) reads them from the device each app is on. USB, HDD, SMB, UDPFS or MMCE reads every app's pictures from that device's `ART` folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is never started. With a chosen device, app pictures are read as files from its `ART` folder, not from an `art.tar` archive (HDD reads its own `ART/art.tar` first, as for games). | `apps_art_source` (0 App Device, 1 USB, 2 HDD, 3 SMB, 4 UDPFS, 5 MMCE) |
 | Disc Artwork | Shows disc art and ICO images. | `enable_discart` |
 | Logo Artwork | Shows LGO images. | `enable_logoart` |
@@ -243,7 +249,7 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | User Wallpaper | Draws `wallpaper.png` from the settings folder behind the menu pages, in any theme (512x512 at most, 8-bit palette). See [INTERFACE.md](INTERFACE.md). | `wallpaper` |
 | Ambient Effects | Shows a seamless 24-second crystal light scene and a 0.7-second animation before the launch fade. Off keeps static backgrounds and the original launch fade. | `ambient_effects` |
 | Selection: Colored / Cursor / Highlight | How a List shows its selected row: the Selected Color, the small bar at its left edge, and the bar behind it (or the theme's line under it). All three on is the original look; one always stays on. | `sel_style` (bits: 1 Colored, 2 Cursor, 4 Highlight; absent = 7) |
-| Colors *(Modify)* | Color Scheme (Custom, RiptOPL, Red, Green, Purple, Orange, Teal, Pink, Gray) sets all six colours at once; Custom keeps your own. Then text, selected, UI, title, background and plasma colours; Menu Box (the boxes behind menus and lists: they follow the background colour until you pick one) and Menu Box Opacity (100%, 75%, 50%, 25%); and Reset Colors, which also puts the Menu Box back to following the background. Disk themes inherit the user's Menu Box color when they omit `panel_color`; an explicit theme value takes precedence. | `text_color`, `sel_text_color`, `ui_text_color`, `title_color`, `bg_color`, `plasma_blend_color`, `panel_color`, `panel_color_set`, `panel_opacity` |
+| Colors *(Modify)* | Color Scheme (Custom, RiptOPL, Red, Green, Purple, Orange, Teal, Pink, Gray) sets all six colours at once; Custom keeps your own. Then the Text, Selected, Dialog, Game Title, Background and Plasma Blend colours; Menu Box (the boxes behind menus and lists: they follow the background colour until you pick one) and Menu Box Opacity (100%, 75%, 50%, 25%); and Reset Colors, which also puts the Menu Box back to following the background. Disk themes inherit the user's Menu Box color when they omit `panel_color`; an explicit theme value takes precedence. | `text_color`, `sel_text_color`, `ui_text_color`, `title_color`, `bg_color`, `plasma_blend_color`, `panel_color`, `panel_color_set`, `panel_opacity` |
 | Button Glyphs | The theme's glyphs or a built-in set. Fresh installs start on White; a saved choice is kept. | `glyph_set` |
 | List Title and Description | Theme, On or Off. On displays the game's CFG Title and Description in supported list layouts. | `list_cfg_text` |
 | Clock | Off by default. On shows the time in the Start menu (top right) and the local date and time where the theme has a `DateTimeText` element (the built-in theme: top right). On, with Seconds adds seconds. Uses the Date and Time page's time zone. | `show_clock` (0, 1, 2 = with seconds) |
@@ -257,13 +263,15 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | PS2 Logo | Shows the PS2 logo before a game. | `ps2logo` |
 | App Handoff Path | Legacy (`massN:`) or typed (`usb0:`, `ata0:`) paths passed to apps. | `app_handoff_path` |
 | Default Loader Core | OPL core or Neutrino for games with no choice of their own. | `default_core` |
-| Automatic VMC | Creates a virtual memory card the first time a game starts. See [AUTOMATIC-VMC.md](AUTOMATIC-VMC.md). | `auto_create_vmc` |
-| IGR Menu | The in-game reset menu (editions that carry it). See [IGR.md](IGR.md). | `igr_menu` |
+| Create VMC on First Launch | Creates a virtual memory card the first time a game starts. See [AUTOMATIC-VMC.md](AUTOMATIC-VMC.md). | `auto_create_vmc` |
+| In-Game Menu (Beta) | Off by default. The IGR combo pauses an OPL core game under a menu instead of leaving it (editions that carry it). See [IGR.md](IGR.md). | `igr_menu` |
+| IGR Combo | The buttons that leave an OPL core game: the usual combos, or your own of at least three buttons, recorded by holding them for three seconds. With your own combo the usual ones are left to the game. | `igr_alt_combo` |
+| IGR Power-Off Combo | Off by default. At least three buttons that switch the console off from an OPL core game. It must differ from the IGR Combo. | `igr_power_combo` |
 | GSM Defaults (All Games) *(Modify)* | The video mode games launch in unless a game has its own. See [GSM.md](GSM.md). | `$EnableGSM`, `$GSMVMode`, `$GSMXOffset`, `$GSMYOffset`, `$GSMFIELDFix` (global game config) |
 | Neutrino Path | Where `neutrino.elf` is. See [NEUTRINO.md](NEUTRINO.md). | `neutrino_path` |
 | Neutrino Video | Default video mode for Neutrino games. | `neutrino_video_default` |
 | Neutrino GSM Fix | Default GSM type for Neutrino games (when Neutrino Video is on). | `neutrino_gsm_comp_default` |
-| Neutrino Auto ELF, Show Neutrino Arguments | Neutrino launch options. | `neutrino_elf_arg`, `neutrino_show_args` |
+| Auto Boot ELF (-elf), Show Launch Arguments | Whether Neutrino is told the game's boot ELF (on by default), and whether every argument is shown before a Neutrino start. | `neutrino_elf_arg`, `neutrino_show_args` |
 | Neutrino Advanced Arguments *(Modify)* | Extra Neutrino arguments for every game. | `neutrino_args` |
 
 ## PS Emulation Settings
@@ -273,18 +281,18 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | POPSTARTER.ELF Path | A full path to POPSTARTER.ELF, or empty for the default places. | `popstarter_path` |
 | RetroGEM Game ID | Sends the PS1 game ID to RetroGEM. Same value as the PS1 half of Show GameID Barcode on Interface. | `popstarter_retrogem_gameid` |
 | Ember Display Mode, Ember Timing, Ember Dithering, Ember Shading, Ember Controller | Global Ember defaults. A game's own Ember settings can override Timing, Dithering, Shading and Controller; Display Mode is global only. | `ember_display_mode`, `ember_timing`, `ember_dither`, `ember_shading`, `ember_controller` |
-| BDMA rows | Apply on Launch, BDMA source, BDMA mode, USB BDMA. | `bdma_apply_launch`, `bdma_source`, `vcd_usb_bdma` |
-| VCD Games List Settings *(Modify)* | Hide the PS1 game ID, first disc only, list `PP.<ID>.POPS` HDD partitions. | `vcd_hide_gameid`, `vcd_first_disc_only`, `vcd_show_pp_pops` |
+| BDMA Settings *(Modify)* | VCD BDMA Apply on Launch, BDMA Source, BDMA Mode and USB BDMA Driver. | `bdma_apply_launch`, `bdma_source`, `vcd_usb_bdma` |
+| VCD Games List Settings *(Modify)* | Hide PS1 Game ID, First disc only (multi-disc PS1), Display `PP.<ID>.POPS` partition games (HDD). All three are on by default. | `vcd_hide_gameid`, `vcd_first_disc_only`, `vcd_show_pp_pops` |
 | POPSTARTER Network Settings *(Modify)* | POPSTARTER's own `IPCONFIG.DAT` and `SMBCONFIG.DAT` on the memory card. See [VCD.md](VCD.md) §6. | (POPSTARTER's files) |
 
 ## Controller Settings
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| Menu Scrolling | Scroll speed. | `scrolling` |
+| Scrolling Speed | How fast the menu scrolls while a direction is held. | `scrolling` |
 | Select Button | Swaps Cross and Circle. | `swap_select_btn` |
-| X Sensitivity, Y Sensitivity | Analog stick speed in the menu. | `x_sensitivity`, `y_sensitivity` |
-| Menu Rumble | Vibration in the menu. | `enable_rumble` |
+| Analog X-Axis Sensitivity, Analog Y-Axis Sensitivity | How easily the left stick moves the cursor. Off ignores that direction of the stick. | `x_sensitivity`, `y_sensitivity` |
+| Controller Vibration in Menus | A short vibration for moves and presses. It needs a DualShock in analog mode. | `enable_rumble` |
 | Controller Emulation, Controller Macros *(Modify)* | Global PADEMU and macro settings (PADEMU editions). See [PADEMU.md](PADEMU.md). | `$PadEmuSettings`, `$PadMacroSettings` (global game config) |
 
 ## Audio Settings
@@ -293,17 +301,38 @@ Open **Theme & Artwork** from the Settings category list. The artwork controls a
 | --- | --- | --- |
 | Sound Effects, Boot Sound, Background Music | Turns each on; Background Music enables both theme and per-game tracks. | `enable_sfx`, `enable_boot_snd`, `enable_bgm` |
 | Sound Effects Volume, Boot Sound Volume, Background Music Volume | 0 to 100. | `sfx_volume`, `boot_snd_volume`, `bgm_volume` |
-| Default BGM Path | The music file to play when the game has no track and the theme has no music of its own. The built-in `<OPL>` theme then tries [`bgm.ogg` in RiptOPL's own folder](INTERFACE.md#background-music). | `default_bgm_path` |
+| Default Theme Music | The music file to play when the game has no track and the theme has no music of its own. The built-in `<OPL>` theme then tries [`bgm.ogg` in RiptOPL's own folder](INTERFACE.md#background-music). | `default_bgm_path` |
 
 ## Per-game settings
 
 Opened from a game's Triangle menu, saved in the game's own CFG file. Most of them have a
 **Settings Mode** row that picks between the game's own values and the global ones above.
 
-* **Game settings**: loader core, DMA mode, DNAS ID, Console i.LINK ID ([CONSOLE-ILINK-ID.md](CONSOLE-ILINK-ID.md)),
-  alternate start-up, parental lock, compatibility modes, Neutrino arguments and video.
-* **GSM**, **Cheats**, **Controller Emulation**, **Controller Macros**, **OSD settings**,
+* **Game settings**: Loader Core, retrOPLore settings ([RETROPLORE.md](RETROPLORE.md)), DMA Mode,
+  DNAS ID (**Load From Disc** reads it from the original disc), Console i.LINK ID
+  ([CONSOLE-ILINK-ID.md](CONSOLE-ILINK-ID.md)), Custom ELF, Parental Lock, RetroAchievements Off (RA
+  editions), the compatibility modes below, Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix and
+  Neutrino Filesystem.
+* **Cheats**: PS2RD Cheat Engine and its mode, PS2RD Cheat Image (a prebuilt `.img` patch) and
+  PCSX2 `.pnach` patches.
+* **GSM**, **Controller Emulation**, **Controller Macros**, **OSD settings**,
   **Ember settings** and **VMC** each have their own page.
+
+The compatibility modes. Mode 3 works on both cores, 7 and 10 on Neutrino only, and the others on the
+OPL core only ([why](NEUTRINO.md)).
+
+| Mode | Name | What it does |
+| --- | --- | --- |
+| 1 | Accurate Reads | Reads at the speed of a disc drive instead of as fast as the device allows. |
+| 2 | Synchronous Mode | Finishes each read before the game goes on. |
+| 3 | Unhook Syscalls | Removes the loader's hooks from the game's system calls after it has started. |
+| 4 | Skip Videos | Skips videos in the PSS format. |
+| 5 | Emulate DVD-DL | Tells the game it runs from a dual-layer disc. |
+| 6 | Disable IGR | Switches the in-game reset off. |
+| 7 | (Neutrino only) | For games that overrun an IOP buffer (`-gc=7`). |
+| 8 | Slow Reads | Accurate Reads at the speed of a CD (about 900 KB/s), for DVD games whose sound breaks under Mode 1. |
+| 9 | Seek Delay | Waits as long as a disc drive seeks (about 60 to 400 ms, by distance) before a read that jumps. Always on for Tales of the Abyss (USA). |
+| 10 | (Neutrino only) | Fast disc reads (`-gc=0`). Can help games that stutter or load slowly. |
 
 ## Categories and tabs
 

@@ -16,7 +16,7 @@ extra detail.
 GSM lives in two places:
 
 * **Per game** — Triangle on a title → **Configure GSM**.
-* **Globally** — **GSM Defaults (All Games)** on *Settings → Game Launching*. This is what every
+* **Globally** — **GSM Defaults (All Games)** on *Settings → PS2 Games → Starting*. This is what every
   game with no GSM settings of its own inherits.
 
 The per-game page's first row, **Settings Mode** (stored as `$GSMSource`), decides which of those wins:
@@ -160,7 +160,7 @@ undo it**. Which setting to undo depends on where you set it.
 all lose the picture at once. That is the wider blast radius the 1080p confirmation warns about:
 
 1. Return to the browser.
-2. *Settings → Game Launching → **GSM Defaults (All Games)***.
+2. *Settings → PS2 Games → Starting → **GSM Defaults (All Games)***.
 3. Turn **GSM Selector** off there, or pick a conservative mode, and save.
 
 A game whose Settings Mode is **Per Game** keeps its own settings and is unaffected by the global one,
@@ -200,9 +200,9 @@ games. See [VCD.md](VCD.md).
 
 Two settings are easy to mistake for GSM options:
 
-* **Overscan** (*Settings → Interface*) trims the edges of the **RiptOPL menu**, not of games. It is a
+* **Overscan** (*Settings → Display → Screen*) trims the edges of the **RiptOPL menu**, not of games. It is a
   UI setting and is unrelated to the GSM H-POS/V-POS offsets.
-* **Video Mode** (*Settings → Interface*) sets the mode the **menu** runs in. GSM never affects it.
+* **Video Mode** (*Settings → Display → Screen*) sets the mode the **menu** runs in. GSM never affects it.
 
 ---
 

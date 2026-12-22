@@ -45,7 +45,7 @@ For an RA installation, choose the RA build with the same code. Every single-dev
 and the MMCE tools, so nothing it had is lost, and N keeps Check for Updates working afterwards.
 
 The single-device Start Mode (`lite_start_mode`) is not used by modular builds: after the manual upgrade, turn
-your game source on once in Game Sources or Network. To move to a smaller build instead, pick one in the
+your game source on once under Settings → Devices or Network. To move to a smaller build instead, pick one in the
 [picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) and replace the ELF by hand;
 an offline modular build (no N) has no in-app updater.
 
@@ -82,7 +82,7 @@ changed or deleted. A RiptOPLite ELF that already lives in `APP_RIPTOPL` keeps w
 ## Settings
 
 Only game-source and network settings supported by the selected build are available. Enable the desired
-included sources in Game Sources or Network; their start modes default to Off.
+included sources under Settings → Devices or Network; their start modes default to Off.
 
 In its own folder, a lite loader keeps its own settings file, started from a copy of the full
 loader's (see Folders and PSUs). A lite ELF kept in the full loader's folder shares that file: it

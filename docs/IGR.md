@@ -42,14 +42,14 @@ This is the fallback worth remembering when a game has stopped responding to the
 
 ## Where a reset takes you
 
-With the **IGR Path** setting (*Settings → General & System*) left blank, a reset exits to the **PS2
+With the **IGR Path** setting (*Settings → System → General*) left blank, a reset exits to the **PS2
 browser**, the same place the menu's own **Exit** goes. It does not come back to RiptOPL by itself.
 
 Point IGR Path at an ELF and that ELF is booted on reset instead: another launcher, a homebrew menu,
 or RiptOPL itself. To come straight back to RiptOPL, give it RiptOPL's own ELF —
 `mc0:/APP_RIPTOPL/RIPTOPL.ELF` if you imported `APP_RIPTOPL.psu` to the first memory card. RiptOPL
 then starts fresh. It does not restore what you had selected: **Remember Last Played Game**
-(*Settings → General & System*) is a separate setting, off by default, and it is what re-selects the
+(*Settings → Library → Start-up*) is a separate setting, off by default, and it is what re-selects the
 last game you ran.
 
 The ELF can live **on a memory card** (`mc0:` or `mc1:`), on a **FAT32 USB drive** (`mass:/…`), or on an **internal HDD**:
@@ -67,9 +67,10 @@ files that are already there. Games started by **Auto Loading** skip the offer, 
 the menu to answer it: launch a game on the OPL core from the menu once, or copy the two files
 yourself, before relying on a USB IGR Path there.
 
-If you use MMCE cards, **IGR Bootcard Slot(s)** (*Settings → Game Sources → MMCE Settings*) additionally sends a
+If you use MMCE cards, **IGR Bootcard Slot(s)** (*Settings → Devices → Start modes → MMCE Settings*) additionally sends a
 "switch to bootcard" command to Slot 1, Slot 2, both, or neither as the reset happens, so the card is
-already back on its boot image by the time the next thing loads.
+already back on its boot image by the time the next thing loads. **Load MMCE BootCard** in the Start menu does it
+without a reset.
 
 ---
 
@@ -130,7 +131,7 @@ the `ram84` region — you can have achievements or in-game screenshots, not bot
 
 ## The in-game menu (beta)
 
-**Settings → Game Launching → In-Game Menu (Beta)**, off by default. With it on, **L1 + L2 + R1 + R2 +
+**Settings → PS2 Games → In-game reset → In-Game Menu (Beta)**, off by default. With it on, **L1 + L2 + R1 + R2 +
 Start + Select** no longer leaves the game at once: it **pauses** the game under a small panel.
 
 | Item | What it does |
@@ -236,7 +237,7 @@ and R3 are the stick clicks. The screenshot combination uses **Up**, so it needs
 Try the console power button as a cross-check: if that resets and the pad combination does not, the
 hook is fine and the problem is in the pad half.
 
-**Reset takes me somewhere unexpected.** Check **IGR Path** in *Settings → General & System*. A stale path
+**Reset takes me somewhere unexpected.** Check **IGR Path** in *Settings → System → General*. A stale path
 left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that
 lands in the PS2 browser anyway is missing its memory-card drivers, and an internal HDD path (`hdd0:` or
 `ata0:`) that lands in the PS2 browser / HDDOSD either has a typo, lacks core storage room on that heavy

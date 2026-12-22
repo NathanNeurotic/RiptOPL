@@ -6,9 +6,9 @@ These library features (credit: **[akilluminati47](https://gitlab.com/akillumina
 
 | Feature | Where | Saved as |
 | --- | --- | --- |
-| All Games list | Settings → Interface → **Library: All Games List**, or Settings → Game Sources → **All Games List** | `all_games` (Off) |
+| All Games list | Settings → Library → Lists → **Library: All Games List** | `all_games` (Off) |
 | Show hidden games | Settings → Library → Lists → **Show Hidden Games** | `show_hidden` (Off) |
-| Sort order | Settings → Interface → **Sort Games**: Off, A to Z, Last played | `autosort` |
+| Sort order | Settings → Library → Lists → **Sort Games**: Off, A to Z, Last played | `autosort` |
 | Random game | Start menu → **Random Game**, under Launch PS2 Disc | nothing |
 | Recent games | Favourites page, the fifth L3 stop | `recents.bin` |
 | Hide a game | Game menu → **Hide Game** / **Show Game Again** | `hidden.txt` on the game's device |
@@ -77,7 +77,7 @@ These are source-code bounds, not hardware stress-test results.
 
 ## All Games list
 
-Turn it on with **Settings → Interface → Library: All Games List** (it works with every view) or **Game Sources → All Games List**; both are the same setting.
+Turn it on with **Settings → Library → Lists → Library: All Games List** (it works with every view).
 With **All Games List** on, the Favourites page becomes **All Games**: one list of the PS2 games,
 PS1 games and apps of every device that is started. Device tabs whose games are on it step aside,
 and so does the Apps tab once the apps are on it. All Games starts the apps itself when
@@ -163,7 +163,7 @@ HDD page offers no delete, because that would change the partition table.
   matching JPG/JPEG artwork along with PNG artwork, unless another copy of the game shares it
   (see the Delete section above).
 
-In Theme Settings, **PS1 Art Naming** defaults to **Both**. Both draws artwork
+**PS1 Art Naming** (Settings → Theme & Artwork → Artwork) defaults to **Both**. Both draws artwork
 named after the POPSTARTER VCD basename or Ember folder at once, and reads a
 disc's GameID only for the selected game, so a large network library does not
 open every visible disc image. When the GameID is known, GameID artwork wins and

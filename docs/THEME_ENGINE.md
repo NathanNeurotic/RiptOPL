@@ -18,7 +18,7 @@ value token, and built-in asset name the engine understands, including this fork
 
 ## PSBBN Flow
 
-With the `<OPL>` theme, select **PSBBN Flow** under **Settings → Theme Settings → Theme View** (or hold L3 on the
+With the `<OPL>` theme, select **PSBBN Flow** under **Settings → Theme & Artwork → Theme → Theme View** (or hold L3 on the
 main page until it appears), then apply and save.
 It recreates the Game Collection of [CosmicScale](https://github.com/CosmicScale)'s
 [PSBBN Definitive Project](https://github.com/CosmicScale/PSBBN-Definitive-Project): black header
@@ -75,7 +75,7 @@ outgoing cover. The header and hint bands with their rules, the star field, the 
 Collection outline, the page list, the rim, the count, the cubic 25-frame animation and the
 distance shading belong to this renderer. The nebula is the theme's own `Background`
 (`default=psbbn_bg` in the built-in). The page list and count use the text colour, and the title
-uses the selected-text colour, from **Settings → Theme Settings → Colors**.
+uses the selected-text colour, from **Settings → Theme & Artwork → Theme → Colors**.
 `coverflow_count`, `coverflow_scale`, `coverflow_anim`, `coverflow_dim` and
 `coverflow_cover_offset` affect `Coverflow` only. `PSBBNFlow` fixes centered alignment and
 aspect correction, supplies no mirrored reflection, and uses `width` for the square slot;
@@ -130,7 +130,7 @@ grid's first column opens it into a drawer with the devices' names; Up/Down ther
 Cross activates an inactive highlighted device and returns to its covers; on the active device it only returns
 to the covers. Right or Circle also returns without activating a different device. Hold the right stick to one
 side for half a second and the selected case turns over to its back cover (`COV2`), the way the stick
-leans; it stays turned until the stick turns it home. *Settings → Theme Settings → Layout Settings → Grid
+leans; it stays turned until the stick turns it home. *Settings → Theme & Artwork → Theme → Layout Settings → Grid
 Layout* swaps the theme's shape for 4 x 2, 5 x 2, 3 x 2 Large or 6 x 3 Compact (6 x 2, 7 x 2, 5 x 2 and
 8 x 3 on a 16:9 picture), and *Dim Side Covers* there makes the vignette full strength. Idea: [KrahJohlito](https://github.com/KrahJohlito)
 (multi-view themes); grid pages, slide, selection, vignette, case flip, sidebar, tiles and layouts: [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED on hardware.
@@ -306,7 +306,7 @@ a block, **renumber** the ones after it so there are no holes.
 
 One `conf_theme.cfg` can describe several **views** of the main and info pages: `list`, `coverflow`,
 `psbbn` and `grid`. The user picks a view under
-**Settings → Theme Settings → Theme View**, or holds **L3** for half a second on the main page to switch to
+**Settings → Theme & Artwork → Theme → Theme View**, or holds **L3** for half a second on the main page to switch to
 the next view the theme offers (a tap on L3 still cycles the library view). The picker and L3 list
 the `coverflow` view twice, as **Coverflow (3)** and **Coverflow (5)**: one view, drawn with 3 or 5
 covers (`coverflow_count`), so a theme declares `coverflow` once. Idea and design:
@@ -390,7 +390,7 @@ One `conf_theme.cfg` can carry a 4:3 layout and a 16:9 layout, so a theme no lon
 "SD" and "HD/widescreen" packages. Ideas: [KrahJohlito](https://github.com/KrahJohlito) (uOPL/wOPL's `wsX` key) and [Berion](https://www.psx-place.com/members/berion.1431)
 (`_sd`/`_hd` suffixes that fall back to the plain key).
 
-Add `_hd` to **any** key to give the value used while **Settings → Interface → Widescreen** is on, or
+Add `_hd` to **any** key to give the value used while **Settings → Display → Screen → Widescreen** is on, or
 `_sd` for the value used while it is off. A key without a variant for the current mode keeps its
 plain value, so a theme without these keys looks exactly as before:
 
@@ -443,7 +443,7 @@ out for 16:9 already), and `scaled=0` images (16:9 still draws those full width)
 ### Alternate background (`alt=`) — *this fork*
 
 A theme can ship a second background in the same `conf_theme.cfg`, and the user picks it with
-**Settings → Theme Settings → Alternate Background** (Off by default). Idea: [KrahJohlito](https://github.com/KrahJohlito) ("one theme, a
+**Settings → Theme & Artwork → Background → Alternate Background** (Off by default). Idea: [KrahJohlito](https://github.com/KrahJohlito) ("one theme, a
 toggle switch").
 
 ```ini
@@ -492,7 +492,7 @@ Colors are 8-bit-per-channel hex; alpha is fixed internally.
 
 `panel_opacity` (0–100, default 100) sets how solid those boxes are, as a percent of their usual
 opacity; lower lets the theme's background show through. The user's **Menu Box Opacity**
-(Settings → Theme Settings → Colors) applies on top of it. *This fork.*
+(Settings → Theme & Artwork → Theme → Colors) applies on top of it. *This fork.*
 
 ### Fonts
 
@@ -513,7 +513,7 @@ embedded font for a slot.
 | Key | Value | Meaning |
 |---|---|---|
 | `coverflow_cover_offset` | int (−1024…1024, default 0) | Horizontal nudge for the Coverflow carousel (see §8). |
-| `list_cfg_text` | 0/1 (default 1) | `0` leaves the game CFG's `Title` and `Description` off the list pages: an `AttributeText` with `attribute=Title` or `attribute=Description` in a `main` family (`main`, `appsMain`, `favsMain`, `vcdMain`, `favsVcdMain`, `favsAppsMain`, and their view blocks). The info page keeps them. A word such as `on` reads as `0` and hides them too. **Settings → Theme Settings → List Title and Description** follows this key on **Theme**, its default. **On** and **Off** override it. Credit: [akilluminati47](https://gitlab.com/akilluminati247). |
+| `list_cfg_text` | 0/1 (default 1) | `0` leaves the game CFG's `Title` and `Description` off the list pages: an `AttributeText` with `attribute=Title` or `attribute=Description` in a `main` family (`main`, `appsMain`, `favsMain`, `vcdMain`, `favsVcdMain`, `favsAppsMain`, and their view blocks). The info page keeps them. A word such as `on` reads as `0` and hides them too. **Settings → Theme & Artwork → Theme → List Title and Description** follows this key on **Theme**, its default. **On** and **Off** override it. Credit: [akilluminati47](https://gitlab.com/akilluminati247). |
 | `<key>_desc` | any value | Used in place of `<key>` while **List Title and Description** shows the CFG text on the list pages (On, or Theme when `list_cfg_text` does not hide it), so a theme can make room beside its list only then: `main16_enabled_desc=0` hides a cover, and a block whose only type is `main20_type_desc=AttributeText` exists only in that mode, so with the setting off no block reads the game's CFG. Changing the setting reloads a theme that has `_desc` keys. The Title and Description layout originated with CosmicScale's request. *This fork.* |
 | `use_default` | 0/1 | Use OPL's embedded default assets for anything the theme omits. With `0`, the pictures stock OPL never had a name for (`mmce`, `udp_bd`, `udp_fs`, `fav`, `fav_mark`) still come from the built-in set when the theme has none, so a theme made for stock OPL shows an icon on the pages RiptOPL added. Ship your own (a transparent one to show nothing) to replace them. |
 | `use_real_height` | 0/1 | Lay out against the real screen height instead of 480. |
@@ -526,7 +526,7 @@ exactly as before.
 
 | Key | Value | Meaning |
 |---|---|---|
-| `glyph_set` | `theme` / `builtin` / `standard` / `white` | The button pictures every hint draws. `theme` (the default) uses the theme's own glyph PNGs, with the built-in ones filling gaps when `use_default=1`. `builtin` uses the built-in glyphs. `standard` and `white` are two additional sets built into the ELF (credit: [akilluminati47](https://gitlab.com/akilluminati247)). **Settings → Theme Settings → Button Glyphs** overrides this on every theme; its **Theme** choice follows this key. |
+| `glyph_set` | `theme` / `builtin` / `standard` / `white` | The button pictures every hint draws. `theme` (the default) uses the theme's own glyph PNGs, with the built-in ones filling gaps when `use_default=1`. `builtin` uses the built-in glyphs. `standard` and `white` are two additional sets built into the ELF (credit: [akilluminati47](https://gitlab.com/akilluminati247)). **Settings → Theme & Artwork → Theme → Button Glyphs** overrides this on every theme; its **Theme** choice follows this key. |
 | `hints_hide` | hint list | Hints the theme leaves off the bar, e.g. `hints_hide=star,view`. |
 | `hints_order` | hint list | These hints come first, in this order. The rest follow in the order the page adds them. Example: `hints_order=run,info,menu`. |
 | `hints_labels` | 0/1 | `0` draws the glyphs alone, without the labels. `1` (the default) draws a glyph and its label. |
@@ -605,8 +605,8 @@ Set with `type=`. Elements marked **item** redraw when you move the selection.
 | `StaticText` | Fixed text from `value=`. |
 | `AttributeText` *(item)* | Game metadata text — see `attribute=` in §6. |
 | `GameCountText` *(item)* | The number of items in the current list. |
-| `DateTimeText` | The local date and time, drawn only when Settings > Theme Settings > Clock is On (default Off). `format=` is `datetime` (default, `2026-12-07 14:05`), `date` or `time`. Uses the Date and Time page's time zone; the clock is read every 2 seconds, never from the network. The built-in theme places it top right in the bezel. Clock has a third choice, On, with Seconds, which adds seconds (read every 1/4 second). |
-| `TemperatureText` | The console's temperature (`41.5C`), drawn only when Settings > Theme Settings > Console Temperature is On (default Off). Read every 5 seconds from the CD/DVD controller's sensor; nothing is drawn on a console that does not report it. The built-in theme places it under the clock. |
+| `DateTimeText` | The local date and time, drawn only when Settings > Theme & Artwork > Theme > Clock is On (default Off). `format=` is `datetime` (default, `2026-12-07 14:05`), `date` or `time`. Uses the Date and Time page's time zone; the clock is read every 2 seconds, never from the network. The built-in theme places it top right in the bezel. Clock has a third choice, On, with Seconds, which adds seconds (read every 1/4 second). |
+| `TemperatureText` | The console's temperature (`41.5C`), drawn only when Settings > Theme & Artwork > Theme > Console Temperature is On (default Off). Read every 5 seconds from the CD/DVD controller's sensor; nothing is drawn on a console that does not report it. The built-in theme places it under the clock. |
 | `GameImage` *(item)* | Dynamic art from `pattern=` (cover/screenshot/…) with `default=` fallback. |
 | `AttributeImage` *(item)* | Badge image chosen by a game attribute — see §6. |
 | `MenuIcon` | The current device/menu icon. |
@@ -630,7 +630,7 @@ art declared after it.
 
 Images keyed on the **`ICO`** suffix (an `ItemIcon`, a `GameImage` with `pattern=ICO`, or an
 `ItemsList` with `decorator=ICO`) are the theme's disc art. The user can hide them with **Disc Artwork**
-(*Settings → Theme Settings*, on by default), including the element's `default=` image.
+(*Settings → Theme & Artwork → Artwork*, on by default), including the element's `default=` image.
 The independent **Logo Artwork** option similarly controls art keyed on **`LGO`**, such as
 `<GAME_ID>_LGO.png` files in `ART/` used by `GameImage pattern=LGO`, `ItemsList decorator=LGO`,
 or a theme's custom image element. Disabling it also suppresses the default image and overlays
@@ -947,7 +947,7 @@ one only to `favsVcdMain*` in a list-based view therefore changes navigation on 
 
 ### Global Coverflow tuning (NOT in the theme)
 
-These live in **`settings_riptopl.cfg`**. Open **Theme Settings → Layout Settings** to change them.
+These live in **`settings_riptopl.cfg`**. Open **Settings → Theme & Artwork → Theme → Layout Settings** to change them.
 They apply to any theme's Coverflow view:
 
 | Setting / key | Values | Effect |
@@ -982,7 +982,7 @@ Ember's single-hop `SharedMC.txt` redirects are supported. The first valid activ
 dedicated card supplies the icon; PS1 cards have no save timestamps. Deleted saves and damaged
 card chains are ignored. PS1 icons retain their pixel art rather than acquiring a 3D spin.
 
-It draws **nothing** while the user's **3D Save Icons** setting in **Theme Settings** is off (the
+It draws **nothing** while the user's **3D Save Icons** setting (**Settings → Theme & Artwork → Artwork**) is off (the
 default), on an app row, or when the
 game has no readable save. A theme can place it unconditionally, but should not put anything under it
 that depends on it being there. The cards are read only once the cursor has rested on a game for a

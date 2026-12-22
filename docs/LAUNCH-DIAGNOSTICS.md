@@ -94,10 +94,10 @@ there yet, so its README asks the tester to say if it does not start. Copy it ne
 - the folder settings are read from and saved to.
 
 RiptOPL keeps a 16 KB log in RAM of pad reads long enough to swallow a press, the MMCE Game ID
-switch and its wait, each launch, the boot, and failed settings saves. **Save Diagnostics** on the
+and any wait for the card, each launch, the boot, and failed settings saves. **Save Diagnostics** on the
 Drive Status page writes it to `DIAG.TXT` in the settings folder. Attach that file to a bug report
 with the steps above. With **Debug** on, an MMCE launch saves `DIAG.TXT` before the game starts
-and again after the Game ID wait. An internal exFAT HDD game launched from the
+and again after the Game ID is sent. An internal exFAT HDD game launched from the
 RiptOPL menu with Neutrino and **Debug** on also saves the log after the GameID
 attempt. Look for the history path and result (0 means success), the MMCE target
 and any driver, ping, VMC or send messages. A sent command does not confirm a

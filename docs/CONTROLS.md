@@ -4,11 +4,11 @@ Every button RiptOPL responds to, in one place.
 
 Two settings change what you read below, so check them first if the tables do not match your console:
 
-* **Select Button** (*Settings → Controller Settings*) swaps which face button confirms. The tables use
+* **Select Button** (*Settings → Controller*) swaps which face button confirms. The tables use
   **Cross = confirm, Circle = back**, which is the default everywhere except **Japanese consoles**,
   where RiptOPL starts with Circle as confirm to match the regional convention. If Circle is your
   select button, swap those two everywhere, including the Settings screens.
-* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme Settings → Theme View*, or hold L3) change the navigation on
+* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme & Artwork → Theme → Theme View*, or hold L3) change the navigation on
   the game list. The layouts are given below.
 
 ---
@@ -225,7 +225,7 @@ can't show leaves you looking at a black screen, so pressing buttons blind can't
 ## Rumble
 
 RiptOPL can give a short vibration when you move the cursor, confirm, or go back. It is controlled by
-**Controller Vibration in Menus** in *Settings → Controller Settings*, and is off on a fresh install.
+**Controller Vibration in Menus** in *Settings → Controller*, and is off on a fresh install.
 
 It needs a **DualShock in analog mode** — with the analog light off, the controller has no motors
 available and the setting does nothing. Third-party pads and most adapters vary in whether they
