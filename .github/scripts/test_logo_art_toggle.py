@@ -28,6 +28,12 @@ class LogoArtToggle(unittest.TestCase):
         self.assertIn("diaSetInt(ui, UICFG_ENABLE_LOGOART, gEnableLogoArt)", theme)
         self.assertIn("diaGetInt(ui, UICFG_ENABLE_LOGOART, &gEnableLogoArt)", theme)
 
+    def test_switching_art_tar_asks_again_for_missing_covers(self):
+        gui = source("src/ui/guisettings.cpp")
+        theme = gui.split("static int guiSettingsShowTheme(void)", 1)[1].split("\n}\n", 1)[0]
+        self.assertRegex(theme, r"if \(gEnableArtTar != previousArtTar\) \{\s+tarInvalidate\(TAR_KIND_ART\);.*"
+                                r"\s+cacheInvalidateFailMemo\(\);.*\s+\}")
+
     def test_artwork_controls_are_on_the_theme_page(self):
         dialogs = source("src/ui/dialogs.cpp")
         theme = dialogs.split("struct UIItem diaThemeConfig[]", 1)[1].split("{UI_TERMINATOR}", 1)[0]

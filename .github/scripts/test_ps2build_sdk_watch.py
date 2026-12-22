@@ -28,9 +28,6 @@ PS2BUILD_SDK_SUMS_SHA256={old_sums}
 PS2BUILD_COMPONENTS="ps2build=v1 sdk-core=v1 sdk-world=v1"
 # Another comment.
 PS2BUILD_LLVM_TOOLCHAIN=v0.1
-PS2BUILD_EXTRAS="ogg vorbis"
-OGG_VERSION=v1
-VORBIS_VERSION=v1
 PS2BUILD_SDK_HOLD="{hold}"
 """
 
@@ -43,11 +40,12 @@ def sums_for(tag):
     return f"{'0' * 64}  ps2build-sdk-{tag}-linux-amd64-base.tar.zst\n".encode()
 
 
-def mirror_pin(tag, components, llvm, ogg, vorbis, sums=None):
+def mirror_pin(tag, components, llvm, sums=None):
     sums = sums or hashlib.sha256(sums_for(tag)).hexdigest()
     return (f"PS2BUILD_SDK_MIRROR=NathanNeurotic/old-ps2build-mirror\nPS2BUILD_SDK_TAG={tag}\n"
             f"PS2BUILD_SDK_SUMS_SHA256={sums}\nPS2BUILD_COMPONENTS=\"{components}\"\n"
-            f"PS2BUILD_LLVM_TOOLCHAIN={llvm}\nOGG_VERSION={ogg}\nVORBIS_VERSION={vorbis}\n").encode()
+            # The mirror also names its separate ogg and vorbis packages, which nothing here reads.
+            f"PS2BUILD_LLVM_TOOLCHAIN={llvm}\nOGG_VERSION=v1\nVORBIS_VERSION=v1\n").encode()
 
 
 class FakeMirror:
@@ -80,11 +78,10 @@ class WatchTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.dir = Path(self.temp.name)
         self.mirror = FakeMirror()
-        self.mirror.add("sdk-old", mirror_pin("sdk-old", "ps2build=v1 sdk-core=v1 sdk-world=v1", "v0.1", "v1", "v1"),
+        self.mirror.add("sdk-old", mirror_pin("sdk-old", "ps2build=v1 sdk-core=v1 sdk-world=v1", "v0.1"),
                         "2026-10-01T00:00:00Z")
         self.old_sums = hashlib.sha256(sums_for("sdk-old")).hexdigest()
-        self.newest = {"ps2build": "v1", "sdk-core": "v1", "sdk-world": "v1", "llvm-toolchain": "v0.1",
-                       "ogg": "v1", "vorbis": "v1"}
+        self.newest = {"ps2build": "v1", "sdk-core": "v1", "sdk-world": "v1", "llvm-toolchain": "v0.1"}
         self.asked = []
 
     def official(self, name):
@@ -108,18 +105,15 @@ class WatchTests(unittest.TestCase):
         # A bare name or "latest" would send every build job back to the release API.
         values = watch.read_pin((ROOT / ".github/ps2build-sdk.env").read_text())
         self.assertEqual(watch.problems(values), [])
-        names = [name for name, _ in watch.entries(values)]
-        self.assertIn("llvm-toolchain", names)
-        self.assertEqual(names[-2:], ["ogg", "vorbis"])  # RiptOPL also pins the ports it adds
+        self.assertIn("llvm-toolchain", [name for name, _ in watch.entries(values)])
         self.assertEqual(watch.main(["--check"]), 0)
 
     def test_problems_name_unpinned_versions_and_a_half_mirror_pin(self):
         values = watch.read_pin('PS2BUILD_COMPONENTS="cmake ninja=v1"\nPS2BUILD_LLVM_TOOLCHAIN=latest\n'
-                                'PS2BUILD_EXTRAS="ogg"\nPS2BUILD_SDK_TAG=sdk-x\n')
+                                'PS2BUILD_SDK_TAG=sdk-x\n')
         found = watch.problems(values)
         self.assertIn("cmake is not pinned to a release", found)
         self.assertIn("llvm-toolchain is not pinned to a release", found)
-        self.assertIn("ogg is not pinned to a release", found)
         self.assertTrue(any("set together" in problem for problem in found))
 
     def test_nothing_newer_is_current_and_writes_nothing_else(self):
@@ -129,7 +123,7 @@ class WatchTests(unittest.TestCase):
 
     def test_bump_pins_new_versions_and_the_mirror_release_that_holds_them(self):
         self.newest.update({"sdk-world": "v2", "llvm-toolchain": "v0.2"})
-        self.mirror.add("sdk-new", mirror_pin("sdk-new", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.2", "v1", "v1"),
+        self.mirror.add("sdk-new", mirror_pin("sdk-new", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.2"),
                         "2026-10-20T00:00:00Z")
         code, status, env, body = self.run_watch()
         self.assertEqual((code, status), (0, "changed"))
@@ -154,7 +148,7 @@ class WatchTests(unittest.TestCase):
 
     def test_a_later_run_pins_the_mirror_release_once_it_exists(self):
         pins = PINS.format(old_sums="", hold="").replace("PS2BUILD_SDK_TAG=sdk-old", "PS2BUILD_SDK_TAG=")
-        self.mirror.add("sdk-later", mirror_pin("sdk-later", "ps2build=v1 sdk-core=v1 sdk-world=v1", "v0.1", "v1", "v1"),
+        self.mirror.add("sdk-later", mirror_pin("sdk-later", "ps2build=v1 sdk-core=v1 sdk-world=v1", "v0.1"),
                         "2026-10-25T00:00:00Z")
         code, status, env, body = self.run_watch(pins=pins)
         self.assertEqual((status, watch.read_pin(env)["PS2BUILD_SDK_TAG"]), ("changed", "sdk-later"))
@@ -180,15 +174,15 @@ class WatchTests(unittest.TestCase):
 
     def test_a_mirror_release_whose_sums_do_not_match_its_pin_is_not_pinned(self):
         self.newest["sdk-world"] = "v2"
-        self.mirror.add("sdk-forged", mirror_pin("sdk-forged", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1", "v1",
-                                                 "v1", sums="1" * 64), "2026-10-20T00:00:00Z")
+        self.mirror.add("sdk-forged", mirror_pin("sdk-forged", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1",
+                                                 sums="1" * 64), "2026-10-20T00:00:00Z")
         self.assertEqual(watch.read_pin(self.run_watch()[2])["PS2BUILD_SDK_TAG"], "")
 
     def test_prereleases_and_source_backups_are_never_pinned(self):
         self.newest["sdk-world"] = "v2"
-        self.mirror.add("sdk-pre", mirror_pin("sdk-pre", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1", "v1", "v1"),
+        self.mirror.add("sdk-pre", mirror_pin("sdk-pre", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1"),
                         "2026-10-20T00:00:00Z", prerelease=True)
-        self.mirror.add("src-x", mirror_pin("src-x", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1", "v1", "v1"),
+        self.mirror.add("src-x", mirror_pin("src-x", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1"),
                         "2026-10-21T00:00:00Z")
         self.assertEqual(watch.read_pin(self.run_watch()[2])["PS2BUILD_SDK_TAG"], "")
 
@@ -245,22 +239,17 @@ class WatchTests(unittest.TestCase):
 
     def test_with_the_release_api_down_the_newest_mirror_pin_is_read_safely(self):
         """With the release API down, the newest mirror pin.env defines the unpinned versions. A value there that
-        holds a command is refused, so the resolved pin file never runs it when a later step sources it. With a
-        separate extras release, an unpinned extra fails resolution and a pinned one keeps its version. An unpinned
+        holds a command is refused, so the resolved pin file never runs it when a later step sources it. An unpinned
         version the mirror cannot give fails resolution too, since an empty one would be read as "latest"."""
         installer = ROOT / "tools/ps2build_sdk.sh"
-        extras_tag = 'PS2BUILD_EXTRAS="ogg"\nPS2BUILD_EXTRAS_TAG=extras-x\n'
         cases = (
             ("tag", 'PS2BUILD_SDK_TAG="sdk-x touch PWNED"\n', "", 1, None),
-            ("extra", "PS2BUILD_SDK_TAG=sdk-x\nOGG_VERSION=v1 touch PWNED\n", 'PS2BUILD_EXTRAS="ogg"\n', 1, None),
             ("llvm", "PS2BUILD_SDK_TAG=sdk-x\nPS2BUILD_LLVM_TOOLCHAIN=v1 touch PWNED\n", "PS2BUILD_LLVM_TOOLCHAIN=latest\n", 1,
              None),
-            ("unpinned extra", "PS2BUILD_SDK_TAG=sdk-x\nOGG_VERSION=v1\n", 'PS2BUILD_EXTRAS="ogg"\n', 0, "OGG_VERSION=v1\n"),
-            ("unpinned extra, extras tag", "PS2BUILD_SDK_TAG=sdk-x\nOGG_VERSION=v1\n", extras_tag, 1, None),
-            ("pinned extra, extras tag", "PS2BUILD_SDK_TAG=sdk-x\nOGG_VERSION=v1\n", extras_tag + "OGG_VERSION=v9\n", 0,
-             "OGG_VERSION=v9\n"),
+            ("valid", "PS2BUILD_SDK_TAG=sdk-x\nPS2BUILD_LLVM_TOOLCHAIN=v2\n", "PS2BUILD_LLVM_TOOLCHAIN=latest\n", 0,
+             "PS2BUILD_LLVM_TOOLCHAIN=v2\n"),
         )
-        for label, mirror_pin, extras, status, line in cases:
+        for label, mirror_pin, pins, status, line in cases:
             with self.subTest(label), tempfile.TemporaryDirectory() as d:
                 tmp = Path(d)
                 (tmp / "manifest.json").write_text('{"components": {}}')
@@ -270,7 +259,7 @@ class WatchTests(unittest.TestCase):
                 (tmp / "latest" / "pin.env").write_text(
                     mirror_pin + "PS2BUILD_SDK_SUMS_SHA256=" + "0" * 64 + "\n"
                     'PS2BUILD_COMPONENTS="ps2build=v1 toolchain=v1"\n' + llvm)
-                (tmp / "pin.env").write_text('PS2BUILD_COMPONENTS="ps2build toolchain"\nPS2BUILD_LLVM_TOOLCHAIN=v1\n' + extras)
+                (tmp / "pin.env").write_text('PS2BUILD_COMPONENTS="ps2build toolchain"\nPS2BUILD_LLVM_TOOLCHAIN=v1\n' + pins)
                 env = {k: v for k, v in os.environ.items() if not k.startswith(("PS2BUILD_", "GITHUB_"))}
                 env.update({
                     "PS2BUILD_SDK_PIN": str(tmp / "pin.env"),
@@ -305,27 +294,6 @@ class WatchTests(unittest.TestCase):
                     mock.patch.object(watch, "_MANIFEST", []), mock.patch("builtins.print"):
                 self.assertEqual(watch.latest_official("sdk-core"), "v9")
                 self.assertEqual(calls, [watch.MANIFEST_URL, f"{watch.OFFICIAL_API}/sdk-core/releases/latest"])
-
-    def test_an_extra_package_without_official_releases_keeps_its_pin(self):
-        # ps2build/ogg and ps2build/vorbis publish tags but no releases; the mirror provides the packages.
-        self.newest["ogg"] = http_error("https://api.github.com/repos/ps2build/ogg/releases/latest", 404)
-        self.newest["sdk-world"] = "v2"
-        self.mirror.add("sdk-new", mirror_pin("sdk-new", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1", "v1", "v1"),
-                        "2026-10-20T00:00:00Z")
-        code, status, pin, _ = self.run_watch()
-        self.assertEqual((code, status), (0, "changed"))
-        self.assertEqual(watch.read_pin(pin)["OGG_VERSION"], "v1")
-        self.assertEqual(watch.read_pin(pin)["PS2BUILD_SDK_TAG"], "sdk-new")
-
-    def test_a_separate_extras_release_frees_the_sdk_release_from_the_packages(self):
-        # The SDK's mirror release need not carry ogg/vorbis when PS2BUILD_EXTRAS_TAG names one that does.
-        self.newest["sdk-world"] = "v2"
-        self.mirror.add("sdk-new", mirror_pin("sdk-new", "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1", "", ""),
-                        "2026-10-20T00:00:00Z")
-        pins = PINS.format(old_sums=self.old_sums, hold="") + "PS2BUILD_EXTRAS_TAG=sdk-old\nPS2BUILD_EXTRAS_SUMS_SHA256=x\n"
-        values = watch.read_pin(self.run_watch(pins=pins)[2])
-        self.assertEqual((values["PS2BUILD_SDK_TAG"], values["PS2BUILD_EXTRAS_TAG"]), ("sdk-new", "sdk-old"))
-        self.assertEqual(watch.read_pin(self.run_watch()[2])["PS2BUILD_SDK_TAG"], "")  # without it, no match
 
     def test_the_mirror_token_never_follows_a_redirect_to_another_host(self):
         # A mirror asset download answers with a redirect to GitHub's storage host.
@@ -374,7 +342,7 @@ class WatchTests(unittest.TestCase):
         for tag in ("sdk-$(id)", "sdk-`id`", "sdk-x;id", "sdk-x|id"):
             with self.subTest(tag=tag):
                 self.mirror = FakeMirror()
-                self.mirror.add(tag, mirror_pin(tag, "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1", "v1", "v1"),
+                self.mirror.add(tag, mirror_pin(tag, "ps2build=v1 sdk-core=v1 sdk-world=v2", "v0.1"),
                                 "2026-10-20T00:00:00Z")
                 code, status, env, body = self.run_watch()
                 self.assertEqual((code, status, watch.read_pin(env)["PS2BUILD_SDK_TAG"]), (0, "changed", ""))
@@ -440,40 +408,6 @@ class WorkflowTests(unittest.TestCase):
         stale = warm.split("if: ${{ env.PS2BUILD_SDK_STALE == 'true' }}", 1)
         self.assertEqual(len(stale), 2)
         self.assertIn("exit 1", stale[1].split("- name:", 1)[0])
-
-    @unittest.skipUnless(shutil.which("bash"), "runs the workflow step with bash")
-    def test_warm_caches_only_the_pinned_ogg_and_vorbis(self):
-        # With the official host down and no mirror release pinned yet, tools/install_ports.py takes the newest
-        # mirror release's own ogg/vorbis, which can be older. Cached under the new pins, it would send every build
-        # job restoring that cache to the official host for the pinned package; an exact cache entry is never
-        # replaced. So warm checks the installed packages after installing them, and before it saves anything.
-        warm = (WORKFLOWS / "ps2build-sdk-watch.yml").read_text().split("\n  warm:\n", 1)[1].split("\n  pr:\n", 1)[0]
-        name = "- name: Stop unless the pinned ogg/vorbis packages were installed"
-        self.assertLess(warm.index("run: sh tools/install_ps2build.sh"), warm.index(name))
-        self.assertLess(warm.index(name), warm.index("- name: Cache the ps2build SDK"))
-        step = warm.split(name, 1)[1].split("- name:", 1)[0]
-        self.assertNotIn("if:", step)
-        script = textwrap.dedent(step.split("run: |\n", 1)[1])
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / ".github").mkdir()
-            (root / ".github/ps2build-sdk.env").write_text("OGG_VERSION=v2\nVORBIS_VERSION=v3\n")
-
-            def check(toolchain, world, ogg, vorbis):
-                shutil.rmtree(root / "sdk", ignore_errors=True)
-                for package, version in (("ogg", ogg), ("vorbis", vorbis)):
-                    if version:
-                        (root / "sdk" / world / "world" / package).mkdir(parents=True)
-                        # the real marker is "version source", as tools/install_ports.py writes it
-                        (root / "sdk" / world / "world" / package / ".release").write_text(version + " official\n")
-                env = {**os.environ, "PS2DEV_INSTALL_DIR": str(root / "sdk"), "PS2BUILD_TOOLCHAIN": toolchain}
-                return subprocess.run(["bash", "-e", "-c", script], cwd=root, env=env, capture_output=True).returncode
-
-            self.assertEqual(check("gcc", "packages", "v2", "v3"), 0)
-            self.assertNotEqual(check("gcc", "packages", "v1", "v3"), 0)  # the older mirror ogg
-            self.assertNotEqual(check("gcc", "packages", "v2", None), 0)
-            self.assertEqual(check("llvm", "packages-llvm", "v2", "v3"), 0)
-            self.assertNotEqual(check("llvm", "packages", "v2", "v3"), 0)  # llvm reads its own packages
 
     def test_the_pull_request_waits_until_the_cache_holds_the_new_sdk(self):
         # actions/cache/save only warns when its upload fails, and a cache step only warns while the cache service is

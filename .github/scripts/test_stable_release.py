@@ -33,7 +33,7 @@ import publish_stable  # noqa: E402
 import stable_channel  # noqa: E402
 
 SHA = "1234567890abcdef" * 2 + "12345678"
-SUITE = {"ps2build_version": "test", "components": {"ps2sdk": "abc"}, "ports": {}}
+SUITE = {"ps2build_version": "test", "components": {"ps2sdk": "abc"}}
 PIN = json.loads((ROOT / "third_party/orbit-neutrino/release.json").read_text(encoding="utf-8"))
 
 

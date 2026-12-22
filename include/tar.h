@@ -88,7 +88,10 @@ TarEntryBase *tarFindExact(TarKind kind, const char *filename);
 TarEntryBase *tarFindPrefixExact(TarKind kind, const char *prefix);
 u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize);
 
+// tarInvalidate only asks for a kind's index to be dropped, so any thread may call it. tarApplyInvalidate does it, and
+// only the thread that uses the index may call that, between two uses: nothing is freed under a search or a read.
 void tarInvalidate(TarKind kind);
+void tarApplyInvalidate(TarKind kind);
 
 const char *tarGetDevicePrefix(TarKind kind);
 

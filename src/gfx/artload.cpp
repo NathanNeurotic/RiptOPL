@@ -696,6 +696,8 @@ static void cacheLoadImage(load_image_request_t *req)
     if (!req)
         return;
 
+    tarApplyInvalidate(TAR_KIND_ART); // only this thread uses the art index; with Art TAR off too, to free it
+
     // TEARDOWN. OPL is on its way out, and this cover is for a menu guiEnd() is about to destroy --
     // reading it would spend a device access and a PNG decode on a texture nobody will ever draw.
     // The queue no longer sits in ioman's list, so ioBlockOpsTimed cannot see it at all;
