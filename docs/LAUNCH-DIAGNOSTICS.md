@@ -51,8 +51,8 @@ RiptOPL sends the GameID and starts the game, on every device and for Ember game
 too. It does not wait for the card to switch, and apps start without asking the
 card at all.
 
-One kind of launch can still wait: an OPL-core game on the MMCE card itself, if the
-card does not answer at that moment or a VMC set for the game cannot be opened.
+One kind of launch can still wait: a game on the MMCE card itself, with either core, if
+the card does not answer at that moment or a VMC set for the game cannot be opened.
 RiptOPL waits up to 7.5 seconds for a silent card and up to 180 seconds for one
 that says it is busy. The wait is shown on screen, and **START** ends it.
 
