@@ -2,7 +2,6 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <sysmem.h>
 
 #include <bdm.h>
 #include "gpt_types.h"
@@ -23,7 +22,7 @@ void GetGPTPartitionNameAscii(gpt_partition_table_entry *pPartition, char *pAsci
 int part_connect_gpt(struct block_device *bd)
 {
     int ret;
-    void *buffer = NULL;
+    u8 buffer[512 * 2] __attribute__((aligned(8))); // RiptOPL: on the stack, as in part_connect_mbr
     gpt_partition_table_header *pGptHeader;
     gpt_partition_table_entry *pGptPartitionEntry;
     int entriesPerSector;
@@ -34,22 +33,14 @@ int part_connect_gpt(struct block_device *bd)
 
     M_DEBUG("%s\n", __func__);
 
-    // Allocate scratch memory for parsing the partition table.
-    buffer = AllocSysMemory(ALLOC_FIRST, 512 * 2, NULL);
-    if (buffer == NULL) {
-        M_DEBUG("Failed to allocate memory\n");
-        return 0;
-    }
-
     pGptHeader = (gpt_partition_table_header *)buffer;
-    pGptPartitionEntry = (gpt_partition_table_entry *)((u8 *)buffer + 512);
+    pGptPartitionEntry = (gpt_partition_table_entry *)(buffer + 512);
 
     // Read the GPT partition table header from the block device.
     ret = bd->read(bd, 1, pGptHeader, 1);
     if (ret < 0) {
         // Failed to read gpt partition table header.
         M_DEBUG("Failed to read GPT partition table header %d\n", ret);
-        FreeSysMemory(buffer);
         return -1;
     }
 
@@ -57,7 +48,6 @@ int part_connect_gpt(struct block_device *bd)
     if (memcmp(pGptHeader->signature, EFI_PARTITION_SIGNATURE, sizeof(EFI_PARTITION_SIGNATURE)) != 0) {
         // GPT partition table header signature is invalid.
         M_DEBUG("GPT partition table header signature is invalid: %s\n", pGptHeader->signature);
-        FreeSysMemory(buffer);
         return -1;
     }
 
@@ -69,7 +59,6 @@ int part_connect_gpt(struct block_device *bd)
     if (entriesPerSector <= 0) {
         // A sector smaller than one entry (or a 0 sectorSize) would divide by zero below.
         M_DEBUG("GPT: unusable sector size %u\n", (unsigned int)bd->sectorSize);
-        FreeSysMemory(buffer);
         return -1;
     }
 
@@ -108,7 +97,6 @@ int part_connect_gpt(struct block_device *bd)
                 DEBUG_U64_2XU32(lba);
                 M_DEBUG("Failed to read next partition table entry sector lba=0x%08x%08x\n", lba_u32[1], lba_u32[0]);
 #endif
-                FreeSysMemory(buffer);
                 return -1;
             }
 
@@ -179,7 +167,5 @@ int part_connect_gpt(struct block_device *bd)
         }
     }
 
-    // Free our scratch buffer.
-    FreeSysMemory(buffer);
     return mountCount > 0 ? 0 : -1;
 }
