@@ -15,7 +15,6 @@
 #include "include/vcdsupport.h"
 #include "include/cuesupport.h"
 #include "include/hddsupport.h"
-#include "include/mmcesupport.h"
 #include "include/texcache.h"
 #include "include/textures.h"
 #include "include/libview.h"
@@ -1090,7 +1089,6 @@ void appLaunchElfPath(const char *path)
         host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
         return;
     }
-    mmceReset();
     int exception = UNMOUNT_EXCEPTION;
     if (!rebootIop)
         exception |= KEEPIOP_EXCEPTION | APP_PAD_END_EXCEPTION;
@@ -1203,7 +1201,6 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
                 if (rebootIop < 0)
                     return; // User cancelled launch
             }
-            mmceReset();
         }
 
         if (appNormalizeLaunchPath(normFilename, sizeof(normFilename), filename) == NULL) {

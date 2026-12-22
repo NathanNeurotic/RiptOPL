@@ -57,8 +57,8 @@ struct MmceSlotState
 class MmceSupport
 {
 public:
-    // Module/transport lifecycle. The public mmceLoadModules/mmceArmGameIDTransport/mmceSendGameID/
-    // mmceReset entry point (include/mmcesupport.h) is a thin forwarder to these.
+    // Module/transport lifecycle. The public mmceLoadModules/mmceArmGameIDTransport/mmceSendGameID
+    // (include/mmcesupport.h) are thin forwarders to these.
     void loadModules();
     void armGameIDTransport();
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
@@ -68,8 +68,6 @@ public:
     int gameIdSettle(int timeoutMs);
     // Recover a failed device probe, not a routine launch gate.
     int waitSwapDoneOn(const char *device, const char *why, int *start);
-    // Reset present MMCE cards to the default channel and clear GameID.
-    int resetCards();
 
     // Fs-settle after a GameID card switch (the 0x8 devctl re-mounts the card; on Gen2 the busy bit
     // can clear before the filesystem surface is back).

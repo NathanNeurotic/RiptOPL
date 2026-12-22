@@ -79,9 +79,6 @@ constexpr int MMCE_CARD_READY_SILENT_MS = 7500; // the longest the card may not 
 // START is read this often (about a frame) while a card wait sleeps between two looks at the card: a quick tap is
 // shorter than a look's interval and would otherwise fall between two reads (getKeyOn is an edge between them).
 constexpr int MMCE_START_SAMPLE_US = (20 * 1000);
-// Card reset (0x9) wait: poll the busy bit every 200 ms for up to ~3 s.
-constexpr int MMCE_GAMEID_WAIT_TICKS = 15;
-constexpr int MMCE_GAMEID_POLL_US = (200 * 1000);
 /* The MMCE worker checks its abort flag between 32 KB staged reads. A
  * 500 ms wait gives a slow card time to reach the next safe checkpoint. */
 constexpr int MMCE_ART_ABORT_WAIT_TICKS = 500;
@@ -330,42 +327,6 @@ int mmceGameIdSettle(int timeoutMs, bool historyWritten)
         }
     }
     return gMmceSupport.gameIdSettle(timeoutMs);
-}
-
-int MmceSupport::resetCards(void)
-{
-    int resetCount = 0;
-
-    if (!modLoaded)
-        loadModules();
-
-    if (!modLoaded)
-        return 0;
-
-    for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
-        const char *dev = (slot == 0) ? "mmce0:/" : "mmce1:/";
-        if (fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) != -1) {
-            LOG("MMCE: sending reset (0x9) to %s\n", dev);
-            fileXioDevctl(dev, 0x9, NULL, 0, NULL, 0);
-
-            for (int i = 0; i < MMCE_GAMEID_WAIT_TICKS; i++) {
-                int status = fileXioDevctl(dev, 0x2, NULL, 0, NULL, 0);
-                if (status < 0 || (status & 1) == 0)
-                    break;
-
-                DelayThread(MMCE_GAMEID_POLL_US);
-            }
-            settleDeviceFs(dev);
-            resetCount++;
-        }
-    }
-
-    return resetCount;
-}
-
-int mmceReset(void)
-{
-    return gMmceSupport.resetCards();
 }
 
 // Fs-settle after a GameID card switch. The 0x8 devctl physically re-mounts the card, and on Gen2

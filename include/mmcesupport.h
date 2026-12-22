@@ -61,8 +61,5 @@ extern int mmceMcemuSlots[2];
 int mmceGameIdSettle(int timeoutMs, bool historyWritten);
 // Arm the MMCE transport at menu/settings time for GameID or MX4SIO SIO2 protection.
 void mmceArmGameIDTransport(void);
-// Reset present MMCE cards (SD2PSX/MemCard PRO2) to default channel (Card 1 / Channel 1) and clear GameID.
-// Called on non-game launches (Apps / Favorites) so homebrew doesn't inherit a per-game VMC.
-int mmceReset(void);
 
 #endif

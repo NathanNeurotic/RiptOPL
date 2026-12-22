@@ -122,18 +122,13 @@ if "libsd_irx" not in launch_fn or launch_fn.index("libsd_irx") > launch_fn.inde
     failures.append("system.cpp: sysLaunchLoaderElf must ensure libsd_irx is loaded before cleareffects_irx")
 
 # 10. File Manager / Apps ELF handoff: skip fileXio probe when gArtAbandoned != 0, mark debug stages,
-#     settle MMCE filesystem after reset, and never return into destroyed UI after deinit().
+#     and never return into destroyed UI after deinit().
 elfldr = read("src/platform/elfldr_noreset.cpp")
 if "if (!gArtAbandoned && probeTarget(filename, diag) < 0)" not in elfldr:
     failures.append("elfldr_noreset.cpp: sysLoadELFCommon must skip probeTarget when gArtAbandoned != 0")
 for mark in ("LAUNCH_MARK_LOADER", "LAUNCH_MARK_EECORE_COPY", "LAUNCH_MARK_RPC_EXIT", "LAUNCH_MARK_EXEC"):
     if f"sysLaunchMark({mark});" not in elfldr:
         failures.append(f"elfldr_noreset.cpp: sysLoadELFCommon must emit {mark}")
-mmce = read("src/sources/mmcesupport.cpp")
-reset_fn = mmce[mmce.index("int MmceSupport::resetCards("):]
-reset_fn = reset_fn[:reset_fn.index("\n}\n") + 3]
-if "settleDeviceFs(dev);" not in reset_fn:
-    failures.append("mmcesupport.cpp: resetCards must settle MMCE filesystem after reset (0x9)")
 apps = read("src/sources/appsupport.cpp")
 fm_fn = apps[apps.index("void appLaunchElfPath("):]
 fm_fn = fm_fn[:fm_fn.index("\n}\n") + 3]
