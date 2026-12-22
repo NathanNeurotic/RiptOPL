@@ -66,23 +66,16 @@ for needle in (
     if needle not in render_fn:
         failures.append(f"menusys.cpp menuRenderElements missing: {needle}")
 
-# 5. Stale slow COV abort + immediate stale abort on Info screen switch.
+# 5. The pictures a frame did not ask for are dropped, the one being read included, right after that frame was drawn:
+#    before the art worker, which only runs while the menu thread sleeps, can start another one of them.
 artload = read("src/gfx/artload.cpp")
-if "ART_STALE_COV_ABORT_US" not in artload or "void cacheAbortStaleFocusArt(void)" not in artload:
-    failures.append("artload.cpp: missing ART_STALE_COV_ABORT_US or cacheAbortStaleFocusArt")
 tick_fn = artload[artload.index("void cacheTickArt(void)"):]
 tick_fn = tick_fn[:tick_fn.index("\n}\n") + 3]
-if "artAbortStaleInFlight(gArtW.focusEpoch, 0, 1);" not in tick_fn:
-    failures.append("artload.cpp: cacheTickArt must abort stale covers that cross ART_STALE_COV_ABORT_US")
-prune_fn = artload[artload.index("void cachePruneStaleFocusArt("):]
-prune_fn = prune_fn[:prune_fn.index("\n}\n") + 3]
-if "artAbortStaleInFlight(keepFocusEpoch, 0, 0);" not in prune_fn:
-    failures.append("artload.cpp: cachePruneStaleFocusArt must defer timed COV abort until after adoption")
-menuitems = read("src/ui/menuitems.cpp")
-sq_fn = menuitems[menuitems.index("void itemExecSquare("):]
-sq_fn = sq_fn[:sq_fn.index("\n}\n") + 3]
-if "cacheAbortStaleFocusArt();" not in sq_fn:
-    failures.append("menuitems.cpp: itemExecSquare must call cacheAbortStaleFocusArt() before switching to Info")
+if "artDrop(artUnwanted);" not in tick_fn or "return req->entry->lastUsed != guiFrameId;" not in artload:
+    failures.append("artload.cpp: cacheTickArt must drop every request the frame just drawn did not ask for")
+gui = read("src/ui/gui.cpp")
+if not re.search(r"\n        show\(\);\n        cacheTickArt\(\);", gui[gui.index("void Gui::mainLoop("):]):
+    failures.append("gui.cpp: cacheTickArt() must follow the drawing of the screen at once")
 
 # 6. BGM refill yields between prio-31 chunks once safe cushion is buffered; gBgmInRead wraps real file I/O.
 bgm = read("src/core/bgm.cpp")

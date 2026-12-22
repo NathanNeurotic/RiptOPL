@@ -32,11 +32,6 @@ extern ArtWorker gArtW;
    the pad, which is the entire reason this floor is scoped to SIO2 rather than applied globally. */
 constexpr int ART_MIN_SETTLE_FRAMES = 8;
 
-// Frames a queued art request may go undrawn before the worker abandons it. Generous enough that a
-// brief hitch does not throw away a wanted load, short enough that a scroll's worth of superseded
-// covers never reaches the device.
-constexpr int ART_CANCEL_STALE_FRAMES = 20;
-
 constexpr int ART_FOREGROUND_DRAIN_MS = 500;
 
 // texcache.cpp: release a cache slot (freeTxt != 0 also frees the texture).

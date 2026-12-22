@@ -1128,7 +1128,7 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
         const char *name = gsOf(list)->startup(list, configId);
         if (name != NULL && name[0] != '\0') {
             char serial[VCD_ID_MAX];
-            cacheUpdateSelectedFocus(list, name, 1);
+            cacheUpdateSelectedFocus(list, name);
             gsOf(list)->ps1ArtId(list, configId, name, serial, sizeof(serial), true, true, true);
         }
     }
@@ -3575,7 +3575,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
         const char *name = gsOf(list)->startup(list, id);
         if (name != NULL && name[0] != '\0') {
             char serial[VCD_ID_MAX];
-            cacheUpdateSelectedFocus(list, name, 1);
+            cacheUpdateSelectedFocus(list, name);
             gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
         }
     }
@@ -3591,7 +3591,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
         if (name != NULL) {
             if (list->mode != FAV_MODE) {
                 char serial[VCD_ID_MAX];
-                cacheUpdateSelectedFocus(list, name, 1);
+                cacheUpdateSelectedFocus(list, name);
                 gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
             } else {
                 int ember = 0;
@@ -3612,8 +3612,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
     submenu_list_t *row = selected_item->item->current;
     config_set_t *rowConfig = menuConfigForRow(list, row);
-    if (info)
-        (void)thmPrepareInfoArtwork(elems, selected_item, row);
 
     while (elem) {
         if (backdrop && !thmIsBackdropElem(elems, elem)) {
@@ -3624,12 +3622,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
             elem->drawElem(selected_item, row, rowConfig, elem);
 
         elem = elem->next;
-    }
-    static unsigned int lastPrunedFocusEpoch;
-    const unsigned int curFocusEpoch = cacheArtFocusEpoch();
-    if (curFocusEpoch != lastPrunedFocusEpoch) {
-        lastPrunedFocusEpoch = curFocusEpoch;
-        cachePruneStaleVisibleArt();
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);

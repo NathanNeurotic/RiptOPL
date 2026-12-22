@@ -340,14 +340,16 @@ run("fav_title", r'''
 enum { ALIGN_VCENTER = 2, ALIGN_RIGHT = 4, ALIGN_HCENTER = 8, MENU_ITEM_HEIGHT = 20, DECORATOR_SIZE = 20, FAV_MARK };
 struct GSTEXTURE { void *Mem; };
 struct Element { int posX, textRoom, width, font, scaled; short aligned; };
-struct Image { void *cache; };
+struct image_cache_t {};
+struct Image { image_cache_t *cache; };
 struct Items { Image *decoratorImage; };
 struct Row { struct { bool favourited; } item; };
+typedef Row submenu_list_t;
 static bool gFAVStartMode, gEnableDiscArt;
 static int gDefaultCol, starDraws, starPosition;
 static GSTEXTURE texture{&texture};
 static GSTEXTURE *thmGetTexture(int) { return &texture; }
-static bool isHiddenArtworkCache(void*) { return false; }
+static bool isHiddenArtworkCache(image_cache_t *) { return false; }
 static int rmUnScaleX(int value) { return value; }
 static int fntCalcDimensions(int, const char *text) { return strlen(text) * 10; }
 static void rmDrawPixmap(GSTEXTURE*, int x, int, int align, int, int, int, int, int) {
@@ -355,10 +357,11 @@ static void rmDrawPixmap(GSTEXTURE*, int x, int, int align, int, int, int, int, 
 }
 static void check(short align, bool favorites, bool starred, bool decorator, int room, const char *dispText) {
     Element element{320, room, 200, 0, 0, align}; Element *elem = &element;
-    Image image{}; Items items{decorator ? &image : nullptr}; Items *itemsList = &items;
+    image_cache_t cache; Image image{&cache}; Items items{decorator ? &image : nullptr}; Items *itemsList = &items;
     Row row{{starred}}; Row *ps = &row; int posY = 10;
     gFAVStartMode = favorites; gEnableDiscArt = true; starDraws = 0;
 ''' + geometry + star + r'''
+    (void)lastRow;
     int anchor = 320 + (decorator ? DECORATOR_SIZE : 0);
     int available = room > 0 ? room : 200;
     if (favorites && (align & ALIGN_HCENTER)) {

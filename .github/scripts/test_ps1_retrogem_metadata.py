@@ -491,15 +491,6 @@ struct item_list { short mode = 0; };
 enum { FREE, LOADING, READY, ABSENT };
 constexpr int SLOTS = 4, EPOCH = 5;
 constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
-constexpr int ART_REQUEST_LOOKAHEAD = 2;
-static char focusKey[32];
-static int focusChanges;
-struct ArtFocus {
-    void updateFocus(item_list_t *, const char *value) {
-        if (strcmp(focusKey, value)) { snprintf(focusKey, sizeof(focusKey), "%s", value); ++focusChanges; }
-    }
-};
-static ArtFocus gArtW;
 struct entry { char key[32]; int state, uid, nameFallback; };
 static entry slots[SLOTS];
 static GSTEXTURE tex[SLOTS];
@@ -561,9 +552,8 @@ static int cacheBothAbsentIsCurrent(int uid, const char *id) {
 }
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
-static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *cacheId, int *uid, char *value, int priority, bool updateFocus = true)
+static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *cacheId, int *uid, char *value, int rank)
 {
-    if (priority == 1 && updateFocus) gArtW.updateFocus(list, value);
     if (*cacheId == -2) {
         if (*uid == EPOCH)
             return NULL;
@@ -631,14 +621,6 @@ int main(void)
     reset(1, 1); /* id art exists: it wins, one read */
     assert(frames(&cid, &uid, 5) == &tex[cid] && !strcmp(slots[cid].key, ID) && claims == 1);
     reset(0, 1), cid = -1; /* no id art: the name fallback draws, and stays drawn without re-reads */
-    {
-        image_cache_t cache; item_list_t list;
-        char id[16], name[16]; strcpy(id, ID); strcpy(name, NAME);
-        focusKey[0] = 0; focusChanges = 0;
-        for (int i = 0; i < 6; ++i) { cacheGetTextureIdOrName(&cache, &list, &cid, &uid, id, name, 1); work(); }
-        assert(focusChanges == 1 && !strcmp(focusKey, NAME));
-        reset(0, 1); cid = -1;
-    }
     assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 2);
     /* ...even once the id's absence memo is evicted (parked memos go first on a full cache): the row
        stays on its name slot instead of re-reading the id and flashing the placeholder meanwhile */
@@ -693,17 +675,14 @@ assert 'hddPs1IdPartition(itemList, id, buf, bufSize)' in function(gamesource, '
 assert 'selected && requestId && known == -2' in art_id
 assert 'if (requestId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
-assert 'const bool selected = isPriority == 1;' in consumer
-assert 'selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt())' in consumer
+assert 'const bool selected = rank == ART_RANK_SELECTED;' in consumer
+assert 'selected || (idOnly && rank < ART_RANK_AHEAD && !cacheHasPendingArt())' in consumer
 assert 'sizeof(id), requestId, idOnly, selected)' in consumer
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')
-assert consumer.index('cacheUpdateSelectedFocus(list, startup, isPriority)') < consumer.index('ps1ArtId(')
-assert 'return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);' in consumer
+assert consumer.index('if (selected)\n            cacheUpdateSelectedFocus(list, startup);') < consumer.index('ps1ArtId(')
+assert 'return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank, true);' in consumer
 assert 'cache->slotKeyedOther(*cacheId, value)' in function(texcache, 'GSTEXTURE *cacheGetTextureEx(')
-focus = function(texcache, 'void cacheUpdateSelectedFocus(')
-assert 'isPriority != ART_REQUEST_LOOKAHEAD' in focus
-assert 'gArtW.updateFocus(list, name)' in focus
 assert 'if (state > 0)' in consumer
 assert 'if (state < 0)' in consumer and 'cacheParkAbsent(cacheId, cacheUid);' in consumer
 assert '*cacheId = -1;' in consumer

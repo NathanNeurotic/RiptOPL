@@ -12,8 +12,9 @@ typedef struct
     void *qr;
 
     // frame counter the icon was used the last time - oldest get rewritten first in case new icon is requested and cache is full. negative numbers mean
-    // slot is free and can be used right now
+    // slot is free and can be used right now. While the picture is loading: the last frame that asked for it (cacheTickArt)
     int lastUsed;
+    int rank; // how soon that frame needed it (ART_RANK_*)
 
     int UID;
 
@@ -122,9 +123,8 @@ private:
     friend void cacheDropArtOnNextLoad(void);
     friend void cacheDropLoadedArt(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
-    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, bool);
+    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
-    friend void cacheAbortOtherBackgrounds(image_cache_t *, const char *);
 
     int userId_;
     int count_;
@@ -178,8 +178,9 @@ void cacheInit();
  */
 int cacheEnd(int forceStop);
 
-/** Once per video frame, from the GUI thread (guiReadPads). Samples held direction for the SIO2
- * defer, and re-wakes the worker if a queue is sitting with nothing running. O(1), never blocks.
+/** Once per video frame, from the GUI thread, right after the screen is drawn: drops the requests this frame
+ * did not ask for, samples held direction for the SIO2 defer, and re-wakes the worker if a queue is sitting
+ * with nothing running. Never blocks.
  */
 void cacheTickArt(void);
 
@@ -206,19 +207,27 @@ void cacheNewGeneration(void);
  */
 int cacheRowPairsReady(int **ids, int **uids, int *capacity, unsigned int *rowGeneration, int count, unsigned int generation);
 
+// How soon the screen needs a picture: the art worker reads the one with the lowest rank next. Every frame asks for
+// all it shows, and for the covers next to it, each with its rank of that frame; what a frame does not ask for is
+// dropped (cacheTickArt). So a scroll needs no cancelling and no promoting: the next frame says it all.
+constexpr int ART_RANK_SELECTED = 0;     // the selected game's cover, the info page's screenshots
+constexpr int ART_RANK_VISIBLE = 1;      // + its distance from the selected one
+constexpr int ART_RANK_BACKGROUND = 100; // the selected game's background
+constexpr int ART_RANK_ICON = 200;       // disc icons, logos and other small pictures of what is on screen
+constexpr int ART_RANK_AHEAD = 300;      // + its place in the queue of covers not on screen yet; keeps two slots free
+constexpr int ART_RANK_LAST = 1000;      // only when there is nothing else to read
+
 GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value);
-// Speculative loads leave the selected game's focus intact and allow one pending load per cache.
-constexpr int ART_REQUEST_LOOKAHEAD = 2;
-// Publish the selected game independently of its artwork filename (also used by game BGM).
-void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority);
+// The game selected now, whatever its artwork is called (game music and the PS1 disc id lookup follow it).
+void cacheUpdateSelectedFocus(item_list_t *list, const char *name);
 unsigned int cacheArtFocusEpoch(void);
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus = true, bool keepMissKey = false);
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey = false);
 
 /** PS1 rows: probe `id` first and fall back to `name`, through the row's single (cacheId, UID) pair.
  * Once the id is parked absent and the name owns a slot, the row stays on that slot for as long as
  * it is resident instead of re-asking for the id every frame. */
-GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *id, char *name, int isPriority);
+GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *id, char *name, int rank);
 
 
 /** Lookup only: returns this item's texture if its cache slot is still live, and never claims a
@@ -282,7 +291,6 @@ void cacheParkAbsent(int *cacheId, int *uid);
  * the user is waiting on has arrived.
  */
 int cacheHasPendingArt(void);
-int cacheHasPendingForegroundArt(void);
 int cacheRequestIsSIO2(struct item_list *list, const char *value);
 
 // NO LONGER STUBS. Both were `static inline { return 1; }` for as long as art rode the shared IO
@@ -314,18 +322,6 @@ int cacheCancelPendingImageLoadsTimed(int waitTicks);
 static inline void cacheCancelPendingImageLoads(void)
 {
 }
-
-// Drop queued covers on a page change. The worker retains ownership of a
-// running read and observes the abort at the next safe boundary.
-void cacheDropQueuedArt(void);
-// Prune queued art requests belonging to earlier selections on the same list and
-// abort stale in-flight reads (non-covers immediately, slow covers after the grace window).
-void cachePruneStaleFocusArt(unsigned int keepFocusEpoch);
-// Prune queued neighbour/lookahead requests not adopted into the current focus epoch after a frame draws.
-void cachePruneStaleVisibleArt(void);
-// Abort any in-flight art read from an earlier selection immediately (including covers),
-// used when switching to the Info screen so Info artwork does not wait behind a scrolled-past cover.
-void cacheAbortStaleFocusArt(void);
 
 // Stop servicing queued cover art for the rest of the process. TEARDOWN ONLY.
 //
