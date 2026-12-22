@@ -1446,21 +1446,18 @@ static int sysPlaceIgrOverlay(void)
 // launch that bails after the early write only skips the record of a retry of the same game, once.
 static char sysHistoryRecorded[32];
 
-int sysAddHistoryRecord(const char *filename)
+void sysAddHistoryRecord(const char *filename)
 {
 #if (!defined(__DEBUG) && !defined(_DTL_T10000))
-    // Kept, and reported as written, even when the write fails. A second try in sysLaunchLoaderElf would be the
-    // late write right before the IOP reset that made the card switch folders during the game's start, and a
-    // failed write can still have written to the card (the folder, or a truncated file), so the caller still
-    // watches for the card's switch. A failed write costs this launch its history record, not the game.
+    // Kept even when the write fails. A second try in sysLaunchLoaderElf would be the late write right before the
+    // IOP reset that made the card switch folders during the game's start. A failed write costs this launch its
+    // history record, not the game.
     // No art worker check: the history goes through libmc (mcserv's own RPC channel), not the fileXio
     // channel a stuck cover read can hold, and every card call is bounded (see OSDHistory.cpp).
     AddHistoryRecordUsingFullPath(filename);
     snprintf(sysHistoryRecorded, sizeof(sysHistoryRecorded), "%s", filename);
-    return 1;
 #else
-    (void)filename;
-    return 0; // these builds write no history: the caller has no card switch to wait for
+    (void)filename; // these builds write no history
 #endif
 }
 

@@ -158,7 +158,7 @@ void sysSetUdpfsBdServerIp(u32 ip); // server IP (IP_ADDR order, 0 = any) patche
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
 #endif
 // Write the OSD history record now instead of in sysLaunchLoaderElf (a launch path whose device reacts to the write).
-int sysAddHistoryRecord(const char *filename); // 1 when attempted, even on error (suppress a late retry)
+void sysAddHistoryRecord(const char *filename);
 
 int sysLoadModuleBuffer(void *buffer, int size, int argc, char *argv);
 int sysCheckMC(void);

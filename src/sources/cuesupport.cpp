@@ -29,6 +29,7 @@
 #include "include/cuesupport.h"
 #include "include/host.h"
 #include "include/lang.h"
+#include "include/mmcesupport.h" // mmceSendGameID
 #include "include/retrogem.h"
 #include "include/saveicon.h"
 
@@ -960,18 +961,21 @@ int cueResolveFirstDiscImage(const char *devPrefix, const char *name, char *out,
     return resolved;
 }
 
-void cuePrepareRetroGemBarcode(const char *devPrefix, const char *name)
+void cueSendGameID(const char *devPrefix, const char *name)
 {
     char imagePath[640];
     char gameID[RETROGEM_GAMEID_MAX];
 
-    if (!gPopstarterRetroGemGameID || devPrefix == NULL || name == NULL || name[0] == '\0')
+    if ((!gPopstarterRetroGemGameID && !gMMCEEnableGameID) || devPrefix == NULL || name == NULL || name[0] == '\0')
         return;
 
     // Best-effort launch metadata, never a gate. The art/CFG memo resolves the same image.
-    if (cueResolveFirstDiscImage(devPrefix, name, imagePath, sizeof(imagePath)) &&
-        retrogemGetPs1ImageGameID(imagePath, gameID, sizeof(gameID)) && gameID[0] != '\0')
+    if (!cueResolveFirstDiscImage(devPrefix, name, imagePath, sizeof(imagePath)) ||
+        !retrogemGetPs1ImageGameID(imagePath, gameID, sizeof(gameID)) || gameID[0] == '\0')
+        return;
+    if (gPopstarterRetroGemGameID)
         displayRetroGemGameID(gameID, 2);
+    mmceSendGameID(gameID, NULL, 0);
 }
 
 int cueGameHasImage(const char *devPrefix, const char *name)

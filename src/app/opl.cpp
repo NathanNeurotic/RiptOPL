@@ -632,8 +632,7 @@ void initAllSupport(int force_reinit)
         diagLog("boot: MMCE start stage done (enabled drivers may still be loading in the background)");
 
 #endif
-    // MX4SIO needs the shared-SIO2 guard even when explicit GameID is off.
-    if ((gMMCEEnableGameID || gEnableMX4SIO) && !gBootInProgress)
+    if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
 
 #ifdef RETROACHIEVEMENTS
@@ -1946,7 +1945,7 @@ static void deferredInit(void)
     if (id)
         guiDeferUpdate(id);
 
-    if (gMMCEEnableGameID || gEnableMX4SIO)
+    if (gMMCEEnableGameID)
         ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceArmGameIDTransport));
     // _loadConfig may move the settings home away from the boot folder: resolve the optional title
     // font asynchronously from the final settings owner after GUI_INIT_DONE so boot does not block
@@ -2196,9 +2195,6 @@ void miniInit(int mode, int ataOnly)
                 configGetInt(configOPL, CONFIG_OPL_HDD_CACHE, &hddCacheSize);
         }
     }
-    // Also cover history-triggered switching in MX4SIO argv launches without saved settings.
-    if (mode == BDM_MODE && gEnableMX4SIO)
-        mmceLoadModules();
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.

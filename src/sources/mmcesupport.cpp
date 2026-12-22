@@ -65,14 +65,14 @@ constexpr int MMCE_FOLDER_RETRY_MAX = 5;
 // so a transiently contended SIO2 bus (list scan + art read + MX4SIO traffic all sharing it) read
 // as "card pulled" and both lists vanished until the next ~2s refresh re-detected. Require
 // MMCE_PRESENCE_PROBE_MAX CONSECUTIVE failures before invalidating, re-probing INLINE with a short
-// gap (the same 200 ms DelayThread cadence the GameID settle loops use): worst case ~1.0 s on a
+// gap: worst case ~1.0 s on a
 // genuine pull (3x the devctl's own 200 ms timeout + 2 gaps), still inside the ~2s refresh cadence,
 // so a pull is still detected on THIS pass -- just two probes later -- while a bus-quiet window
 // between probes absorbs the transient. No persistent counter: any successful probe breaks the loop
 // and declares the card present.
 constexpr int MMCE_PRESENCE_PROBE_MAX = 3;
 constexpr int MMCE_PRESENCE_RETRY_US = (200 * 1000);
-// Game ID notification is asynchronous except for the MX4SIO shared-SIO2 handoff.
+// The Game ID is sent and the launch goes on. Only a game on a card that does not answer is tried again.
 constexpr int MMCE_CARD_READY_MAX_S = 180;    // the longest the launch waits for the game's card
 constexpr int MMCE_CARD_READY_POLL_US = (250 * 1000);
 constexpr int MMCE_CARD_READY_SILENT_MS = 7500; // the longest the card may not answer at all (mmceigr's bound)
@@ -126,10 +126,8 @@ static void mmceSleepReadingStart(int us, int *latch)
     }
 }
 
-int MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, int vmcSlotMask, const char *extraArgs)
+void MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, int vmcSlotMask, const char *extraArgs)
 {
-    gameIdTargetMask = 0;
-
     int allowedMask = 0;
     if (gMMCEEnableGameID == MMCE_GAMEID_SLOT0)
         allowedMask = (1 << 0);
@@ -139,14 +137,14 @@ int MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, 
         allowedMask = (1 << 0) | (1 << 1);
 
     if (allowedMask == 0 || startup == NULL || startup[0] == '\0')
-        return 0;
+        return;
 
     // Δ4 (NHDDL parity): do NOT self-arm the transport here. Arming happens at menu/settings time
     // (mmceArmGameIDTransport) or in miniInit. If the module is not resident by launch time, skip gracefully.
     if (!modLoaded) {
         LOG("MMCE GameID: transport not armed -- skipping\n");
         diagLog("gameid %s: driver unavailable", startup);
-        return 0;
+        return;
     }
 
     int mcMask = 0, mmceMask = 0;
@@ -174,11 +172,8 @@ int MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, 
             continue;
         }
 
-        gameIdTargetMask |= (1 << slot);
         diagLog("gameid %s (%s): sent", startup, mmceDevice);
     }
-
-    return gameIdTargetMask ? -1 : 0; // sent asynchronously, or no eligible card
 }
 
 // Waits, on screen, while the card reports busy after a Game ID switch. Returns 1 when it is ready or the
@@ -228,9 +223,9 @@ int MmceSupport::waitCardReady(const char *device, int *start)
     return 1;
 }
 
-int mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs)
+void mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs)
 {
-    return gMmceSupport.sendGameID(startup, neutrinoPath, vmcSlotMask, extraArgs);
+    gMmceSupport.sendGameID(startup, neutrinoPath, vmcSlotMask, extraArgs);
 }
 
 // Recover an actual failed device probe. Do not use this as a normal launch delay.
@@ -276,57 +271,6 @@ int MmceSupport::waitSwapDoneOn(const char *device, const char *why, int *start)
     LOG("MMCE %s: the card did not answer for %d ms; launching anyway\n", why, silent * 200);
     diagLog("mmce %s: card silent for %d ms; launching anyway", why, silent * 200);
     return 0;
-}
-
-// Bounded post-GameID settle for cross-device launches that share SIO2 with the MMCE (MX4SIO, batch S7).
-// Polls every slot the last send targeted within the shared timeoutMs budget. Returns 0 settled, -1 expired.
-// NEVER blocks the launch -- the caller toasts and proceeds.
-int MmceSupport::gameIdSettle(int timeoutMs)
-{
-    if (gameIdTargetMask == 0)
-        return 0;
-    int busyMask = gameIdTargetMask;
-    for (int waited = 0; waited <= timeoutMs && busyMask != 0; waited += 200) {
-        busyMask = 0;
-        for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-            if (!((gameIdTargetMask >> s) & 1))
-                continue;
-            const char *dev = (s == 0) ? "mmce0:/" : "mmce1:/";
-            if (fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) == -1) {
-                busyMask |= (1 << s);
-                continue;
-            }
-            int busy = fileXioDevctl(dev, 0x2, NULL, 0, NULL, 0);
-            if (!((busy >= 0 && (busy & 1) == 0) || (busy < 0 && mmceLacksBusyQuery(dev))))
-                busyMask |= (1 << s);
-        }
-        if (busyMask == 0)
-            return 0;
-        DelayThread(200 * 1000);
-    }
-    LOG("MMCE GameID settle NOT confirmed after %d ms (pending mask 0x%x)\n", timeoutMs, busyMask);
-    return -1;
-}
-
-int mmceGameIdSettle(int timeoutMs, bool historyWritten)
-{
-    // History-only switching may begin after the firmware's quiet period (about 2 s).
-    // Only MX4SIO needs this protection. Never load mmceman during launch.
-    if (historyWritten && gMmceSupport.modLoaded) {
-        int historyMask = 0;
-        for (int s = 0; s < MMCE_MODE_COUNT; s++) {
-            if ((gMmceSupport.gameIdTargetMask >> s) & 1)
-                continue;
-            const char *dev = s == 0 ? "mmce0:/" : "mmce1:/";
-            if (fileXioDevctl(dev, 0x1, NULL, 0, NULL, 0) >= 0)
-                historyMask |= 1 << s;
-        }
-        if (historyMask) {
-            gMmceSupport.gameIdTargetMask |= historyMask;
-            DelayThread(2500 * 1000);
-        }
-    }
-    return gMmceSupport.gameIdSettle(timeoutMs);
 }
 
 // The Start menu's Load MMCE BootCard, on the I/O worker: what the in-game reset sends (mmceigr), to the cards chosen
@@ -541,10 +485,10 @@ int mmceModulesLoaded(void)
 // boot; RiptOPL used to self-arm inside sendGameID -- an IRX load/start at the launch's most
 // fragile moment (issue #51's fix, right intent, wrong timing). Called from initAllSupport (boot +
 // every settings apply) via the IO worker, so a wedged load is a harmless LOG at menu time instead
-// of a dead launch. Idempotent; MX4SIO needs it even with GameID off.
+// of a dead launch. Idempotent.
 void MmceSupport::armGameIDTransport(void)
 {
-    if ((!gMMCEEnableGameID && !gEnableMX4SIO) || modLoaded)
+    if (!gMMCEEnableGameID || modLoaded)
         return;
 
     host::ui().bootStatusSticky(_l(_STR_BOOT_ARMING_MMCE)); // boot-step localizer (IO thread) -- see gui.c
@@ -1140,7 +1084,7 @@ void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_se
         return;
     }
 
-    cuePrepareRetroGemBarcode(ps1Root, cueName);
+    cueSendGameID(ps1Root, cueName);
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember cannot remount the card it reads the game from.
     // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.

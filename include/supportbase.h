@@ -226,6 +226,6 @@ void sbTestPCLinkDeferred(void);
 // Neutrino has no pad emulation: tell the user when this game has it on (no-op without PADEMU).
 void sysNeutrinoWarnPadEmu(config_set_t *configSet);
 // The OSD history record for a Neutrino launch, written before the handoff (see the definition).
-bool sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs);
+void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs);
 
 #endif

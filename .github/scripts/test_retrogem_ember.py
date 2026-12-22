@@ -1,9 +1,10 @@
-"""Execute the RetroGEM disc-serial extractor and the Ember launch barcode on real image files.
+"""Execute the RetroGEM disc-serial extractor and the Ember launch's Game ID on real image files.
 
 The extractor reads SYSTEM.CNF from the ISO9660 filesystem of a POPStarter VCD (1 MiB header), a raw
 2352-byte BIN, a cooked 2048-byte ISO and a CUE sheet's data-track FILE. It never invents an ID from a
-folder or file name. The Ember barcode reports disc 1: the first discs.txt entry when the folder has
-one (not whichever CUE readdir lists first), else the image Ember itself would pick.
+folder or file name. Ember's Game ID is disc 1's: the first discs.txt entry when the folder has one (not
+whichever CUE readdir lists first), else the image Ember itself would pick. It goes on screen as the barcode
+and to the MMCE cards, each only when its own setting is on.
 """
 from pathlib import Path
 import re
@@ -28,7 +29,7 @@ cue_functions = '\n\n'.join(function(cue, signature) for signature in (
     'int cueNameLaunchable(', 'int cueBuildDiscArgument(', 'int cueBuildDiscPath(',
     'static int cueAppendDiscLine(', 'static int cueScanImageDirectory(', 'static int cueConfirmDiscListAbsent(',
     'static int cueReadDiscListWithImage(', 'int cueReadDiscList(',
-    'int cueResolveGameImage(', 'int cueResolveFirstDiscImage(', 'void cuePrepareRetroGemBarcode(',
+    'int cueResolveGameImage(', 'int cueResolveFirstDiscImage(', 'void cueSendGameID(',
 ))
 exts = re.search(r'static const char \*const cueDiscExts\[\] = \{[^}]*\};', cue).group()
 constants = '\n'.join(re.findall(r'^#define (?:CUE_(?:NAME_MAX|NAME_LAUNCH_MAX|MAX_DISCS)|EMBER_(?:FOLDER_DEFAULT|GAMES_FOLDER))\s+\S+', header, re.M))
@@ -50,9 +51,11 @@ constexpr int RETROGEM_GAMEID_MAX = 13;
 @CONSTANTS@
 @DISC_TYPE@
 @EXTS@
-static int gPopstarterRetroGemGameID = 1;
-static char shown[32];
-static int shownCount;
+static int gPopstarterRetroGemGameID = 1, gMMCEEnableGameID;
+static char shown[32], sent[32];
+static int shownCount, sentCount;
+/* As the real one: nothing leaves with the setting off. */
+static void mmceSendGameID(const char *id, const char *elf, int vmc) { assert(elf == NULL && !vmc); if (gMMCEEnableGameID) { snprintf(sent, sizeof(sent), "%s", id); sentCount++; } }
 static void displayRetroGemGameID(const char *id, int frames) { assert(frames == 2); snprintf(shown, sizeof(shown), "%s", id); shownCount++; }
 static unsigned int imageOpenCalls;
 static FILE *countedOpen(const char *path, const char *mode) {
@@ -126,7 +129,7 @@ int main(int argc, char **argv)
     /* Ember barcode: discs.txt's first entry wins over readdir order; no manifest uses Ember's pick. */
     snprintf(prefix, sizeof(prefix), "%s/", dir);
     directoryOpens = 0;
-    cuePrepareRetroGemBarcode(prefix, "Multi");
+    cueSendGameID(prefix, "Multi");
     assert(shownCount == 1 && !strcmp(shown, "SCES_000.02") && directoryOpens == 0);
     forceManifestError = EIO;
     directoryOpens = 0;
@@ -136,16 +139,23 @@ int main(int argc, char **argv)
     directoryReadError = 1;
     assert(!cueResolveFirstDiscImage(prefix, "Single", path, sizeof(path)) && !path[0]);
     directoryReadError = forceManifestError = 0;
-    cuePrepareRetroGemBarcode(prefix, "Single");
-    assert(shownCount == 2 && !strcmp(shown, "SCUS_944.26"));
-    cuePrepareRetroGemBarcode(prefix, "Broken");  /* malformed discs.txt: no barcode, no crash */
-    cuePrepareRetroGemBarcode(prefix, "Absent");  /* unreadable folder: best-effort miss */
+    cueSendGameID(prefix, "Single");
+    assert(shownCount == 2 && !strcmp(shown, "SCUS_944.26") && sentCount == 0);
+    gMMCEEnableGameID = 1;
+    cueSendGameID(prefix, "Multi");               /* both on: the same ID to both */
+    assert(shownCount == 3 && sentCount == 1 && !strcmp(sent, "SCES_000.02") && !strcmp(sent, shown));
+    cueSendGameID(prefix, "Broken");              /* malformed discs.txt: nothing sent, no crash */
+    cueSendGameID(prefix, "Absent");              /* unreadable folder: best-effort miss */
     gPopstarterRetroGemGameID = 0;
-    cuePrepareRetroGemBarcode(prefix, "Single");
-    assert(shownCount == 2);
+    cueSendGameID(prefix, "Single");              /* the card alone */
+    assert(shownCount == 3 && sentCount == 2 && !strcmp(sent, "SCUS_944.26"));
+    gMMCEEnableGameID = 0;
+    imageOpenCalls = 0;
+    cueSendGameID(prefix, "Single");              /* both off: the disc image is not even opened */
+    assert(shownCount == 3 && sentCount == 2 && imageOpenCalls == 0);
     assert(cueResolveGameImage(prefix, "Single", path, sizeof(path)) == 1 && strstr(path, "Disc.cue"));
     assert(cueResolveGameImage(prefix, "Absent", path, sizeof(path)) == -1);
-    puts("PASS: VCD/BIN/ISO/CUE serials, no name fallback, normalization, Ember disc-1 barcode");
+    puts("PASS: VCD/BIN/ISO/CUE serials, no name fallback, normalization, Ember disc-1 Game ID");
     return 0;
 }
 '''
@@ -219,7 +229,7 @@ with tempfile.TemporaryDirectory() as directory:
                     str(cfile), '-o', str(binary)], check=True)
     subprocess.run([str(binary), str(folder)], check=True, timeout=15)
 
-# Every Ember leg emits the barcode after the preflight and image check, before teardown.
+# Every Ember leg sends the Game ID after the preflight and image check, before teardown.
 for path, signature, prefix in (
     ('src/sources/bdmlaunch.cpp', 'void BdmLauncher::launchCue(', 'ps1Prefix, cueName'),
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root, cueName'),
@@ -228,7 +238,7 @@ for path, signature, prefix in (
     ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/", name'),
 ):
     body = function((ROOT / path).read_text(), signature)
-    at = body.index('cuePrepareRetroGemBarcode(%s);' % prefix)
+    at = body.index('cueSendGameID(%s);' % prefix)
     assert body.index('cuePrepareLaunch(') < at and body.index('cueGameHasImage(') < at, path
     assert at < body.index('host::app().deinit('), path
 barcode = function(cue, 'int cueResolveFirstDiscImage(')
@@ -236,4 +246,4 @@ assert barcode.index('cueReadDiscListWithImage(') < barcode.index('cueResolveGam
 resolver = function(cue, 'static int cueScanImageDirectory(')
 assert 'while (confirmAbsent || best != 0)' in resolver, 'only manifest absence needs the complete scan'
 assert exts.index('".cue"') < exts.index('".exe"') < exts.index('".bin"'), 'preserve Ember priority'
-print('PASS: five Ember legs emit the RetroGEM barcode before teardown')
+print('PASS: five Ember legs send the Game ID before teardown')

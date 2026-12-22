@@ -21,7 +21,7 @@ if "if (strcmp(sysHistoryRecorded, filename) != 0)" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must write the late history record regardless of the art worker")
 if "if (EnablePS2Logo && !gArtAbandoned)" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must skip open(\"rom0:PS2LOGO\") when gArtAbandoned != 0")
-hist_fn = sys_cpp[sys_cpp.index("int sysAddHistoryRecord("):]
+hist_fn = sys_cpp[sys_cpp.index("void sysAddHistoryRecord("):]
 hist_fn = hist_fn[:hist_fn.index("\n}\n") + 3]
 if "gArtAbandoned" in hist_fn or "gArtWorkerBusy" in hist_fn:
     failures.append("system.cpp: sysAddHistoryRecord must not skip the history write for the art worker")

@@ -52,14 +52,12 @@ void mmceIopWasReset(void); // forget the module latch after an in-menu IOP rese
 // the VMC FILE, so its physical card is NOT switched (pass 0 on OPL-core paths -- mcemu, unchanged).
 // Neutrino image launches pass their extra arguments (even an empty string) so manual
 // -mcN settings in either scope preserve explicit virtual-card ownership.
-int mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs = nullptr);
+void mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs = nullptr);
 // Word offsets of the two VMC slots in mmce_mcemu_irx (nativeVmcSlotWord cache). MMCE and UDPFS share
 // that image, so they share this cache: a launch writes over a slot's marker, and a later launch from
 // the other device must still find the slot.
 extern int mmceMcemuSlots[2];
-// Shared-SIO2 protection: call only for MX4SIO launches.
-int mmceGameIdSettle(int timeoutMs, bool historyWritten);
-// Arm the MMCE transport at menu/settings time for GameID or MX4SIO SIO2 protection.
+// Arm the MMCE transport at menu/settings time for GameID.
 void mmceArmGameIDTransport(void);
 // Switch the MMCE cards back to their BootCard. Returns at once; a message on screen says how it went.
 void mmceLoadBootCard(void);

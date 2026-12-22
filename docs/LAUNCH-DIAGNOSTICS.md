@@ -47,18 +47,14 @@ comparison is more useful than repeatedly recreating cards. For POPStarter and E
 
 ### When RiptOPL waits for the card
 
-RiptOPL sends the GameID and starts the game. It does not wait for the card to
-switch, and apps start without asking the card at all. Two kinds of launch can
-still wait:
+RiptOPL sends the GameID and starts the game, on every device and for Ember games
+too. It does not wait for the card to switch, and apps start without asking the
+card at all.
 
-- A game on the MMCE card itself, if the card does not answer at that moment or a
-  VMC set for the game cannot be opened. RiptOPL waits up to 7.5 seconds for a
-  silent card and up to 180 seconds for one that says it is busy. The wait is
-  shown on screen, and **START** ends it.
-- An MX4SIO game while an MMCE card is plugged in as well, because both share one
-  bus: up to five seconds until the card is ready. If the play history was
-  written and that card got no GameID, 2.5 seconds come first, because the
-  history alone can make a card switch.
+One kind of launch can still wait: an OPL-core game on the MMCE card itself, if the
+card does not answer at that moment or a VMC set for the game cannot be opened.
+RiptOPL waits up to 7.5 seconds for a silent card and up to 180 seconds for one
+that says it is busy. The wait is shown on screen, and **START** ends it.
 
 [akilluminati47](https://gitlab.com/akilluminati247) added the busy wait after a
 Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
