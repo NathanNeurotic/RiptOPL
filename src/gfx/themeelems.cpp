@@ -2720,6 +2720,10 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             textX = rowX + favRoom;
             textRoom = rowRoom > favRoom ? rowRoom - favRoom : 1;
         }
+
+        // The selected row's icon is asked for first, so that it has a slot when the others take the last ones.
+        if (icons != NULL && ps != NULL)
+            getGameImageTextureEx(icons, list, &item->item, ART_RANK_SELECTED);
         while (ps && (others++ < itemsList->displayedItems)) {
             if (ps == item) {
                 // Theme Settings -> Selection: each piece can be turned off; all on is the original look.

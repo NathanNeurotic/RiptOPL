@@ -337,7 +337,7 @@ star = draw[draw.index("            if (favRoom && ps->item.favourited)"):draw.i
 run("fav_title", r'''
 #include <cassert>
 #include <cstring>
-enum { ALIGN_VCENTER = 2, ALIGN_RIGHT = 4, ALIGN_HCENTER = 8, MENU_ITEM_HEIGHT = 20, DECORATOR_SIZE = 20, FAV_MARK };
+enum { ALIGN_VCENTER = 2, ALIGN_RIGHT = 4, ALIGN_HCENTER = 8, MENU_ITEM_HEIGHT = 20, DECORATOR_SIZE = 20, FAV_MARK, ART_RANK_SELECTED };
 struct GSTEXTURE { void *Mem; };
 struct Element { int posX, textRoom, width, font, scaled; short aligned; };
 struct image_cache_t {};
@@ -346,8 +346,9 @@ struct Items { Image *decoratorImage; };
 struct Row { struct { bool favourited; } item; };
 typedef Row submenu_list_t;
 static bool gFAVStartMode, gEnableDiscArt;
-static int gDefaultCol, starDraws, starPosition;
+static int gDefaultCol, starDraws, starPosition, selectedAsked;
 static GSTEXTURE texture{&texture};
+static void getGameImageTextureEx(image_cache_t *, void *, void *, int rank) { assert(rank == ART_RANK_SELECTED); ++selectedAsked; }
 static GSTEXTURE *thmGetTexture(int) { return &texture; }
 static bool isHiddenArtworkCache(image_cache_t *) { return false; }
 static int rmUnScaleX(int value) { return value; }
@@ -358,10 +359,10 @@ static void rmDrawPixmap(GSTEXTURE*, int x, int, int align, int, int, int, int, 
 static void check(short align, bool favorites, bool starred, bool decorator, int room, const char *dispText) {
     Element element{320, room, 200, 0, 0, align}; Element *elem = &element;
     image_cache_t cache; Image image{&cache}; Items items{decorator ? &image : nullptr}; Items *itemsList = &items;
-    Row row{{starred}}; Row *ps = &row; int posY = 10;
-    gFAVStartMode = favorites; gEnableDiscArt = true; starDraws = 0;
-''' + geometry + star + r'''
-    (void)lastRow;
+    Row row{{starred}}; Row *ps = &row, *item = &row; void *list = nullptr; int posY = 10;
+    gFAVStartMode = favorites; gEnableDiscArt = true; starDraws = selectedAsked = 0;
+''' + geometry + "    (void)lastRow;\n" + star + r'''
+    assert(selectedAsked == decorator); // the selected row's icon, before any other row's
     int anchor = 320 + (decorator ? DECORATOR_SIZE : 0);
     int available = room > 0 ? room : 200;
     if (favorites && (align & ALIGN_HCENTER)) {
