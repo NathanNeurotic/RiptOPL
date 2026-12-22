@@ -406,7 +406,10 @@ void sysReset(int modload_mask)
 
     bootTrace("load PADMAN");
     LOG("[PADMAN]:\n");
-    sysLoadModuleBuffer(&padman_irx, size_padman_irx, 0, NULL);
+    // Its threads run before fileXio's (priority 40). By default they run after it: while a long folder read
+    // kept the IOP busy, no new reading came in, and one tap stayed "held" long enough to repeat.
+    static char padArgs[] = "thpri=20,39";
+    sysLoadModuleBuffer(&padman_irx, size_padman_irx, sizeof(padArgs), padArgs);
 
     bootTrace("load POWEROFF");
     LOG("[POWEROFF]:\n");
