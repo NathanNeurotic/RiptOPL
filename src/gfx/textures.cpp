@@ -141,7 +141,7 @@ static int maxSize = 720 * 512 * 4;
 constexpr int TEX_READ_SIZE = 64 * 1024;
 
 // A larger file is no art, and would eat the 32 MB of memory before malloc() fails.
-constexpr u32 TEX_FILE_MAX = 4 * 1024 * 1024;
+constexpr u32 TEX_FILE_MAX = 3 * 1024 * 1024;
 
 typedef struct
 {
@@ -529,9 +529,9 @@ static int texReadFile(int fd, bool shortReadIsEnd, u8 **file, u32 *size)
     *size = 0;
     for (;;) {
         if (room - *size < TEX_READ_SIZE) { // the first block does for nearly every picture
+            room = room == 0 ? TEX_BLOCK_SIZE : room * 2;
             if (room > TEX_FILE_MAX)
                 return ERR_BAD_FILE;
-            room = room == 0 ? TEX_BLOCK_SIZE : room * 2;
             u8 *larger = static_cast<u8 *>(texAlloc(room));
             if (larger == NULL)
                 return ERR_FILE_IO;

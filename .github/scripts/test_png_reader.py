@@ -180,14 +180,14 @@ static int readFile(size_t size, size_t limit, bool shortReadIsEnd, std::vector<
 static void files()
 {
     std::vector<u8> got;
-    for (size_t size : {1u, 43444u, 65535u, 65536u, 65537u, 200000u, 364u * 1024, 900000u, 3000000u}) {
+    for (size_t size : {1u, 43444u, 65535u, 65536u, 65537u, 200000u, 364u * 1024, 900000u, 2900000u}) {
         assert(readFile(size, SIZE_MAX, false, &got) == 0 && got == fileData && reads == size / 65536 + (size % 65536 != 0) + 1);
         assert(readFile(size, SIZE_MAX, true, &got) == 0 && got == fileData && reads == size / 65536 + 1); // a short read is the end
         assert(readFile(size, 7000, false, &got) == 0 && got == fileData);                                 // or is not
         assert(readFile(size, SIZE_MAX, false, &got, 1) == ERR_FILE_IO && readFile(size, SIZE_MAX, false, &got, 2) == ERR_FILE_IO);
     }
     assert(readFile(0, SIZE_MAX, false, &got) == ERR_FILE_IO);
-    assert(readFile(9000000, SIZE_MAX, false, &got) == ERR_BAD_FILE);
+    assert(readFile(3000000, SIZE_MAX, false, &got) == ERR_BAD_FILE && readFile(9000000, SIZE_MAX, false, &got) == ERR_BAD_FILE);
     aborted = true;
     assert(readFile(1000, SIZE_MAX, false, &got) == ERR_LOAD_ABORTED && reads == 0);
     aborted = false;

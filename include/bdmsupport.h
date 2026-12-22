@@ -246,8 +246,8 @@ int bdmReadDriverName(int dir, char *driverName, int driverNameLength);
 
 /** True when this BDM slot is the MX4SIO (SD-over-SIO2) device.
  *
- * SIO2 is the CONTROLLER'S OWN BUS. The driver gives it back after every 16 KB at most, so covers load while a
- * direction is held, as from any other drive. A launch and a save stop them first.
+ * SIO2 is the CONTROLLER'S OWN BUS. fileXio reads 16 KB at a time and the driver gives the bus back after each, so
+ * covers load while a direction is held, as from any other drive. A launch and a save stop them first.
  *
  * Answer it on the GUI thread at enqueue time, never on the art worker: it reads the support's
  * private bdm_device_data_t, which a background rescan rewrites.

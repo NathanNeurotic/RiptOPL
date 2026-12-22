@@ -142,7 +142,6 @@ void ArtIndex::release(Dir *slot)
     Entry *entries;
     Pic *pics;
     char *names;
-    int fd;
 
     // Detach buffers under DIntr() so GUI-thread mayExistCached() cannot observe valid == 1
     // alongside freed pointers or reordered writes.
@@ -155,13 +154,12 @@ void ArtIndex::release(Dir *slot)
     slot->pics = NULL;
     slot->names = NULL;
     slot->count = slot->picCount = 0;
-    fd = slot->fd;
-    slot->fd = -1;
-    slot->listing = false;
     EIntr();
 
-    if (fd >= 0)
-        fileXioDclose(fd);
+    if (slot->fd >= 0)
+        fileXioDclose(slot->fd);
+    slot->fd = -1;
+    slot->listing = false; // not before the folder is closed: a launch waits for it, then resets the IOP
     free(entries);
     free(pics);
     free(names);

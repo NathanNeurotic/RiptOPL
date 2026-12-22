@@ -162,6 +162,11 @@ int main(void)
     slot->failEpoch = 5;
     assert(!newCov->adoptFallback(2, slot->key, &id, &uid, &picture) && id == -1);
     assert(newCov->adoptFallback(1, slot->key, &id, &uid, &picture) && id == CACHE_ID_PS1_BOTH_ABSENT);
+    // One that is still loading has no picture yet. Its stamp stays, or an earlier frame's rank would still count.
+    id = uid = -1;
+    slot->lastUsed = 7;
+    slot->qr = &slot;
+    assert(newCov->adoptFallback(1, slot->key, &id, &uid, &picture) && id >= 0 && !picture && slot->lastUsed == 7);
     puts("PASS: loaded art and parked misses stay with the source page");
     puts("PASS: a destroyed cover cache hands its loaded pictures to the next theme load");
     return 0;

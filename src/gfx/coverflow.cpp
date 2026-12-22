@@ -223,8 +223,10 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         int csw = (coverElem->width > 0) ? coverElem->width : 1;   // div-guard
         int csh = (coverElem->height > 0) ? coverElem->height : 1; // div-guard
 
+        // Of the two padding covers one slides out and the other stays outside: drawn from memory, never asked for.
         const bool padSlide = (i < COVERFLOW_PAD || i >= coverTotal - COVERFLOW_PAD);
-        GSTEXTURE *texture = getGameImageTextureEx(cimg->cache, sourceList, &covers[i]->item, ART_RANK_VISIBLE + abs(i - centerIdx));
+        GSTEXTURE *texture = padSlide ? getGameImageCached(cimg->cache, &covers[i]->item) :
+                                        getGameImageTextureEx(cimg->cache, sourceList, &covers[i]->item, ART_RANK_VISIBLE + abs(i - centerIdx));
         int hasArt = (texture && texture->Mem);
         if (!hasArt)
             texture = cimg->defaultTexture ? &cimg->defaultTexture->source : thmGetTexture(COVER_DEFAULT);

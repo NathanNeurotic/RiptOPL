@@ -19,6 +19,9 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 driver = (root / 'modules/bdm/bdmfs_fatfs/src/fs_driver.c').read_text(encoding='utf-8').replace('\r\n', '\n')
 textures = (root / 'src/gfx/textures.cpp').read_text(encoding='utf-8').replace('\r\n', '\n')
+loader = (root / 'src/gfx/artload.cpp').read_text(encoding='utf-8').replace('\r\n', '\n')
+end = loader[:loader.index('    gArtW.running = 0;\n    ExitDeleteThread();')]
+end = end[end.rindex('\n    }\n') + 7:]
 fatfs = root / 'modules/bdm/bdmfs_fatfs/fatfs'
 
 
@@ -64,7 +67,7 @@ static int fs_driver_resolve_volume(const char *name, int unit) { return strcmp(
 
 static unsigned char *disk;
 static const unsigned int sectors = 131072;
-int diskReads, diskFailAfter = -1, dirsOpen;
+int diskReads, diskFailAfter = -1, dirsOpen, pendingAtClose;
 DSTATUS disk_initialize(BYTE n) { (void)n; return 0; }
 DSTATUS disk_status(BYTE n) { (void)n; return 0; }
 DRESULT disk_read(BYTE n, BYTE *out, LBA_t sector, UINT count)
@@ -129,6 +132,7 @@ int fileXioDopen(const char *path)
 int fileXioDclose(int fd)
 {
     assert(fd >= 0 && fd < 16 && dirs[fd].device != NULL);
+    pendingAtClose = pendingNow();
     const int ret = fs_dclose(&dirs[fd]);
     dirs[fd].device = NULL;
     dirsOpen--;
@@ -191,7 +195,8 @@ interface = r'''
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern int diskReads, diskFailAfter, dirsOpen;
+extern int diskReads, diskFailAfter, dirsOpen, pendingAtClose;
+int pendingNow(void); /* whoever waits for the loader looks at this */
 int fileXioDopen(const char *path);
 int fileXioDclose(int fd);
 int fileXioIoctl2(int fd, int command, void *arg, unsigned int arglen, void *buf, unsigned int buflen);
@@ -220,6 +225,7 @@ static const char *cover(char *out, const char *root, int i)
 struct GSTEXTURE;
 #define ERR_BAD_FILE -1
 #define ERR_LOAD_ABORTED -8
+int pendingNow() { return artIndexHasPending(); }
 static int opens;
 static bool texLoadAbortRequested() { return false; }
 static int texLoad(GSTEXTURE *, const char *path, int openMode)
@@ -340,14 +346,17 @@ static void run(int exfat)
     half();
     artIndexRequestDiscardPending();
     assert(artIndexCancelPendingRequested() && artIndexMayExist(path) == 1);
-    assert(!artIndexCancelPendingRequested() && !artIndexHasPending() && dirsOpen == 0);
+    assert(!artIndexCancelPendingRequested() && !artIndexHasPending() && dirsOpen == 0 && pendingAtClose);
     half();
     artIndexAbortPending(); /* the loader itself */
-    assert(!artIndexHasPending() && dirsOpen == 0);
+    assert(!artIndexHasPending() && dirsOpen == 0 && pendingAtClose);
     half();
     artIndexSetHardAbortFlag(&abort); /* a game is starting */
     assert(artIndexMayExist(path) == 1 && !artIndexHasPending() && dirsOpen == 0);
     artIndexSetHardAbortFlag(nullptr);
+    /* The loader's last lines: Ember goes on with these drivers, so not even a finished listing keeps its folder. */
+    assert(artIndexMayExist(path) == at && dirsOpen == 1);
+@END@    assert(dirsOpen == 0);
 
     /* What the cover loader makes of it: one that is missing is never opened, and only the first waits for the listing. */
     cost();
@@ -371,7 +380,7 @@ int main(void)
     run(0);
     return 0;
 }
-'''.replace('@FIND@', textures[(at := textures.index('static int texFindArt(')):textures.index('\n}\n', at) + 3])
+'''.replace('@END@', end).replace('@FIND@', textures[(at := textures.index('static int texFindArt(')):textures.index('\n}\n', at) + 3])
 
 with tempfile.TemporaryDirectory(prefix='art-fatfs-') as temp:
     build = Path(temp)

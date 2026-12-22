@@ -291,9 +291,10 @@ int ImageCache::adoptFallback(short mode, const char *name, int *cacheId, int *u
 
         *cacheId = i;
         *uid = entry->UID;
-        entry->lastUsed = guiFrameId;
-        if (entry->qr == NULL)
+        if (entry->qr == NULL) {
+            entry->lastUsed = guiFrameId;
             *tex = &entry->texture;
+        }
         return 1;
     }
 
@@ -706,6 +707,7 @@ static void cacheArtWorkerThread(void *arg)
         }
     }
 
+    artIndexInvalidate(); // no folder stays open: Ember and some apps go on with the drivers as they are
     artIndexAbortPending();
     gArtW.running = 0;
     ExitDeleteThread();

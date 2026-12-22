@@ -2650,7 +2650,7 @@ void thmReadAhead(struct menu_list *menu, struct submenu_list *first, struct sub
     else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1) || (sideways && getKeyPressed(KEY_RIGHT)))
         back = 0;
 
-    // Drives and SD cards only: over a network, or on a memory card, a read is too slow to be made on a guess.
+    // Drives (UDPBD's too) and SD cards only: from a network share or a memory card a read is too slow to be made on a guess.
     item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
     if (list == NULL || (list->mode > BDM_MODE_LAST && list->mode != HDD_MODE))
         return;

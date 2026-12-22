@@ -59,6 +59,7 @@ int getKeyPressed(int) { return 0; }
 void artIndexSetOwnerThread(int) {}
 void artIndexSetAbortFlag(volatile int *) {}
 void artIndexSetHardAbortFlag(volatile int *) {}
+void artIndexInvalidate(void) {}
 void artIndexAbortPending(void) {}
 void artIndexRequestDiscardPending(void) {}
 int artIndexCancelPendingRequested(void) { return 0; }
