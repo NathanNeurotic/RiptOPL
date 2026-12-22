@@ -64,6 +64,7 @@ static void DIntr(void) {}
 static void EIntr(void) {}
 
 struct cache_entry_t { int rank; };
+@BUSES@
 typedef struct load_image_request {
     struct load_image_request *next;
     cache_entry_t *entry;
@@ -134,14 +135,15 @@ int main(void)
     expect("turned back to B", {"B", "A", "C"}); // as near as each other: the one asked for first goes first
     check("all read", gArtQ.pop() == NULL && gArtQ.queued() == 0);
 
-    // A cover on the controller's own bus is not started while a direction is held (#340); one on any other drive is.
-    a.sio2 = 1;
+    // A cover on an MMCE card is not started while a direction is held (#340); one on MX4SIO or any other drive is.
+    a.sio2 = ART_BUS_MMCE;
+    b.sio2 = ART_BUS_MX4SIO;
     slot[0].rank = 0;
     gArtQ.push(&a);
     gArtQ.push(&b);
     gArtQ.setNavActive(true);
     expect("direction held", {"B"});
-    check("the memory card slot waits", gArtQ.pop() == NULL && gArtQ.queued() == 1);
+    check("the MMCE card waits", gArtQ.pop() == NULL && gArtQ.queued() == 1);
     gArtQ.setNavActive(false);
     expect("released", {"A"});
 
@@ -194,7 +196,7 @@ if not re.search(r'break; // nothing it may start now\n\n\s*cacheLoadImage\(req\
     failures.append('artload.cpp: the art worker must read a popped request at once')
 
 if not failures:
-    compile_and_run('art_queue_order', HARNESS.replace('@CLASS@', class_text).replace('@FUNCTIONS@', functions))
+    compile_and_run('art_queue_order', HARNESS.replace('@BUSES@', re.search(r'enum \{ ART_BUS_OTHER[^}]*\};', texcache_h).group(0)).replace('@CLASS@', class_text).replace('@FUNCTIONS@', functions))
 
 if failures:
     print('Art queue order checks FAILED:')

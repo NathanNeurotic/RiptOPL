@@ -19,8 +19,8 @@ load_image_request_t *ArtQueue::pop()
 
     DIntr();
     for (load_image_request_t **at = &head_; !holdStarts_ && *at != NULL; at = &(*at)->next) {
-        // SIO2 DEFER: a cover on the controller's own bus is not started while a direction is held (#340).
-        if ((*at)->sio2 && navActive_)
+        // A cover on an MMCE card is not started while a direction is held: it would keep the pad's bus (#340).
+        if ((*at)->sio2 == ART_BUS_MMCE && navActive_)
             continue;
         if (best == NULL || (*at)->entry->rank <= (*best)->entry->rank)
             best = at;

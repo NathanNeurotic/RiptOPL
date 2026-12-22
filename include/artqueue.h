@@ -19,10 +19,10 @@ typedef struct load_image_request
     // the memo lands stale and the row probes again. Wrong in the cheap direction.
     unsigned int failEpoch;
     // Read by textures.cpp (texSetLoadAbortFlag) between the 64 KB pieces of a file and while it unpacks. Lets a
-    // cancel end a load that is ALREADY RUNNING, but not the read() it is in: for the pad on the SD card's bus (#340),
-    // not starting the read is the only way, which is what the SIO2 defer in pop() is for.
+    // cancel end a load that is ALREADY RUNNING, but not the read() it is in: for the pad on an MMCE card's bus (#340),
+    // not starting the read is the only way, which is what the check in pop() is for.
     volatile int abortRequested;
-    // Resolved on the GUI THREAD at enqueue: does this cover ride SIO2, the controller's own bus?
+    // Resolved on the GUI THREAD at enqueue: does this cover ride SIO2, the controller's own bus (ART_BUS_...)?
     // Not resolvable on the worker -- answering it reads the support's private device data, which a
     // background rescan rewrites underneath. One byte, copied in, is immune.
     unsigned char sio2;

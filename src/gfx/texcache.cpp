@@ -12,7 +12,6 @@
 #include "include/renderman.h"
 #include "include/tar.h"
 #include "include/gamesource.h"
-#include "include/pad.h"        // getKeyPressed -- the SIO2 nav gate, GUI thread only
 #include "include/sound.h"      // BGM low-water admission: don't start art while audio reserve is critical
 #include "include/bdmsupport.h" // bdmModeIsSIO2 -- is this cover on the pad's bus?
 #include "include/appsupport.h" // appGetArtMode -- APP rows are proxies for another device
@@ -245,8 +244,7 @@ void cacheDestroyCache(image_cache_t *cache)
     free(cache);
 }
 
-// Does this cover ride SIO2 -- the CONTROLLER'S OWN BUS? MX4SIO today; MMCE joins it the moment
-// checklist item 1 lands, which is why MMCE_MODE is already tested here.
+// Does this cover ride SIO2 -- the CONTROLLER'S OWN BUS?
 //
 // Resolved on the GUI THREAD at enqueue, never on the worker: answering it reaches into the
 // support's private device data, and a background rescan rewrites that underneath. One byte copied
@@ -274,10 +272,7 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
             mode = src;
     }
 
-    if (isMmceMode(mode))
-        return 1;
-
-    return bdmModeIsSIO2(mode);
+    return isMmceMode(mode) ? ART_BUS_MMCE : bdmModeIsSIO2(mode) ? ART_BUS_MX4SIO : ART_BUS_OTHER;
 }
 
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same
@@ -474,17 +469,12 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // on the GUI thread -- see cacheRequestIsSIO2 for why it cannot be done on the worker.
     int isSio2 = cacheRequestIsSIO2(list, value);
 
-    // THE IDLE GATE IS FOR SIO2 ONLY (MMCE and MX4SIO): their covers share a bus with the pad, which no
-    // thread priority can fix. Everywhere else a cover is asked for at once, scrolling or not.
-    if (isSio2) {
-        int artDelay = list->delay;
-        if (artDelay < ART_MIN_SETTLE_FRAMES)
-            artDelay = ART_MIN_SETTLE_FRAMES;
-        if (guiInactiveFrames < artDelay)
-            return NULL;
-    } else if (list->delay > 0 && guiInactiveFrames < list->delay) {
+    // A cover is asked for at once, scrolling or not, unless the user set a delay. Only MMCE always waits for a quiet pad.
+    int artDelay = list->delay;
+    if (isSio2 == ART_BUS_MMCE && artDelay < ART_MIN_SETTLE_FRAMES)
+        artDelay = ART_MIN_SETTLE_FRAMES;
+    if (guiInactiveFrames < artDelay)
         return NULL;
-    }
 
     // The picture nobody needed for the longest time makes room; of those the last frame used, the one it needed least.
     cache_entry_t *oldestEntry = NULL;

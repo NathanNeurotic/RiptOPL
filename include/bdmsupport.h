@@ -246,11 +246,8 @@ int bdmReadDriverName(int dir, char *driverName, int driverNameLength);
 
 /** True when this BDM slot is the MX4SIO (SD-over-SIO2) device.
  *
- * SIO2 is the CONTROLLER'S OWN BUS. An art read here contends with pad polling, and that contention
- * IS issue #340's mechanism -- inherent to the transport, not something we can code away
- * (hardware-confirmed 2026-08-12: enabling MX4SIO alone reintroduces input skipping, via the chain
- * documented at src/pad.c:108-125). texcache uses this to refuse to START such a read while a
- * direction is held, and to drop the art thread's priority for the duration of one.
+ * SIO2 is the CONTROLLER'S OWN BUS. The driver gives it back after every 16 KB at most, so covers load while a
+ * direction is held, as from any other drive. A launch and a save stop them first.
  *
  * Answer it on the GUI thread at enqueue time, never on the art worker: it reads the support's
  * private bdm_device_data_t, which a background rescan rewrites.

@@ -760,7 +760,7 @@ void cacheTickArt(void)
     // the only cancelling a scroll or a page change needs.
     artDrop(artUnwanted);
 
-    // (2) Sample held direction for the SIO2 defer in pop(). GUI thread only -- getKeyPressed is
+    // (2) Note a held direction: pop() starts no cover from an MMCE card then. GUI thread only -- getKeyPressed is
     // libpad, and every libpad call in this codebase is GUI-thread-only. getKeyPressed and not
     // getKey: getKey would CONSUME the menu repeat before navigation ever sees it.
     gArtQ.setNavActive(getKeyPressed(KEY_LEFT) || getKeyPressed(KEY_RIGHT) ||

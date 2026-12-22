@@ -733,26 +733,32 @@ int main()
         cacheDestroyCache(cache);
     }
 
-    // Covers on the pad's own bus wait until the buttons rest, and are not started while a direction is held (#340).
+    // Covers from an MMCE card wait until the buttons rest, and are not started while a direction is held (#340). MX4SIO is
+    // on the pad's bus too but gives it back after every 16 KB: its covers load at once, like those of any other drive.
     {
         resetRows();
+        FakeSource mmce;
+        mmce.mode = MMCE_MODE;
         image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
-        auto ask = [&](int r) { return cacheGetTextureEx(cache, &source, &rows[r].cacheId, &rows[r].uid, rows[r].name, ART_RANK_VISIBLE); };
-        gMx4sio = 1;
+        auto ask = [&](item_list_t *list, int r) { return cacheGetTextureEx(cache, list, &rows[r].cacheId, &rows[r].uid, rows[r].name, ART_RANK_VISIBLE); };
         guiInactiveFrames = 0;
         guiFrameId++;
-        ask(0);
-        CHECK(gArtQ.queued() == 0 && rows[0].cacheId == -1);
-        guiInactiveFrames = ART_MIN_SETTLE_FRAMES;
-        ask(0);
         gArtQ.setNavActive(true);
+        ask(&mmce, 0);
+        CHECK(gArtQ.queued() == 0 && rows[0].cacheId == -1);
+        gMx4sio = 1;
+        ask(&source, 1);
+        drainWorker();
+        CHECK(ask(&source, 1) != NULL);
+        gMx4sio = 0;
+        guiInactiveFrames = ART_MIN_SETTLE_FRAMES;
+        ask(&mmce, 0);
         CHECK(gArtQ.queued() == 1 && gArtQ.pop() == NULL);
         gArtQ.setNavActive(false);
         drainWorker();
-        CHECK(ask(0) != NULL);
-        gMx4sio = 0;
+        CHECK(ask(&mmce, 0) != NULL);
         cacheDestroyCache(cache);
     }
 
-    TEST_DONE("ps1art");    TEST_DONE("ps1art");
+    TEST_DONE("ps1art");
 }

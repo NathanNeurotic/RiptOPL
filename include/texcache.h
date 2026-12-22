@@ -179,7 +179,7 @@ void cacheInit();
 int cacheEnd(int forceStop);
 
 /** Once per video frame, from the GUI thread, right after the screen is drawn: drops the requests this frame
- * did not ask for, samples held direction for the SIO2 defer, and re-wakes the worker if a queue is sitting
+ * did not ask for, notes a held direction for ArtQueue::pop(), and re-wakes the worker if a queue is sitting
  * with nothing running. Never blocks.
  */
 void cacheTickArt(void);
@@ -221,6 +221,11 @@ GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId
 // The game selected now, whatever its artwork is called (game music and the PS1 disc id lookup follow it).
 void cacheUpdateSelectedFocus(item_list_t *list, const char *name);
 unsigned int cacheArtFocusEpoch(void);
+// Does this cover come over SIO2, the controller's own bus? MX4SIO gives it back after every 16 KB, so the pad is read in
+// between. MMCE keeps it for a second or more when the card does not have the picture.
+enum { ART_BUS_OTHER,
+       ART_BUS_MX4SIO,
+       ART_BUS_MMCE };
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
 GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey = false);
 
@@ -291,7 +296,6 @@ void cacheParkAbsent(int *cacheId, int *uid);
  * the user is waiting on has arrived.
  */
 int cacheHasPendingArt(void);
-int cacheRequestIsSIO2(struct item_list *list, const char *value);
 
 // NO LONGER STUBS. Both were `static inline { return 1; }` for as long as art rode the shared IO
 // worker, which quietly disarmed FIVE call sites that were written expecting them to work:
