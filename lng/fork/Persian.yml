@@ -261,24 +261,24 @@ translations:
   SECURITY_SETTINGS: امنیت
   STORAGE_CACHE: ذخیره‌سازی و حافظه نهان
   TOOLS: ابزارها
-  VCD_SHOW_PP_POPS: نمایش بازی‌های پارتیشن‌های PP.<ID>.POPS ‏(HDD)
+  VCD_SHOW_PP_POPS: نمایش بازی‌های پارتیشن‌های PP.<ID>.POPS (HDD)
   VCD_USB_MODE_HINT: برای حافظه‌های USB که exFAT نیستند fat32 توصیه می‌شود.
-  VCD_USB_MODE_QUESTION: حالت USB ‏fat32 است یا exFAT؟
+  VCD_USB_MODE_QUESTION: حالت USB fat32 است یا exFAT؟
   VCD_USB_MODE_TITLE: حالت VCD روی USB
   MENU_CONTROLLER: دسته
   MENU_AUDIO: صدا
   MMCE_GAMEID_UNSETTLED: تعویض کارت MMCE تأیید نشد -- به‌هرحال اجرا می‌شود
   NEUTRINO_SMB_FALLBACK: بازی‌های روی SMB در Neutrino پشتیبانی نمی‌شوند -- با هسته OPL اجرا می‌شود.
-  NEUTRINO_VMC_HDD_UNSUPPORTED: ‏Neutrino نمی‌تواند از VMC روی دیسک APA استفاده کند (بدون پشتیبانی pfs) -- بدون آن اجرا می‌شود.
+  NEUTRINO_VMC_HDD_UNSUPPORTED: Neutrino نمی‌تواند از VMC روی دیسک APA استفاده کند (بدون پشتیبانی pfs) -- بدون آن اجرا می‌شود.
   POPS_LOADED_FROM: بارگذاری‌شده از %s
   POPSTARTER_NET_INVALID: پیکربندی شبکه POPSTARTER نامعتبر است. آن را در تنظیمات شبکه POPSTARTER اصلاح کنید.
-  POPSTARTER_SMB_NEEDS_STATIC: ‏SMB در POPSTARTER به پیکربندی شبکه ثابت نیاز دارد. ابتدا تنظیمات شبکه POPSTARTER را انجام دهید.
+  POPSTARTER_SMB_NEEDS_STATIC: SMB در POPSTARTER به پیکربندی شبکه ثابت نیاز دارد. ابتدا تنظیمات شبکه POPSTARTER را انجام دهید.
   POPS_OVERWRITE_TITLE: پیکربندی POPSTARTER جایگزین شود؟
   POPS_OVERWRITE_MSG: پیکربندی شبکه POPSTARTER از پیش وجود دارد. با این تنظیمات جایگزین شود؟
   POPS_KEEP_EXISTING: حفظ مورد موجود
   POPS_REPLACE: جایگزینی
   GSM_1080P_WARNING: "هشدار -- اجبار به 1080p پیش‌رونده از رستر غیراستاندارد GSM استفاده می‌کند. روی سخت‌افزار واقعی کار کرده، اما شاید صفحه شما تصویری نشان ندهد. با مسئولیت خودتان."
-  GSM_1080P_PROCEED: ‏1080p برای این بازی اجبار شود؟
+  GSM_1080P_PROCEED: 1080p برای این بازی اجبار شود؟
   GSM_1080P_SURE: "مطمئنید؟ این بازی با 1080p پیش‌رونده اجباری اجرا می‌شود."
   CUSTOM_SETTINGS_PATH: مسیر سفارشی تنظیمات
   HINT_CUSTOM_SETTINGS_PATH: تنظیمات را در پوشه‌ای که انتخاب می‌کنید ذخیره می‌کند، مثلاً mass0:/OPL. برای استفاده از پوشه‌ای که OPL از آن اجرا شده، خالی بگذارید. دستگاه در صورت نیاز بارگذاری می‌شود، پس لازم نیست هنگام تایپ متصل باشد.
@@ -287,7 +287,7 @@ translations:
   ERR_DEVICE_BUSY_TIMEOUT: 'دستگاه مشغول است: نوشتن تنظیمات اصلاً آغاز نشد. پس از پایان بارگذاری دوباره تلاش کنید.'
   BDMA_EQUIPPING: در حال آماده‌سازی درایور PS1 روی کارت حافظه...
   VCD_USB_BDMA: درایور BDMA برای USB
-  HINT_VCD_USB_BDMA: فقط به اجرای بازی‌های PS1 ‏(VCD) از حافظه USB مربوط است. ‏PS2 نمی‌تواند تشخیص دهد حافظه fat32 است یا exFAT، بنابراین باید درایور POPSTARTER انتخاب شود. با گزینه بپرس در هر بار اجرا پرسیده می‌شود؛ ‏exFAT یا fat32 پاسخ را ثابت می‌کنند و پرسش را رد می‌کنند.
+  HINT_VCD_USB_BDMA: فقط به اجرای بازی‌های PS1 (VCD) از حافظه USB مربوط است. PS2 نمی‌تواند تشخیص دهد حافظه fat32 است یا exFAT، بنابراین باید درایور POPSTARTER انتخاب شود. با گزینه بپرس در هر بار اجرا پرسیده می‌شود؛ exFAT یا fat32 پاسخ را ثابت می‌کنند و پرسش را رد می‌کنند.
   VCD_USB_BDMA_ASK: بپرس
   SETTINGS_HDD_FALLBACK: 'تنظیمات HDD از محل پشتیبان امن استفاده کرد: %s'
   HDD_BACKEND_RECONCILED: هارد داخلی APA و exFAT هر دو فعال بودند -- یکی به‌طور خودکار غیرفعال شد (تنظیمات دستگاه‌ها را ببینید).
@@ -301,7 +301,7 @@ translations:
   HDD_UNAVAILABLE_ERROR: '%d: دیسک سخت در دسترس نیست.'
   HDD_PFS_UNAVAILABLE_ERROR: '%d: پشتیبانی PFS دیسک سخت در دسترس نیست.'
   POPS_LOADING_SETTINGS: در حال بارگذاری تنظیمات POPSTARTER...
-  POPS_SMB_NOT_CONNECTED: ‏SMB متصل نیست.
+  POPS_SMB_NOT_CONNECTED: SMB متصل نیست.
   POPS_SMB_SETTINGS_NOT_FOUND: هیچ تنظیمی از POPSTARTER در پوشه POPS از طریق SMB یافت نشد.
   HDD_OPL_PLUS_NOT_FOUND: پارتیشن +OPL یافت نشد.
   HDD_OPL_COMMON_NOT_FOUND: پارتیشن __common یافت نشد.
@@ -311,7 +311,7 @@ translations:
   GENERAL_SYSTEM: عمومی و سیستم
   EMBER_NOT_FOUND: فایل ember.elf موجود نیست
   EMBER_BIOS_MISSING: فایل bios.bin کنار ember.elf موجود نیست
-  EMBER_BAD_NAME: ‏Ember نمی‌تواند از این نام پوشه استفاده کند (بدون اسلش، دونقطه یا بک‌اسلش، و بدون نقطه در ابتدا).
+  EMBER_BAD_NAME: Ember نمی‌تواند از این نام پوشه استفاده کند (بدون اسلش، دونقطه یا بک‌اسلش، و بدون نقطه در ابتدا).
   EMBER_NO_DISC: در این پوشه بازی Ember هیچ ایمیج دیسک PS1 وجود ندارد.
   VIEW_APPS: نمایش برنامه‌ها
   EMBER_DISPLAY: حالت نمایش Ember

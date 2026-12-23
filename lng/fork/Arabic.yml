@@ -261,7 +261,7 @@ translations:
   SECURITY_SETTINGS: الأمان
   STORAGE_CACHE: التخزين والذاكرة المؤقتة
   TOOLS: الأدوات
-  VCD_SHOW_PP_POPS: عرض ألعاب أقسام PP.<ID>.POPS ‏(HDD)
+  VCD_SHOW_PP_POPS: عرض ألعاب أقسام PP.<ID>.POPS (HDD)
   VCD_USB_MODE_HINT: يُنصح باستخدام fat32 لذواكر USB غير المهيأة بـ exFAT.
   VCD_USB_MODE_QUESTION: وضع USB هو fat32 أم exFAT؟
   VCD_USB_MODE_TITLE: وضع VCD عبر USB
@@ -287,7 +287,7 @@ translations:
   ERR_DEVICE_BUSY_TIMEOUT: 'الجهاز مشغول: لم تبدأ كتابة الإعدادات إطلاقًا. أعد المحاولة بعد انتهاء التحميل.'
   BDMA_EQUIPPING: يجري تجهيز مشغّل PS1 على بطاقة الذاكرة...
   VCD_USB_BDMA: مشغّل BDMA لـ USB
-  HINT_VCD_USB_BDMA: يخص تشغيل ألعاب PS1 ‏(VCD) من ذاكرة USB فقط. لا يستطيع PS2 تحديد ما إذا كانت الذاكرة fat32 أم exFAT، لذا يجب اختيار مشغّل POPSTARTER. مع خيار اسأل يظهر السؤال عند كل تشغيل، أما exFAT أو fat32 فيثبّتان الإجابة ويتخطيان السؤال.
+  HINT_VCD_USB_BDMA: يخص تشغيل ألعاب PS1 (VCD) من ذاكرة USB فقط. لا يستطيع PS2 تحديد ما إذا كانت الذاكرة fat32 أم exFAT، لذا يجب اختيار مشغّل POPSTARTER. مع خيار اسأل يظهر السؤال عند كل تشغيل، أما exFAT أو fat32 فيثبّتان الإجابة ويتخطيان السؤال.
   VCD_USB_BDMA_ASK: اسأل
   SETTINGS_HDD_FALLBACK: 'استخدمت إعدادات HDD الموقع الاحتياطي الآمن: %s'
   HDD_BACKEND_RECONCILED: كان قرصا APA و exFAT الداخليان مفعّلين معًا -- تم تعطيل أحدهما تلقائيًا (راجع إعدادات الأجهزة).
@@ -301,7 +301,7 @@ translations:
   HDD_UNAVAILABLE_ERROR: '%d: القرص الصلب غير متاح.'
   HDD_PFS_UNAVAILABLE_ERROR: '%d: دعم PFS للقرص الصلب غير متاح.'
   POPS_LOADING_SETTINGS: يجري تحميل إعدادات POPSTARTER...
-  POPS_SMB_NOT_CONNECTED: ‏SMB غير متصل.
+  POPS_SMB_NOT_CONNECTED: SMB غير متصل.
   POPS_SMB_SETTINGS_NOT_FOUND: لم يُعثر على إعدادات POPSTARTER في مجلد POPS عبر SMB.
   HDD_OPL_PLUS_NOT_FOUND: لم يُعثر على القسم +OPL.
   HDD_OPL_COMMON_NOT_FOUND: لم يُعثر على القسم __common.
