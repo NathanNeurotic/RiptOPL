@@ -154,7 +154,7 @@ A successful retry after several changes does not establish which change fixed i
 <p>Hold <kbd>Triangle</kbd> + <kbd>Cross</kbd> while RiptOPL initializes to force <b>480p for the menu</b>.
 The display and connection must accept that signal. On a TV that only takes interlaced signals (a CRT,
 for example), hold <kbd>Triangle</kbd> + <kbd>Circle</kbd> instead: it forces <b>Auto</b>, the region's
-interlaced mode. Once visible, select a suitable mode under <b>Interface</b>, save, and retry. Holding
+interlaced mode. Once visible, select a suitable mode under <b>Settings → Display → Screen</b>, save, and retry. Holding
 <kbd>START</kbd> skips saved configuration and uses defaults.</p>
 <p>Changing the video mode can't strand you this way: keeping a new mode takes a <b>hold</b> of Accept
 (about 2 seconds, until the bar fills), and Back or 10 seconds without an answer restores the previous
@@ -185,7 +185,7 @@ the APA partition table, so the HDD library is managed from a PC with HDL-Dump.<
 <div class="steps">
   <div class="step">
     <h3>Does the device page appear at all?</h3>
-    <p>If not, it's the device enables, not VCD. Every device ships <b>OFF</b> on a fresh install, so check <b>Game Sources</b> first: USB/MX4SIO/iLink need their own toggles on <em>and</em> <b>BDM Devices Start Mode</b> set to Manual or Auto, and the <b>internal exFAT</b> page additionally needs <b>Internal HDD (exFAT)</b> ON. The two internal-HDD backends are <b>no longer mutually exclusive</b> — APA (HDD start mode) and exFAT/BDM-ATA may both be enabled at once, since one shared ATA stack serves both, so leaving APA on does not suppress the exFAT page.</p>
+    <p>If not, it's the device enables, not VCD. Every device ships <b>OFF</b> on a fresh install, so check <b>Settings → Devices → Start modes</b> first: USB/MX4SIO/iLink need their own toggles on <em>and</em> <b>BDM Devices Start Mode</b> set to Manual or Auto, and the <b>internal exFAT</b> page additionally needs <b>Internal HDD (exFAT)</b> ON. The two internal-HDD backends are <b>no longer mutually exclusive</b> — APA (HDD start mode) and exFAT/BDM-ATA may both be enabled at once, since one shared ATA stack serves both, so leaving APA on does not suppress the exFAT page.</p>
   </div>
   <div class="step">
     <h3>Do PS2 ISOs list from the device?</h3>
@@ -299,7 +299,7 @@ image. RiptOPL's C++ builds have <b>NOT been tested</b> on iLink hardware.</p>
   </div>
   <div class="step">
     <h3>Re-apply the equip</h3>
-    <p>With the files in place, open <b>Settings → PS Emulation Settings</b> — the BDMA rows are on that page, not on General &amp; System — set <b>BDMA Source</b> / <b>BDMA Mode</b>, and save. (The two manual pickers are hidden while <b>VCD BDMA Apply on Launch</b> is ON, because that option equips automatically; turn it off to set them by hand.) RiptOPL will copy the modules to <code>mc?:/POPSTARTER/</code> and record the equipped state in a marker file (compatible with POPSLoader).</p>
+    <p>With the files in place, open <b>Settings → PS1 Games → Drivers</b> and set <b>BDMA Source</b> / <b>BDMA Mode</b>, and save. (The two manual pickers are hidden while <b>VCD BDMA Apply on Launch</b> is ON, because that option equips automatically; turn it off to set them by hand.) RiptOPL will copy the modules to <code>mc?:/POPSTARTER/</code> and record the equipped state in a marker file (compatible with POPSLoader).</p>
   </div>
 </div>
 
@@ -314,10 +314,10 @@ image. RiptOPL's C++ builds have <b>NOT been tested</b> on iLink hardware.</p>
 <p><b>Fix:</b> First distinguish a pinned view from missing content:</p>
 
 <ul class="checklist">
-  <li>If <b>PS2/PS1 Game Display</b> is <b>PS2</b> or <b>PS1</b>, L3 is completely disabled by design — no hint, sound, notification, pause, or response. Choose <b>Both (L3)</b> or <b>Mixed</b> on either <b>Interface</b> or <b>PS Emulation Settings</b> to enable an L3 ring.</li>
+  <li>If <b>PS2/PS1 Game Display</b> is <b>PS2</b> or <b>PS1</b>, L3 is completely disabled by design — no hint, sound, notification, pause, or response. Choose <b>Both (L3)</b> or <b>Mixed</b> under <b>Settings → Library → Lists</b> to enable an L3 ring.</li>
   <li>Under <b>Both (L3)</b>, L3 switches PS2 / PS1. Under <b>Mixed</b>, it cycles Mixed / PS2 / PS1. A setting change queues the affected lists automatically; a separate restart is not required.</li>
   <li>If the PS1 list still appears empty, confirm the <code>*.VCD</code> files are in a <code>POPS/</code> folder at the device root (USB / MMCE / MX4SIO / iLink), in the share's game folder on SMB (under the ETH prefix if one is set), or, for the internal APA HDD, inside the correct <code>__.POPS</code> / <code>__.POPS0</code>–<code>__.POPS9</code> partitions. Ember games belong in <code>EMBER/games/&lt;Game Name&gt;/</code> (on APA, inside a <code>__.EMBER</code> / <code>__.EMBER0</code>–<code>__.EMBER9</code> partition), and a game folder with no <code>.cue</code>, <code>.exe</code> or <code>.bin</code> at its top level is skipped. Files in any other location are not scanned.</li>
-  <li>For exFAT HDD, confirm <b>Internal HDD (exFAT)</b> is enabled in <b>Game Sources</b> and that the HDD has mounted — the game list should show an <b>HDD Games</b> entry. VCDs on the exFAT HDD live in <code>massN:/POPS/</code>, Ember games in <code>massN:/EMBER/games/</code>.</li>
+  <li>For exFAT HDD, confirm <b>Internal HDD (exFAT)</b> is enabled under <b>Settings → Devices → Start modes</b> and that the HDD has mounted — the game list should show an <b>HDD Games</b> entry. VCDs on the exFAT HDD live in <code>massN:/POPS/</code>, Ember games in <code>massN:/EMBER/games/</code>.</li>
 </ul>
 
 <div class="callout info"><div class="h">PS1 over UDPFS versus UDPBD</div>UDPFS Files lists uppercase <code>POPS/*.VCD</code> alongside <a href="https://github.com/Gageformer/Ember">Ember</a>. <a href="https://www.psx-place.com/resources/popstarter.683/">POPSTARTER</a> needs <a href="https://github.com/Okeanos86">Okeanos</a>'s <code>.udpfs</code> pair on the memory card, its network files in <code>mc?:/SYS-CONF/</code> (missing ones are copied there at launch from the server's <code>POPS/</code>), and a same-subnet server that allows writes. Its VCD handoff has not been tested on a real console. UDPBD and UDPFS IMG remain Ember-only for PS1. See <a href="ps1-vcd.html#pops-udpfs">POPS UDPFS setup</a>.</div>

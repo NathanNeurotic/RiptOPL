@@ -172,7 +172,7 @@ device to the OS. See the <a href="nbd.html">NBD Server</a> page for full client
 <pre>hdl_dump inject_dvd ps2/nbd "Game Title" ./GAME.ISO</pre>
 <p>HDL-Dump writes the game directly into a new APA partition on the PS2's HDD. Disconnect the NBD client when done.</p></div>
 <div class="step"><h3>Enable HDD mode in RiptOPL</h3>
-<p>In <b>Game Sources</b>, set <b>HDD (APA) Start Mode</b> to Manual or Auto. On the next boot the game list appears as the
+<p>In <b>Settings → Devices → Start modes</b>, set <b>HDD (APA) Start Mode</b> to Manual or Auto. On the next boot the game list appears as the
 <b>HDD Games</b> tab.</p></div>
 </div>
 
@@ -237,7 +237,7 @@ do not reformat an otherwise readable disk solely because its games are absent f
 <h3 id="exfat-enable">Enabling BDM HDD in RiptOPL</h3>
 <div class="steps">
 <div class="step"><h3>Enable Internal HDD (exFAT)</h3>
-<p>In <b>Settings → Game Sources</b>, turn <b>Internal HDD (exFAT)</b> on and set <b>BDM Devices Start Mode</b> to Manual or Auto. On the next boot (or scan) the exFAT HDD mounts into
+<p>In <b>Settings → Devices → Start modes</b>, turn <b>Internal HDD (exFAT)</b> on and set <b>BDM Devices Start Mode</b> to Manual or Auto. On the next boot (or scan) the exFAT HDD mounts into
 the <code>massN:</code> namespace and an <b>HDD Games</b> tab appears in the game list.</p></div>
 <div class="step"><h3>Copy your games</h3>
 <p>On your PC, place PS2 ISO/ZSO files in the <code>DVD/</code> (for DVD-format discs) or <code>CD/</code> (for
@@ -279,13 +279,13 @@ In <code>conf_apps.cfg</code>, use <code>mass:</code> as the device prefix (the 
 combined with PS2 rows, or pinned by itself.</p>
 <p>POPSTARTER's stock driver only reads FAT32, so booting a PS1 game from the exFAT HDD needs the
 <b>HDD (exFAT)</b> BDMA driver modules equipped. RiptOPL does this <b>automatically by default</b>: the
-<b>VCD BDMA Apply on Launch</b> toggle (in <b>Settings &rarr; PS Emulation Settings</b>) ships <b>On</b>, and each time you launch
+<b>VCD BDMA Apply on Launch</b> toggle (in <b>Settings &rarr; PS1 Games &rarr; Drivers</b>) ships <b>On</b>, and each time you launch
 a VCD it auto-equips that title's matching exFAT driver pair — copying the correct BDMAssault modules onto
 <code>mc?:/POPSTARTER/</code> for you — right before boot. You do not need to touch anything.</p>
 <div class="callout info"><div class="h">Manual equip (only after turning auto-equip Off)</div>
 The manual <b>BDMA Source</b> / <b>BDMA Mode</b> pickers are hidden while <b>VCD BDMA Apply on Launch</b> is On.
 If you turn that toggle <b>Off</b> to manage the equip yourself, they appear on the same
-<b>Settings &rarr; PS Emulation Settings</b> page — set <b>BDMA Mode</b> to <b>HDD (exFAT)</b> and
+<b>Settings &rarr; PS1 Games &rarr; Drivers</b> page — set <b>BDMA Mode</b> to <b>HDD (exFAT)</b> and
 <b>BDMA Source</b> to <b>Internal HDD</b> (the source identifies your drive by its <code>ata</code> driver and
 reads its <code>POPS/usbd.irx.ata</code> + <code>POPS/usbhdfsd.irx.ata</code>).
 </div>
@@ -357,7 +357,7 @@ hardware power-cut test yet.</p>
 <tr><td>PS1 support</td><td><code>__.POPS*</code> (POPSTARTER) and <code>__.EMBER*</code> (Ember) APA partitions</td><td><code>POPS/</code> + BDMA equip, and/or <code>EMBER/</code></td></tr>
 <tr><td>Fragmentation risk</td><td>HDLoader game partitions use their own layout; PFS support files and VMCs have separate mapping limits</td><td>Yes — add files one at a time</td></tr>
 <tr><td>Tool ecosystem</td><td>HDL-Dump, pfs-shell, uLaunchELF</td><td>Any PC file manager</td></tr>
-<tr><td>Enable in RiptOPL</td><td>Game Sources → HDD (APA) Start Mode</td><td>Game Sources → Internal HDD (exFAT)</td></tr>
+<tr><td>Enable in RiptOPL</td><td>Settings → Devices → Start modes → HDD (APA) Start Mode</td><td>Settings → Devices → Start modes → Internal HDD (exFAT)</td></tr>
 </tbody>
 </table>
 
@@ -409,7 +409,7 @@ HDD and network boot at the same time.</li>
 <ol>
 <li>Create an MBR or GPT partition table and an exFAT volume on your PC. Use the formatter's <strong>Default</strong> allocation-unit size.</li>
 <li>Create <code>DVD</code> and <code>CD</code> at the volume root. Put DVD game images in <code>DVD/</code> and CD game images in <code>CD/</code>. For example, <code>DVD/SLUS_203.12.Game Name.iso</code> follows the established OPL naming format. Keep the complete image rather than splitting it for FAT32's file-size limit.</li>
-<li>In <strong>Settings → Game Sources</strong>, enable <strong>BDM Devices Start Mode</strong> and <strong>Internal HDD (exFAT)</strong>. The separate <strong>HDD (APA) Start Mode</strong> controls APA game partitions; it is not required to enumerate a plain exFAT disk.</li>
+<li>In <strong>Settings → Devices → Start modes</strong>, enable <strong>BDM Devices Start Mode</strong> and <strong>Internal HDD (exFAT)</strong>. The separate <strong>HDD (APA) Start Mode</strong> controls APA game partitions; it is not required to enumerate a plain exFAT disk.</li>
 <li>Leave <strong>BDM Prefix Path</strong> empty when <code>CD/</code> and <code>DVD/</code> are at the root. A prefix of <code>OPL</code> instead searches <code>OPL/CD/</code> and <code>OPL/DVD/</code>. The prefix applies to BDM sources, so check its effect on other attached devices too.</li>
 <li>Open the HDD (exFAT) BDM game list. The default startup page only chooses which list opens first; it does not move games between the APA and BDM lists. Save settings when the setup is correct.</li>
 </ol>

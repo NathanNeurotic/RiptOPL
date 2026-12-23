@@ -115,7 +115,7 @@ A Virtual Memory Card (VMC) is a <code>.bin</code> file that the IOP mcemu drive
 </tbody>
 </table>
 
-<p>The folder must exist before OPL can create a VMC image inside it. On most devices OPL creates it for you the first time it initialises that device <em>after you have enabled the device in Game Sources</em> — not on first boot, so a device you have never turned on will not have one yet. If the <b>Configure VMC</b> screen reports an error locating the file, check that the <code>VMC/</code> folder is present on the drive.</p>
+<p>The folder must exist before OPL can create a VMC image inside it. On most devices OPL creates it for you the first time it initialises that device <em>after you have turned the device on in Settings</em> — not on first boot, so a device you have never turned on will not have one yet. If the <b>Configure VMC</b> screen reports an error locating the file, check that the <code>VMC/</code> folder is present on the drive.</p>
 
 <div class="callout info"><div class="h">File naming</div>
 Each VMC image is a plain file named <code>&lt;name&gt;.bin</code> — for example <code>MySaves_0.bin</code>. The name you type in the Configure VMC dialog is the base name without extension. OPL appends <code>.bin</code> automatically when reading or creating the file.
@@ -160,7 +160,7 @@ The UI displays sizes as <b>8 Mb</b>, <b>16 Mb</b>, <b>32 Mb</b>, <b>64 Mb</b> �
 </div>
 
 <div class="callout info"><div class="h">Or let the first launch do it</div>
-With <a href="settings.html#game-launching">Settings → Game Launching → Create VMC on First Launch</a> on (it is off
+With <a href="settings.html#game-launching">Settings → PS2 Games → Starting → Create VMC on First Launch</a> on (it is off
 by default), launching a PS2 game with nothing in VMC slot 1 does these steps for you: it creates an 8 MB card on the
 game's own device, named as the VMC screen would suggest (every disc of a multi-disc game shares one), assigns it to
 slot 1 and saves the game's config before the game starts. An existing card with that name is reused, and Back during

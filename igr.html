@@ -143,14 +143,14 @@ the tap even while controller IGR works. The console's normal press-and-hold sta
 the hardware fallback; avoid cutting AC power during disk activity.</div>
 
 <h2 id="where-reset-goes">Where a reset takes you</h2>
-<p>With the <b>IGR Path</b> setting (<em>Settings → General &amp; System</em>) left blank, a reset exits to the
+<p>With the <b>IGR Path</b> setting (<em>Settings → System → General</em>) left blank, a reset exits to the
 <b>PS2 browser</b>, the same place the menu's own <b>Exit</b> goes. It does not come back to RiptOPL by itself.</p>
 
 <p>Point IGR Path at an ELF and that ELF is booted on reset instead: another launcher, a homebrew menu, or
 RiptOPL itself. To come straight back to RiptOPL, give it RiptOPL's own ELF —
 <code>mc0:/APP_RIPTOPL/RIPTOPL.ELF</code> if you imported <code>APP_RIPTOPL.psu</code> to the first memory card.
 RiptOPL then starts fresh. It does not restore what you had selected: <b>Remember Last Played Game</b>
-(<em>Settings → General &amp; System</em>) is a separate setting, off by default, and it is what re-selects the last
+(<em>Settings → Library → Start-up</em>) is a separate setting, off by default, and it is what re-selects the last
 game you ran.</p>
 
 <p>The ELF must live <b>on a memory card</b> (<code>mc0:</code> or <code>mc1:</code>) or on a <b>FAT32 USB drive</b>
@@ -167,9 +167,9 @@ exFAT use the same IGR hook as other OPL transports. The reset loader does not r
 for an <code>ata:</code> return path. Test with a blank IGR Path (PS2 browser) or a memory-card ELF to
 distinguish a failed return target from a combination that is not detected.</p>
 
-<p>If you use MMCE cards, <b>IGR Bootcard Slot(s)</b> (<em>Settings → Game Sources → MMCE Settings</em>) additionally sends a
-"switch to bootcard" command to slot 0, slot 1, both, or neither as the reset happens, so the card is already
-back on its boot image by the time the next thing loads. See <a href="mmce.html">MMCE</a>.</p>
+<p>If you use MMCE cards, <b>IGR Bootcard Slot(s)</b> (<em>Settings → Devices → Start modes → MMCE Settings</em>) additionally sends a
+"switch to bootcard" command to Slot 1, Slot 2, both, or neither as the reset happens, so the card is already
+back on its boot image by the time the next thing loads. <a href="mmce.html#load-bootcard">Load MMCE BootCard</a> in the Start menu does it without a reset. See <a href="mmce.html">MMCE</a>.</p>
 
 <h2 id="limitations">When IGR is not available</h2>
 <p>IGR is not universal. It is worth knowing the three cases where the combinations will do nothing, so you do
@@ -241,7 +241,7 @@ GSM 1080p plus IGS and RA will not both fit in the console's <code>ram84</code> 
 achievements or in-game screenshots, not both. See <a href="retroachievements.html">RetroAchievements</a>.</div>
 
 <h2 id="in-game-menu">The in-game menu (beta)</h2>
-<p><b>Settings → Game Launching → In-Game Menu (Beta)</b>, off by default. With it on,
+<p><b>Settings → PS2 Games → In-game reset → In-Game Menu (Beta)</b>, off by default. With it on,
 <b>L1 + L2 + R1 + R2 + Start + Select</b> no longer leaves the game at once: it <b>pauses</b> the game under a small panel.
 NOT TESTED on hardware yet: please report games where pausing misbehaves.</p>
 
@@ -306,7 +306,7 @@ internal-exFAT failures including Beta-4032. Current builds include
 Passing that regression does not prove every console report resolved. The power button is an additional
 cross-check independent of the pad buffer, subject to the hardware limits above.</p>
 
-<p><b>Reset takes me somewhere unexpected.</b> Check <b>IGR Path</b> in <em>Settings → General &amp; System</em>. A stale
+<p><b>Reset takes me somewhere unexpected.</b> Check <b>IGR Path</b> in <em>Settings → System → General</em>. A stale
 path left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that lands
 in the PS2 browser anyway is missing its memory-card drivers — see <a href="#where-reset-goes">Where a reset takes
 you</a>.</p>

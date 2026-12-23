@@ -1538,12 +1538,6 @@ dl.credits { margin: 0 0 8px; }
   font-weight: 800;
   font-size: 13px;
 }
-.step b {
-  display: block;
-  font-size: 15px;
-  color: #b0b0b0;
-  margin-bottom: 4px;
-}
 
 /* ---- Troubleshooting Accordions ---- */
 .faq {
