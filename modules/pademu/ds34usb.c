@@ -195,6 +195,8 @@ static u8 ds4_clone_init;
 static u8 ds4_hid_ifnum[MAX_PADS];
 static u8 ds4_init_buf[MAX_PADS][512] __attribute__((aligned(64)));
 static u8 ds4_init_stage[MAX_PADS];
+// The start-up's own output report: it must not share usb_buf with the polling that stage 2 allows.
+static u8 ds4_init_out_buf[MAX_PADS][32] __attribute__((aligned(64)));
 
 void ds34usb_set_ds4_clone(int enable)
 {
@@ -215,11 +217,17 @@ static void ds4_init_cb(int resultCode, int bytes, void *arg)
     ds4_init_step(pad, arg);
 }
 
+static void ds4_init_out_cb(int resultCode, int bytes, void *arg)
+{
+    (void)resultCode;
+    (void)bytes;
+    (void)arg;
+}
+
 static void ds4_init_step(int pad, void *arg)
 {
     const int ifnum = ds4_hid_ifnum[pad];
     int state;
-    u8 led[4];
 
     for (;;) {
         int ret = -1;
@@ -235,12 +243,18 @@ static void ds4_init_step(int pad, void *arg)
                                          DS4_HID_REPORT_DESC_LEN, ds4_init_buf[pad], ds4_init_cb, arg);
                 break;
             case 2: // the PC starts polling interrupt-IN here: let the game poll the pad
+                // Token check and RUNNING store in one masked section: a release in between must not
+                // leave a pad that is already gone marked RUNNING.
+                CpuSuspendIntr(&state);
+                if (gip_callback_pad(arg) != pad) {
+                    CpuResumeIntr(state);
+                    return;
+                }
                 // Any rumble update that runs before stage 6 must keep the lightbar on.
                 ds34pad[pad].oldled[0] = rgbled_patterns[pad][1][0];
                 ds34pad[pad].oldled[1] = rgbled_patterns[pad][1][1];
                 ds34pad[pad].oldled[2] = rgbled_patterns[pad][1][2];
                 ds34pad[pad].oldled[3] = 0;
-                CpuSuspendIntr(&state);
                 ds34pad[pad].status |= DS34USB_STATE_RUNNING;
                 CpuResumeIntr(state);
                 continue;
@@ -259,12 +273,15 @@ static void ds4_init_step(int pad, void *arg)
                                          (HID_USB_GET_REPORT_FEATURE << 8) | 0x02, ifnum, 37,
                                          ds4_init_buf[pad], ds4_init_cb, arg);
                 break;
-            case 6: // lightbar / rumble output report, queued without waiting
-                led[0] = rgbled_patterns[pad][1][0];
-                led[1] = rgbled_patterns[pad][1][1];
-                led[2] = rgbled_patterns[pad][1][2];
-                led[3] = 0;
-                LEDRumble(led, 0, 0, pad);
+            case 6: // lightbar output report: own buffer, polling may already be using usb_buf
+                mips_memset(ds4_init_out_buf[pad], 0, sizeof(ds4_init_out_buf[pad]));
+                ds4_init_out_buf[pad][0] = 0x05;
+                ds4_init_out_buf[pad][1] = 0x03; // rumble + lightbar, motors off
+                ds4_init_out_buf[pad][6] = rgbled_patterns[pad][1][0];
+                ds4_init_out_buf[pad][7] = rgbled_patterns[pad][1][1];
+                ds4_init_out_buf[pad][8] = rgbled_patterns[pad][1][2];
+                UsbInterruptTransfer(ds34pad[pad].outEndp, ds4_init_out_buf[pad], sizeof(ds4_init_out_buf[pad]),
+                                     ds4_init_out_cb, arg);
                 return;
             default:
                 return;

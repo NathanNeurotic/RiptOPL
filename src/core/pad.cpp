@@ -1349,7 +1349,9 @@ void padRumbleFlush(void)
 void padApplyDs4CloneOption(int padEmuSettings)
 {
 #ifdef PADEMU
-    ds34usb_set_options((u8)((padEmuSettings >> 27) & 1));
+    // Only the USB pad driver has this option; the Bluetooth and network sources ignore it.
+    const int usbMode = (padEmuSettings & 0xFF) == 0;
+    ds34usb_set_options((u8)(usbMode ? ((padEmuSettings >> 27) & 1) : 0));
 #else
     (void)padEmuSettings;
 #endif
