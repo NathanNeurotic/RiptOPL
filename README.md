@@ -178,7 +178,7 @@ people have reported:
 
 | Feature | Works on a real PS2 | No report yet, or still open |
 | --- | --- | --- |
-| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | One POPSTARTER report still ends in a black screen ([#815](https://github.com/NathanNeurotic/RiptOPL/issues/815)) |
+| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | The POPSTARTER black screen in [#815](https://github.com/NathanNeurotic/RiptOPL/issues/815) should be gone in 1.0.9, which its reporter has not tried yet |
 | **UDPBD** | PS2 games on Neutrino | |
 | **SMB** | PS2 games and Ember over SMB2, from Samba | Neutrino's own SMB driver |
 | **NFS** | PS2 games and Ember, from a Linux server | Neutrino's own NFS driver |
@@ -196,7 +196,7 @@ Reports for the right-hand column are very welcome in the [issue tracker](https:
 - **HTTP** plays ISO files on the OPL core only: no VMC, no Neutrino, no PS1. [HTTP guide](docs/HTTP.md).
 - **POPSTARTER** cannot launch over NFS or UDPBD, because it restarts the I/O processor and has no driver for them. Ember can.
 - **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** has its own kit and requires [xeRAbora v2.8.0](https://github.com/hacan359/xerabora/releases/tag/v2.8.0) (v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) on a PC. Update the loader and the PC client together and run **RA: check game support** again for each game. Keep games you play with achievements on a local device or on UDPFS Files; on other network shares a game with an achievement set can stop loading about a minute in. [RA guide](docs/RETROACHIEVEMENTS.md).
-- **Which core runs a game depends on its source.** Every source follows the global **Default Loader Core** unless a game picks its own; HTTP always uses the OPL core, and in RetroAchievements editions UDPFS defaults to Neutrino. When Neutrino cannot take a game from SMB or NFS (its folder lacks the driver, a ZSO or UL image), RiptOPL says so and starts it on the OPL core.
+- **Which core runs a game depends on its source.** Every source follows the global **Default Loader Core** unless a game picks its own. HTTP and PC CARD CF always use the OPL core, and in RetroAchievements editions UDPFS defaults to Neutrino. When Neutrino cannot take a game from SMB or NFS (its folder lacks the driver, a ZSO or UL image), RiptOPL says so and starts it on the OPL core.
 
 ## Introduction
 Open PS2 Loader (OPL) is a 100% Open source game and application loader for
@@ -712,7 +712,8 @@ The fast choice for a PC on the same network, built on Neutrino's UDPRDMA transp
 - **IMG**: a disk image the PC serves as a drive. It lists PS2 and Ember games.
 
 The console finds the server by itself. With more than one on the network, enter the right one's address in **Settings → Network →
-Server → UDPFS server**. Run it from [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers), or use
+Server → UDPFS server**: the menu and games on the OPL core then use it, while a game on Neutrino takes the first server that
+answers. Run the server from [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers), or use
 **[pcm720/udpfsd](https://github.com/pcm720/udpfsd)** directly.
 
 ### UDPBD (OPL core or Neutrino)

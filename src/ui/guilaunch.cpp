@@ -29,6 +29,7 @@ static int launchFrame;
 
 // A message during the start stands below the cover. The cover moves up for it (launchLift, 0 to 1) until the title
 // ends at launchTitleEnd, and back when the start goes on.
+static const int LIFT_FRAMES = 8;
 static float launchLift;
 static int launchTitleEnd;
 
@@ -43,9 +44,14 @@ int Gui::drawLaunchPage(int lines)
 {
     const int hints = 410;
     launchTitleEnd = std::min(gGuiScreenHeight * 7 / 10, hints - 12 - lines * MENU_ITEM_HEIGHT);
-    launchLift = std::min(launchLift + 1.0f / GUI_LAUNCH_LIFT_FRAMES, 1.0f);
+    // The whole move comes before the message: one that is drawn once, with work behind it, gets no second frame.
+    while (launchLift < 1.0f) {
+        launchLift = std::min(launchLift + 1.0f / LIFT_FRAMES, 1.0f);
+        drawLaunchPicture();
+        endFrame();
+        startFrame();
+    }
     drawLaunchPicture();
-    rmSetFade((u8)(launchLift * 0x80), 0.0f);
     return (launchTitleEnd + hints) / 2;
 }
 
@@ -54,7 +60,7 @@ void Gui::playLaunchTransition()
     if (launchPlayed) { // the picture is up; put the cover back in both buffers when a message took its place
         for (int still = guiLaunchFrameHeld() ? 2 : 0; still < 2;) {
             still += launchLift == 0.0f;
-            launchLift = std::max(launchLift - 1.0f / GUI_LAUNCH_LIFT_FRAMES, 0.0f);
+            launchLift = std::max(launchLift - 1.0f / LIFT_FRAMES, 0.0f);
             startFrame();
             drawLaunchPicture();
             endFrame();

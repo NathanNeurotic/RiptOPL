@@ -385,7 +385,7 @@ want_head = ['norm mc1: -> mc1:/', 'norm mc1:OPL -> mc1:/OPL', 'norm mc1:/OPL ->
              'read mode=0 found=0 valid fat32=1 valid usbexfat=0 mkdirs=0',
              'make r=1 found=1 dir=mc0:/POPSTARTER mkdirs=1', 'make again r=1 mkdirs=1', 'make refused r=0',
              'pair first r=0 new0 new1 mmce files=5', 'pair switched r=0 new0 new1 mmce files=4',
-             'pair source dies r=-1 old0 old1 udpfs files=4', 'pair card full r=-2 old0 old1 udpfs files=4',
+             'pair source dies r=-3 old0 old1 udpfs files=4', 'pair card full r=-2 old0 old1 udpfs files=4',
              'pair card refuses r=-3 - - fat32 files=2',
              'read both cards r=1 dir=mc0:/POPSTARTER mode=0 valid fat32=1 mkdirs=0',
              'read slot 2 only r=1 dir=mc1:/POPSTARTER mode=1 valid fat32=0 mkdirs=0',

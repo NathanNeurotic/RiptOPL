@@ -18,7 +18,7 @@ constexpr int ATLAS_MAX = 4;
 constexpr int ATLAS_WIDTH = 256;
 /// Atlas height in pixels
 constexpr int ATLAS_HEIGHT = 256;
-constexpr int FNT_MAX_COUNT = (16);
+constexpr int FNT_MAX_COUNT = 17; // 16 as in OPL, and the built-in face, which stays loaded
 constexpr int GLYPH_CACHE_PAGE_SIZE = 256;
 
 class FontSystem

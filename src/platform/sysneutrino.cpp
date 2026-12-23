@@ -1215,14 +1215,14 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *deviceName, const char *path, const char *extraArgs, int checkOnly)
 {
     static const char *const flags[] = {"-ata0=", "-ata0id=", "-ata1="};
-    static char args[3][192]; // outlives argv[] until the ExecPS2 handoff
+    static char args[3][288]; // outlives argv[] until the ExecPS2 handoff
     const char *colon = strchr(path, ':');
     const int root = colon != NULL ? (int)(colon - path) + 1 : 0; // "mass0:"
     const int possible = root && strcmp(deviceName, "ata") && strcmp(deviceName, "apa") && strcmp(deviceName, "smb") && strcmp(deviceName, "nfs") &&
                          strcmp(deviceName, "udpfsbd");
 
     for (int i = 0; i < 3 && argc < argvMax; i++) {
-        char typed[160];
+        char typed[256];
         if (!neutrinoArgActiveValue(extraArgs, flags[i], typed, sizeof(typed)) || !strcmp(typed, "no"))
             continue;
         if (strchr(typed, ':') != NULL)

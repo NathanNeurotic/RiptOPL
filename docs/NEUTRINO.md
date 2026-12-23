@@ -230,7 +230,7 @@ NULD (formerly ORBIT) runtime and needs its own SMB backend update. **Hardware v
 How a game gets there:
 
 1. Set the global **Loader Core** to **Neutrino** and leave the game on **Default**, or select
-   **Neutrino** for this game (Game Settings → Compatibility). An explicit **<OPL>** choice stays
+   **Neutrino** for this game (**Triangle → Game Settings**). An explicit **<OPL>** choice stays
    on the native core. Favourites use the same rule as the original SMB row.
 2. At launch, the PS2's address, mask and gateway (the static ones, or the DHCP lease the menu got),
    the server's address (a NetBIOS name is looked up first), the user, the password and the share are
@@ -398,7 +398,8 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
 - Tested on a PS2: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto the drive and plays from it. The
   installed file is identical to the data on its disc (with NULD's Neutrino and that size corrected).
 - Over the network, Neutrino hides the expansion bay from the game. With a virtual drive set, RiptOPL starts it with
-  Neutrino's own setups for this instead: `-bsd=udpfs-hdd -bsdfs=no` or `-bsd=udpbd-hdd`.
+  Neutrino's own setups for this instead: `-bsd=udpfs-hdd -bsdfs=no` or `-bsd=udpbd-hdd`. An older Neutrino without them
+  doesn't hide the bay, so there the usual `-bsd=udpfs` or `-bsd=udpbd` stays.
 
 ### Automatic `-elf=` (enabled by default)
 
@@ -585,7 +586,7 @@ How it works, following Neutrino's own `udpfs_fhi` design:
 - If the PC server is **restarted** while a game runs, the game loses its open files and cannot reopen
   them; restart the game. Neutrino has the same limit.
 
-> **Not tested on hardware yet.** Report results with the game, the server and whether VMCs were on.
+> **On a PS2**, Black and Jackie Chan Adventures start and run this way. A report with a VMC on is still missing.
 
 > **At launch, Neutrino reads its own IP from a toml, not from OPL.** When a game boots, control hands
 > to the external Neutrino, which reads the toml for the active mode — **Files** uses the stock

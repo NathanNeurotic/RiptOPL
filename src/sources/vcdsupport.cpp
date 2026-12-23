@@ -2253,7 +2253,7 @@ int VcdSupport::equipBdma(int source, int mode, char *diag, int diagSize, const 
     char *mod0 = vcdLoadSourceFile(src0, &size0);
     char *mod1 = vcdLoadSourceFile(src1, &size1);
     if (mod0 == NULL || mod1 == NULL) {
-        r = -1;
+        r = -3;
     } else if (vcdMcHasSpace(mcDir, size0 + size1) == 0) {
         r = -2;
     } else {
@@ -2264,6 +2264,7 @@ int VcdSupport::equipBdma(int source, int mode, char *diag, int diagSize, const 
             r = vcdSafeWriteFile(dst1, mod1, size1);
         if (r != 0) {
             unlink(dst0);
+            unlink(dst1);
             vcdWriteBdmaMarker(mcDir, VCD_BDMA_FAT32);
         }
     }

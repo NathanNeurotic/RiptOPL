@@ -51,7 +51,6 @@ again = transition[transition.index("if (launchPlayed)"):transition.index("lock(
 assert "still < 2" in again and again.index("drawLaunchPicture();") < again.index("launchFrame = guiFrameId;") < again.index("return;")
 page = body("src/ui/guimodal.cpp", "static void drawMessage(")
 assert page.index("onLaunchPicture(behind)") < page.index("guiDrawLaunchPage(lines)") < page.index("setuiMessageFrame(behind)")
-assert page.rstrip("}\n ").endswith("rmSetFade(0x80, 0.0f);"), "the text's fade never outlives it"
 opl = (root / "src/app/opl.cpp").read_text(encoding="utf-8")
 for m in re.finditer(r"guiPlayLaunchTransition\(\);", opl):
     assert "cacheHoldArtStarts();" in opl[m.start() - 200:m.start()]

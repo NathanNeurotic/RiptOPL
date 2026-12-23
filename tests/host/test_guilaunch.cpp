@@ -109,11 +109,6 @@ void rmDrawRect(int, int, int, int, u64)
     CHECK(lockDepth == 1);
     rects++;
 }
-static int textFade = 0x80;
-void rmSetFade(u8 alpha, float)
-{
-    textFade = alpha;
-}
 int fntScaleFontSize(int size)
 {
     return size;
@@ -178,20 +173,21 @@ int main()
     guiFrameId++; // an intervening error prompt must not be left on screen
     CHECK(!guiLaunchFrameHeld() && guiLaunchTransitionPlayed());
 
-    // A message during the start comes in below the cover. A short one leaves the cover in place, a long one moves it up.
+    // A message during the start stands below the cover. A short one leaves the cover in place, a long one moves it up:
+    // all of the way before the message is drawn, which can be only once.
     const int rest = gGuiScreenHeight * 7 / 10;
     for (int lines = 3; lines <= 10; lines += 7) {
         const int text = lines * MENU_ITEM_HEIGHT / 2;
-        int middle = 0;
         guiMarkLaunchTransitionPlayed(1);
-        for (int frame = 1; frame <= GUI_LAUNCH_LIFT_FRAMES; frame++) {
-            const int before = coverEnd;
+        for (int drawn = 1; drawn <= 2; drawn++) {
+            resetCounts();
             gui.startFrame();
-            middle = gui.drawLaunchPage(lines);
-            CHECK(textFade == frame * 0x80 / GUI_LAUNCH_LIFT_FRAMES && (lines == 3 ? coverEnd == rest : coverEnd < before));
+            const int middle = gui.drawLaunchPage(lines);
+            CHECK(frames == (drawn == 1 ? LIFT_FRAMES : 0) && lockDepth == 1);
+            CHECK(lines == 3 ? coverEnd == rest : coverEnd < rest);
+            CHECK(coverEnd <= middle - text && middle + text <= 410);
             gui.endFrame(false);
         }
-        CHECK(coverEnd <= middle - text && middle + text <= 410);
     }
     // The start goes on: no second animation, the cover back in place in both buffers, and nothing more when it is.
     resetCounts();

@@ -236,9 +236,7 @@ void guiFadeCurrentScreenToBlack(void);
 /* Fade the menu behind the game, then hold the rendered frame through launch. Once played, bring that frame back when a
  * message took its place. */
 void guiPlayLaunchTransition(void);
-/* The launch picture with room for a message of `lines` lines below the cover, which moves there in this many calls.
- * Returns the middle of the text and leaves the text's fade set. */
-constexpr int GUI_LAUNCH_LIFT_FRAMES = 8;
+/* The launch picture with room for a message of `lines` lines below the cover. Returns the middle of the text. */
 int guiDrawLaunchPage(int lines);
 void guiMarkLaunchTransitionPlayed(int played);
 bool guiLaunchTransitionPlayed(void);

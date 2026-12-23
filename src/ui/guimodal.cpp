@@ -139,7 +139,6 @@ static void drawMessage(const char *wrapped, int lines, int behind)
     else
         setuiMessageFrame(behind);
     drawWrappedLines(wrapped, lines, middle, messageColor(behind));
-    rmSetFade(0x80, 0.0f);
 }
 
 void guiDrawMessage(const char *text, int behind)
@@ -291,12 +290,10 @@ void guiWarning(const char *text, int count)
     }
 
     // Same reasoning as guiRenderTextScreen: a warning is a non-interactive surface shown for a
-    // fixed time, so it gets an opaque backdrop rather than a ~75% wash. On the launch picture the cover moves up first.
-    for (int frame = guiLaunchTransitionPlayed() ? GUI_LAUNCH_LIFT_FRAMES : 1; frame > 0; --frame) {
-        guiStartFrame();
-        guiDrawMessage(text, SETUI_MSG_PLASMA);
-        guiEndFrame();
-    }
+    // fixed time, so it gets an opaque backdrop rather than a ~75% wash.
+    guiStartFrame();
+    guiDrawMessage(text, SETUI_MSG_PLASMA);
+    guiEndFrame();
 
     // count is in quarter seconds, the unit of util.c's delay(), which spun for that long. Sleeping instead lets the
     // I/O and art workers and the music decoder run while the message is up.
