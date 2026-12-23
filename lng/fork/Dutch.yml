@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Bewaart de instellingen in een map naar keuze, bijv. mass0:/OPL. Laat leeg om de map te gebruiken waaruit OPL is opgestart. Het apparaat wordt op aanvraag geladen, dus het hoeft niet gekoppeld te zijn terwijl je typt.
   PERGAME_MIXED_SETTINGS: Per spel + globaal
   GSM_DEFAULTS: GSM-standaarden (alle spellen)
+  GSM_PP_AUTO: "Automatisch pixelperfect"
+  HINT_GSM_PP_AUTO: "Scherper beeld via een PS2-naar-HDMI-converter: smallere games worden niet meer verbreed. Alleen in de videomodi NTSC en PAL."
+  GSM_PIXEL_PERFECT: "Handmatig pixelperfect"
+  HINT_GSM_PIXEL_PERFECT: "Doet hetzelfde met je eigen getallen. Stel de breedte van de game in en pas zo nodig de getallen eronder aan."
+  GSM_WIDTH: "Interne breedte van de game"
+  HINT_GSM_WIDTH: "Hoeveel pixels breed de game tekent, vaak 512 of 640. Vult de drie getallen hieronder in."
+  HINT_GSM_VCK: "Videoklokken per pixel. Deze converters verwachten 4. Bij 0 beslist GSM."
+  HINT_GSM_DW: "Breedte van het beeld in videoklokken: de breedte van de game maal VCK, min 1. Bij 0 beslist GSM."
+  HINT_GSM_DX: "Waar het beeld begint, in videoklokken. Een kleiner getal schuift het naar links. Bij 0 beslist GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Apparaat bezet: het schrijven van de instellingen is nooit begonnen. Probeer het opnieuw zodra het laden klaar is.'
   BDMA_EQUIPPING: PS1-stuurprogramma wordt voorbereid op de memory card...
   VCD_USB_BDMA: USB-BDMA-stuurprogramma

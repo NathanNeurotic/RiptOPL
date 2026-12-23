@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Salvează setările într-un folder ales de tine, de ex. mass0:/OPL. Lasă gol pentru a folosi folderul din care a pornit OPL. Dispozitivul se încarcă la cerere, deci nu trebuie să fie montat când scrii.
   PERGAME_MIXED_SETTINGS: Pe joc + global
   GSM_DEFAULTS: Valori implicite GSM (toate jocurile)
+  GSM_PP_AUTO: "Pixel perfect automat"
+  HINT_GSM_PP_AUTO: "Imagine mai clară printr-un convertor PS2 la HDMI: jocurile mai înguste nu mai sunt lățite. Doar în modurile video NTSC și PAL."
+  GSM_PIXEL_PERFECT: "Pixel perfect manual"
+  HINT_GSM_PIXEL_PERFECT: "Face același lucru cu numerele tale. Setează lățimea jocului, apoi ajustează numerele de mai jos dacă e nevoie."
+  GSM_WIDTH: "Lățimea internă a jocului"
+  HINT_GSM_WIDTH: "Câți pixeli pe lățime desenează jocul, adesea 512 sau 640. Completează cele trei numere de mai jos."
+  HINT_GSM_VCK: "Tacturi video pe pixel. Aceste convertoare așteaptă 4. Cu 0, decide GSM."
+  HINT_GSM_DW: "Lățimea imaginii în tacturi video: lățimea jocului ori VCK, minus 1. Cu 0, decide GSM."
+  HINT_GSM_DX: "Unde începe imaginea, în tacturi video. Un număr mai mic o mută spre stânga. Cu 0, decide GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Dispozitiv ocupat: scrierea setărilor nu a început deloc. Încearcă din nou după ce se termină încărcarea.'
   BDMA_EQUIPPING: Se pregătește driverul PS1 pe cardul de memorie...
   VCD_USB_BDMA: Driver BDMA pentru USB

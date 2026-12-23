@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: 將設定儲存到你指定的目錄，例如 mass0:/OPL。留空則使用 OPL 啟動所在的目錄。裝置會在需要時載入，因此輸入時不必已經掛載。
   PERGAME_MIXED_SETTINGS: 單一遊戲 + 全域
   GSM_DEFAULTS: GSM 預設值 (所有遊戲)
+  GSM_PP_AUTO: "自動像素完美"
+  HINT_GSM_PP_AUTO: "透過 PS2 轉 HDMI 轉換器時畫面更清晰：不再拉寬較窄的遊戲。僅限 NTSC 和 PAL 視訊模式。"
+  GSM_PIXEL_PERFECT: "手動像素完美"
+  HINT_GSM_PIXEL_PERFECT: "用你自己的數值達到同樣的效果。先設定遊戲寬度，再視需要調整下面的數值。"
+  GSM_WIDTH: "遊戲內部寬度"
+  HINT_GSM_WIDTH: "遊戲繪製的橫向像素數，通常為 512 或 640。會自動填入下面三個數值。"
+  HINT_GSM_VCK: "每個像素的視訊時脈數。這類轉換器需要 4。設為 0 時由 GSM 決定。"
+  HINT_GSM_DW: "以視訊時脈計的畫面寬度：遊戲寬度乘以 VCK 再減 1。設為 0 時由 GSM 決定。"
+  HINT_GSM_DX: "畫面的起始位置，以視訊時脈計。數值越小畫面越靠左。設為 0 時由 GSM 決定。"
   ERR_DEVICE_BUSY_TIMEOUT: 裝置忙碌：設定寫入根本沒有開始。請在載入完成後重試。
   BDMA_EQUIPPING: 正在記憶卡上準備 PS1 驅動程式...
   VCD_USB_BDMA: USB BDMA 驅動程式

@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Sprema postavke u mapu po tvom izboru, npr. mass0:/OPL. Ostavi prazno za mapu iz koje se OPL pokrenuo. Uređaj se učitava po potrebi, pa ne mora biti montiran dok tipkaš.
   PERGAME_MIXED_SETTINGS: Po igri + globalno
   GSM_DEFAULTS: Zadane vrijednosti GSM-a (sve igre)
+  GSM_PP_AUTO: "Savršeni pikseli, automatski"
+  HINT_GSM_PP_AUTO: "Oštrija slika preko pretvarača PS2 na HDMI: uže igre se više ne šire. Samo u NTSC i PAL video načinima."
+  GSM_PIXEL_PERFECT: "Savršeni pikseli, ručno"
+  HINT_GSM_PIXEL_PERFECT: "Radi isto s tvojim brojevima. Postavi širinu igre, pa po potrebi prilagodi brojeve ispod nje."
+  GSM_WIDTH: "Unutarnja širina igre"
+  HINT_GSM_WIDTH: "Koliko piksela u širinu igra crta, često 512 ili 640. Popunjava tri broja ispod."
+  HINT_GSM_VCK: "Video taktova po pikselu. Ovi pretvarači očekuju 4. Uz 0 odlučuje GSM."
+  HINT_GSM_DW: "Širina slike u video taktovima: širina igre puta VCK, minus 1. Uz 0 odlučuje GSM."
+  HINT_GSM_DX: "Gdje slika počinje, u video taktovima. Manji broj pomiče je ulijevo. Uz 0 odlučuje GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Uređaj je zauzet: zapisivanje postavki uopće nije započelo. Pokušaj ponovno kad učitavanje završi.'
   BDMA_EQUIPPING: Pripremam PS1 upravljački program na memorijskoj kartici...
   VCD_USB_BDMA: USB BDMA upravljački program

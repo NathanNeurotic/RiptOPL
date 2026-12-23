@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Lưu cài đặt vào thư mục bạn chọn, ví dụ mass0:/OPL. Để trống để dùng thư mục mà OPL đã khởi động từ đó. Thiết bị được nạp khi cần, nên không bắt buộc phải gắn kết lúc bạn gõ.
   PERGAME_MIXED_SETTINGS: Theo trò chơi + toàn cục
   GSM_DEFAULTS: Mặc định GSM (mọi trò chơi)
+  GSM_PP_AUTO: "Chuẩn điểm ảnh tự động"
+  HINT_GSM_PP_AUTO: "Hình nét hơn qua bộ chuyển PS2 sang HDMI: trò chơi hẹp hơn không còn bị kéo rộng. Chỉ cho chế độ video NTSC và PAL."
+  GSM_PIXEL_PERFECT: "Chuẩn điểm ảnh thủ công"
+  HINT_GSM_PIXEL_PERFECT: "Làm điều tương tự với các số của bạn. Đặt chiều rộng của trò chơi, rồi chỉnh các số bên dưới nếu cần."
+  GSM_WIDTH: "Chiều rộng bên trong trò chơi"
+  HINT_GSM_WIDTH: "Trò chơi vẽ rộng bao nhiêu điểm ảnh, thường là 512 hoặc 640. Tự điền ba số bên dưới."
+  HINT_GSM_VCK: "Số xung nhịp video mỗi điểm ảnh. Các bộ chuyển này cần 4. Với 0, GSM quyết định."
+  HINT_GSM_DW: "Chiều rộng hình theo xung nhịp video: chiều rộng trò chơi nhân VCK, trừ 1. Với 0, GSM quyết định."
+  HINT_GSM_DX: "Nơi hình bắt đầu, theo xung nhịp video. Số nhỏ hơn đưa hình sang trái. Với 0, GSM quyết định."
   ERR_DEVICE_BUSY_TIMEOUT: 'Thiết bị đang bận: việc ghi cài đặt chưa hề bắt đầu. Hãy thử lại sau khi nạp xong.'
   BDMA_EQUIPPING: Đang chuẩn bị driver PS1 trên thẻ nhớ...
   VCD_USB_BDMA: Driver BDMA cho USB

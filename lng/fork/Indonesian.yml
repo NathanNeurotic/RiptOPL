@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Menyimpan pengaturan ke folder pilihan Anda, mis. mass0:/OPL. Biarkan kosong untuk memakai folder tempat OPL dijalankan. Perangkat dimuat saat dibutuhkan, jadi tidak harus terpasang saat Anda mengetik.
   PERGAME_MIXED_SETTINGS: Per gim + global
   GSM_DEFAULTS: Bawaan GSM (semua gim)
+  GSM_PP_AUTO: "Pixel perfect otomatis"
+  HINT_GSM_PP_AUTO: "Gambar lebih tajam lewat konverter PS2 ke HDMI: game yang lebih sempit tidak lagi dilebarkan. Hanya mode video NTSC dan PAL."
+  GSM_PIXEL_PERFECT: "Pixel perfect manual"
+  HINT_GSM_PIXEL_PERFECT: "Melakukan hal yang sama dengan angka Anda sendiri. Atur lebar game, lalu sesuaikan angka di bawahnya bila perlu."
+  GSM_WIDTH: "Lebar internal game"
+  HINT_GSM_WIDTH: "Berapa piksel lebar yang digambar game, sering 512 atau 640. Mengisi tiga angka di bawah."
+  HINT_GSM_VCK: "Clock video per piksel. Konverter ini mengharapkan 4. Dengan 0, GSM yang menentukan."
+  HINT_GSM_DW: "Lebar gambar dalam clock video: lebar game dikali VCK, dikurangi 1. Dengan 0, GSM yang menentukan."
+  HINT_GSM_DX: "Tempat gambar dimulai, dalam clock video. Angka lebih kecil menggesernya ke kiri. Dengan 0, GSM yang menentukan."
   ERR_DEVICE_BUSY_TIMEOUT: 'Perangkat sibuk: penulisan pengaturan tidak pernah dimulai. Coba lagi setelah pemuatan selesai.'
   BDMA_EQUIPPING: Menyiapkan driver PS1 di kartu memori...
   VCD_USB_BDMA: Driver BDMA USB

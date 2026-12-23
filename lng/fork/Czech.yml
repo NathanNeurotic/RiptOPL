@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Uloží nastavení do složky dle tvého výběru, např. mass0:/OPL. Ponech prázdné pro složku, ze které se OPL spustil. Zařízení se načítá na vyžádání, takže při psaní nemusí být připojené.
   PERGAME_MIXED_SETTINGS: Na hru + globální
   GSM_DEFAULTS: Výchozí hodnoty GSM (všechny hry)
+  GSM_PP_AUTO: "Přesné pixely automaticky"
+  HINT_GSM_PP_AUTO: "Ostřejší obraz přes převodník PS2 na HDMI: užší hry se už neroztahují. Jen v režimech videa NTSC a PAL."
+  GSM_PIXEL_PERFECT: "Přesné pixely ručně"
+  HINT_GSM_PIXEL_PERFECT: "Dělá totéž s vlastními čísly. Nastavte šířku hry a podle potřeby upravte čísla pod ní."
+  GSM_WIDTH: "Vnitřní šířka hry"
+  HINT_GSM_WIDTH: "Kolik pixelů na šířku hra kreslí, často 512 nebo 640. Vyplní tři čísla níže."
+  HINT_GSM_VCK: "Takty videa na pixel. Tyto převodníky čekají 4. Při 0 rozhoduje GSM."
+  HINT_GSM_DW: "Šířka obrazu v taktech videa: šířka hry krát VCK, minus 1. Při 0 rozhoduje GSM."
+  HINT_GSM_DX: "Kde obraz začíná, v taktech videa. Menší číslo ho posune doleva. Při 0 rozhoduje GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Zařízení je zaneprázdněno: zápis nastavení vůbec nezačal. Zkus to znovu po dokončení načítání.'
   BDMA_EQUIPPING: Připravuji ovladač PS1 na paměťové kartě...
   VCD_USB_BDMA: Ovladač BDMA pro USB

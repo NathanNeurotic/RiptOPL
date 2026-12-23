@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: A beállításokat az általad választott mappába menti, pl. mass0:/OPL. Hagyd üresen, hogy az OPL indítási mappáját használja. Az eszköz igény szerint töltődik be, így gépeléskor nem kell csatolva lennie.
   PERGAME_MIXED_SETTINGS: Játékonként + globális
   GSM_DEFAULTS: GSM alapértékek (minden játék)
+  GSM_PP_AUTO: "Automatikus képpontpontosság"
+  HINT_GSM_PP_AUTO: "Élesebb kép PS2-HDMI átalakítón keresztül: a keskenyebb játékokat már nem szélesíti ki. Csak NTSC és PAL videómódban."
+  GSM_PIXEL_PERFECT: "Kézi képpontpontosság"
+  HINT_GSM_PIXEL_PERFECT: "Ugyanezt teszi a saját számaiddal. Állítsd be a játék szélességét, majd szükség esetén igazítsd az alatta lévő számokat."
+  GSM_WIDTH: "A játék belső szélessége"
+  HINT_GSM_WIDTH: "Hány képpont szélesen rajzol a játék, gyakran 512 vagy 640. Kitölti az alatta lévő három számot."
+  HINT_GSM_VCK: "Videó-órajelek képpontonként. Ezek az átalakítók 4-et várnak. 0 esetén a GSM dönt."
+  HINT_GSM_DW: "A kép szélessége videó-órajelekben: a játék szélessége szorozva a VCK-val, mínusz 1. 0 esetén a GSM dönt."
+  HINT_GSM_DX: "Hol kezdődik a kép, videó-órajelekben. Kisebb szám balra tolja. 0 esetén a GSM dönt."
   ERR_DEVICE_BUSY_TIMEOUT: 'Az eszköz foglalt: a beállítások írása el sem kezdődött. Próbáld újra, ha a betöltés befejeződött.'
   BDMA_EQUIPPING: A PS1-illesztőprogram előkészítése a memóriakártyán...
   VCD_USB_BDMA: USB BDMA-illesztőprogram

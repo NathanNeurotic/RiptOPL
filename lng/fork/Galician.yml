@@ -195,6 +195,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Garda a configuración nun cartafol que escolla, p. ex. mass0:/OPL. Déixeo baleiro para usar o cartafol desde o que arrincou OPL. O dispositivo cárgase cando se precisa, así que non ten que estar montado ao escribilo.
   PERGAME_MIXED_SETTINGS: Por xogo + global
   GSM_DEFAULTS: Predeterminados GSM (todos os xogos)
+  GSM_PP_AUTO: "Píxel perfecto automático"
+  HINT_GSM_PP_AUTO: "Imaxe máis nítida cun conversor de PS2 a HDMI: os xogos máis estreitos xa non se ensanchan. Só nos modos de vídeo NTSC e PAL."
+  GSM_PIXEL_PERFECT: "Píxel perfecto manual"
+  HINT_GSM_PIXEL_PERFECT: "Fai o mesmo cos seus propios números. Indique a largura do xogo e despois axuste os números de abaixo se fai falta."
+  GSM_WIDTH: "Largura interna do xogo"
+  HINT_GSM_WIDTH: "Cantos píxeles de largo debuxa o xogo, a miúdo 512 ou 640. Enche os tres números de abaixo."
+  HINT_GSM_VCK: "Pulsos de reloxo de vídeo por píxel. Estes conversores esperan 4. Con 0 decide GSM."
+  HINT_GSM_DW: "Largura da imaxe en pulsos de reloxo de vídeo: a largura do xogo por VCK, menos 1. Con 0 decide GSM."
+  HINT_GSM_DX: "Onde comeza a imaxe, en pulsos de reloxo de vídeo. Un número menor móvea cara á esquerda. Con 0 decide GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Dispositivo ocupado: a escritura da configuración nunca comezou. Inténteo de novo cando remate a carga.'
   SETTINGS_NO_HOME: Non se atopou ningunha tarxeta de memoria; non se pode gardar a configuración. OPL arrincou desde un dispositivo de rede, cuxa configuración debe estar nunha tarxeta local.
   BDMA_EQUIPPING: Preparando o controlador de PS1 na tarxeta de memoria...

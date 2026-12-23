@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Speichert die Einstellungen in einem Ordner deiner Wahl, z. B. mass0:/OPL. Leer lassen, um den Startordner von OPL zu verwenden. Das Gerät wird bei Bedarf geladen und muss beim Eintippen nicht eingebunden sein.
   PERGAME_MIXED_SETTINGS: Pro Spiel + global
   GSM_DEFAULTS: GSM-Standardwerte (alle Spiele)
+  GSM_PP_AUTO: "Automatisch pixelgenau"
+  HINT_GSM_PP_AUTO: "Schärferes Bild über einen PS2-zu-HDMI-Konverter: Schmalere Spiele werden nicht mehr verbreitert. Nur in den Videomodi NTSC und PAL."
+  GSM_PIXEL_PERFECT: "Manuell pixelgenau"
+  HINT_GSM_PIXEL_PERFECT: "Macht dasselbe mit deinen eigenen Zahlen. Stell die Breite des Spiels ein und passe bei Bedarf die Zahlen darunter an."
+  GSM_WIDTH: "Interne Breite des Spiels"
+  HINT_GSM_WIDTH: "Wie viele Pixel breit das Spiel zeichnet, oft 512 oder 640. Füllt die drei Zahlen darunter aus."
+  HINT_GSM_VCK: "Videotakte pro Pixel. Diese Konverter erwarten 4. Bei 0 entscheidet GSM."
+  HINT_GSM_DW: "Breite des Bilds in Videotakten: Breite des Spiels mal VCK, minus 1. Bei 0 entscheidet GSM."
+  HINT_GSM_DX: "Wo das Bild beginnt, in Videotakten. Eine kleinere Zahl schiebt es nach links. Bei 0 entscheidet GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Gerät belegt: Das Schreiben der Einstellungen hat nie begonnen. Versuche es erneut, sobald der Ladevorgang beendet ist.'
   BDMA_EQUIPPING: PS1-Treiber wird auf der Memory Card vorbereitet...
   VCD_USB_BDMA: USB-BDMA-Treiber

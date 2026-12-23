@@ -184,6 +184,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Čuva podešavanja u fascikli koju izaberete, npr. mass0:/OPL. Ostavite prazno za fasciklu iz koje je OPL pokrenut. Uređaj se učitava po potrebi, pa ne mora biti montiran dok kucate.
   PERGAME_MIXED_SETTINGS: Po igri + globalno
   GSM_DEFAULTS: GSM podrazumevano (sve igre)
+  GSM_PP_AUTO: "Savršeni pikseli, automatski"
+  HINT_GSM_PP_AUTO: "Oštrija slika preko pretvarača PS2 na HDMI: uže igre se više ne šire. Samo u NTSC i PAL video režimima."
+  GSM_PIXEL_PERFECT: "Savršeni pikseli, ručno"
+  HINT_GSM_PIXEL_PERFECT: "Radi isto sa vašim brojevima. Podesite širinu igre, pa po potrebi prilagodite brojeve ispod nje."
+  GSM_WIDTH: "Unutrašnja širina igre"
+  HINT_GSM_WIDTH: "Koliko piksela u širinu igra crta, često 512 ili 640. Popunjava tri broja ispod."
+  HINT_GSM_VCK: "Video taktova po pikselu. Ovi pretvarači očekuju 4. Uz 0 odlučuje GSM."
+  HINT_GSM_DW: "Širina slike u video taktovima: širina igre puta VCK, minus 1. Uz 0 odlučuje GSM."
+  HINT_GSM_DX: "Gde slika počinje, u video taktovima. Manji broj je pomera ulevo. Uz 0 odlučuje GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Uređaj je zauzet: upisivanje podešavanja nije ni počelo. Pokušajte ponovo kada se učitavanje završi.'
   SETTINGS_NO_HOME: Memorijska kartica nije pronađena; podešavanja ne mogu da se sačuvaju. OPL je pokrenut sa mrežnog uređaja, čija podešavanja moraju biti na lokalnoj kartici.
   BDMA_EQUIPPING: Priprema PS1 drajvera na memorijskoj kartici...

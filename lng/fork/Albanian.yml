@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Ruan cilësimet në një dosje që zgjedh ti, p.sh. mass0:/OPL. Lëre bosh për të përdorur dosjen nga e cila u nis OPL. Pajisja ngarkohet sipas nevojës, ndaj nuk ka nevojë të jetë e montuar kur shkruan.
   PERGAME_MIXED_SETTINGS: Për lojë + globale
   GSM_DEFAULTS: Vlerat e parazgjedhura të GSM (të gjitha lojërat)
+  GSM_PP_AUTO: "Piksel perfekt automatik"
+  HINT_GSM_PP_AUTO: "Pamje më e mprehtë përmes një konvertuesi PS2-në-HDMI: lojërat më të ngushta nuk zgjerohen më. Vetëm në mënyrat e videos NTSC dhe PAL."
+  GSM_PIXEL_PERFECT: "Piksel perfekt manual"
+  HINT_GSM_PIXEL_PERFECT: "Bën të njëjtën gjë me numrat e tu. Cakto gjerësinë e lojës, pastaj rregullo numrat më poshtë nëse duhet."
+  GSM_WIDTH: "Gjerësia e brendshme e lojës"
+  HINT_GSM_WIDTH: "Sa piksele e gjerë vizaton loja, shpesh 512 ose 640. Plotëson tre numrat më poshtë."
+  HINT_GSM_VCK: "Cikle ore video për piksel. Këta konvertues presin 4. Me 0, vendos GSM."
+  HINT_GSM_DW: "Gjerësia e pamjes në cikle ore video: gjerësia e lojës herë VCK, minus 1. Me 0, vendos GSM."
+  HINT_GSM_DX: "Ku fillon pamja, në cikle ore video. Një numër më i vogël e lëviz majtas. Me 0, vendos GSM."
   ERR_DEVICE_BUSY_TIMEOUT: 'Pajisja është e zënë: shkrimi i cilësimeve nuk nisi fare. Provo sërish pasi të përfundojë ngarkimi.'
   BDMA_EQUIPPING: Po përgatitet drejtuesi i PS1 në kartën e memories...
   VCD_USB_BDMA: Drejtuesi BDMA për USB

@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: '任意のフォルダに設定を保存します (例: mass0:/OPL)。空欄にすると OPL の起動元フォルダを使用します。デバイスは必要になった時点で読み込まれるため、入力時にマウントされている必要はありません。'
   PERGAME_MIXED_SETTINGS: ゲームごと + 全体
   GSM_DEFAULTS: GSM の既定値 (全ゲーム)
+  GSM_PP_AUTO: "ピクセルパーフェクト (自動)"
+  HINT_GSM_PP_AUTO: "PS2-HDMI 変換器での映像がくっきりします。横幅の狭いゲームを引き伸ばしません。NTSC と PAL の映像モード専用。"
+  GSM_PIXEL_PERFECT: "ピクセルパーフェクト (手動)"
+  HINT_GSM_PIXEL_PERFECT: "同じことを自分で決めた数値で行います。ゲームの横幅を設定し、必要なら下の数値を調整してください。"
+  GSM_WIDTH: "ゲームの内部横幅"
+  HINT_GSM_WIDTH: "ゲームが描く横のピクセル数。512 か 640 が多いです。下の 3 つの数値が自動で入ります。"
+  HINT_GSM_VCK: "1 ピクセルあたりのビデオクロック数。この種の変換器では 4 です。0 なら GSM が決めます。"
+  HINT_GSM_DW: "映像の横幅 (ビデオクロック): ゲームの横幅 x VCK - 1。0 なら GSM が決めます。"
+  HINT_GSM_DX: "映像の開始位置 (ビデオクロック)。小さくすると左に動きます。0 なら GSM が決めます。"
   ERR_DEVICE_BUSY_TIMEOUT: 'デバイスがビジーです: 設定の書き込みが開始されませんでした。読み込みが終わってからもう一度お試しください。'
   BDMA_EQUIPPING: メモリーカードに PS1 ドライバを準備しています...
   VCD_USB_BDMA: USB BDMA ドライバ

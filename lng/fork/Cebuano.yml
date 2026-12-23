@@ -283,6 +283,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: I-save ang mga setting sa folder nga imong pilion, pananglitan mass0:/OPL. Ibilin nga blangko aron gamiton ang folder diin nag-boot ang OPL. Ang device gikarga kon gikinahanglan, mao nga dili kini kinahanglan naka-mount samtang nagtype ka.
   PERGAME_MIXED_SETTINGS: Matag dula + global
   GSM_DEFAULTS: Mga Default sa GSM (tanang dula)
+  GSM_PP_AUTO: "Awtomatikong pixel perfect"
+  HINT_GSM_PP_AUTO: "Mas tin-aw nga hulagway pinaagi sa PS2-to-HDMI converter: ang mas pig-ot nga mga dula dili na palaparon. Sa NTSC ug PAL nga video mode lamang."
+  GSM_PIXEL_PERFECT: "Manwal nga pixel perfect"
+  HINT_GSM_PIXEL_PERFECT: "Mao ra gihapon apan sa imong kaugalingong mga numero. Ibutang ang gilapdon sa dula, dayon usba ang mga numero sa ubos kung kinahanglan."
+  GSM_WIDTH: "Internal nga gilapdon sa dula"
+  HINT_GSM_WIDTH: "Pila ka pixel ang gilapdon nga gidrowing sa dula, kasagaran 512 o 640. Pun-on niini ang tulo ka numero sa ubos."
+  HINT_GSM_VCK: "Mga video clock matag pixel. 4 ang gipaabot niining mga converter. Kung 0, ang GSM ang mohukom."
+  HINT_GSM_DW: "Gilapdon sa hulagway sa mga video clock: ang gilapdon sa dula pilo sa VCK, kunhoran og 1. Kung 0, ang GSM ang mohukom."
+  HINT_GSM_DX: "Asa magsugod ang hulagway, sa mga video clock. Ang mas gamay nga numero mopalihok niini sa wala. Kung 0, ang GSM ang mohukom."
   ERR_DEVICE_BUSY_TIMEOUT: 'Busy ang device: wala gani magsugod ang pagsulat sa mga setting. Sulayi pag-usab kon human na ang pag-load.'
   BDMA_EQUIPPING: Giandam ang PS1 driver sa memory card...
   VCD_USB_BDMA: USB BDMA Driver

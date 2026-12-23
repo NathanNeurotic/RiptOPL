@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: "Ayarları seçtiğiniz bir klasöre kaydeder, ör. mass0:/OPL. OPL'nin açıldığı klasörü kullanmak için boş bırakın. Aygıt gerektiğinde yüklenir, bu yüzden yazarken bağlı olması gerekmez."
   PERGAME_MIXED_SETTINGS: Oyun başına + genel
   GSM_DEFAULTS: GSM varsayılanları (tüm oyunlar)
+  GSM_PP_AUTO: "Kusursuz piksel (otomatik)"
+  HINT_GSM_PP_AUTO: "PS2'den HDMI'ye dönüştürücüde daha net görüntü: dar oyunlar artık genişletilmez. Yalnızca NTSC ve PAL video modlarında."
+  GSM_PIXEL_PERFECT: "Kusursuz piksel (elle)"
+  HINT_GSM_PIXEL_PERFECT: "Aynısını kendi sayılarınızla yapar. Oyunun genişliğini ayarlayın, gerekirse altındaki sayıları değiştirin."
+  GSM_WIDTH: "Oyunun iç genişliği"
+  HINT_GSM_WIDTH: "Oyunun kaç piksel genişlikte çizdiği, çoğu zaman 512 veya 640. Aşağıdaki üç sayıyı doldurur."
+  HINT_GSM_VCK: "Piksel başına video saat vuruşu. Bu dönüştürücüler 4 bekler. 0 ise GSM karar verir."
+  HINT_GSM_DW: "Video saat vuruşu olarak görüntü genişliği: oyunun genişliği çarpı VCK, eksi 1. 0 ise GSM karar verir."
+  HINT_GSM_DX: "Video saat vuruşu olarak görüntünün başladığı yer. Daha küçük sayı onu sola kaydırır. 0 ise GSM karar verir."
   ERR_DEVICE_BUSY_TIMEOUT: 'Aygıt meşgul: ayarların yazımı hiç başlamadı. Yükleme bitince tekrar deneyin.'
   BDMA_EQUIPPING: Hafıza kartında PS1 sürücüsü hazırlanıyor...
   VCD_USB_BDMA: USB BDMA sürücüsü

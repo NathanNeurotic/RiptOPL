@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: Sine-save ang mga setting sa folder na pipiliin mo, hal. mass0:/OPL. Iwanang blangko para gamitin ang folder kung saan nag-boot ang OPL. Kinakarga ang device kapag kailangan, kaya hindi ito kailangang naka-mount habang nagta-type ka.
   PERGAME_MIXED_SETTINGS: Bawat laro + global
   GSM_DEFAULTS: Mga default ng GSM (lahat ng laro)
+  GSM_PP_AUTO: "Awtomatikong pixel perfect"
+  HINT_GSM_PP_AUTO: "Mas malinaw na larawan sa PS2-to-HDMI converter: hindi na pinalalapad ang mas makikitid na laro. Sa NTSC at PAL na video mode lang."
+  GSM_PIXEL_PERFECT: "Manwal na pixel perfect"
+  HINT_GSM_PIXEL_PERFECT: "Ganoon din ang ginagawa gamit ang sarili mong mga numero. Itakda ang lapad ng laro, saka ayusin ang mga numero sa ibaba kung kailangan."
+  GSM_WIDTH: "Panloob na lapad ng laro"
+  HINT_GSM_WIDTH: "Ilang pixel ang lapad na iginuguhit ng laro, madalas 512 o 640. Pinupunan ang tatlong numero sa ibaba."
+  HINT_GSM_VCK: "Mga video clock bawat pixel. 4 ang inaasahan ng mga converter na ito. Kapag 0, GSM ang magpapasya."
+  HINT_GSM_DW: "Lapad ng larawan sa mga video clock: lapad ng laro na minultiplika sa VCK, bawas ng 1. Kapag 0, GSM ang magpapasya."
+  HINT_GSM_DX: "Kung saan nagsisimula ang larawan, sa mga video clock. Inililipat ito pakaliwa ng mas maliit na numero. Kapag 0, GSM ang magpapasya."
   ERR_DEVICE_BUSY_TIMEOUT: 'Abala ang device: hindi man lang nagsimula ang pagsulat ng mga setting. Subukan ulit kapag tapos na ang paglo-load.'
   BDMA_EQUIPPING: Inihahanda ang PS1 driver sa memory card...
   VCD_USB_BDMA: USB BDMA driver

@@ -284,6 +284,15 @@ translations:
   HINT_CUSTOM_SETTINGS_PATH: "Enregistre les paramètres dans un dossier de votre choix, par ex. mass0:/OPL. Laissez vide pour utiliser le dossier de démarrage d'OPL. Le périphérique est chargé à la demande, il n'a donc pas besoin d'être monté à la saisie."
   PERGAME_MIXED_SETTINGS: Par jeu + global
   GSM_DEFAULTS: Valeurs GSM par défaut (tous les jeux)
+  GSM_PP_AUTO: "Pixel parfait automatique"
+  HINT_GSM_PP_AUTO: "Image plus nette avec un convertisseur PS2 vers HDMI : les jeux moins larges ne sont plus élargis. Modes vidéo NTSC et PAL uniquement."
+  GSM_PIXEL_PERFECT: "Pixel parfait manuel"
+  HINT_GSM_PIXEL_PERFECT: "Fait la même chose avec vos propres nombres. Réglez la largeur du jeu, puis ajustez les nombres en dessous si besoin."
+  GSM_WIDTH: "Largeur interne du jeu"
+  HINT_GSM_WIDTH: "Le nombre de pixels que le jeu dessine en largeur, souvent 512 ou 640. Remplit les trois nombres ci-dessous."
+  HINT_GSM_VCK: "Cycles d'horloge vidéo par pixel. Ces convertisseurs en attendent 4. Avec 0, GSM décide."
+  HINT_GSM_DW: "Largeur de l'image en cycles d'horloge vidéo : la largeur du jeu fois VCK, moins 1. Avec 0, GSM décide."
+  HINT_GSM_DX: "L'endroit où l'image commence, en cycles d'horloge vidéo. Un nombre plus petit la décale vers la gauche. Avec 0, GSM décide."
   ERR_DEVICE_BUSY_TIMEOUT: 'Périphérique occupé : l''écriture des paramètres n''a jamais démarré. Réessayez une fois le chargement terminé.'
   BDMA_EQUIPPING: Préparation du pilote PS1 sur la carte mémoire...
   VCD_USB_BDMA: Pilote BDMA USB
