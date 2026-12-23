@@ -585,7 +585,7 @@ translations:
   HINT_BDMCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (16 = 32 KB). Ook gebruikt voor interne HDD (exFAT), PC CARD CF en UDPFS. 0 zet hem uit. Laat hem op 16 staan, tenzij een spel zich misdraagt."
   HINT_HDDCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (8 = 16 KB). 0 zet hem uit. Laat hem op 8 staan, tenzij een spel zich misdraagt."
   HINT_SMBCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (16 = 32 KB). 0 zet hem uit. Laat hem op 16 staan, tenzij een spel zich misdraagt."
-  HINT_CORE_LOADER: "De core voor deze game waar beide kunnen. HTTP werkt alleen met <OPL>. Standaard volgt Standaard Loader Core bij PS2-spellen."
+  HINT_CORE_LOADER: "De core voor deze game waar beide kunnen. HTTP werkt alleen met <OPL>. Standaard volgt Standaard Loader Core bij PS2-spellen. Met de RA-kit is Standaard op UDPFS Neutrino."
   HINT_DMA_MODE: Overdrachtsmodus van de interne HDD voor deze game. Verlaag hem als de game hapert of vastloopt.
   HINT_DNAS_GAMEID: Schijf-ID voor DNAS-onlinegames. Laden van schijf leest het van de originele schijf.
   HINT_LOAD_FROM_DISC: Leest het DNAS-ID van de originele schijf in de lade.

@@ -544,7 +544,7 @@ translations:
   HINT_BDMCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (16 = 32 KB). Përdoret edhe për HDD të brendshëm (exFAT), PC CARD CF dhe UDPFS. 0 e fik. Lëreni 16 përveç nëse një lojë ka probleme."
   HINT_HDDCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (8 = 16 KB). 0 e fik. Lëreni 8 përveç nëse një lojë ka probleme."
   HINT_SMBCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (16 = 32 KB). 0 e fik. Lëreni 16 përveç nëse një lojë ka probleme."
-  HINT_CORE_LOADER: "Bërthama për këtë lojë, aty ku mundësohen të dyja. HTTP punon vetëm me <OPL>. Parazgjedhje ndjek Bërthama e Parazgjedhur e Ngarkuesit te Lojërat PS2."
+  HINT_CORE_LOADER: "Bërthama për këtë lojë, aty ku mundësohen të dyja. HTTP punon vetëm me <OPL>. Parazgjedhje ndjek Bërthama e Parazgjedhur e Ngarkuesit te Lojërat PS2. Me paketën RA, Parazgjedhje në UDPFS është Neutrino."
   HINT_DMA_MODE: Mënyra e transferimit të HDD-së së brendshme për këtë lojë. Uleje nëse loja ngec ose ngrin.
   HINT_DNAS_GAMEID: ID e diskut për lojërat online DNAS. Ngarko nga disku e lexon nga disku origjinal.
   HINT_LOAD_FROM_DISC: Lexon ID-në DNAS nga disku origjinal në njësi.

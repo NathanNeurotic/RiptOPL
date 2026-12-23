@@ -520,7 +520,7 @@ translations:
   HINT_BDMCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (16 = 32 KB). Používá se i pro interní HDD (exFAT), PC CARD CF a UDPFS. 0 ho vypne. Nechte 16, pokud hra nezlobí."
   HINT_HDDCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (8 = 16 KB). 0 ho vypne. Nechte 8, pokud hra nezlobí."
   HINT_SMBCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (16 = 32 KB). 0 ho vypne. Nechte 16, pokud hra nezlobí."
-  HINT_CORE_LOADER: "Jádro pro tuto hru tam, kde jsou možná obě. HTTP jde jen s <OPL>. Výchozí se řídí nastavením Výchozí jádro loaderu v Hry PS2."
+  HINT_CORE_LOADER: "Jádro pro tuto hru tam, kde jsou možná obě. HTTP jde jen s <OPL>. Výchozí se řídí nastavením Výchozí jádro loaderu v Hry PS2. Se sadou RA je Výchozí na UDPFS Neutrino."
   HINT_DMA_MODE: Režim přenosu interního HDD pro tuto hru. Snižte ho, pokud se hra trhá nebo zamrzá.
   HINT_DNAS_GAMEID: ID disku pro online hry DNAS. Načíst z disku ho přečte z originálního disku.
   HINT_LOAD_FROM_DISC: Přečte ID DNAS z originálního disku v mechanice.

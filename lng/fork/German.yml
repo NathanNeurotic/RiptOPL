@@ -526,7 +526,7 @@ translations:
   HINT_BDMCACHE: "Zählt nur, während ein Spiel läuft, und hat nichts mit Spielelisten zu tun. Die kleinen Disc-Lesezugriffe des Spiels kommen aus einem Puffer mit so vielen 2-KB-Blöcken (16 = 32 KB). Gilt auch für interne HDD (exFAT), PC CARD CF und UDPFS. 0 schaltet ihn aus. Auf 16 lassen, solange kein Spiel Probleme macht."
   HINT_HDDCACHE: "Zählt nur, während ein Spiel läuft, und hat nichts mit Spielelisten zu tun. Die kleinen Disc-Lesezugriffe des Spiels kommen aus einem Puffer mit so vielen 2-KB-Blöcken (8 = 16 KB). 0 schaltet ihn aus. Auf 8 lassen, solange kein Spiel Probleme macht."
   HINT_SMBCACHE: "Zählt nur, während ein Spiel läuft, und hat nichts mit Spielelisten zu tun. Die kleinen Disc-Lesezugriffe des Spiels kommen aus einem Puffer mit so vielen 2-KB-Blöcken (16 = 32 KB). 0 schaltet ihn aus. Auf 16 lassen, solange kein Spiel Probleme macht."
-  HINT_CORE_LOADER: "Der Kern für dieses Spiel, wo beide möglich sind. HTTP geht nur mit <OPL>. Standard folgt Standard-Loader-Core unter PS2-Spiele."
+  HINT_CORE_LOADER: "Der Kern für dieses Spiel, wo beide möglich sind. HTTP geht nur mit <OPL>. Standard folgt Standard-Loader-Core unter PS2-Spiele. Mit dem RA-Kit bedeutet Standard bei UDPFS Neutrino."
   HINT_DMA_MODE: Übertragungsmodus der internen Festplatte für dieses Spiel. Senke ihn, wenn das Spiel ruckelt oder einfriert.
   HINT_DNAS_GAMEID: Disc-ID für DNAS-Onlinespiele. Von Disc laden liest sie von der Originaldisc.
   HINT_LOAD_FROM_DISC: Liest die DNAS-ID von der Originaldisc im Laufwerk.

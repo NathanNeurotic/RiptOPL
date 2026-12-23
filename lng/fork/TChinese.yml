@@ -531,7 +531,7 @@ translations:
   HINT_BDMCACHE: "只在遊戲執行時有作用，與遊戲列表無關。遊戲的小區塊光碟讀取來自這麼多個 2 KB 區塊的緩衝區 (16 = 32 KB)。也用於內置硬碟 (exFAT)、PC CARD CF 和 UDPFS。0 為關閉。除非遊戲出現異常，否則請保持 16。"
   HINT_HDDCACHE: "只在遊戲執行時有作用，與遊戲列表無關。遊戲的小區塊光碟讀取來自這麼多個 2 KB 區塊的緩衝區 (8 = 16 KB)。0 為關閉。除非遊戲出現異常，否則請保持 8。"
   HINT_SMBCACHE: "只在遊戲執行時有作用，與遊戲列表無關。遊戲的小區塊光碟讀取來自這麼多個 2 KB 區塊的緩衝區 (16 = 32 KB)。0 為關閉。除非遊戲出現異常，否則請保持 16。"
-  HINT_CORE_LOADER: "兩者都可用時此遊戲使用的核心。HTTP 僅限 <OPL>。預設依照 PS2 遊戲 中的 預設載入核心。"
+  HINT_CORE_LOADER: "兩者都可用時此遊戲使用的核心。HTTP 僅限 <OPL>。預設依照 PS2 遊戲 中的 預設載入核心。使用 RA 套件時，UDPFS 上的 預設 為 Neutrino。"
   HINT_DMA_MODE: 此遊戲的內建硬碟傳輸模式。遊戲卡頓或當機時調低。
   HINT_DNAS_GAMEID: DNAS 連線遊戲的光碟 ID。「從光碟載入」會從原版光碟讀取。
   HINT_LOAD_FROM_DISC: 從光碟機中的原版光碟讀取 DNAS ID。

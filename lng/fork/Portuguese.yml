@@ -524,7 +524,7 @@ translations:
   HINT_BDMCACHE: "Só importa enquanto um jogo está a correr e não tem nada a ver com as listas de jogos. As pequenas leituras de disco do jogo saem de um buffer com este número de blocos de 2 KB (16 = 32 KB). Também usado para HDD interno (exFAT), PC CARD CF e UDPFS. 0 desliga-o. Deixe em 16, a não ser que um jogo se porte mal."
   HINT_HDDCACHE: "Só importa enquanto um jogo está a correr e não tem nada a ver com as listas de jogos. As pequenas leituras de disco do jogo saem de um buffer com este número de blocos de 2 KB (8 = 16 KB). 0 desliga-o. Deixe em 8, a não ser que um jogo se porte mal."
   HINT_SMBCACHE: "Só importa enquanto um jogo está a correr e não tem nada a ver com as listas de jogos. As pequenas leituras de disco do jogo saem de um buffer com este número de blocos de 2 KB (16 = 32 KB). 0 desliga-o. Deixe em 16, a não ser que um jogo se porte mal."
-  HINT_CORE_LOADER: "O núcleo deste jogo quando ambos são possíveis. HTTP é só para <OPL>. Predefinição segue Núcleo de Carregamento Padrão em Jogos PS2."
+  HINT_CORE_LOADER: "O núcleo deste jogo quando ambos são possíveis. HTTP é só para <OPL>. Predefinição segue Núcleo de Carregamento Padrão em Jogos PS2. Com o kit RA, Predefinição em UDPFS é Neutrino."
   HINT_DMA_MODE: Modo de transferência do disco rígido interno para este jogo. Abaixe se o jogo engasgar ou bloquear.
   HINT_DNAS_GAMEID: ID do disco para jogos online DNAS. Carregar do disco o lê do disco original.
   HINT_LOAD_FROM_DISC: Lê o ID DNAS do disco original na unidade.

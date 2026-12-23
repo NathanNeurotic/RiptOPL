@@ -542,7 +542,7 @@ translations:
   HINT_BDMCACHE: "Važno je samo dok igra radi i nema veze s popisima igara. Mala čitanja diska iz igre dolaze iz međuspremnika od ovoliko blokova po 2 KB (16 = 32 KB). Koristi se i za interni HDD (exFAT), PC CARD CF i UDPFS. 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
   HINT_HDDCACHE: "Važno je samo dok igra radi i nema veze s popisima igara. Mala čitanja diska iz igre dolaze iz međuspremnika od ovoliko blokova po 2 KB (8 = 16 KB). 0 ga isključuje. Ostavite 8 osim ako igra ne radi kako treba."
   HINT_SMBCACHE: "Važno je samo dok igra radi i nema veze s popisima igara. Mala čitanja diska iz igre dolaze iz međuspremnika od ovoliko blokova po 2 KB (16 = 32 KB). 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
-  HINT_CORE_LOADER: "Jezgra za ovu igru gdje su obje moguće. HTTP radi samo s <OPL>. Zadano prati Zadana jezgra učitavača u PS2 igre."
+  HINT_CORE_LOADER: "Jezgra za ovu igru gdje su obje moguće. HTTP radi samo s <OPL>. Zadano prati Zadana jezgra učitavača u PS2 igre. Uz RA paket Zadano na UDPFS-u znači Neutrino."
   HINT_DMA_MODE: Način prijenosa unutarnjeg HDD-a za ovu igru. Smanji ga ako igra zastajkuje ili se smrzava.
   HINT_DNAS_GAMEID: ID diska za DNAS mrežne igre. Učitaj s diska čita ga s originalnog diska.
   HINT_LOAD_FROM_DISC: Čita DNAS ID s originalnog diska u pogonu.

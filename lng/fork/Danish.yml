@@ -537,7 +537,7 @@ translations:
   HINT_BDMCACHE: "Har kun betydning, mens et spil kører, og har intet med spillister at gøre. Spillets små disklæsninger kommer fra en buffer på så mange blokke a 2 KB (16 = 32 KB). Bruges også til intern HDD (exFAT), PC CARD CF og UDPFS. 0 slår den fra. Lad den stå på 16, medmindre et spil opfører sig forkert."
   HINT_HDDCACHE: "Har kun betydning, mens et spil kører, og har intet med spillister at gøre. Spillets små disklæsninger kommer fra en buffer på så mange blokke a 2 KB (8 = 16 KB). 0 slår den fra. Lad den stå på 8, medmindre et spil opfører sig forkert."
   HINT_SMBCACHE: "Har kun betydning, mens et spil kører, og har intet med spillister at gøre. Spillets små disklæsninger kommer fra en buffer på så mange blokke a 2 KB (16 = 32 KB). 0 slår den fra. Lad den stå på 16, medmindre et spil opfører sig forkert."
-  HINT_CORE_LOADER: "Kernen til dette spil, hvor begge er mulige. HTTP er kun til <OPL>. Standard følger Standard Loader Core under PS2-spil."
+  HINT_CORE_LOADER: "Kernen til dette spil, hvor begge er mulige. HTTP er kun til <OPL>. Standard følger Standard Loader Core under PS2-spil. Med RA-pakken er Standard på UDPFS Neutrino."
   HINT_DMA_MODE: Overførselstilstand for den interne HDD til dette spil. Sænk den, hvis spillet hakker eller fryser.
   HINT_DNAS_GAMEID: Disk-id til DNAS-onlinespil. Indlæs fra disk læser det fra den originale disk.
   HINT_LOAD_FROM_DISC: Læser DNAS-id'et fra den originale disk i drevet.

@@ -528,7 +528,7 @@ translations:
   HINT_BDMCACHE: "Ma znaczenie tylko podczas działania gry i nie ma nic wspólnego z listami gier. Małe odczyty płyty przez grę pochodzą z bufora o tylu blokach po 2 KB (16 = 32 KB). Używany też dla wewnętrznego HDD (exFAT), PC CARD CF i UDPFS. 0 wyłącza go. Zostaw 16, chyba że gra działa nieprawidłowo."
   HINT_HDDCACHE: "Ma znaczenie tylko podczas działania gry i nie ma nic wspólnego z listami gier. Małe odczyty płyty przez grę pochodzą z bufora o tylu blokach po 2 KB (8 = 16 KB). 0 wyłącza go. Zostaw 8, chyba że gra działa nieprawidłowo."
   HINT_SMBCACHE: "Ma znaczenie tylko podczas działania gry i nie ma nic wspólnego z listami gier. Małe odczyty płyty przez grę pochodzą z bufora o tylu blokach po 2 KB (16 = 32 KB). 0 wyłącza go. Zostaw 16, chyba że gra działa nieprawidłowo."
-  HINT_CORE_LOADER: "Rdzeń dla tej gry, gdy oba są możliwe. HTTP działa tylko z <OPL>. Domyślny korzysta z ustawienia Domyślny rdzeń ładowania w Gry PS2."
+  HINT_CORE_LOADER: "Rdzeń dla tej gry, gdy oba są możliwe. HTTP działa tylko z <OPL>. Domyślny korzysta z ustawienia Domyślny rdzeń ładowania w Gry PS2. W zestawie RA Domyślny na UDPFS oznacza Neutrino."
   HINT_DMA_MODE: Tryb transferu wewnętrznego HDD dla tej gry. Obniż go, jeśli gra się zacina lub zawiesza.
   HINT_DNAS_GAMEID: ID płyty dla gier online DNAS. Wczytaj z płyty odczytuje je z oryginalnej płyty.
   HINT_LOAD_FROM_DISC: Odczytuje ID DNAS z oryginalnej płyty w napędzie.

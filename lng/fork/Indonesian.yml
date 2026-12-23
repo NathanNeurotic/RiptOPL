@@ -546,7 +546,7 @@ translations:
   HINT_BDMCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (16 = 32 KB). Juga dipakai untuk HDD Internal (exFAT), PC CARD CF, dan UDPFS. 0 mematikannya. Biarkan 16 kecuali ada game yang bermasalah."
   HINT_HDDCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (8 = 16 KB). 0 mematikannya. Biarkan 8 kecuali ada game yang bermasalah."
   HINT_SMBCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (16 = 32 KB). 0 mematikannya. Biarkan 16 kecuali ada game yang bermasalah."
-  HINT_CORE_LOADER: "Core untuk game ini bila keduanya bisa. HTTP hanya untuk <OPL>. Default mengikuti Loader Core Bawaan di Game PS2."
+  HINT_CORE_LOADER: "Core untuk game ini bila keduanya bisa. HTTP hanya untuk <OPL>. Default mengikuti Loader Core Bawaan di Game PS2. Dengan paket RA, Default di UDPFS adalah Neutrino."
   HINT_DMA_MODE: Mode transfer HDD internal untuk game ini. Turunkan jika game tersendat atau macet.
   HINT_DNAS_GAMEID: ID disk untuk game online DNAS. Muat dari Disk membacanya dari disk asli.
   HINT_LOAD_FROM_DISC: Membaca ID DNAS dari disk asli di drive.

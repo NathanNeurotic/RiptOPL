@@ -531,7 +531,7 @@ translations:
   HINT_BDMCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (16 = 32 KB). A belső HDD (exFAT), a PC CARD CF és az UDPFS is ezt használja. A 0 kikapcsolja. Hagyja 16 értéken, hacsak egy játék nem működik rosszul."
   HINT_HDDCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (8 = 16 KB). A 0 kikapcsolja. Hagyja 8 értéken, hacsak egy játék nem működik rosszul."
   HINT_SMBCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (16 = 32 KB). A 0 kikapcsolja. Hagyja 16 értéken, hacsak egy játék nem működik rosszul."
-  HINT_CORE_LOADER: "A játék magja, ahol mindkettő használható. A HTTP csak <OPL> maggal megy. Az Alapértelmezett a PS2 játékok közti Alapértelmezett betöltő magot követi."
+  HINT_CORE_LOADER: "A játék magja, ahol mindkettő használható. A HTTP csak <OPL> maggal megy. Az Alapértelmezett a PS2 játékok közti Alapértelmezett betöltő magot követi. Az RA csomaggal UDPFS-en az Alapértelmezett a Neutrino."
   HINT_DMA_MODE: A belső HDD átviteli módja ehhez a játékhoz. Csökkentsd, ha a játék akad vagy lefagy.
   HINT_DNAS_GAMEID: Lemezazonosító DNAS online játékokhoz. A Betöltés lemezről az eredeti lemezről olvassa be.
   HINT_LOAD_FROM_DISC: A DNAS azonosítót a meghajtóban lévő eredeti lemezről olvassa be.

@@ -566,7 +566,7 @@ translations:
   HINT_BDMCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (16 = 32 KB). Cũng dùng cho ổ cứng trong (exFAT), PC CARD CF và UDPFS. 0 là tắt. Hãy để 16 trừ khi game chạy không ổn."
   HINT_HDDCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (8 = 16 KB). 0 là tắt. Hãy để 8 trừ khi game chạy không ổn."
   HINT_SMBCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (16 = 32 KB). 0 là tắt. Hãy để 16 trừ khi game chạy không ổn."
-  HINT_CORE_LOADER: "Lõi cho game này khi dùng được cả hai. HTTP chỉ chạy với <OPL>. Mặc định theo Lõi tải mặc định trong Game PS2."
+  HINT_CORE_LOADER: "Lõi cho game này khi dùng được cả hai. HTTP chỉ chạy với <OPL>. Mặc định theo Lõi tải mặc định trong Game PS2. Với bộ RA, Mặc định trên UDPFS là Neutrino."
   HINT_DMA_MODE: Chế độ truyền của HDD trong cho trò chơi này. Hạ xuống nếu trò chơi giật hoặc treo.
   HINT_DNAS_GAMEID: ID đĩa cho trò chơi trực tuyến DNAS. Nạp từ đĩa sẽ đọc nó từ đĩa gốc.
   HINT_LOAD_FROM_DISC: Đọc ID DNAS từ đĩa gốc trong ổ.

@@ -549,7 +549,7 @@ translations:
   HINT_BDMCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (16 = 32 KB). Gigamit usab para sa Internal HDD (exFAT), PC CARD CF ug UDPFS. Ang 0 mopalong niini. Biyai sa 16 gawas kon dunay dula nga magka-problema."
   HINT_HDDCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (8 = 16 KB). Ang 0 mopalong niini. Biyai sa 8 gawas kon dunay dula nga magka-problema."
   HINT_SMBCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (16 = 32 KB). Ang 0 mopalong niini. Biyai sa 16 gawas kon dunay dula nga magka-problema."
-  HINT_CORE_LOADER: "Ang core para niining dulaa kon puwede ang duha. Sa <OPL> ra ang HTTP. Ang Default mosunod sa Default nga Loader Core sa Mga Dula sa PS2."
+  HINT_CORE_LOADER: "Ang core para niining dulaa kon puwede ang duha. Sa <OPL> ra ang HTTP. Ang Default mosunod sa Default nga Loader Core sa Mga Dula sa PS2. Sa RA kit, Neutrino ang Default sa UDPFS."
   HINT_DMA_MODE: Transfer mode sa internal HDD alang niining dula. Paubsa kini kung mag-utal o mo-freeze ang dula.
   HINT_DNAS_GAMEID: Disc ID alang sa DNAS online nga dula. Basahon kini sa Load From Disc gikan sa orihinal nga disc.
   HINT_LOAD_FROM_DISC: Basahon ang DNAS ID gikan sa orihinal nga disc sa drive.

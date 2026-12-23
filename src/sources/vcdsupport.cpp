@@ -2253,7 +2253,9 @@ int VcdSupport::equipBdma(int source, int mode, char *diag, int diagSize, const 
     char *mod0 = vcdLoadSourceFile(src0, &size0);
     char *mod1 = vcdLoadSourceFile(src1, &size1);
     if (mod0 == NULL || mod1 == NULL) {
-        r = -3;
+        if (diag != NULL && diagSize > 0)
+            snprintf(diag, diagSize, "Cannot read %s.", mod0 == NULL ? src0 : src1);
+        r = -4;
     } else if (vcdMcHasSpace(mcDir, size0 + size1) == 0) {
         r = -2;
     } else {

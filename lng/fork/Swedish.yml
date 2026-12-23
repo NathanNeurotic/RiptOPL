@@ -542,7 +542,7 @@ translations:
   HINT_BDMCACHE: "Spelar bara roll medan ett spel körs och har inget med spellistor att göra. Spelets små skivläsningar kommer från en buffert med så här många block på 2 KB (16 = 32 KB). Används även för intern HDD (exFAT), PC CARD CF och UDPFS. 0 stänger av den. Låt den stå på 16 om inget spel krånglar."
   HINT_HDDCACHE: "Spelar bara roll medan ett spel körs och har inget med spellistor att göra. Spelets små skivläsningar kommer från en buffert med så här många block på 2 KB (8 = 16 KB). 0 stänger av den. Låt den stå på 8 om inget spel krånglar."
   HINT_SMBCACHE: "Spelar bara roll medan ett spel körs och har inget med spellistor att göra. Spelets små skivläsningar kommer från en buffert med så här många block på 2 KB (16 = 32 KB). 0 stänger av den. Låt den stå på 16 om inget spel krånglar."
-  HINT_CORE_LOADER: "Kärnan för det här spelet där båda går. HTTP är bara för <OPL>. Standard följer Standardladdarkärna under PS2-spel."
+  HINT_CORE_LOADER: "Kärnan för det här spelet där båda går. HTTP är bara för <OPL>. Standard följer Standardladdarkärna under PS2-spel. Med RA-paketet är Standard på UDPFS Neutrino."
   HINT_DMA_MODE: Överföringsläge för den interna HDD:n för det här spelet. Sänk det om spelet hackar eller fryser.
   HINT_DNAS_GAMEID: Skiv-ID för DNAS-onlinespel. Läs från skiva läser det från originalskivan.
   HINT_LOAD_FROM_DISC: Läser DNAS-ID:t från originalskivan i enheten.

@@ -443,7 +443,7 @@ translations:
   HINT_BDMCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (16 = 32 KB). Tamén se usa para o HDD interno (exFAT), PC CARD CF e UDPFS. 0 desactívao. Déixao en 16 salvo que un xogo falle."
   HINT_HDDCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (8 = 16 KB). 0 desactívao. Déixao en 8 salvo que un xogo falle."
   HINT_SMBCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (16 = 32 KB). 0 desactívao. Déixao en 16 salvo que un xogo falle."
-  HINT_CORE_LOADER: "O núcleo para este xogo cando ambos son posibles. HTTP só funciona con <OPL>. Predeterminado segue o Núcleo do cargador predeterminado de Xogos de PS2."
+  HINT_CORE_LOADER: "O núcleo para este xogo cando ambos son posibles. HTTP só funciona con <OPL>. Predeterminado segue o Núcleo do cargador predeterminado de Xogos de PS2. Co paquete RA, Predeterminado en UDPFS é Neutrino."
   HINT_DMA_MODE: Modo de transferencia do HDD interno para este xogo. Báixeo se o xogo vai a saltos ou se conxela.
   HINT_DNAS_GAMEID: ID do disco para xogos en liña DNAS. Cargar desde o disco leo do disco orixinal.
   HINT_LOAD_FROM_DISC: Le o ID DNAS do disco orixinal da unidade.

@@ -576,7 +576,7 @@ translations:
   HINT_BDMCACHE: "Contează doar cât timp rulează un joc și nu are legătură cu listele de jocuri. Citirile mici de pe disc ale jocului vin dintr-un buffer cu atâtea blocuri de 2 KB (16 = 32 KB). Folosit și pentru HDD intern (exFAT), PC CARD CF și UDPFS. 0 îl oprește. Lasă-l la 16 dacă niciun joc nu are probleme."
   HINT_HDDCACHE: "Contează doar cât timp rulează un joc și nu are legătură cu listele de jocuri. Citirile mici de pe disc ale jocului vin dintr-un buffer cu atâtea blocuri de 2 KB (8 = 16 KB). 0 îl oprește. Lasă-l la 8 dacă niciun joc nu are probleme."
   HINT_SMBCACHE: "Contează doar cât timp rulează un joc și nu are legătură cu listele de jocuri. Citirile mici de pe disc ale jocului vin dintr-un buffer cu atâtea blocuri de 2 KB (16 = 32 KB). 0 îl oprește. Lasă-l la 16 dacă niciun joc nu are probleme."
-  HINT_CORE_LOADER: "Nucleul acestui joc, unde sunt posibile ambele. HTTP merge doar cu <OPL>. Implicit urmează Nucleu de încărcare implicit din Jocuri PS2."
+  HINT_CORE_LOADER: "Nucleul acestui joc, unde sunt posibile ambele. HTTP merge doar cu <OPL>. Implicit urmează Nucleu de încărcare implicit din Jocuri PS2. Cu pachetul RA, Implicit pe UDPFS înseamnă Neutrino."
   HINT_DMA_MODE: Modul de transfer al HDD-ului intern pentru acest joc. Coboară-l dacă jocul se sacadează sau se blochează.
   HINT_DNAS_GAMEID: ID-ul discului pentru jocurile online DNAS. Încarcă de pe disc îl citește de pe discul original.
   HINT_LOAD_FROM_DISC: Citește ID-ul DNAS de pe discul original din unitate.

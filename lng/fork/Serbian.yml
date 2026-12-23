@@ -432,7 +432,7 @@ translations:
   HINT_BDMCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (16 = 32 KB). Koristi se i za unutrašnji HDD (exFAT), PC CARD CF i UDPFS. 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
   HINT_HDDCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (8 = 16 KB). 0 ga isključuje. Ostavite 8 osim ako igra ne radi kako treba."
   HINT_SMBCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (16 = 32 KB). 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
-  HINT_CORE_LOADER: "Jezgro za ovu igru gde su oba moguća. HTTP radi samo sa <OPL>. Podrazumevano prati Podrazumevano jezgro učitavača u PS2 igre."
+  HINT_CORE_LOADER: "Jezgro za ovu igru gde su oba moguća. HTTP radi samo sa <OPL>. Podrazumevano prati Podrazumevano jezgro učitavača u PS2 igre. Uz RA paket Podrazumevano na UDPFS-u znači Neutrino."
   HINT_DMA_MODE: Režim prenosa unutrašnjeg HDD-a za ovu igru. Smanjite ga ako igra secka ili se zamrzava.
   HINT_DNAS_GAMEID: ID diska za DNAS onlajn igre. Učitaj sa diska ga čita sa originalnog diska.
   HINT_LOAD_FROM_DISC: Čita DNAS ID sa originalnog diska u uređaju.
@@ -999,7 +999,7 @@ translations:
   PANELCOLOR: "Okvir menija"
   HINT_PANELCOLOR: "Boja okvira iza menija i lista. Dok je ne promenite, prati Boju pozadine. Resetuj Boje to vraća."
   PANEL_OPACITY: "Neprovidnost okvira"
-  HINT_PANEL_OPACITY: "Koliko su neprovidni okviri iza menija i lista. Manje propušta pozadinu."
+  HINT_PANEL_OPACITY: "Koliko su neprovidni okviri iza menija i lista. Niža vrednost čini pozadinu vidljivijom."
   POPS_UDPFS_NET_ERR_IO: "Greška pri upisivanju UDPFS mrežnih podešavanja za POPSTARTER na memorijsku karticu."
   LAUNCH_NEUTRINO_DISC: "Pokreni disk Neutrinom"
   DISC_NEUTRINO_MISSING: "Neutrino nije pronađen. Instalirajte ceo paket ili podesite Neutrino putanju."

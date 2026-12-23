@@ -560,7 +560,7 @@ translations:
   HINT_BDMCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (16 = 32 KB). Ginagamit din para sa Internal HDD (exFAT), PC CARD CF at UDPFS. Pinapatay ito ng 0. Iwanan sa 16 maliban kung may larong nagkakaproblema."
   HINT_HDDCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (8 = 16 KB). Pinapatay ito ng 0. Iwanan sa 8 maliban kung may larong nagkakaproblema."
   HINT_SMBCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (16 = 32 KB). Pinapatay ito ng 0. Iwanan sa 16 maliban kung may larong nagkakaproblema."
-  HINT_CORE_LOADER: "Ang core para sa larong ito kung puwede ang dalawa. Sa <OPL> lang gumagana ang HTTP. Sinusunod ng Default ang Default na Loader Core sa Mga Larong PS2."
+  HINT_CORE_LOADER: "Ang core para sa larong ito kung puwede ang dalawa. Sa <OPL> lang gumagana ang HTTP. Sinusunod ng Default ang Default na Loader Core sa Mga Larong PS2. Sa RA kit, Neutrino ang Default sa UDPFS."
   HINT_DMA_MODE: Transfer mode ng internal HDD para sa larong ito. Ibaba ito kung nauutal o nagfi-freeze ang laro.
   HINT_DNAS_GAMEID: Disc ID para sa mga DNAS online na laro. Binabasa ito ng Load From Disc mula sa orihinal na disc.
   HINT_LOAD_FROM_DISC: Binabasa ang DNAS ID mula sa orihinal na disc sa drive.
