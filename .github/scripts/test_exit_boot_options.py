@@ -292,14 +292,13 @@ static void sceSifExitRpc(void) {}
 static void FlushCache(int which) { (void)which; }
 static void launchDiagMark(int stage) { (void)stage; }
 static void launchDiagRefuse(int code) { (void)code; }
-static int ExecPS2(void *entry, void *gp, int argc, char **argv) {
-    (void)entry; (void)gp;
+static void sysExecPS2(void *entry, int argc, char **argv) {
+    (void)entry;
     int i;
     execCalls++;
     capturedArgc = argc;
     assert(argc <= 6);
     for (i = 0; i < argc; i++) snprintf(captured[i], sizeof(captured[i]), "%s", argv[i]);
-    return 0;
 }
 ''' + function(elf_parent, "static int sysLoadELFCommon(") + function(elf_parent, "int sysLoadELFAppFallback(") + r'''
 static void resetParent(void) {
