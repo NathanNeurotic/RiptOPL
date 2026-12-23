@@ -689,6 +689,8 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
     }
     if (fd >= 0 && close(fd) < 0)
         ulError = EIO;
+    if (ulError != 0)
+        id = 0; // all of ul.cfg or nothing: deleting or renaming one of its games writes it anew from this list
 
     if (newlist != NULL) {
         // copy the dlist into the list, then append the folder rows after the games

@@ -108,9 +108,10 @@ int main() {
     reset(); contents.resize(65); fileSize = 1; listsIso(0); assert(reads == 0);
     reset(); fileSize = -1; listsIso(0); assert(reads == 0);
     reset(); fileSize = INT_MAX - INT_MAX % 64; listsIso(0); assert(reads == 0);
-    reset(); failAt = 75; listsIso(1);
-    reset(); zeroAt = 75; listsIso(1);
-    reset(); failClose = true; listsIso(2);
+    // Half a list would be written back as the whole ul.cfg when one of its games is deleted or renamed.
+    reset(); failAt = 75; listsIso(0);
+    reset(); zeroAt = 75; listsIso(0);
+    reset(); failClose = true; listsIso(0);
     // Nothing else to list: the caller hears of the error.
     reset(); failAt = 0;
     { base_game_info_t *none = nullptr; int n = 0, s = -2; assert(sbReadList(&none, "mass0:/", "", &s, &n) == 0 && !none && s == -2 && sbReadListErrno == EIO); }
