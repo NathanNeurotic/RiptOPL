@@ -1529,8 +1529,7 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
 #ifdef RETROACHIEVEMENTS
     // In-game reset with the OPL core's combos: 0x0F06 is L1+L2+R1+R2+L3+R3, the usual power-off and the old setting's
     // reset. It can only restart the console, whatever IGR Path says. A typed -igr= comes later and wins. Neutrino's own
-    // small menu (-igrmenu=) stays unused: in native video it did not show (Black on a PS2), and games that switch to
-    // progressive scan go black with it (NULD issue 85).
+    // small menu (-igrmenu=) stays unused: games that switch to progressive scan go black with it (NULD issue 85).
     static char igrArg[16], igrPowerArg[16], igrExitArg[] = "-igrexit=rom0:OSDSYS";
     if (sysNeutrinoIgr && !physicalDisc && argc + 3 <= argvMax) {
         snprintf(igrArg, sizeof(igrArg), "-igr=%d", gIgrAltCombo == 0 ? IGR_COMBO_DEFAULT_MASK : gIgrAltCombo == 1 ? 0x0F06 : gIgrAltCombo);

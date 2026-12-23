@@ -102,9 +102,8 @@ are not available, and an MMCE card stays on the game's card (**IGR Bootcard Slo
 switches it off for a game, and an `-igr=` typed in the launch arguments replaces RiptOPL's. It is left out for
 physical discs, and when the start has no room left for its arguments.
 
-That Neutrino also has a small menu of its own (`-igrmenu=`). RiptOPL doesn't use it: in the game's own video mode it
-did not show up in Black on a PS2, and games that switch to progressive scan are reported to turn black with it
-([NULD #85](https://github.com/danielnuld/nuld/issues/85)).
+That Neutrino also has a small menu of its own (`-igrmenu=`). RiptOPL doesn't use it: games that switch to progressive
+scan are reported to turn black with it ([NULD #85](https://github.com/danielnuld/nuld/issues/85)).
 
 PS1 titles are a separate case again: they run under POPSTARTER or Ember, each of which has its own
 independent IGR behaviour built into that binary. RiptOPL's hook is not involved. See
