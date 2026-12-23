@@ -110,6 +110,16 @@ struct dirTocEntry
     char filename[128];  // 33
 } __attribute__((packed));
 
+// ISO 9660 path table record. The next one follows the name, padded to an even length.
+struct pathTableEntry
+{
+    u8 nameLength;    // 0, 0 after the last record
+    u8 extAttrLength; // 1
+    u32 dirLBA;       // 2
+    u16 parent;       // 6, number of the parent directory's record, counted from 1
+    char name[];      // 8
+} __attribute__((packed));
+
 typedef void (*StmCallback_t)(int failed); // failed: the fill's read ended in SCECdErREAD
 
 // Internal (common) function prototypes
