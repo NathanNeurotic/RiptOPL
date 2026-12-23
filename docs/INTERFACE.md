@@ -67,7 +67,6 @@ scene over the built-in PSBBN backdrop and per-game background art, and over the
 and dialog plasma. Foreground elements stay above the effect. Launching a game or app adds a 0.7-second
 convergence before the fade. **Off** keeps the static backdrops and original fade. On by default and
 saved as `ambient_effects=1`.
-*Not yet tested on hardware.*
 
 In the flow views, Left/Right browse covers. Coverflow shows devices in a left vertical list and
 Up/Down switches them immediately; PSBBN Flow keeps its existing device navigation. Grid wraps between
@@ -78,7 +77,6 @@ L1/R1 move 2 titles in Coverflow (3), 4 in Coverflow (5) and 1 in PSBBN Flow; Li
 25-frame glide. All four views share the editable palette, artwork and audio settings.
 Theme authors declare views with `views=` and `<view>.` blocks; see the
 [Theme Engine reference](THEME_ENGINE.md#views-multi-view-themes--this-fork). Idea and design: [KrahJohlito](https://github.com/KrahJohlito).
-**NOT TESTED on hardware.**
 
 ---
 

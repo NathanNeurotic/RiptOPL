@@ -133,7 +133,7 @@ side for half a second and the selected case turns over to its back cover (`COV2
 leans; it stays turned until the stick turns it home. *Settings → Theme & Artwork → Theme → Layout Settings → Grid
 Layout* swaps the theme's shape for 4 x 2, 5 x 2, 3 x 2 Large or 6 x 3 Compact (6 x 2, 7 x 2, 5 x 2 and
 8 x 3 on a 16:9 picture), and *Dim Side Covers* there makes the vignette full strength. Idea: [KrahJohlito](https://github.com/KrahJohlito)
-(multi-view themes); grid pages, slide, selection, vignette, case flip, sidebar, tiles and layouts: [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED on hardware.
+(multi-view themes); grid pages, slide, selection, vignette, case flip, sidebar, tiles and layouts: [akilluminati47](https://gitlab.com/akilluminati247).
 
 | Property | Grid behavior |
 | --- | --- |

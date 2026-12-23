@@ -223,7 +223,7 @@ into the picture the game is showing, which it finds through the same GS write b
   (`mod_storage_location_list`) get the menu without this page in editions that embed it in the EE core.
   Their cheats run as ticked before launch.
 
-Credit for the menu, silent pause, framebuffer restore (implemented here as its own module instead of inside CDVDMAN) and Achievements with Left To Hunt belongs to **[akilluminati47](https://gitlab.com/akilluminati247)**, building on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu (danielnuld/ps2-launcher, AFL-3.0); the Cheats page is new here. **NOT TESTED on hardware** yet: please report games where pausing misbehaves.
+Credit for the menu, silent pause, framebuffer restore (implemented here as its own module instead of inside CDVDMAN) and Achievements with Left To Hunt belongs to **[akilluminati47](https://gitlab.com/akilluminati247)**, building on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu (danielnuld/ps2-launcher, AFL-3.0); the Cheats page is new here. Please report games where pausing misbehaves.
 
 ---
 

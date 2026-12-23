@@ -1,8 +1,7 @@
 # Game library: All Games, recents, hiding, deleting and art
 
 These library features (credit: **[akilluminati47](https://gitlab.com/akilluminati247)**) landed in RiptOPL #99 and Open-PS2-Loader #1084 on
-2026-10-28. Both editions behave the same way. They have passed host tests only and are
-**NOT TESTED on hardware**.
+2026-10-28. Both editions behave the same way.
 
 | Feature | Where | Saved as |
 | --- | --- | --- |
