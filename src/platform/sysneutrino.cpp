@@ -1157,6 +1157,10 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
     // RA kit's bsd-ata.toml also loads, and the game's own network drivers faked (bsd-udpbd-hdd.toml).
     // A -bsd= of the user's own comes after ours and wins (Neutrino keeps the last), so its DEV9 stays.
     // A kit without bsd-ata-net.toml keeps the hidden DEV9 and -bsd=ata, as before.
+    // A game elsewhere needs the same sharing to see its virtual hard drive (-ata0=).
+    char drive[4];
+    const bool driveGame = !hddGame && !networkGame && neutrinoArgActiveValue(extraArgs, "-ata0=", drive, sizeof(drive)) &&
+                           strcmp(drive, "no");
     hddGame = hddGame && !networkGame && !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-bsd=") &&
               !neutrinoArgHasActiveFlag(extraArgs, "-bsd=");
     if (hddGame) {
@@ -1167,15 +1171,16 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
         else
             close(fd);
     }
+    const bool shared = hddGame || driveGame;
     const char *dev9 = "\"i_dev9_hidden\"";
     if (networkGame)
         dev9 = "";
-    else if (hddGame)
+    else if (shared)
         dev9 = "\"i_dev9_ns\"";
     len = snprintf(text, sizeof(text), "# Written by RiptOPL for an RA launch through ORBIT Neutrino. Safe to delete.\n"
                                        "name = \"RiptOPL RA\"\ndepends = [%s%s%s%s%s]\n",
                    dev9, userCfg[0] && !networkGame ? ", " : "", userCfg[0] ? "\"" : "", userCfg, userCfg[0] ? "\"" : "");
-    if (hddGame)
+    if (shared)
         len += snprintf(text + len, sizeof(text) - len,
                         "[[fake]]\nfile = \"ENT_SMAP.IRX\"\nname = \"ent_smap\"\nversion = 0x021f\nloadrv = 0\nstartrv = 2\n"
                         "[[fake]]\nfile = \"SMAP.IRX\"\nname = \"INET_SMAP_driver\"\nversion = 0x0219\nloadrv = 0\nstartrv = 2\n");
@@ -1204,15 +1209,16 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 
 // The virtual hard drive's files, typed in the advanced arguments. Neutrino opens them on the game's own device and ends
 // the start when it can't, after the menu is gone. So a path without a device means the game's, and a file that can't
-// work is left out and named while the menu is still there. The internal drive can't be real and virtual at once, and
-// Neutrino only reads from SMB and NFS.
+// work is left out and named while the menu is still there. The internal drive can't be real and virtual at once,
+// Neutrino only reads from SMB and NFS, and the UDPFS image mode (udpfsbd) has no setup that lets the game see a drive.
 static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *deviceName, const char *path, const char *extraArgs, int checkOnly)
 {
     static const char *const flags[] = {"-ata0=", "-ata0id=", "-ata1="};
     static char args[3][192]; // outlives argv[] until the ExecPS2 handoff
     const char *colon = strchr(path, ':');
     const int root = colon != NULL ? (int)(colon - path) + 1 : 0; // "mass0:"
-    const int possible = root && strcmp(deviceName, "ata") && strcmp(deviceName, "apa") && strcmp(deviceName, "smb") && strcmp(deviceName, "nfs");
+    const int possible = root && strcmp(deviceName, "ata") && strcmp(deviceName, "apa") && strcmp(deviceName, "smb") && strcmp(deviceName, "nfs") &&
+                         strcmp(deviceName, "udpfsbd");
 
     for (int i = 0; i < 3 && argc < argvMax; i++) {
         char typed[160];
@@ -1524,7 +1530,18 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     int globalBreak = 0, gameBreak = 0;
     argc = appendArgTokens(argv, argc, argvMax, globalArgsBuf, sizeof(globalArgsBuf), gNeutrinoArgs, 0, &globalBreak);
     argc = appendArgTokens(argv, argc, argvMax, extraArgsBuf, sizeof(extraArgsBuf), extraArgs, 0, &gameBreak);
+    const int withoutDrive = argc;
     argc = neutrinoAppendDrive(argv, argc, argvMax, deviceName, path, extraArgs, checkOnly);
+    // For a game over the network Neutrino hides the expansion bay, and a virtual drive with it: its "-hdd" setups do
+    // not. A Neutrino without those files shares the bay by itself.
+    const int fileServer = !strcmp(deviceName, "udpfs");
+    if (argc > withoutDrive && argc < argvMax && (fileServer || !strcmp(deviceName, "udpbd")) &&
+        sysSyncNeutrinoUdpfsToml(neutrinoPath, fileServer ? "udpfs-hdd" : "udpbd-hdd") == 0) {
+        static char noFs[] = "-bsdfs=no"; // Neutrino only knows by itself that plain "udpfs" has no file system layer
+        snprintf(bsd, sizeof(bsd), "-bsd=%s-hdd", deviceName);
+        if (fileServer)
+            argv[argc++] = noFs;
+    }
     // Cheats (sysNeutrinoHandCheats): after the user's own options, so the -cfg Neutrino keeps -- its
     // last -- is ours, which loads theirs through `depends`. Only for the game the file was written for.
     if (sysNeutrinoCheatArg[0] != '\0' && startup != NULL && !strcmp(startup, sysNeutrinoCheatStartup)) {

@@ -5,7 +5,8 @@ the launch will pass -- including a per-game -logo -- and Back stays in the menu
 warning. Autolaunch (no GUI) and the real handoff never ask.
 
 And the virtual hard drive's files: a path without a device is the game's own, and a file Neutrino could not
-open is left out and named while the menu is still there.
+open is left out and named while the menu is still there. A game over the network gets Neutrino's setup that lets it
+see that drive; the plain ones hide the expansion bay.
 """
 from pathlib import Path
 import re
@@ -59,7 +60,7 @@ harness = r'''
 #include "include/elfldr_args.h"
 
 #define LOG(...) ((void)0)
-#define NET_BOOT_UDPFS 2
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 #define LAUNCHDIAG_REFUSE_ARGS 1
 #define LAUNCHDIAG_REFUSE_CORE_ARGV 2
 #define _STR_NEUTRINO_LAUNCH_ARGS_OVERFLOW 7
@@ -80,14 +81,16 @@ static void (*sysNeutrinoRANetDown)(void); /* the RA-only pre-handoff network re
 static int sysNeutrinoRADirOnNetwork(const char *p, const char *a) { (void)p; (void)a; return 0; }
 #endif
 static char lastArgs[14][256];
-static int bdmGetLoadedNetProtocol(void) { return 0; }
+static int netProtocol, hddSetups = 1; /* this Neutrino has the bsd-*-hdd.toml files */
+static int bdmGetLoadedNetProtocol(void) { return netProtocol; }
+static int sysSyncNeutrinoUdpfsToml(const char *, const char *name) { return hddSetups && strstr(name, "-hdd") ? 0 : -1; }
 static int convertCompatmaskToModes(int mask, char *out, int size) { return mask > 0 ? snprintf(out, size, "%d", mask) : (out[0] = 0); }
 static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NEUTRINO_UNTRACKED; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
 static char leftOut[192];
 static int leftOutCalls;
 static void guiMsgBoxMissing(const char *msg, const char *path) { (void)msg; snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
-static int open(const char *path, int flags) { (void)flags; return !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") ? 3 : -1; }
+static int open(const char *path, int flags) { (void)flags; return !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") || !strcmp(path, "udpfs:/HDD/hdd0.img") ? 3 : -1; }
 static void close(int fd) { (void)fd; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }
 static void launchDiagMark(int stage) { (void)stage; }
@@ -147,10 +150,37 @@ static int drive(const char *driver, const char *path, const char *global, const
     return 1;
 }
 
+/* The storage setup one launch names, with every -bsd= and -bsdfs= it passes. */
+static int setup(const char *driver, const char *path, const char *game, const char *want)
+{
+    char got[128] = "";
+    sysRunNeutrinoLaunch(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    for (int i = 0; i < lastArgc; i++)
+        if (!strncmp(lastArgs[i], "-bsd", 4))
+            snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
+    if (!strcmp(got, want))
+        return 0;
+    printf("FAIL setup for '%s' on %s: got '%s', want '%s'\n", game, driver, got, want);
+    return 1;
+}
+
 int main(void)
 {
     int failures = 0;
-    const char *usb = "mass0:/DVD/Game.iso";
+    const char *usb = "mass0:/DVD/Game.iso", *udpfs = "udpfs:/DVD/Game.iso";
+    failures += drive("udpfs", udpfs, "", "-ata0=HDD/hdd0.img", "-ata0=udpfs:/HDD/hdd0.img ", "");
+    failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img", "-bsd=udpfs-hdd -bsdfs=no ");
+    failures += setup("udpfs", udpfs, "", "-bsd=udpfs ");
+    failures += setup("udpfs", udpfs, "-ata0=HDD/gone.img", "-bsd=udpfs ");
+    failures += setup("udp", usb, "-ata0=HDD/hdd0.img", "-bsd=udpbd-hdd ");
+    failures += setup("usb", usb, "-ata0=HDD/hdd0.img", "-bsd=usb ");
+    hddSetups = 0;
+    failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img", "-bsd=udpfs ");
+    hddSetups = 1;
+    netProtocol = NET_BOOT_UDPFS;
+    failures += drive("udp", usb, "", "-ata0=HDD/hdd0.img", "", "mass0:/HDD/hdd0.img"); /* image mode: no such setup */
+    failures += setup("udp", usb, "-ata0=HDD/hdd0.img", "-bsd=udpfsbd ");
+    netProtocol = NET_BOOT_UDPBD;
     failures += drive("usb", usb, "-ata0=HDD/hdd0.img", "", "-ata0=mass0:/HDD/hdd0.img ", "");
     failures += drive("usb", usb, "-ata0=/HDD/hdd0.img", "", "-ata0=mass0:/HDD/hdd0.img ", "");
     failures += drive("usb", usb, "-ata0=HDD/gone.img", "-ata0=mass0:/HDD/two.img", "-ata0=mass0:/HDD/two.img ", ""); /* the game's own wins */
