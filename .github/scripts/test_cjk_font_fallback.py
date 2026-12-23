@@ -16,11 +16,12 @@ fontsystem = (root / "include/fontsystem.h").read_text(encoding="utf-8")
 language = (root / "src/core/lang.cpp").read_text(encoding="utf-8")
 header = (root / "include/fntsys.h").read_text(encoding="utf-8")
 start = "    // Select a second face only for characters missing from the active font."
-end = "    // calc page id and in-page index from glyph id"
+end = "    // do not call on every char of every font rendering call"
 assert font.count(start) == 1 and font.count(end) == 1
 selection = font.split(start, 1)[1].split(end, 1)[0]
 assert "FT_Get_Char_Index(font->face, gid) == 0" in selection
-assert "FT_Get_Char_Index(fonts_[fallbackFontId_].face, gid) != 0" in selection
+assert "{fallbackFontId_, FNT_DEFAULT, builtinFontId_}" in selection
+assert "builtinFontId_ = loadFile(NULL, FNTSYS_DEFAULT_SIZE);" in font  # the face a translation's font replaces
 assert "int fntLoadFallback(char *path)" in font
 assert "int fntLoadFallback(char *path);" in header
 assert "int loadFallback(char *path);" in fontsystem
@@ -42,14 +43,15 @@ harness = r"""
 #define FNT_MAX_COUNT 16
 typedef struct { int isValid; void *face; } font_t;
 static font_t fonts_[FNT_MAX_COUNT];
-static int fallbackFontId_ = -1;
-/* Fake font: 1 = Latin + Japanese; 2 = Japanese + Greek; 3 = Latin. */
+static int fallbackFontId_ = -1, builtinFontId_ = -1;
+/* Fake font: 1 = Latin + Japanese; 2 = Japanese + Greek; 3 = Latin; 4 = Latin + the quote mark U+00AB. */
 static int FT_Get_Char_Index(void *face, uint32_t cp)
 {
     uintptr_t id = (uintptr_t)face;
     if (id == 1) return cp == 0x3042 || cp == 'A';
     if (id == 2) return cp == 0x3042 || cp == 0x03A9;
     if (id == 3) return cp == 'A';
+    if (id == 4) return cp == 0xAB || cp == 'A';
     return 0;
 }
 static font_t *resolve(font_t *font, uint32_t gid)
@@ -84,18 +86,27 @@ int main(void)
     fonts_[0].isValid = 0;
     fallbackFontId_ = -1;
     assert(resolve(&fonts_[3], 0x3042) == &fonts_[3]); /* Safe if the menu font is unavailable. */
+    /* A translation's font without a mark its texts use (Russian, its quotes): the built-in font draws it. */
+    fonts_[0] = (font_t){1, (void*)1};
+    fonts_[4] = (font_t){1, (void*)4};
+    builtinFontId_ = 4;
+    assert(resolve(&fonts_[0], 0xAB) == &fonts_[4]);
+    assert(resolve(&fonts_[3], 0xAB) == &fonts_[4]); /* A theme font borrows it too. */
+    assert(resolve(&fonts_[0], 0x3042) == &fonts_[0]); /* Its own characters stay its own. */
+    fallbackFontId_ = 1;
+    assert(resolve(&fonts_[0], 0xAB) == &fonts_[4]); /* Also when a CJK font without it is there. */
     return 0;
 }
 """
 with tempfile.TemporaryDirectory(prefix="cjk-font-test-") as td:
     temp_path = pathlib.Path(td)
-    source = temp_path / "fallback.c"
+    source = temp_path / "fallback.cpp"
     binary = temp_path / ("fallback.exe" if os.name == "nt" else "fallback")
     source.write_text(harness, encoding="utf-8")
-    cc = os.environ.get("CC", "gcc" if os.name == "nt" else "cc")
+    cxx = os.environ.get("CXX", "c++")
     subprocess.run(
-        [cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-o", str(binary), str(source)],
+        [cxx, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-o", str(binary), str(source)],
         check=True,
     )
     subprocess.run([str(binary)], check=True)
-print("PASS: CJK fallback is opt-in, font-preserving and selected only for missing Unicode glyphs")
+print("PASS: a second font is used only for characters the active one lacks: optional CJK, menu font, built-in font")
