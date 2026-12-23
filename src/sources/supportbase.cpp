@@ -581,7 +581,7 @@ static int sbDedupFolderList(struct game_list_t **head)
 
 int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *gamecount)
 {
-    int fd = -1, size, id = 0, ulError = 0;
+    int fd = -1, id = 0, ulError = 0;
     int count, cdRet, dvdRet;
     char path[256];
     const int atRoot = (sub == NULL || sub[0] == '\0');
@@ -641,89 +641,55 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
 
     // count and process games in ul.cfg -- a device-ROOT concept (USBLD split games live at the
     // library root); never present or scanned inside a browse subfolder.
+    const int recordSize = sizeof(USBExtreme_game_entry_t);
+    int ulEntries = 0;
     if (atRoot && fsize != NULL) {
         snprintf(path, sizeof(path), "%sul.cfg", prefix);
         fd = openFile(path, O_RDONLY);
     }
     if (fd >= 0) {
-        USBExtreme_game_entry_t GameEntry;
-
-        if (count < 0)
-            count = 0;
-        size = getFileSize(fd);
-        const int recordSize = sizeof(USBExtreme_game_entry_t);
-        const int maxEntries = INT_MAX / sizeof(base_game_info_t);
-        const int ulEntries = size >= 0 ? size / recordSize : 0;
-        if (size < 0)
+        newfsize = getFileSize(fd);
+        if (newfsize < 0)
             ulError = EIO;
-        else if (size % recordSize != 0)
-            ulError = EINVAL;
-        else if (count > maxEntries - fcount || ulEntries > maxEntries - fcount - count)
+        else if (newfsize / recordSize > (int)(INT_MAX / sizeof(base_game_info_t)) - fcount - count)
             ulError = EOVERFLOW;
-        else {
-            newfsize = size;
-            count += ulEntries;
-        }
-
-        int total = (count > 0 ? count : 0) + fcount;
-        if (ulError == 0 && total > 0) {
-            if ((newlist = (base_game_info_t *)malloc(sizeof(base_game_info_t) * total)) != NULL) {
-                memset(newlist, 0, sizeof(base_game_info_t) * total);
-
-                while (size >= recordSize) {
-                    int received = 0;
-                    while (received < recordSize) {
-                        int got = read(fd, (char *)&GameEntry + received, recordSize - received);
-                        if (got <= 0 || got > recordSize - received) {
-                            ulError = EIO;
-                            break;
-                        }
-                        received += got;
-                    }
-                    if (ulError != 0)
-                        break;
-                    size -= recordSize;
-                    base_game_info_t *g = &newlist[id++];
-
-                    // to ensure no leaks happen, we copy manually and pad the strings
-                    memcpy(g->name, GameEntry.name, UL_GAME_NAME_MAX);
-                    g->name[UL_GAME_NAME_MAX] = '\0';
-                    memcpy(g->startup, GameEntry.startup, GAME_STARTUP_MAX);
-                    g->startup[GAME_STARTUP_MAX] = '\0';
-                    g->extension[0] = '\0';
-                    g->parts = GameEntry.parts;
-                    g->media = GameEntry.media;
-                    g->format = GAME_FORMAT_USBLD;
-                    g->sizeMB = 0;
-
-                    /* TODO: size calculation is very slow
-                    implmented some caching, or do not touch at all */
-
-                    // calculate total size for individual game
-                    /*int ulfd = 1;
-                    u8 part;
-                    unsigned int name_checksum = USBA_crc32(g->name);
-
-                    for (part = 0; part < g->parts && ulfd >= 0; part++) {
-                        snprintf(path, sizeof(path), "%sul.%08X.%s.%02x", prefix, name_checksum, g->startup, part);
-                        ulfd = openFile(path, O_RDONLY);
-                        if (ulfd >= 0) {
-                            g->sizeMB += (getFileSize(ulfd) >> 20);
-                            close(ulfd);
-                        }
-                    }*/
-                }
-            }
-        }
-        if (close(fd) < 0)
-            ulError = EIO;
-    } else if (count + fcount > 0) {
-        newlist = (base_game_info_t *)malloc(sizeof(base_game_info_t) * (count + fcount));
-        if (newlist != NULL)
-            memset(newlist, 0, sizeof(base_game_info_t) * (count + fcount));
+        else
+            ulEntries = newfsize / recordSize; // the start of a record that was cut off is no game
     }
 
-    const int total = (count > 0 ? count : 0) + fcount;
+    const int total = count + ulEntries + fcount;
+    if (total > 0 && (newlist = (base_game_info_t *)malloc(sizeof(base_game_info_t) * total)) != NULL)
+        memset(newlist, 0, sizeof(base_game_info_t) * total);
+
+    while (newlist != NULL && id < ulEntries) {
+        USBExtreme_game_entry_t GameEntry;
+        int received = 0;
+        while (received < recordSize) {
+            int got = read(fd, (char *)&GameEntry + received, recordSize - received);
+            if (got <= 0 || got > recordSize - received) {
+                ulError = EIO;
+                break;
+            }
+            received += got;
+        }
+        if (ulError != 0)
+            break;
+        base_game_info_t *g = &newlist[id++];
+
+        // to ensure no leaks happen, we copy manually and pad the strings
+        memcpy(g->name, GameEntry.name, UL_GAME_NAME_MAX);
+        g->name[UL_GAME_NAME_MAX] = '\0';
+        memcpy(g->startup, GameEntry.startup, GAME_STARTUP_MAX);
+        g->startup[GAME_STARTUP_MAX] = '\0';
+        g->extension[0] = '\0';
+        g->parts = GameEntry.parts;
+        g->media = GameEntry.media;
+        g->format = GAME_FORMAT_USBLD;
+        g->sizeMB = 0; // not worked out: that means opening every part of the game
+    }
+    if (fd >= 0 && close(fd) < 0)
+        ulError = EIO;
+
     if (newlist != NULL) {
         // copy the dlist into the list, then append the folder rows after the games
         while ((id < total) && dlist_head) {
@@ -738,8 +704,7 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
             memcpy(&newlist[id++], &cur->gameinfo, sizeof(base_game_info_t));
             free(cur);
         }
-    } else
-        count = 0;
+    }
 
     // Free any nodes not consumed above (e.g. when the output array alloc failed).
     while (dlist_head) {
@@ -753,9 +718,11 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         free(cur);
     }
 
-    // A total device-read failure or failed output allocation must preserve the last-good list.
+    // A total device-read failure, a failed output allocation or an unreadable ul.cfg must preserve the
+    // last-good list. Without one, a bad ul.cfg costs only its own rows: it used to hide every ISO game
+    // on the device (#870).
     // ISO-only callers need an explicit error so they retry instead of latching an empty library.
-    if (ulError != 0 || (cdRet < 0 && dvdRet < 0 && fd < 0) || (total > 0 && newlist == NULL)) {
+    if ((ulError != 0 && (*gamecount > 0 || id == 0)) || (cdRet < 0 && dvdRet < 0 && fd < 0) || (total > 0 && newlist == NULL)) {
         if (ulError != 0)
             sbReadListErrno = ulError;
         free(newlist);
@@ -763,14 +730,13 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
     }
 
     // Success or genuinely-empty: publish the freshly-built list (frees the previous one).
-    const int published = (newlist != NULL && total > 0) ? total : 0;
     free(*list);
     *list = newlist;
     if (fsize != NULL)
         *fsize = newfsize;
-    *gamecount = published;
+    *gamecount = id;
 
-    return published;
+    return id;
 }
 
 extern int probed_fd;

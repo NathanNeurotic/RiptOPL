@@ -1,9 +1,10 @@
 """Exercise modules/bdm's partition I/O bounds and sector-size refusal on the host.
 
 part_driver.c, part_driver_mbr.c and part_driver_gpt.c are compiled unmodified against stub SDK
-headers and a simulated 512-byte-sector device. These pin: partition reads/writes that cannot cross
-into the next partition, inclusive GPT lengths (without which those bounds would cut off the last
-sector of every GPT partition), MBR partitions past the 2 TiB mark still mounting on a drive whose
+headers and a simulated 512-byte-sector device. These pin: partition writes that cannot cross into
+the next partition, reads that can (#870: a table that gives less than the file system uses hid
+games), inclusive GPT lengths (without which the write bound would cut off the last sector of every
+GPT partition), MBR partitions past the 2 TiB mark still mounting on a drive whose
 reported size saturates at 0xffffffff sectors, and bd_cache refusing devices whose sectors are not
 512 bytes.
 """
@@ -186,12 +187,12 @@ int main(void)
     assert(part_connect_mbr(&raw) == 0 && nconnected == 1);
     assert(connected[0]->sectorOffset == 8 && connected[0]->sectorCount == 40);
 
-    /* Partition I/O stays inside the partition. */
+    /* Writes stay inside the partition; reads go where the file system asks. */
     struct block_device *p = connected[0];
     unsigned char buf[4 * 512];
     assert(p->read(p, 39, buf, 1) == 1 && last_io_sector == 47);
-    assert(p->read(p, 39, buf, 2) < 0);
-    assert(p->read(p, 41, buf, 1) < 0);
+    assert(p->read(p, 41, buf, 1) == 1 && last_io_sector == 49);
+    assert(p->write(p, 39, buf, 2) < 0);
     assert(p->write(p, 40, buf, 1) < 0);
     assert(p->write(p, 36, buf, 4) == 4 && last_io_sector == 44);
     assert(p->write(p, 0xFFFFFFFFFFFFFFFFull, buf, 2) < 0); /* no wrap-around */
@@ -205,7 +206,7 @@ int main(void)
     assert(part_connect_mbr(&raw) == 0 && nconnected == 1);
     assert(connected[0]->sectorOffset == 2048 && connected[0]->sectorCount == 0xfffff800u);
 
-    /* GPT: lengths are inclusive, so the bounds above still reach each partition's last sector. */
+    /* GPT: lengths are inclusive, so the write bound still reaches each partition's last sector. */
     reset();
     gpt_header(2, 128);
     gpt_entry(0, 10, 19);
@@ -214,8 +215,8 @@ int main(void)
     assert(connected[0]->sectorOffset == 10 && connected[0]->sectorCount == 10);
     assert(connected[1]->sectorOffset == 20 && connected[1]->sectorCount == 10);
     p = connected[0];
-    assert(p->read(p, 9, buf, 1) == 1 && last_io_sector == 19);
-    assert(p->read(p, 10, buf, 1) < 0);
+    assert(p->write(p, 9, buf, 1) == 1 && last_io_sector == 19);
+    assert(p->write(p, 10, buf, 1) < 0);
 
     /* GPT (#653): an unused entry marks only itself, so a partition after a gap still mounts, and it
        keeps its own entry number. The SDK stopped at the first unused entry and saw no partitions. */

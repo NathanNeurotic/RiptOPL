@@ -1,8 +1,10 @@
 """Execute the actual C++ UL scanner with its real record layout under ASan/UBSan.
 
-Malformed lengths, failed size queries, EOF/errors mid-record, close failures and
-oversized allocations must retain the previous list/count/size. Short successful
-reads are accumulated, and valid UL/ISO/folder rows still publish together.
+Failed size queries, EOF/errors mid-record, close failures and oversized
+allocations must retain the previous list/count/size. Without a previous list they
+cost only the rows of ul.cfg, never the ISO games, and so does a ul.cfg whose last
+record is cut off (#870: one such file hid every PS2 game on the device). Short
+successful reads are accumulated, and valid UL/ISO/folder rows still publish together.
 Use --baseline <supportbase.cpp> to demonstrate the pre-fix memory overwrite.
 """
 from pathlib import Path
@@ -91,10 +93,27 @@ static void preserves(int expectedError) {
     if (expectedError) assert(sbReadListErrno == expectedError);
     assert(closes == 1); free(list);
 }
+// First scan of a device with one ISO game: it is listed whatever ul.cfg is like, after ulRows whole records.
+static void listsIso(int ulRows) {
+    base_game_info_t *list = nullptr; int count = 0, size = -2;
+    isoCount = 1;
+    assert(sbReadList(&list, "mass0:/", "", &size, &count) == ulRows + 1 && count == ulRows + 1);
+    assert(size == fileSize && closes == 1);
+    for (int i = 0; i < ulRows; ++i) assert(list[i].format == GAME_FORMAT_USBLD);
+    assert(!strcmp(list[ulRows].name, "ISO") && list[ulRows].format == GAME_FORMAT_ISO); free(list);
+}
 int main() {
-    // Before the fix, the extra byte causes a second output row in a one-row array.
-    reset(); contents.resize(65); fileSize = 65; preserves(EINVAL); assert(reads == 0);
-    reset(); fileSize = 1; preserves(EINVAL); assert(reads == 0);
+    // The extra byte once made a second output row in a one-row array.
+    reset(); contents.resize(65); fileSize = 65; listsIso(1);
+    reset(); contents.resize(65); fileSize = 1; listsIso(0); assert(reads == 0);
+    reset(); fileSize = -1; listsIso(0); assert(reads == 0);
+    reset(); fileSize = INT_MAX - INT_MAX % 64; listsIso(0); assert(reads == 0);
+    reset(); failAt = 75; listsIso(1);
+    reset(); zeroAt = 75; listsIso(1);
+    reset(); failClose = true; listsIso(2);
+    // Nothing else to list: the caller hears of the error.
+    reset(); failAt = 0;
+    { base_game_info_t *none = nullptr; int n = 0, s = -2; assert(sbReadList(&none, "mass0:/", "", &s, &n) == 0 && !none && s == -2 && sbReadListErrno == EIO); }
     reset(); fileSize = -1; preserves(EIO); assert(reads == 0);
     reset(); fileSize = INT_MAX - INT_MAX % 64; preserves(EOVERFLOW); assert(reads == 0);
     reset(); failAt = 75; preserves(EIO);

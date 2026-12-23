@@ -28,13 +28,14 @@ LOCAL CHANGES vs the pin (all marked /* FORK */ in src/ps2atad.c):
    the write must lie inside both. Anything else is refused. wOPL (stock ata_bd) writes there freely.
 7. Backported upstream f30f05eba (2026-08-27): ata_device_sector_io64 counts progress in a u32
    chunk, so a 65536-sector LBA48 request no longer re-issues the same command forever.
-8. ata_device_sector_io64 refuses a request outside the drive's addressable range before issuing
-   any command (ata_request_in_range): on a drive without LBA48 the 28-bit taskfile silently wrapped
-   a sector at or above 2^28 to the start of the disk, and nothing checked capacity. The u32
-   total_sectors_lba48 saturates past 2 TiB, so such drives are bounded by the 48-bit width instead.
-9. A drive whose LOGICAL sectors are not 512 bytes (4Kn; IDENTIFY word 106 bit 12, size in words
-   117-118) is refused all sector I/O in ata_device_sector_io64, and its BDM device reports that size
-   so BDM declines it (code 500 in the loader). 512e drives (4K physical, 512 logical) are unaffected.
+8. ata_device_sector_io64 refuses a request the command cannot address before issuing it
+   (ata_request_in_range): on a drive without LBA48 the 28-bit taskfile silently wrapped a sector at
+   or above 2^28 to the start of the disk. The size the drive reports is no limit, as in the SDK: an
+   adapter that reports less than its card holds had every game past that point missing (#870).
+9. A drive whose LOGICAL sectors are 4096 bytes (4Kn; IDENTIFY word 106 bit 12, and 2048 words in
+   words 117-118) is refused all sector I/O in ata_device_sector_io64, and its BDM device reports that
+   size so BDM declines it (code 500 in the loader). 512e drives (4K physical, 512 logical) are
+   unaffected, and so is any other content of those words: some SD card adapters leave text there (#870).
 Changes 6-9 are pinned by .github/scripts/test_apa_table_safety.py.
 
 Also picked up from the pin (missing from BOTH pinned build containers): upstream ab3c5a883
