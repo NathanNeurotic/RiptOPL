@@ -80,6 +80,7 @@ language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name t
   `.otf`) in the upstream repo's `thirdparty/` folder. `tools/package_edition.py` copies it beside the
   `.lng` in the `RIPTOPL-LANGS` pack, and the loader picks it up from the same folder. (The old
   `tools/lng_pack.sh` is no longer run by any build and does not carry the Japanese font below.)
+  A character that font lacks is drawn from the built-in font, such as `« » — …` in Russian.
 - **Serbian** has no font upstream, and the built-in font has no `č`, `ć` or `đ`. Serbian Latin uses
   exactly Croatian's letters, so the pack ships `font_Croatian.ttf` as `font_Serbian.ttf`.
   Check a new language's characters against the built-in font before assuming it needs no font.

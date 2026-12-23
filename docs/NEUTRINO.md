@@ -374,11 +374,12 @@ such drive.
 1. Get an image of an empty, formatted PS2 hard drive. [PCSX2](https://pcsx2.net/) creates the image file (its settings,
    *Network & HDD*), and wLaunchELF, started in PCSX2, formats it (*MISC → HddManager*). 40 GB, the size of Sony's own
    drive, suits every game.
-2. Copy it to the device the game is on, for example as `HDD/hdd0.img`. A file over 4 GB needs exFAT.
-3. **Settings → PS2 Games → Neutrino → Neutrino Advanced Arguments → Virtual HDD Image**: enter `HDD/hdd0.img`. That
-   counts for every Neutrino game. A path without a device means the device the game is on.
-4. For one game only, use the same row in **Triangle → Game Settings → Neutrino Launch Args** instead. `no` in that row
-   switches an image set for every game off.
+2. Copy it to the device the game is on, into a folder `HDD` at the top, as `HDD/hdd0.img`. A file over 4 GB needs exFAT.
+3. Press **Triangle** on the game, open **Game Settings**, set **Loader Core** to Neutrino and **Virtual Hard Drive** to On.
+
+An image under another name is typed as **Virtual HDD Image** in **Triangle → Game Settings → Neutrino Launch Args**. The
+same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Arguments** sets one for every Neutrino game, and
+**Virtual Hard Drive** Off then leaves a single game without it. A path without a device means the device the game is on.
 
 | The game is on | Virtual hard drive |
 |---|---|
@@ -392,6 +393,10 @@ such drive.
 - Games take the drive for one of Sony's. **Virtual HDD ID** is only for software that checks which drive it is, such as
   HDD-OSD: a file with the 512 bytes of the drive's ID.
 - **Virtual HDD 2 Image** is passed on, but Neutrino shows the game one drive only.
+- RetroAchievements kits: NULD's Neutrino gives the drive the size of the game's own file when the game is on UDPFS
+  **Files** or MMCE, so a game can refuse to install for lack of space. The other kits' Neutrino has the right size.
+- Tested on a PS2: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto the drive, and the installed file is
+  identical to the data on its disc (with NULD's Neutrino and that size corrected).
 - Over the network, Neutrino hides the expansion bay from the game. With a virtual drive set, RiptOPL starts it with
   Neutrino's own setups for this instead: `-bsd=udpfs-hdd -bsdfs=no` or `-bsd=udpbd-hdd`.
 

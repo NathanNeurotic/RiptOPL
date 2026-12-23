@@ -30,6 +30,9 @@ updater needs; `SHA256SUMS-ALL.txt` lists every file in the release.
 Settings for a feature a build leaves out are hidden and kept unchanged in the shared settings file,
 so the full loader still finds them. Device start modes keep the full loader's defaults (Off).
 
+A build without `M` cannot read or save settings on an MMCE card's own storage (`mmce0:`), so don't start one from
+there. The card's virtual memory card (`mc0:`) works like any other.
+
 ## Migrating legacy single-device installations
 
 New releases no longer offer single-device builds or their updater aliases. All retired single-device installations require a one-time manual upgrade. Back up the existing app folder and settings before installing the corresponding current modular build using its normal ELF, PSU or RA ZIP package.

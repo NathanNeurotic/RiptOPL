@@ -9,7 +9,7 @@ For the button map, see [CONTROLS.md](CONTROLS.md).
 
 ## Language
 
-**Settings → Language** holds the one menu-language picker and the **OSD Defaults** action. The picker
+**Settings → System → Language** holds the one menu-language picker and the **OSD Defaults** action. The picker
 changes RiptOPL's interface. OSD Defaults opens the editor for the console language, screen size and
 video mode the OPL core passes to games; it changes neither the menu language nor the console's own
 OSDSYS settings. Per-game overrides stay in each game's settings, and leaving the global editor no longer
