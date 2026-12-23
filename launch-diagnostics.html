@@ -254,10 +254,10 @@ free space, size, format and cluster size;</li>
 <li>the folder settings are read from and saved to.</li>
 </ul>
 <p>RiptOPL keeps a 16 KB log in RAM of pad reads long enough to swallow a press, the MMCE Game ID
-switch and its wait, each launch, the boot, and failed settings saves. <strong>Save Diagnostics</strong> on the
+and any wait for the card, each launch, the boot, and failed settings saves. <strong>Save Diagnostics</strong> on the
 Drive Status page writes it to <code>DIAG.TXT</code> in the settings folder. Attach that file to a bug report
 with the steps above. With <strong>Debug</strong> on, an MMCE launch saves <code>DIAG.TXT</code> before the game starts
-and again after the Game ID wait. An internal exFAT HDD game launched from the
+and again after the Game ID is sent. An internal exFAT HDD game launched from the
 RiptOPL menu with Neutrino and <strong>Debug</strong> on also saves the log after the GameID
 attempt. Look for the history path and result (0 means success), the MMCE target
 and any driver, ping, VMC or send messages. A sent command does not confirm a
@@ -269,8 +269,8 @@ For example, settings carried over from <code>pfs0:/OPL/</code> can have a save 
 A missing master means defaults were used. "Hybrid not detected" can also mean
 the probe failed. These lines survive log rollover and require no extra disk probe.
 Check paths for personal information before sharing a log.</p>
-<p>Drive Status and the log are credited to <a href="https://gitlab.com/akilluminati247">akilluminati47</a>. NOT TESTED
-on hardware.</p>
+<p>Drive Status and the log are credited to <a href="https://gitlab.com/akilluminati247">akilluminati47</a>. Drive Status was
+checked on a PS2; the log was not.</p>
 <h2 id="a-useful-controlled-comparison">A useful controlled comparison</h2>
 <ol>
 <li>Preserve the working build, configuration and saves. Select one console, device and game image.</li>

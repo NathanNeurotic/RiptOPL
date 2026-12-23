@@ -357,8 +357,9 @@ RA-Neutrino by <strong>Daniel / <a href="https://github.com/danielnuld">danielnu
 (<code>raagent.irx</code>) that speaks <strong><a href="https://github.com/hacan359">hacan359</a> / <a href="https://github.com/hacan359/xerabora">xeRAbora</a></strong>'s protocol. Its AFL-3.0 licence, source commit and
 archive SHA-256 ship beside it (<code>neutrino/ORBIT-RA.json</code>). Standard kits keep ordinary upstream Neutrino,
 and an ELF-only update does not install this runtime: copy the RA kit's whole <code>neutrino/</code> folder.
-<code>neutrino/RA-EDITION-NEUTRINO.txt</code> labels it. ORBIT is built on <strong>Neutrino v1.8.0</strong>, so every Neutrino
-launch in the RA edition lacks later upstream changes, Neutrino cheats included. RiptOPL keeps NULD's
+<code>neutrino/RA-EDITION-NEUTRINO.txt</code> labels it. ORBIT is built on Neutrino <strong>7be8de2</strong>, a development
+version between v1.8.0 and v1.9.0, so every Neutrino launch in the RA edition lacks later upstream changes. Cheats work, and
+its in-game reset is switched on by RiptOPL (<a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/IGR.md">IGR.md</a>). RiptOPL keeps NULD's
 i.LINK pair and builds a modified <code>raagent.irx</code> from the sources linked in <code>ORBIT-RA.txt</code>.</p>
 <p>For xeRAbora, RiptOPL passes the saved watch list's validated image hash to the agent as
 <code>hash=&lt;32 hex digits&gt;</code>. The agent sends <code>RAI1 &lt;serial&gt; &lt;hash&gt;</code> with the first coherent snapshot and
