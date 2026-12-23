@@ -2455,39 +2455,43 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hacan359 - hominem.te.esse - icyson55 - ifcaro", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"gnaomo - hacan359 - hominem.te.esse - icyson55 - ifcaro", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Irfanlesnar - israpps - izdubar - Jay-Jay-OPL", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Immersion95 - Irfanlesnar - israpps - izdubar", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jennyjan107-web - jimmikaelkael - jolek - kr_ps2", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Jay-Jay-OPL - jennyjan107-web - jimmikaelkael - jolek", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"KrahJohlito - krHACKen - L. Peter Deutsch - lee4", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Kev-J - kr_ps2 - KrahJohlito - krHACKen", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"LocalH - lucaslmgv - Luden - Marcus R. Brown - matcxz", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"L. Peter Deutsch - lee4 - LeonardoDaLuz - LocalH", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Maximus32 - mihhru - misfire - mistys13 - MrSlopster", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"lucaslmgv - Luden - Marcus R. Brown - matcxz - Maximus32", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mystyq - NathanNeurotic - nuno6573 - Okeanos - oMrRexD", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - MrSlopster - mystyq", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"pcm720 - Pentaa555 - Polo35 - RandQalan - reprep", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"NathanNeurotic - nuno6573 - Okeanos - oMrRexD - pcm720", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Rmarinho01 - sahlberg - saildot4k - seaweedflow - shaan", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Pentaa555 - Polo35 - RandQalan - reprep - Rmarinho01", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"sahlberg - saildot4k - seaweedflow - shaan", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
@@ -2499,11 +2503,15 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Volventura - Windows10User2 - WizardDeliki - Wolf3s", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Volventura - vruss - Windows10User2 - WizardDeliki", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"yoshi314 - YouKnow-sys - zackcage6 - zero35 - zokzot", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Wolf3s - yoshi314 - YouKnow-sys - zackcage6 - zero35", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zokzot", -1}}},
     {UI_BREAK},
 
     // no buttons: any button closes the page (diaShowPage)
