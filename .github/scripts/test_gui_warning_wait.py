@@ -25,17 +25,18 @@ with tempfile.TemporaryDirectory(prefix='gui-warning-') as tmp:
 static int theme;
 static void *gTheme = &theme;
 enum { SETUI_MSG_PLASMA = 1 };
+enum { GUI_LAUNCH_LIFT_FRAMES = 8 };
+static bool launching; /* a game or app is starting: the cover moves up for the message */
+static bool guiLaunchTransitionPlayed() { return launching; }
 static int frames, held; /* frames drawn; the GUI lock, taken by guiStartFrame */
 static long long spunUs, sleptUs;
 static void guiStartFrame() { ++held; }
-static void guiShow() {}
-static void setuiMessageFrame(int) {}
-static void guiDrawMsgText(const char *) {}
+static void guiDrawMessage(const char *, int behind) { assert(behind == SETUI_MSG_PLASMA && held == 1); }
 static void guiEndFrame() { --held; ++frames; }
 [[maybe_unused]] static void delay(int ticks) { spunUs += 250000LL * ticks; }
 [[maybe_unused]] static int DelayThread(int us)
 {
-    assert(frames == 1 && held == 0); /* the message is on screen and the GUI lock is free meanwhile */
+    assert(frames == (launching ? GUI_LAUNCH_LIFT_FRAMES : 1) && held == 0); /* the message is on screen and the GUI lock is free meanwhile */
     sleptUs += us;
     return 0;
 }
@@ -44,6 +45,12 @@ int main()
 {
     guiWarning("Is it write-protected?", 8);
     assert(frames == 1 && spunUs == 0 && sleptUs == 8 * 250000LL); /* 2 s, as before, asleep */
+
+    launching = true;
+    frames = 0;
+    sleptUs = 0;
+    guiWarning("Left out", 4);
+    assert(frames == GUI_LAUNCH_LIFT_FRAMES && sleptUs == 4 * 250000LL);
 
     /* Before the GUI exists (autolaunch): logged, nothing drawn, no wait. */
     gTheme = NULL;

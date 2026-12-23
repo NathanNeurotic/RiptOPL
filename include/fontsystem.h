@@ -123,7 +123,7 @@ private:
     FT_Library library_ = NULL;
     GSCLUT clut_ = {};
     font_t fonts_[FNT_MAX_COUNT] = {};
-    int fallbackFontId_ = FNT_ERROR;
+    int fallbackFontId_ = FNT_ERROR, builtinFontId_ = FNT_ERROR;
     // ONE LOCK FOR ALL FONT STATE (see the long note on lock() in fntsys.cpp).
     s32 semaId_ = 0;
 };

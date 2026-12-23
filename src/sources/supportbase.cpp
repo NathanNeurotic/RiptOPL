@@ -886,22 +886,23 @@ static const struct
     int cores;
     int devices;
 } sbTitleCompatDefaults[] = {
-    // Modes 1/2/5/6 have no Neutrino implementation; defaults for them must stay OPL-scoped.
+    // Modes 1/2/5 have no Neutrino implementation; defaults for them must stay OPL-scoped. Mode 6 counts for the RA
+    // kit's Neutrino, whose in-game reset hooks the same interrupt.
     {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
     {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
     {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
     {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
-    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
+    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
     // Jak and Daxter: The Precursor Legacy, every region (USA, Europe and its re-release, Japan and its
     // re-release): hangs on the "Sony presents" screen unless syscalls are unhooked and IGR is off
     // (upstream OPL #1171: "only modes 3 and 6"; PSX-Place OPL game bug reports, page 43: "Unhook
     // Syscalls, disable IGR"; a RiptOPL report of 2026-10-31). Neutrino unhooks the same IDs from its own
-    // compat.toml, so the default is for the OPL core only.
-    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    // compat.toml too.
+    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
     // MX4SIO per-game compatibility defaults contributed by Wigget (issue #711): only auto-enabled on
     // MX4SIO (BDM_TYPE_SDC) under the OPL core when no saved $Compatibility key overrides them.
     {"SCES_538.51", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
@@ -3516,7 +3517,7 @@ static void sbHashGameDeferredWorker(void)
 
 static void sbTestPCLinkWorker(void)
 {
-    char line1[96], line2[96];
+    char line1[256], line2[256];
 
     raNetTestLink(line1, sizeof(line1), line2, sizeof(line2));
     host::ui().raNotice(line1, line2);

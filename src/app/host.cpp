@@ -33,7 +33,7 @@ public:
     int msgBox(const char *text, int addAccept, struct UIItem *ui) override { return guiMsgBox(text, addAccept, ui); }
     void missingFile(const char *message, const char *path) override
     {
-        char text[384];
+        char text[768];
         if (path == NULL || path[0] == '\0') {
             guiMsgBox(message, 0, NULL);
             return;
@@ -322,8 +322,8 @@ public:
         config->IgrAltCombo = guiIgrComboMask(gIgrAltCombo); // the user's own IGR combo, 0: the usual ones
         config->IgrPowerCombo = gIgrPowerCombo & 0xFFFF;     // the user's own power-off combo, 0: none
 #ifdef IGR_MENU
-        // The in-game menu (RIPPS2's, by akilluminati47; ee_core igrmenu.c). RetroAchievements editions and the IGS
-        // and freeze-report configurations build ee_core without it (no room), and leave these zero.
+        // The in-game menu (RIPPS2's, by akilluminati47; ee_core igrmenu.c). The IGS and freeze-report configurations
+        // build ee_core without it (no room), and leave these zero.
         config->IgrMenu = gIgrMenu;
         config->IgrConfirmCircle = gSelectButton == KEY_CIRCLE;
         if (igrCheats != NULL && config->gCheatList != NULL) {

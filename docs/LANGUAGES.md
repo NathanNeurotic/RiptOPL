@@ -24,10 +24,10 @@ translations:
   MMCE_PREFIX: Chemin du préfixe MMCE
 ```
 
-## The build flow (`make languages`, all via `tools/lang_compiler.py`)
+## The build flow (`python3 tools/assets.py lang`, all via `tools/lang_compiler.py`)
 
 1. **`--make_header` / `--make_source`** → generate `include/lang_autogen.h` (the `_STR_*`
-   enum every `.c` file uses) and `src/lang_internal.c` (the built-in **English fallback**)
+   enum the code uses) and `src/core/lang_internal.c` (the built-in **English fallback**)
    straight from `_base.yml`. So English is always complete and automatic — you never
    translate English, and a missing translation always falls back to English, never blank.
 2. **`--update_translation_yml`** → sync each upstream `lng_src/<Lang>.yml` against
@@ -66,20 +66,21 @@ Repeat per language you want to cover. Untranslated languages fall back to Engli
 ## Important: there is **no auto-translator** in the build
 
 `tools/lang_compiler.py` only *merges* translations that already exist in `lng/fork/*.yml`. The
-initial bulk fill of the 31 fork languages was a **one-off external step** (a machine
-translation pass), not part of this repo's build. So to keep translations current you must
+texts in `lng/fork/` (33 languages) come from **translation passes outside the build**, mostly by
+machine. So to keep translations current you must
 supply the translated text for `lng/fork/*.yml` yourself (by hand, an external MT tool, or
 an assistant) — the build will not invent it.
 
 ## Which languages are built, and adding one
 
-The `TRANSLATIONS` list in the `Makefile` decides which `lang_<Language>.lng` files get built. A
+The `TRANSLATIONS` list in `tools/assets.py` decides which `lang_<Language>.lng` files get built. A
 language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name to that list.
 
 - **Fonts.** A language that needs glyphs the built-in font lacks has a `font_<Language>.ttf` (or
   `.otf`) in the upstream repo's `thirdparty/` folder. `tools/package_edition.py` copies it beside the
   `.lng` in the `RIPTOPL-LANGS` pack, and the loader picks it up from the same folder. (The old
   `tools/lng_pack.sh` is no longer run by any build and does not carry the Japanese font below.)
+  A character that font lacks is drawn from the built-in font, such as `« » — …` in Russian.
 - **Serbian** has no font upstream, and the built-in font has no `č`, `ć` or `đ`. Serbian Latin uses
   exactly Croatian's letters, so the pack ships `font_Croatian.ttf` as `font_Serbian.ttf`.
   Check a new language's characters against the built-in font before assuming it needs no font.
@@ -88,21 +89,26 @@ language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name t
   holds only the 325 characters the menu uses, so game titles drew boxes. It covers all of JIS X 0208 (about
   1.3 MB; the Chinese fonts are 5.4 MB) and is rebuilt by `tools/japanese_font_subset.py`. The loader tries
   `.ttf` before `.otf`, so an old `font_Japanese.otf` left in `LNG/` is not used.
+- **Arabic** ships `third_party/fonts/DejaVuSans-Arabic.ttf` (DejaVu Sans 2.37, free to use and change, licence in
+  the font's own name table) as `font_Arabic.ttf`. Upstream's has no joined letters, so up to 1.0.8 every Arabic
+  letter was an empty square: replace an old `font_Arabic.ttf` with the one from the new language pack. Rebuild it with
+  `python -m fontTools.subset DejaVuSans.ttf --unicodes=U+20-7E,U+A0-FF,U+600-6FF,U+2010-2026,U+FB50-FDFF,U+FE70-FEFF
+  --no-hinting --layout-features= --name-IDs=* --notdef-outline --output-file=third_party/fonts/DejaVuSans-Arabic.ttf`.
 - **Fork strings.** A language with no `lng/fork/<Language>.yml` shows
   the fork's own strings in English until someone adds that file.
 
 ## Building just the languages
 
 ```sh
-make languages
+python3 tools/assets.py fetch   # once: puts the upstream language files into lng_src/
+python3 tools/assets.py lang
 ```
-Requires `python3` + `PyYAML` (`py3-yaml`) and network access for `tools/download_lng.sh` (first
-run clones the upstream lang repo into `lng_src/`). CI does this automatically.
+Requires `python3` + `PyYAML` (`py3-yaml`), and network access for `fetch`. CI does this automatically.
 
 ## Where the fork strings live
 
 Fork-added strings are the labels in `lng/tmpl/_base.yml` that upstream doesn't have. To
-see which are still English-only in a given language, run `make languages` and look for
+see which are still English-only in a given language, run `python3 tools/assets.py lang` and look for
 `untranslated` entries in `lng_src/<Language>.yml` after the overlay step.
 
 ## Where language files are found
@@ -124,7 +130,7 @@ On a PS2 memory card, the cache checks free clusters before each new file and le
 
 ## Right-to-left and CJK text
 
-Credit: [akilluminati47](https://gitlab.com/akilluminati247) (`src/gfx/textshape.cpp`). NOT TESTED on hardware.
+Credit: [akilluminati47](https://gitlab.com/akilluminati247) (`src/gfx/textshape.cpp`). Arabic and Japanese were checked on a PS2.
 
 - **Arabic and Persian** letters are joined into their presentation forms (lam-alef as one
   letter), and each line is laid out right to left. Latin words and numbers keep their own order,

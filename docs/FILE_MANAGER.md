@@ -3,8 +3,6 @@
 **Start → File Manager** browses every drive the loader has started and copies, moves, renames and deletes
 files on them, without booting a separate file manager. Credit: [akilluminati47](https://gitlab.com/akilluminati247), adapted as an ordinary dialog.
 
-*NOT TESTED on hardware yet.*
-
 ## Drives
 
 The first page lists what is started now. Nothing is loaded just to fill the list: start a device from its

@@ -146,7 +146,8 @@ static int appendArgTokens(char **argv, int argc, int argvMax, char *buf, int bu
         // A leading '$' marks a user-disabled flag (NHDDL convention): keep it in the
         // args field for easy re-enabling, but don't forward it to Neutrino. Neutrino
         // flags are all '-'-prefixed, so '$' never collides with a real argument.
-        if (afterBreak == elfArgs && tok[0] != '$')
+        // The virtual hard drive's files (-ata0=, -ata0id=, -ata1=) are neutrinoAppendDrive's.
+        if (afterBreak == elfArgs && tok[0] != '$' && (elfArgs || strncmp(tok, "-ata", 4)))
             argv[argc++] = tok;
         tok = strtok(NULL, " \t");
     }
@@ -1049,6 +1050,7 @@ static char sysNeutrinoRAArg[336], sysNeutrinoRAStartup[32];
 static int sysNeutrinoRANetworkGame;       // the game itself streams over the network (its transport owns SMAP)
 static int sysNeutrinoRAHddGame;           // an HDD (exFAT) game: the network shares the DEV9 with the drive (bsd-ata-net)
 static void (*sysNeutrinoRANetDown)(void); // the menu's network shutdown, given by the sources layer
+static int sysNeutrinoIgr;                 // this launch gets the RA kit's in-game reset (sysNeutrinoArgsPreflight)
 
 void sysNeutrinoSetRANetDown(void (*netDown)(void))
 {
@@ -1156,6 +1158,10 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
     // RA kit's bsd-ata.toml also loads, and the game's own network drivers faked (bsd-udpbd-hdd.toml).
     // A -bsd= of the user's own comes after ours and wins (Neutrino keeps the last), so its DEV9 stays.
     // A kit without bsd-ata-net.toml keeps the hidden DEV9 and -bsd=ata, as before.
+    // A game elsewhere needs the same sharing to see its virtual hard drive (-ata0=).
+    char drive[4];
+    const bool driveGame = !hddGame && !networkGame && neutrinoArgActiveValue(extraArgs, "-ata0=", drive, sizeof(drive)) &&
+                           strcmp(drive, "no");
     hddGame = hddGame && !networkGame && !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-bsd=") &&
               !neutrinoArgHasActiveFlag(extraArgs, "-bsd=");
     if (hddGame) {
@@ -1166,15 +1172,16 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
         else
             close(fd);
     }
+    const bool shared = hddGame || driveGame;
     const char *dev9 = "\"i_dev9_hidden\"";
     if (networkGame)
         dev9 = "";
-    else if (hddGame)
+    else if (shared)
         dev9 = "\"i_dev9_ns\"";
     len = snprintf(text, sizeof(text), "# Written by RiptOPL for an RA launch through ORBIT Neutrino. Safe to delete.\n"
                                        "name = \"RiptOPL RA\"\ndepends = [%s%s%s%s%s]\n",
                    dev9, userCfg[0] && !networkGame ? ", " : "", userCfg[0] ? "\"" : "", userCfg, userCfg[0] ? "\"" : "");
-    if (hddGame)
+    if (shared)
         len += snprintf(text + len, sizeof(text) - len,
                         "[[fake]]\nfile = \"ENT_SMAP.IRX\"\nname = \"ent_smap\"\nversion = 0x021f\nloadrv = 0\nstartrv = 2\n"
                         "[[fake]]\nfile = \"SMAP.IRX\"\nname = \"INET_SMAP_driver\"\nversion = 0x0219\nloadrv = 0\nstartrv = 2\n");
@@ -1201,7 +1208,40 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 }
 #endif
 
-// Settings > Game Launching > Show Launch Arguments: before the teardown, show the exact argv this
+// The virtual hard drive's files, typed in the advanced arguments. Neutrino opens them on the game's own device and ends
+// the start when it can't, after the menu is gone. So a path without a device means the game's, and a file that can't
+// work is left out and named while the menu is still there. The internal drive can't be real and virtual at once,
+// Neutrino only reads from SMB and NFS, and the UDPFS image mode (udpfsbd) has no setup that lets the game see a drive.
+static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *deviceName, const char *path, const char *extraArgs, int checkOnly)
+{
+    static const char *const flags[] = {"-ata0=", "-ata0id=", "-ata1="};
+    static char args[3][192]; // outlives argv[] until the ExecPS2 handoff
+    const char *colon = strchr(path, ':');
+    const int root = colon != NULL ? (int)(colon - path) + 1 : 0; // "mass0:"
+    const int possible = root && strcmp(deviceName, "ata") && strcmp(deviceName, "apa") && strcmp(deviceName, "smb") && strcmp(deviceName, "nfs") &&
+                         strcmp(deviceName, "udpfsbd");
+
+    for (int i = 0; i < 3 && argc < argvMax; i++) {
+        char typed[160];
+        if (!neutrinoArgActiveValue(extraArgs, flags[i], typed, sizeof(typed)) || !strcmp(typed, "no"))
+            continue;
+        if (strchr(typed, ':') != NULL)
+            snprintf(args[i], sizeof(args[i]), "%s%s", flags[i], typed);
+        else
+            snprintf(args[i], sizeof(args[i]), "%s%.*s%s%s", flags[i], root, path, typed[0] == '/' ? "" : "/", typed);
+        const char *file = args[i] + strlen(flags[i]);
+        int fd = possible && !strncmp(file, path, root) ? open(file, O_RDONLY) : -1;
+        if (fd >= 0) {
+            close(fd);
+            argv[argc++] = args[i];
+        } else if (checkOnly) {
+            host::ui().missingFileId(_STR_NEUTRINO_DRIVE_LEFT_OUT, file);
+        }
+    }
+    return argc;
+}
+
+// Settings > PS2 Games > Neutrino > Show Launch Arguments: before the teardown, show the exact argv this
 // launch will hand to Neutrino -- the array sysRunNeutrinoLaunch just composed, not a reconstruction --
 // and let the user back out. Autolaunch has no menu to answer it, so it launches as configured.
 // Returns 1 = launch, 0 = the user chose Back.
@@ -1486,11 +1526,37 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // -- called by every device leg before deinitEx -- so a failure aborts to a live menu with a
     // toast instead of dying invisibly here, post-teardown. Nothing to do at this point.
 
+#ifdef RETROACHIEVEMENTS
+    // In-game reset with the OPL core's combos: 0x0F06 is L1+L2+R1+R2+L3+R3, the usual power-off and the old setting's
+    // reset. It can only restart the console, whatever IGR Path says. A typed -igr= comes later and wins. Neutrino's own
+    // small menu (-igrmenu=) stays unused: games that switch to progressive scan go black with it (NULD issue 85).
+    static char igrArg[16], igrPowerArg[16], igrExitArg[] = "-igrexit=rom0:OSDSYS";
+    if (sysNeutrinoIgr && !physicalDisc && argc + 3 <= argvMax) {
+        snprintf(igrArg, sizeof(igrArg), "-igr=%d", gIgrAltCombo == 0 ? IGR_COMBO_DEFAULT_MASK : gIgrAltCombo == 1 ? 0x0F06 : gIgrAltCombo);
+        snprintf(igrPowerArg, sizeof(igrPowerArg), "-igroff=%d", gIgrPowerCombo ? gIgrPowerCombo : gIgrAltCombo ? 0 : 0x0F06);
+        argv[argc++] = igrArg;
+        argv[argc++] = igrExitArg;
+        argv[argc++] = igrPowerArg;
+    }
+#endif
+
     // Append user-supplied Neutrino flags: global defaults first, then the per-game
     // string (so a game can extend the global set). Both are tokenized on whitespace.
     int globalBreak = 0, gameBreak = 0;
     argc = appendArgTokens(argv, argc, argvMax, globalArgsBuf, sizeof(globalArgsBuf), gNeutrinoArgs, 0, &globalBreak);
     argc = appendArgTokens(argv, argc, argvMax, extraArgsBuf, sizeof(extraArgsBuf), extraArgs, 0, &gameBreak);
+    const int withoutDrive = argc;
+    argc = neutrinoAppendDrive(argv, argc, argvMax, deviceName, path, extraArgs, checkOnly);
+    // For a game over the network Neutrino hides the expansion bay, and a virtual drive with it: its "-hdd" setups do
+    // not. A Neutrino without those files shares the bay by itself.
+    const int fileServer = !strcmp(deviceName, "udpfs");
+    if (argc > withoutDrive && argc < argvMax && (fileServer || !strcmp(deviceName, "udpbd")) &&
+        sysSyncNeutrinoUdpfsToml(neutrinoPath, fileServer ? "udpfs-hdd" : "udpbd-hdd") == 0) {
+        static char noFs[] = "-bsdfs=no"; // Neutrino only knows by itself that plain "udpfs" has no file system layer
+        snprintf(bsd, sizeof(bsd), "-bsd=%s-hdd", deviceName);
+        if (fileServer)
+            argv[argc++] = noFs;
+    }
     // Cheats (sysNeutrinoHandCheats): after the user's own options, so the -cfg Neutrino keeps -- its
     // last -- is ours, which loads theirs through `depends`. Only for the game the file was written for.
     if (sysNeutrinoCheatArg[0] != '\0' && startup != NULL && !strcmp(startup, sysNeutrinoCheatStartup)) {
@@ -1558,8 +1624,16 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
 
 int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *startup, int compatmask, int EnablePS2Logo, const char *neutrinoPath, const char *extraArgs, int neutrinoVideo, int neutrinoGsmComp, int neutrinoBsdfs, int bdDevNr, const neutrino_vmc_args_t *vmcArgs)
 {
+#ifdef RETROACHIEVEMENTS
+    sysNeutrinoIgr = !(compatmask & COMPAT_MODE_6) && sysNeutrinoRARuntime(neutrinoPath, extraArgs);
+#endif
     int result = sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 1);
 #ifdef RETROACHIEVEMENTS
+    // No room for the in-game reset's arguments: the game starts without them.
+    if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED && sysNeutrinoIgr) {
+        sysNeutrinoIgr = 0;
+        result = sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 1);
+    }
     // The RA handoff's two arguments must never cost the player the game: when they push the argv over
     // the launch budget, launch without them. Warn only when they were the cause.
     if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED && sysNeutrinoRAArg[0] != '\0' && startup != NULL &&

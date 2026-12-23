@@ -7,9 +7,10 @@ on the card that the browser shows as Corrupted Data -- merely READING the BDMA 
 
 Compiles the real normalizeMcPath / createMcSettingsFolder (src/app/settingsio.cpp), the boot-dir
 resolver (src/app/opl.cpp) and the real POPSTARTER folder code (src/sources/vcdsupport.cpp: find,
-resolve, icon stamp, BDMA mode read, environment check, the PS1 launch install) as C++ against an
-in-memory memory card that, like a real one, makes one folder level at a time, then checks the wiring
-of every flow that creates a folder. Ported from the original's test of the same name.
+make, icon stamp, BDMA mode read, environment check, the driver pair's install, the SMB files) as C++
+against an in-memory memory card that, like a real one, makes one folder level at a time and answers
+ENOENT for a folder that is already there, then checks the wiring of every flow that creates a folder.
+Ported from the original's test of the same name.
 """
 from pathlib import Path
 import re
@@ -61,9 +62,11 @@ pieces = '\n\n'.join([
     function(vcd, 'static int vcdSamePath('),
     function(vcd, 'static void vcdStampPopstarterIcons('),
     function(vcd, 'static int vcdFindPopstarterMc('),
-    function(vcd, 'static int vcdResolvePopstarterMc('),
     function(vcd, 'static int vcdBdmaCardPresence('),
     function(vcd, 'static int vcdSelectBdmaMc('),
+    function(vcd, 'static int vcdBdmaDirExists('),
+    function(vcd, 'static int vcdEnsureCardDir('),
+    function(vcd, 'static int vcdWriteBdmaMarker('),
     function(vcd, 'static int vcdReadBdmaModeAt('),
     function(vcd, 'int vcdReadBdmaMode('),
     block(vcd, r'^typedef struct\s*\{\s*int usbdSize;\s*int hdfsdSize;\s*\} bdma_pair_sig_t;'),
@@ -76,7 +79,11 @@ pieces = '\n\n'.join([
     block(vcd, r'^static const char \*vcdPopstarterMcFile\[9\] = \{[^;]*\};'),
     function(vcd, 'static int vcdInstallPopstarterMcAt('),
     function(vcd, 'static int vcdPopstarterModulesAt('),
-    function(vcd, 'int vcdInstallPopstarterMc('),
+    function(vcd, 'static int vcdSourceFileSize('),
+    function(vcd, 'static char *vcdLoadSourceFile('),
+    function(vcd, 'static int vcdBdmaPairIsShipped('),
+    function(vcd, 'static int vcdProbeBdmaPair('),
+    function(vcd, 'int VcdSupport::equipBdma('),
 ])
 
 HARNESS = r'''
@@ -99,7 +106,24 @@ static volatile int gLastSaveErrno;
 
 /* An in-memory card: folders and files by full path. */
 static char dirs[64][96];
-static int ndirs, mkdirs, mkdirFails;
+static int ndirs, mkdirs, mkdirFails, cardFull, failWrite;
+static const char *failRead;
+
+/* What equipBdma needs to look for a pair by itself; the tests here name its folder. */
+enum { VCD_COPY_CHUNK = 64, MAX_BDM_DEVICES = 2, BDM_DEVICE_ROOT_MAX = 16, BDM_TYPE_USB = 0, BDM_TYPE_SDC, BDM_TYPE_ATA, BDM_TYPE_ILINK };
+enum { VCD_BDMA_SRC_USB = 0, VCD_BDMA_SRC_MX4SIO, VCD_BDMA_SRC_MMCE, VCD_BDMA_SRC_HDD, VCD_BDMA_SRC_ILINK, VCD_BDMA_SRC_COUNT };
+static char gPopstarterPath[64];
+static void mmceLoadModules(void) {}
+static void bdmEnsureSourceModules(int type, int ms) { (void)type; (void)ms; }
+static int bdmGetDeviceSlotsByType(int type, int *slots, int max) { (void)type; (void)slots; (void)max; return 0; }
+static int vcdInstallPopsUdpfsNet(const char *dir) { (void)dir; return 0; }
+static int vcdMcHasSpace(const char *path, int bytes) { (void)path; (void)bytes; return !cardFull; }
+struct VcdSupport {
+    char customPopsFor_[64], customPopsElf_[64];
+    void resolveCustomPopstarter() {}
+    int equipBdma(int source, int mode, char *diag, int diagSize, const char *popsDir = NULL, int shippedOnly = 0);
+};
+static VcdSupport gVcdSupport;
 enum { MC_WAIT = 0, MC_FUNC_GET_INFO = 1, sceMcTypeNoCard = 0, sceMcTypePS2 = 2 };
 static int cardTypes[2], *pendingCardType, pendingPort;
 static int mcGetInfo(int port, int slot, int *type, int *freeClusters, int *format)
@@ -141,7 +165,8 @@ static int mkdir(const char *p, int mode)
     if (mkdirFails) { errno = EIO; return -1; }
     snprintf(parent, sizeof(parent), "%.*s", sl ? (int)(sl - p) : 0, p);
     if (sl && sl - p > 4 && !isDir(parent)) { errno = ENOENT; return -1; }   /* like a card: one level at a time */
-    if (!isDir(p)) snprintf(dirs[ndirs++], 96, "%s", p);
+    if (isDir(p)) { errno = ENOENT; return -1; }   /* and this, not EEXIST, for a folder already there */
+    snprintf(dirs[ndirs++], 96, "%s", p);
     return 0;
 }
 static int findFile(const char *p) { for (int i = 0; i < 64; i++) if (files[i].used && !strcmp(files[i].path, p)) return i; return -1; }
@@ -165,7 +190,7 @@ static int open(const char *p, int flags, ...)
     for (int f = 3; f < 16; f++) if (!fds[f]) { fds[f] = i + 1; fdPos[f] = 0; return f; }
     return -1;
 }
-static int read(int fd, void *buf, int n) { int i = fds[fd] - 1; int left = files[i].len - fdPos[fd]; if (n > left) n = left; memcpy(buf, files[i].data + fdPos[fd], n); fdPos[fd] += n; return n; }
+static int read(int fd, void *buf, int n) { int i = fds[fd] - 1; if (failRead && !strcmp(files[i].path, failRead)) return -1; int left = files[i].len - fdPos[fd]; if (n > left) n = left; memcpy(buf, files[i].data + fdPos[fd], n); fdPos[fd] += n; return n; }
 static int lseek(int fd, int off, int whence) { int i = fds[fd] - 1; fdPos[fd] = whence == SEEK_END ? files[i].len + off : off; return fdPos[fd]; }
 static int close(int fd) { fds[fd] = 0; return 0; }
 static int unlink(const char *p) { int i = findFile(p); if (i >= 0) files[i].used = 0; return 0; }
@@ -178,7 +203,11 @@ static int vcdSafeCopyFile(const char *src, const char *dst)
     if (!strcmp(src, dst)) { files[i].used = 0; return -3; }
     return putFile(dst, files[i].data, files[i].len) == 0 ? 0 : -3;
 }
-static int vcdSafeWriteFile(const char *dst, const void *buf, int len) { return putFile(dst, buf, len) == 0 ? 0 : -3; }
+static int vcdSafeWriteFile(const char *dst, const void *buf, int len)
+{
+    if (failWrite && --failWrite == 0) { unlink(dst); return -3; }
+    return putFile(dst, buf, len) == 0 ? 0 : -3;
+}
 
 unsigned char icon_sys[] = {@ICON_SYS@};
 unsigned int size_icon_sys = sizeof(icon_sys);
@@ -187,12 +216,37 @@ unsigned int size_save_icn = sizeof(save_icn);
 
 @PIECES@
 
-static void reset(void) { cardTypes[0] = cardTypes[1] = sceMcTypePS2; ndirs = mkdirs = mkdirFails = 0; memset(files, 0, sizeof(files)); snprintf(dirs[ndirs++], 96, "mc0:/"); snprintf(dirs[ndirs++], 96, "mc1:/"); }
+static void reset(void) { cardTypes[0] = cardTypes[1] = sceMcTypePS2; ndirs = mkdirs = mkdirFails = cardFull = failWrite = 0; failRead = NULL; memset(files, 0, sizeof(files)); snprintf(dirs[ndirs++], 96, "mc0:/"); snprintf(dirs[ndirs++], 96, "mc1:/"); }
 static void hexfile(const char *label, const char *p) { int i = findFile(p); printf("%s:", label); if (i < 0) { printf(" none\n"); return; } for (int k = 0; k < files[i].len; k++) printf("%02x", files[i].data[k]); printf("\n"); }
+
+/* The state a driver pair install leaves: result, the pair's bytes, the marker, files in the folder. */
+static void equip(const char *label)
+{
+    char diag[160];
+    int r = gVcdSupport.equipBdma(VCD_BDMA_SRC_MMCE, VCD_BDMA_MMCE, diag, sizeof(diag), "mass0:/POPS/", 0), n = 0;
+    const char *names[] = {"usbd.irx", "usbhdfsd.irx", "bdma_config.txt"};
+    printf("pair %s r=%d", label, r);
+    for (int k = 0; k < 3; k++) {
+        char p[96];
+        snprintf(p, sizeof(p), "mc0:/POPSTARTER/%s", names[k]);
+        int i = findFile(p);
+        printf(" %.*s", i < 0 ? 1 : files[i].len, i < 0 ? "-" : (const char *)files[i].data);
+    }
+    for (int i = 0; i < 64; i++)
+        n += files[i].used && !strncmp(files[i].path, "mc0:/POPSTARTER/", 16);
+    printf(" files=%d\n", n);
+}
+static void pairReset(void)
+{
+    reset(); snprintf(dirs[ndirs++], 96, "mass0:/POPS"); snprintf(dirs[ndirs++], 96, "mc0:/POPSTARTER");
+    putFile("mass0:/POPS/usbd.irx.mmce", "new0", 4); putFile("mass0:/POPS/usbhdfsd.irx.mmce", "new1", 4);
+    putFile("mc0:/POPSTARTER/icon.sys", "SYS", 3); putFile("mc0:/POPSTARTER/usbd.irx", "old0", 4);
+    putFile("mc0:/POPSTARTER/usbhdfsd.irx", "old1", 4); putFile("mc0:/POPSTARTER/bdma_config.txt", "udpfs", 5);
+}
 
 int main(void)
 {
-    char path[64], out[64];
+    char path[64], out[64] = "mc0:/POPSTARTER";
     const char *inputs[] = {"mc1:", "mc1:OPL", "mc1:/OPL", "mc0:APPS/X", "mmce0:", "mc?:OPL", "mass0:/OPL", NULL};
     for (int i = 0; inputs[i]; i++) { snprintf(path, sizeof(path), "%s", inputs[i]); normalizeMcPath(path, sizeof(path)); printf("norm %s -> %s\n", inputs[i], path); }
 
@@ -211,9 +265,19 @@ int main(void)
     a = vcdReadBdmaMode(); b = vcdFindPopstarterMc(out, sizeof(out));
     c = vcdBdmaEnvironmentValid(VCD_BDMA_FAT32); d = vcdBdmaEnvironmentValid(VCD_BDMA_USBEXFAT);
     printf("read mode=%d found=%d valid fat32=%d valid usbexfat=%d mkdirs=%d\n", a, b, c, d, mkdirs);
-    /* Resolving for a write makes it once, on the first present card. */
-    r = vcdResolvePopstarterMc(out, sizeof(out)); printf("resolve r=%d dir=%s mkdirs=%d\n", r, out, mkdirs);
-    r = vcdResolvePopstarterMc(out, sizeof(out)); printf("resolve again r=%d mkdirs=%d\n", r, mkdirs);
+    /* Making it for a write: once, and there already is as good as made. */
+    r = vcdEnsureCardDir("mc0:/POPSTARTER"); a = vcdFindPopstarterMc(out, sizeof(out)); printf("make r=%d found=%d dir=%s mkdirs=%d\n", r, a, out, mkdirs);
+    r = vcdEnsureCardDir("mc0:/POPSTARTER"); printf("make again r=%d mkdirs=%d\n", r, mkdirs);
+    reset(); mkdirFails = 1; r = vcdEnsureCardDir("mc0:/POPSTARTER"); printf("make refused r=%d\n", r);
+
+    /* The driver pair: read whole from the device first, then written once, with nothing else left behind. */
+    reset(); snprintf(dirs[ndirs++], 96, "mass0:/POPS"); /* no folder yet: made with an icon.sys and a list.icn */
+    putFile("mass0:/POPS/usbd.irx.mmce", "new0", 4); putFile("mass0:/POPS/usbhdfsd.irx.mmce", "new1", 4);
+    equip("first");
+    pairReset(); equip("switched");
+    pairReset(); failRead = "mass0:/POPS/usbhdfsd.irx.mmce"; equip("source dies");
+    pairReset(); cardFull = 1; equip("card full");
+    pairReset(); failWrite = 2; equip("card refuses");
 
     /* A prepared second card must not shadow a present but blank first card. */
     reset(); snprintf(dirs[ndirs++], 96, "mc1:/POPSTARTER");
@@ -232,17 +296,17 @@ int main(void)
     /* Icons: POPStarter's own set from a source folder... */
     reset(); snprintf(dirs[ndirs++], 96, "mass0:/POPS");
     putFile("mass0:/POPS/icon.sys", "SYS", 3); putFile("mass0:/POPS/list.icn", "LST", 3); putFile("mass0:/POPS/del.icn", "DEL", 3);
-    vcdResolvePopstarterMc(out, sizeof(out));
+    snprintf(out, sizeof(out), "mc0:/POPSTARTER"); vcdEnsureCardDir(out);
     vcdStampPopstarterIcons(out, "mass0:/POPS/");
     hexfile("own icon.sys", "mc0:/POPSTARTER/icon.sys"); hexfile("own del.icn", "mc0:/POPSTARTER/del.icn");
     /* ...an existing icon.sys is never replaced... */
     vcdStampPopstarterIcons(out, NULL);
     hexfile("kept icon.sys", "mc0:/POPSTARTER/icon.sys");
     /* ...and with no source set, RiptOPL's icon retitled POPSTARTER, one list.icn for all three views. */
-    reset(); vcdResolvePopstarterMc(out, sizeof(out)); vcdStampPopstarterIcons(out, "mass0:/POPS/");
+    reset(); vcdEnsureCardDir(out); vcdStampPopstarterIcons(out, "mass0:/POPS/");
     hexfile("fallback list.icn", "mc0:/POPSTARTER/list.icn"); hexfile("fallback icon.sys", "mc0:/POPSTARTER/icon.sys");
     /* The source can be this very folder: its icons stay whole and still get an icon.sys. */
-    reset(); vcdResolvePopstarterMc(out, sizeof(out));
+    reset(); vcdEnsureCardDir(out);
     putFile("mc0:/POPSTARTER/list.icn", "LST", 3); putFile("mc0:/POPSTARTER/del.icn", "DEL", 3);
     vcdStampPopstarterIcons(out, "mc0:/POPSTARTER/");
     a = findFile("mc0:/POPSTARTER/icon.sys") >= 0;
@@ -251,24 +315,19 @@ int main(void)
            vcdSamePath("mc0:/POPSTARTER/a", "mc1:/POPSTARTER/a"), vcdSamePath("mass0:/POPS/a", "mc0:/POPS/a"),
            vcdSamePath("mc0:/POPSTARTER/a", "mc0:/POPSTARTER/b"));
     /* ...and with no source, a list.icn already there is kept under the retitled icon.sys. */
-    reset(); vcdResolvePopstarterMc(out, sizeof(out)); putFile("mc0:/POPSTARTER/list.icn", "LST", 3);
+    reset(); vcdEnsureCardDir(out); putFile("mc0:/POPSTARTER/list.icn", "LST", 3);
     vcdStampPopstarterIcons(out, NULL);
     a = findFile("mc0:/POPSTARTER/icon.sys") >= 0;
     hexfile("keep list.icn", "mc0:/POPSTARTER/list.icn"); printf("keep icon.sys=%d\n", a);
 
-    /* The PS1 launch install: a POPS/ folder with only icons needs nothing on the card... */
+    /* The SMB start's files: a POPS/ folder with only icons has none, one with a module brings it, and a
+       file the card already has stays the user's. */
     reset(); snprintf(dirs[ndirs++], 96, "mass0:/POPS"); putFile("mass0:/POPS/list.icn", "LST", 3);
-    r = vcdInstallPopstarterMc("mass0:/"); a = vcdFindPopstarterMc(out, sizeof(out));
-    printf("install iconsonly r=%d mkdirs=%d found=%d\n", r, mkdirs, a);
-    /* ...one with a module gets the folder, the module and icons... */
-    reset(); snprintf(dirs[ndirs++], 96, "mass0:/POPS"); putFile("mass0:/POPS/smbman.irx", "SMB", 3);
-    r = vcdInstallPopstarterMc("mass0:/");
-    a = findFile("mc0:/POPSTARTER/smbman.irx") >= 0; b = findFile("mc0:/POPSTARTER/icon.sys") >= 0; c = findFile("mc0:/POPSTARTER/list.icn") >= 0;
-    printf("install modules mkdirs=%d smbman=%d icon=%d list=%d\n", mkdirs, a, b, c);
-    /* ...and a folder already there without icons (an older build's) gets them on the next launch. */
-    reset(); vcdResolvePopstarterMc(out, sizeof(out)); mkdirs = 0;
-    r = vcdInstallPopstarterMc("mass0:/"); a = findFile("mc0:/POPSTARTER/icon.sys") >= 0;
-    printf("install existing mkdirs=%d icon=%d\n", mkdirs, a);
+    a = vcdPopstarterModulesAt("mass0:/"); putFile("mass0:/POPS/smbman.irx", "SMB", 3); putFile("mass0:/POPS/ps2ip.irx", "NEW", 3);
+    b = vcdPopstarterModulesAt("mass0:/"); vcdEnsureCardDir(out); putFile("mc0:/POPSTARTER/ps2ip.irx", "OWN", 3);
+    vcdInstallPopstarterMcAt("mass0:/", out);
+    printf("smb iconsonly=%d modules=%d\n", a, b);
+    hexfile("smb smbman.irx", "mc0:/POPSTARTER/smbman.irx"); hexfile("smb ps2ip.irx", "mc0:/POPSTARTER/ps2ip.irx");
 
     /* A launcher's mc?: wildcard boot dir becomes the card that holds the booted ELF. */
     struct { const char *dir, *elf; int on0, on1; } boots[] = {
@@ -315,7 +374,7 @@ with tempfile.TemporaryDirectory() as tmp:
                            capture_output=True, text=True, check=False)
     if build.returncode != 0:
         sys.exit('harness did not compile:\n' + build.stderr)
-    got = dict(line.split(':', 1) if ':' in line and not line.startswith(('norm', 'folder', 'read', 'resolve', 'boot', 'root')) else (line, '')
+    got = dict(line.split(':', 1) if ':' in line and not line.startswith(('norm', 'folder', 'read', 'make', 'pair', 'boot', 'root')) else (line, '')
                for line in subprocess.run([str(exe)], capture_output=True, text=True, check=False).stdout.splitlines())
 
 lines = list(got)
@@ -324,12 +383,15 @@ want_head = ['norm mc1: -> mc1:/', 'norm mc1:OPL -> mc1:/OPL', 'norm mc1:/OPL ->
              'folder root r=0 mkdirs=0', 'folder new r=0 mkdirs=1 exists=1', 'folder again r=0 mkdirs=0', 'folder fail r=-1 errno=1',
              'folder notcard r=0 mkdirs=0', 'folder nested r=0 mkdirs=2 exists=1,1', 'folder under r=0 mkdirs=1',
              'read mode=0 found=0 valid fat32=1 valid usbexfat=0 mkdirs=0',
-             'resolve r=1 dir=mc0:/POPSTARTER mkdirs=1', 'resolve again r=1 mkdirs=1',
+             'make r=1 found=1 dir=mc0:/POPSTARTER mkdirs=1', 'make again r=1 mkdirs=1', 'make refused r=0',
+             'pair first r=0 new0 new1 mmce files=5', 'pair switched r=0 new0 new1 mmce files=4',
+             'pair source dies r=-1 old0 old1 udpfs files=4', 'pair card full r=-2 old0 old1 udpfs files=4',
+             'pair card refuses r=-3 - - fat32 files=2',
              'read both cards r=1 dir=mc0:/POPSTARTER mode=0 valid fat32=1 mkdirs=0',
              'read slot 2 only r=1 dir=mc1:/POPSTARTER mode=1 valid fat32=0 mkdirs=0',
              'read slot 1 probe failure r=-1 mode=0 valid fat32=0 mkdirs=0']
 if lines[:len(want_head)] != want_head:
-    failures.append('settings path / POPSTARTER folder:\n  got  %r\n  want %r' % (lines[:len(want_head)], want_head))
+    failures.append('settings path / POPSTARTER folder and driver pair:\n  got  %r\n  want %r' % (lines[:len(want_head)], want_head))
 if got.get('own icon.sys', '').strip() != b'SYS'.hex() or got.get('own del.icn', '').strip() != b'DEL'.hex():
     failures.append("POPStarter's own icon set must be copied from the source POPS/ folder")
 if got.get('kept icon.sys', '').strip() != b'SYS'.hex():
@@ -363,11 +425,9 @@ for line, why in (('boot mc?:/APP_RIPTOPL [RIPTOPL.ELF] mc0=0 mc1=1 -> mc1:/APP_
                   ('root: 1 1 0 1 0 0', 'only a bare mcN: boot dir is the card root')):
     if line not in got:
         failures.append('memory-card boot dir: %s (output %r)' % (why, [l for l in lines if l.startswith(('boot', 'root'))]))
-for line, why in (('install iconsonly r=0 mkdirs=0 found=0', 'a POPS/ folder with no modules must not put a folder on the card'),
-                  ('install modules mkdirs=1 smbman=1 icon=1 list=1', 'a POPS/ folder with modules gets the card folder, the modules and icons'),
-                  ('install existing mkdirs=0 icon=1', 'an existing folder without icons must get them on the next launch')):
-    if line not in got:
-        failures.append('PS1 launch install: %s (output %r)' % (why, [l for l in lines if l.startswith('install')]))
+if 'smb iconsonly=0 modules=1' not in got or got.get('smb smbman.irx', '').strip() != b'SMB'.hex() or got.get('smb ps2ip.irx', '').strip() != b'OWN'.hex():
+    failures.append('SMB start: icons alone are no reason for a folder, a missing module is copied, one on the card stays (output %r)' %
+                    [(l, got[l]) for l in lines if l.startswith('smb')])
 
 # ---- the wiring --------------------------------------------------------------------------------
 
@@ -389,31 +449,27 @@ restore = function(opl, 'static void restoreRecoverySaveHome(')
 if 'sameConcreteMcSlot(gBootDir, recoveredHome) && bootHomeIsMcRoot()' not in restore:
     failures.append('settingsio.cpp restoreRecoverySaveHome: only a bare mcN: boot may keep a recovered folder; others save beside the ELF')
 
-mkdirs = re.findall(r'^static [^\n]*?(\w+)\([^)]*\)\n\{(?:(?!\n\}).)*?mkdir\(', vcd, re.M | re.S)
-if sorted(mkdirs) != ['vcdEnsurePopstarterNetDir', 'vcdResolvePopstarterMc']:
-    failures.append('vcdsupport.cpp: only the two creating resolvers may mkdir (found %r)' % mkdirs)
+if vcd.count('mkdir(') != 1 or 'mkdir(' not in function(vcd, 'static int vcdEnsureCardDir('):
+    failures.append('vcdsupport.cpp: only vcdEnsureCardDir makes a folder; the card driver\'s answer for one already there misleads')
 for reader in ('int vcdReadBdmaMode(', 'static int vcdBdmaEnvironmentValid(', 'static int vcdBdmaManualPairMatches('):
     body = function(vcd, reader)
-    if 'vcdResolvePopstarterMc(' in body or 'mkdir(' in body or 'vcdSelectBdmaMc(' not in body:
+    if 'vcdEnsureCardDir(' in body or 'vcdSelectBdmaMc(' not in body:
         failures.append('vcdsupport.cpp %s: a BDMA read must select the card without creating a folder' % reader)
 equip = function(vcd, 'int VcdSupport::equipBdma(')
 first_find, not_found = equip.find('vcdSelectBdmaMc(mcDir, sizeof(mcDir))'), equip.find('return -4;')
-create, stamp, stage = (equip.find('mkdir(mcDir, 0777)'), equip.find('vcdStampPopstarterIcons(mcDir, srcDir);'),
-                        equip.find('vcdSafeCopyFile(src0, tmp0)'))
-if not (0 <= first_find < not_found < create < stamp < stage):
+create, stamp, load = (equip.find('vcdEnsureCardDir(mcDir)'), equip.find('vcdStampPopstarterIcons(mcDir, srcDir);'),
+                       equip.find('vcdLoadSourceFile(src0, &size0)'))
+if not (0 <= first_find < not_found < create < stamp < load):
     failures.append('vcdsupport.cpp VcdSupport::equipBdma: make the folder only once a pair was found, and give it icons before the pair')
 if not re.search(r'if \(mode == VCD_BDMA_FAT32\) \{(?:(?!\n    \}).)*?if \(!haveDir\)\s*return 0;', equip, re.S):
     failures.append('vcdsupport.cpp VcdSupport::equipBdma: FAT32 needs no folder -- with none there, nothing to do')
-install = function(vcd, 'int vcdInstallPopstarterMc(')
-if not (0 <= install.find('vcdFindPopstarterMc(mcDir, sizeof(mcDir))') < install.find('if (!vcdPopstarterModulesAt(devPrefix))') <
-        install.find('vcdResolvePopstarterMc(mcDir, sizeof(mcDir))') < install.find('vcdInstallPopstarterMcAt(devPrefix, mcDir)') <
-        install.find('vcdStampPopstarterIcons(mcDir, NULL);')):
-    failures.append('vcdsupport.cpp vcdInstallPopstarterMc: make the folder only for modules to install, and end with icons')
 smb = function(vcd, 'vcd_popsnet_ensure_t vcdPreparePopstarterSmbLaunch(')
 if not (0 <= smb.find('else if (errno == ENOENT && !vcdPopstarterModulesAt(smbPrefix))\n        return VCD_POPSNET_SMB_MISSING;') <
-        smb.find('vcdEnsurePopstarterNetDir(cfg.home)') < smb.find('vcdInstallPopstarterMcAt(smbPrefix, cfg.home)') <
+        smb.find('vcdEnsureCardDir(cfg.home)') < smb.find('vcdInstallPopstarterMcAt(smbPrefix, cfg.home)') <
         smb.find('vcdStampPopstarterIcons(cfg.home, NULL);')):
     failures.append('vcdsupport.cpp vcdPreparePopstarterSmbLaunch: no folder when the share has no modules for it; icons on the one it makes')
+if vcd.count('vcdInstallPopstarterMcAt(') != 2: # its definition and the SMB start
+    failures.append('vcdsupport.cpp: only an SMB start puts the SMB files on the card')
 # POPSTARTER speaks SMBv1 only: with SMB2 in use the list stays, and a ready launch says the game connects with SMBv1.
 if not (0 <= smb.find('vcd_popsnet_ensure_t ens = vcdEnsurePopstarterSmbConfig(&cfg);') <
         smb.find('if (ens == VCD_POPSNET_READY && ethGetLoadedSmbDialect() == SMB_DIALECT_V2 && !host::ui().msgBox(_l(_STR_POPSTARTER_SMB_V1), 1, NULL))\n        return VCD_POPSNET_CANCELLED;') <
@@ -427,7 +483,7 @@ for src in ('src/sources/ethsupport.cpp', 'src/sources/appsupport.cpp'):
     if not (cancel and cancel.end() < body.find('if (ens == VCD_POPSNET_SMB_MISSING)', at)):
         failures.append(src + ': return without launching when the SMBv1 notice is cancelled')
 net = function(vcd, 'int vcdWritePopstarterNetFiles(')
-if not (0 <= net.find('vcdEnsurePopstarterNetDir(dir)') < net.find('vcdStampPopstarterIcons(dir, NULL);') < net.find('vcdSafeWriteFile(')):
+if not (0 <= net.find('vcdEnsureCardDir(dir)') < net.find('vcdStampPopstarterIcons(dir, NULL);') < net.find('vcdSafeWriteFile(')):
     failures.append('vcdsupport.cpp vcdWritePopstarterNetFiles: the folder it makes must get icons before the config files')
 
 if failures:

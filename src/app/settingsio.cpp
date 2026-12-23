@@ -2729,7 +2729,7 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
 
 int saveConfig(int types, int showUI)
 {
-    char notification[128];
+    char notification[256];
     lscstatus = types;
     lscret = 0;
     // Reset before the attempt. gLastSaveErrno is only ever ASSIGNED at the three real failure sites
