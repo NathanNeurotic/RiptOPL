@@ -1439,13 +1439,10 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // A menu launch already owns the displayed frame. Other entries and
     // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const bool played = guiLaunchTransitionPlayed();
-    if (policy.launchTransition) {
-        if (!played)
-            guiPlayLaunchTransition();
-    } else if (!played) {
+    if (policy.launchTransition)
+        guiPlayLaunchTransition();
+    else if (!guiLaunchTransitionPlayed())
         guiFadeCurrentScreenToBlack();
-    }
     guiRenderHandoffStep(1, 1);
     menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)
@@ -1534,13 +1531,10 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // A menu launch already owns the displayed frame. Other entries and
     // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const bool played = guiLaunchTransitionPlayed();
-    if (policy.launchTransition) {
-        if (!played)
-            guiPlayLaunchTransition();
-    } else if (!played) {
+    if (policy.launchTransition)
+        guiPlayLaunchTransition();
+    else if (!guiLaunchTransitionPlayed())
         guiFadeCurrentScreenToBlack();
-    }
     guiRenderHandoffStep(1, 1);
     menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)

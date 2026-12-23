@@ -54,6 +54,7 @@
 #ifdef RIPTOPL_UPDATER
 #include "include/selfupdate.h" // selfUpdateMenu -- Check for Updates
 #endif
+#include <algorithm>
 #include <assert.h>
 #include <delaythread.h>
 #include <time.h> // clock() -- Random Game seed
@@ -3810,7 +3811,7 @@ void menuRenderMain(void)
     menuRenderElements(kindElems);
 }
 
-int menuRenderLaunchCover(float in)
+int menuRenderLaunchCover(float in, int end)
 {
     int drawn = 0;
     WaitSema(menuSemaId);
@@ -3819,11 +3820,12 @@ int menuRenderLaunchCover(float in)
         GSTEXTURE *cover = thmResidentCover(menuGetMainElems(static_cast<item_list_t *>(selected_item->item->userdata)), selected_item,
                                             selected_item->item->current);
         const int x = gGuiScreenWidth / 2;
-        int titleY = gGuiScreenHeight / 2;
+        int titleY = std::min(gGuiScreenHeight / 2, end - MENU_ITEM_HEIGHT);
         rmSetFade((u8)(in * 0x80), 0.0f);
-        if (cover != NULL && cover->Height > 0) {
+        const int bottom = end - MENU_ITEM_HEIGHT - 8, top = 24;
+        if (cover != NULL && cover->Height > 0 && bottom > 2 * top) {
             // 45% of the screen's height when in, growing from nine tenths of that.
-            int h = (int)(gGuiScreenHeight * 0.45f * (0.9f + 0.1f * in)), w = h * (int)cover->Width / (int)cover->Height;
+            int h = std::min((int)(gGuiScreenHeight * 0.45f * (0.9f + 0.1f * in)), bottom - top), w = h * (int)cover->Width / (int)cover->Height;
             // Cover Shape: the art cropped as the page draws it, in the built-in theme's PS2 case (184 by 256) or square.
             float uv[4] = {0.0f, 0.0f, (float)cover->Width, (float)cover->Height};
             int ps2Box = gCoverShape == COVER_SHAPE_PS2 || gCoverArt == COVER_ART_CROP;
@@ -3835,7 +3837,7 @@ int menuRenderLaunchCover(float in)
                 w = gGuiScreenWidth - 80;
             }
             // Leave black space around the optional GameID scan lines.
-            const int y = gGuiScreenHeight * (gApplyGameID ? 35 : 42) / 100;
+            const int y = std::min(gGuiScreenHeight * (gApplyGameID ? 35 : 42) / 100, bottom - h / 2);
             rmDrawPixmap(cover, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, gDefaultCol, 0);
             thmCoverCropEnd();
             titleY = y + h / 2 + 8;
