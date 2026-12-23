@@ -738,6 +738,12 @@ of IOP heap it will fail late and opaquely. Mitigation: `deinit(UNMOUNT_EXCEPTIO
 tears down every *other* device support before the handoff, which is most of the recovery. Watch for
 it in Phase 0 and record it in the test log.
 
+**It happened** (23 December 2026, emulator): with SMB2 and every page but iLink on, 131 KB were free while
+Ember ran, `rom0:PADMAN` did not load and the game had no controller. `deinit()` stops the other devices,
+but their drivers stay in memory. The largest piece was BDM's read cache, 128 KB for each of two drives;
+all drives share one now (`modules/bdm/ORIGIN.txt`, change 5). In the same setup 213 KB are free and the
+controller works.
+
 ### R4 — SMB path separators
 
 RiptOPL composes SMB paths with `\\` (see `sbCreateFoldersFromList`), while Ember composes with `/`
