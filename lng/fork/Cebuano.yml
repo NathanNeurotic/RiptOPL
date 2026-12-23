@@ -1159,3 +1159,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "Na-load ang BootCard"
   MMCE_BOOTCARD_NO_CARD: "Walay MMCE card nga mitubag"
   NEUTRINO_DRIVE_LEFT_OUT: "Magsugod ang dula nga wala kining file sa virtual HDD. Kinahanglan naa kini sa samang device sa dula, ug dili kini mahimong internal HDD, SMB o NFS."
+  NEUTRINO_HDD: "Virtual HDD"
+  HINT_NEUTRINO_HDD: "Naghatag niining dulaa og PS2 hard drive, alang sa pipila ka mga dula nga mogamit niini. Ibutang ang image sa usa ka na-format nga drive sa device sa dula mismo isip HDD/hdd0.img. Dili mahimo sa internal HDD, SMB o NFS."

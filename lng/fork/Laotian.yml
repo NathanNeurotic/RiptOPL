@@ -1203,3 +1203,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "ໂຫຼດ BootCard ແລ້ວ"
   MMCE_BOOTCARD_NO_CARD: "ບໍ່ມີບັດ MMCE ຕອບ"
   NEUTRINO_DRIVE_LEFT_OUT: "ເກມຈະເລີ່ມໂດຍບໍ່ມີ ໄຟລ໌ HDD ສະເໝືອນນີ້. ມັນຕ້ອງຢູ່ໃນອຸປະກອນ ດຽວກັນກັບເກມ, ເຊິ່ງບໍ່ສາມາດເປັນ HDD ພາຍໃນ, SMB ຫຼື NFS."
+  NEUTRINO_HDD: "HDD ສະເໝືອນ"
+  HINT_NEUTRINO_HDD: "ໃຫ້ເກມນີ້ມີ HDD PS2, ສຳລັບເກມຈຳນວນໜ້ອຍ ທີ່ໃຊ້ HDD. ວາງໄຟລ໌ຮູບຂອງ HDD ທີ່ຟໍແມັດແລ້ວ ໄວ້ໃນອຸປະກອນ ດຽວກັນກັບເກມ ເປັນ HDD/hdd0.img. ໃຊ້ບໍ່ໄດ້ກັບ HDD ພາຍໃນ, SMB ຫຼື NFS."

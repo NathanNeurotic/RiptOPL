@@ -1133,3 +1133,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard geladen"
   MMCE_BOOTCARD_NO_CARD: "Keine MMCE-Karte hat geantwortet"
   NEUTRINO_DRIVE_LEFT_OUT: "Das Spiel startet ohne diese Datei der virtuellen HDD. Sie muss auf demselben Gerät liegen wie das Spiel, und das darf nicht die interne HDD, SMB oder NFS sein."
+  NEUTRINO_HDD: "Virtuelle HDD"
+  HINT_NEUTRINO_HDD: "Gibt diesem Spiel eine PS2-Festplatte, für die wenigen Spiele, die eine nutzen. Leg das Abbild einer formatierten Festplatte als HDD/hdd0.img auf das Gerät des Spiels. Geht nicht auf der internen HDD, SMB oder NFS."

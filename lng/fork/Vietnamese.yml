@@ -1178,3 +1178,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "Đã nạp BootCard"
   MMCE_BOOTCARD_NO_CARD: "Không có thẻ MMCE nào trả lời"
   NEUTRINO_DRIVE_LEFT_OUT: "Trò chơi khởi động mà không có tệp HDD ảo này. Tệp phải nằm trên cùng thiết bị với trò chơi, và thiết bị đó không thể là HDD trong, SMB hoặc NFS."
+  NEUTRINO_HDD: "HDD ảo"
+  HINT_NEUTRINO_HDD: "Cho trò chơi này một ổ cứng PS2, dành cho số ít trò chơi dùng ổ cứng. Đặt ảnh của một ổ đã định dạng trên chính thiết bị của trò chơi với tên HDD/hdd0.img. Không dùng được trên HDD trong, SMB hoặc NFS."

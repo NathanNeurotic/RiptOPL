@@ -1135,3 +1135,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard yüklendi"
   MMCE_BOOTCARD_NO_CARD: "Hiçbir MMCE kartı yanıt vermedi"
   NEUTRINO_DRIVE_LEFT_OUT: "Oyun bu sanal HDD dosyası olmadan başlar. Dosya oyunla aynı aygıtta olmalı ve bu aygıt dahili HDD, SMB veya NFS olamaz."
+  NEUTRINO_HDD: "Sanal HDD"
+  HINT_NEUTRINO_HDD: "HDD kullanan az sayıda oyun için bu oyuna bir PS2 sabit diski verir. Biçimlendirilmiş bir diskin görüntüsünü oyunun kendi aygıtına HDD/hdd0.img olarak koyun. Dahili HDD, SMB veya NFS'de kullanılamaz."

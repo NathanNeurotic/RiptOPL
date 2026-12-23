@@ -1140,3 +1140,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard betöltve"
   MMCE_BOOTCARD_NO_CARD: "Egy MMCE kártya sem válaszolt"
   NEUTRINO_DRIVE_LEFT_OUT: "A játék a virtuális HDD e fájlja nélkül indul. Ugyanazon az eszközön kell lennie, mint a játéknak, ami nem lehet a belső HDD, SMB vagy NFS."
+  NEUTRINO_HDD: "Virtuális HDD"
+  HINT_NEUTRINO_HDD: "PS2-merevlemezt ad ennek a játéknak, ahhoz a néhány játékhoz, amely használja. Tedd egy formázott lemez képét a játék saját eszközére HDD/hdd0.img néven. A belső HDD-n, SMB-n vagy NFS-en nem lehetséges."

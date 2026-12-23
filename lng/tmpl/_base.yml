@@ -3254,3 +3254,8 @@ gui_strings:
 - comment: Shown before a Neutrino launch when a virtual HDD file (-ata0, -ata0id or -ata1) can't be used. The file's path follows on the next line.
   label: NEUTRINO_DRIVE_LEFT_OUT
   string: "The game starts without this virtual HDD file. It has to be on the same device as the game, which can't be the internal HDD, SMB or NFS."
+- comment: Per-game switch that gives a Neutrino game a virtual PS2 hard drive.
+  label: NEUTRINO_HDD
+  string: Virtual Hard Drive
+- label: HINT_NEUTRINO_HDD
+  string: "Gives this game a PS2 hard drive, for the few games that use one. Put an image of a formatted drive on the game's own device as HDD/hdd0.img. Not possible on the internal HDD, SMB or NFS."

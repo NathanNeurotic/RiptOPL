@@ -1140,3 +1140,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard 已載入"
   MMCE_BOOTCARD_NO_CARD: "沒有 MMCE 卡回應"
   NEUTRINO_DRIVE_LEFT_OUT: "遊戲將在沒有此虛擬硬碟檔案的情況下啟動。該檔案必須與遊戲在同一裝置上，且不能是內建硬碟、SMB 或 NFS。"
+  NEUTRINO_HDD: "虛擬硬碟"
+  HINT_NEUTRINO_HDD: "為此遊戲提供 PS2 硬碟，用於少數會使用硬碟的遊戲。請將已格式化硬碟的映像放在遊戲所在的裝置上，命名為 HDD/hdd0.img。內建硬碟、SMB 或 NFS 上無法使用。"

@@ -1151,3 +1151,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard učitana"
   MMCE_BOOTCARD_NO_CARD: "Nijedna MMCE kartica nije odgovorila"
   NEUTRINO_DRIVE_LEFT_OUT: "Igra se pokreće bez ove datoteke virtualnog HDD-a. Mora biti na istom uređaju kao i igra, a to ne može biti unutarnji HDD, SMB ili NFS."
+  NEUTRINO_HDD: "Virtualni HDD"
+  HINT_NEUTRINO_HDD: "Daje ovoj igri PS2 tvrdi disk, za malobrojne igre koje ga koriste. Stavi sliku formatiranog diska na uređaj same igre kao HDD/hdd0.img. Nije moguće na unutarnjem HDD-u, SMB-u ili NFS-u."

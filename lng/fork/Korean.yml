@@ -1130,3 +1130,5 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard를 불러왔습니다"
   MMCE_BOOTCARD_NO_CARD: "응답한 MMCE 카드가 없습니다"
   NEUTRINO_DRIVE_LEFT_OUT: "이 가상 HDD 파일 없이 게임을 시작합니다. 파일은 게임과 같은 장치에 있어야 하며, 내장 HDD, SMB, NFS에서는 쓸 수 없습니다."
+  NEUTRINO_HDD: "가상 HDD"
+  HINT_NEUTRINO_HDD: "이 게임에 PS2 하드 디스크를 제공합니다. HDD를 쓰는 일부 게임용입니다. 포맷된 디스크 이미지를 게임과 같은 장치에 HDD/hdd0.img로 넣어 두세요. 내장 HDD, SMB, NFS에서는 쓸 수 없습니다."

@@ -1155,6 +1155,8 @@ translations:
   MMCE_BOOTCARD_LOADED: "BootCard dimuat"
   MMCE_BOOTCARD_NO_CARD: "Tidak ada kartu MMCE yang menjawab"
   NEUTRINO_DRIVE_LEFT_OUT: "Game dimulai tanpa file HDD virtual ini. File itu harus berada di perangkat yang sama dengan game, dan perangkat itu tidak boleh HDD internal, SMB, atau NFS."
+  NEUTRINO_HDD: "HDD Virtual"
+  HINT_NEUTRINO_HDD: "Memberi game ini hard drive PS2, untuk sedikit game yang memakainya. Taruh image drive yang sudah diformat di perangkat tempat game itu berada sebagai HDD/hdd0.img. Tidak bisa di HDD internal, SMB, atau NFS."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:

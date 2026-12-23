@@ -1711,6 +1711,10 @@ struct UIItem diaCompatConfig[] = {
     {UI_SPACER},
     {UI_ENUM, COMPAT_NEUTRINO_BSDFS, 1, 1, _STR_HINT_NEUTRINO_BSDFS, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_NEUTRINO_HDD}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_NEUTRINO_HDD, 1, 1, _STR_HINT_NEUTRINO_HDD, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
 
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
