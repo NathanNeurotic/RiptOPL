@@ -1844,7 +1844,9 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
     diaSetString(diaNeutrinoArgs, NARGS_ATA1, na.ata1);
     diaSetString(diaNeutrinoArgs, NARGS_EXTRA, na.extra);
 
-    while (diaExecuteDialog(diaNeutrinoArgs, -1, 1, NULL)) {
+    // Back keeps what was changed, as OK does and as the other Modify pages do: the page before this one asks about saving.
+    for (;;) {
+        const int accepted = diaExecuteDialog(diaNeutrinoArgs, -1, 1, NULL);
         char after[256];
         na = neutrinoArgsEdit;
         diaGetInt(diaNeutrinoArgs, NARGS_QB, &na.qb);
@@ -1853,13 +1855,14 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
         int afterSize = bufSize < (int)sizeof(after) ? bufSize : (int)sizeof(after);
         if (!neutrinoArgsAssemble(&na, after, afterSize)) {
             guiMsgBox(_l(_STR_NEUTRINO_ARGS_TOO_LONG), 0, NULL);
-            continue;
+            if (accepted)
+                continue;
+            return 0;
         }
         int changed = strcmp(argsBuf, after) != 0;
         snprintf(argsBuf, bufSize, "%s", after);
         return changed;
     }
-    return 0;
 }
 
 
