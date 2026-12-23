@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Bërthama e Ngarkuesit
   NEUTRINO_BAD_FORMAT: Neutrino nuk e mbështet këtë format skedari, niset me bërthamën <OPL>
   NEUTRINO_NOT_FOUND: ELF i Neutrino nuk u gjet, niset me bërthamën <OPL>
-  UDPBD_NEEDS_STATIC_IP: UDPBD kërkon një IP statike të PS2. Vendoseni te Cilësimet > Rrjeti (DHCP është aktiv).
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD përdorin IP-në statike të ruajtur të PS2, që për ta është e detyrueshme; zgjedhja jote DHCP mbetet për SMB/HTTP."
   NEUTRINO_SETTING_NA: Kjo cilësim nuk përdoret me bërthamën Neutrino.
   POPSTARTER_NOT_FOUND: Mungon POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: Mungojnë kërkesat SMB të POPSTARTER
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Nuk u shkrua konfigurimi i rrjetit POPSTARTER në kartën e memories.
   VCD: PS1
   VCD_ON: Po shfaq lojërat PS1
-  VCD_OFF: Po shfaq lojërat e diskut
+  VCD_OFF: "Po shfaqen lojërat PS2"
   NEUTRINO_ARGS: Argumente të Nisjes Neutrino
-  HINT_NEUTRINO_ARGS: Flamurë shtesë Neutrino, të ndarë me hapësira (p.sh. -mt=dvd). Globale zbatohet për të gjitha lojërat; për-lojë shtohet sipër. Parashtro një flamur me $ për ta çaktivizuar pa fshirë.
+  HINT_NEUTRINO_ARGS: "Opsione të avancuara të Neutrino. Të përgjithshmet vlejnë për të gjitha lojërat; ato të lojës shtohen. Extra merr opsione të tjera të mbështetura. Një $ para një opsioni e fik pa e fshirë."
   NEUTRINO_VIDEO: Video Neutrino
   HINT_NEUTRINO_VIDEO: Detyro modalitetin e videos GS të Neutrino (-gsm). Joaktive mban parazgjedhjen e lojës.
   NEUTRINO_PATH: Shtegu ELF i Neutrino
@@ -71,7 +71,7 @@ translations:
   COVERFLOW_COUNT: Numri i Kopertinave
   COVERFLOW_SCALE: Shkalla Qendrore
   COVERFLOW_ANIM: Shpejtësia e Animacionit
-  COVERFLOW_DIM: Errëso Kopertinат Anësore
+  COVERFLOW_DIM: Errëso Kopertinat Anësore
   NONE: Asnjë
   SMALL: I vogël
   LARGE: I madh
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Drejtoria e Punës (-cwd)
   NARGS_CFG: Konfigurimi (-cfg)
   NARGS_ELF: ELF i Nisjes (-elf)
-  NARGS_ATA0: Imazhi ATA0 (-ata0)
-  NARGS_ATA0ID: ID ATA0 (-ata0id)
-  NARGS_ATA1: Imazhi ATA1 (-ata1)
+  NARGS_ATA0: "Imazhi i HDD-së virtuale (-ata0)"
+  NARGS_ATA0ID: "ID e HDD-së virtuale (-ata0id)"
+  NARGS_ATA1: "Imazhi i HDD-së virtuale 2 (-ata1)"
   NARGS_EXTRA: Argumente Shtesë
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: pajisja dhe ISO e lojës, përputhshmëria dhe VMC e lojës, modaliteti i zgjedhur i videos"
   ENABLE_ART_TAR: Arkiv .tar i kopertinave
   DISABLE_ALL: Çaktivizo të gjitha
   BOOT_LOADING_CONFIG: Po ngarkohen cilësimet...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: Konfigurimi i rrjetit i POPSTARTER ekziston tashmë. Të zëvendësohet me këto cilësime?
   POPS_KEEP_EXISTING: Mbaj ekzistuesin
   POPS_REPLACE: Zëvendëso
-  GSM_1080P_WARNING: KUJDES -- detyrimi i 1080p është eksperimental dhe i paverifikuar. Mund të mos japë fare pamje ose, në disa pajisje, të rëndojë konsolën. Vazhdo me përgjegjësinë tënde.
+  GSM_1080P_WARNING: "KUJDES -- 1080p progresiv i detyruar përdor një raster GSM jostandard. Punoi në harduer të vërtetë, por ekrani yt mund të mos japë pamje. Përdore me rrezikun tënd."
   GSM_1080P_PROCEED: Të detyrohet 1080p për këtë lojë?
-  GSM_1080P_SURE: Je i sigurt? Modaliteti eksperimental 1080p do të zbatohet për këtë lojë.
+  GSM_1080P_SURE: "Je i sigurt? Kjo lojë do të punojë në 1080p progresiv të detyruar."
   CUSTOM_SETTINGS_PATH: Shteg i personalizuar i cilësimeve
   HINT_CUSTOM_SETTINGS_PATH: Ruan cilësimet në një dosje që zgjedh ti, p.sh. mass0:/OPL. Lëre bosh për të përdorur dosjen nga e cila u nis OPL. Pajisja ngarkohet sipas nevojës, ndaj nuk ka nevojë të jetë e montuar kur shkruan.
   PERGAME_MIXED_SETTINGS: Për lojë + globale
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: Nuk ka asnjë imazh disku PS1 në këtë dosje loje të Ember.
   VIEW_APPS: Po shfaqen aplikacionet
   EMBER_DISPLAY: Modaliteti i pamjes i Ember
-  HINT_EMBER_DISPLAY: Modaliteti i daljes që Ember përdor për lojërat PS1. 240p ose 480p shkruhet në settings.txt brenda dosjes EMBER të pajisjes që niset. E parazgjedhura e heq sërish këtë cilësim, si dhe vetë skedarin nëse nuk përmbante gjë tjetër.
+  HINT_EMBER_DISPLAY: "Modaliteti i pamjes i Ember për lojërat PS1, i shkruar në settings.txt në dosjen EMBER të pajisjes së lojës. 480p kërkon komponent ose HDMI. Parazgjedhje nuk e prek një cilësim të shkruar me dorë; po ta zgjedhësh pas një ndryshimi, e heq atë."
   OK: OK
   EXITTO: Shtegu IGR
   MASK: Maska
@@ -347,7 +347,7 @@ translations:
   NEUTRINO_AUTO_ELF: ELF nisjeje automatik (-elf)
   HINT_NEUTRINO_PATH: 'Ku ndodhet neutrino.elf? <not set> = Pajisja e lojës -> mc0/mc1. Një shteg i plotë i personalizuar provohet i pari. Shembuj: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Shfaqja e lojërave PS2/PS1
-  HINT_GAME_VIEW_MODE: Të gjitha liston lojërat PS2 dhe PS1 bashkë dhe L3 kalon nëpër Të gjitha, PS1, PS2. PS2 ose PS1 shfaq vetëm atë lloj dhe çaktivizon L3. APPS dhe Lojërat e preferuara kanë rregullat e tyre të shfaqjes.
+  HINT_GAME_VIEW_MODE: "Both përdor faqe të ndara për PS2 dhe PS1, dhe L3 i ndërron. Mixed i bashkon, dhe L3 kalon te Mixed, PS2 dhe PS1. PS2 ose PS1 e fikson filtrin. Mbajtja e L3 ende ndërron pamjen kur tema ka disa. Aplikacionet dhe Të preferuarat kanë filtrat e tyre."
   VIEW_MIXED: Duke shfaqur lojërat PS2 + PS1
   VIEW_PS1_ELF: Duke shfaqur aplikacionet PS1 ELF
   APPS_DISPLAY: Shfaqja e aplikacioneve
@@ -472,9 +472,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Vendos një fjalëkalim për kyçin prindëror, përndryshe kjo lojë nuk do të kyçet.
   SAVE_ICONS: Ikonat 3D të ruajtjeve
   HINT_SAVE_ICONS: Shfaq ikonën e ruajtjes së lojës së zgjedhur, duke u rrotulluar, aty ku tema ka vend për të. Lexon së pari VMC-në e vetë lojës, pastaj kartat e memories.
-  HINT_NET_PROTOCOL: 'Cilin shërbim rrjeti përdor RiptOPL: një dosje të ndarë SMB, UDPFS, UDPBD ose HTTP. I njëjti cilësim si te Burimet e lojërave. Largimi nga një që është tashmë në punë kërkon rinisje.'
+  HINT_NET_PROTOCOL: "Cilin shërbim rrjeti përdor RiptOPL: një dosje SMB, UDPFS, UDPBD, HTTP ose një eksport NFS. Kalimi nga një shërbim që punon tashmë kërkon rinisje."
   HINT_UDPFS_ACCESS: Vetëm UDPFS. Skedarët lexon ISO të veçanta nga dosja e lojërave të serverit; IMG lexon një imazh disku si njësi. SMB dhe HTTP përdorin gjithmonë Skedarët, UDPBD gjithmonë IMG.
-  HINT_SMB_VERSION: Me cilin version SMB të flitet me dosjen e ndarë të kompjuterit.
+  HINT_SMB_VERSION: "SMB2 për Windows, Samba, një NAS ose kartat SMBv2/SMBv3 të PS2 Servers (kalon në SMB 3 kur e kërkon serveri). SMBv1 për kartën SMBv1 të PS2 Servers ose një server të vjetër."
   HINT_NET_ADVANCED: Zhbllokon për ndryshim mënyrën e lidhjes Ethernet dhe portën SMB.
   HINT_ETH_LINK_MODE: Detyron shpejtësinë dhe dupleksin e lidhjes së rrjetit. Lëre në Auto përveç nëse lidhja bie vazhdimisht.
   HINT_IP_ADDR_TYPE: Statike përdor adresën më poshtë; DHCP pyet ruterin tënd. UDPFS dhe UDPBD përdorin gjithmonë Statike.
@@ -517,7 +517,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Cilat imazhe ngarkohen: kopertinat, imazhet e disqeve, sfondet dhe ikonat e ruajtjeve.'
   HINT_COLORS_BUTTON: Ngjyrat e tekstit, theksimit, dialogut dhe sfondit.
   HINT_NOTIFICATIONS: Njoftime të shkurtra kur ngarkohet një skedar konfigurimi, teme ose gjuhe.
-  HINT_AUTOSORT: Rendit listat e lojërave nga A në Z. Fikur mban rendin në të cilin u gjetën.
+  HINT_AUTOSORT: "A deri Z rendit listat sipas titullit. Luajtur së fundi vendos në krye 10 lojërat e fundit, më të renë e para, dhe poshtë të tjerat nga A deri Z. Fikur mban radhën në të cilën u gjetën."
   HINT_AUTOREFRESH: Shton lojëra nga pajisjet e sapolidhura pa rifreskim me dorë.
   HINT_COVERART: Ngarkon kopertinat nga dosja ART.
   HINT_DISCART: Shfaq imazhin e diskut (<ID>_ICO). Fikur fsheh diskun por mban kopertinat dhe sfondet.
@@ -544,7 +544,7 @@ translations:
   HINT_BDMCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (16 = 32 KB). Përdoret edhe për HDD të brendshëm (exFAT), PC CARD CF dhe UDPFS. 0 e fik. Lëreni 16 përveç nëse një lojë ka probleme."
   HINT_HDDCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (8 = 16 KB). 0 e fik. Lëreni 8 përveç nëse një lojë ka probleme."
   HINT_SMBCACHE: "Ka rëndësi vetëm kur një lojë është duke punuar dhe nuk ka lidhje me listat e lojërave. Leximet e vogla të diskut nga loja vijnë nga një bufer me kaq blloqe 2 KB (16 = 32 KB). 0 e fik. Lëreni 16 përveç nëse një lojë ka probleme."
-  HINT_CORE_LOADER: Bërthama për këtë lojë aty ku mbështeten të dyja. SMB/HTTP vetëm <OPL>. Parazgjedhja ndjek Nisja e lojërave. Në UDPFS/UDPBD, Parazgjedhja është Neutrino.
+  HINT_CORE_LOADER: "Bërthama për këtë lojë, aty ku mundësohen të dyja. HTTP punon vetëm me <OPL>. Parazgjedhje ndjek Bërthama e Parazgjedhur e Ngarkuesit te Lojërat PS2. Me paketën RA, Parazgjedhje në UDPFS është Neutrino."
   HINT_DMA_MODE: Mënyra e transferimit të HDD-së së brendshme për këtë lojë. Uleje nëse loja ngec ose ngrin.
   HINT_DNAS_GAMEID: ID e diskut për lojërat online DNAS. Ngarko nga disku e lexon nga disku origjinal.
   HINT_LOAD_FROM_DISC: Lexon ID-në DNAS nga disku origjinal në njësi.
@@ -635,9 +635,9 @@ translations:
   HINT_NARGS_CWD: 'Dosja që loja e sheh si të vetën. Bosh: parazgjedhja e Neutrino.'
   HINT_NARGS_CFG: 'Një skedar konfigurimi Neutrino i yti (-cfg). Bosh: ai i Neutrino.'
   HINT_NARGS_ELF: 'Nis këtë ELF në vend të skedarit të nisjes që emërton disku. Bosh: ai i vetë lojës.'
-  HINT_NARGS_ATA0: Një imazh HDD që Neutrino e monton si HDD-në e brendshme të konsolës, për lojërat që përdorin HDD-në (-ata0).
-  HINT_NARGS_ATA0ID: Skedari ID që shkon me atë imazh HDD (-ata0id).
-  HINT_NARGS_ATA1: Një imazh i dytë HDD (-ata1).
+  HINT_NARGS_ATA0: "Skedar imazhi i një HDD-je PS2, për lojërat që e përdorin. Mbaje në pajisjen e vetë lojës dhe shkruaj shtegun atje, p.sh. HDD/hdd0.img. Nuk funksionon për lojërat në HDD-në e brendshme, SMB ose NFS."
+  HINT_NARGS_ATA0ID: "Skedari ID i HDD-së virtuale. Lojërave nuk u duhet, vetëm programeve që kontrollojnë për disk origjinal, si HDD-OSD."
+  HINT_NARGS_ATA1: "Imazhi i një HDD-je të dytë. Neutrino e pranon, por për tani përdor vetëm të parën."
   HINT_NARGS_EXTRA: Flamuj të tjerë Neutrino, të ndarë me hapësira, dërguar pas gjithçkaje më sipër. RiptOPL shton gjithmonë -bsd dhe -dvd për njësinë dhe ISO-n e lojës, -mc0 dhe -mc1 për VMC-të e saj, -gsm për mënyrën e saj të videos, dhe mënyrat e veta të përputhshmërisë së lojës. Një flamur me rreshtin e vet më sipër (si -logo) kalon në atë rresht kur ruhet, dhe dërgohet ende.
   NETBOOT_RESTART_NOW: Protokolli i rrjetit ndryshon pas një rinisjeje. Të ruhen cilësimet dhe të riniset OPL tani?
   HINT_GSM_DEFAULTS_BUTTON: Rregullimet e mënyrës së videos që merr çdo lojë përveç nëse ka cilësimet e veta GSM.
@@ -657,7 +657,7 @@ translations:
   HINT_OSD_VMODE: Mënyra e videos që i jepet lojës.
   DNAS_ID: ID DNAS
   THEME_VIEW: "Pamja e temës"
-  HINT_THEME_VIEW: "Si i shfaq tema lojërat: List, Coverflow, PSBBN Flow ose Grid. Mbaj L3 në faqen kryesore për të ndërruar. Temat pa atë pamje përdorin pamjen e tyre të paracaktuar."
+  HINT_THEME_VIEW: "Si i tregon tema lojërat e tua: List, Coverflow me 3 ose 5 kopertina, PSBBN Flow, Grid ose Grid (7x2) me 14 kopertina për faqe. Mbaj shtypur L3 në faqen kryesore për ta ndërruar. Temat pa atë pamje përdorin pamjen e tyre të paracaktuar."
   BOTH: Të dyja
   NET_READ_ONLY_VMC: "Ky server UDPBD/UDPFS është vetëm për lexim, prandaj nuk mund të përdoret një VMC në të. Loja ruan në kartën e vërtetë të kujtesës."
   SETNAV_DEVICES: "Pajisjet"
@@ -825,9 +825,9 @@ translations:
   IGR_MENU: Menyja brenda lojës (Beta)
   HINT_IGR_MENU: 'Kombinimi IGR e ndal lojën nën një meny: Vazhdo, Mashtrime, Dil nga loja, Fik. Vetëm lojërat e bërthamës OPL në PS2 të vërtetë; ku nuk mund të vizatojë, kombinimi del nga loja si më parë.'
   IGR_ALT_COMBO: Kombinimi IGR
-  HINT_IGR_ALT_COMBO: 'Butonat që dalin nga një lojë (lojërat e bërthamës OPL). Shtyp për të regjistruar tëndin: mbaj të paktën 3 butona për 3 sekonda. Me kombinimin tënd, të zakonshmet i mbeten lojës dhe fik vetëm Kombinimi IGR i fikjes (nëse është caktuar) ose butoni i ndezjes.'
+  HINT_IGR_ALT_COMBO: 'Butonat që dalin nga një lojë (lojërat e bërthamës OPL + Neutrino RA). Shtyp për të regjistruar tëndin: mbaj të paktën 3 butona për 3 sekonda. Me kombinimin tënd, të zakonshmet i mbeten lojës dhe fik vetëm Kombinimi IGR i fikjes (nëse është caktuar) ose butoni i ndezjes.'
   IGR_POWER_COMBO: Kombinimi IGR i fikjes
-  HINT_IGR_POWER_COMBO: 'Fikur si parazgjedhje. Shtyp për të regjistruar butonat që fikin konsolën nga një lojë (lojërat e bërthamës OPL): mbaj të paktën 3 butona për 3 sekonda. Duhet të ndryshojë nga Kombinimi IGR.'
+  HINT_IGR_POWER_COMBO: 'Fikur si parazgjedhje. Shtyp për të regjistruar butonat që fikin konsolën nga një lojë (lojërat e bërthamës OPL + Neutrino RA): mbaj të paktën 3 butona për 3 sekonda. Duhet të ndryshojë nga Kombinimi IGR.'
   IGR_POWER_COMBO_RECORD: Mbaj butonat e kombinimit të fikjes (të paktën 3) për 3 sekonda. Mbaj vetëm Trekëndëshin 5 sekonda për ta çaktivizuar. Mbaj vetëm Rrethin 5 sekonda për të anuluar.
   IGR_COMBO_TAKEN: Kombinimi IGR dhe Kombinimi IGR i fikjes duhet të përdorin butona të ndryshëm. Asgjë nuk ndryshoi.
   IGR_COMBO_RECORD: Mbaj butonat e kombinimit IGR (të paktën 3) për 3 sekonda. Mbaj vetëm Trekëndëshin 5 sekonda për t'u kthyer te i zakonshmi (L1+L2+R1+R2+Start+Select). Mbaj vetëm Rrethin 5 sekonda për të anuluar.
@@ -838,7 +838,7 @@ translations:
   GRID_COMPACT: Kompakte
   LIBRARY: Biblioteka
   LIBRARY_PAGES: Faqet
-  HINT_LIBRARY: Faqet i japin çdo pajisjeje skedën e vet. Lista e të gjitha lojërave vendos lojërat e çdo pajisjeje të nisur, PS2, PS1 dhe aplikacionet, në një faqe. I njëjti cilësim si Lista e të gjitha lojërave te Burimet e lojërave.
+  HINT_LIBRARY: "Faqet i japin çdo pajisjeje skedën e vet. Lista e të gjitha lojërave vendos lojërat e çdo pajisjeje të nisur, PS2, PS1 dhe aplikacionet, në një faqe."
   VMC_EXPORT_PSU: Kopjo jashtë si PSU
   HINT_VMC_EXPORT_PSU: Kopjon ruajtjen e zgjedhur në dosje si një skedar .psu, skedari i ruajtjes që përdorin uLaunchELF, EMS dhe Apollo. Karta nuk ndryshon.
   VMC_SAVES_ERR_PSU: Ky skedar .psu është i cunguar ose nuk është ruajtje PS2.
@@ -1054,3 +1054,104 @@ translations:
   COLOR_TEAL: "Blu e gjelbër"
   COLOR_PINK: "Rozë"
   COLOR_GRAY: "Gri"
+  UPDATE_LANGUAGES_ASK: "Të përditësohen edhe skedarët e tu të gjuhës për këtë version?"
+  UPDATE_LANGUAGES_FAILED: "Skedarët e gjuhës nuk u shkarkuan dot. Nuk u ndryshuan."
+  UPDATE_LANGUAGES_PARTIAL: "U përditësuan %d nga %d skedarë gjuhe. Të tjerët nuk u shkruan dot."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino e arrin SMB vetëm në portën 445. Neutrino niset gjithsesi; nëse nuk e arrin dosjen e ndarë, vendose lojën në bërthamën OPL."
+  NEUTRINO_NET_VMC_WARN: "Neutrino nuk mund të shkruajë një VMC në dosjen e rrjetit. Të niset Neutrino pa VMC? Ruajtjet shkojnë në kartën e memories."
+  UPDATE_LANGUAGES_NONE: "Ky version nuk ka asnjë nga skedarët e tu të gjuhës. Nuk u ndryshuan."
+  NFS_EMBER_EXPORT: "Eksporti Ember"
+  HINT_NFS_EMBER_EXPORT: "Opsionale. Një eksport me dosjen EMBER për lojërat PS1 të Ember dhe dosjen e tyre ART: /export në të njëjtin server, ose server:/export në një tjetër (adresë IP ose emër NetBIOS). Bosh: lojërat Ember lexohen nga Eksporti NFS."
+  NEUTRINO_FRAGMAP_FAILED: "Nuk u lexua dot ku ndodhen skedarët e kësaj loje në disk (gabimi %d). Kontrollo diskun në PC; nisja u ndërpre."
+  DIAGNOSTICS_DEVICES: "Pajisjet"
+  DIAGNOSTICS_HARDWARE: "Hardueri"
+  DIAGNOSTICS_EMBER: "Parazgjedhjet e Ember"
+  HINT_DIAGNOSTICS_SECTION: "Zgjidh këtë rresht, pastaj ndërro pjesën me Majtas ose Djathtas. Zgjidhe përsëri për t'u kthyer te rreshtat e tjerë."
+  SMB_EMBER_SHARE: "Dosja e ndarë Ember"
+  HINT_SMB_EMBER_SHARE: "Opsionale. Një dosje e dytë e ndarë në të njëjtin server, me të njëjtin përdorues dhe fjalëkalim, që ka dosjen EMBER për lojërat PS1 të Ember dhe dosjen e tyre ART. Bosh: lojërat Ember lexohen nga dosja e ndarë."
+  RA_PATCHES: "Arnat e lojës"
+  RA_PATCH_NONE: "Klienti në PC nuk ka arna për këtë version të lojës."
+  RA_PATCH_LOOKUP_FAILED: "Arnat nuk u kërkuan dot. Kontrollo imazhin dhe lidhjen me xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Arnat kërkojnë një imazh lokal PS2 dhe bërthamën OPL."
+  RA_PATCH_REMOVE: "Katalogu i arnave nuk është i disponueshëm. Të hiqen arnat e ruajtura?"
+  RA_PATCH_SAVED: "Arnat u ruajtën."
+  RA_PATCH_REMOVED: "Arnat e ruajtura u hoqën."
+  RA_PATCH_SAVE_FAILED: "Arnat e ruajtura nuk u përditësuan dot."
+  RA_PATCH_IMAGE_CHANGED: "Arnat e ruajtura u kapërcyen. Kontrollo versionin e lojës te Arnat e lojës."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino nuk e nis dot këtë format. Zgjidh <OPL> si bërthamë të lojës për të luajtur pa arritje."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "ELF i Neutrino nuk u gjet. Instalo dosjen neutrino nga paketa RA ose zgjidh <OPL> për të luajtur pa arritje."
+  ERR_FRAGMENTED_COUNT: "Tepër i fragmentuar për bërthamën OPL (%d fragmente, kufiri %d) -- defragmentoje në PC; nisja u ndërpre."
+  ERR_GAME_FILE_EMPTY: "Skedari i lojës në disk është bosh. Kopjoje përsëri; nisja u ndërpre."
+  MODE9: "Modaliteti 9"
+  HINT_MODE9: "Vonesë kërkimi -- para një leximi me kërcim pret sa një disk i vërtetë (rreth 60-400 ms, sipas largësisë), për lojëra që rrëzohen ose humbin zërin nga pajisje të shpejta. Gjithmonë ndezur për Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "Kopertinat ende po ngarkohen. Provo përditësimin pasi të mbarojnë."
+  UPDATE_ERR_IO_QUEUE: "Përditësimi nuk nisi dot sepse radha I/O është e zënë. Provo përsëri."
+  ENABLEPNACH: "Arna PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Zbaton te ky ELF arnat PCSX2 .pnach nga PATCHES/, pa mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino lidhet në portën 445, jo në portën SMB të caktuar. Serveri duhet të ofrojë aty një SMB të përputhshëm. Të provohet Neutrino gjithsesi?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Serveri SMB nuk pranon asnjë version SMB që flet RiptOPL (2.0.2 deri 3.0.2). Vendose minimumin e tij në SMB2 ose SMB3_00, jo në SMB3 (vetëm 3.1.1)."
+  CRT_FILTER: "Filtri CRT"
+  HINT_CRT_FILTER: "Vizaton vija skanimi mbi menu, për pamje CRT në ekrane të sheshta. Lojërat nuk ndryshojnë."
+  CLOCK_SECONDS: "Ndezur, me sekonda"
+  SHOW_TEMPERATURE: "Temperatura e konsolës"
+  HINT_SHOW_TEMPERATURE: "Tregon temperaturën e konsolës (sensori i kontrolluesit CD/DVD) në menunë Start dhe aty ku e vendos tema. Disa konsola nuk e japin."
+  MODE10: "Modaliteti 10"
+  HINT_MODE10: "Vetëm Neutrino -- lexime të shpejta të diskut (-gc=0). Mund t'u ndihmojë lojërave që ngecin ose ngarkohen ngadalë"
+  SHOW_CLOCK_MENUS: "Ora"
+  HINT_SHOW_CLOCK_MENUS: "Tregon orën në menunë Start, si dhe datën e orën në menunë kryesore aty ku i vendos tema (DateTimeText). Përdor zonën nga Data dhe ora."
+  LANG_CACHE_ASK: "Të mbahet një kopje lokale e kësaj gjuhe për përdorim pa rrjet?"
+  LANG_CACHE_FAILED: "Gjuha nuk u kopjua. Kontrollo hapësirën e lirë ose kopjoje gjuhën pranë ELF-it. Zgjedhja jote mbetet."
+  LANG_CACHE_FONT_MISSING: "Gjuha u ruajt, por fonti i saj jo. Pa rrjet mund të mungojnë shkronja. Kopjoje fontin pranë skedarit të gjuhës."
+  LANG_CACHE_FONT_ASK: "Të kopjohet edhe fonti i saj? Zgjidh Jo për të kursyer hapësirë; pa rrjet mund të mungojnë shkronja."
+  PANELCOLOR: "Kutia e menusë"
+  HINT_PANELCOLOR: "Ngjyra e kutive pas menuve dhe listave. Derisa ta ndryshosh, ndjek Ngjyrën e Sfondit. Rivendos Ngjyrat e kthen këtë."
+  PANEL_OPACITY: "Dendësia e kutisë"
+  HINT_PANEL_OPACITY: "Sa të plota janë kutitë pas menuve dhe listave. Më pak e lë sfondin të duket."
+  POPS_UDPFS_NET_ERR_IO: "Gabim gjatë shkrimit të cilësimeve të rrjetit UDPFS të POPSTARTER në kartën e memories."
+  LAUNCH_NEUTRINO_DISC: "Nis diskun me Neutrino"
+  DISC_NEUTRINO_MISSING: "Neutrino nuk u gjet. Instalo paketën e plotë ose vendos Shtegun ELF të Neutrino."
+  DISC_ESR_RUNTIME: "Skedarët ESR nuk janë të plotë. Instalo paketën e plotë e të përditësuar të Neutrino, me të tre modulet ESR."
+  DISC_NEUTRINO_ARGS: "Argumentet e diskut nuk përputhen me modalitetin optik ose janë tepër të gjata. Kontrollo Cilësimet > Lojërat PS2 > Neutrino."
+  PS1_ART_NAMING: "Emrat e figurave PS1"
+  HINT_PS1_ART_NAMING: "Both (parazgjedhje) tregon menjëherë figurat sipas emrit të skedarit dhe lexon ID-në e diskut të lojës së zgjedhur. GameID përdor vetëm ID-të e disqeve. File/Folder Name përdor emrin e skedarit ose të dosjes."
+  PS1_ART_BOTH_CONFIRM: "Të dyja mënyrat e emërtimit bashkë mund të shtojnë kërkime. Të ndizet Both?"
+  RETROPLORE_SETTINGS: "Cilësimet retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Cakto mënyrat e vjetra të përputhshmërisë dhe argumente shtesë për këtë lojë."
+  RETROPLORE_SETTING_ARGS: "Vendos -gsm= ose -mc0=/-mc1= te argumentet shtesë të retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Ky cilësim vlen për bërthamat OPL dhe Neutrino."
+  RA_FLUSH: "RA: lexim i saktë i memories"
+  HINT_RA_FLUSH: "Shkruan cache-in e të dhënave në RAM para çdo leximi RA; mund të ulë shpejtësinë"
+  RA_PATCH_HARDCORE: "Në modalitetin hardcore arnat janë fikur. Fike hardcore në klientin e PC-së."
+  NET_UDPBD_OFF_HINT: "Pajisja e bllokut të rrjetit është fikur -- vendos më parë Lidhja me rrjetin në Automatike ose Manuale te Pajisjet > Mënyrat e nisjes."
+  MANAGE_HIDDEN_GAMES: "Menaxho lojërat e fshehura"
+  HIDDEN_MANAGER_EMPTY: "Në këtë burim nuk ka lojëra për t'u fshehur."
+  HIDDEN_MANAGER_SAVED: "Lojërat e fshehura u përditësuan (%d të fshehura)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Të ruhen ndryshimet e lojërave të fshehura?"
+  HIDDEN_MANAGER_TOGGLE: "Ndërro"
+  HIDDEN_MANAGER_SAVE: "Ruaj"
+  HIDDEN_MANAGER_COUNT: "%d / %d të fshehura"
+  HIDDEN_LIST_READ_FAILED: "Lista e lojërave të fshehura e një pajisjeje nuk u lexua dot, prandaj lojërat e saj mungojnë. Provo përsëri kur pajisja të përgjigjet."
+  HIDDEN_DEVICE_CHANGED: "Pajisja ndryshoi ndërsa lista ishte e hapur, prandaj në të nuk u ruajt asgjë."
+  HIDDEN_LIST_TOO_LONG: "hidden.txt i një pajisjeje është tepër i madh: deri në %d emra me deri në %d shkronja, gjithsej %d KB. Lojërat e saj mungojnë. Zvogëloje skedarin në PC, pastaj hap përsëri Menaxho lojërat e fshehura."
+  HIDDEN_LIST_UNREADABLE: "Lista e lojërave të fshehura në pajisjen e lojës nuk u lexua dot, prandaj asgjë nuk ndryshoi. Provo përsëri kur pajisja të përgjigjet."
+  HIDDEN_LIST_NO_MEMORY: "Memoria nuk mjafton për të gjitha lojërat, prandaj disa mungojnë në listë. Ruajtja ndryshon vetëm lojërat që shfaqen."
+  DATE_TIME_AUTO: "Rregulloje në nisje"
+  HINT_DATE_TIME_AUTO: "Rregullon orën e konsolës nga interneti sa herë niset RiptOPL, në sfond. Jo me UDPBD ose UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "Cilësimet UDPFS të POPSTARTER në kartën e memories nuk përputhen me këtë rrjet, prandaj loja nuk do ta gjente serverin. Karta thotë PS2 %d.%d.%d.%d, RiptOPL përdor %d.%d.%d.%d. Të përdoret adresa e RiptOPL edhe për POPSTARTER? Me Jo loja niset me cilësimet e kartës."
+  POPS_UDPFS_SERVER_MISMATCH: "Cilësimet UDPFS të POPSTARTER në kartën e memories tregojnë një server tjetër, prandaj loja mund të mos gjendet. Karta thotë serveri %d.%d.%d.%d, RiptOPL është i lidhur me %d.%d.%d.%d. Të përdoret serveri i RiptOPL edhe për POPSTARTER? Me Jo loja niset me cilësimet e kartës."
+  RA_PCGAMES: "Lojëra nga PC-ja (eksperimentale)"
+  HINT_RA_PCGAMES: "Nis një lojë nga klienti xeRAbora në PC përmes rrjetit (UDPFS)"
+  RA_PC_STARTING: "Po niset një lojë nga PC-ja"
+  RA_PC_START_FAILED: "Loja nuk u nis dot"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID mund t'i bëjë të paarritshëm skedarët Neutrino në këtë kartë memorieje. Nëse nisja dështon, vendose Neutrino në një pajisje tjetër ose fike GameID."
+  IGR_HDD_PATH_INVALID: "Shtegu IGR për HDD-në e brendshme nuk ka format të vlefshëm. Përdor hdd0:<particioni>:pfs:/shtegu.elf për APA ose ata0:/shtegu.elf për HDD exFAT. IGR do të kthehet te shfletuesi i PS2."
+  IGR_HDD_DRIVERS_MISSING: "Ky version nuk ka drajverët e HDD-së së brendshme për atë shteg IGR. Përdor një RiptOPL të plotë, RiptOPLite me HDD, ose një shteg mc0:/ ose mass:/. IGR do të kthehet te shfletuesi i PS2."
+  UDPFS_SERVER: "Serveri UDPFS"
+  HINT_UDPFS_SERVER: "Adresa IP e serverit UDPFS, opsionale. Lëre 0.0.0.0 që të gjendet vetë. Lojërat me Neutrino përdorin gjithmonë serverin e parë që përgjigjet."
+  UDPFS_SERVER_CHANGED: "Loja nuk u nis: gjatë përgatitjes u përgjigj një server tjetër UDPFS. Shkruaj adresën e serverit tënd si Serveri UDPFS te Cilësimet > Rrjeti dhe provo përsëri."
+  MMCE_BOOTCARD: "Ngarko MMCE BootCard"
+  MMCE_BOOTCARD_LOADED: "BootCard u ngarkua"
+  MMCE_BOOTCARD_NO_CARD: "Asnjë kartë MMCE nuk u përgjigj"
+  NEUTRINO_DRIVE_LEFT_OUT: "Loja niset pa këtë skedar të HDD-së virtuale. Ai duhet të jetë në të njëjtën pajisje me lojën, që nuk mund të jetë HDD-ja e brendshme, SMB ose NFS."
+  NEUTRINO_HDD: "HDD virtuale"
+  HINT_NEUTRINO_HDD: "I jep kësaj loje një HDD PS2, për ato pak lojëra që e përdorin. Vendos imazhin e një disku të formatuar në pajisjen e vetë lojës si HDD/hdd0.img. Nuk funksionon në HDD-në e brendshme, SMB ose NFS."

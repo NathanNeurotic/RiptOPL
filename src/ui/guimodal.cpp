@@ -86,23 +86,22 @@ int MessageBoxScreen::wrapText(const char *text, int innerW, char *out, int outS
 
 // Render the wrapped lines ONE AT A TIME: ALIGN_CENTER centres on the measured width of the
 // WHOLE string, so handing it a multi-line buffer would centre it as a single long run and leave
-// every line off-centre. The block is vertically centred on the old single-line position, so a
-// one-line message stays where it was.
-int guiDrawWrappedLines(const char *wrapped, int lines)
+// every line off-centre. The block is vertically centred on `middle`.
+static int drawWrappedLines(const char *wrapped, int lines, int middle, u64 color)
 {
     int lineH = MENU_ITEM_HEIGHT;
-    int ly = (gTheme->usedHeight >> 1) - ((lines - 1) * lineH) / 2;
+    int ly = middle - ((lines - 1) * lineH) / 2;
     int lastY = ly;
     const char *ls = wrapped;
     while (ls != NULL) {
         const char *eol = strchr(ls, '\n');
-        char line[192];
+        char line[384];
         int n = eol ? (int)(eol - ls) : (int)strlen(ls);
         if (n > (int)sizeof(line) - 1)
             n = (int)sizeof(line) - 1;
         memcpy(line, ls, n);
         line[n] = '\0';
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, ly, ALIGN_CENTER, 0, 0, line, gTheme->textColor);
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, ly, ALIGN_CENTER, 0, 0, line, color);
         lastY = ly;
         ly += lineH;
         ls = eol ? eol + 1 : NULL;
@@ -115,9 +114,38 @@ int guiDrawWrappedLines(const char *wrapped, int lines)
 // and off the screen. Ported from YAOPL 6a091fc (Roman Kelesidis).
 int guiDrawMsgText(const char *text)
 {
-    char wrapped[512];
+    char wrapped[1024];
     int lines = fntWrapText(gTheme->fonts[0], text, gGuiScreenWidth - 120, wrapped, sizeof(wrapped));
-    return guiDrawWrappedLines(wrapped, lines);
+    return drawWrappedLines(wrapped, lines, gTheme->usedHeight >> 1, gTheme->textColor);
+}
+
+// A message that comes up while a game or app is starting stays on the launch picture, below the cover. That picture is
+// black, whatever the theme's colours are.
+static bool onLaunchPicture(int behind)
+{
+    return behind != SETUI_MSG_OVER && guiLaunchTransitionPlayed();
+}
+
+static u64 messageColor(int behind)
+{
+    return onLaunchPicture(behind) ? gColWhite : gTheme->textColor;
+}
+
+static void drawMessage(const char *wrapped, int lines, int behind)
+{
+    int middle = gTheme->usedHeight >> 1;
+    if (onLaunchPicture(behind))
+        middle = guiDrawLaunchPage(lines);
+    else
+        setuiMessageFrame(behind);
+    drawWrappedLines(wrapped, lines, middle, messageColor(behind));
+}
+
+void guiDrawMessage(const char *text, int behind)
+{
+    char wrapped[1024];
+    int lines = fntWrapText(gTheme->fonts[0], text, gGuiScreenWidth - 120, wrapped, sizeof(wrapped));
+    drawMessage(wrapped, lines, behind);
 }
 
 MessageBoxScreen::MessageBoxScreen(const char *text, int addAccept, struct UIItem *ui)
@@ -144,12 +172,12 @@ void MessageBoxScreen::draw()
     // With a `ui` the CALLER chose what sits behind this box, so keep that context visible.
     // A context-free error paints its own opaque background. Do not render the active menu behind
     // it: that can queue cover IO while a launch preflight has pfs0: remounted (original #1034).
-    setuiMessageFrame(ui_ ? SETUI_MSG_OVER : SETUI_MSG_PLASMA);
+    const int behind = ui_ ? SETUI_MSG_OVER : SETUI_MSG_PLASMA;
+    drawMessage(wrapped_, lines_, behind);
 
-    guiDrawWrappedLines(wrapped_, lines_);
-    guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON, _STR_BACK, gTheme->fonts[0], 500, 417, gTheme->textColor);
+    guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CROSS_ICON : CIRCLE_ICON, _STR_BACK, gTheme->fonts[0], 500, 417, messageColor(behind));
     if (addAccept_)
-        guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CIRCLE_ICON : CROSS_ICON, _STR_ACCEPT, gTheme->fonts[0], 70, 417, gTheme->textColor);
+        guiDrawIconAndText(gSelectButton == KEY_CIRCLE ? CIRCLE_ICON : CROSS_ICON, _STR_ACCEPT, gTheme->fonts[0], 70, 417, messageColor(behind));
 }
 
 int MessageBoxScreen::finish()
@@ -221,15 +249,12 @@ bool RebootIopPrompt::onKeys()
 
 void RebootIopPrompt::draw()
 {
-    guiShow();
+    const u64 color = messageColor(SETUI_MSG_PLASMA);
+    drawMessage("REBOOT IOP?", 1, SETUI_MSG_PLASMA);
 
-    setuiMessageFrame(SETUI_MSG_PLASMA);
-
-    fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, gTheme->usedHeight >> 1, ALIGN_CENTER, 0, 0, "REBOOT IOP?", gTheme->textColor);
-
-    guiDrawIconAndLiteralText(guiConfirmIcon(), "YES", gTheme->fonts[0], 70, 417, gTheme->textColor);
-    guiDrawIconAndLiteralText(TRIANGLE_ICON, _l(_STR_CANCEL), gTheme->fonts[0], 285, 417, gTheme->textColor);
-    guiDrawIconAndLiteralText(guiCancelIcon(), "NO", gTheme->fonts[0], 500, 417, gTheme->textColor);
+    guiDrawIconAndLiteralText(guiConfirmIcon(), "YES", gTheme->fonts[0], 70, 417, color);
+    guiDrawIconAndLiteralText(TRIANGLE_ICON, _l(_STR_CANCEL), gTheme->fonts[0], 285, 417, color);
+    guiDrawIconAndLiteralText(guiCancelIcon(), "NO", gTheme->fonts[0], 500, 417, color);
 }
 
 int RebootIopPrompt::finish()
@@ -264,16 +289,10 @@ void guiWarning(const char *text, int count)
         return;
     }
 
-    guiStartFrame();
-
-    guiShow();
-
     // Same reasoning as guiRenderTextScreen: a warning is a non-interactive surface shown for a
-    // fixed number of frames, so it gets an opaque backdrop rather than a ~75% wash.
-    setuiMessageFrame(SETUI_MSG_PLASMA);
-
-    guiDrawMsgText(text);
-
+    // fixed time, so it gets an opaque backdrop rather than a ~75% wash.
+    guiStartFrame();
+    guiDrawMessage(text, SETUI_MSG_PLASMA);
     guiEndFrame();
 
     // count is in quarter seconds, the unit of util.c's delay(), which spun for that long. Sleeping instead lets the

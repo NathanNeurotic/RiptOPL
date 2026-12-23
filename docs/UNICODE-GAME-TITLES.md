@@ -28,7 +28,7 @@ The `RIPTOPL-LANGS` ZIP contains translated `.lng` files and matching fonts such
 
 ### Show CFG Titles in Game Lists (optional)
 
-**Settings → Interface → Show CFG Titles in Game Lists** (off by default) makes each game row show the `Title=` line from that game's CFG, such as a Japanese title written by OPL Manager, instead of its file name. With **Sort Games Alphabetically** on (the default), lists sort by what they show.
+**Settings → Library → Lists → Show CFG Titles in Game Lists** (off by default) makes each game row show the `Title=` line from that game's CFG, such as a Japanese title written by OPL Manager, instead of its file name. With **Sort Games Alphabetically** on (the default), lists sort by what they show.
 
 - **Display only.** The file name stays the game's identity: renaming, Favorites, cover art, per-game settings and launching all keep using it. Rows without a usable `Title` (missing, empty, not valid UTF-8, or containing control characters) show the file name. Titles are kept up to 127 bytes, cut on a character boundary; the row fits or scrolls them like any name.
 - **Japanese titles need a font.** A title in Japanese needs the optional `font_CJK.ttf` described above (or the Japanese interface language), exactly like a Japanese file name; without one its characters show as boxes.
@@ -60,7 +60,7 @@ The `RIPTOPL-LANGS` ZIP contains translated `.lng` files and matching fonts such
 | Name displays garbage rather than boxes | Verify the original filename bytes are valid UTF-8. This feature is not Shift-JIS transcoding. |
 | Some Kanji work, others do not | Check font glyph coverage and the fixed atlas budget; consider a more appropriate font subset. |
 | Font works with one installation but not another | Check which directory holds the active `settings_riptopl.cfg`. It can change with your boot/install location. |
-| A custom CFG `Title` doesn't change the game-list name | Turn on **Settings → Interface → Show CFG Titles in Game Lists**; it is off by default. |
+| A custom CFG `Title` doesn't change the game-list name | Turn on **Settings → Library → Lists → Show CFG Titles in Game Lists**; it is off by default. |
 
 ### Development and testing
 

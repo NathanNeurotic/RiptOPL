@@ -1129,8 +1129,6 @@ void MmceSource::launchVcd(item_list_t *itemList, const char *vcdName, config_se
         return;
     vcdBuildSelector(ps1Root, VCD_PREFIX_MASS, vcdName, vcdSelector, sizeof(vcdSelector));
 
-    (void)vcdInstallPopstarterMc(ps1Root);
-
     vcdEnsureBdmaForLaunch(VCD_BDMA_SRC_MMCE, VCD_BDMA_MMCE);
 
     char vcdFullPath[256];

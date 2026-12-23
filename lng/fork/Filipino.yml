@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Hindi sinusuportahan ng Neutrino ang format na ito, inilulunsad gamit ang <OPL> core
   NEUTRINO_NOT_FOUND: Hindi nahanap ang Neutrino ELF, inilulunsad gamit ang <OPL> core
-  UDPBD_NEEDS_STATIC_IP: Kailangan ng UDPBD ng static na PS2 IP. Itakda sa Settings > Network (naka-on ang DHCP ngayon).
+  UDPBD_NEEDS_STATIC_IP: "Ginagamit ng UDPFS/UDPBD ang naka-save na static IP ng PS2, na kailangan nila; nananatili ang pinili mong DHCP para sa SMB/HTTP."
   NEUTRINO_SETTING_NA: Hindi ginagamit ang setting na ito sa Neutrino core.
   POPSTARTER_NOT_FOUND: Nawawala ang POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: Nawawala ang mga kinakailangan ng POPSTARTER para sa SMB
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Hindi nasulat ang POPSTARTER network config sa memory card.
   VCD: PS1
   VCD_ON: Ipinapakita ang mga PS1 game
-  VCD_OFF: Ipinapakita ang mga disc game
+  VCD_OFF: "Ipinapakita ang mga PS2 game"
   NEUTRINO_ARGS: Neutrino Launch Args
-  HINT_NEUTRINO_ARGS: Karagdagang Neutrino flags, pinaghiwalay ng espasyo (hal. -mt=dvd). Ang Global ay naaangkop sa lahat ng laro; ang per-game ay nadaragdag pa. Lagyan ng $ prefix ang isang flag para i-disable nang hindi binubura.
+  HINT_NEUTRINO_ARGS: "Mga advanced na opsyon ng Neutrino. Para sa lahat ng laro ang global; idinadagdag ang sa laro. Tumatanggap ang Extra ng iba pang suportadong opsyon. Pinapatay ng $ sa unahan ang opsyon nang hindi ito binubura."
   NEUTRINO_VIDEO: Neutrino Video
   HINT_NEUTRINO_VIDEO: Pilitin ang GS output video mode ng Neutrino (-gsm). Ang Off ay pinapanatili ang default ng laro.
   NEUTRINO_PATH: Neutrino ELF Path
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Working Dir (-cwd)
   NARGS_CFG: Config (-cfg)
   NARGS_ELF: Boot ELF (-elf)
-  NARGS_ATA0: ATA0 Image (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: ATA1 Image (-ata1)
+  NARGS_ATA0: "Image ng Virtual HDD (-ata0)"
+  NARGS_ATA0ID: "ID ng Virtual HDD (-ata0id)"
+  NARGS_ATA1: "Image ng Virtual HDD 2 (-ata1)"
   NARGS_EXTRA: Karagdagang Args
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: device at ISO ng laro, compatibility at VMC ng laro, piniling video mode"
   ENABLE_ART_TAR: .tar archive ng pabalat
   DISABLE_ALL: I-disable Lahat
   BOOT_LOADING_CONFIG: Naglo-load ng mga setting...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: May umiiral nang network configuration ang POPSTARTER. Palitan ito ng mga setting na ito?
   POPS_KEEP_EXISTING: Panatilihin ang umiiral
   POPS_REPLACE: Palitan
-  GSM_1080P_WARNING: BABALA -- eksperimental at hindi pa napapatunayan ang pagpilit sa 1080p. Maaaring walang lumabas na larawan o, sa ilang hardware, mapabigat ang console. Magpatuloy sa sarili mong panganib.
+  GSM_1080P_WARNING: "BABALA -- gumagamit ang sapilitang progressive 1080p ng GSM raster na wala sa pamantayan. Gumana ito sa totoong hardware, pero baka walang lumabas na larawan sa screen mo. Ikaw ang bahala sa panganib."
   GSM_1080P_PROCEED: Piliting gawing 1080p ang larong ito?
-  GSM_1080P_SURE: Sigurado ka ba? Ilalapat sa larong ito ang eksperimental na 1080p mode.
+  GSM_1080P_SURE: "Sigurado ka ba? Tatakbo ang larong ito sa sapilitang progressive 1080p."
   CUSTOM_SETTINGS_PATH: Custom na path ng mga setting
   HINT_CUSTOM_SETTINGS_PATH: Sine-save ang mga setting sa folder na pipiliin mo, hal. mass0:/OPL. Iwanang blangko para gamitin ang folder kung saan nag-boot ang OPL. Kinakarga ang device kapag kailangan, kaya hindi ito kailangang naka-mount habang nagta-type ka.
   PERGAME_MIXED_SETTINGS: Bawat laro + global
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: Walang PS1 disc image sa folder ng larong Ember na ito.
   VIEW_APPS: Ipinapakita ang mga app
   EMBER_DISPLAY: Display mode ng Ember
-  HINT_EMBER_DISPLAY: Ang output mode na ginagamit ng Ember para sa mga larong PS1. Isinusulat ang 240p o 480p sa settings.txt sa loob ng EMBER folder ng device na inilunsad. Ang Default ay inaalis muli ang setting na iyon, pati na ang file kung wala nang ibang laman.
+  HINT_EMBER_DISPLAY: "Ang output mode ng Ember para sa mga PS1 game, isinusulat sa settings.txt sa EMBER folder ng device ng laro. Kailangan ng 480p ang component o HDMI. Hindi ginagalaw ng Default ang setting na isinulat nang mano-mano; kapag pinili pagkatapos ng pagbabago, inaalis nito iyon."
   LOGOART: "Mga logo ng laro"
   HINT_LOGOART: "Ipinapakita ang logo ng laro (<ID>_LGO) kung ginagamit ito ng tema. Kapag naka-off, nakatago rin ang default na larawan; hindi apektado ang cover, disc art, o background."
   SETTINGS_SAVED: Na-save ang settings sa %s
@@ -365,7 +365,7 @@ translations:
   NEUTRINO_AUTO_ELF: Awtomatikong Boot ELF (-elf)
   HINT_NEUTRINO_PATH: 'Nasaan ang neutrino.elf? <not set> = Device ng laro -> mc0/mc1. Unang sinusubukan ang custom na buong path. Mga halimbawa: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Pagpapakita ng PS2/PS1 na laro
-  HINT_GAME_VIEW_MODE: Ipinapakita ng Lahat ang PS2 at PS1 na laro nang magkasama at iniikot ng L3 ang Lahat, PS1, PS2. Ipinapakita lang ng PS2 o PS1 ang uring iyon at dini-disable ang L3. May sariling patakaran sa pagpapakita ang APPS at Mga Paborito.
+  HINT_GAME_VIEW_MODE: "May magkahiwalay na pahina ang Both para sa PS2 at PS1, at L3 ang nagpapalit. Pinagsasama ng Mixed ang dalawa, at iniikot ng L3 ang Mixed, PS2 at PS1. Kinakandado ng PS2 o PS1 ang filter. Ang matagal na pagpindot ng L3 ay nagpapalit pa rin ng view kung marami ang nasa tema. May sariling filter ang Apps at Favorites."
   VIEW_MIXED: Ipinapakita ang PS2 + PS1 na laro
   VIEW_PS1_ELF: Ipinapakita ang mga PS1 ELF app
   APPS_DISPLAY: Pagpapakita ng mga application
@@ -488,9 +488,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Magtakda ng parental lock password, kung hindi ay hindi mala-lock ang larong ito.
   SAVE_ICONS: Mga 3D save icon
   HINT_SAVE_ICONS: Ipinapakita ang umiikot na save icon ng napiling laro, kung saan may puwesto para dito ang theme. Binabasa muna ang sariling VMC ng laro, saka ang mga memory card.
-  HINT_NET_PROTOCOL: 'Aling network service ang ginagamit ng RiptOPL: SMB share, UDPFS, UDPBD o HTTP. Parehong setting gaya ng sa Game Sources. Kailangan ng restart para lumipat mula sa tumatakbo na.'
+  HINT_NET_PROTOCOL: "Aling serbisyo sa network ang gamit ng RiptOPL: SMB share, UDPFS, UDPBD, HTTP o NFS export. Kailangang mag-restart kapag lumipat mula sa tumatakbo na."
   HINT_UDPFS_ACCESS: UDPFS lang. Binabasa ng Files ang mga hiwalay na ISO mula sa games folder ng server; binabasa ng IMG ang disk image bilang drive. Laging Files ang gamit ng SMB at HTTP, laging IMG ang UDPBD.
-  HINT_SMB_VERSION: Aling bersyon ng SMB ang gagamitin sa PC share.
+  HINT_SMB_VERSION: "SMB2 para sa Windows, Samba, NAS, o mga SMBv2/SMBv3 card ng PS2 Servers (umaakyat sa SMB 3 kapag hiningi ng server). SMBv1 para sa SMBv1 card ng PS2 Servers o lumang server."
   HINT_NET_ADVANCED: Ina-unlock ang Ethernet Link Mode at ang SMB Port para ma-edit.
   HINT_ETH_LINK_MODE: Pinipilit ang bilis at duplex ng network link. Iwan sa Auto maliban kung paulit-ulit na nawawala ang link.
   HINT_IP_ADDR_TYPE: Ginagamit ng Static ang address sa ibaba; nagtatanong ang DHCP sa iyong router. Laging Static ang UDPFS at UDPBD.
@@ -533,7 +533,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Aling art ang nilo-load: mga cover, disc art, background at save icon.'
   HINT_COLORS_BUTTON: Mga kulay ng text, highlight, dialog at background.
   HINT_NOTIFICATIONS: Maikling abiso kapag nag-load ang config, theme o language file.
-  HINT_AUTOSORT: Inaayos ang mga listahan ng laro mula A hanggang Z. Pinapanatili ng Off ang pagkakasunod kung paano sila nahanap.
+  HINT_AUTOSORT: "Inaayos ng A hanggang Z ang mga listahan ayon sa pamagat. Inuuna ng Huling nilaro ang huling 10 laro, pinakabago sa itaas, saka ang iba mula A hanggang Z. Pinananatili ng Naka-off ang pagkakasunod kung paano sila nahanap."
   HINT_AUTOREFRESH: Nagdadagdag ng mga laro mula sa bagong konektang device nang walang manu-manong refresh.
   HINT_COVERART: Nilo-load ang cover art mula sa ART folder.
   HINT_DISCART: Ipinapakita ang disc art (<ID>_ICO). Itinatago ng Off ang disc pero pinapanatili ang mga cover at background.
@@ -560,7 +560,7 @@ translations:
   HINT_BDMCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (16 = 32 KB). Ginagamit din para sa Internal HDD (exFAT), PC CARD CF at UDPFS. Pinapatay ito ng 0. Iwanan sa 16 maliban kung may larong nagkakaproblema."
   HINT_HDDCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (8 = 16 KB). Pinapatay ito ng 0. Iwanan sa 8 maliban kung may larong nagkakaproblema."
   HINT_SMBCACHE: "Mahalaga lang habang tumatakbo ang laro, at walang kinalaman sa mga listahan ng laro. Ang maliliit na pagbasa ng disc ng laro ay galing sa buffer na ganito karaming 2 KB na block (16 = 32 KB). Pinapatay ito ng 0. Iwanan sa 16 maliban kung may larong nagkakaproblema."
-  HINT_CORE_LOADER: Core para sa larong ito kung saan parehong suportado. <OPL> lang ang SMB/HTTP. Sinusundan ng Default ang Game Launching. Sa UDPFS/UDPBD, Neutrino ang Default.
+  HINT_CORE_LOADER: "Ang core para sa larong ito kung puwede ang dalawa. Sa <OPL> lang gumagana ang HTTP. Sinusunod ng Default ang Default na Loader Core sa Mga Larong PS2. Sa RA kit, Neutrino ang Default sa UDPFS."
   HINT_DMA_MODE: Transfer mode ng internal HDD para sa larong ito. Ibaba ito kung nauutal o nagfi-freeze ang laro.
   HINT_DNAS_GAMEID: Disc ID para sa mga DNAS online na laro. Binabasa ito ng Load From Disc mula sa orihinal na disc.
   HINT_LOAD_FROM_DISC: Binabasa ang DNAS ID mula sa orihinal na disc sa drive.
@@ -651,9 +651,9 @@ translations:
   HINT_NARGS_CWD: 'Ang folder na nakikita ng laro bilang sarili nito. Blangko: default ng Neutrino.'
   HINT_NARGS_CFG: 'Sarili mong Neutrino config file (-cfg). Blangko: ang sa Neutrino.'
   HINT_NARGS_ELF: 'Sinisimulan ang ELF na ito sa halip na ang boot file na pinangalanan ng disc. Blangko: ang sa laro mismo.'
-  HINT_NARGS_ATA0: HDD image na mina-mount ng Neutrino bilang internal HDD ng console, para sa mga larong gumagamit ng HDD (-ata0).
-  HINT_NARGS_ATA0ID: Ang ID file na kasama ng HDD image na iyon (-ata0id).
-  HINT_NARGS_ATA1: Pangalawang HDD image (-ata1).
+  HINT_NARGS_ATA0: "Image file ng PS2 hard drive, para sa mga larong gumagamit nito. Ilagay ito sa mismong device ng laro at itala roon ang path nito, gaya ng HDD/hdd0.img. Hindi puwede sa mga larong nasa internal HDD, SMB o NFS."
+  HINT_NARGS_ATA0ID: "ID file ng virtual HDD. Hindi ito kailangan ng mga laro, kundi ng software lang na tumitingin kung orihinal ang drive, gaya ng HDD-OSD."
+  HINT_NARGS_ATA1: "Image ng pangalawang hard drive. Tinatanggap ito ng Neutrino pero ang una pa lang ang pinapagana nito."
   HINT_NARGS_EXTRA: Ibang Neutrino flag, hinihiwalay ng espasyo, na ipinapadala pagkatapos ng lahat ng nasa itaas. Laging idinadagdag ng RiptOPL ang -bsd at -dvd para sa drive at ISO ng laro, -mc0 at -mc1 para sa mga VMC nito, -gsm para sa video mode nito, at ang sariling compatibility mode ng laro. Ang flag na may sariling row sa itaas (gaya ng -logo) ay lilipat sa row na iyon pag-save, at ipinapadala pa rin.
   NETBOOT_RESTART_NOW: Magbabago ang network protocol pagkatapos ng restart. I-save ang settings at i-restart ang OPL ngayon?
   HINT_GSM_DEFAULTS_BUTTON: Mga ayos sa video mode na nakukuha ng bawat laro maliban kung may sarili itong GSM settings.
@@ -673,7 +673,7 @@ translations:
   HINT_OSD_VMODE: Video mode na ibinibigay sa laro.
   DNAS_ID: DNAS ID
   THEME_VIEW: "View ng Tema"
-  HINT_THEME_VIEW: "Paano ipinapakita ng tema ang iyong mga laro: List, Coverflow, PSBBN Flow o Grid. Pindutin nang matagal ang L3 sa main page para lumipat. Ang mga temang walang ganoong view ay gagamit ng kanilang default."
+  HINT_THEME_VIEW: "Paano ipinapakita ng tema ang iyong mga laro: List, Coverflow na may 3 o 5 cover, PSBBN Flow, Grid o Grid (7x2) na may 14 na cover bawat pahina. Pindutin nang matagal ang L3 sa main page para magpalit. Ginagamit ng mga temang walang ganoong view ang default nila."
   BOTH: Pareho
   NET_READ_ONLY_VMC: "Read-only ang UDPBD/UDPFS server na ito, kaya hindi magagamit ang VMC dito. Sa totoong memory card magse-save ang laro."
   SETNAV_DEVICES: "Mga Device"
@@ -841,9 +841,9 @@ translations:
   IGR_MENU: In-Game Menu (Beta)
   HINT_IGR_MENU: 'Pinapahinto ng IGR combo ang laro sa ilalim ng menu: Resume, Cheats, Exit Game, Power Off. OPL core na laro sa totoong PS2 lang; kung hindi ito makapag-drawing, lalabas ang combo sa laro gaya ng dati.'
   IGR_ALT_COMBO: IGR Combo
-  HINT_IGR_ALT_COMBO: 'Ang mga button na naglalabas sa laro (OPL core na laro). Pindutin para i-record ang sarili mo: hawakan ang hindi bababa sa 3 button nang 3 segundo. Sa sariling combo, maiiwan sa laro ang karaniwang combo, at ang IGR Power-Off Combo (kung nakatakda) o power button lang ang magpapatay.'
+  HINT_IGR_ALT_COMBO: 'Ang mga button na naglalabas sa laro (OPL core na laro + Neutrino RA). Pindutin para i-record ang sarili mo: hawakan ang hindi bababa sa 3 button nang 3 segundo. Sa sariling combo, maiiwan sa laro ang karaniwang combo, at ang IGR Power-Off Combo (kung nakatakda) o power button lang ang magpapatay.'
   IGR_POWER_COMBO: IGR Power-Off Combo
-  HINT_IGR_POWER_COMBO: 'Naka-off bilang default. Pindutin para i-record ang mga button na papatay sa console mula sa laro (OPL core na laro): hawakan ang hindi bababa sa 3 button nang 3 segundo. Dapat iba ito sa IGR Combo.'
+  HINT_IGR_POWER_COMBO: 'Naka-off bilang default. Pindutin para i-record ang mga button na papatay sa console mula sa laro (OPL core na laro + Neutrino RA): hawakan ang hindi bababa sa 3 button nang 3 segundo. Dapat iba ito sa IGR Combo.'
   IGR_POWER_COMBO_RECORD: Hawakan ang mga button ng iyong power-off combo (hindi bababa sa 3) nang 3 segundo. Hawakan ang Triangle lang nang 5 segundo para i-off ito. Hawakan ang Circle lang nang 5 segundo para kanselahin.
   IGR_COMBO_TAKEN: Dapat magkaiba ang button ng IGR Combo at IGR Power-Off Combo. Walang binago.
   IGR_COMBO_RECORD: Hawakan ang mga button ng iyong IGR combo (hindi bababa sa 3) nang 3 segundo. Hawakan ang Triangle lang nang 5 segundo para bumalik sa karaniwang combo (L1+L2+R1+R2+Start+Select). Hawakan ang Circle lang nang 5 segundo para kanselahin.
@@ -854,7 +854,7 @@ translations:
   GRID_COMPACT: Siksik
   LIBRARY: Library
   LIBRARY_PAGES: Mga pahina
-  HINT_LIBRARY: Binibigyan ng Mga pahina ang bawat device ng sariling tab. Inilalagay ng Listahan ng lahat ng laro ang mga laro ng bawat nakabukas na device, PS2, PS1 at apps, sa iisang pahina. Kapareho ng Listahan ng lahat ng laro sa Game Sources.
+  HINT_LIBRARY: "Binibigyan ng Mga pahina ang bawat device ng sariling tab. Inilalagay ng Listahan ng lahat ng laro ang mga laro ng bawat nakabukas na device, PS2, PS1 at apps, sa iisang pahina."
   VMC_EXPORT_PSU: Kopyahin palabas bilang PSU
   HINT_VMC_EXPORT_PSU: Kinokopya ang napiling save sa folder bilang iisang .psu file, ang save file na ginagamit ng uLaunchELF, EMS at Apollo. Hindi binabago ang card.
   VMC_SAVES_ERR_PSU: Putol ang .psu file na ito o hindi ito PS2 save.
@@ -1070,3 +1070,104 @@ translations:
   COLOR_TEAL: "Teal"
   COLOR_PINK: "Rosas"
   COLOR_GRAY: "Abo"
+  UPDATE_LANGUAGES_ASK: "I-update rin ang iyong mga language file para tumugma sa bersyong ito?"
+  UPDATE_LANGUAGES_FAILED: "Hindi ma-download ang mga language file. Hindi binago ang mga ito."
+  UPDATE_LANGUAGES_PARTIAL: "Na-update ang %d sa %d language file. Hindi maisulat ang iba."
+  NEUTRINO_SMB_PORT_WARN: "Sa port 445 lang naaabot ng Neutrino ang SMB. Sisimulan pa rin ang Neutrino; kung hindi nito maabot ang share, itakda ang laro sa OPL core."
+  NEUTRINO_NET_VMC_WARN: "Hindi makakasulat ang Neutrino ng VMC sa network share. Simulan ang Neutrino nang walang VMC? Mapupunta ang mga save sa memory card."
+  UPDATE_LANGUAGES_NONE: "Wala sa release na ito ang alinman sa iyong mga language file. Hindi binago ang mga ito."
+  NFS_EMBER_EXPORT: "Ember export"
+  HINT_NFS_EMBER_EXPORT: "Opsyonal. Isang export na may EMBER folder para sa mga PS1 game ng Ember at ang ART folder nila: /export sa parehong server, o server:/export sa iba (IP address o NetBIOS name). Kung walang laman, binabasa ang mga larong Ember mula sa NFS export."
+  NEUTRINO_FRAGMAP_FAILED: "Hindi mabasa kung nasaan ang mga file ng larong ito sa drive (error %d). Suriin ang drive sa PC; itinigil ang paglunsad."
+  DIAGNOSTICS_DEVICES: "Mga Device"
+  DIAGNOSTICS_HARDWARE: "Hardware"
+  DIAGNOSTICS_EMBER: "Mga default ng Ember"
+  HINT_DIAGNOSTICS_SECTION: "Piliin ang row na ito, saka gamitin ang Kaliwa o Kanan para magpalit ng seksyon. Piliin ulit para bumalik sa ibang row."
+  SMB_EMBER_SHARE: "Ember share"
+  HINT_SMB_EMBER_SHARE: "Opsyonal. Ikalawang share sa parehong server, na may parehong user at password, na may EMBER folder para sa mga PS1 game ng Ember at ang ART folder nila. Kung walang laman, binabasa ang mga larong Ember mula sa pangunahing share."
+  RA_PATCHES: "Mga patch ng laro"
+  RA_PATCH_NONE: "Walang patch ang PC client para sa bersyong ito ng laro."
+  RA_PATCH_LOOKUP_FAILED: "Hindi mahanap ang mga patch. Suriin ang image at ang koneksyon sa xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Kailangan ng mga patch ang lokal na PS2 image at ang OPL core."
+  RA_PATCH_REMOVE: "Hindi available ang katalogo ng patch. Alisin ang mga naka-save na patch?"
+  RA_PATCH_SAVED: "Na-save ang mga patch."
+  RA_PATCH_REMOVED: "Inalis ang mga naka-save na patch."
+  RA_PATCH_SAVE_FAILED: "Hindi ma-update ang mga naka-save na patch."
+  RA_PATCH_IMAGE_CHANGED: "Nilaktawan ang mga naka-save na patch. Suriin ang bersyon ng laro sa Mga patch ng laro."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Hindi mapapatakbo ng Neutrino ang format na ito. Piliin ang <OPL> sa Loader Core ng laro para maglaro nang walang achievement."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Hindi mahanap ang Neutrino ELF. I-install ang neutrino folder ng RA kit o piliin ang <OPL> para maglaro nang walang achievement."
+  ERR_FRAGMENTED_COUNT: "Masyadong pira-piraso para sa OPL core (%d piraso, limitasyon %d) -- i-defragment sa PC; itinigil ang paglunsad."
+  ERR_GAME_FILE_EMPTY: "Walang laman ang file ng laro sa drive. Kopyahin ito ulit; itinigil ang paglunsad."
+  MODE9: "Mode 9"
+  HINT_MODE9: "Seek delay -- naghihintay nang kasintagal ng totoong disc (mga 60-400 ms, ayon sa layo) bago ang pagbasang tumatalon, para sa mga larong nagka-crash o nawawalan ng tunog sa mabibilis na device. Laging naka-on sa Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "Naglo-load pa ang mga cover. Subukan ulit ang update kapag tapos na."
+  UPDATE_ERR_IO_QUEUE: "Hindi masimulan ang update dahil abala ang I/O queue. Subukan ulit."
+  ENABLEPNACH: "Mga patch na PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Ilapat sa ELF na ito ang mga patch na PCSX2 .pnach mula sa PATCHES/, nang walang mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Kumokonekta ang Neutrino sa port 445, hindi sa itinakdang SMB port. Dapat may tugmang SMB ang server doon. Subukan pa rin ang Neutrino?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Walang tinatanggap ang SMB server na bersyon ng SMB na alam ng RiptOPL (2.0.2 hanggang 3.0.2). Itakda ang minimum nito sa SMB2 o SMB3_00, hindi sa SMB3 (3.1.1 lang)."
+  CRT_FILTER: "CRT Filter"
+  HINT_CRT_FILTER: "Gumuguhit ng mga scanline sa ibabaw ng menu para magmukhang CRT ang flat screen. Hindi nababago ang mga laro."
+  CLOCK_SECONDS: "Naka-on, may segundo"
+  SHOW_TEMPERATURE: "Temperatura ng console"
+  HINT_SHOW_TEMPERATURE: "Ipinapakita ang temperatura ng console (sensor ng CD/DVD controller) sa Start menu at kung saan ito inilalagay ng tema. May mga console na hindi ito iniuulat."
+  MODE10: "Mode 10"
+  HINT_MODE10: "Neutrino lang -- mabilis na pagbasa ng disc (-gc=0). Maaaring makatulong sa mga larong pautal-utal o mabagal mag-load"
+  SHOW_CLOCK_MENUS: "Orasan"
+  HINT_SHOW_CLOCK_MENUS: "Ipinapakita ang oras sa Start menu, at ang petsa at oras sa pangunahing menu kung saan inilalagay ng tema (DateTimeText). Ginagamit ang time zone sa Petsa at oras."
+  LANG_CACHE_ASK: "Magtago ng lokal na kopya ng wikang ito para magamit nang walang network?"
+  LANG_CACHE_FAILED: "Hindi nakopya ang wika. Suriin ang bakanteng espasyo o kopyahin ang wika sa tabi ng ELF. Hindi nabago ang pinili mo."
+  LANG_CACHE_FONT_MISSING: "Na-save ang wika, pero hindi ang font nito. Kung walang network, maaaring may kulang na titik. Kopyahin ang font sa tabi ng language file."
+  LANG_CACHE_FONT_ASK: "Kopyahin din ang sarili nitong font? Piliin ang Hindi para makatipid ng espasyo; kung walang network, maaaring may kulang na titik."
+  PANELCOLOR: "Kahon ng menu"
+  HINT_PANELCOLOR: "Ang kulay ng mga kahon sa likod ng mga menu at listahan. Hangga't hindi mo binabago, sumusunod ito sa kulay ng background. Ibinabalik ito ng I-reset ang mga kulay."
+  PANEL_OPACITY: "Kapal ng kahon ng menu"
+  HINT_PANEL_OPACITY: "Gaano kabuo ang mga kahon sa likod ng mga menu at listahan. Kapag mababa, tumatagos ang background."
+  POPS_UDPFS_NET_ERR_IO: "Error sa pagsulat ng UDPFS network settings ng POPSTARTER sa memory card."
+  LAUNCH_NEUTRINO_DISC: "Ilunsad ang disc gamit ang Neutrino"
+  DISC_NEUTRINO_MISSING: "Hindi mahanap ang Neutrino. I-install ang buong package o itakda ang Neutrino ELF Path."
+  DISC_ESR_RUNTIME: "Hindi kumpleto ang mga file ng ESR. I-install ang buo at na-update na Neutrino package, kasama ang tatlong ESR module."
+  DISC_NEUTRINO_ARGS: "Hindi tugma ang mga argument ng disc sa optical mode o masyadong mahaba. Tingnan ang Settings > Mga Larong PS2 > Neutrino."
+  PS1_ART_NAMING: "Pangalan ng mga PS1 art"
+  HINT_PS1_ART_NAMING: "Agad na ipinapakita ng Both (default) ang art ayon sa filename at binabasa ang disc ID ng piniling laro. Disc ID lang ang gamit ng GameID. Pangalan ng file o folder ang gamit ng File/Folder Name."
+  PS1_ART_BOTH_CONFIRM: "Maaaring madagdagan ang paghahanap kapag sabay ang dalawang paraan ng pagpapangalan. I-on ang Both?"
+  RETROPLORE_SETTINGS: "Mga setting ng retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Itakda ang mga lumang compatibility mode at karagdagang argument para sa larong ito."
+  RETROPLORE_SETTING_ARGS: "Ilagay ang -gsm= o -mc0=/-mc1= sa mga karagdagang argument ng retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Para sa mga core na OPL at Neutrino ang setting na ito."
+  RA_FLUSH: "RA: eksaktong pagbasa ng memory"
+  HINT_RA_FLUSH: "Isinusulat ang data cache sa RAM bago ang bawat RA read; maaaring bumagal"
+  RA_PATCH_HARDCORE: "Naka-off ang mga patch sa hardcore mode. I-off ang hardcore sa PC client."
+  NET_UDPBD_OFF_HINT: "Naka-off ang network block device -- itakda muna ang Koneksiyon sa network sa Awto o Manwal sa Mga Device > Mga start mode."
+  MANAGE_HIDDEN_GAMES: "Pamahalaan ang mga nakatagong laro"
+  HIDDEN_MANAGER_EMPTY: "Walang larong maitatago sa source na ito."
+  HIDDEN_MANAGER_SAVED: "Na-update ang mga nakatagong laro (%d nakatago)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "I-save ang mga pagbabago sa mga nakatagong laro?"
+  HIDDEN_MANAGER_TOGGLE: "Palitan"
+  HIDDEN_MANAGER_SAVE: "I-save"
+  HIDDEN_MANAGER_COUNT: "%d / %d nakatago"
+  HIDDEN_LIST_READ_FAILED: "Hindi mabasa ang listahan ng nakatago ng isang device, kaya wala rito ang mga laro nito. Subukan ulit kapag sumagot na ang device."
+  HIDDEN_DEVICE_CHANGED: "Nagbago ang device habang nakabukas ang listahan, kaya walang na-save dito."
+  HIDDEN_LIST_TOO_LONG: "Masyadong malaki ang hidden.txt ng isang device: hanggang %d pangalan na hanggang %d karakter, %d KB lahat. Wala rito ang mga laro nito. Paliitin ang file sa PC, saka buksan ulit ang Pamahalaan ang mga nakatagong laro."
+  HIDDEN_LIST_UNREADABLE: "Hindi mabasa ang listahan ng nakatago sa device ng laro, kaya walang binago. Subukan ulit kapag sumagot na ang device."
+  HIDDEN_LIST_NO_MEMORY: "Kulang ang memory para sa lahat ng laro, kaya may mga wala sa listahan. Ang mga larong nakikita lang ang binabago ng pag-save."
+  DATE_TIME_AUTO: "Itakda sa pagsisimula"
+  HINT_DATE_TIME_AUTO: "Itinatakda ang orasan ng console mula sa Internet tuwing nagsisimula ang RiptOPL, sa background. Hindi kasama ang UDPBD o UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "Hindi tugma sa network na ito ang UDPFS settings ng POPSTARTER sa memory card, kaya hindi mahahanap ng laro ang server. Ayon sa card, PS2 %d.%d.%d.%d; gamit ng RiptOPL ang %d.%d.%d.%d. Gamitin din ang address ng RiptOPL para sa POPSTARTER? Kapag Hindi, magsisimula ang laro gamit ang settings ng card."
+  POPS_UDPFS_SERVER_MISMATCH: "Ibang server ang nasa UDPFS settings ng POPSTARTER sa memory card, kaya maaaring hindi mahanap ang laro. Ayon sa card, server %d.%d.%d.%d; nakakonekta ang RiptOPL sa %d.%d.%d.%d. Gamitin din ang server ng RiptOPL para sa POPSTARTER? Kapag Hindi, magsisimula ang laro gamit ang settings ng card."
+  RA_PCGAMES: "Mga laro mula sa PC (eksperimental)"
+  HINT_RA_PCGAMES: "Magsimula ng laro mula sa xeRAbora PC client sa network (UDPFS)"
+  RA_PC_STARTING: "Nagsisimula ng laro mula sa PC"
+  RA_PC_START_FAILED: "Hindi masimulan ang laro"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "Maaaring hindi na maabot ang mga file ng Neutrino sa memory card na ito dahil sa GameID. Ilipat ang Neutrino sa ibang device o i-off ang GameID kung pumalya ang paglunsad."
+  IGR_HDD_PATH_INVALID: "Mali ang format ng IGR Path sa internal na HDD. Gamitin ang hdd0:<partition>:pfs:/path.elf para sa APA o ata0:/path.elf para sa exFAT HDD. Babalik ang IGR sa PS2 browser."
+  IGR_HDD_DRIVERS_MISSING: "Wala sa build na ito ang mga driver ng internal na HDD para sa IGR Path na iyon. Gumamit ng buong RiptOPL, RiptOPLite na may HDD, o path na mc0:/ o mass:/. Babalik ang IGR sa PS2 browser."
+  UDPFS_SERVER: "UDPFS server"
+  HINT_UDPFS_SERVER: "Opsyonal na IP address ng UDPFS server. Iwan ang 0.0.0.0 para kusang mahanap. Laging ginagamit ng mga laro sa Neutrino ang unang server na sumagot."
+  UDPFS_SERVER_CHANGED: "Hindi sinimulan ang laro: ibang UDPFS server ang sumagot habang inihahanda ito. Ilagay ang address ng server mo bilang UDPFS server sa Settings > Network, saka subukan ulit."
+  MMCE_BOOTCARD: "I-load ang MMCE BootCard"
+  MMCE_BOOTCARD_LOADED: "Na-load ang BootCard"
+  MMCE_BOOTCARD_NO_CARD: "Walang sumagot na MMCE card"
+  NEUTRINO_DRIVE_LEFT_OUT: "Magsisimula ang laro nang wala ang virtual HDD file na ito. Dapat nasa parehong device ito ng laro, at hindi iyon puwedeng internal HDD, SMB o NFS."
+  NEUTRINO_HDD: "Virtual HDD"
+  HINT_NEUTRINO_HDD: "Binibigyan ang larong ito ng PS2 hard drive, para sa iilang larong gumagamit nito. Ilagay ang image ng naka-format na drive sa mismong device ng laro bilang HDD/hdd0.img. Hindi puwede sa internal HDD, SMB o NFS."

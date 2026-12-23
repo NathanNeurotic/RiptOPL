@@ -844,11 +844,11 @@ gui_strings:
 - label: MODE7
   string: Mode 7
 - label: NARGS_ATA0
-  string: ATA0 Image (-ata0)
+  string: Virtual HDD Image (-ata0)
 - label: NARGS_ATA0ID
-  string: ATA0 ID (-ata0id)
+  string: Virtual HDD ID (-ata0id)
 - label: NARGS_ATA1
-  string: ATA1 Image (-ata1)
+  string: Virtual HDD 2 Image (-ata1)
 - label: NARGS_AUTO_NOTE
   string: 'Auto: game device and ISO, per-game compatibility and VMC, selected video mode'
 - label: NARGS_CFG
@@ -1398,7 +1398,7 @@ gui_strings:
 
 # UDPFS IP conflict notice, appended to preserve existing positional language IDs.
 - label: UDPFS_IP_CONFLICT
-  string: "Another device on your network is using this PS2's IP address, so the UDPFS server's replies go to it. Set a different PS2 IP in Network Settings."
+  string: "Another device on your network is using this PS2's IP address, so the UDPFS server's replies go to it. Set a different PS2 IP in Settings > Network."
 
 # Action feedback appended to preserve existing positional language IDs.
 - label: FAV_SAVING
@@ -1642,7 +1642,7 @@ gui_strings:
 - label: NETBOOT_RESTART_NOW
   string: "The network protocol changes after a restart. Save settings and restart OPL now?"
 - label: HINT_NET_PROTOCOL
-  string: "Which network service RiptOPL uses: an SMB share, UDPFS, UDPBD, HTTP or an NFS export. The same setting as on Game Sources. Switching away from one that is already running needs a restart."
+  string: "Which network service RiptOPL uses: an SMB share, UDPFS, UDPBD, HTTP or an NFS export. Switching away from one that is already running needs a restart."
 - label: HINT_UDPFS_ACCESS
   string: "UDPFS only. Files reads loose ISOs from the server's games folder; IMG reads a disk image as a drive. SMB and HTTP always use Files, UDPBD always IMG."
 - label: HINT_SMB_VERSION
@@ -1802,7 +1802,7 @@ gui_strings:
 - label: HINT_SMBCACHE
   string: "Only matters while a game is running, and has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks (16 = 32 KB). 0 turns it off. Leave it at 16 unless a game misbehaves."
 - label: HINT_CORE_LOADER
-  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Game Launching."
+  string: "Core for this game where both are supported. HTTP is <OPL>-only. Default follows Default Loader Core under PS2 Games. With the RA kit, Default on UDPFS is Neutrino."
 - label: HINT_DMA_MODE
   string: "Internal HDD transfer mode for this game. Lower it if the game stutters or freezes."
 - label: HINT_DNAS_GAMEID
@@ -1870,11 +1870,11 @@ gui_strings:
 - label: HINT_NARGS_ELF
   string: "Boots this ELF instead of the disc's own and finds its per-title config."
 - label: HINT_NARGS_ATA0
-  string: "Disk image for Neutrino's emulated HDD 0."
+  string: "Image file of a PS2 hard drive, for games that use one. Keep it on the game's own device and enter its path there, such as HDD/hdd0.img. Not possible for games on the internal HDD, SMB or NFS."
 - label: HINT_NARGS_ATA0ID
-  string: "ID file for Neutrino's emulated HDD 0."
+  string: "ID file of the virtual HDD. Games don't need it, only software that checks for an original drive, such as HDD-OSD."
 - label: HINT_NARGS_ATA1
-  string: "Disk image for Neutrino's emulated HDD 1."
+  string: "Image of a second hard drive. Neutrino accepts it but only runs the first one so far."
 - label: HINT_OSD_ENABLE
   string: "Hands the settings below to the game. Off uses the console's own."
 - label: HINT_OSD_TVASPECT
@@ -2048,7 +2048,7 @@ gui_strings:
 - comment: Tab name of the one list of every game (the Favorites page while All Games List is on).
   label: ALL_GAMES
   string: "All Games"
-- comment: Game Sources setting that turns the All Games page on.
+- comment: Library > Lists setting that turns the All Games page on.
   label: ALL_GAMES_LIST
   string: "All Games List"
 - label: HINT_ALL_GAMES
@@ -2171,7 +2171,7 @@ gui_strings:
   label: HINT_THEME_VIEW
   string: "How the theme draws your games: List, Coverflow with 3 or 5 covers, PSBBN Flow, Grid, or Grid (7x2) with 14 covers a page. Hold L3 on the main page to switch. Themes without that view use their default view."
 
-- comment: Interface setting (multi-view themes) that picks how the theme draws the game pages.
+- comment: Theme & Artwork > Theme setting (multi-view themes) that picks how the theme draws the game pages.
   label: THEME_VIEW
   string: Theme View
 
@@ -2191,7 +2191,7 @@ gui_strings:
   comment: Game menu VMC entry on a UDPBD/UDPFS IMG server that does not keep what is written. The game then uses the real memory card.
   string: "This UDPBD/UDPFS server is read-only, so no VMC can be used on it. The game saves to the real memory card."
 
-- comment: Game Launching setting. The in-game menu, ported from RIPPS2 (by akilluminati47).
+- comment: PS2 Games > In-game reset setting. The in-game menu, ported from RIPPS2 (by akilluminati47).
   label: IGR_MENU
   string: In-Game Menu (Beta)
 
@@ -2202,13 +2202,13 @@ gui_strings:
   string: IGR Combo
 
 - label: HINT_IGR_ALT_COMBO
-  string: "The buttons that leave a game (OPL core games). Press to record your own: hold at least 3 buttons for 3 seconds. With your own combo, the usual combos are left to the game, and only the IGR Power-Off Combo (if set) or the power button powers off."
+  string: "The buttons that leave a game (OPL core games; in RA editions also the kit's Neutrino). Press to record your own: hold at least 3 buttons for 3 seconds. With your own combo, the usual combos are left to the game, and only the IGR Power-Off Combo (if set) or the power button powers off."
 
 - label: IGR_POWER_COMBO
   string: IGR Power-Off Combo
 
 - label: HINT_IGR_POWER_COMBO
-  string: "Off by default. Press to record buttons that power the console off from a game (OPL core games): hold at least 3 buttons for 3 seconds. It must differ from the IGR Combo."
+  string: "Off by default. Press to record buttons that power the console off from a game (OPL core games; in RA editions also the kit's Neutrino): hold at least 3 buttons for 3 seconds. It must differ from the IGR Combo."
 
 - label: IGR_POWER_COMBO_RECORD
   string: "Hold the buttons for your power-off combo (at least 3) for 3 seconds. Hold Triangle alone for 5 seconds to turn it off. Hold Circle alone for 5 seconds to cancel."
@@ -2236,7 +2236,7 @@ gui_strings:
   label: GRID_COMPACT
   string: Compact
 
-- comment: Interface setting under Theme View. Its choices are LIBRARY_PAGES and ALL_GAMES_LIST.
+- comment: Library > Lists setting. Its choices are LIBRARY_PAGES and ALL_GAMES_LIST.
   label: LIBRARY
   string: Library
 
@@ -2246,7 +2246,7 @@ gui_strings:
 
 - comment: Hint of Library.
   label: HINT_LIBRARY
-  string: "Pages gives every device its own tab. All Games List puts the games of every started device, PS2, PS1 and apps, on one page. Same setting as All Games List under Game Sources."
+  string: "Pages gives every device its own tab. All Games List puts the games of every started device, PS2, PS1 and apps, on one page."
 
 - comment: VMC Saves dialog button (RIPPS2), copies the picked save from the card into the folder as one .psu file. PSU is a file format name, not translated.
   label: VMC_EXPORT_PSU
@@ -2442,7 +2442,7 @@ gui_strings:
   label: FM_RUN_HDD
   string: An ELF on the internal HDD starts from the Apps page.
 
-- comment: Interface setting under Library (KrahJohlito's alt= theme key). On shows the theme's alternate background.
+- comment: Theme & Artwork > Background setting (KrahJohlito's alt= theme key). On shows the theme's alternate background.
   label: ALT_BACKGROUND
   string: Alternate Background
 
@@ -2476,12 +2476,12 @@ gui_strings:
 - comment: Rename, Delete or Hide was cancelled because the game list was refreshed while its dialog was open, so the selected row may now be a different game.
   label: MENU_ROW_CHANGED
   string: The game list changed while this was open, so nothing was done. Please try again.
-- comment: Settings > Interface. How many seconds the start-up screen waits for the saved theme.
+- comment: Theme & Artwork > Theme setting. How many seconds the start-up screen waits for the saved theme.
   label: BOOT_THEME_WAIT
   string: Boot Theme Wait
 - label: HINT_BOOT_THEME_WAIT
   string: "Seconds the start-up screen waits for your saved theme while its drive starts up. 0 = Off: the menu opens right away and your theme appears as soon as it is found."
-- comment: Interface setting (from RIPPS2 build 126). A PS1 game kept both as a POPSTARTER VCD and as an Ember image.
+- comment: Library > Lists setting (from RIPPS2 build 126). A PS1 game kept both as a POPSTARTER VCD and as an Ember image.
   label: PS1_DUPLICATES
   string: PS1 Duplicates
 - label: HINT_PS1_DUPLICATES
@@ -2489,12 +2489,12 @@ gui_strings:
 - comment: PS1 Duplicates choice that keeps both rows.
   label: PS1_DUPLICATES_BOTH
   string: Both
-- comment: Interface setting (from RIPPS2 build 126). Whether a theme's game list pages show the Title and Description from each game's CFG.
+- comment: Theme & Artwork > Theme setting (from RIPPS2 build 126). Whether a theme's game list pages show the Title and Description from each game's CFG.
   label: LIST_CFG_TEXT
   string: List Title and Description
 - label: HINT_LIST_CFG_TEXT
   string: "The Title and Description from a game's CFG that a theme shows beside the game list. Theme: as the theme sets them. On: shown even if the theme turns them off. Off: hidden. The info page shows them either way."
-- comment: Game Launching setting. How the device is spelled in the argv[0] an ELF app receives.
+- comment: PS2 Games > Starting setting. How the device is spelled in the argv[0] an ELF app receives.
   label: APP_HANDOFF_PATH
   string: App Handoff Path
 - label: HINT_APP_HANDOFF_PATH
@@ -2528,27 +2528,27 @@ gui_strings:
   string: SMB Version
 - label: BDM_DEVICES_START_MODE
   string: BDM Devices Start Mode
-- comment: Game Sources row indented under BDM Devices Start Mode. Keep the six leading spaces; they are the indent.
+- comment: Devices > Start modes row indented under BDM Devices Start Mode. Keep the six leading spaces; they are the indent.
   label: SOURCE_BDM_HDD
   string: "      Internal HDD (exFAT)"
-- comment: Game Sources row indented under BDM Devices Start Mode. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under BDM Devices Start Mode. Keep the six leading spaces.
   label: SOURCE_USB
   string: "      USB"
-- comment: Game Sources row indented under BDM Devices Start Mode. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under BDM Devices Start Mode. Keep the six leading spaces.
   label: SOURCE_MX4SIO
   string: "      MX4SIO"
-- comment: Game Sources row indented under BDM Devices Start Mode. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under BDM Devices Start Mode. Keep the six leading spaces.
   label: SOURCE_PCCF
   string: "      PC CARD CF (experimental)"
-- comment: Game Sources row indented under BDM Devices Start Mode. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under BDM Devices Start Mode. Keep the six leading spaces.
   label: SOURCE_DVR
   string: "      DESR DVR (experimental)"
-- comment: Game Sources row indented under BDM Devices Start Mode. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under BDM Devices Start Mode. Keep the six leading spaces.
   label: SOURCE_ILINK
   string: "      iLink"
 - label: NET_CONNECTIVITY
   string: Network Connectivity
-- comment: Game Sources row indented under Network Connectivity. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under Network Connectivity. Keep the six leading spaces.
   label: SOURCE_NET_PROTOCOL
   string: "      Protocol"
 - label: APPS_START_MODE
@@ -2573,16 +2573,16 @@ gui_strings:
   string: Show GameID Barcode (Pixel FX)
 - label: NEUTRINO_ADV_ARGS
   string: Neutrino Advanced Arguments
-- comment: General & System, Advanced section.
+- comment: Devices > Drives row.
   label: ADV_HDD_SPINDOWN
   string: HDD Spindown
-- comment: General & System, Advanced section.
+- comment: Devices > Drives row.
   label: ADV_BDM_CACHE
   string: "      USB, MX4SIO, iLink, UDPBD"
-- comment: General & System, Advanced section.
+- comment: Devices > Drives row.
   label: ADV_HDD_CACHE
   string: "      Internal HDD (APA)"
-- comment: General & System, Advanced section.
+- comment: Devices > Drives row.
   label: ADV_SMB_CACHE
   string: "      Network (SMB/NFS)"
 - comment: Theme setting under Ambient Effects. How a List shows its selected row; all three on is the original look. One always stays on.
@@ -2598,12 +2598,12 @@ gui_strings:
   string: "Selection: Highlight"
 - label: HINT_SEL_HIGHLIGHT
   string: "Draws the bar behind the selected row, or the line under it in themes that use one."
-- comment: Interface setting under User Wallpaper (Berion's request). Off hides the button legend of every theme.
+- comment: Display > Text setting (Berion's request). Off hides the button legend of every theme.
   label: SHOW_LEGEND
   string: Show Legend
 - label: HINT_SHOW_LEGEND
   string: "Shows the button legend at the bottom of the menu and the info page. Off hides it in every theme; the buttons still work."
-- comment: Interface setting under Boot Theme Wait (Berion's request). On draws wallpaper.png from the settings folder.
+- comment: Theme & Artwork > Background setting (Berion's request). On draws wallpaper.png from the settings folder.
   label: WALLPAPER
   string: User Wallpaper
 - label: HINT_WALLPAPER
@@ -2619,7 +2619,7 @@ gui_strings:
 - comment: Toast when wallpaper.png is too large or not an 8-bit palette picture.
   label: WALLPAPER_REJECTED
   string: "User Wallpaper: wallpaper.png must be 512x512 at most with an 8-bit (256 colour) palette. The theme's background is shown."
-- comment: Game Sources row indented under MMCE Start Mode. Keep the six leading spaces.
+- comment: Devices > Start modes row indented under MMCE Start Mode. Keep the six leading spaces.
   label: SOURCE_MMCE_SETTINGS
   string: "      MMCE Settings"
 - comment: Shown before a PS1 game over SMB starts while SMB2 is in use. POPSTARTER only speaks SMBv1.
@@ -2838,17 +2838,17 @@ gui_strings:
 - comment: Advanced page row indented under Cache Game List. Keep the six leading spaces.
   label: GLC_UDPFS
   string: "      UDPFS"
-- comment: Theme Settings row. Its choices are Mixed, PS2, PS1 and APP (not translated).
+- comment: Theme & Artwork > Artwork row. Its choices are Mixed, PS2, PS1 and APP (not translated).
   label: COVER_SHAPE
   string: Cover Shape
 - label: HINT_COVER_SHAPE
   string: "Mixed draws each cover in its own box. PS2, PS1 or APP draws every cover in that box, the art cropped to fit: in PS2, PS1 art loses its logo strip on the left; in PS1, PS2 art loses its logo band on top."
-- comment: Theme Settings row. Its choices are Normal, PSBBN and Crop (not translated).
+- comment: Theme & Artwork > Artwork row. Its choices are Normal, PSBBN and Crop (not translated).
   label: COVER_ART_SOURCE
   string: Cover Art
 - label: HINT_COVER_ART_SOURCE
   string: "Normal uses ART/<game ID>_COV. PSBBN uses the square PSBBN Art Database pictures in ART/PSBBN/<game ID>.png, as LUNA does, and the Normal cover for a game that has none there. Crop cuts the logo strip off every Normal cover and fills a PS2 case's box with each one."
-- comment: Theme Settings row. Its choices are App Device, USB, HDD, SMB, UDPFS and MMCE (not translated).
+- comment: Theme & Artwork > Artwork row. Its choices are App Device, USB, HDD, SMB, UDPFS and MMCE (not translated).
   label: APPS_ART_SOURCE
   string: Apps Art Source
 - label: HINT_APPS_ART_SOURCE
@@ -2870,7 +2870,7 @@ gui_strings:
   string: The update download timed out before installation. Restart RiptOPL if the console is still busy.
 - comment: Date and Time, Set from Internet. The PS2 has an address, but no time server name could be looked up.
   label: DATE_TIME_SYNC_DNS
-  string: The PS2 has a network address, but could not look up the time servers. It needs a path to the Internet, such as a cable to the router or to a PC that shares its connection. With a static address, check Gateway and DNS in Network Settings.
+  string: The PS2 has a network address, but could not look up the time servers. It needs a path to the Internet, such as a cable to the router or to a PC that shares its connection. With a static address, check Gateway and DNS in Settings > Network.
 - comment: PS1 game on a FAT32/exFAT drive, started with POPSTARTER. Its name has a letter POPSTARTER's own driver cannot read.
   label: VCD_NAME_NOT_READABLE
   string: POPSTARTER cannot open a name with these characters. Rename the game.
@@ -3079,7 +3079,7 @@ gui_strings:
   label: NEUTRINO_SMB_PORT_CONFIRM
   string: Neutrino connects on port 445, not the configured SMB port. The server must offer compatible SMB on port 445. Try Neutrino anyway?
 
-- comment: Interface setting. Shows the date and time on the main menu where the theme has a clock.
+- comment: No longer shown (SHOW_CLOCK_MENUS replaced it). Shows the date and time on the main menu where the theme has a clock.
   label: SHOW_CLOCK
   string: Clock on Main Menu
 - label: HINT_SHOW_CLOCK
@@ -3088,15 +3088,15 @@ gui_strings:
 - comment: Network error. The SMB server answered but accepts none of the SMB versions RiptOPL speaks (2.0.2 to 3.0.2), for example a server set to SMB 3.1.1 only.
   label: NETWORK_STARTUP_ERROR_DIALECT
   string: '%d: The SMB server accepts no SMB version RiptOPL speaks (2.0.2 to 3.0.2). Set its minimum to SMB2 or SMB3_00, not SMB3 (3.1.1 only).'
-- comment: Interface setting under Overscan (septo's request). On draws dark scanlines over the menu, never over games.
+- comment: Display > Screen setting (septo's request). On draws dark scanlines over the menu, never over games.
   label: CRT_FILTER
   string: CRT Filter
 - label: HINT_CRT_FILTER
   string: "Draws scanlines over the menu for a CRT look on flat screens. Games are not changed."
-- comment: Interface > Clock on Main Menu, the third choice after Off and On. The clock shows hours, minutes and seconds.
+- comment: Theme & Artwork > Theme > Clock, the third choice after Off and On. The clock shows hours, minutes and seconds.
   label: CLOCK_SECONDS
   string: On, with Seconds
-- comment: Interface setting. Shows the console's temperature where the theme has a TemperatureText element, and in the Start menu.
+- comment: Theme & Artwork > Theme setting. Shows the console's temperature where the theme has a TemperatureText element, and in the Start menu.
   label: SHOW_TEMPERATURE
   string: Console Temperature
 - label: HINT_SHOW_TEMPERATURE
@@ -3106,7 +3106,7 @@ gui_strings:
   string: Mode 10
 - label: HINT_MODE10
   string: Neutrino only -- fast disc reads (-gc=0). Can help games that stutter or load slowly
-- comment: Interface setting (replaces SHOW_CLOCK, which said main menu only). Shows the time in the Start menu and the date and time where the theme has a clock.
+- comment: Theme & Artwork > Theme setting (replaces SHOW_CLOCK, which said main menu only). Shows the time in the Start menu and the date and time where the theme has a clock.
   label: SHOW_CLOCK_MENUS
   string: Clock
 - label: HINT_SHOW_CLOCK_MENUS
@@ -3143,7 +3143,7 @@ gui_strings:
 - label: DISC_ESR_RUNTIME
   string: "ESR runtime incomplete. Install the complete updated Neutrino runtime, including all three ESR modules."
 - label: DISC_NEUTRINO_ARGS
-  string: "Disc launch arguments conflict with the optical mode or exceed the launch limit. Check Neutrino Defaults."
+  string: "Disc launch arguments conflict with the optical mode or exceed the launch limit. Check Settings > PS2 Games > Neutrino."
 - label: PS1_ART_NAMING
   string: PS1 Art Naming
 - label: HINT_PS1_ART_NAMING
@@ -3243,7 +3243,7 @@ gui_strings:
   string: "Optional IP address of the UDPFS server. Leave 0.0.0.0 to discover automatically. Games on Neutrino still use the first server that answers."
 - comment: Shown when another UDPFS server took over while a game was being prepared, so the game was not started.
   label: UDPFS_SERVER_CHANGED
-  string: "The game was not started: a different UDPFS server answered while it was being prepared. Enter your server's address as the UDPFS server in Network Settings, then try again."
+  string: "The game was not started: a different UDPFS server answered while it was being prepared. Enter your server's address as the UDPFS server in Settings > Network, then try again."
 - comment: Start menu entry that switches an MMCE card (SD2PSX, MemCard PRO2) back to its boot card.
   label: MMCE_BOOTCARD
   string: Load MMCE BootCard
@@ -3251,3 +3251,11 @@ gui_strings:
   string: BootCard loaded
 - label: MMCE_BOOTCARD_NO_CARD
   string: No MMCE card answered
+- comment: Shown before a Neutrino launch when a virtual HDD file (-ata0, -ata0id or -ata1) can't be used. The file's path follows on the next line.
+  label: NEUTRINO_DRIVE_LEFT_OUT
+  string: "The game starts without this virtual HDD file. It has to be on the same device as the game, which can't be the internal HDD, SMB or NFS."
+- comment: Per-game switch that gives a Neutrino game a virtual PS2 hard drive.
+  label: NEUTRINO_HDD
+  string: Virtual Hard Drive
+- label: HINT_NEUTRINO_HDD
+  string: "Gives this game a PS2 hard drive, for the few games that use one. Put an image of a formatted drive on the game's own device as HDD/hdd0.img. Not possible on the internal HDD, SMB or NFS."

@@ -70,9 +70,9 @@ translations:
   MMCE_USE_ALARMS: Koristi alarme isteka vremena
   MMCE_WAIT_CYCLES: Ciklusi čekanja posle /ACK low
   MODE7: Režim 7
-  NARGS_ATA0: ATA0 slika (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: ATA1 slika (-ata1)
+  NARGS_ATA0: "Slika virtuelnog HDD-a (-ata0)"
+  NARGS_ATA0ID: "ID virtuelnog HDD-a (-ata0id)"
+  NARGS_ATA1: "Slika virtuelnog HDD-a 2 (-ata1)"
   NARGS_AUTO_NOTE: 'RiptOPL sam dodaje uređaj, ISO, VMC-ove i video režim: pogledajte opis svakog reda'
   NARGS_CFG: Konfiguracija (-cfg)
   NARGS_CWD: Radna fascikla (-cwd)
@@ -235,7 +235,7 @@ translations:
   EMBER_DISPLAY: Ember režim prikaza
   HINT_EMBER_DISPLAY: Izlazni režim koji Ember koristi za PS1 igre, upisan u settings.txt u fascikli EMBER pokrenutog uređaja. 480p zahteva komponentni kabl ili HDMI. Podrazumevano ne dira ručno upisano podešavanje; izbor Podrazumevano posle promene ga ponovo uklanja.
   GAME_VIEW_MODE: Prikaz PS2/PS1 igara
-  HINT_GAME_VIEW_MODE: Sve prikazuje PS2 i PS1 igre zajedno, a L3 smenjuje Sve, PS1, PS2. PS2 ili PS1 prikazuje samo tu vrstu i isključuje L3. APLIKACIJE i Omiljene igre koriste sopstvena pravila prikaza.
+  HINT_GAME_VIEW_MODE: "Both ima odvojene stranice za PS2 i PS1, a L3 menja između njih. Mixed ih spaja, a L3 smenjuje Mixed, PS2 i PS1. PS2 ili PS1 zaključava filter. Držanje L3 i dalje menja prikaz ako ih tema ima više. Aplikacije i Omiljene imaju svoje filtere."
   VIEW_MIXED: Prikazane su PS2 + PS1 igre
   VIEW_PS1_ELF: Prikazani su PS1 ELF programi
   APPS_DISPLAY: Prikaz programa
@@ -360,9 +360,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Postavite lozinku roditeljske zaštite, inače ova igra neće biti zaključana.
   SAVE_ICONS: 3D ikone sačuvanih igara
   HINT_SAVE_ICONS: Prikazuje ikonu sačuvane igre izabrane igre, kako se okreće, gde tema ima mesto za nju. Prvo čita sopstveni VMC igre, pa memorijske kartice.
-  HINT_NET_PROTOCOL: 'Koju mrežnu uslugu RiptOPL koristi: SMB deljenje, UDPFS, UDPBD ili HTTP. Isto podešavanje kao u Izvorima igara. Prelazak sa usluge koja već radi zahteva ponovno pokretanje.'
+  HINT_NET_PROTOCOL: "Koju mrežnu uslugu RiptOPL koristi: SMB folder, UDPFS, UDPBD, HTTP ili NFS izvoz. Prelazak sa usluge koja već radi traži ponovno pokretanje."
   HINT_UDPFS_ACCESS: Samo UDPFS. Datoteke čita pojedinačne ISO datoteke iz fascikle igara na serveru; IMG čita sliku diska kao uređaj. SMB i HTTP uvek koriste Datoteke, UDPBD uvek IMG.
-  HINT_SMB_VERSION: Kojom verzijom SMB-a se razgovara sa deljenjem na računaru.
+  HINT_SMB_VERSION: "SMB2 za Windows, Sambu, NAS ili kartice SMBv2/SMBv3 u PS2 Servers (prelazi na SMB 3 kada server to traži). SMBv1 za karticu SMBv1 u PS2 Servers ili stari server."
   HINT_NET_ADVANCED: Otključava režim Ethernet veze i SMB port za uređivanje.
   HINT_ETH_LINK_MODE: Nameće brzinu i dupleks mrežne veze. Ostavite Auto osim ako veza stalno pada.
   HINT_IP_ADDR_TYPE: Statička koristi adresu ispod; DHCP pita vaš ruter. UDPFS i UDPBD uvek koriste statičku.
@@ -405,7 +405,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Koje slike se učitavaju: omoti, slike diskova, pozadine i ikone sačuvanih igara.'
   HINT_COLORS_BUTTON: Boje teksta, isticanja, dijaloga i pozadine.
   HINT_NOTIFICATIONS: Kratka obaveštenja kada se učita datoteka konfiguracije, teme ili jezika.
-  HINT_AUTOSORT: Ređa liste igara od A do Z. Isključeno zadržava redosled kojim su pronađene.
+  HINT_AUTOSORT: "Od A do Ž ređa liste po naslovu. Poslednje igrano stavlja prvo 10 poslednjih igara, najnoviju na vrh, a ispod ostale od A do Ž. Isklj. zadržava redosled kojim su pronađene."
   HINT_AUTOREFRESH: Dodaje igre sa novopovezanih uređaja bez ručnog osvežavanja.
   HINT_COVERART: Učitava omote iz fascikle ART.
   HINT_DISCART: Prikazuje sliku diska (<ID>_ICO). Isključeno skriva disk, ali zadržava omote i pozadine.
@@ -432,7 +432,7 @@ translations:
   HINT_BDMCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (16 = 32 KB). Koristi se i za unutrašnji HDD (exFAT), PC CARD CF i UDPFS. 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
   HINT_HDDCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (8 = 16 KB). 0 ga isključuje. Ostavite 8 osim ako igra ne radi kako treba."
   HINT_SMBCACHE: "Važno je samo dok igra radi i nema veze sa listama igara. Mala čitanja diska iz igre dolaze iz bafera od ovoliko blokova po 2 KB (16 = 32 KB). 0 ga isključuje. Ostavite 16 osim ako igra ne radi kako treba."
-  HINT_CORE_LOADER: Jezgro za ovu igru gde su podržana oba. SMB/HTTP samo za <OPL>. Podrazumevano prati Pokretanje igara. Na UDPFS/UDPBD Podrazumevano je Neutrino.
+  HINT_CORE_LOADER: "Jezgro za ovu igru gde su oba moguća. HTTP radi samo sa <OPL>. Podrazumevano prati Podrazumevano jezgro učitavača u PS2 igre. Uz RA paket Podrazumevano na UDPFS-u znači Neutrino."
   HINT_DMA_MODE: Režim prenosa unutrašnjeg HDD-a za ovu igru. Smanjite ga ako igra secka ili se zamrzava.
   HINT_DNAS_GAMEID: ID diska za DNAS onlajn igre. Učitaj sa diska ga čita sa originalnog diska.
   HINT_LOAD_FROM_DISC: Čita DNAS ID sa originalnog diska u uređaju.
@@ -523,9 +523,9 @@ translations:
   HINT_NARGS_CWD: 'Fascikla koju igra vidi kao svoju. Prazno: Neutrinova podrazumevana.'
   HINT_NARGS_CFG: 'Vaša sopstvena Neutrino konfiguraciona datoteka (-cfg). Prazno: Neutrinova.'
   HINT_NARGS_ELF: 'Pokreće ovaj ELF umesto datoteke za pokretanje koju disk navodi. Prazno: ona same igre.'
-  HINT_NARGS_ATA0: HDD slika koju Neutrino montira kao unutrašnji HDD konzole, za igre koje koriste HDD (-ata0).
-  HINT_NARGS_ATA0ID: ID datoteka koja ide uz tu HDD sliku (-ata0id).
-  HINT_NARGS_ATA1: Druga HDD slika (-ata1).
+  HINT_NARGS_ATA0: "Datoteka slike PS2 hard diska, za igre koje ga koriste. Drži je na uređaju same igre i upiši njenu putanju tamo, npr. HDD/hdd0.img. Nije moguće za igre na unutrašnjem HDD-u, SMB-u ili NFS-u."
+  HINT_NARGS_ATA0ID: "ID datoteka virtuelnog HDD-a. Igrama nije potrebna, samo programima koji proveravaju da li je disk originalan, kao što je HDD-OSD."
+  HINT_NARGS_ATA1: "Slika drugog hard diska. Neutrino je prihvata, ali zasad pokreće samo prvi."
   HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se posle svega iznad. RiptOPL uvek dodaje -bsd i -dvd za uređaj i ISO igre, -mc0 i -mc1 za njene VMC-ove, -gsm za njen video režim i sopstvene režime kompatibilnosti igre. Zastavica koja ima sopstveni red iznad (kao -logo) prelazi u taj red pri čuvanju i i dalje se šalje.
   NETBOOT_RESTART_NOW: Mrežni protokol se menja posle ponovnog pokretanja. Sačuvati podešavanja i ponovo pokrenuti OPL sada?
   HINT_GSM_DEFAULTS_BUTTON: Popravke video režima koje dobija svaka igra osim ako ima sopstvena GSM podešavanja.
@@ -545,7 +545,7 @@ translations:
   HINT_OSD_VMODE: Video režim koji se predaje igri.
   DNAS_ID: DNAS ID
   THEME_VIEW: "Приказ теме"
-  HINT_THEME_VIEW: "Како тема приказује ваше игре: List, Coverflow, PSBBN Flow или Grid. Држите L3 на главној страници за промену. Теме без тог приказа користе свој подразумевани приказ."
+  HINT_THEME_VIEW: "Kako tema prikazuje vaše igre: List, Coverflow sa 3 ili 5 omota, PSBBN Flow, Grid ili Grid (7x2) sa 14 omota po stranici. Držite L3 na glavnoj stranici za promenu. Teme bez tog prikaza koriste svoj podrazumevani."
   BOTH: Oba
   NET_READ_ONLY_VMC: "Овај UDPBD/UDPFS сервер је само за читање, па се на њему не може користити VMC. Игра снима на праву меморијску картицу."
   SETNAV_DEVICES: "Uređaji"
@@ -718,9 +718,9 @@ translations:
   IGR_MENU: Meni u igri (beta)
   HINT_IGR_MENU: 'IGR kombinacija pauzira igru ispod menija: Nastavi, Šifre, Izlaz iz igre, Isključi. Samo igre OPL jezgra na pravom PS2; gde ne može da crta, kombinacija izlazi iz igre kao i ranije.'
   IGR_ALT_COMBO: IGR kombinacija
-  HINT_IGR_ALT_COMBO: 'Tasteri koji izlaze iz igre (igre OPL jezgra). Pritisnite da snimite sopstvenu: držite najmanje 3 tastera 3 sekunde. Sa sopstvenom kombinacijom uobičajene ostaju igri, a isključuje samo IGR kombinacija za isključivanje (ako je postavljena) ili taster za napajanje.'
+  HINT_IGR_ALT_COMBO: 'Tasteri koji izlaze iz igre (igre OPL jezgra + Neutrino RA). Pritisnite da snimite sopstvenu: držite najmanje 3 tastera 3 sekunde. Sa sopstvenom kombinacijom uobičajene ostaju igri, a isključuje samo IGR kombinacija za isključivanje (ako je postavljena) ili taster za napajanje.'
   IGR_POWER_COMBO: IGR kombinacija za isključivanje
-  HINT_IGR_POWER_COMBO: 'Podrazumevano isključeno. Pritisnite da snimite tastere koji isključuju konzolu iz igre (igre OPL jezgra): držite najmanje 3 tastera 3 sekunde. Mora da se razlikuje od IGR kombinacije.'
+  HINT_IGR_POWER_COMBO: 'Podrazumevano isključeno. Pritisnite da snimite tastere koji isključuju konzolu iz igre (igre OPL jezgra + Neutrino RA): držite najmanje 3 tastera 3 sekunde. Mora da se razlikuje od IGR kombinacije.'
   IGR_POWER_COMBO_RECORD: Držite tastere za kombinaciju za isključivanje (najmanje 3) 3 sekunde. Držite samo Trougao 5 sekundi da je isključite. Držite samo Krug 5 sekundi da otkažete.
   IGR_COMBO_TAKEN: IGR kombinacija i IGR kombinacija za isključivanje moraju da koriste različite tastere. Ništa nije promenjeno.
   IGR_COMBO_RECORD: Držite tastere za IGR kombinaciju (najmanje 3) 3 sekunde. Držite samo Trougao 5 sekundi za povratak na uobičajenu (L1+L2+R1+R2+Start+Select). Držite samo Krug 5 sekundi da otkažete.
@@ -731,7 +731,7 @@ translations:
   GRID_COMPACT: Zbijeno
   LIBRARY: Biblioteka
   LIBRARY_PAGES: Stranice
-  HINT_LIBRARY: Stranice daju svakom uređaju sopstvenu karticu. Lista svih igara stavlja igre svih pokrenutih uređaja, PS2, PS1 i aplikacije, na jednu stranicu. Isto podešavanje kao Lista svih igara pod Izvorima igara.
+  HINT_LIBRARY: "Stranice daju svakom uređaju sopstvenu karticu. Lista svih igara stavlja igre svih pokrenutih uređaja, PS2, PS1 i aplikacije, na jednu stranicu."
   VMC_EXPORT_PSU: Kopiraj napolje kao PSU
   HINT_VMC_EXPORT_PSU: Kopira izabrani snimak u fasciklu kao jednu .psu datoteku, datoteku snimka koju koriste uLaunchELF, EMS i Apollo. Kartica se ne menja.
   VMC_SAVES_ERR_PSU: Ova .psu datoteka je skraćena ili nije PS2 snimak.
@@ -947,3 +947,104 @@ translations:
   COLOR_TEAL: "Tirkizna"
   COLOR_PINK: "Roze"
   COLOR_GRAY: "Siva"
+  UPDATE_LANGUAGES_ASK: "Ažurirati i vaše jezičke datoteke za ovu verziju?"
+  UPDATE_LANGUAGES_FAILED: "Jezičke datoteke nije moguće preuzeti. Nisu promenjene."
+  UPDATE_LANGUAGES_PARTIAL: "Ažurirano %d od %d jezičkih datoteka. Ostale nije bilo moguće upisati."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino pristupa SMB-u samo preko porta 445. Neutrino se svejedno pokreće; ako ne dođe do deljenog foldera, podesite igru na OPL jezgro."
+  NEUTRINO_NET_VMC_WARN: "Neutrino ne može da upisuje VMC na mrežni folder. Pokrenuti Neutrino bez VMC-a? Sačuvane igre idu na memorijsku karticu."
+  UPDATE_LANGUAGES_NONE: "Ova verzija nema nijednu od vaših jezičkih datoteka. Nisu promenjene."
+  NFS_EMBER_EXPORT: "Ember izvoz"
+  HINT_NFS_EMBER_EXPORT: "Neobavezno. Izvoz sa folderom EMBER za PS1 igre u Emberu i njihovim folderom ART: /export na istom serveru ili server:/export na drugom (IP adresa ili NetBIOS ime). Prazno: Ember igre se čitaju sa NFS izvoza."
+  NEUTRINO_FRAGMAP_FAILED: "Nije moguće pročitati gde su datoteke ove igre na disku (greška %d). Proverite disk na računaru; pokretanje je prekinuto."
+  DIAGNOSTICS_DEVICES: "Uređaji"
+  DIAGNOSTICS_HARDWARE: "Hardver"
+  DIAGNOSTICS_EMBER: "Ember podrazumevano"
+  HINT_DIAGNOSTICS_SECTION: "Izaberite ovaj red, pa levo ili desno menjajte odeljak. Izaberite ga ponovo za povratak na ostale redove."
+  SMB_EMBER_SHARE: "Ember folder"
+  HINT_SMB_EMBER_SHARE: "Neobavezno. Drugi deljeni folder na istom serveru, sa istim korisnikom i lozinkom, koji sadrži folder EMBER za PS1 igre u Emberu i njihov folder ART. Prazno: Ember igre se čitaju sa deljenog foldera."
+  RA_PATCHES: "Zakrpe igre"
+  RA_PATCH_NONE: "PC klijent nema zakrpe za ovu verziju igre."
+  RA_PATCH_LOOKUP_FAILED: "Zakrpe nije moguće potražiti. Proverite sliku diska i vezu sa xeRAborom."
+  RA_PATCH_UNAVAILABLE: "Zakrpe traže lokalnu PS2 sliku diska i OPL jezgro."
+  RA_PATCH_REMOVE: "Katalog zakrpa nije dostupan. Ukloniti sačuvane zakrpe?"
+  RA_PATCH_SAVED: "Zakrpe sačuvane."
+  RA_PATCH_REMOVED: "Sačuvane zakrpe uklonjene."
+  RA_PATCH_SAVE_FAILED: "Sačuvane zakrpe nije moguće ažurirati."
+  RA_PATCH_IMAGE_CHANGED: "Sačuvane zakrpe preskočene. Proverite verziju igre u Zakrpe igre."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino ne može da pokrene ovaj format. Izaberite <OPL> kao jezgro igre da igrate bez dostignuća."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Neutrino ELF nije pronađen. Instalirajte folder neutrino iz RA paketa ili izaberite <OPL> da igrate bez dostignuća."
+  ERR_FRAGMENTED_COUNT: "Previše fragmentirano za OPL jezgro (%d fragmenata, granica %d) -- defragmentujte na računaru; pokretanje je prekinuto."
+  ERR_GAME_FILE_EMPTY: "Datoteka igre na disku je prazna. Kopirajte je ponovo; pokretanje je prekinuto."
+  MODE9: "Režim 9"
+  HINT_MODE9: "Kašnjenje traženja -- pre čitanja sa skokom čeka koliko i pravi disk (oko 60-400 ms, prema udaljenosti), za igre koje se na brzim uređajima ruše ili gube zvuk. Uvek uključeno za Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "Omoti se još učitavaju. Probajte ažuriranje kada završe."
+  UPDATE_ERR_IO_QUEUE: "Ažuriranje nije moglo da počne jer je U/I red zauzet. Probajte ponovo."
+  ENABLEPNACH: "PCSX2 .pnach zakrpe"
+  HINT_ENABLEPNACH: "Primeni PCSX2 .pnach zakrpe iz PATCHES/ na ovaj ELF, bez mastercode-a."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino se povezuje na port 445, ne na podešeni SMB port. Server tamo mora da nudi odgovarajući SMB. Ipak probati Neutrino?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: SMB server ne prihvata nijednu verziju SMB-a koju RiptOPL podržava (2.0.2 do 3.0.2). Podesite njegov minimum na SMB2 ili SMB3_00, ne na SMB3 (samo 3.1.1)."
+  CRT_FILTER: "CRT filter"
+  HINT_CRT_FILTER: "Crta linije preko menija za izgled katodnog ekrana na ravnim ekranima. Igre se ne menjaju."
+  CLOCK_SECONDS: "Uklj., sa sekundama"
+  SHOW_TEMPERATURE: "Temperatura konzole"
+  HINT_SHOW_TEMPERATURE: "Prikazuje temperaturu konzole (senzor CD/DVD kontrolera) u meniju Start i tamo gde je tema smesti. Neke konzole je ne javljaju."
+  MODE10: "Režim 10"
+  HINT_MODE10: "Samo Neutrino -- brza čitanja diska (-gc=0). Može pomoći igrama koje zapinju ili se sporo učitavaju"
+  SHOW_CLOCK_MENUS: "Sat"
+  HINT_SHOW_CLOCK_MENUS: "Prikazuje vreme u meniju Start, a datum i vreme u glavnom meniju tamo gde ih tema smesti (DateTimeText). Koristi zonu iz Datum i vreme."
+  LANG_CACHE_ASK: "Zadržati lokalnu kopiju ovog jezika za rad bez mreže?"
+  LANG_CACHE_FAILED: "Jezik nije kopiran. Proverite slobodan prostor ili kopirajte jezik pored ELF-a. Vaš izbor ostaje."
+  LANG_CACHE_FONT_MISSING: "Jezik je sačuvan, ali njegov font nije. Bez mreže mogu nedostajati znakovi. Kopirajte font pored jezičke datoteke."
+  LANG_CACHE_FONT_ASK: "Kopirati i njegov font? Izaberite Ne da uštedite prostor; bez mreže mogu nedostajati znakovi."
+  PANELCOLOR: "Okvir menija"
+  HINT_PANELCOLOR: "Boja okvira iza menija i lista. Dok je ne promenite, prati Boju pozadine. Resetuj Boje to vraća."
+  PANEL_OPACITY: "Neprovidnost okvira"
+  HINT_PANEL_OPACITY: "Koliko su neprovidni okviri iza menija i lista. Niža vrednost čini pozadinu vidljivijom."
+  POPS_UDPFS_NET_ERR_IO: "Greška pri upisivanju UDPFS mrežnih podešavanja za POPSTARTER na memorijsku karticu."
+  LAUNCH_NEUTRINO_DISC: "Pokreni disk Neutrinom"
+  DISC_NEUTRINO_MISSING: "Neutrino nije pronađen. Instalirajte ceo paket ili podesite Neutrino putanju."
+  DISC_ESR_RUNTIME: "ESR datoteke nisu potpune. Instalirajte ceo noviji Neutrino paket sa sva tri ESR modula."
+  DISC_NEUTRINO_ARGS: "Argumenti diska ne odgovaraju režimu drajva ili su predugi. Proverite Postavke > PS2 igre > Neutrino."
+  PS1_ART_NAMING: "Nazivi PS1 slika"
+  HINT_PS1_ART_NAMING: "Both (podrazumevano) odmah prikazuje slike po nazivu datoteke i čita ID diska izabrane igre. GameID koristi samo ID-ove diskova. File/Folder Name koristi naziv datoteke ili foldera."
+  PS1_ART_BOTH_CONFIRM: "Oba načina imenovanja zajedno mogu tražiti više pretraga. Uključiti Both?"
+  RETROPLORE_SETTINGS: "retrOPLore podešavanja"
+  HINT_RETROPLORE_SETTINGS: "Podesite stare režime kompatibilnosti i dodatne argumente za ovu igru."
+  RETROPLORE_SETTING_ARGS: "Upišite -gsm= ili -mc0=/-mc1= u dodatne retrOPLore argumente."
+  RETROPLORE_SETTING_UNAVAILABLE: "Ovo podešavanje postoji za jezgra OPL i Neutrino."
+  RA_FLUSH: "RA: tačno čitanje memorije"
+  HINT_RA_FLUSH: "Pre svakog RA čitanja upisuje keš podataka u RAM; može da uspori"
+  RA_PATCH_HARDCORE: "Zakrpe su isključene u režimu hardcore. Isključite hardcore u PC klijentu."
+  NET_UDPBD_OFF_HINT: "Mrežni blok uređaj je isključen -- prvo podesite Mrežna povezanost na Automatski ili Ručno u Uređaji > Režimi pokretanja."
+  MANAGE_HIDDEN_GAMES: "Upravljaj sakrivenim igrama"
+  HIDDEN_MANAGER_EMPTY: "Na ovom izvoru nema igara za sakrivanje."
+  HIDDEN_MANAGER_SAVED: "Sakrivene igre ažurirane (sakriveno: %d)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Sačuvati promene sakrivenih igara?"
+  HIDDEN_MANAGER_TOGGLE: "Promeni"
+  HIDDEN_MANAGER_SAVE: "Sačuvaj"
+  HIDDEN_MANAGER_COUNT: "Sakriveno: %d / %d"
+  HIDDEN_LIST_READ_FAILED: "Listu sakrivenih igara uređaja nije moguće pročitati, pa njegove igre nedostaju. Probajte ponovo kada uređaj odgovori."
+  HIDDEN_DEVICE_CHANGED: "Uređaj se promenio dok je lista bila otvorena, pa na njemu ništa nije sačuvano."
+  HIDDEN_LIST_TOO_LONG: "Datoteka hidden.txt na uređaju je prevelika: najviše %d imena do %d znakova, ukupno %d KB. Njegove igre nedostaju. Smanjite datoteku na računaru, pa ponovo otvorite Upravljaj sakrivenim igrama."
+  HIDDEN_LIST_UNREADABLE: "Listu sakrivenih igara na uređaju igre nije moguće pročitati, pa ništa nije promenjeno. Probajte ponovo kada uređaj odgovori."
+  HIDDEN_LIST_NO_MEMORY: "Nema dovoljno memorije za sve igre, pa neke nedostaju na listi. Čuvanje menja samo prikazane igre."
+  DATE_TIME_AUTO: "Podesi pri pokretanju"
+  HINT_DATE_TIME_AUTO: "Pri svakom pokretanju RiptOPL-a u pozadini podešava sat konzole sa interneta. Ne uz UDPBD ili UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "UDPFS podešavanja POPSTARTER-a na memorijskoj kartici ne odgovaraju ovoj mreži, pa igra ne bi našla server. Kartica kaže PS2 %d.%d.%d.%d, RiptOPL koristi %d.%d.%d.%d. Koristiti adresu RiptOPL-a i za POPSTARTER? Uz Ne igra se pokreće sa podešavanjima kartice."
+  POPS_UDPFS_SERVER_MISMATCH: "UDPFS podešavanja POPSTARTER-a na memorijskoj kartici navode drugi server, pa igra možda neće biti pronađena. Kartica kaže server %d.%d.%d.%d, RiptOPL je povezan na %d.%d.%d.%d. Koristiti server RiptOPL-a i za POPSTARTER? Uz Ne igra se pokreće sa podešavanjima kartice."
+  RA_PCGAMES: "Igre sa računara (eksperimentalno)"
+  HINT_RA_PCGAMES: "Pokreni igru iz PC klijenta xeRAbora preko mreže (UDPFS)"
+  RA_PC_STARTING: "Pokretanje igre sa računara"
+  RA_PC_START_FAILED: "Igru nije moguće pokrenuti"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID može učiniti Neutrino datoteke na ovoj memorijskoj kartici nedostupnim. Stavite Neutrino na drugi uređaj ili isključite GameID ako pokretanje ne uspe."
+  IGR_HDD_PATH_INVALID: "IGR putanja za unutrašnji HDD nema ispravan oblik. Koristite hdd0:<particija>:pfs:/putanja.elf za APA ili ata0:/putanja.elf za exFAT HDD. IGR će se vratiti u PS2 pregledač."
+  IGR_HDD_DRIVERS_MISSING: "Ova verzija nema drajvere unutrašnjeg HDD-a za tu IGR putanju. Koristite pun RiptOPL, RiptOPLite sa HDD-om ili putanju mc0:/ ili mass:/. IGR će se vratiti u PS2 pregledač."
+  UDPFS_SERVER: "UDPFS server"
+  HINT_UDPFS_SERVER: "Neobavezna IP adresa UDPFS servera. Ostavite 0.0.0.0 da se pronađe automatski. Igre u Neutrinu uvek koriste prvi server koji odgovori."
+  UDPFS_SERVER_CHANGED: "Igra nije pokrenuta: tokom pripreme odgovorio je drugi UDPFS server. Upišite adresu svog servera kao UDPFS server u Postavke > Mreža i probajte ponovo."
+  MMCE_BOOTCARD: "Učitaj MMCE BootCard"
+  MMCE_BOOTCARD_LOADED: "BootCard učitana"
+  MMCE_BOOTCARD_NO_CARD: "Nijedna MMCE kartica nije odgovorila"
+  NEUTRINO_DRIVE_LEFT_OUT: "Igra se pokreće bez ove datoteke virtuelnog HDD-a. Mora biti na istom uređaju kao i igra, a to ne može biti unutrašnji HDD, SMB ili NFS."
+  NEUTRINO_HDD: "Virtuelni HDD"
+  HINT_NEUTRINO_HDD: "Daje ovoj igri PS2 hard disk, za malobrojne igre koje ga koriste. Stavi sliku formatiranog diska na uređaj same igre kao HDD/hdd0.img. Nije moguće na unutrašnjem HDD-u, SMB-u ili NFS-u."

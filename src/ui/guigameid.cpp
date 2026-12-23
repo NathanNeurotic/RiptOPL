@@ -152,7 +152,7 @@ void GameIdBarcode::show() const
     for (int frame = 0; frame < GAMEID_HOLD_FRAMES + 2; frame++) {
         guiStartFrame();
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, 0x80));
-        menuRenderLaunchCover(1.0f);
+        menuRenderLaunchCover(1.0f, gGuiScreenHeight);
         if (frame < GAMEID_HOLD_FRAMES)
             draw();
         guiEndFrame();

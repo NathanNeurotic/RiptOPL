@@ -24,10 +24,10 @@ for disc in ('SLUS_210.41', 'SLUS_210.44'):
     assert entries.get((disc, 'TITLE_CORE_OPL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_1', disc
 # Klonoa 2 (USA): Synchronous reads on the OPL core only; it already runs smoothly on Neutrino.
 assert entries.get(('SLUS_201.51', 'TITLE_CORE_OPL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_2'
-# Jak and Daxter: The Precursor Legacy, every region: Unhook Syscalls + Disable IGR on the OPL core
-# (upstream OPL #1171, PSX-Place). Neutrino unhooks it from its own compat.toml, so nothing there.
+# Jak and Daxter: The Precursor Legacy, every region: Unhook Syscalls + Disable IGR (upstream OPL #1171,
+# PSX-Place). Neutrino unhooks it by itself, and the RA kit's Neutrino has an in-game reset as well.
 for jak in ('SCUS_971.24', 'SCES_503.61', 'SCES_506.14', 'SCPS_150.21', 'SCPS_550.04'):
-    assert entries.get((jak, 'TITLE_CORE_OPL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_3 | COMPAT_MODE_6', jak
+    assert entries.get((jak, 'TITLE_CORE_ALL', 'TITLE_DEV_ALL')) == 'COMPAT_MODE_3 | COMPAT_MODE_6', jak
 
 # MX4SIO-only Wigget entries (42 disc IDs): OPL core + TITLE_DEV_MX4SIO only, with OR-merge support.
 mx4sio_entries = [r for r in rows if r[3] == 'TITLE_DEV_MX4SIO']

@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Neutrino ບໍ່ຮອງຮັບຮູບແບບໄຟລ໌ນີ້, ເປີດດ້ວຍ <OPL> core
   NEUTRINO_NOT_FOUND: ບໍ່ພົບ Neutrino ELF, ເປີດດ້ວຍ <OPL> core
-  UDPBD_NEEDS_STATIC_IP: UDPBD ຕ້ອງການ IP ຄົງທີ່ຂອງ PS2. ຕັ້ງໃນ ການຕັ້ງຄ່າ > ເຄືອຂ່າຍ (DHCP ເປີດຢູ່ຕອນນີ້).
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD ໃຊ້ IP ຄົງທີ່ຂອງ PS2 ທີ່ບັນທຶກໄວ້ ເຊິ່ງຈຳເປັນ; ການເລືອກ DHCP ຂອງທ່ານຍັງໃຊ້ກັບ SMB/HTTP."
   NEUTRINO_SETTING_NA: ການຕັ້ງຄ່ານີ້ບໍ່ໃຊ້ກັບ Neutrino core.
   POPSTARTER_NOT_FOUND: ບໍ່ພົບ POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: ຂາດຄວາມຕ້ອງການ SMB ສຳລັບ POPSTARTER
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: ບໍ່ສາມາດບັນທຶກ network config ຂອງ POPSTARTER ລົງ memory card.
   VCD: PS1
   VCD_ON: ກຳລັງສະແດງເກມ PS1
-  VCD_OFF: ກຳລັງສະແດງເກມ disc
+  VCD_OFF: "ກຳລັງສະແດງເກມ PS2"
   NEUTRINO_ARGS: Neutrino Launch Args
-  HINT_NEUTRINO_ARGS: "flags Neutrino ເພີ່ມເຕີມ, ຄັ່ນດ້ວຍຍະຫວ່າງ (ເຊັ່ນ -mt=dvd). Global ໃຊ້ກັບທຸກເກມ; ຕໍ່ເກມເພີ່ມໄລຍ. ໃສ່ $ ໜ້າ flag ເພື່ອປິດໂດຍບໍ່ລຶບ."
+  HINT_NEUTRINO_ARGS: "ທາງເລືອກຂັ້ນສູງຂອງ Neutrino. ຄ່າລວມໃຊ້ກັບທຸກເກມ; ຄ່າຂອງເກມຈະເພີ່ມໃສ່. Extra ຮັບທາງເລືອກອື່ນທີ່ຮອງຮັບ. ເຄື່ອງໝາຍ $ ທາງໜ້າຈະປິດມັນໂດຍບໍ່ລຶບ."
   NEUTRINO_VIDEO: Neutrino Video
   HINT_NEUTRINO_VIDEO: ບັງຄັບໂໝດວີດີໂອ GS output ຂອງ Neutrino (-gsm). ປິດຮັກສາຄ່າເລີ່ມຕົ້ນຂອງເກມ.
   NEUTRINO_PATH: ເສັ້ນທາງ Neutrino ELF
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Working Dir (-cwd)
   NARGS_CFG: Config (-cfg)
   NARGS_ELF: Boot ELF (-elf)
-  NARGS_ATA0: ATA0 Image (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: ATA1 Image (-ata1)
+  NARGS_ATA0: "ຮູບ HDD ສະເໝືອນ (-ata0)"
+  NARGS_ATA0ID: "ID HDD ສະເໝືອນ (-ata0id)"
+  NARGS_ATA1: "ຮູບ HDD ສະເໝືອນ 2 (-ata1)"
   NARGS_EXTRA: Args ເພີ່ມເຕີມ
-  NARGS_AUTO_NOTE: 'ອັດຕະໂນມັດ: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: ອຸປະກອນ ແລະ ISO ຂອງເກມ, ຄວາມເຂົ້າກັນໄດ້ ແລະ VMC ຂອງເກມ, ໂໝດວິດີໂອທີ່ເລືອກ"
   ENABLE_ART_TAR: ແຟ້ມ .tar ຮູບປົກ
   DISABLE_ALL: ປິດທັງໝົດ
   BOOT_LOADING_CONFIG: ກຳລັງໂຫຼດການຕັ້ງຄ່າ...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: ມີການຕັ້ງຄ່າເຄືອຂ່າຍ POPSTARTER ຢູ່ແລ້ວ. ຈະປ່ຽນແທນດ້ວຍການຕັ້ງຄ່າເຫຼົ່ານີ້ບໍ?
   POPS_KEEP_EXISTING: ຮັກສາອັນທີ່ມີຢູ່
   POPS_REPLACE: ປ່ຽນແທນ
-  GSM_1080P_WARNING: ຄຳເຕືອນ -- ການບັງຄັບ 1080p ເປັນການທົດລອງ ແລະ ຍັງບໍ່ໄດ້ຮັບການກວດສອບ. ອາດຈະບໍ່ມີພາບເລີຍ ຫຼື ໃນບາງອຸປະກອນອາດເຮັດໃຫ້ເຄື່ອງເຮັດວຽກໜັກ. ດຳເນີນຕໍ່ດ້ວຍຄວາມສ່ຽງຂອງທ່ານເອງ.
+  GSM_1080P_WARNING: "ຄຳເຕືອນ -- 1080p progressive ແບບບັງຄັບໃຊ້ GSM raster ນອກມາດຕະຖານ. ມັນໃຊ້ໄດ້ໃນເຄື່ອງແທ້, ແຕ່ຈໍຂອງທ່ານອາດບໍ່ມີພາບ. ດຳເນີນຕໍ່ດ້ວຍຄວາມສ່ຽງຂອງທ່ານເອງ."
   GSM_1080P_PROCEED: ຈະບັງຄັບ 1080p ສຳລັບເກມນີ້ບໍ?
-  GSM_1080P_SURE: ແນ່ໃຈບໍ? ໂໝດ 1080p ແບບທົດລອງຈະຖືກນຳໃຊ້ກັບເກມນີ້.
+  GSM_1080P_SURE: "ແນ່ໃຈບໍ? ເກມນີ້ຈະໃຊ້ 1080p progressive ແບບບັງຄັບ."
   CUSTOM_SETTINGS_PATH: ເສັ້ນທາງການຕັ້ງຄ່າແບບກຳນົດເອງ
   HINT_CUSTOM_SETTINGS_PATH: ບັນທຶກການຕັ້ງຄ່າໄວ້ໃນໂຟລເດີທີ່ທ່ານເລືອກ ເຊັ່ນ mass0:/OPL. ປະໄວ້ຫວ່າງເພື່ອໃຊ້ໂຟລເດີທີ່ OPL ເປີດຂຶ້ນມາ. ອຸປະກອນຈະຖືກໂຫຼດເມື່ອຕ້ອງການ ດັ່ງນັ້ນຈຶ່ງບໍ່ຈຳເປັນຕ້ອງເຊື່ອມຕໍ່ຢູ່ໃນຂະນະທີ່ພິມ.
   PERGAME_MIXED_SETTINGS: ຕໍ່ເກມ + ທົ່ວໄປ
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: ບໍ່ມີໄຟລ໌ອິມເມດແຜ່ນ PS1 ໃນໂຟລເດີເກມ Ember ນີ້.
   VIEW_APPS: ກຳລັງສະແດງແອັບ
   EMBER_DISPLAY: ໂໝດການສະແດງຜົນຂອງ Ember
-  HINT_EMBER_DISPLAY: ໂໝດການສົ່ງພາບທີ່ Ember ໃຊ້ສຳລັບເກມ PS1. ຄ່າ 240p ຫຼື 480p ຈະຖືກຂຽນລົງໃນ settings.txt ພາຍໃນໂຟລເດີ EMBER ຂອງອຸປະກອນທີ່ເປີດ. ຄ່າເລີ່ມຕົ້ນ ຈະລຶບການຕັ້ງຄ່ານັ້ນອອກ ແລະ ລຶບໄຟລ໌ນຳຖ້າບໍ່ມີຂໍ້ມູນອື່ນຢູ່ໃນນັ້ນ.
+  HINT_EMBER_DISPLAY: "ໂໝດພາບຂອງ Ember ສຳລັບເກມ PS1, ຂຽນລົງ settings.txt ໃນໂຟລເດີ EMBER ຂອງອຸປະກອນຂອງເກມ. 480p ຕ້ອງໃຊ້ component ຫຼື HDMI. ຄ່າເລີ່ມຕົ້ນ ບໍ່ແຕະຄ່າທີ່ຂຽນດ້ວຍມື; ຖ້າເລືອກຫຼັງຈາກປ່ຽນ ຈະລຶບມັນອອກ."
   SETTINGS_SAVED: ບັນທຶກການຕັ້ງຄ່າ ໄວ້ໃນ %s ແລ້ວ
   REMOVE_ALL_SETTINGS: ລົບການຕັ້ງຄ່າ
   BDMMODE: ໂໝດເລີ່ມຕົ້ນ BDM
@@ -394,7 +394,7 @@ translations:
   NEUTRINO_AUTO_ELF: ELF ບູດ ອັດຕະໂນມັດ (-elf)
   HINT_NEUTRINO_PATH: 'neutrino.elf ຢູ່ໃສ? <not set> = ອຸປະກອນຂອງເກມ -> mc0/mc1. ເສັ້ນທາງເຕັມ ທີ່ກຳນົດເອງ ຈະລອງກ່ອນ. ຕົວຢ່າງ: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: ການສະແດງ ເກມ PS2/PS1
-  HINT_GAME_VIEW_MODE: ທັງໝົດ ສະແດງເກມ PS2 ແລະ PS1 ນຳກັນ ແລະ L3 ປ່ຽນ ທັງໝົດ, PS1, PS2. PS2 ຫຼື PS1 ສະແດງສະເພາະປະເພດນັ້ນ ແລະ ປິດ L3. APPS ແລະ ເກມທີ່ມັກ ມີກົດການສະແດງ ຂອງມັນເອງ.
+  HINT_GAME_VIEW_MODE: "Both ແຍກໜ້າ PS2 ແລະ PS1, ແລະ L3 ສະຫຼັບລະຫວ່າງກັນ. Mixed ລວມກັນ, ແລະ L3 ໝູນວຽນ Mixed, PS2 ແລະ PS1. PS2 ຫຼື PS1 ລັອກຕົວກອງ. ການກົດ L3 ຄ້າງຍັງປ່ຽນມຸມມອງຖ້າທີມມີຫຼາຍແບບ. ໂປຣແກຣມ ແລະ ລາຍການທີ່ມັກ ມີຕົວກອງຂອງມັນເອງ."
   VIEW_MIXED: ກຳລັງສະແດງ ເກມ PS2 + PS1
   VIEW_PS1_ELF: ກຳລັງສະແດງ ໂປຣແກຣມ PS1 ELF
   APPS_DISPLAY: ການສະແດງ ໂປຣແກຣມ
@@ -519,9 +519,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: ຕັ້ງ ລະຫັດລັອກຜູ້ປົກຄອງ, ບໍ່ດັ່ງນັ້ນ ເກມນີ້ ຈະບໍ່ຖືກລັອກ.
   SAVE_ICONS: ໄອຄອນເຊບ 3D
   HINT_SAVE_ICONS: ສະແດງໄອຄອນເຊບ ຂອງເກມທີ່ເລືອກ, ໝູນຢູ່, ບ່ອນທີ່ທີມມີບ່ອນໃຫ້ມັນ. ອ່ານ VMC ຂອງເກມເອງ ກ່ອນ, ແລ້ວ ເມມໂມຣີກາດ.
-  HINT_NET_PROTOCOL: 'ບໍລິການເຄືອຂ່າຍ ທີ່ RiptOPL ໃຊ້: ແຊ SMB, UDPFS, UDPBD ຫຼື HTTP. ການຕັ້ງຄ່າດຽວກັນ ກັບໃນ ແຫຼ່ງເກມ. ການປ່ຽນຈາກອັນທີ່ກຳລັງເຮັດວຽກ ຕ້ອງເລີ່ມໃໝ່.'
+  HINT_NET_PROTOCOL: "ບໍລິການເຄືອຂ່າຍທີ່ RiptOPL ໃຊ້: ແຊ SMB, UDPFS, UDPBD, HTTP ຫຼື NFS export. ການປ່ຽນຈາກອັນທີ່ກຳລັງເຮັດວຽກ ຕ້ອງເລີ່ມໃໝ່."
   HINT_UDPFS_ACCESS: UDPFS ເທົ່ານັ້ນ. ໄຟລ໌ ອ່ານ ISO ແຍກ ຈາກໂຟນເດີເກມ ຂອງເຊີບເວີ; IMG ອ່ານຮູບດິສ ເປັນໄດຣຟ໌. SMB ແລະ HTTP ໃຊ້ ໄຟລ໌ ສະເໝີ, UDPBD ໃຊ້ IMG ສະເໝີ.
-  HINT_SMB_VERSION: ເວີຊັນ SMB ທີ່ໃຊ້ ສື່ສານກັບແຊ ຂອງ PC.
+  HINT_SMB_VERSION: "SMB2 ສຳລັບ Windows, Samba, NAS ຫຼື ບັດ SMBv2/SMBv3 ໃນ PS2 Servers (ຂຶ້ນເປັນ SMB 3 ເມື່ອເຊີເວີຕ້ອງການ). SMBv1 ສຳລັບບັດ SMBv1 ໃນ PS2 Servers ຫຼື ເຊີເວີເກົ່າ."
   HINT_NET_ADVANCED: ປົດລັອກ ໂໝດລິ້ງ Ethernet ແລະ ພອດ SMB ເພື່ອແກ້ໄຂ.
   HINT_ETH_LINK_MODE: ບັງຄັບ ຄວາມໄວ ແລະ duplex ຂອງລິ້ງເຄືອຂ່າຍ. ປ່ອຍເປັນ Auto ເວັ້ນແຕ່ລິ້ງ ຂາດເລື້ອຍໆ.
   HINT_IP_ADDR_TYPE: ຄົງທີ່ ໃຊ້ທີ່ຢູ່ ຂ້າງລຸ່ມ; DHCP ຖາມ ເຣົາເຕີ ຂອງທ່ານ. UDPFS ແລະ UDPBD ໃຊ້ ຄົງທີ່ ສະເໝີ.
@@ -564,7 +564,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'ຮູບອັນໃດ ໂຫຼດ: ໜ້າປົກ, ຮູບແຜ່ນ, ພື້ນຫຼັງ ແລະ ໄອຄອນເຊບ.'
   HINT_COLORS_BUTTON: ສີ ຂໍ້ຄວາມ, ໄຮໄລທ໌, ກ່ອງໂຕ້ຕອບ ແລະ ພື້ນຫຼັງ.
   HINT_NOTIFICATIONS: ແຈ້ງເຕືອນສັ້ນ ເມື່ອໄຟລ໌ ການຕັ້ງຄ່າ, ທີມ ຫຼື ພາສາ ໂຫຼດ.
-  HINT_AUTOSORT: ຈັດລຽງລາຍຊື່ເກມ ຈາກ A ຫາ Z. ປິດ ເກັບລຳດັບ ທີ່ພົບພວກມັນ.
+  HINT_AUTOSORT: "A ຫາ Z ຈັດລາຍການຕາມຊື່. ຫຼິ້ນລ່າສຸດ ເອົາ 10 ເກມສຸດທ້າຍໄວ້ກ່ອນ, ໃໝ່ສຸດຢູ່ເທິງ, ແລ້ວຕາມດ້ວຍເກມອື່ນ A ຫາ Z. ປິດ ຮັກສາລຳດັບທີ່ພົບ."
   HINT_AUTOREFRESH: ເພີ່ມເກມ ຈາກອຸປະກອນ ທີ່ເຊື່ອມຕໍ່ໃໝ່ ໂດຍບໍ່ຕ້ອງເອີ້ນຄືນໃໝ່ເອງ.
   HINT_COVERART: ໂຫຼດໜ້າປົກ ຈາກໂຟນເດີ ART.
   HINT_DISCART: ສະແດງຮູບແຜ່ນ (<ID>_ICO). ປິດ ເຊື່ອງແຜ່ນ ແຕ່ເກັບໜ້າປົກ ແລະ ພື້ນຫຼັງໄວ້.
@@ -591,7 +591,7 @@ translations:
   HINT_BDMCACHE: "ມີຜົນສະເພາະຕອນເກມກຳລັງແລ່ນ ແລະ ບໍ່ກ່ຽວກັບລາຍການເກມ. ການອ່ານແຜ່ນຂະໜາດນ້ອຍຂອງເກມມາຈາກບັຟເຟີທີ່ມີບລັອກ 2 KB ຈຳນວນເທົ່ານີ້ (16 = 32 KB). ໃຊ້ກັບ HDD ພາຍໃນ (exFAT), PC CARD CF ແລະ UDPFS ນຳ. 0 ຄືປິດ. ປະໄວ້ທີ່ 16 ເວັ້ນແຕ່ເກມມີບັນຫາ."
   HINT_HDDCACHE: "ມີຜົນສະເພາະຕອນເກມກຳລັງແລ່ນ ແລະ ບໍ່ກ່ຽວກັບລາຍການເກມ. ການອ່ານແຜ່ນຂະໜາດນ້ອຍຂອງເກມມາຈາກບັຟເຟີທີ່ມີບລັອກ 2 KB ຈຳນວນເທົ່ານີ້ (8 = 16 KB). 0 ຄືປິດ. ປະໄວ້ທີ່ 8 ເວັ້ນແຕ່ເກມມີບັນຫາ."
   HINT_SMBCACHE: "ມີຜົນສະເພາະຕອນເກມກຳລັງແລ່ນ ແລະ ບໍ່ກ່ຽວກັບລາຍການເກມ. ການອ່ານແຜ່ນຂະໜາດນ້ອຍຂອງເກມມາຈາກບັຟເຟີທີ່ມີບລັອກ 2 KB ຈຳນວນເທົ່ານີ້ (16 = 32 KB). 0 ຄືປິດ. ປະໄວ້ທີ່ 16 ເວັ້ນແຕ່ເກມມີບັນຫາ."
-  HINT_CORE_LOADER: ແກນ ສຳລັບເກມນີ້ ບ່ອນທີ່ຮອງຮັບທັງສອງ. SMB/HTTP ແມ່ນ <OPL> ເທົ່ານັ້ນ. ຄ່າເລີ່ມຕົ້ນ ເຮັດຕາມ ການເປີດເກມ. ໃນ UDPFS/UDPBD ຄ່າເລີ່ມຕົ້ນ ແມ່ນ Neutrino.
+  HINT_CORE_LOADER: "ແກນສຳລັບເກມນີ້ ເມື່ອໃຊ້ໄດ້ທັງສອງ. HTTP ໃຊ້ໄດ້ກັບ <OPL> ເທົ່ານັ້ນ. ຄ່າເລີ່ມຕົ້ນ ຕາມ Loader Core ມາດຕະຖານ ໃນ ເກມ PS2. ກັບຊຸດ RA, ຄ່າເລີ່ມຕົ້ນ ໃນ UDPFS ແມ່ນ Neutrino."
   HINT_DMA_MODE: ໂໝດການໂອນ ຂອງ HDD ພາຍໃນ ສຳລັບເກມນີ້. ຫຼຸດມັນລົງ ຖ້າເກມສະດຸດ ຫຼື ຄ້າງ.
   HINT_DNAS_GAMEID: ID ແຜ່ນ ສຳລັບເກມອອນລາຍ DNAS. ໂຫຼດຈາກແຜ່ນ ອ່ານມັນ ຈາກແຜ່ນແທ້.
   HINT_LOAD_FROM_DISC: ອ່ານ ID DNAS ຈາກແຜ່ນແທ້ ໃນໄດຣຟ໌.
@@ -682,9 +682,9 @@ translations:
   HINT_NARGS_CWD: 'ໂຟນເດີ ທີ່ເກມເຫັນເປັນຂອງມັນເອງ. ວ່າງ: ຄ່າເລີ່ມຕົ້ນ ຂອງ Neutrino.'
   HINT_NARGS_CFG: 'ໄຟລ໌ການຕັ້ງຄ່າ Neutrino ຂອງທ່ານເອງ (-cfg). ວ່າງ: ຂອງ Neutrino.'
   HINT_NARGS_ELF: 'ເລີ່ມ ELF ນີ້ ແທນໄຟລ໌ບູດ ທີ່ແຜ່ນລະບຸ. ວ່າງ: ຂອງເກມເອງ.'
-  HINT_NARGS_ATA0: ຮູບ HDD ທີ່ Neutrino ເມົາເປັນ HDD ພາຍໃນ ຂອງເຄື່ອງ, ສຳລັບເກມທີ່ໃຊ້ HDD (-ata0).
-  HINT_NARGS_ATA0ID: ໄຟລ໌ ID ທີ່ຄູ່ກັບຮູບ HDD ນັ້ນ (-ata0id).
-  HINT_NARGS_ATA1: ຮູບ HDD ທີສອງ (-ata1).
+  HINT_NARGS_ATA0: "ໄຟລ໌ຮູບຂອງ HDD PS2, ສຳລັບເກມທີ່ໃຊ້ HDD. ເກັບໄວ້ໃນອຸປະກອນ ດຽວກັນກັບເກມ ແລະ ໃສ່ເສັ້ນທາງ ຢູ່ທີ່ນັ້ນ ເຊັ່ນ HDD/hdd0.img. ໃຊ້ບໍ່ໄດ້ກັບເກມ ໃນ HDD ພາຍໃນ, SMB ຫຼື NFS."
+  HINT_NARGS_ATA0ID: "ໄຟລ໌ ID ຂອງ HDD ສະເໝືອນ. ເກມບໍ່ຕ້ອງການມັນ, ມີແຕ່ໂປຣແກຣມ ທີ່ກວດວ່າເປັນ HDD ແທ້ ເຊັ່ນ HDD-OSD."
+  HINT_NARGS_ATA1: "ຮູບຂອງ HDD ທີສອງ. Neutrino ຮັບມັນ ແຕ່ຕອນນີ້ ໃຊ້ໄດ້ແຕ່ໜ່ວຍທຳອິດ."
   HINT_NARGS_EXTRA: ແຟລັກ Neutrino ອື່ນ, ແຍກດ້ວຍຍະຫວ່າງ, ສົ່ງຫຼັງທຸກຢ່າງ ຂ້າງເທິງ. RiptOPL ເພີ່ມສະເໝີ -bsd ແລະ -dvd ສຳລັບໄດຣຟ໌ ແລະ ISO ຂອງເກມ, -mc0 ແລະ -mc1 ສຳລັບ VMC ຂອງມັນ, -gsm ສຳລັບໂໝດວິດີໂອ ຂອງມັນ, ແລະ ໂໝດຄວາມເຂົ້າກັນໄດ້ ຂອງເກມເອງ. ແຟລັກທີ່ມີແຖວ ຂອງມັນເອງ ຂ້າງເທິງ (ເຊັ່ນ -logo) ຍ້າຍໄປແຖວນັ້ນ ຕອນບັນທຶກ, ແລະ ຍັງຖືກສົ່ງ.
   NETBOOT_RESTART_NOW: ໂປໂຕຄອນເຄືອຂ່າຍ ປ່ຽນ ຫຼັງເລີ່ມໃໝ່. ບັນທຶກການຕັ້ງຄ່າ ແລະ ເລີ່ມ OPL ໃໝ່ ດຽວນີ້ ບໍ?
   HINT_GSM_DEFAULTS_BUTTON: ການແກ້ໂໝດວິດີໂອ ທີ່ທຸກເກມໄດ້ ເວັ້ນແຕ່ມັນມີ ການຕັ້ງຄ່າ GSM ຂອງມັນເອງ.
@@ -707,7 +707,7 @@ translations:
   'YES': ແມ່ນ
   'NO': ບໍ່
   THEME_VIEW: "ມຸມມອງທີມ"
-  HINT_THEME_VIEW: "ວິທີທີ່ທີມສະແດງເກມຂອງທ່ານ: List, Coverflow, PSBBN Flow ຫຼື Grid. ກົດ L3 ຄ້າງໄວ້ໃນໜ້າຫຼັກເພື່ອສະຫຼັບ. ທີມທີ່ບໍ່ມີມຸມມອງນັ້ນຈະໃຊ້ມຸມມອງເລີ່ມຕົ້ນຂອງມັນ."
+  HINT_THEME_VIEW: "ວິທີທີ່ທີມສະແດງເກມຂອງທ່ານ: List, Coverflow ມີ 3 ຫຼື 5 ໜ້າປົກ, PSBBN Flow, Grid ຫຼື Grid (7x2) ມີ 14 ໜ້າປົກຕໍ່ໜ້າ. ກົດ L3 ຄ້າງໄວ້ໃນໜ້າຫຼັກເພື່ອປ່ຽນ. ທີມທີ່ບໍ່ມີມຸມມອງນັ້ນຈະໃຊ້ມຸມມອງເລີ່ມຕົ້ນຂອງມັນ."
   BOTH: ທັງສອງ
   NET_READ_ONLY_VMC: "ເຊີບເວີ UDPBD/UDPFS ນີ້ອ່ານໄດ້ຢ່າງດຽວ, ຈຶ່ງໃຊ້ VMC ໃນມັນບໍ່ໄດ້. ເກມຈະບັນທຶກລົງເມມໂມຣີກາດແທ້."
   SETNAV_DEVICES: "ອຸປະກອນ"
@@ -875,9 +875,9 @@ translations:
   IGR_MENU: ເມນູໃນເກມ (ເບຕ້າ)
   HINT_IGR_MENU: 'ປຸ່ມລັດ IGR ຢຸດເກມໄວ້ໃຕ້ເມນູ: ສືບຕໍ່, ໂກງ, ອອກຈາກເກມ, ປິດເຄື່ອງ. ສະເພາະເກມແກນ OPL ໃນ PS2 ຈິງ; ບ່ອນທີ່ແຕ້ມບໍ່ໄດ້ ປຸ່ມລັດຈະອອກຈາກເກມຄືເກົ່າ.'
   IGR_ALT_COMBO: ປຸ່ມລັດ IGR
-  HINT_IGR_ALT_COMBO: 'ປຸ່ມທີ່ອອກຈາກເກມ (ເກມແກນ OPL). ກົດເພື່ອບັນທຶກຂອງທ່ານເອງ: ກົດຄ້າງຢ່າງໜ້ອຍ 3 ປຸ່ມ 3 ວິນາທີ. ເມື່ອໃຊ້ປຸ່ມລັດຂອງທ່ານ ປຸ່ມລັດປົກກະຕິຈະປ່ອຍໃຫ້ເກມ ແລະ ມີແຕ່ປຸ່ມລັດປິດເຄື່ອງ IGR (ຖ້າຕັ້ງ) ຫຼື ປຸ່ມພະລັງງານທີ່ປິດເຄື່ອງໄດ້.'
+  HINT_IGR_ALT_COMBO: 'ປຸ່ມທີ່ອອກຈາກເກມ (ເກມແກນ OPL + Neutrino RA). ກົດເພື່ອບັນທຶກຂອງທ່ານເອງ: ກົດຄ້າງຢ່າງໜ້ອຍ 3 ປຸ່ມ 3 ວິນາທີ. ເມື່ອໃຊ້ປຸ່ມລັດຂອງທ່ານ ປຸ່ມລັດປົກກະຕິຈະປ່ອຍໃຫ້ເກມ ແລະ ມີແຕ່ປຸ່ມລັດປິດເຄື່ອງ IGR (ຖ້າຕັ້ງ) ຫຼື ປຸ່ມພະລັງງານທີ່ປິດເຄື່ອງໄດ້.'
   IGR_POWER_COMBO: ປຸ່ມລັດປິດເຄື່ອງ IGR
-  HINT_IGR_POWER_COMBO: 'ປິດໄວ້ຕາມຄ່າເລີ່ມຕົ້ນ. ກົດເພື່ອບັນທຶກປຸ່ມທີ່ປິດເຄື່ອງຈາກໃນເກມ (ເກມແກນ OPL): ກົດຄ້າງຢ່າງໜ້ອຍ 3 ປຸ່ມ 3 ວິນາທີ. ຕ້ອງຕ່າງຈາກປຸ່ມລັດ IGR.'
+  HINT_IGR_POWER_COMBO: 'ປິດໄວ້ຕາມຄ່າເລີ່ມຕົ້ນ. ກົດເພື່ອບັນທຶກປຸ່ມທີ່ປິດເຄື່ອງຈາກໃນເກມ (ເກມແກນ OPL + Neutrino RA): ກົດຄ້າງຢ່າງໜ້ອຍ 3 ປຸ່ມ 3 ວິນາທີ. ຕ້ອງຕ່າງຈາກປຸ່ມລັດ IGR.'
   IGR_POWER_COMBO_RECORD: ກົດຄ້າງປຸ່ມລັດປິດເຄື່ອງ (ຢ່າງໜ້ອຍ 3) 3 ວິນາທີ. ກົດຄ້າງສາມຫຼ່ຽມຢ່າງດຽວ 5 ວິນາທີເພື່ອປິດມັນ. ກົດຄ້າງວົງມົນຢ່າງດຽວ 5 ວິນາທີເພື່ອຍົກເລີກ.
   IGR_COMBO_TAKEN: ປຸ່ມລັດ IGR ແລະ ປຸ່ມລັດປິດເຄື່ອງ IGR ຕ້ອງໃຊ້ປຸ່ມຕ່າງກັນ. ບໍ່ມີຫຍັງປ່ຽນແປງ.
   IGR_COMBO_RECORD: ກົດຄ້າງປຸ່ມລັດ IGR (ຢ່າງໜ້ອຍ 3) 3 ວິນາທີ. ກົດຄ້າງສາມຫຼ່ຽມຢ່າງດຽວ 5 ວິນາທີເພື່ອກັບໄປປຸ່ມລັດປົກກະຕິ (L1+L2+R1+R2+Start+Select). ກົດຄ້າງວົງມົນຢ່າງດຽວ 5 ວິນາທີເພື່ອຍົກເລີກ.
@@ -888,7 +888,7 @@ translations:
   GRID_COMPACT: ກະທັດຮັດ
   LIBRARY: ຄັງເກມ
   LIBRARY_PAGES: ໜ້າ
-  HINT_LIBRARY: ໜ້າ ໃຫ້ແຕ່ລະອຸປະກອນມີແຖບຂອງຕົນ. ລາຍການເກມທັງໝົດ ໃສ່ເກມຂອງທຸກອຸປະກອນທີ່ເລີ່ມແລ້ວ ທັງ PS2, PS1 ແລະ ແອັບ ໄວ້ໜ້າດຽວ. ເປັນການຕັ້ງຄ່າດຽວກັບ ລາຍການເກມທັງໝົດ ໃນແຫຼ່ງເກມ.
+  HINT_LIBRARY: "ໜ້າ ໃຫ້ແຕ່ລະອຸປະກອນມີແຖບຂອງຕົນ. ລາຍການເກມທັງໝົດ ໃສ່ເກມຂອງທຸກອຸປະກອນທີ່ເລີ່ມແລ້ວ ທັງ PS2, PS1 ແລະ ແອັບ ໄວ້ໜ້າດຽວ."
   VMC_EXPORT_PSU: ສຳເນົາອອກເປັນ PSU
   HINT_VMC_EXPORT_PSU: ສຳເນົາບັນທຶກທີ່ເລືອກໄປໂຟນເດີເປັນໄຟລ໌ .psu ດຽວ ເຊິ່ງເປັນໄຟລ໌ບັນທຶກທີ່ uLaunchELF, EMS ແລະ Apollo ໃຊ້. ບັດບໍ່ປ່ຽນແປງ.
   VMC_SAVES_ERR_PSU: ໄຟລ໌ .psu ນີ້ຂາດ ຫຼື ບໍ່ແມ່ນບັນທຶກ PS2.
@@ -1104,3 +1104,104 @@ translations:
   COLOR_TEAL: "ຂຽວອົມຟ້າ"
   COLOR_PINK: "ບົວ"
   COLOR_GRAY: "ເທົາ"
+  UPDATE_LANGUAGES_ASK: "ອັບເດດໄຟລ໌ພາສາຂອງທ່ານໃຫ້ກົງກັບເວີຊັນນີ້ນຳບໍ?"
+  UPDATE_LANGUAGES_FAILED: "ດາວໂຫຼດໄຟລ໌ພາສາບໍ່ໄດ້. ໄຟລ໌ບໍ່ໄດ້ຖືກປ່ຽນ."
+  UPDATE_LANGUAGES_PARTIAL: "ອັບເດດໄຟລ໌ພາສາ %d ຈາກ %d ແລ້ວ. ໄຟລ໌ອື່ນຂຽນບໍ່ໄດ້."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino ໃຊ້ SMB ຜ່ານພອດ 445 ເທົ່ານັ້ນ. ຈະເປີດ Neutrino ຕໍ່ໄປ; ຖ້າເຂົ້າແຊບໍ່ໄດ້ ໃຫ້ຕັ້ງເກມໃຊ້ OPL core."
+  NEUTRINO_NET_VMC_WARN: "Neutrino ຂຽນ VMC ໃສ່ແຊເຄືອຂ່າຍບໍ່ໄດ້. ເປີດ Neutrino ໂດຍບໍ່ມີ VMC ບໍ? ການບັນທຶກຈະໄປຢູ່ memory card."
+  UPDATE_LANGUAGES_NONE: "ເວີຊັນນີ້ບໍ່ມີໄຟລ໌ພາສາຂອງທ່ານເລີຍ. ໄຟລ໌ບໍ່ໄດ້ຖືກປ່ຽນ."
+  NFS_EMBER_EXPORT: "Ember Export"
+  HINT_NFS_EMBER_EXPORT: "ທາງເລືອກ. Export ທີ່ມີໂຟລເດີ EMBER ສຳລັບເກມ PS1 ຂອງ Ember ແລະ ໂຟລເດີ ART: /export ໃນເຊີເວີດຽວກັນ ຫຼື server:/export ໃນເຊີເວີອື່ນ (ທີ່ຢູ່ IP ຫຼື ຊື່ NetBIOS). ຖ້າຫວ່າງ: ເກມ Ember ຈະອ່ານຈາກ NFS Export."
+  NEUTRINO_FRAGMAP_FAILED: "ອ່ານບໍ່ໄດ້ວ່າໄຟລ໌ຂອງເກມນີ້ຢູ່ບ່ອນໃດໃນໄດຣ໌ (ຂໍ້ຜິດພາດ %d). ກວດໄດຣ໌ໃນ PC; ຍົກເລີກການເປີດ."
+  DIAGNOSTICS_DEVICES: "ອຸປະກອນ"
+  DIAGNOSTICS_HARDWARE: "ຮາດແວ"
+  DIAGNOSTICS_EMBER: "ຄ່າເລີ່ມຕົ້ນຂອງ Ember"
+  HINT_DIAGNOSTICS_SECTION: "ເລືອກແຖວນີ້ ແລ້ວກົດຊ້າຍ ຫຼື ຂວາ ເພື່ອປ່ຽນໝວດ. ເລືອກອີກເທື່ອເພື່ອກັບໄປແຖວອື່ນ."
+  SMB_EMBER_SHARE: "ແຊ Ember"
+  HINT_SMB_EMBER_SHARE: "ທາງເລືອກ. ແຊທີສອງໃນເຊີເວີດຽວກັນ, ຜູ້ໃຊ້ ແລະ ລະຫັດຜ່ານດຽວກັນ, ທີ່ມີໂຟລເດີ EMBER ສຳລັບເກມ PS1 ຂອງ Ember ແລະ ໂຟລເດີ ART. ຖ້າຫວ່າງ: ເກມ Ember ຈະອ່ານຈາກແຊຫຼັກ."
+  RA_PATCHES: "ແພັດຂອງເກມ"
+  RA_PATCH_NONE: "ໂປຣແກຣມໃນ PC ບໍ່ມີແພັດສຳລັບເວີຊັນເກມນີ້."
+  RA_PATCH_LOOKUP_FAILED: "ຊອກຫາແພັດບໍ່ໄດ້. ກວດໄຟລ໌ image ແລະ ການເຊື່ອມຕໍ່ xeRAbora."
+  RA_PATCH_UNAVAILABLE: "ແພັດຕ້ອງການ image PS2 ໃນເຄື່ອງ ແລະ OPL core."
+  RA_PATCH_REMOVE: "ເປີດລາຍການແພັດບໍ່ໄດ້. ລຶບແພັດທີ່ບັນທຶກໄວ້ບໍ?"
+  RA_PATCH_SAVED: "ບັນທຶກແພັດແລ້ວ."
+  RA_PATCH_REMOVED: "ລຶບແພັດທີ່ບັນທຶກໄວ້ແລ້ວ."
+  RA_PATCH_SAVE_FAILED: "ອັບເດດແພັດທີ່ບັນທຶກໄວ້ບໍ່ໄດ້."
+  RA_PATCH_IMAGE_CHANGED: "ຂ້າມແພັດທີ່ບັນທຶກໄວ້. ກວດເວີຊັນຂອງເກມໃນ ແພັດຂອງເກມ."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino ເປີດຮູບແບບນີ້ບໍ່ໄດ້. ເລືອກ <OPL> ໃນ Loader Core ຂອງເກມ ເພື່ອຫຼິ້ນໂດຍບໍ່ມີຄວາມສຳເລັດ."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "ບໍ່ພົບ Neutrino ELF. ຕິດຕັ້ງໂຟລເດີ neutrino ຂອງຊຸດ RA ຫຼື ເລືອກ <OPL> ເພື່ອຫຼິ້ນໂດຍບໍ່ມີຄວາມສຳເລັດ."
+  ERR_FRAGMENTED_COUNT: "ໄຟລ໌ແຕກຫຼາຍເກີນໄປສຳລັບ OPL core (%d ສ່ວນ, ຈຳກັດ %d) -- ຈັດລຽງໄຟລ໌ໃນ PC; ຍົກເລີກການເປີດ."
+  ERR_GAME_FILE_EMPTY: "ໄຟລ໌ເກມໃນໄດຣ໌ຫວ່າງເປົ່າ. ສຳເນົາໃໝ່; ຍົກເລີກການເປີດ."
+  MODE9: "ໂໝດ 9"
+  HINT_MODE9: "ໜ່ວງການຊອກຫາ -- ລໍຖ້າດົນເທົ່າແຜ່ນແທ້ (ປະມານ 60-400 ms ຕາມໄລຍະ) ກ່ອນການອ່ານທີ່ໂດດ, ສຳລັບເກມທີ່ຄ້າງ ຫຼື ສຽງຫາຍເມື່ອອຸປະກອນໄວ. ເປີດຕະຫຼອດສຳລັບ Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "ຮູບໜ້າປົກຍັງໂຫຼດຢູ່. ລອງອັບເດດໃໝ່ເມື່ອໂຫຼດແລ້ວ."
+  UPDATE_ERR_IO_QUEUE: "ເລີ່ມອັບເດດບໍ່ໄດ້ ເພາະຄິວ I/O ບໍ່ຫວ່າງ. ລອງໃໝ່."
+  ENABLEPNACH: "ແພັດ PCSX2 .pnach"
+  HINT_ENABLEPNACH: "ໃຊ້ແພັດ PCSX2 .pnach ຈາກ PATCHES/ ກັບ ELF ນີ້ ໂດຍບໍ່ມີ mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino ເຊື່ອມຕໍ່ຜ່ານພອດ 445, ບໍ່ແມ່ນພອດ SMB ທີ່ຕັ້ງໄວ້. ເຊີເວີຕ້ອງມີ SMB ທີ່ເຂົ້າກັນໄດ້ຢູ່ພອດນັ້ນ. ຍັງລອງ Neutrino ບໍ?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: ເຊີເວີ SMB ບໍ່ຮັບເວີຊັນ SMB ທີ່ RiptOPL ໃຊ້ (2.0.2 ຫາ 3.0.2). ຕັ້ງຄ່າຕ່ຳສຸດຂອງມັນເປັນ SMB2 ຫຼື SMB3_00, ບໍ່ແມ່ນ SMB3 (3.1.1 ເທົ່ານັ້ນ)."
+  CRT_FILTER: "ຟິວເຕີ CRT"
+  HINT_CRT_FILTER: "ແຕ້ມເສັ້ນສະແກນທັບເມນູ ໃຫ້ຈໍແບນເບິ່ງຄືຈໍ CRT. ເກມບໍ່ປ່ຽນແປງ."
+  CLOCK_SECONDS: "ເປີດ, ມີວິນາທີ"
+  SHOW_TEMPERATURE: "ອຸນຫະພູມເຄື່ອງ"
+  HINT_SHOW_TEMPERATURE: "ສະແດງອຸນຫະພູມຂອງເຄື່ອງ (ເຊັນເຊີຂອງຕົວຄວບຄຸມ CD/DVD) ໃນເມນູ Start ແລະ ບ່ອນທີ່ທີມວາງໄວ້. ບາງເຄື່ອງບໍ່ບອກຄ່ານີ້."
+  MODE10: "ໂໝດ 10"
+  HINT_MODE10: "Neutrino ເທົ່ານັ້ນ -- ອ່ານແຜ່ນໄວ (-gc=0). ອາດຊ່ວຍເກມທີ່ກະຕຸກ ຫຼື ໂຫຼດຊ້າ"
+  SHOW_CLOCK_MENUS: "ໂມງ"
+  HINT_SHOW_CLOCK_MENUS: "ສະແດງເວລາໃນເມນູ Start, ແລະ ວັນທີກັບເວລາໃນເມນູຫຼັກບ່ອນທີ່ທີມວາງໄວ້ (DateTimeText). ໃຊ້ເຂດເວລາຈາກ ວັນທີ ແລະ ເວລາ."
+  LANG_CACHE_ASK: "ເກັບສຳເນົາພາສານີ້ໄວ້ໃຊ້ຕອນບໍ່ມີເຄືອຂ່າຍບໍ?"
+  LANG_CACHE_FAILED: "ບໍ່ໄດ້ສຳເນົາພາສາ. ກວດບ່ອນຫວ່າງ ຫຼື ສຳເນົາພາສາໄວ້ຂ້າງ ELF. ການເລືອກຂອງທ່ານຍັງຄືເກົ່າ."
+  LANG_CACHE_FONT_MISSING: "ບັນທຶກພາສາແລ້ວ ແຕ່ຟອນບໍ່ໄດ້ບັນທຶກ. ຕອນບໍ່ມີເຄືອຂ່າຍ ອາດຂາດບາງຕົວອັກສອນ. ສຳເນົາຟອນໄວ້ຂ້າງໄຟລ໌ພາສາ."
+  LANG_CACHE_FONT_ASK: "ສຳເນົາຟອນຂອງມັນນຳບໍ? ເລືອກ ບໍ່ ເພື່ອປະຢັດບ່ອນ; ຕອນບໍ່ມີເຄືອຂ່າຍ ອາດຂາດບາງຕົວອັກສອນ."
+  PANELCOLOR: "ກ່ອງເມນູ"
+  HINT_PANELCOLOR: "ສີຂອງກ່ອງທາງຫຼັງເມນູ ແລະ ລາຍການ. ຖ້າບໍ່ປ່ຽນ ມັນຈະຕາມ ສີຂອງພື້ນຫຼັງ. ຣີເຊັດສີ ຈະກັບຄືນແບບນັ້ນ."
+  PANEL_OPACITY: "ຄວາມທຶບຂອງກ່ອງ"
+  HINT_PANEL_OPACITY: "ກ່ອງທາງຫຼັງເມນູ ແລະ ລາຍການ ທຶບສ່ຳໃດ. ຄ່າຕ່ຳຈະເຫັນພື້ນຫຼັງ."
+  POPS_UDPFS_NET_ERR_IO: "ເກີດຂໍ້ຜິດພາດໃນການຂຽນການຕັ້ງຄ່າເຄືອຂ່າຍ UDPFS ຂອງ POPSTARTER ລົງ memory card."
+  LAUNCH_NEUTRINO_DISC: "ເປີດແຜ່ນດ້ວຍ Neutrino"
+  DISC_NEUTRINO_MISSING: "ບໍ່ພົບ Neutrino. ຕິດຕັ້ງຊຸດເຕັມ ຫຼື ຕັ້ງ ເສັ້ນທາງ Neutrino ELF."
+  DISC_ESR_RUNTIME: "ໄຟລ໌ ESR ບໍ່ຄົບ. ຕິດຕັ້ງຊຸດ Neutrino ໃໝ່ແບບເຕັມ, ລວມທັງໂມດູນ ESR ທັງສາມ."
+  DISC_NEUTRINO_ARGS: "ຄຳສັ່ງຂອງແຜ່ນບໍ່ເຂົ້າກັບໂໝດອອບຕິຄອລ ຫຼື ຍາວເກີນໄປ. ກວດ ການຕັ້ງຄ່າ > ເກມ PS2 > Neutrino."
+  PS1_ART_NAMING: "ການຕັ້ງຊື່ຮູບ PS1"
+  HINT_PS1_ART_NAMING: "Both (ຄ່າເລີ່ມຕົ້ນ) ສະແດງຮູບຕາມຊື່ໄຟລ໌ທັນທີ ແລະ ອ່ານ ID ແຜ່ນຂອງເກມທີ່ເລືອກ. GameID ໃຊ້ ID ແຜ່ນເທົ່ານັ້ນ. File/Folder Name ໃຊ້ຊື່ໄຟລ໌ ຫຼື ໂຟລເດີ."
+  PS1_ART_BOTH_CONFIRM: "ການໃຊ້ສອງວິທີຕັ້ງຊື່ພ້ອມກັນ ອາດຕ້ອງຊອກຫາຫຼາຍຂຶ້ນ. ເປີດ Both ບໍ?"
+  RETROPLORE_SETTINGS: "ການຕັ້ງຄ່າ retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "ຕັ້ງໂໝດຄວາມເຂົ້າກັນໄດ້ແບບເກົ່າ ແລະ ຄຳສັ່ງເພີ່ມເຕີມສຳລັບເກມນີ້."
+  RETROPLORE_SETTING_ARGS: "ໃສ່ -gsm= ຫຼື -mc0=/-mc1= ໃນຄຳສັ່ງເພີ່ມເຕີມຂອງ retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "ການຕັ້ງຄ່ານີ້ໃຊ້ໄດ້ກັບ OPL core ແລະ Neutrino."
+  RA_FLUSH: "RA: ອ່ານໜ່ວຍຄວາມຈຳແບບແນ່ນອນ"
+  HINT_RA_FLUSH: "ຂຽນ data cache ລົງ RAM ກ່ອນການອ່ານ RA ທຸກເທື່ອ; ອາດເຮັດໃຫ້ຊ້າ"
+  RA_PATCH_HARDCORE: "ແພັດຖືກປິດໃນໂໝດ hardcore. ປິດ hardcore ໃນໂປຣແກຣມ PC."
+  NET_UDPBD_OFF_HINT: "ອຸປະກອນບລັອກເຄືອຂ່າຍປິດຢູ່ -- ຕັ້ງ ການເຊື່ອມຕໍ່ເຄືອຂ່າຍ ເປັນ ອັດຕະໂນມັດ ຫຼື ເລືອກເອງ ໃນ ອຸປະກອນ > ໂໝດເລີ່ມ ກ່ອນ."
+  MANAGE_HIDDEN_GAMES: "ຈັດການເກມທີ່ເຊື່ອງ"
+  HIDDEN_MANAGER_EMPTY: "ບໍ່ມີເກມໃຫ້ເຊື່ອງໃນແຫຼ່ງນີ້."
+  HIDDEN_MANAGER_SAVED: "ອັບເດດເກມທີ່ເຊື່ອງແລ້ວ (ເຊື່ອງ %d)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "ບັນທຶກການປ່ຽນແປງຂອງເກມທີ່ເຊື່ອງບໍ?"
+  HIDDEN_MANAGER_TOGGLE: "ສະຫຼັບ"
+  HIDDEN_MANAGER_SAVE: "ບັນທຶກ"
+  HIDDEN_MANAGER_COUNT: "ເຊື່ອງ %d / %d"
+  HIDDEN_LIST_READ_FAILED: "ອ່ານລາຍການເກມທີ່ເຊື່ອງຂອງອຸປະກອນໜຶ່ງບໍ່ໄດ້, ເກມຂອງມັນຈຶ່ງບໍ່ຢູ່ນີ້. ລອງໃໝ່ເມື່ອອຸປະກອນຕອບ."
+  HIDDEN_DEVICE_CHANGED: "ອຸປະກອນປ່ຽນໃນຕອນທີ່ລາຍການເປີດຢູ່, ຈຶ່ງບໍ່ໄດ້ບັນທຶກຫຍັງໃສ່ມັນ."
+  HIDDEN_LIST_TOO_LONG: "hidden.txt ຂອງອຸປະກອນໜຶ່ງໃຫຍ່ເກີນໄປ: ສູງສຸດ %d ຊື່, ຊື່ລະ %d ຕົວອັກສອນ, ລວມ %d KB. ເກມຂອງມັນຈຶ່ງບໍ່ຢູ່ນີ້. ເຮັດໄຟລ໌ໃຫ້ນ້ອຍລົງໃນ PC ແລ້ວເປີດ ຈັດການເກມທີ່ເຊື່ອງ ໃໝ່."
+  HIDDEN_LIST_UNREADABLE: "ອ່ານລາຍການເກມທີ່ເຊື່ອງໃນອຸປະກອນຂອງເກມບໍ່ໄດ້, ຈຶ່ງບໍ່ມີຫຍັງປ່ຽນ. ລອງໃໝ່ເມື່ອອຸປະກອນຕອບ."
+  HIDDEN_LIST_NO_MEMORY: "ໜ່ວຍຄວາມຈຳບໍ່ພໍສຳລັບທຸກເກມ, ບາງເກມຈຶ່ງບໍ່ຢູ່ໃນລາຍການ. ການບັນທຶກປ່ຽນສະເພາະເກມທີ່ສະແດງ."
+  DATE_TIME_AUTO: "ຕັ້ງຕອນເລີ່ມ"
+  HINT_DATE_TIME_AUTO: "ຕັ້ງໂມງຂອງເຄື່ອງຈາກອິນເຕີເນັດທຸກເທື່ອທີ່ RiptOPL ເລີ່ມ, ເຮັດຢູ່ເບື້ອງຫຼັງ. ໃຊ້ກັບ UDPBD ຫຼື UDPFS ບໍ່ໄດ້."
+  POPS_UDPFS_NET_MISMATCH: "ການຕັ້ງຄ່າ UDPFS ຂອງ POPSTARTER ໃນ memory card ບໍ່ເຂົ້າກັບເຄືອຂ່າຍນີ້, ເກມຈຶ່ງຈະບໍ່ພົບເຊີເວີ. ໃນບັດແມ່ນ PS2 %d.%d.%d.%d, RiptOPL ໃຊ້ %d.%d.%d.%d. ໃຊ້ທີ່ຢູ່ຂອງ RiptOPL ກັບ POPSTARTER ນຳບໍ? ຖ້າ ບໍ່ ເກມຈະເລີ່ມດ້ວຍການຕັ້ງຄ່າຂອງບັດ."
+  POPS_UDPFS_SERVER_MISMATCH: "ການຕັ້ງຄ່າ UDPFS ຂອງ POPSTARTER ໃນ memory card ລະບຸເຊີເວີອື່ນ, ເກມຈຶ່ງອາດບໍ່ພົບ. ໃນບັດແມ່ນເຊີເວີ %d.%d.%d.%d, RiptOPL ເຊື່ອມຕໍ່ກັບ %d.%d.%d.%d. ໃຊ້ເຊີເວີຂອງ RiptOPL ກັບ POPSTARTER ນຳບໍ? ຖ້າ ບໍ່ ເກມຈະເລີ່ມດ້ວຍການຕັ້ງຄ່າຂອງບັດ."
+  RA_PCGAMES: "ເກມຈາກ PC (ທົດລອງ)"
+  HINT_RA_PCGAMES: "ເລີ່ມເກມຈາກໂປຣແກຣມ xeRAbora ໃນ PC ຜ່ານເຄືອຂ່າຍ (UDPFS)"
+  RA_PC_STARTING: "ກຳລັງເລີ່ມເກມຈາກ PC"
+  RA_PC_START_FAILED: "ເລີ່ມເກມບໍ່ໄດ້"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID ອາດເຮັດໃຫ້ເຂົ້າໄຟລ໌ Neutrino ໃນ memory card ນີ້ບໍ່ໄດ້. ຍ້າຍ Neutrino ໄປອຸປະກອນອື່ນ ຫຼື ປິດ GameID ຖ້າເປີດບໍ່ສຳເລັດ."
+  IGR_HDD_PATH_INVALID: "ເສັ້ນທາງ IGR ຂອງ HDD ພາຍໃນບໍ່ຖືກຮູບແບບ. ໃຊ້ hdd0:<partition>:pfs:/path.elf ສຳລັບ APA ຫຼື ata0:/path.elf ສຳລັບ HDD exFAT. IGR ຈະກັບໄປ PS2 browser."
+  IGR_HDD_DRIVERS_MISSING: "ເວີຊັນນີ້ບໍ່ມີໄດຣເວີ HDD ພາຍໃນສຳລັບເສັ້ນທາງ IGR ນັ້ນ. ໃຊ້ RiptOPL ເຕັມ, RiptOPLite ທີ່ມີ HDD, ຫຼື ເສັ້ນທາງ mc0:/ ຫຼື mass:/. IGR ຈະກັບໄປ PS2 browser."
+  UDPFS_SERVER: "ເຊີເວີ UDPFS"
+  HINT_UDPFS_SERVER: "ທີ່ຢູ່ IP ຂອງເຊີເວີ UDPFS, ບໍ່ບັງຄັບ. ປະ 0.0.0.0 ໄວ້ເພື່ອໃຫ້ຊອກຫາເອງ. ເກມໃນ Neutrino ໃຊ້ເຊີເວີທຳອິດທີ່ຕອບສະເໝີ."
+  UDPFS_SERVER_CHANGED: "ເກມບໍ່ໄດ້ເລີ່ມ: ເຊີເວີ UDPFS ອື່ນຕອບໃນຕອນກຽມ. ໃສ່ທີ່ຢູ່ເຊີເວີຂອງທ່ານເປັນ ເຊີເວີ UDPFS ໃນ ການຕັ້ງຄ່າ > ເຄືອຂ່າຍ ແລ້ວລອງໃໝ່."
+  MMCE_BOOTCARD: "ໂຫຼດ MMCE BootCard"
+  MMCE_BOOTCARD_LOADED: "ໂຫຼດ BootCard ແລ້ວ"
+  MMCE_BOOTCARD_NO_CARD: "ບໍ່ມີບັດ MMCE ຕອບ"
+  NEUTRINO_DRIVE_LEFT_OUT: "ເກມຈະເລີ່ມໂດຍບໍ່ມີ ໄຟລ໌ HDD ສະເໝືອນນີ້. ມັນຕ້ອງຢູ່ໃນອຸປະກອນ ດຽວກັນກັບເກມ, ເຊິ່ງບໍ່ສາມາດເປັນ HDD ພາຍໃນ, SMB ຫຼື NFS."
+  NEUTRINO_HDD: "HDD ສະເໝືອນ"
+  HINT_NEUTRINO_HDD: "ໃຫ້ເກມນີ້ມີ HDD PS2, ສຳລັບເກມຈຳນວນໜ້ອຍ ທີ່ໃຊ້ HDD. ວາງໄຟລ໌ຮູບຂອງ HDD ທີ່ຟໍແມັດແລ້ວ ໄວ້ໃນອຸປະກອນ ດຽວກັນກັບເກມ ເປັນ HDD/hdd0.img. ໃຊ້ບໍ່ໄດ້ກັບ HDD ພາຍໃນ, SMB ຫຼື NFS."

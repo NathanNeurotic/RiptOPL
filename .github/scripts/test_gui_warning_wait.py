@@ -28,9 +28,7 @@ enum { SETUI_MSG_PLASMA = 1 };
 static int frames, held; /* frames drawn; the GUI lock, taken by guiStartFrame */
 static long long spunUs, sleptUs;
 static void guiStartFrame() { ++held; }
-static void guiShow() {}
-static void setuiMessageFrame(int) {}
-static void guiDrawMsgText(const char *) {}
+static void guiDrawMessage(const char *, int behind) { assert(behind == SETUI_MSG_PLASMA && held == 1); }
 static void guiEndFrame() { --held; ++frames; }
 [[maybe_unused]] static void delay(int ticks) { spunUs += 250000LL * ticks; }
 [[maybe_unused]] static int DelayThread(int us)

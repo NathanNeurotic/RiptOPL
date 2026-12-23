@@ -98,7 +98,7 @@ CALLERS = {
     'int HddSource::saveCueSettings(': ('cueSaveGameSettings(',),
     'void HddSource::launchVcd(': ('hddDoLaunchEmber(', 'hddDoLaunchVcd('),
     'static void hddDoLaunchEmber(': ('fileXioMount(', 'deinit(', 'sysLaunchEmber('),
-    'static void hddDoLaunchVcd(': ('hddInstallPopstarterMcFromCommon(', 'hddResolveHddPopstarter(', 'deinitEx(', 'sysLaunchPopstarter('),
+    'static void hddDoLaunchVcd(': ('hddResolveHddPopstarter(', 'deinitEx(', 'sysLaunchPopstarter('),
 }
 for signature, later in CALLERS.items():
     body = strip_comments(function(signature))

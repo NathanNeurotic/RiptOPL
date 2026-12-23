@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Neutrino ondersteunt dit bestandsformaat niet; gestart met <OPL>-kern
   NEUTRINO_NOT_FOUND: Neutrino ELF niet gevonden; gestart met <OPL>-kern
-  UDPBD_NEEDS_STATIC_IP: UDPBD vereist een statisch PS2-IP. Stel dit in bij Instellingen > Netwerk (DHCP is momenteel ingeschakeld).
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD gebruiken het opgeslagen vaste IP van de PS2; dat is daarvoor verplicht. Je DHCP-keuze blijft voor SMB/HTTP gelden."
   NEUTRINO_SETTING_NA: Deze instelling wordt niet gebruikt met de Neutrino-kern.
   POPSTARTER_NOT_FOUND: POPSTARTER.ELF ontbreekt
   POPSTARTER_SMB_MISSING: POPSTARTER SMB-vereisten ontbreken
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Kan POPSTARTER-netwerkconfiguratie niet naar de geheugenkaart schrijven.
   VCD: PS1
   VCD_ON: PS1-spellen worden getoond
-  VCD_OFF: Schijfspellen worden getoond
+  VCD_OFF: "PS2-games worden getoond"
   NEUTRINO_ARGS: Neutrino opstartargumenten
-  HINT_NEUTRINO_ARGS: Extra Neutrino-vlaggen, spatie-gescheiden (bijv. -mt=dvd). Globaal geldt voor alle spellen; per spel wordt bovenop toegevoegd. Prefix een vlag met $ om hem te deactiveren zonder te verwijderen.
+  HINT_NEUTRINO_ARGS: "Geavanceerde Neutrino-opties. Globaal geldt voor alle games; per game komt erbij. Extra neemt andere ondersteunde opties aan. Een $ voor een optie schakelt die uit zonder hem te wissen."
   NEUTRINO_VIDEO: Neutrino Video
   HINT_NEUTRINO_VIDEO: Forceer Neutrino's GS-uitvoervideomodus (-gsm). Uit behoudt de standaard van het spel.
   NEUTRINO_PATH: Neutrino ELF-pad
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Werkmap (-cwd)
   NARGS_CFG: Configuratie (-cfg)
   NARGS_ELF: Opstart-ELF (-elf)
-  NARGS_ATA0: ATA0-image (-ata0)
-  NARGS_ATA0ID: ATA0-ID (-ata0id)
-  NARGS_ATA1: ATA1-image (-ata1)
+  NARGS_ATA0: "Virtuele HDD-image (-ata0)"
+  NARGS_ATA0ID: "Virtuele HDD-ID (-ata0id)"
+  NARGS_ATA1: "Virtuele HDD 2-image (-ata1)"
   NARGS_EXTRA: Extra argumenten
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: apparaat en ISO van de game, compatibiliteit en VMC van de game, gekozen videomodus"
   ENABLE_ART_TAR: .tar-archief met hoezen
   DISABLE_ALL: Alles uitschakelen
   BOOT_LOADING_CONFIG: Instellingen laden...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: Er bestaat al een POPSTARTER-netwerkconfiguratie. Vervangen door deze instellingen?
   POPS_KEEP_EXISTING: Bestaande behouden
   POPS_REPLACE: Vervangen
-  GSM_1080P_WARNING: WAARSCHUWING -- 1080p forceren is experimenteel en niet geverifieerd. Het kan geen beeld geven of, op sommige hardware, de console belasten. Doorgaan op eigen risico.
+  GSM_1080P_WARNING: "WAARSCHUWING -- geforceerd progressief 1080p gebruikt een niet-standaard GSM-raster. Het werkte op echte hardware, maar je scherm toont misschien geen beeld. Gebruik op eigen risico."
   GSM_1080P_PROCEED: 1080p forceren voor dit spel?
-  GSM_1080P_SURE: Weet je het zeker? De experimentele 1080p-modus wordt op dit spel toegepast.
+  GSM_1080P_SURE: "Weet je het zeker? Geforceerd progressief 1080p wordt op deze game toegepast."
   CUSTOM_SETTINGS_PATH: Eigen pad voor instellingen
   HINT_CUSTOM_SETTINGS_PATH: Bewaart de instellingen in een map naar keuze, bijv. mass0:/OPL. Laat leeg om de map te gebruiken waaruit OPL is opgestart. Het apparaat wordt op aanvraag geladen, dus het hoeft niet gekoppeld te zijn terwijl je typt.
   PERGAME_MIXED_SETTINGS: Per spel + globaal
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: Geen PS1-schijfimage in deze Ember-spelmap.
   VIEW_APPS: Apps worden getoond
   EMBER_DISPLAY: Ember-beeldmodus
-  HINT_EMBER_DISPLAY: Uitvoermodus die Ember voor PS1-spellen gebruikt. 240p of 480p wordt naar settings.txt in de EMBER-map van het gestarte apparaat geschreven. Standaard verwijdert die instelling weer, en ook het bestand als er verder niets in stond.
+  HINT_EMBER_DISPLAY: "Uitvoermodus van Ember voor PS1-games, geschreven naar settings.txt in de map EMBER op het apparaat van de game. 480p vraagt component of HDMI. Standaard laat een zelf geschreven instelling staan; Standaard kiezen na een wijziging haalt die weer weg."
   LOGOART: "Spellogo's"
   HINT_LOGOART: "Toont het spellogo (<ID>_LGO) als het thema dit gebruikt. Uitschakelen verbergt ook de standaardafbeelding; hoezen, schijfafbeeldingen en achtergronden blijven zichtbaar."
   SETTINGS_SAVED: Instellingen opgeslagen in %s
@@ -390,7 +390,7 @@ translations:
   NEUTRINO_AUTO_ELF: Automatisch Boot ELF (-elf)
   HINT_NEUTRINO_PATH: 'Waar staat neutrino.elf? <niet ingesteld> = apparaat van de game -> mc0/mc1. Een eigen volledig pad wordt eerst geprobeerd. Voorbeelden: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Weergave PS2/PS1-games
-  HINT_GAME_VIEW_MODE: Alles toont PS2- en PS1-games samen en L3 wisselt tussen Alles, PS1, PS2. PS2 of PS1 toont alleen dat type en zet L3 uit. APPS en Favoriete games gebruiken hun eigen weergaveregels.
+  HINT_GAME_VIEW_MODE: "Both gebruikt aparte pagina's voor PS2 en PS1, en L3 wisselt ertussen. Mixed voegt ze samen en L3 wisselt Mixed, PS2 en PS1. PS2 of PS1 zet het filter vast. L3 ingedrukt houden wisselt nog steeds de weergave als het thema er meer heeft. Apps en Favorieten hebben eigen filters."
   VIEW_MIXED: PS2- + PS1-games worden getoond
   VIEW_PS1_ELF: PS1-ELF-apps worden getoond
   APPS_DISPLAY: Weergave applicaties
@@ -513,9 +513,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Stel een wachtwoord voor het ouderlijk slot in, anders wordt deze game niet vergrendeld.
   SAVE_ICONS: 3D-savepictogrammen
   HINT_SAVE_ICONS: Toont het savepictogram van de gekozen game, draaiend, waar het thema er een plek voor heeft. Leest eerst de eigen VMC van de game, daarna de geheugenkaarten.
-  HINT_NET_PROTOCOL: 'Welke netwerkdienst RiptOPL gebruikt: een SMB-share, UDPFS, UDPBD of HTTP. Dezelfde instelling als bij Gamebronnen. Overstappen van een dienst die al draait, vraagt een herstart.'
+  HINT_NET_PROTOCOL: "Welke netwerkdienst RiptOPL gebruikt: een SMB-share, UDPFS, UDPBD, HTTP of een NFS-export. Overstappen van een dienst die al draait vraagt een herstart."
   HINT_UDPFS_ACCESS: Alleen UDPFS. Bestanden leest losse ISO's uit de gamemap van de server; IMG leest een schijfimage als schijf. SMB en HTTP gebruiken altijd Bestanden, UDPBD altijd IMG.
-  HINT_SMB_VERSION: Welke SMB-versie gebruikt wordt met de share op de pc.
+  HINT_SMB_VERSION: "SMB2 voor Windows, Samba, een NAS of de SMBv2/SMBv3-kaarten van PS2 Servers (gaat naar SMB 3 als de server dat vraagt). SMBv1 voor de SMBv1-kaart van PS2 Servers of een oude server."
   HINT_NET_ADVANCED: Ontgrendelt Ethernet-verbindingsmodus en de SMB-poort voor bewerken.
   HINT_ETH_LINK_MODE: Dwingt de snelheid en duplex van de netwerkverbinding af. Laat op Auto staan, tenzij de verbinding steeds wegvalt.
   HINT_IP_ADDR_TYPE: Vast gebruikt het adres hieronder; DHCP vraagt het aan je router. UDPFS en UDPBD gebruiken altijd Vast.
@@ -558,7 +558,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Welke afbeeldingen laden: hoezen, schijfafbeeldingen, achtergronden en savepictogrammen.'
   HINT_COLORS_BUTTON: Kleuren van tekst, markering, dialoogvensters en achtergrond.
   HINT_NOTIFICATIONS: Korte meldingen als een configuratie-, thema- of taalbestand laadt.
-  HINT_AUTOSORT: Sorteert gamelijsten van A tot Z. Uit houdt de volgorde aan waarin ze werden gevonden.
+  HINT_AUTOSORT: "A tot Z sorteert lijsten op titel. Laatst gespeeld zet de laatste 10 games vooraan, de nieuwste eerst, met daaronder de rest van A tot Z. Uit houdt de volgorde waarin ze zijn gevonden."
   HINT_AUTOREFRESH: Voegt games van nieuw aangesloten apparaten toe zonder handmatig te vernieuwen.
   HINT_COVERART: Laadt hoesafbeeldingen uit de ART-map.
   HINT_DISCART: Toont schijfafbeeldingen (<ID>_ICO). Uit verbergt de schijf, maar houdt hoezen en achtergronden.
@@ -585,7 +585,7 @@ translations:
   HINT_BDMCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (16 = 32 KB). Ook gebruikt voor interne HDD (exFAT), PC CARD CF en UDPFS. 0 zet hem uit. Laat hem op 16 staan, tenzij een spel zich misdraagt."
   HINT_HDDCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (8 = 16 KB). 0 zet hem uit. Laat hem op 8 staan, tenzij een spel zich misdraagt."
   HINT_SMBCACHE: "Telt alleen terwijl een spel draait en heeft niets met spellijsten te maken. De kleine schijfleesacties van het spel komen uit een buffer van zoveel blokken van 2 KB (16 = 32 KB). 0 zet hem uit. Laat hem op 16 staan, tenzij een spel zich misdraagt."
-  HINT_CORE_LOADER: Kern voor deze game waar beide worden ondersteund. SMB/HTTP zijn alleen <OPL>. Standaard volgt Games starten. Op UDPFS/UDPBD is Standaard Neutrino.
+  HINT_CORE_LOADER: "De core voor deze game waar beide kunnen. HTTP werkt alleen met <OPL>. Standaard volgt Standaard Loader Core bij PS2-spellen. Met de RA-kit is Standaard op UDPFS Neutrino."
   HINT_DMA_MODE: Overdrachtsmodus van de interne HDD voor deze game. Verlaag hem als de game hapert of vastloopt.
   HINT_DNAS_GAMEID: Schijf-ID voor DNAS-onlinegames. Laden van schijf leest het van de originele schijf.
   HINT_LOAD_FROM_DISC: Leest het DNAS-ID van de originele schijf in de lade.
@@ -676,9 +676,9 @@ translations:
   HINT_NARGS_CWD: 'De map die de game als zijn eigen map ziet. Leeg: de standaard van Neutrino.'
   HINT_NARGS_CFG: 'Een eigen Neutrino-configuratiebestand (-cfg). Leeg: dat van Neutrino.'
   HINT_NARGS_ELF: 'Start dit ELF in plaats van het opstartbestand dat de schijf noemt. Leeg: dat van de game zelf.'
-  HINT_NARGS_ATA0: Een HDD-image die Neutrino koppelt als de interne HDD van de console, voor games die de HDD gebruiken (-ata0).
-  HINT_NARGS_ATA0ID: Het ID-bestand dat bij die HDD-image hoort (-ata0id).
-  HINT_NARGS_ATA1: Een tweede HDD-image (-ata1).
+  HINT_NARGS_ATA0: "Imagebestand van een PS2-harde schijf, voor games die er een gebruiken. Bewaar het op het apparaat van de game zelf en vul het pad daar in, zoals HDD/hdd0.img. Niet mogelijk voor games op de interne HDD, SMB of NFS."
+  HINT_NARGS_ATA0ID: "ID-bestand van de virtuele HDD. Games hebben het niet nodig, alleen software die een originele schijf vereist, zoals HDD-OSD."
+  HINT_NARGS_ATA1: "Image van een tweede harde schijf. Neutrino accepteert die, maar gebruikt voorlopig alleen de eerste."
   HINT_NARGS_EXTRA: Andere Neutrino-vlaggen, gescheiden door spaties, verzonden na alles hierboven. RiptOPL voegt altijd -bsd en -dvd toe voor de schijf en ISO van de game, -mc0 en -mc1 voor de VMC's, -gsm voor de videomodus en de eigen compatibiliteitsmodi van de game. Een vlag met een eigen regel hierboven (zoals -logo) gaat bij opslaan naar die regel en wordt nog steeds verzonden.
   NETBOOT_RESTART_NOW: Het netwerkprotocol verandert na een herstart. Instellingen opslaan en OPL nu opnieuw starten?
   HINT_GSM_DEFAULTS_BUTTON: Videomodusoplossingen die elke game krijgt, tenzij hij eigen GSM-instellingen heeft.
@@ -701,7 +701,7 @@ translations:
   'YES': Ja
   'NO': Nee
   THEME_VIEW: "Themaweergave"
-  HINT_THEME_VIEW: "Hoe het thema je games toont: List, Coverflow, PSBBN Flow of Grid. Houd L3 ingedrukt op de hoofdpagina om te wisselen. Thema's zonder die weergave gebruiken hun standaardweergave."
+  HINT_THEME_VIEW: "Hoe het thema je games toont: List, Coverflow met 3 of 5 covers, PSBBN Flow, Grid of Grid (7x2) met 14 covers per pagina. Houd L3 ingedrukt op de hoofdpagina om te wisselen. Thema's zonder die weergave gebruiken hun standaardweergave."
   BOTH: Beide
   NET_READ_ONLY_VMC: "Deze UDPBD/UDPFS-server is alleen-lezen, dus er kan geen VMC op worden gebruikt. Het spel slaat op op de echte geheugenkaart."
   SETNAV_DEVICES: "Apparaten"
@@ -869,9 +869,9 @@ translations:
   IGR_MENU: In-game menu (bèta)
   HINT_IGR_MENU: 'De IGR-combinatie pauzeert de game onder een menu: Hervatten, Cheats, Game afsluiten, Uitschakelen. Alleen OPL-core-games op een echte PS2; waar het niet kan tekenen, verlaat de combinatie de game zoals vroeger.'
   IGR_ALT_COMBO: IGR-combinatie
-  HINT_IGR_ALT_COMBO: 'De knoppen die een game verlaten (OPL-core-games). Druk om je eigen op te nemen: houd minstens 3 knoppen 3 seconden vast. Met je eigen combinatie blijven de gebruikelijke voor de game, en alleen de IGR-uitschakelcombinatie (indien ingesteld) of de aan/uit-knop schakelt uit.'
+  HINT_IGR_ALT_COMBO: 'De knoppen die een game verlaten (OPL-core-games + Neutrino RA). Druk om je eigen op te nemen: houd minstens 3 knoppen 3 seconden vast. Met je eigen combinatie blijven de gebruikelijke voor de game, en alleen de IGR-uitschakelcombinatie (indien ingesteld) of de aan/uit-knop schakelt uit.'
   IGR_POWER_COMBO: IGR-uitschakelcombinatie
-  HINT_IGR_POWER_COMBO: 'Standaard uit. Druk om knoppen op te nemen die de console vanuit een game uitschakelen (OPL-core-games): houd minstens 3 knoppen 3 seconden vast. Moet verschillen van de IGR-combinatie.'
+  HINT_IGR_POWER_COMBO: 'Standaard uit. Druk om knoppen op te nemen die de console vanuit een game uitschakelen (OPL-core-games + Neutrino RA): houd minstens 3 knoppen 3 seconden vast. Moet verschillen van de IGR-combinatie.'
   IGR_POWER_COMBO_RECORD: Houd de knoppen van je uitschakelcombinatie (minstens 3) 3 seconden vast. Houd alleen Driehoek 5 seconden vast om hem uit te zetten. Houd alleen Cirkel 5 seconden vast om te annuleren.
   IGR_COMBO_TAKEN: De IGR-combinatie en de IGR-uitschakelcombinatie moeten verschillende knoppen gebruiken. Er is niets gewijzigd.
   IGR_COMBO_RECORD: Houd de knoppen van je IGR-combinatie (minstens 3) 3 seconden vast. Houd alleen Driehoek 5 seconden vast om terug te gaan naar de gebruikelijke combinatie (L1+L2+R1+R2+Start+Select). Houd alleen Cirkel 5 seconden vast om te annuleren.
@@ -882,7 +882,7 @@ translations:
   GRID_COMPACT: Compact
   LIBRARY: Bibliotheek
   LIBRARY_PAGES: Pagina's
-  HINT_LIBRARY: Pagina's geeft elk apparaat een eigen tabblad. Lijst met alle games zet de games van elk gestart apparaat, PS2, PS1 en apps, op één pagina. Zelfde instelling als Lijst met alle games onder Gamebronnen.
+  HINT_LIBRARY: "Pagina's geeft elk apparaat een eigen tabblad. Lijst met alle games zet de games van elk gestart apparaat, PS2, PS1 en apps, op één pagina."
   VMC_EXPORT_PSU: Kopiëren naar map als PSU
   HINT_VMC_EXPORT_PSU: Kopieert de gekozen save naar de map als één .psu-bestand, het formaat van uLaunchELF, EMS en Apollo. De kaart wordt niet gewijzigd.
   VMC_SAVES_ERR_PSU: Dit .psu-bestand is afgekapt of is geen PS2-save.
@@ -1098,3 +1098,104 @@ translations:
   COLOR_TEAL: "Blauwgroen"
   COLOR_PINK: "Roze"
   COLOR_GRAY: "Grijs"
+  UPDATE_LANGUAGES_ASK: "Ook je taalbestanden bijwerken voor deze versie?"
+  UPDATE_LANGUAGES_FAILED: "De taalbestanden konden niet worden gedownload. Ze zijn niet gewijzigd."
+  UPDATE_LANGUAGES_PARTIAL: "%d van %d taalbestanden bijgewerkt. De andere konden niet worden geschreven."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino bereikt SMB alleen via poort 445. Neutrino start toch; bereikt het de share niet, zet de game dan op de OPL-core."
+  NEUTRINO_NET_VMC_WARN: "Neutrino kan geen VMC op de netwerkshare schrijven. Neutrino zonder de VMC starten? Opgeslagen games gaan dan naar de geheugenkaart."
+  UPDATE_LANGUAGES_NONE: "Deze versie bevat geen van je taalbestanden. Ze zijn niet gewijzigd."
+  NFS_EMBER_EXPORT: "Ember-export"
+  HINT_NFS_EMBER_EXPORT: "Optioneel. Een export met de map EMBER voor PS1-games van Ember en hun map ART: /export op dezelfde server, of server:/export op een andere (IP-adres of NetBIOS-naam). Leeg: Ember-games komen van de NFS-export."
+  NEUTRINO_FRAGMAP_FAILED: "Kon niet lezen waar de bestanden van deze game op de schijf staan (fout %d). Controleer de schijf op de pc; starten afgebroken."
+  DIAGNOSTICS_DEVICES: "Apparaten"
+  DIAGNOSTICS_HARDWARE: "Hardware"
+  DIAGNOSTICS_EMBER: "Ember-standaarden"
+  HINT_DIAGNOSTICS_SECTION: "Kies deze rij en wissel met Links of Rechts van onderdeel. Kies hem nog eens om naar de andere rijen terug te gaan."
+  SMB_EMBER_SHARE: "Ember-share"
+  HINT_SMB_EMBER_SHARE: "Optioneel. Een tweede share op dezelfde server, met dezelfde gebruiker en hetzelfde wachtwoord, met de map EMBER voor PS1-games van Ember en hun map ART. Leeg: Ember-games komen van de share."
+  RA_PATCHES: "Game-patches"
+  RA_PATCH_NONE: "De pc-client heeft geen patches voor deze versie van de game."
+  RA_PATCH_LOOKUP_FAILED: "Kon niet naar patches zoeken. Controleer de image en de verbinding met xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Game-patches hebben een lokale PS2-image en de OPL-core nodig."
+  RA_PATCH_REMOVE: "Patchcatalogus niet beschikbaar. De opgeslagen patches verwijderen?"
+  RA_PATCH_SAVED: "Patches opgeslagen."
+  RA_PATCH_REMOVED: "Opgeslagen patches verwijderd."
+  RA_PATCH_SAVE_FAILED: "De opgeslagen patches konden niet worden bijgewerkt."
+  RA_PATCH_IMAGE_CHANGED: "Opgeslagen patches overgeslagen. Controleer de gameversie bij Game-patches."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino kan dit formaat niet starten. Kies <OPL> als Loader Core van de game om zonder prestaties te spelen."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Neutrino-ELF niet gevonden. Installeer de map neutrino van de RA-kit of kies <OPL> om zonder prestaties te spelen."
+  ERR_FRAGMENTED_COUNT: "Te gefragmenteerd voor de OPL-core (%d fragmenten, limiet %d) -- defragmenteer op de pc; starten afgebroken."
+  ERR_GAME_FILE_EMPTY: "Het gamebestand op de schijf is leeg. Kopieer het opnieuw; starten afgebroken."
+  MODE9: "Modus 9"
+  HINT_MODE9: "Zoekvertraging -- wacht vóór een leessprong even lang als een echte schijf (zo'n 60-400 ms, naar afstand), voor games die vastlopen of geluid verliezen op snelle apparaten. Altijd aan bij Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "De covers worden nog geladen. Probeer de update daarna opnieuw."
+  UPDATE_ERR_IO_QUEUE: "De update kon niet starten omdat de I/O-wachtrij bezet is. Probeer het opnieuw."
+  ENABLEPNACH: "PCSX2 .pnach-patches"
+  HINT_ENABLEPNACH: "Past op deze ELF de PCSX2 .pnach-patches uit PATCHES/ toe, zonder mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino verbindt via poort 445, niet via de ingestelde SMB-poort. De server moet daar een passende SMB aanbieden. Neutrino toch proberen?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: de SMB-server accepteert geen SMB-versie die RiptOPL spreekt (2.0.2 tot 3.0.2). Zet het minimum op SMB2 of SMB3_00, niet op SMB3 (alleen 3.1.1)."
+  CRT_FILTER: "CRT-filter"
+  HINT_CRT_FILTER: "Tekent scanlijnen over het menu voor een CRT-look op platte schermen. Games veranderen niet."
+  CLOCK_SECONDS: "Aan, met seconden"
+  SHOW_TEMPERATURE: "Consoletemperatuur"
+  HINT_SHOW_TEMPERATURE: "Toont de temperatuur van de console (sensor van de cd/dvd-controller) in het startmenu en waar het thema die plaatst. Sommige consoles melden die niet."
+  MODE10: "Modus 10"
+  HINT_MODE10: "Alleen Neutrino -- snelle schijftoegang (-gc=0). Kan helpen bij games die haperen of traag laden"
+  SHOW_CLOCK_MENUS: "Klok"
+  HINT_SHOW_CLOCK_MENUS: "Toont de tijd in het startmenu, en datum en tijd in het hoofdmenu waar het thema ze plaatst (DateTimeText). Gebruikt de tijdzone van Datum en tijd."
+  LANG_CACHE_ASK: "Een lokale kopie van deze taal bewaren voor gebruik zonder netwerk?"
+  LANG_CACHE_FAILED: "Taal niet gekopieerd. Controleer de vrije ruimte of kopieer de taal naast de ELF. Je keuze blijft staan."
+  LANG_CACHE_FONT_MISSING: "Taal opgeslagen, maar het lettertype niet. Zonder netwerk kunnen tekens ontbreken. Kopieer het lettertype naast het taalbestand."
+  LANG_CACHE_FONT_ASK: "Ook het eigen lettertype kopiëren? Nee bespaart ruimte; zonder netwerk kunnen tekens ontbreken."
+  PANELCOLOR: "Menuvak"
+  HINT_PANELCOLOR: "De kleur van de vakken achter menu's en lijsten. Tot je die wijzigt, volgt hij de Achtergrondkleur. Kleuren resetten herstelt dat."
+  PANEL_OPACITY: "Dekking van het menuvak"
+  HINT_PANEL_OPACITY: "Hoe dekkend de vakken achter menu's en lijsten zijn. Lager laat de achtergrond erdoor schijnen."
+  POPS_UDPFS_NET_ERR_IO: "Fout bij het schrijven van de UDPFS-netwerkinstellingen van POPSTARTER naar de geheugenkaart."
+  LAUNCH_NEUTRINO_DISC: "Disc starten met Neutrino"
+  DISC_NEUTRINO_MISSING: "Neutrino niet gevonden. Installeer het volledige pakket of stel het Neutrino ELF-pad in."
+  DISC_ESR_RUNTIME: "ESR-bestanden onvolledig. Installeer het volledige, bijgewerkte Neutrino-pakket met alle drie de ESR-modules."
+  DISC_NEUTRINO_ARGS: "De startargumenten passen niet bij de discmodus of zijn te lang. Controleer Instellingen > PS2-spellen > Neutrino."
+  PS1_ART_NAMING: "Namen PS1-afbeeldingen"
+  HINT_PS1_ART_NAMING: "Both (standaard) toont afbeeldingen op bestandsnaam meteen en leest de disc-ID van de gekozen game. GameID gebruikt alleen disc-ID's. File/Folder Name gebruikt de naam van het bestand of de map."
+  PS1_ART_BOTH_CONFIRM: "Beide manieren van benoemen samen kunnen extra zoekacties kosten. Both inschakelen?"
+  RETROPLORE_SETTINGS: "retrOPLore-instellingen"
+  HINT_RETROPLORE_SETTINGS: "Stel de oude compatibiliteitsmodi en extra argumenten voor deze game in."
+  RETROPLORE_SETTING_ARGS: "Zet -gsm= of -mc0=/-mc1= in de extra retrOPLore-argumenten."
+  RETROPLORE_SETTING_UNAVAILABLE: "Deze instelling is er voor de cores OPL en Neutrino."
+  RA_FLUSH: "RA exact geheugen lezen"
+  HINT_RA_FLUSH: "Schrijft de datacache naar het RAM vóór elke RA-leesactie; kan snelheid kosten"
+  RA_PATCH_HARDCORE: "In hardcore-modus staan patches uit. Zet hardcore uit in de pc-client."
+  NET_UDPBD_OFF_HINT: "Netwerkblokapparaat uit -- zet eerst Netwerkverbinding op Automatisch of Handmatig bij Apparaten > Startmodi."
+  MANAGE_HIDDEN_GAMES: "Verborgen games beheren"
+  HIDDEN_MANAGER_EMPTY: "Geen games om te verbergen op deze bron."
+  HIDDEN_MANAGER_SAVED: "Verborgen games bijgewerkt (%d verborgen)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Wijzigingen in de verborgen games opslaan?"
+  HIDDEN_MANAGER_TOGGLE: "Wisselen"
+  HIDDEN_MANAGER_SAVE: "Opslaan"
+  HIDDEN_MANAGER_COUNT: "%d / %d verborgen"
+  HIDDEN_LIST_READ_FAILED: "De verberglijst van een apparaat was niet leesbaar, dus zijn games ontbreken. Probeer het opnieuw zodra het apparaat antwoordt."
+  HIDDEN_DEVICE_CHANGED: "Het apparaat is gewisseld terwijl de lijst open was, dus er is niets op opgeslagen."
+  HIDDEN_LIST_TOO_LONG: "De hidden.txt van een apparaat is te groot: hooguit %d namen van maximaal %d tekens, samen %d KB. De games ervan ontbreken. Maak het bestand kleiner op een pc en open Verborgen games beheren opnieuw."
+  HIDDEN_LIST_UNREADABLE: "De verberglijst op het apparaat van de game was niet leesbaar, dus er is niets gewijzigd. Probeer het opnieuw zodra het apparaat antwoordt."
+  HIDDEN_LIST_NO_MEMORY: "Er is te weinig geheugen voor alle games, dus een deel ontbreekt. Opslaan wijzigt alleen de getoonde games."
+  DATE_TIME_AUTO: "Instellen bij opstarten"
+  HINT_DATE_TIME_AUTO: "Zet de klok van de console via internet gelijk bij elke start van RiptOPL, op de achtergrond. Niet met UDPBD of UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "De UDPFS-instellingen van POPSTARTER op de geheugenkaart passen niet bij dit netwerk, dus de game zou de server niet vinden. De kaart zegt PS2 %d.%d.%d.%d, RiptOPL gebruikt %d.%d.%d.%d. Het adres van RiptOPL ook voor POPSTARTER gebruiken? Nee start de game met de instellingen van de kaart."
+  POPS_UDPFS_SERVER_MISMATCH: "De UDPFS-instellingen van POPSTARTER op de geheugenkaart noemen een andere server, dus de game wordt misschien niet gevonden. De kaart zegt server %d.%d.%d.%d, RiptOPL is verbonden met %d.%d.%d.%d. De server van RiptOPL ook voor POPSTARTER gebruiken? Nee start de game met de instellingen van de kaart."
+  RA_PCGAMES: "Games van de pc (experimenteel)"
+  HINT_RA_PCGAMES: "Start een game vanuit de pc-client xeRAbora via het netwerk (UDPFS)"
+  RA_PC_STARTING: "Een game van de pc wordt gestart"
+  RA_PC_START_FAILED: "De game kon niet starten"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID kan Neutrino-bestanden op deze geheugenkaart onbereikbaar maken. Zet Neutrino op een ander apparaat of schakel GameID uit als het starten mislukt."
+  IGR_HDD_PATH_INVALID: "Het IGR-pad voor de interne HDD heeft geen geldig formaat. Gebruik hdd0:<partitie>:pfs:/pad.elf voor APA of ata0:/pad.elf voor een exFAT-HDD. IGR gaat nu terug naar de PS2-browser."
+  IGR_HDD_DRIVERS_MISSING: "Deze versie bevat de drivers voor de interne HDD voor dat IGR-pad niet. Gebruik een volledige RiptOPL, een RiptOPLite met HDD of een pad op mc0:/ of mass:/. IGR gaat nu terug naar de PS2-browser."
+  UDPFS_SERVER: "UDPFS-server"
+  HINT_UDPFS_SERVER: "Optioneel IP-adres van de UDPFS-server. Laat 0.0.0.0 staan om hem automatisch te vinden. Games met Neutrino gebruiken altijd de eerste server die antwoordt."
+  UDPFS_SERVER_CHANGED: "De game is niet gestart: tijdens het voorbereiden antwoordde een andere UDPFS-server. Vul het adres van je server in als UDPFS-server bij Instellingen > Netwerk en probeer het opnieuw."
+  MMCE_BOOTCARD: "MMCE-BootCard laden"
+  MMCE_BOOTCARD_LOADED: "BootCard geladen"
+  MMCE_BOOTCARD_NO_CARD: "Geen MMCE-kaart antwoordde"
+  NEUTRINO_DRIVE_LEFT_OUT: "De game start zonder dit bestand van de virtuele HDD. Het moet op hetzelfde apparaat staan als de game, en dat kan niet de interne HDD, SMB of NFS zijn."
+  NEUTRINO_HDD: "Virtuele HDD"
+  HINT_NEUTRINO_HDD: "Geeft deze game een PS2-harde schijf, voor de weinige games die er een gebruiken. Zet een image van een geformatteerde schijf op het apparaat van de game zelf als HDD/hdd0.img. Niet mogelijk op de interne HDD, SMB of NFS."

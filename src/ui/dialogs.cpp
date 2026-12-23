@@ -1379,7 +1379,7 @@ struct UIItem diaLaunchConfig[] = {
     {UI_BOOL, CFG_AUTO_CREATE_VMC, 1, 1, _STR_HINT_AUTO_CREATE_VMC, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
-#ifdef IGR_MENU // not in RA editions, nor in the IGS and freeze-report configurations (no room in ee_core)
+#ifdef IGR_MENU // not in the IGS and freeze-report configurations (no room in ee_core)
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_IGR_MENU}}},
     {UI_SPACER},
     {UI_BOOL, CFG_IGR_MENU, 1, 1, _STR_HINT_IGR_MENU, 0, 0, {.intvalue = {0, 0}}},
@@ -1710,6 +1710,10 @@ struct UIItem diaCompatConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_NEUTRINO_BSDFS}}},
     {UI_SPACER},
     {UI_ENUM, COMPAT_NEUTRINO_BSDFS, 1, 1, _STR_HINT_NEUTRINO_BSDFS, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_NEUTRINO_HDD}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_NEUTRINO_HDD, 1, 1, _STR_HINT_NEUTRINO_HDD, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // buttons
@@ -2360,19 +2364,24 @@ struct UIItem diaAbout[] = {
     {UI_HEADER, ABOUT_TITLE, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_SPLITTER},
 
-    // The links first, right under the page header
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_FORUM_DETAILS}}},
+    // The links first, right under the page header. The labels' width lines their values up in every language.
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {NULL, _STR_FORUM_DETAILS}}},
     {UI_SPACER},
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"psx-place.com", -1}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_PROJECT_HOME}}},
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {"Discord:", -1}}},
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"discord.gg/xQhac7aRaB", -1}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {NULL, _STR_PROJECT_HOME}}},
     {UI_SPACER},
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"github.com/NathanNeurotic/RiptOPL", -1}}},
     {UI_BREAK},
 
     // Build Options
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_BUILD_DETAILS}}},
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {NULL, _STR_BUILD_DETAILS}}},
     {UI_SPACER},
     {UI_LABEL, ABOUT_BUILD_DETAILS, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_BREAK},
@@ -2380,14 +2389,14 @@ struct UIItem diaAbout[] = {
     {UI_SPLITTER},
 
     // One wall of names, no headings: everyone CREDITS, README, CHANGELOG and the docs name, in every build.
-    // NathanNeurotic (maintainer) first, then A to Z. Each row stays within about 500 wide with the menu font (the widest row
-    // that already fit 4:3 SD at the default font size); CREDITS and README say what each person did.
+    // A to Z, nobody first. Each row takes as many names as fit in 56 characters, so it stays whole on a 4:3 SD
+    // screen up to font size 120%; CREDITS and README say what each person did.
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"NathanNeurotic - AcidReach - AdityaKumar7209 - Aerosol", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"AcidReach - AdityaKumar7209 - Aerosol - Aislinn", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Aislinn - Akilluminati47 - AKuHAK - algol - AndrewBento", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Akilluminati47 - AKuHAK - algol - AndrewBento", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
@@ -2395,39 +2404,39 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Blade1984 - bodvenomz - classiphil - CosmicScale - crazyc", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Blade1984 - bodvenomz - classiphil - CosmicScale", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"danielnuld - darkladark - Davood TiTaN - dlanor - Docmine17", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"crazyc - danielnuld - darkladark - Davood TiTaN - dlanor", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"doctorxyz - El_Patas - eliminator1403 - EP - Eric Young", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Docmine17 - doctorxyz - El_Patas - eliminator1403 - EP", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Ethyls - Eugene Plotnikov - FifthFox - fjtrujy - freergam3r", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Eric Young - Ethyls - Eugene Plotnikov - FifthFox", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Gageformer - GDX-X - gledson999 - hacan359", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"fjtrujy - freergam3r - Gageformer - GDX-X - gledson999", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hominem.te.esse - icyson55 - ifcaro - Irfanlesnar", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hacan359 - hominem.te.esse - icyson55 - ifcaro", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"israpps - izdubar - Jay-Jay-OPL - jennyjan107-web", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Irfanlesnar - israpps - izdubar - Jay-Jay-OPL", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jimmikaelkael - jolek", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jennyjan107-web - jimmikaelkael - jolek - kr_ps2", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"kr_ps2 - KrahJohlito - krHACKen - L. Peter Deutsch - lee4", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"KrahJohlito - krHACKen - L. Peter Deutsch - lee4", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
@@ -2439,31 +2448,31 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mystyq - nuno6573 - Okeanos - oMrRexD - pcm720 - Pentaa555", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mystyq - NathanNeurotic - nuno6573 - Okeanos - oMrRexD", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Polo35 - RandQalan - reprep - Rmarinho01 - sahlberg", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"pcm720 - Pentaa555 - Polo35 - RandQalan - reprep", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"saildot4k - seaweedflow - shaan - ShaolinAssassin - SP193", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Rmarinho01 - sahlberg - saildot4k - seaweedflow - shaan", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"ShaolinAssassin - SP193 - techwritescode", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - Windows10User2", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"TheRealNextria - TnA - V3ditata - Vapor - volca", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"WizardDeliki - Wolf3s - yoshi314 - YouKnow-sys", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Volventura - Windows10User2 - WizardDeliki - Wolf3s", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zackcage6 - zero35 - zokzot", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"yoshi314 - YouKnow-sys - zackcage6 - zero35 - zokzot", -1}}},
     {UI_BREAK},
 
     // no buttons: any button closes the page (diaShowPage)

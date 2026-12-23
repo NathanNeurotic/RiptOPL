@@ -53,7 +53,8 @@ reads the direct entries only, so a pointer-chain tail is ignored (xeRAbora PROT
 and chain-based achievements do not unlock. It speaks the xeRAbora wire protocol, which
 is also what Caduceus's engine receives, so both RA modes use it. v1.2.14 can pause the game for
 about 2.5 s under an unlock box when the client sends `RAU1 <id> <points>`; RiptOPL hands over no titles
-for it and does not claim console unlock cards. ORBIT is Neutrino v1.8.0 based: Neutrino cheats are not available through it.
+for it and does not claim console unlock cards. ORBIT is built on Neutrino 7be8de2 (after v1.8.0), which has Neutrino's cheat engine.
+In-game reset (`-igr=`, `-igroff=`, `-igrmenu=`) is off unless asked for; RiptOPL asks with the user's combos (docs/IGR.md).
 
 The pin moves automatically. `.github/workflows/orbit-neutrino-watch.yml` (NULD Neutrino RA
 Watch, daily) compares NULD's newest stable release with this pin. When only NULD's launcher

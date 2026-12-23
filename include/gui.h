@@ -233,8 +233,11 @@ void guiRenderTextScreen(const char *message, bool drawMenu = true, bool updater
 void guiRenderHandoffStep(int step, int frames);
 /* Main-thread-only fade before an explicit display-mode change. */
 void guiFadeCurrentScreenToBlack(void);
-/* Fade the menu behind the game, then hold the rendered frame through launch. */
+/* Fade the menu behind the game, then hold the rendered frame through launch. Once played, bring that frame back when a
+ * message took its place. */
 void guiPlayLaunchTransition(void);
+/* The launch picture with room for a message of `lines` lines below the cover. Returns the middle of the text. */
+int guiDrawLaunchPage(int lines);
 void guiMarkLaunchTransitionPlayed(int played);
 bool guiLaunchTransitionPlayed(void);
 bool guiLaunchFrameHeld(void);
@@ -262,8 +265,8 @@ void guiWarning(const char *text, int count);
 // Word-wraps `text` to the message box width and draws it centred between the message rules.
 // Returns the y of the last line, for anything drawn below the text.
 int guiDrawMsgText(const char *text);
-// Draws text already wrapped by fntWrapText, one centred line at a time. Returns the last line's y.
-int guiDrawWrappedLines(const char *wrapped, int lines);
+// A message screen: its text on the panel over `behind` (SETUI_MSG_*), or below the cover while a game or app is starting.
+void guiDrawMessage(const char *text, int behind);
 
 
 int guiGameShowRemoveSettings(config_set_t *configSet, config_set_t *configGame);
