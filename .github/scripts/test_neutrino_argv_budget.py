@@ -83,7 +83,7 @@ static void (*sysNeutrinoRANetDown)(void); /* the RA-only pre-handoff network re
 static int sysNeutrinoRADirOnNetwork(const char *p, const char *a) { (void)p; (void)a; return 0; }
 #define COMPAT_MODE_6 0x20
 #define IGR_COMBO_DEFAULT_MASK 0x0F09
-static int gIgrAltCombo, gIgrPowerCombo, gIgrMenu, sysNeutrinoIgr, raKit; /* raKit: this Neutrino is the RA kit's */
+static int gIgrAltCombo, gIgrPowerCombo, sysNeutrinoIgr, raKit; /* raKit: this Neutrino is the RA kit's */
 static int sysNeutrinoRARuntime(const char *p, const char *a) { (void)p; (void)a; return raKit; }
 #endif
 static char lastArgs[14][256];
@@ -527,9 +527,6 @@ int main(void)
     gIgrPowerCombo = 0x0306;
     failures += reset("usb", 0, "", "-igr=773 -igrexit=rom0:OSDSYS -igroff=774 ");
     gIgrAltCombo = gIgrPowerCombo = 0;
-    gIgrMenu = 1;
-    failures += reset("usb", 0, "", "-igrmenu=3849 -igrexit=rom0:OSDSYS -igroff=3846 -igrlang=en ");
-    gIgrMenu = 0;
     failures += reset("usb", 0, "-a -b -c -d", usual); /* 13 arguments: all of them fit */
     failures += reset("usb", 0, "-a -b -c -d -e", "");
     /* The achievements come first when only one of the two fits. */

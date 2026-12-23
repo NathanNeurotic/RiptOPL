@@ -97,10 +97,14 @@ the game's settings and saving brings IGR back for that game.
 and the console's power or reset button is the way out of a game. The Neutrino in the RetroAchievements kit
 ([NULD](https://github.com/danielnuld/nuld)'s, by danielnuld) has one, and RetroAchievements editions switch it on
 for every start with it. The reset and power-off combinations are the ones above or your own, and the console's
-power button works as above. It restarts the console; **IGR Path** and the screenshot are not available. With
-**In-Game Menu (Beta)** on, the reset combination opens that Neutrino's own small menu: Restart, Power Off, Cancel.
-Mode 6 switches it off for a game, and an `-igr=` typed in the launch arguments replaces RiptOPL's. It is left out for
+power button works as above. It restarts the console at once; **IGR Path**, the screenshot and **In-Game Menu (Beta)**
+are not available, and an MMCE card stays on the game's card (**IGR Bootcard Slot(s)** is for the OPL core). Mode 6
+switches it off for a game, and an `-igr=` typed in the launch arguments replaces RiptOPL's. It is left out for
 physical discs, and when the start has no room left for its arguments.
+
+That Neutrino also has a small menu of its own (`-igrmenu=`). RiptOPL doesn't use it: in the game's own video mode it
+did not show up in Black on a PS2, and games that switch to progressive scan are reported to turn black with it
+([NULD #85](https://github.com/danielnuld/nuld/issues/85)).
 
 PS1 titles are a separate case again: they run under POPSTARTER or Ember, each of which has its own
 independent IGR behaviour built into that binary. RiptOPL's hook is not involved. See
@@ -184,7 +188,7 @@ itself stay as launched (switching modes live needs a new timing setup and can l
 editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
 **Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
-UDPBD/UDPFS). The RA kit's Neutrino has its own menu (see above), and PS1 games use POPStarter's or Ember's own. The menu draws
+UDPBD/UDPFS). PS1 games use POPStarter's or Ember's own. The menu draws
 into the picture the game is showing, which it finds through the same GS write breakpoint GSM uses:
 
 * When the breakpoint saw no picture (a game that flips its buffers from an interrupt handler, or one that
