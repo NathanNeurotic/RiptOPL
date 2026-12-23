@@ -452,7 +452,7 @@ This build layers several features on top of upstream OPL:
   no USB device is involved. **UDPBD and UDPFS IMG** are Ember-only. See
   **[POPS UDPFS setup](docs/VCD.md#pops-udpfs-with-bdm-udpfs-assault)**.
 - **Core-aware per-game settings:** the per-game screen adapts to the selected **Loader Core** —
-  under Neutrino it greys the panels Neutrino ignores (GSM, Cheats, PADEMU, OSD Language and the
+  under Neutrino it leaves out what Neutrino can't do (PADEMU, OSD Language and the
   OPL-only compat modes) and offers a structured **Neutrino Video** picker (Off / 240p / 480p /
   1080i) plus Neutrino-only **Mode 7** (`-gc=7`) and **Mode 10** (`-gc=0`, fast reads).
   See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.

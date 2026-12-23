@@ -268,9 +268,9 @@ protocol pick retain their previous SMB fallback.
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| In-Game Menu (Beta) | Off by default. The IGR combo pauses an OPL core game under a menu instead of leaving it (editions that carry it). See [IGR.md](IGR.md). | `igr_menu` |
-| IGR Combo | The buttons that leave an OPL core game: the usual combos, or your own of at least three buttons, recorded by holding them for three seconds. With your own combo the usual ones are left to the game. | `igr_alt_combo` |
-| IGR Power-Off Combo | Off by default. At least three buttons that switch the console off from an OPL core game. It must differ from the IGR Combo. | `igr_power_combo` |
+| In-Game Menu (Beta) | Off by default. The IGR combo pauses an OPL core game under a menu instead of leaving it (editions that carry it). In RetroAchievements editions it opens the RA kit's Neutrino's own menu too. See [IGR.md](IGR.md). | `igr_menu` |
+| IGR Combo | The buttons that leave an OPL core game, in RetroAchievements editions also one on the RA kit's Neutrino: the usual combos, or your own of at least three buttons, recorded by holding them for three seconds. With your own combo the usual ones are left to the game. | `igr_alt_combo` |
+| IGR Power-Off Combo | Off by default. At least three buttons that switch the console off from an OPL core game, in RetroAchievements editions also from one on the RA kit's Neutrino. It must differ from the IGR Combo. | `igr_power_combo` |
 
 ### Neutrino
 
@@ -399,7 +399,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
   **Ember settings** and **VMC** each have their own page.
 
 The compatibility modes. Mode 3 works on both cores, 7 and 10 on Neutrino only, and the others on the
-OPL core only ([why](NEUTRINO.md)).
+OPL core only ([why](NEUTRINO.md)). Mode 6 also works with the RA kit's Neutrino.
 
 | Mode | Name | What it does |
 | --- | --- | --- |

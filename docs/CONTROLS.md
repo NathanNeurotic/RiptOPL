@@ -167,7 +167,8 @@ These work inside a running game. Hold all four shoulder buttons, then press the
 
 The console's own power button also works: **one press** powers off, **two presses** reset.
 
-This is In-Game Reset. It does not apply under the Neutrino core, and it can be turned off per game
+This is In-Game Reset. Under the Neutrino core it works in RetroAchievements editions only and restarts the console
+(no screenshot, no `IGR Path`). It can be turned off per game
 with compatibility Mode 6. Full detail, including the limitations, is in [IGR.md](IGR.md).
 
 ---

@@ -130,7 +130,7 @@ On a PS2 memory card, the cache checks free clusters before each new file and le
 
 ## Right-to-left and CJK text
 
-Credit: [akilluminati47](https://gitlab.com/akilluminati247) (`src/gfx/textshape.cpp`). NOT TESTED on hardware.
+Credit: [akilluminati47](https://gitlab.com/akilluminati247) (`src/gfx/textshape.cpp`). Arabic and Japanese were checked on a PS2.
 
 - **Arabic and Persian** letters are joined into their presentation forms (lam-alef as one
   letter), and each line is laid out right to left. Latin words and numbers keep their own order,

@@ -62,7 +62,7 @@ For internal HDD IGR paths, RiptOPL packs a compressed exit helper into core mod
 For **USB** (`mass:/…`), after a reset the console can only reach USB through `USBD.IRX` and `USBHDFSD.IRX` in the memory
 card's `SYS-CONF` folder, the files FMCB installs; without them the reset drops to the PS2 browser
 instead. If they are missing, RiptOPL offers to copy its own there the first time you launch a game on
-the OPL core with a USB IGR Path (Neutrino has no IGR, so its launches never ask). It never replaces
+the OPL core with a USB IGR Path (a Neutrino launch never uses IGR Path, so it never asks). It never replaces
 files that are already there. Games started by **Auto Loading** skip the offer, because nobody is at
 the menu to answer it: launch a game on the OPL core from the menu once, or copy the two files
 yourself, before relying on a USB IGR Path there.
@@ -90,13 +90,17 @@ way that started when you launched it through RiptOPL, this is the mode to try �
 losing IGR for that game.
 
 Fatal Fury: Battle Archives Volume 2 (USA, `SLUS_217.23`) black-screens with the hook installed
-(upstream OPL #1762), so it starts with Mode 6 already set. Clearing the mode in its settings and
-saving brings IGR back for that game.
+(upstream OPL #1762), so it starts with Mode 6 already set, and so does Jak and Daxter. Clearing the mode in
+the game's settings and saving brings IGR back for that game.
 
-**Under the Neutrino core.** Neutrino has no IGR at all. This is not a RiptOPL limitation but a
-property of that loader, and it is why Mode 6 is greyed out whenever the Loader Core is set to
-Neutrino — there is no hook there to disable. To leave a Neutrino-launched game, use the console's
-power or reset button.
+**Under the Neutrino core.** Official Neutrino, the one in the standard kits, has no IGR: Mode 6 is greyed out,
+and the console's power or reset button is the way out of a game. The Neutrino in the RetroAchievements kit
+([NULD](https://github.com/danielnuld/nuld)'s, by danielnuld) has one, and RetroAchievements editions switch it on
+for every start with it. The reset and power-off combinations are the ones above or your own, and the console's
+power button works as above. It restarts the console; **IGR Path** and the screenshot are not available. With
+**In-Game Menu (Beta)** on, the reset combination opens that Neutrino's own small menu: Restart, Power Off, Cancel.
+Mode 6 switches it off for a game, and an `-igr=` typed in the launch arguments replaces RiptOPL's. It is left out for
+physical discs, and when the start has no room left for its arguments.
 
 PS1 titles are a separate case again: they run under POPSTARTER or Ember, each of which has its own
 independent IGR behaviour built into that binary. RiptOPL's hook is not involved. See
@@ -180,7 +184,7 @@ itself stay as launched (switching modes live needs a new timing setup and can l
 editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
 **Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
-UDPBD/UDPFS). Neutrino has no IGR at all, and PS1 games use POPStarter's or Ember's own. The menu draws
+UDPBD/UDPFS). The RA kit's Neutrino has its own menu (see above), and PS1 games use POPStarter's or Ember's own. The menu draws
 into the picture the game is showing, which it finds through the same GS write breakpoint GSM uses:
 
 * When the breakpoint saw no picture (a game that flips its buffers from an interrupt handler, or one that
@@ -228,7 +232,7 @@ Credit for the menu, silent pause, framebuffer restore (implemented here as its 
 ## Troubleshooting
 
 **Nothing happens when I press the combination.** Check, in order: the game has actually started
-(past the early boot logos); the Loader Core is OPL rather than Neutrino; Mode 6 is not set for this
+(past the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in an RA edition; Mode 6 is not set for this
 game; and — for the power-off combination specifically — the controller is in analog mode, since L3
 and R3 are the stick clicks. The screenshot combination uses **Up**, so it needs no analog mode.
 
@@ -312,5 +316,5 @@ original `dc04f59c`; migration console verification remains separate.
 ## See also
 
 * [CONTROLS.md](CONTROLS.md) — the full button reference
-* [NEUTRINO.md](NEUTRINO.md) — the alternative core, which has no IGR
+* [NEUTRINO.md](NEUTRINO.md) — the alternative core
 * [VCD.md](VCD.md) — PS1 titles and their own IGR behaviour

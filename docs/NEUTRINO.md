@@ -628,7 +628,8 @@ When a game's core is **Neutrino**:
   > 1080p mode used by the native OPL core.
   OPL compat **modes 1, 2, 4, 5, 6, 8 and 9** are greyed under Neutrino. Modes 1 (Accurate Reads),
   2 (Synchronous Reads) and 5 (DVD-DL) are NOP in Neutrino 1.9; modes 4 (Skip Videos), 6 (Disable
-  IGR), 8 (Slow Reads) and 9 (Seek Delay) are OPL-core features with no Neutrino equivalent.
+  IGR), 8 (Slow Reads) and 9 (Seek Delay) are OPL-core features with no equivalent in the official Neutrino.
+  RetroAchievements editions keep Mode 6: it switches off the in-game reset of the RA kit's Neutrino ([IGR.md](IGR.md)).
   **Mode 3 (Unhook Syscalls)** is shared and maps to `-gc=3`. Neutrino-only **Mode 7** (fix games
   that overrun an IOP buffer) maps to `-gc=7`, and Neutrino-only **Mode 10 (Fast Reads)** maps to
   `-gc=0` (Neutrino MODE0). The converter omits every unsupported/no-op flag, including stale
@@ -674,9 +675,11 @@ When a game's core is **Neutrino**:
   a field-flipping fix for shake/tear. The comp half is **never** emitted without a video mode (a
   bare `:<comp>` aborts Neutrino's boot), so the row greys out while the effective video mode is
   Off; **Default** follows the global **Settings** value.
-- **GSM, Cheats, PADEMU, OSD Language** panels are OPL-core-only; opening one shows
-  *"not used with the Neutrino core"* instead of editing dead options (use the Neutrino Video
-  picker above for video forcing).
+- **Controller Emulation, Controller Macros and OSD Settings** are for the OPL core; opening one shows
+  *"This setting is not used with the Neutrino core."* **GSM** opens the Compatibility screen, where the
+  Neutrino Video picker is.
+- **Cheat** works with both kits' Neutrino: RiptOPL writes the game's codes to `riptopl-cheats.toml` in the Neutrino
+  folder and passes `-cfg=riptopl-cheats`.
 - **VMC** and **Compatibility** stay available — both are honored under Neutrino. VMC becomes
   discrete `-mc0`/`-mc1` args on **BDM devices (USB/iLink/MX4SIO/exFAT HDD/UDPBD), MMCE and
   UDPFS**; the one exception is **APA HDD**, where no `-mc` args can be emitted (Neutrino has no
@@ -690,8 +693,9 @@ Args field and Neutrino Video picker are greyed (never read on the OPL path).
 
 > What Neutrino honors per game: the storage backend + image (`-bsd`/`-dvd`, automatic),
 > compat subset (`-gc`), VMC (`-mc0`/`-mc1`), `-logo`, and the free-text **Neutrino Launch
-> Args** (the catch-all for everything else, with `$`-disable). Cheats, GSM hacks, IGR/IGS,
-> PADEMU and OSD-language are OPL-embedded-core features with no Neutrino equivalent.
+> Args** (the catch-all for everything else, with `$`-disable), cheats (`-cfg`) and the virtual hard drive (`-ata0`).
+> The RA kit's Neutrino adds achievements (`-ra`) and in-game reset (`-igr`). In-game screenshots, controller
+> emulation and macros and the OSD language belong to the OPL core and have no Neutrino equivalent.
 
 ### VMC under Neutrino — how it actually works
 

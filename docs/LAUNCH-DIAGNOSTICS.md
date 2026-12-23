@@ -111,8 +111,8 @@ A missing master means defaults were used. "Hybrid not detected" can also mean
 the probe failed. These lines survive log rollover and require no extra disk probe.
 Check paths for personal information before sharing a log.
 
-Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
-on hardware.
+Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). Drive Status was
+checked on a PS2; the log was not.
 
 ## A useful controlled comparison
 
