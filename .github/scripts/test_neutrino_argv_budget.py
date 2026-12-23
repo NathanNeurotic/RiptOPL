@@ -7,6 +7,8 @@ warning. Autolaunch (no GUI) and the real handoff never ask.
 And the virtual hard drive's files: a path without a device is the game's own, and a file Neutrino could not
 open is left out and named while the menu is still there. A game over the network gets Neutrino's setup that lets it
 see that drive; the plain ones hide the expansion bay.
+
+And the in-game reset: only the RA kit's Neutrino has one, Mode 6 turns it off, and it never costs a start.
 """
 from pathlib import Path
 import re
@@ -79,6 +81,10 @@ static char sysNeutrinoRAArg[336], sysNeutrinoRAStartup[32]; /* set by sysNeutri
 static int sysNeutrinoRANetworkGame, sysNeutrinoRAHddGame;
 static void (*sysNeutrinoRANetDown)(void); /* the RA-only pre-handoff network release (unset here) */
 static int sysNeutrinoRADirOnNetwork(const char *p, const char *a) { (void)p; (void)a; return 0; }
+#define COMPAT_MODE_6 0x20
+#define IGR_COMBO_DEFAULT_MASK 0x0F09
+static int gIgrAltCombo, gIgrPowerCombo, sysNeutrinoIgr, raKit; /* raKit: this Neutrino is the RA kit's */
+static int sysNeutrinoRARuntime(const char *p, const char *a) { (void)p; (void)a; return raKit; }
 #endif
 static char lastArgs[14][256];
 static int netProtocol, hddSetups = 1; /* this Neutrino has the bsd-*-hdd.toml files */
@@ -163,6 +169,23 @@ static int setup(const char *driver, const char *path, const char *game, const c
     printf("FAIL setup for '%s' on %s: got '%s', want '%s'\n", game, driver, got, want);
     return 1;
 }
+
+#ifdef RETROACHIEVEMENTS
+/* The in-game reset's arguments of one launch, typed ones included: the preflight, then the real handoff. */
+static int reset(const char *driver, int modes, const char *game, const char *want)
+{
+    char got[sizeof(lastArgs)] = "";
+    int result = sysNeutrinoArgsPreflight(driver, "mass0:/DVD/Game.iso", "SLUS_123.45", modes, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL);
+    sysRunNeutrinoLaunch(driver, "mass0:/DVD/Game.iso", "SLUS_123.45", modes, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    for (int i = 0; i < lastArgc; i++)
+        if (!strncmp(lastArgs[i], "-igr", 4) || !strncmp(lastArgs[i], "-ra=", 4))
+            snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
+    if (result == 0 && !strcmp(got, want))
+        return 0;
+    printf("FAIL reset for '%s' on %s (modes %d): %d, got '%s', want '%s'\n", game, driver, modes, result, got, want);
+    return 1;
+}
+#endif
 
 int main(void)
 {
@@ -489,6 +512,28 @@ int main(void)
         failures++;
     }
     gNeutrinoArgs[0] = '\0';
+
+    const char *usual = "-igr=3849 -igrexit=rom0:OSDSYS -igroff=3846 ";
+    sysNeutrinoRAArg[0] = '\0';
+    failures += reset("usb", 0, "", ""); /* a stock Neutrino stops at an option it does not know */
+    raKit = 1;
+    failures += reset("usb", 0, "", usual);
+    failures += reset("usb", 0x20, "", "");
+    failures += reset("disc", 0, "", "");
+    failures += reset("usb", 0, "-igr=0", "-igr=3849 -igrexit=rom0:OSDSYS -igroff=3846 -igr=0 "); /* the last one counts */
+    gIgrAltCombo = 1; /* the old L3 + R3 setting */
+    failures += reset("usb", 0, "", "-igr=3846 -igrexit=rom0:OSDSYS -igroff=0 ");
+    gIgrAltCombo = 0x0305;
+    gIgrPowerCombo = 0x0306;
+    failures += reset("usb", 0, "", "-igr=773 -igrexit=rom0:OSDSYS -igroff=774 ");
+    gIgrAltCombo = gIgrPowerCombo = 0;
+    failures += reset("usb", 0, "-a -b -c -d", usual); /* 13 arguments: all of them fit */
+    failures += reset("usb", 0, "-a -b -c -d -e", "");
+    /* The achievements come first when only one of the two fits. */
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mc0:/a.wl");
+    snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");
+    raWarnings = 0;
+    failures += reset("usb", 0, "-a -b -c", "-ra=mc0:/a.wl ") + (raWarnings != 0);
 #endif
     return failures ? 1 : 0;
 }

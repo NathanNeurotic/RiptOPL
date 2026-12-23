@@ -1050,6 +1050,7 @@ static char sysNeutrinoRAArg[336], sysNeutrinoRAStartup[32];
 static int sysNeutrinoRANetworkGame;       // the game itself streams over the network (its transport owns SMAP)
 static int sysNeutrinoRAHddGame;           // an HDD (exFAT) game: the network shares the DEV9 with the drive (bsd-ata-net)
 static void (*sysNeutrinoRANetDown)(void); // the menu's network shutdown, given by the sources layer
+static int sysNeutrinoIgr;                 // this launch gets the RA kit's in-game reset (sysNeutrinoArgsPreflight)
 
 void sysNeutrinoSetRANetDown(void (*netDown)(void))
 {
@@ -1525,6 +1526,19 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // -- called by every device leg before deinitEx -- so a failure aborts to a live menu with a
     // toast instead of dying invisibly here, post-teardown. Nothing to do at this point.
 
+#ifdef RETROACHIEVEMENTS
+    // In-game reset with the OPL core's combos: 0x0F06 is L1+L2+R1+R2+L3+R3, the usual power-off and the old setting's
+    // reset. It can only restart the console, whatever IGR Path says. A typed -igr= comes later and wins.
+    static char igrArg[16], igrPowerArg[16], igrExitArg[] = "-igrexit=rom0:OSDSYS";
+    if (sysNeutrinoIgr && !physicalDisc && argc + 3 <= argvMax) {
+        snprintf(igrArg, sizeof(igrArg), "-igr=%d", gIgrAltCombo == 0 ? IGR_COMBO_DEFAULT_MASK : gIgrAltCombo == 1 ? 0x0F06 : gIgrAltCombo);
+        snprintf(igrPowerArg, sizeof(igrPowerArg), "-igroff=%d", gIgrPowerCombo ? gIgrPowerCombo : gIgrAltCombo ? 0 : 0x0F06);
+        argv[argc++] = igrArg;
+        argv[argc++] = igrExitArg;
+        argv[argc++] = igrPowerArg;
+    }
+#endif
+
     // Append user-supplied Neutrino flags: global defaults first, then the per-game
     // string (so a game can extend the global set). Both are tokenized on whitespace.
     int globalBreak = 0, gameBreak = 0;
@@ -1609,8 +1623,16 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
 
 int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *startup, int compatmask, int EnablePS2Logo, const char *neutrinoPath, const char *extraArgs, int neutrinoVideo, int neutrinoGsmComp, int neutrinoBsdfs, int bdDevNr, const neutrino_vmc_args_t *vmcArgs)
 {
+#ifdef RETROACHIEVEMENTS
+    sysNeutrinoIgr = !(compatmask & COMPAT_MODE_6) && sysNeutrinoRARuntime(neutrinoPath, extraArgs);
+#endif
     int result = sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 1);
 #ifdef RETROACHIEVEMENTS
+    // No room for the in-game reset's arguments: the game starts without them.
+    if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED && sysNeutrinoIgr) {
+        sysNeutrinoIgr = 0;
+        result = sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 1);
+    }
     // The RA handoff's two arguments must never cost the player the game: when they push the argv over
     // the launch budget, launch without them. Warn only when they were the cause.
     if (result < 0 && result != NEUTRINO_LAUNCH_DECLINED && sysNeutrinoRAArg[0] != '\0' && startup != NULL &&
