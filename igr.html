@@ -209,8 +209,7 @@ power or reset button is the way out of a game. The Neutrino in the RetroAchieve
 switch it on for every start with it:</p>
 <ul>
 <li>The reset and power-off combinations are the ones above or your own, and the console's power button works as above.</li>
-<li>It restarts the console. <b>IGR Path</b> and the screenshot are not available.</li>
-<li>With <b>In-Game Menu (Beta)</b> on, the reset combination opens that Neutrino's own small menu: Restart, Power Off, Cancel.</li>
+<li>It restarts the console at once. <b>IGR Path</b>, the screenshot and <b>In-Game Menu (Beta)</b> are not available, and an MMCE card stays on the game's card (<b>IGR Bootcard Slot(s)</b> is for the OPL core).</li>
 <li>Mode 6 switches it off for a game, and an <code>-igr=</code> typed in the launch arguments replaces RiptOPL's.</li>
 <li>It is left out for physical discs, and when the start has no room left for its arguments.</li>
 </ul>
@@ -287,7 +286,7 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 
 <h3 id="in-game-menu-limits">Where it works</h3>
 <ul>
-<li>Games on the <b>OPL core</b> only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE, UDPBD/UDPFS). The RetroAchievements kit's Neutrino has its own menu (<a href="#neutrino">see above</a>), and PS1 games use POPStarter's or Ember's own.</li>
+<li>Games on the <b>OPL core</b> only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE, UDPBD/UDPFS). PS1 games use POPStarter's or Ember's own.</li>
 <li>The menu draws into the picture the game is showing, found through the same GS write breakpoint GSM uses. <b>PCSX2 cannot show it</b> (no data breakpoints), so there the combination leaves the game as before; so does a game whose picture the menu cannot see or draw.</li>
 <li><b>The game goes quiet while the menu is open</b> and its sound goes on where it stopped when you resume: a small IOP module, <code>igrmbox.irx</code>, turns the SPU2's volume down and holds every voice. A game that streams PCM straight to the sound cores keeps that stream running, silently.</li>
 <li><b>Resume gives back the exact picture</b>: the pixels under the panel are kept in IOP memory and drawn back. A game that leaves the IOP too little free memory (up to 315 KB for a 640-wide picture) keeps the panel until it draws over it.</li>
