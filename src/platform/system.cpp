@@ -23,6 +23,7 @@
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
+#include "include/sysexec.h"
 #include "include/igrhdd.h"
 #include "include/igrexit_path.h"
 #ifdef RETROACHIEVEMENTS
@@ -1921,5 +1922,5 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     FlushCache(2);
 
     sysLaunchMark(LAUNCH_MARK_EXEC);
-    ExecPS2((void *)eh->entry, NULL, argc, argv);
+    sysExecPS2((void *)eh->entry, argc, argv);
 }

@@ -495,7 +495,7 @@ static void discCorePrepare() { assert(mmceCalls == 0); igrDrivers++; }
 static void sysAddHistoryRecord(const char *id) { assert(strcmp(id, "SLUS_201.74") == 0 && mmceCalls == 0); }
 static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); mmceCalls++; }
 static void deinit(int, int) { deinitCalls++; mmceCalls = 0; }
-static void LoadExecPS2(const char *elf, int argc, char **argv)
+static void sysLoadExecPS2(const char *elf, int argc, char **argv)
 {
     assert(strcmp(elf, "rom0:PS2LOGO") == 0 && argc == 1 && strcmp(argv[0], boot) == 0);
     original++;
