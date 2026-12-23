@@ -336,7 +336,7 @@ translations:
   VIEW_PS1: 즐겨찾기 PS1 게임 표시 중
   VIEW_ELF: 즐겨찾기 ELF 표시 중
   VIEW_ALL: 모든 즐겨찾기 게임 표시 중
-  VMC_FRAGMENTED_ON_CREATE: VMC를 만들었지만 조각나 있습니다. 메모리 카드 에뮬레이션에는 끊김 없는 파일 하나가 필요하므로, 실행할 때 이 VMC는 건너뛰고 실제 카드를 씁니다. 공간을 비운 뒤 다시 만들거나 다른 장치에서 복사해 오세요.
+  VMC_FRAGMENTED_ON_CREATE: VMC를 만들었지만 장치가 네이티브 코어가 처리할 수 있는 것보다 많은 조각으로 저장해, 실행 시 건너뛰고 실제 카드를 씁니다. 공간을 비운 뒤 다시 만들거나 다른 장치에서 복사해 오세요.
   KEYB_MOVE_CURSOR: 커서 이동
   TITLECOLOR: 게임 제목 색
   RA_CHECK_GAME: RetroAchievements 지원 확인

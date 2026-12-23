@@ -361,7 +361,7 @@ translations:
   VIEW_PS1: Menampilkan game PS1 berbintang
   VIEW_ELF: Menampilkan ELF berbintang
   VIEW_ALL: Menampilkan semua game berbintang
-  VMC_FRAGMENTED_ON_CREATE: VMC sudah dibuat, tetapi terfragmentasi. Emulasi kartu memori butuh satu file yang utuh tanpa putus, jadi VMC ini dilewati saat peluncuran dan kartu asli yang dipakai. Kosongkan ruang dan buat lagi, atau salin dari perangkat lain.
+  VMC_FRAGMENTED_ON_CREATE: VMC dibuat, tetapi perangkat menyimpannya dalam lebih banyak potongan daripada yang dapat dipetakan core bawaan, jadi akan dilewati saat peluncuran dan kartu asli yang dipakai. Kosongkan ruang dan buat lagi, atau salin dari perangkat lain.
   KEYB_MOVE_CURSOR: Gerakkan kursor
   TITLECOLOR: Warna Judul Game
   RA_CHECK_GAME: Periksa dukungan RetroAchievements

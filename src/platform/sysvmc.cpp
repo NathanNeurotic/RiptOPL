@@ -48,11 +48,11 @@
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioInit, fileXioExit, fileXioDevctl
-#include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _GET_FRAGLIST -- VMC contiguity probe
+#include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _GET_FRAGLIST -- VMC layout probe
 #include "include/ps2sdkapi_compat.h" // ps2sdk_get_iop_fd -- the ioctls above take the IOP-side fd
 #include "modules/vmc/genvmc/genvmc.h"     // createVMCparam_t, VMC_CREATE_PFS_RESERVE
 
-// VMC and memory-card checks for a launch (contiguity probe, creation via genvmc). Split out of system.cpp.
+// VMC and memory-card checks for a launch (layout probe, creation via genvmc). Split out of system.cpp.
 
 
 int sysCheckMC(void)
@@ -72,19 +72,19 @@ int sysCheckMC(void)
     return -11;
 }
 
-// Full path of the VMC whose creation was last STARTED, for sysVMCContiguity() to re-open once
+// Full path of the VMC whose creation was last STARTED, for sysVMCMapFits() to re-open once
 // genvmc reports the job finished. Recorded on the create path only: the VMC dialog re-probes with
 // createSize == 0 on every keystroke and deletes with -1, and either would otherwise clobber the
 // path the completion check needs. Creation is modal and one-at-a-time -- the same assumption
 // genvmc's own single-slot status devctl already makes -- so one slot is enough.
 static char gVMCCreatePath[256] = {0};
 
-// Did the VMC just created land as ONE contiguous chain? mcemu needs that, and genvmc does not
-// defragment, so on a used volume a fresh VMC can land in pieces -- which the user otherwise only
-// learns mid-launch, as an error about a card they thought they had just made.
+// Did the VMC just created land in few enough pieces? mcemu follows VMC_MAX_FRAGS of them, and genvmc
+// does not defragment, so on a used volume a fresh VMC can land in more -- which the user otherwise
+// only learns mid-launch, as an error about a card they thought they had just made.
 //
-// 1 contiguous, 0 FRAGMENTED, -1 unknown. bdmfs_fatfs CHECK_CHAIN collapses every non-single-fragment
-// result to 0, so query the fragment count instead. GET_LBA is probed first because MMCE also returns
+// 1 mcemu can map it, 0 TOO MANY PIECES, -1 unknown. bdmfs_fatfs CHECK_CHAIN only tells one fragment
+// from several, so query the fragment count instead. GET_LBA is probed first because MMCE also returns
 // success for unsupported ioctls WITHOUT writing the output: require GET_LBA to replace its sentinel
 // before trusting GET_FRAGLIST, or an unsupported query looks exactly like a fragmented file.
 const char *sysVMCCreatePath(void)
@@ -92,7 +92,7 @@ const char *sysVMCCreatePath(void)
     return gVMCCreatePath;
 }
 
-int sysVMCContiguity(void)
+int sysVMCMapFits(void)
 {
     u64 startingLBA = (u64)-1;
     int fd, iop_fd, fragments;
@@ -114,12 +114,10 @@ int sysVMCContiguity(void)
     fragments = fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
     close(fd);
 
-    LOG("SYSTEM VMC contiguity check on %s: fragments=%d\n", gVMCCreatePath, fragments);
-    if (fragments == 1)
-        return 1;
-    if (fragments > 1)
-        return 0;
-    return -1; // anything else is the ioctl itself failing, not a verdict about the file
+    LOG("SYSTEM VMC layout check on %s: fragments=%d\n", gVMCCreatePath, fragments);
+    if (fragments <= 0)
+        return -1; // the ioctl itself failing, not a verdict about the file
+    return fragments <= VMC_MAX_FRAGS;
 }
 
 // 1 the file is listed in its folder, 0 the whole folder was read and it is not there, -1 cannot tell

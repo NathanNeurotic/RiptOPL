@@ -224,8 +224,8 @@ constexpr int OPERATION_END = 4;
 static short vmc_refresh;
 static int vmc_operation;
 static statusVMCparam_t vmc_status;
-// Armed when the user starts a creation, cleared if they abort it. Gates the one-shot contiguity
-// report below so an aborted job -- whose file is gone -- never draws a complaint about its layout.
+// Armed when the user starts a creation, cleared if they abort it. Gates the one-shot layout
+// report below so an aborted job -- whose file is gone -- never draws a complaint about it.
 static short vmc_check_layout;
 // The card shown can be rebuilt (original #1015), and a rebuild job is the one running.
 static short vmc_rebuild_offer, vmc_rebuilding;
@@ -289,14 +289,14 @@ static int guiGameRefreshVMCConfig(item_list_t *support, char *name)
 }
 
 // What to tell the user about the VMC whose creation just finished for the native core: a language
-// string id, or -1 for nothing (usable, or the store cannot tell). BDM needs one unbroken file
-// (sysVMCContiguity); a card on the HDD needs a PFS block map native mcemu can hold (hddVMCMapFits).
+// string id, or -1 for nothing (usable, or the store cannot tell). A BDM card needs few enough pieces
+// (sysVMCMapFits), a card on the HDD a PFS block map native mcemu can hold (hddVMCMapFits).
 static int guiGameVMCLayoutWarning(void)
 {
     const char *path = sysVMCCreatePath();
     if (!strncmp(path, "pfs", 3))
         return hddVMCMapFits(path) == 0 ? _STR_VMC_PFS_LIMIT_ON_CREATE : -1;
-    return sysVMCContiguity() == 0 ? _STR_VMC_FRAGMENTED_ON_CREATE : -1;
+    return sysVMCMapFits() == 0 ? _STR_VMC_FRAGMENTED_ON_CREATE : -1;
 }
 
 static int guiGameVMCUpdater(int modified)
@@ -357,9 +357,9 @@ static int guiGameVMCCardPath(int id, item_list_t *support, const char *name, ch
     return prefix != NULL && (unsigned int)snprintf(path, size, "%sVMC/%s.bin", prefix, name) < (unsigned int)size;
 }
 
-// Offer Rebuild for a valid card the native core would skip at launch: a fragmented one on BDM, one
-// with too long a PFS map on the HDD. Only a definite verdict offers it; Neutrino maps cards its own
-// way, and other stores cannot say how a card lies.
+// Offer Rebuild for a valid card the native core would skip at launch: one in too many pieces on BDM,
+// one with too long a PFS map on the HDD. Only a definite verdict offers it; Neutrino maps cards its
+// own way, and other stores cannot say how a card lies.
 static void guiGameRefreshVMCRebuild(int id, item_list_t *support, config_set_t *configSet, const char *name, int sizeMb)
 {
     char path[256];

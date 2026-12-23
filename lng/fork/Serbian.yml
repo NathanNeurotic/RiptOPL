@@ -245,7 +245,7 @@ translations:
   VIEW_PS1: Prikazane su omiljene PS1 igre
   VIEW_ELF: Prikazani su omiljeni ELF-ovi
   VIEW_ALL: Prikazane su sve omiljene igre
-  VMC_FRAGMENTED_ON_CREATE: VMC je napravljen, ali je fragmentisan. Emulaciji memorijske kartice treba jedna neprekinuta datoteka, pa će ovaj VMC biti preskočen pri pokretanju i biće korišćena prava kartica. Oslobodite prostor i napravite ga ponovo, ili ga kopirajte sa drugog uređaja.
+  VMC_FRAGMENTED_ON_CREATE: VMC je napravljen, ali ga je uređaj sačuvao u više delova nego što izvorno jezgro može da mapira, pa će pri pokretanju biti preskočen i koristiće se prava kartica. Oslobodite prostor i napravite ga ponovo, ili ga kopirajte sa drugog uređaja.
   KEYB_MOVE_CURSOR: Pomeri kursor
   TITLECOLOR: Boja naslova igre
   RA_CHECK_GAME: Proveri podršku za RetroAchievements

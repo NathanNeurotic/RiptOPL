@@ -86,7 +86,7 @@ static int configWrite(config_set_t*) {writes++;return saveOk;}
 static const char *getGroupIdForTitleId(const char*) {return "GROUP";}
 static const char *_l(int) {return "message";}
 static int guiMsgBox(const char*,int,void*) {dialogs++;return 0;}
-static int sysVMCContiguity() {contiguity++;return chain;}
+static int sysVMCMapFits() {contiguity++;return chain;}
 static const char *sysVMCCreatePath() {return "mass0:/VMC/GROUP_0.bin";}
 static int hddVMCMapFits(const char*) {assert(0);return 1;}
 static void readPads() {}

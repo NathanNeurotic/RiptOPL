@@ -613,8 +613,8 @@ GPT/exFAT. This section applies to MMCE and MX4SIO SD setups, USB storage, and i
 > [MX4SIO game-launch notes](docs/MX4SIO.md) if a launch fails.
 
 **Fragmentation:** copy games one after the other onto a drive with enough free space, so each file lies in one piece. OPL's
-core handles up to 64 pieces across a game's image parts; Neutrino counts the ISO and its VMCs together. If RiptOPL reports
-that a game is too fragmented, copy it again, or defragment the drive on the PC.
+core handles up to 64 pieces across a game's image parts, and up to 64 in each VMC; Neutrino counts the ISO and its VMCs
+together. If RiptOPL reports that a game is too fragmented, copy it again, or defragment the drive on the PC.
 
 **FAT32** holds no file larger than 4 GB: such games must use the USBExtreme format (see the OPLUtil or USBUtil programs) or an
 exFAT drive.

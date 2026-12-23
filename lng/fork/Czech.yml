@@ -335,7 +335,7 @@ translations:
   VIEW_PS1: Zobrazeny oblíbené hry PS1
   VIEW_ELF: Zobrazeny oblíbené ELF
   VIEW_ALL: Zobrazeny všechny oblíbené hry
-  VMC_FRAGMENTED_ON_CREATE: VMC byla vytvořena, ale je fragmentovaná. Emulace paměťové karty potřebuje jeden souvislý soubor, takže se tato VMC při spuštění přeskočí a použije se skutečná karta. Uvolněte místo a vytvořte ji znovu, nebo ji zkopírujte z jiného zařízení.
+  VMC_FRAGMENTED_ON_CREATE: VMC byla vytvořena, ale zařízení ji uložilo do více kusů, než nativní jádro dokáže namapovat, takže bude při spuštění přeskočena a použije se skutečná karta. Uvolněte místo a vytvořte ji znovu, nebo ji zkopírujte z jiného zařízení.
   KEYB_MOVE_CURSOR: Posunout kurzor
   TITLECOLOR: Barva názvů her
   RA_CHECK_GAME: Zkontrolovat podporu RetroAchievements

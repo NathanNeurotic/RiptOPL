@@ -136,6 +136,9 @@ typedef uint64_t u64;
 MCEMU_SIDE = COMMON + r'''
 #define MCEMU_PORTS 2
 #define PAGE 512
+#ifdef BDM_DRIVER
+#include "bdm_map.h"
+#endif
 @TYPES@
 @IMPORTS@
 #include "sim.h"
@@ -464,7 +467,8 @@ mmce_fps = '\n'.join(re.search(r'^int \(\*fp_mmcedrv_' + name + r'\)\([^;]*\);$'
                      for name in ('read', 'write', 'lseek'))
 VARIANTS = [
     ('BDM', 'BDM_DRIVER', 'modules/mcemu/device-bdm.c', 2,
-     'vmcSpec[0].stsec = sim_base();', 'u64 sim_base(void);',
+     'vmcSpec[0].map.count = 1; vmcSpec[0].map.frags[0].sector = sim_base(); vmcSpec[0].map.frags[0].count = SIM_PAGES;',
+     'u64 sim_base(void);',
      BDM_SIM.replace('@DRIVER@', definition(cdvdman_bdm, 'bdm_readSector') + '\n' + definition(cdvdman_bdm, 'bdm_writeSector'))
             .replace('@DIRECT@', BDM_DIRECT if bdm_returns_int else 'int sim_direct(void) { return 0; }')),
     ('MMCE', 'MMCE_DRIVER', 'modules/mcemu/device-mmce.c', 3,
@@ -475,14 +479,16 @@ VARIANTS = [
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     (directory / 'sim.h').write_text(SIM_H, encoding='utf-8')
+    (directory / 'usbhdfsd-common.h').write_text('typedef struct { u64 sector; u32 count; } __attribute__((packed)) bd_fragment_t;\n', encoding='utf-8')
     for name, define, device, modes, setup, setup_decl, sim in VARIANTS:
         imported = '\n'.join(prototype(utils, fn) + ';' for fn, spec in SIGNATURES.items() if spec[0] == define)
         side = (MCEMU_SIDE.replace('@TYPES@', TYPES).replace('@IMPORTS@', imported)
                 .replace('@XORTABLE@', XORTABLE).replace('@MCEMU_PROTOTYPES@', MCEMU_PROTOTYPES)
                 .replace('@HELPERS@', HELPERS).replace('@MC_CONFIGURE@', definition(mcemu_io, 'mc_configure'))
                 .replace('@MCEMU_CODE@', MCEMU_CODE)
-                .replace('@DEVICE@', definition(read(device), 'DeviceWritePage') + '\n' + definition(read(device), 'DeviceReadPage')
-                          + ('\n' + definition(read(device), 'DeviceWritePages') if define == 'BDM_DRIVER' else ''))
+                .replace('@DEVICE@', '\n'.join(definition(read(device), fn) for fn in (
+                    ('transferPages', 'DeviceWritePage', 'DeviceReadPage', 'DeviceWritePages') if define == 'BDM_DRIVER'
+                    else ('DeviceWritePage', 'DeviceReadPage'))))
                 .replace('@SETUP@', setup).replace('@NAME@', name)
                 .replace('@EXTRA@', 'assert(sim_direct()); /* multi-sector and missing-driver edges */'))
         side = side.replace('#include "sim.h"', '#include "sim.h"\n' + setup_decl + '\n#define SIM_MODES ' + str(modes), 1)
@@ -491,7 +497,7 @@ with tempfile.TemporaryDirectory() as directory:
         cdvdman_c.write_text(sim, encoding='utf-8')
         binary = directory / (name + '.exe')
         flags = ['-std=gnu99', '-Wall', '-Wextra', '-Werror', '-Wno-sign-compare', '-Wno-unused-function',
-                 '-D' + define, '-I' + str(directory)]
+                 '-D' + define, '-I' + str(directory), '-I' + str(ROOT / 'modules/mcemu')]
         if os.name != 'nt':
             flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-fno-omit-frame-pointer']
         built = subprocess.run([os.environ.get('CC', 'gcc'), *flags, str(mcemu_c), str(cdvdman_c), '-o', str(binary)],

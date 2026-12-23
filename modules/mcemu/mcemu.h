@@ -22,6 +22,9 @@
 
 #include "mcemu_utils.h"
 #include "device.h"
+#ifdef BDM_DRIVER
+#include "bdm_map.h"
+#endif
 
 #define MODNAME "mcemu"
 
@@ -104,10 +107,6 @@ typedef struct _McImageSpec
 {
     int active; /* Activation flag */
 
-#ifdef BDM_DRIVER
-    u64 stsec; /* Vmc file start sector */
-#endif
-
 #ifdef HDD_DRIVER
     apa_parts parts[5];    /* Vmc file Apa partitions */
     pfs_blocks blocks[10]; /* Vmc file Pfs inode blocks */
@@ -124,6 +123,10 @@ typedef struct _McImageSpec
 
     int flags;    /* Memory Card Flags */
     McSpec cspec; /* Memory Card Spec */
+
+#ifdef BDM_DRIVER
+    bdm_vmc_map_t map; /* Vmc file sectors; the layout is bdm_vmc_infos_t in include/bdmsupport.h */
+#endif
 } McImageSpec;
 
 /* Descriptor for a virtual memory card */

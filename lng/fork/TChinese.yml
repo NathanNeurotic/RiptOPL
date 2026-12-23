@@ -346,7 +346,7 @@ translations:
   VIEW_PS1: 顯示最愛的 PS1 遊戲
   VIEW_ELF: 顯示最愛的 ELF
   VIEW_ALL: 顯示全部最愛遊戲
-  VMC_FRAGMENTED_ON_CREATE: VMC 已建立，但有磁碟碎片。記憶卡模擬需要一個連續的檔案，所以啟動時會略過這個 VMC，改用實體記憶卡。請騰出空間後重新建立，或從其他裝置複製一個過來。
+  VMC_FRAGMENTED_ON_CREATE: VMC 已建立，但裝置將其存成的片段數超過原生核心能對應的數量，因此啟動時會略過它並使用實體記憶卡。請騰出空間後重新建立，或從其他裝置複製一個過來。
   KEYB_MOVE_CURSOR: 移動游標
   TITLECOLOR: 遊戲標題顏色
   RA_CHECK_GAME: 檢查 RetroAchievements 支援

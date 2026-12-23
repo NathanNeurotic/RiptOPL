@@ -32,7 +32,7 @@ static struct
 
 int vmcRebuildLayout(const char *path, int sizeMb)
 {
-    u64 startingLBA;
+    bdm_vmc_map_t map;
     int fd, fragments, verdict;
 
     if (!strncmp(path, "pfs", 3))
@@ -41,7 +41,7 @@ int vmcRebuildLayout(const char *path, int sizeMb)
     fd = open(path, O_RDONLY);
     if (fd < 0)
         return -1;
-    verdict = bdmCheckNativeVmcLayout(ps2sdk_get_iop_fd(fd), sizeMb, (u64)-1, &startingLBA, &fragments); // reach: checked at launch
+    verdict = bdmCheckNativeVmcLayout(ps2sdk_get_iop_fd(fd), sizeMb, (u64)-1, &map, &fragments); // reach: checked at launch
     close(fd);
     LOG("VMC rebuild layout of %s: reason=%d fragments=%d\n", path, verdict, fragments);
     if (verdict == NATIVE_VMC_OK)

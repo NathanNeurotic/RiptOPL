@@ -39,7 +39,7 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
 '''
 iop += genvmc[genvmc.index('static int genvmc_init(iop_device_t *dev)\n{'):genvmc.index('int _start(')]
 ee = rebuild[rebuild.index('static struct\n{'):]
-layout = function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
+layout = function(bdm, 'static int bdmFragsOverlap(') + function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
 
 program = r'''
 #include <assert.h>
@@ -60,7 +60,7 @@ typedef uint16_t u16;
 typedef int16_t s16;
 typedef uint32_t u32;
 typedef uint64_t u64;
-typedef struct {u64 sector; unsigned int count;} bd_fragment_t;
+#include "bdm_map.h"
 struct block_device {u64 sectorOffset;};
 static struct block_device device;
 static unsigned char *disk;
@@ -189,8 +189,6 @@ static void ExitDeleteThread(void) {}
 #undef ioctl2
 
 /* ---- EE fileXio: the bdmfs ioctls the launch uses, and directory reads ---- */
-#define USBMASS_IOCTL_GET_LBA 1
-#define USBMASS_IOCTL_GET_FRAGLIST 2
 static int ee_open(const char *name, int flags) { assert(flags == O_RDONLY); return fs_open(name, flags); }
 static int ps2sdk_get_iop_fd(int fd) { return fd; }
 static int fileXioIoctl2(int fd, int cmd, void *in, unsigned int insize, void *out, unsigned int outsize)
@@ -389,11 +387,13 @@ with tempfile.TemporaryDirectory() as temp:
     # MinGW defines _WIN32 but the library's VC-only integer branch is not GCC.
     header = build / 'ff.h'
     header.write_text(header.read_text().replace('#if defined(_WIN32)', '#if defined(_MSC_VER)'))
+    (build / 'usbhdfsd-common.h').write_text('typedef struct {u64 sector; u32 count;} __attribute__((packed)) bd_fragment_t;\n'
+                                             '#define USBMASS_IOCTL_GET_LBA 1\n#define USBMASS_IOCTL_GET_FRAGLIST 2\n')
     c, exe = build / 'rebuild.c', build / 'rebuild.exe'
     c.write_text(program.replace('@WALKER@', walker).replace('@ALLOCATION@', allocation)
                  .replace('@IOP@', iop).replace('@EE@', ee).replace('@LAYOUT@', layout), encoding='utf-8')
     subprocess.run(['gcc', '-std=gnu99', '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter',
                     '-Wno-sign-compare', '-Wno-unused-const-variable', '-Wno-format-truncation',
-                    '-I', str(build), '-I', str(root / 'include'), '-I', str(root / 'modules/vmc/genvmc'),
+                    '-I', str(build), '-I', str(root / 'include'), '-I', str(root / 'modules/vmc/genvmc'), '-I', str(root / 'modules/mcemu'),
                     str(c), str(build / 'ff.c'), str(build / 'ffunicode.c'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=180)

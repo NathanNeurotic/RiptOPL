@@ -336,7 +336,7 @@ translations:
   VIEW_PS1: お気に入りの PS1 ゲームを表示中
   VIEW_ELF: お気に入りの ELF を表示中
   VIEW_ALL: お気に入りのゲームをすべて表示中
-  VMC_FRAGMENTED_ON_CREATE: VMC を作成しましたが、断片化しています。メモリーカードのエミュレーションには途切れのない 1 つのファイルが必要なため、起動時にこの VMC は使われず、実際のカードが使われます。空きを作ってから作り直すか、別のデバイスからコピーしてください。
+  VMC_FRAGMENTED_ON_CREATE: VMCを作成しましたが、デバイスがネイティブコアで扱える数より多くの断片に分けて保存したため、起動時はスキップされ本物のカードが使われます。空きを作ってから作り直すか、別のデバイスからコピーしてください。
   KEYB_MOVE_CURSOR: カーソル移動
   TITLECOLOR: ゲームタイトルの色
   RA_CHECK_GAME: RetroAchievements の対応を確認

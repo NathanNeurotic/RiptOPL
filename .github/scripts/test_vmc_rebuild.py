@@ -40,7 +40,7 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
 '''
 iop += genvmc[genvmc.index('static int genvmc_init(iop_device_t *dev)\n{'):genvmc.index('int _start(')]
 ee = rebuild[rebuild.index('static struct\n{'):]
-layout = function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
+layout = function(bdm, 'static int bdmFragsOverlap(') + function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
 
 program = r'''
 #include <assert.h>
@@ -60,6 +60,8 @@ typedef uint16_t u16;
 typedef int16_t s16;
 typedef uint32_t u32;
 typedef uint64_t u64;
+#include "bdm_map.h"
+#define TOO_MANY (VMC_MAX_FRAGS + 1) /* pieces of a card the launch cannot map */
 #define O_RDONLY 0
 #define O_RDWR 2
 #define O_CREAT 0x200
@@ -256,9 +258,6 @@ static void runWorker(void) { void (*entry)(void *) = pending; pending = NULL; i
 #undef ioctl2
 
 /* ---- EE: fileXio over the same filesystem ---- */
-#define USBMASS_IOCTL_GET_LBA 1
-#define USBMASS_IOCTL_GET_FRAGLIST 2
-typedef struct { u64 sector; u32 count; } bd_fragment_t;
 static int ee_open(const char *name, int flags) { assert(flags == O_RDONLY); vfile *f = lookup(name); return f ? newfd(f) : -ENOENT; }
 static int ee_close(int fd) { fdfile(fd); fds[fd].used = 0; return 0; }
 static int ps2sdk_get_iop_fd(int fd) { return fd; }
@@ -272,9 +271,10 @@ static int fileXioIoctl2(int fd, int cmd, void *in, unsigned int insize, void *o
         return 0;
     }
     assert(cmd == USBMASS_IOCTL_GET_FRAGLIST);
-    if (f->fragments == 1 && outsize >= sizeof(bd_fragment_t)) {
-        ((bd_fragment_t *)out)->sector = 0x800;
-        ((bd_fragment_t *)out)->count = f->size / 512;
+    /* fragments pieces with a gap after each, the last one taking the rest of the file */
+    for (int i = 0, each = f->size / 512 / (f->fragments > 0 ? f->fragments : 1); i < f->fragments && (i + 1) * sizeof(bd_fragment_t) <= outsize; i++) {
+        ((bd_fragment_t *)out)[i].sector = 0x800 + i * (each + 1);
+        ((bd_fragment_t *)out)[i].count = i == f->fragments - 1 ? f->size / 512 - i * each : each;
     }
     return f->fragments;
 }
@@ -377,7 +377,7 @@ static void reset(const char *name, int onPfs)
         original[i] = (unsigned char)(i * 7 + (i >> 9));
     memcpy(f->data, original, CARD);
     f->size = CARD;
-    f->fragments = 5;
+    f->fragments = TOO_MANY;
 }
 static int same(const char *name)
 {
@@ -404,7 +404,7 @@ static int run(int sizeMb)
 static void unchanged(void)
 {
     CHECK(same(card), "the card keeps every byte under its own name");
-    CHECK(lookup(card)->fragments == 5, "the card is the original file");
+    CHECK(lookup(card)->fragments == TOO_MANY, "the card is the original file");
     CHECK(lookup(copyName) == NULL, "no copy is left behind");
     CHECK(lookup(backupName) == NULL, "no backup is made");
     CHECK(cardRemoved == 0 && backupRemoved == 0, "no .bin or .bak was ever removed");
@@ -412,6 +412,13 @@ static void unchanged(void)
 
 int main(void)
 {
+    /* The launch maps a BDM card in up to VMC_MAX_FRAGS pieces, so it is not offered a rebuild. */
+    reset("bdm_few_pieces", 0);
+    lookup(card)->fragments = VMC_MAX_FRAGS;
+    CHECK(vmcRebuildLayout(card, 8) == 1, "a card in as many pieces as the map holds needs no rebuild");
+    lookup(card)->fragments = 2;
+    CHECK(vmcRebuildLayout(card, 8) == 1, "nor does one in two");
+
     for (int onPfs = 0; onPfs < 2; onPfs++) {
         reset(onPfs ? "pfs_success" : "bdm_success", onPfs);
         CHECK(vmcRebuildLayout(card, 8) == 0, "the fragmented card is offered for a rebuild");
@@ -601,9 +608,11 @@ with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     cfile, exe = temp / 'rebuild.c', temp / 'rebuild.exe'
     cfile.write_text(program, encoding='utf-8')
+    (temp / 'usbhdfsd-common.h').write_text('typedef struct { u64 sector; u32 count; } __attribute__((packed)) bd_fragment_t;\n'
+                                            '#define USBMASS_IOCTL_GET_LBA 1\n#define USBMASS_IOCTL_GET_FRAGLIST 2\n', encoding='utf-8')
     subprocess.run(['gcc', '-std=gnu99', '-O1', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', '-Wno-unused-parameter',
-                    '-Wno-sign-compare', '-Wno-unused-const-variable', '-I', str(root / 'include'), '-I', str(root / 'modules/vmc/genvmc'),
-                    str(cfile), '-o', str(exe)], check=True)
+                    '-Wno-sign-compare', '-Wno-unused-const-variable', '-I', str(temp), '-I', str(root / 'include'),
+                    '-I', str(root / 'modules/vmc/genvmc'), '-I', str(root / 'modules/mcemu'), str(cfile), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=120)
 
 # The dialog (src/ui/guigame.cpp): Rebuild is offered only for a valid native-core card on BDM or the

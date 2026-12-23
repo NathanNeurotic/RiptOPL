@@ -375,7 +375,7 @@ translations:
   VIEW_PS1: Ipinapakita ang mga paboritong PS1 na laro
   VIEW_ELF: Ipinapakita ang mga paboritong ELF
   VIEW_ALL: Ipinapakita ang lahat ng paborito
-  VMC_FRAGMENTED_ON_CREATE: Nagawa ang VMC, pero fragmented ito. Kailangan ng memory card emulation ng isang tuloy-tuloy na file, kaya lalaktawan ang VMC na ito sa paglulunsad at ang tunay na card ang gagamitin. Magbakante ng espasyo at gawin itong muli, o kopyahin mula sa ibang device.
+  VMC_FRAGMENTED_ON_CREATE: Nagawa ang VMC, pero hinati ito ng device sa mas maraming piraso kaysa kayang i-map ng native core, kaya lalaktawan ito sa paglunsad at ang totoong card ang gagamitin. Magbakante ng espasyo at gawin itong muli, o kopyahin mula sa ibang device.
   KEYB_MOVE_CURSOR: Ilipat ang cursor
   TITLECOLOR: Kulay ng pamagat ng laro
   RA_CHECK_GAME: Tingnan ang suporta sa RetroAchievements

@@ -344,7 +344,7 @@ translations:
   VIEW_PS1: Kedvenc PS1 játékok láthatók
   VIEW_ELF: Kedvenc ELF-ek láthatók
   VIEW_ALL: Minden kedvenc játék látható
-  VMC_FRAGMENTED_ON_CREATE: A VMC elkészült, de töredezett. A memóriakártya-emulációhoz egyetlen összefüggő fájl kell, ezért ez a VMC indításkor kimarad, és a valódi kártya lesz használva. Szabadíts fel helyet, és készítsd el újra, vagy másold át egy másik eszközről.
+  VMC_FRAGMENTED_ON_CREATE: A VMC elkészült, de az eszköz több darabban tárolta, mint amennyit a natív mag kezelni tud, ezért indításkor kimarad, és a valódi kártya lesz használva. Szabadíts fel helyet, és készítsd el újra, vagy másold át egy másik eszközről.
   KEYB_MOVE_CURSOR: Kurzor mozgatása
   TITLECOLOR: Játékcímek színe
   RA_CHECK_GAME: RetroAchievements támogatás ellenőrzése

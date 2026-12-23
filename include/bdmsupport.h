@@ -7,16 +7,17 @@
 constexpr int BDM_PS1_SCAN_RETRY_MAX = 15;
 
 #include "include/mcemu.h"
+#include "modules/mcemu/bdm_map.h"
 
 #define BDM_DEVICE_ROOT_MAX 32
 #define BDM_PREFIX_MAX      96
 
 typedef struct
 {
-    int active;       /* Activation flag */
-    u64 start_sector; /* Start sector of vmc file */
-    int flags;        /* Card flag */
-    vmc_spec_t specs; /* Card specifications */
+    int active;        /* Activation flag */
+    int flags;         /* Card flag */
+    vmc_spec_t specs;  /* Card specifications */
+    bdm_vmc_map_t map; /* Sectors of the vmc file */
 } bdm_vmc_infos_t;
 
 #define MAX_BDM_DEVICES BDM_MODE_COUNT
@@ -162,8 +163,10 @@ int bdmIsReadOnlyPath(const char *path);           // 1 if a "massN:..." path is
 bool bdmNetRequiresExplicitOpl(int protocol);
 int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol);
 int bdmDefaultCoreForMode(int mode);
-// Native-core verdict (NATIVE_VMC_*) on an open VMC: one extent covering the card, below sector `limit`.
-int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, int *fragments);
+// Native-core verdict (NATIVE_VMC_*) on an open VMC: at most VMC_MAX_FRAGS pieces that cover the card, share no
+// sector and lie below sector `limit`. On NATIVE_VMC_OK `map` holds them, cut to the card's own size; otherwise its
+// count is 0. `fragments` gets the file's own count, or the driver's error.
+int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, bdm_vmc_map_t *map, int *fragments);
 
 // Re-evaluate every BDM device's presence + page visibility on the next refresh (bumps the latch
 // generation). Call after a device-enable toggle so a latched-hidden tab re-shows without a replug.

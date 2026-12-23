@@ -357,7 +357,7 @@ translations:
   VIEW_PS1: Duke shfaqur lojërat PS1 të preferuara
   VIEW_ELF: Duke shfaqur ELF-et e preferuara
   VIEW_ALL: Duke shfaqur të gjitha të preferuarat
-  VMC_FRAGMENTED_ON_CREATE: VMC u krijua, por është i fragmentuar. Emulimi i kartës së memories ka nevojë për një skedar të pandërprerë, ndaj ky VMC do të anashkalohet në nisje dhe do të përdoret karta e vërtetë. Liro hapësirë dhe krijoje përsëri, ose kopjo një nga një pajisje tjetër.
+  VMC_FRAGMENTED_ON_CREATE: VMC u krijua, por pajisja e ruajti në më shumë copa nga sa mund të hartëzojë bërthama vendase, ndaj do të anashkalohet në nisje dhe do të përdoret karta e vërtetë. Liro hapësirë dhe krijoje përsëri, ose kopjo një nga një pajisje tjetër.
   KEYB_MOVE_CURSOR: Lëviz kursorin
   TITLECOLOR: Ngjyra e titullit të lojës
   RA_CHECK_GAME: Kontrollo mbështetjen e RetroAchievements

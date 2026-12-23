@@ -19,8 +19,8 @@ APA HDD games under Neutrino have no supported VMC path, so those are skipped
 too. Favorites resolve the owning source before applying this policy.
 The core that runs the game (its own Loader Core, or the default for its source) also governs VMC checks and warnings.
 The VMC configuration dialogs resolve the effective launch core for the selected
-title, ensuring games launching through Neutrino suppress native mcemu single-extent
-fragmentation warnings on card creation.
+title, ensuring games launching through Neutrino suppress the native core's
+too-many-pieces warning on card creation.
 
 Creation shows progress and accepts the configured Cancel button. Cancellation
 keeps the menu open and does not assign the card. The formatter removes its
@@ -65,14 +65,14 @@ Host image tests cover FAT32 and exFAT; console acceptance is still required.
 
 ## Rebuilding a card the native core cannot map
 
-A card that already holds saves but is too fragmented for the native core (on BDM: more than one extent; on the HDD: a PFS map longer than native mcemu holds) is skipped at launch. The per-game VMC dialog shows such a card as **Too fragmented for the native core** and offers a **Rebuild** button. It appears only for a valid 8/16/32/64 MB card on a BDM (FAT32/exFAT) or HDD source whose game uses the native core, and only when the layout check gives a definite answer; Neutrino maps cards its own way, and other stores cannot say how a card lies.
+A card that already holds saves but is too fragmented for the native core (on BDM: more than 64 pieces; on the HDD: a PFS map longer than native mcemu holds) is skipped at launch. The per-game VMC dialog shows such a card as **Too fragmented for the native core** and offers a **Rebuild** button. It appears only for a valid 8/16/32/64 MB card on a BDM (FAT32/exFAT) or HDD source whose game uses the native core, and only when the layout check gives a definite answer; Neutrino maps cards its own way, and other stores cannot say how a card lies.
 
 Rebuild asks for confirmation, then:
 
 1. With the card in place, a `VMC/<name>.new` left beside it by an interrupted rebuild is deleted. No `.bak` is ever made; one left by an older build is not touched and does not block the rebuild.
 2. genvmc creates `VMC/<name>.new` exclusively, with the same reservation a new card gets: on BDM the whole card as one extent through the versioned driver API (no room means the job stops at once); on the HDD every zone in one PIOCALLOC request, and here a refusal also stops the job.
 3. genvmc copies every byte of the card into the copy, then reads both back and compares them byte for byte. On BDM the driver then confirms one extent.
-4. The loader runs the launch's own layout check on the copy (BDM: one extent covering the card; HDD: the PFS map fits).
+4. The loader runs the launch's own layout check on the copy (BDM: its pieces fit the map and cover the card; HDD: the PFS map fits).
 5. Only then does the copy take the card's name. On the HDD one rename replaces the card, and the PFS cache is committed after it. On FAT32 and exFAT a rename cannot replace a file, so the card is deleted and the copy renamed right after.
 
 Until that last step the card is only ever opened read-only. On any failure or cancellation before it, only the `.new` file this rebuild created is removed, and the card is left as it was. Not enough unbroken free space for the temporary copy is reported as such, with nothing changed. The rebuild needs free space for one copy of the card while it runs and leaves nothing behind. A copy is removed only while the card is confirmed under its own name. If the rename fails after the card was deleted, the verified copy is kept as `VMC/<name>.new` and the dialog says so. If power is lost between the delete and the rename, `VMC/<name>.new` holds every save, and the loader gives it the card's name the next time it looks for the card. On the HDD, if PFS cannot commit the swap, the dialog says the change was not confirmed instead of reporting success.
