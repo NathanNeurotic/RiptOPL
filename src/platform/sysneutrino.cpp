@@ -1239,7 +1239,8 @@ static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *d
             if (!host::ui().confirmId(_STR_NEUTRINO_DRIVE_CREATE, file))
                 continue;
             message = _STR_NEUTRINO_DRIVE_NOT_CREATED;
-            if (driveFileCreate(file))
+            // Asked again: it may have been copied there while the question was open.
+            if ((fd = open(file, O_RDONLY)) < 0 && driveFileCreate(file))
                 fd = open(file, O_RDONLY);
         }
         if (fd >= 0) {

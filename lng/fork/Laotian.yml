@@ -1207,4 +1207,4 @@ translations:
   HINT_NEUTRINO_HDD: "ໃຫ້ເກມນີ້ມີ HDD PS2, ສຳລັບເກມຈຳນວນໜ້ອຍ ທີ່ໃຊ້ HDD: ໄຟລ໌ HDD/hdd0.img ໃນອຸປະກອນ ດຽວກັນກັບເກມ. ຖ້າບໍ່ມີ, RiptOPL ຈະສະເໜີສ້າງມັນ (ບໍ່ແມ່ນໃນ MMCE). ໃຊ້ບໍ່ໄດ້ກັບ HDD ພາຍໃນ, SMB ຫຼື NFS."
   NEUTRINO_DRIVE_CREATE: "ໄຟລ໌ HDD ສະເໝືອນ ຂອງເກມນີ້ ຍັງບໍ່ມີ. ສ້າງ HDD ເປົ່າ 40 GB ບໍ? ຖ້າບໍ່ມີ, ເກມຈະເລີ່ມ ໂດຍບໍ່ມີ HDD."
   NEUTRINO_DRIVE_CREATING: "ກຳລັງສ້າງ HDD ສະເໝືອນ..."
-  NEUTRINO_DRIVE_NOT_CREATED: "ບໍ່ໄດ້ສ້າງ HDD ສະເໝືອນ, ເກມຈະເລີ່ມ ໂດຍບໍ່ມີມັນ. ຕ້ອງການ ພື້ນທີ່ຫວ່າງ 40 GB ທີ່ຕິດຕໍ່ກັນ, ແລະ USB ຫຼື SD ຕ້ອງເປັນ exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "ບໍ່ໄດ້ສ້າງ HDD ສະເໝືອນ, ເກມຈະເລີ່ມ ໂດຍບໍ່ມີມັນ. ຕ້ອງການ ພື້ນທີ່ຫວ່າງ 40 GB. ໃນ USB, SD ຫຼື iLink ພື້ນທີ່ ຕ້ອງຕິດຕໍ່ກັນ, ແລະ ຕ້ອງເປັນ exFAT."

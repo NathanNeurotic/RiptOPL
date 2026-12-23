@@ -1155,4 +1155,4 @@ translations:
   HINT_NEUTRINO_HDD: "Ger det här spelet en PS2-hårddisk, för de få spel som använder en: filen HDD/hdd0.img på spelets egen enhet. Saknas den erbjuder RiptOPL att skapa den (inte på MMCE). Går inte på den interna HDD:n, SMB eller NFS."
   NEUTRINO_DRIVE_CREATE: "Filen för det här spelets virtuella HDD finns inte än. Skapa en tom disk på 40 GB? Utan den startar spelet utan hårddisk."
   NEUTRINO_DRIVE_CREATING: "Skapar den virtuella HDD:n..."
-  NEUTRINO_DRIVE_NOT_CREATED: "Den virtuella HDD:n skapades inte, så spelet startar utan den. Den behöver 40 GB ledigt utrymme i ett stycke, och en USB- eller SD-enhet måste vara exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "Den virtuella HDD:n skapades inte, så spelet startar utan den. Den behöver 40 GB ledigt utrymme. På en USB-, SD- eller iLink-enhet måste det vara i ett stycke och enheten måste vara exFAT."

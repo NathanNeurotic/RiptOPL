@@ -1185,4 +1185,4 @@ overrides:
   HINT_GUEST: Kosongkan untuk Tamu
   NEUTRINO_DRIVE_CREATE: "File HDD virtual game ini belum ada. Buat drive kosong 40 GB? Tanpa itu, game dimulai tanpa hard drive."
   NEUTRINO_DRIVE_CREATING: "Membuat HDD virtual..."
-  NEUTRINO_DRIVE_NOT_CREATED: "HDD virtual tidak dibuat, jadi game dimulai tanpanya. Perlu 40 GB ruang kosong dalam satu bagian, dan drive USB atau SD harus exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "HDD virtual tidak dibuat, jadi game dimulai tanpanya. Perlu 40 GB ruang kosong. Di drive USB, SD atau iLink ruang itu harus satu bagian dan drive-nya exFAT."

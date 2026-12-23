@@ -1182,4 +1182,4 @@ translations:
   HINT_NEUTRINO_HDD: "Cho trò chơi này một ổ cứng PS2, dành cho số ít trò chơi dùng ổ cứng: tệp HDD/hdd0.img trên chính thiết bị của trò chơi. Nếu thiếu, RiptOPL đề nghị tạo tệp (không có trên MMCE). Không dùng được trên HDD trong, SMB hoặc NFS."
   NEUTRINO_DRIVE_CREATE: "Tệp HDD ảo của trò chơi này chưa có. Tạo một ổ trống 40 GB? Không có nó, trò chơi khởi động mà không có ổ cứng."
   NEUTRINO_DRIVE_CREATING: "Đang tạo HDD ảo..."
-  NEUTRINO_DRIVE_NOT_CREATED: "HDD ảo chưa được tạo nên trò chơi khởi động mà không có nó. Cần 40 GB trống liền một khối, và ổ USB hoặc SD phải là exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "HDD ảo chưa được tạo nên trò chơi khởi động mà không có nó. Cần 40 GB trống. Trên ổ USB, SD hoặc iLink, phần trống đó phải liền một khối và ổ phải là exFAT."

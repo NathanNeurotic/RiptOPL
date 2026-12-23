@@ -1144,4 +1144,4 @@ translations:
   HINT_NEUTRINO_HDD: "PS2-merevlemezt ad ennek a játéknak, ahhoz a néhány játékhoz, amely használja: a HDD/hdd0.img fájlt a játék saját eszközén. Ha hiányzik, a RiptOPL felajánlja a létrehozását (MMCE-n nem). A belső HDD-n, SMB-n vagy NFS-en nem lehetséges."
   NEUTRINO_DRIVE_CREATE: "A játék virtuális HDD-jének fájlja még nem létezik. Létrehozzunk egy üres, 40 GB-os lemezt? Nélküle a játék merevlemez nélkül indul."
   NEUTRINO_DRIVE_CREATING: "A virtuális HDD létrehozása..."
-  NEUTRINO_DRIVE_NOT_CREATED: "A virtuális HDD nem jött létre, ezért a játék nélküle indul. 40 GB szabad hely kell hozzá egy darabban, az USB- vagy SD-meghajtónak pedig exFAT-nak kell lennie."
+  NEUTRINO_DRIVE_NOT_CREATED: "A virtuális HDD nem jött létre, ezért a játék nélküle indul. 40 GB szabad hely kell hozzá. USB-, SD- vagy iLink-meghajtón ennek egy darabban kell lennie, a meghajtónak pedig exFAT-nak."

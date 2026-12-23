@@ -1050,4 +1050,4 @@ translations:
   HINT_NEUTRINO_HDD: "Daje ovoj igri PS2 hard disk, za malobrojne igre koje ga koriste: datoteku HDD/hdd0.img na uređaju same igre. Ako je nema, RiptOPL nudi da je napravi (ne na MMCE-u). Nije moguće na unutrašnjem HDD-u, SMB-u ili NFS-u."
   NEUTRINO_DRIVE_CREATE: "Datoteka virtuelnog HDD-a ove igre još ne postoji. Napraviti prazan disk od 40 GB? Bez njega igra počinje bez hard diska."
   NEUTRINO_DRIVE_CREATING: "Pravljenje virtuelnog HDD-a..."
-  NEUTRINO_DRIVE_NOT_CREATED: "Virtuelni HDD nije napravljen, pa igra počinje bez njega. Treba 40 GB slobodnog prostora u jednom komadu, a USB ili SD disk mora biti exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "Virtuelni HDD nije napravljen, pa igra počinje bez njega. Treba 40 GB slobodnog prostora. Na USB, SD ili iLink disku mora biti u jednom komadu, a disk mora biti exFAT."

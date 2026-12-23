@@ -1139,4 +1139,4 @@ translations:
   HINT_NEUTRINO_HDD: "Dá a este jogo um disco rígido PS2, para os poucos jogos que usam um: o ficheiro HDD/hdd0.img no próprio dispositivo do jogo. Se faltar, o RiptOPL propõe criá-lo (não em MMCE). Não é possível no HDD interno, SMB ou NFS."
   NEUTRINO_DRIVE_CREATE: "O ficheiro do disco virtual deste jogo ainda não existe. Criar um disco vazio de 40 GB? Sem ele, o jogo inicia sem disco rígido."
   NEUTRINO_DRIVE_CREATING: "A criar o disco virtual..."
-  NEUTRINO_DRIVE_NOT_CREATED: "O disco virtual não foi criado, por isso o jogo inicia sem ele. Precisa de 40 GB de espaço livre num só bloco, e uma unidade USB ou SD tem de ser exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "O disco virtual não foi criado, por isso o jogo inicia sem ele. Precisa de 40 GB de espaço livre. Numa unidade USB, SD ou iLink tem de ser num só bloco e a unidade tem de ser exFAT."

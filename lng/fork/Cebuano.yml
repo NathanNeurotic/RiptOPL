@@ -1163,4 +1163,4 @@ translations:
   HINT_NEUTRINO_HDD: "Naghatag niining dulaa og PS2 hard drive, alang sa pipila ka mga dula nga mogamit niini: ang file nga HDD/hdd0.img sa device sa dula mismo. Kon wala kini, motanyag ang RiptOPL sa paghimo niini (dili sa MMCE). Dili mahimo sa internal HDD, SMB o NFS."
   NEUTRINO_DRIVE_CREATE: "Wala pa ang virtual HDD file niining dulaa. Maghimo ba og walay sulod nga drive nga 40 GB? Kon wala kini, magsugod ang dula nga walay hard drive."
   NEUTRINO_DRIVE_CREATING: "Gihimo ang virtual HDD..."
-  NEUTRINO_DRIVE_NOT_CREATED: "Wala mahimo ang virtual HDD, busa magsugod ang dula nga wala kini. Nagkinahanglan kini og 40 GB nga bakanteng luna nga usa ka piraso, ug kinahanglang exFAT ang USB o SD drive."
+  NEUTRINO_DRIVE_NOT_CREATED: "Wala mahimo ang virtual HDD, busa magsugod ang dula nga wala kini. Nagkinahanglan kini og 40 GB nga bakanteng luna. Sa USB, SD o iLink drive kinahanglang usa kini ka piraso ug exFAT ang drive."

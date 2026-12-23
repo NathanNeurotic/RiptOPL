@@ -1133,4 +1133,4 @@ translations:
   HINT_NEUTRINO_HDD: "Dá této hře pevný disk PS2, pro těch pár her, které ho používají: soubor HDD/hdd0.img na zařízení samotné hry. Pokud chybí, RiptOPL nabídne jeho vytvoření (ne na MMCE). Nelze použít na interním HDD, SMB ani NFS."
   NEUTRINO_DRIVE_CREATE: "Soubor virtuálního HDD této hry zatím neexistuje. Vytvořit prázdný disk 40 GB? Bez něj se hra spustí bez pevného disku."
   NEUTRINO_DRIVE_CREATING: "Vytváření virtuálního HDD..."
-  NEUTRINO_DRIVE_NOT_CREATED: "Virtuální HDD nebyl vytvořen, hra se proto spustí bez něj. Potřebuje 40 GB volného místa v jednom kuse a disk USB nebo SD musí být exFAT."
+  NEUTRINO_DRIVE_NOT_CREATED: "Virtuální HDD nebyl vytvořen, hra se proto spustí bez něj. Potřebuje 40 GB volného místa. Na disku USB, SD nebo iLink musí být v jednom kuse a disk musí být exFAT."

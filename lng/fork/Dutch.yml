@@ -1201,4 +1201,4 @@ translations:
   HINT_NEUTRINO_HDD: "Geeft deze game een PS2-harde schijf, voor de weinige games die er een gebruiken: het bestand HDD/hdd0.img op het apparaat van de game zelf. Ontbreekt het, dan biedt RiptOPL aan het te maken (niet op MMCE). Niet mogelijk op de interne HDD, SMB of NFS."
   NEUTRINO_DRIVE_CREATE: "Het bestand van de virtuele HDD van deze game bestaat nog niet. Een lege schijf van 40 GB maken? Anders start de game zonder harde schijf."
   NEUTRINO_DRIVE_CREATING: "De virtuele HDD maken..."
-  NEUTRINO_DRIVE_NOT_CREATED: "De virtuele HDD is niet gemaakt, dus de game start zonder. Er is 40 GB vrije ruimte in één stuk nodig en een USB- of SD-schijf moet exFAT zijn."
+  NEUTRINO_DRIVE_NOT_CREATED: "De virtuele HDD is niet gemaakt, dus de game start zonder. Er is 40 GB vrije ruimte nodig. Op een USB-, SD- of iLink-schijf moet die uit één stuk bestaan en moet de schijf exFAT zijn."

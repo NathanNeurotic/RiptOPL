@@ -1134,4 +1134,4 @@ translations:
   HINT_NEUTRINO_HDD: "이 게임에 PS2 하드 디스크를 제공합니다. HDD를 쓰는 일부 게임용으로, 게임과 같은 장치의 HDD/hdd0.img 파일입니다. 없으면 RiptOPL이 만들지 묻습니다(MMCE 제외). 내장 HDD, SMB, NFS에서는 쓸 수 없습니다."
   NEUTRINO_DRIVE_CREATE: "이 게임의 가상 HDD 파일이 아직 없습니다. 빈 40 GB 디스크를 만들까요? 없으면 게임은 하드 디스크 없이 시작합니다."
   NEUTRINO_DRIVE_CREATING: "가상 HDD를 만드는 중..."
-  NEUTRINO_DRIVE_NOT_CREATED: "가상 HDD가 만들어지지 않아 게임은 HDD 없이 시작합니다. 끊기지 않은 40 GB의 여유 공간이 필요하고, USB나 SD 드라이브는 exFAT이어야 합니다."
+  NEUTRINO_DRIVE_NOT_CREATED: "가상 HDD가 만들어지지 않아 게임은 HDD 없이 시작합니다. 40 GB의 여유 공간이 필요합니다. USB, SD, iLink 드라이브에서는 끊기지 않은 공간이어야 하고 드라이브는 exFAT이어야 합니다."
