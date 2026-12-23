@@ -424,6 +424,7 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)
 
     args[0] = path;
+    sysClearLowWords(gameid);
     sysLoadExecPS2("rom0:PS2LOGO", 1, args); // logo performs the disc region/auth check
     return 0;                                // unreachable on success
 }
