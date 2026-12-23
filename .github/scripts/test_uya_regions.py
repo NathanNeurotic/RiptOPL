@@ -40,7 +40,7 @@ uya = cut('static void RnC3_UYA_patches(void *address)', '\n}\n')
 apply = cut('void apply_patches(const char *path)', '\n}\n')
 jal = cut('#define JAL(addr)', '\n')
 others = sorted(set(re.findall(r'\b(\w+)\(', apply)) - {
-    'apply_patches', 'if', 'for', 'switch', 'defined', 'RnC3_UYA_patches', '_strcmp', '_strncmp', '_lw', '_sw',
+    'apply_patches', 'if', 'for', 'switch', 'defined', 'sizeof', 'RnC3_UYA_patches', '_strcmp', '_strncmp', '_lw', '_sw',
     'Skip_BIK_Videos'})
 
 HARNESS = r'''
@@ -49,6 +49,7 @@ HARNESS = r'''
 #include <string.h>
 typedef unsigned int u32;
 typedef unsigned char u8;
+typedef signed char s8;
 enum { HDD_MODE = 1, ETH_MODE, USB_MODE, DISC_MODE, COMPAT_MODE_4 = 8 };
 static struct { int GameMode; char GameID[16]; } cfg;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(cfg) *config = &cfg
