@@ -173,11 +173,6 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     // fat32/exFAT decision comes before every visible and every expensive step, and the RetroGEM
     // barcode is the very last thing that happens before the handoff.
     //
-    // It used to sit after vcdInstallPopstarterMc, which populates mc?:/POPSTARTER and is the
-    // "Preparing PS1 driver on memory card..." step -- many seconds of card writes on hardware. So
-    // pressing Back at the dialog meant OPL had already spent all of that on a launch the user then
-    // cancelled, and the question arrived after the wait rather than before it.
-    //
     // USB is special: the PS2 cannot detect whether the stick is fat32 or exFAT formatted, so the
     // POPSTARTER USB driver has to be CHOSEN rather than detected. fat32 = POPSTARTER's built-in USB
     // stack (recommended for non-exFAT users); exFAT = the BDMAssault usbexfat pair.
@@ -217,10 +212,6 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
             return;
         }
     }
-
-    // Populate mc?:/POPSTARTER from this game's own direct POPS/ folder. Best effort: local VCD
-    // launches keep their existing handoff behavior when optional files are absent or the card is full.
-    (void)vcdInstallPopstarterMc(vcdPrefix);
 
     // Best-effort card prep: POPSTARTER reloads its block-device driver pair from the MC after its OWN
     // IOP reset, so equip the device-matching BDMAssault variant. NEVER a launch gate -- the handoff

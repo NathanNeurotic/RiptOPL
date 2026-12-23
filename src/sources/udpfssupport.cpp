@@ -902,7 +902,6 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
     }
     host::ui().renderTextScreen(_l(_STR_PLEASE_WAIT));
-    (void)vcdInstallPopstarterMc(udpfsPrefix);
     snprintf(popsDir, sizeof(popsDir), "%s" POPS_FOLDER "/", udpfsPrefix);
     int er = vcdInstallPopsUdpfsNet(popsDir);
     if (er != 0) {
@@ -910,7 +909,8 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         host::ui().msgBox(_l(er == -2 ? _STR_BDMA_ERR_SPACE : _STR_POPS_UDPFS_NET_ERR_IO), 0, NULL);
         return;
     }
-    if (gBdmaApplyOnLaunch && !vcdBdmaLaunchReady(mode)) {
+    int ready = vcdBdmaLaunchReady(mode);
+    if (!ready && gBdmaApplyOnLaunch) {
         er = vcdEquipBdmaFromPops(popsDir, mode, diag, sizeof(diag));
         if (er != 0) {
             host::ui().msgBox(_l(er == -5 ? _STR_BDMA_ERR_OLD : er == -4 ? _STR_BDMA_ERR_SRC :
@@ -919,8 +919,9 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
                               0, NULL);
             return;
         }
+        ready = vcdBdmaLaunchReady(mode);
     }
-    if (!vcdBdmaLaunchReady(mode)) {
+    if (!ready) {
         // Unlike local POPSTARTER, network VCDs require this exact driver family.
         host::ui().msgBox(_l(_STR_POPS_UDPFS_DRIVER_NOT_READY), 0, NULL);
         return;

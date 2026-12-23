@@ -195,13 +195,6 @@ void vcdEnsureBdmaForLaunch(int source, int mode);
 // BDMA prep is card preparation, never a POPSTARTER launch gate: failure toasts in passing, never blocks.
 void vcdApplyUsbModeForLaunch(int mode);
 
-// Install POPSTARTER's missing MC-side externals from the VCD device's direct POPS/ folder.
-// Existing card files always win. This copies only the SMB/utility IRX, .icn and icon.sys files;
-// IPCONFIG.DAT, SMBCONFIG.DAT and bdma_config.txt remain owned by their dedicated settings flows.
-// Returns 0 when every file was already present or copied, otherwise the first copy error (-1/-2/-3).
-int vcdInstallPopstarterMc(const char *devPrefix);
-
-
 // ---- POPStarter network files (IPCONFIG.DAT / SMBCONFIG.DAT) --------------------------------
 // POPSLoader-parity flow: READ existing values when available, otherwise stay blank until the
 // user explicitly enters or imports values. Absence means "unknown/unconfigured", never "use

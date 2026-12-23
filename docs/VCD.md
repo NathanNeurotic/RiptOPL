@@ -519,9 +519,9 @@ POPSTARTER games on an SMB share need POPSTARTER's own network config (`IPCONFIG
 The screen shows what the card's files already contain, can import both from the connected share's
 `POPS` folder, and on OK writes back only the values you changed. The exception is a first setup:
 with neither file on the card, saving the SMB values writes `IPCONFIG.DAT` too, as DHCP unless a
-complete static IP is entered. The SMB modules themselves ship in the release's `POPS/` folder
-(copy them to `mc?:/POPSTARTER/`); if they're missing, an SMB VCD launch warns rather than
-hanging.
+complete static IP is entered. The SMB modules themselves ship in the release's `POPS/` folder: an SMB
+launch copies the ones missing from `mc?:/POPSTARTER/` out of the share's `POPS` folder, and warns
+rather than hanging if they are in neither place. Launches from other devices leave them alone.
 
 POPSTARTER's SMB module speaks **SMBv1 only**, whatever RiptOPL's **SMB Version** row says (a new
 install browses with **SMB2/3**). This applies to POPSTARTER launches only: an Ember (`.cue`) launch
