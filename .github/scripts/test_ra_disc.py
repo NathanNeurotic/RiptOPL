@@ -612,7 +612,7 @@ enum { DISC_MODE=30,HDD_MODE,ETH_MODE,BDM_MODE,ALL_MODE,COMPAT_MODE_4=1 };
 static struct { int GameMode; char GameID[16]; } cfg;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(cfg) *config=&cfg
 static int g_compat_mask;
-typedef struct { char game[11]; signed char mode; struct { uintptr_t addr,check,val; } patch; } patchlist_t;
+typedef struct { char game[11] __attribute__((nonstring)); signed char mode; struct { uintptr_t addr,check,val; } patch; } patchlist_t;
 '''
 prefix+='enum { '+', '.join(c for c,f in cases)+' };\n'
 prefix+='static int hits[16];\n'

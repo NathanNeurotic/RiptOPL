@@ -28,7 +28,7 @@ typedef struct
 // ee_core has to fit below 0x97000 with its stack: 24 bytes an entry, no pointer to a string of its own.
 typedef struct
 {
-    char game[11]; // the disc's ID, without a terminator
+    char game[11] __attribute__((nonstring)); // the disc's ID, without a terminator
     s8 mode;
     game_patch_t patch;
 } patchlist_t;
