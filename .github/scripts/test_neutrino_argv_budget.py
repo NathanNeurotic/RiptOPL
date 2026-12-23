@@ -100,7 +100,7 @@ static char leftOut[192];
 static int leftOutCalls;
 static void guiMsgBoxMissingId(int id, const char *path) { (void)_l(id); snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
 static int driveCanBeMade, driveWorks, driveMade, driveTries; /* drivefile.cpp, for mass0:/HDD/new.img */
-static int driveCopied;                                       /* the player copies it there while the question is open */
+static int driveCopied, driveUnread;                          /* while the question is open: the player copies it there; the device stops answering */
 static int driveFileMissing(const char *file) { return driveCanBeMade && !strcmp(file, "mass0:/HDD/new.img"); }
 static int driveFileCreate(const char *file) { (void)file; driveTries++; return driveMade = driveWorks; }
 static int open(const char *path, int flags) { (void)flags; return (driveMade && !strcmp(path, "mass0:/HDD/new.img")) || !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") || !strcmp(path, "udpfs:/HDD/hdd0.img") ? 3 : -1; }
@@ -116,6 +116,7 @@ static int guiConfirmId(int strId, const char *detail) /* host.cpp: "<string>\n\
     msgCalls++;
     snprintf(msgText, sizeof(msgText), "%s\n\n%s", _l(strId), detail);
     driveMade |= driveCopied;
+    driveCanBeMade &= !driveUnread;
     return msgAnswer;
 }
 static int sysLoadELFKeepIOP(const char *path, const char *args, int argc, char **argv)
@@ -249,6 +250,9 @@ int main(void)
     driveCopied = 1;
     failures += offer("a drive copied there meanwhile", "-ata0=", 1, 1, 1, 0, 0, 1);
     driveCopied = 0;
+    driveUnread = 1;
+    failures += offer("a drive that can't be looked for any more", "-ata0=", 1, 1, 1, 0, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveUnread = 0;
     failures += offer("only the drive itself is offered", "-ata1=", 1, 1, 0, 0, _STR_NEUTRINO_DRIVE_LEFT_OUT, 0);
     guiActive = 0; /* autolaunch: nobody can answer */
     failures += offer("autolaunch", "-ata0=", 1, 1, 0, 0, _STR_NEUTRINO_DRIVE_LEFT_OUT, 0);

@@ -86,7 +86,8 @@ bool driveFileCreate(const char *file)
     const char *slash = strrchr(file, '/');
     char name[300];
 
-    host::ui().progressId(_STR_NEUTRINO_DRIVE_CREATING, 0);
+    if (!host::ui().progressId(_STR_NEUTRINO_DRIVE_CREATING, 0))
+        return false;
     if (slash != NULL) {
         snprintf(name, sizeof(name), "%.*s", (int)(slash - file), file);
         mkdir(name, 0777);

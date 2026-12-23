@@ -212,6 +212,8 @@ int main(void)
     assert(bd->read(bd, 3, buf, 1) == 1 && is_sector(buf, 3));
     assert(bd2->read(bd2, 3, buf, 1) == 1 && buf[0] == 0x55);
     assert(device_reads == before);
+    /* A wild sector number, from a broken partition table, gets no other device's block either. */
+    assert(bd->read(bd, (1ull << 48) + 3, buf, 1) < 0);
 
     /* Another drive in the same socket: the driver uses the same block_device again, and the cache still holds the
        old drive's blocks. */

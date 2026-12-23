@@ -15,6 +15,7 @@ struct bd_cache
 {
     int weight[BLOCK_COUNT];
     u64 sector[BLOCK_COUNT];
+    u32 connection[BLOCK_COUNT]; // which device's sector that is
     u8 cache[BLOCK_COUNT][SECTORS_PER_BLOCK * 512];
 #ifdef DEBUG
     u32 sectors_read;
@@ -33,7 +34,7 @@ struct cached_bd
 {
     struct block_device cbd; // what the file system gets
     struct block_device *bd;
-    u64 base; // number of this connection, above any sector number: no block is taken for another device's
+    u32 connection; // counts up: a new drive never gets the blocks of the one before
 };
 
 extern int bdm_thread_id; // BDM's own thread (bdm.c)
@@ -85,12 +86,12 @@ static int _contains(u64 csector, u64 sector, u16 count)
         return 0;
 }
 
-static void _invalidate(struct bd_cache *c, u64 sector, u16 count)
+static void _invalidate(struct bd_cache *c, u32 connection, u64 sector, u16 count)
 {
     int blkidx;
 
     for (blkidx = 0; blkidx < BLOCK_COUNT; blkidx++) {
-        if (_overlaps(c->sector[blkidx], sector, count)) {
+        if (c->connection[blkidx] == connection && _overlaps(c->sector[blkidx], sector, count)) {
             // Invalidate cache entry
             c->sector[blkidx] = 0xffffffffffffffff;
         }
@@ -100,7 +101,6 @@ static void _invalidate(struct bd_cache *c, u64 sector, u16 count)
 static int _read(struct block_device *bd, u64 sector, void *buffer, u16 count)
 {
     struct cached_bd *d = bd->priv;
-    const u64 cached = d->base + sector; // the sector's number in the cache
     struct bd_cache *c = NULL;
 
     DEBUG_U64_2XU32(sector);
@@ -118,7 +118,7 @@ static int _read(struct block_device *bd, u64 sector, void *buffer, u16 count)
     // Do a cached read
     int blkidx;
     for (blkidx = 0; blkidx < BLOCK_COUNT; blkidx++) {
-        if (_contains(c->sector[blkidx], cached, count)) {
+        if (c->connection[blkidx] == d->connection && _contains(c->sector[blkidx], sector, count)) {
 #ifdef DEBUG
             c->sectors_cache += count;
             //M_DEBUG("- CACHE HIT[%d] [block %d] [devread %ds, hit-ratio %d%%]\n", sector, blkidx, c->sectors_dev, (c->sectors_cache * 100) / c->sectors_read);
@@ -130,7 +130,7 @@ static int _read(struct block_device *bd, u64 sector, void *buffer, u16 count)
             c->weight[blkidx] += count * BLOCK_WEIGHT_FACTOR;
 
             // Read from cache
-            u64 offset = (cached - c->sector[blkidx]) * 512;
+            u64 offset = (sector - c->sector[blkidx]) * 512;
             memcpy(buffer, &c->cache[blkidx][offset], count * 512);
             return count;
         }
@@ -175,10 +175,11 @@ static int _read(struct block_device *bd, u64 sector, void *buffer, u16 count)
         c->weight[blkidx_best] = 0;
         return d->bd->read(d->bd, sector, buffer, count);
     }
-    c->sector[blkidx_best] = cached;
+    c->sector[blkidx_best] = sector;
+    c->connection[blkidx_best] = d->connection;
 
     // Read from cache
-    u64 offset = (cached - c->sector[blkidx_best]) * 512;
+    u64 offset = (sector - c->sector[blkidx_best]) * 512;
     c->weight[blkidx_best] = count * BLOCK_WEIGHT_FACTOR;
     memcpy(buffer, &c->cache[blkidx_best][offset], count * 512);
     return count;
@@ -192,7 +193,7 @@ static int _write(struct block_device *bd, u64 sector, const void *buffer, u16 c
     M_DEBUG("%s(0x%08x%08x, %d)\n", __FUNCTION__, sector_u32[1], sector_u32[0], count);
 
     if (cache != NULL)
-        _invalidate(cache, d->base + sector, count);
+        _invalidate(cache, d->connection, sector, count);
 
     return d->bd->write(d->bd, sector, buffer, count);
 }
@@ -231,7 +232,7 @@ struct block_device *bd_cache_create(struct block_device *bd)
     CpuSuspendIntr(&state);
     d = AllocSysMemory(ALLOC_FIRST, sizeof(struct cached_bd), NULL);
     if (d != NULL)
-        d->base = (u64)++connections << 48;
+        d->connection = ++connections;
     CpuResumeIntr(state);
     if (d == NULL)
         return NULL;

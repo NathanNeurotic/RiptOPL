@@ -1240,7 +1240,7 @@ static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *d
                 continue;
             message = _STR_NEUTRINO_DRIVE_NOT_CREATED;
             // Asked again: it may have been copied there while the question was open.
-            if ((fd = open(file, O_RDONLY)) < 0 && driveFileCreate(file))
+            if ((fd = open(file, O_RDONLY)) < 0 && driveFileMissing(file) && driveFileCreate(file))
                 fd = open(file, O_RDONLY);
         }
         if (fd >= 0) {

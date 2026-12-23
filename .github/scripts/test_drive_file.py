@@ -28,7 +28,7 @@ typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int64_t s64;
 enum { KEY_CIRCLE, KEY_CROSS, _STR_NEUTRINO_DRIVE_CREATING, _STR_CIRCLE, _STR_CROSS, _STR_CANCEL };
-enum { NOTHING, OPEN, RESERVE, WRITE, CANCEL, CLOSE, RENAME }; // what goes wrong
+enum { NOTHING, OPEN, RESERVE, WRITE, CANCEL, CLOSE, RENAME, AT_ONCE }; // what goes wrong
 static int fails, looks, writes, cleared, gSelectButton = KEY_CROSS;
 static s64 end, widest;
 
@@ -68,7 +68,7 @@ static int fileXioIoctl2(int fd, int command, void *in, int bytes, void *, int)
 static const char *_l(int id) { return id == _STR_CIRCLE ? "Circle" : id == _STR_CANCEL ? "Cancel" : "Creating"; }
 static void guiRenderTextScreen(const char *line) { assert(!strncmp(line, "Creating ", 9) && strstr(line, "%\n\nCircle: Cancel")); }
 static void readPads(void) { looks++; }
-static int getKeyOn(int key) { return key == KEY_CIRCLE && fails == CANCEL && looks == 100; }
+static int getKeyOn(int key) { return key == KEY_CIRCLE && looks == (fails == CANCEL ? 100 : fails == AT_ONCE ? 1 : -1); }
 #define open   ps2Open
 #define mkdir  ps2Mkdir
 #define unlink ps2Unlink
@@ -87,6 +87,9 @@ int main(void)
     static const char *const files[] = {"mass0:/HDD/hdd0.img", "udpfs:/HDD/hdd0.img"};
     for (const char *file : files) {
         const bool usb = file[0] == 'm';
+        fails = AT_ONCE; // stopped in the first moment: not even the folder is made
+        looks = 0;
+        assert(!driveFileCreate(file) && !there(usb ? "mass0:/HDD" : "udpfs:/HDD"));
         for (fails = RENAME; fails >= NOTHING; fails--) {
             if (!usb && (fails == RESERVE || fails == RENAME))
                 continue;
