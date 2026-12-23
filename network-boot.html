@@ -130,7 +130,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <td>SMBv1, or SMB 2.0.2/2.1 with an SMB 3.0 fallback, on OPL's core (Network &rarr; SMB Version: SMB2/3 on a new install, SMBv1 for a settings file from before that row); SMB 3.0 on TCP 445 on the Neutrino core</td>
   <td>a mounted file share</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended) / Samba / Windows / a NAS</td>
-  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: the standard kit's Neutrino can, the RetroAchievements kit's cannot yet, <a href="#smb-neutrino">SMB through Neutrino</a>)</td>
+  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental, without achievements: <a href="#smb-neutrino">SMB through Neutrino</a>)</td>
 </tr>
 <tr>
   <td><b>UDPFS</b></td>
@@ -154,7 +154,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <td>NFS version 4.0 on TCP 2049</td>
   <td>a mounted export, read-only unless <b>NFS Writes</b> is On</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> v0.9.3 or later (its NFS card); other NFS 4.0 servers not tried yet</td>
-  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: the standard kit's Neutrino can, the RetroAchievements kit's cannot yet, <a href="#nfs-neutrino">NFS through Neutrino</a>). <b>Not tested on hardware.</b></td>
+  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental, without achievements: <a href="#nfs-neutrino">NFS through Neutrino</a>). <b>Not tested on hardware.</b></td>
 </tr>
 </tbody>
 </table>
@@ -411,7 +411,7 @@ game runs, the game cannot reopen its files; restart the game (Neutrino has the 
 On a PS2, Black and Jackie Chan Adventures start and run this way; a report with a VMC on is still missing.</p>
 
 <p><b>SMB and NFS</b> on OPL's own core behave like the classic OPL network share. On Neutrino they use its own SMB
-or NFS backend, which the standard kit's Neutrino has and the RetroAchievements kit's does not yet. See <a href="#smb">SMB (network share)</a> and <a href="#nfs">NFS</a>.</p>
+or NFS backend. RetroAchievements editions start such a game without achievements and say so. See <a href="#smb">SMB (network share)</a> and <a href="#nfs">NFS</a>.</p>
 
 <div class="callout info"><div class="h">Per-game settings still work</div>
 UDPFS games support the full per-game settings screen in its Neutrino-aware mode:
@@ -703,7 +703,7 @@ Each network transport loads its modules once per boot. If an SMB driver is alre
 <p>A game whose <b>Loader Core</b> is <b>Neutrino</b>, or <b>Default</b> while the global Loader Core is Neutrino, launches from the share through Neutrino's own SMB driver instead: the backend <a href="https://github.com/sahlberg">Ronnie Sahlberg</a> added to Neutrino (<a href="https://github.com/ps2max32/neutrino/pull/236">ps2max32/neutrino PR #236</a>, merged 2026-10-31), built on his <a href="https://github.com/sahlberg/usmb2">usmb2</a> client. At launch RiptOPL writes the menu's network, server and share settings into <code>config/bsd-smb.toml</code> in the Neutrino folder, closes its own SMB session and starts Neutrino with <code>-bsd=smb</code>.</p>
 
 <ul>
-  <li>Install the <b>complete Neutrino folder</b> of v1.9.0-beta or later (with <code>config/bsd-smb.toml</code> and both SMB modules) on a memory card or USB, not on the share. The standard kits carry v1.9.0-beta5. With an older folder these games run on OPL's core with a warning.</li>
+  <li>Install the <b>complete Neutrino folder</b> of v1.9.0-beta or later (with <code>config/bsd-smb.toml</code> and both SMB modules) on a memory card or USB, not on the share. The kits carry v1.9.0-beta5. With an older folder these games run on OPL's core with a warning.</li>
   <li>The server must offer <b>SMB 3.0</b> on TCP <b>445</b> with NTLM login and no signing or encryption, such as the PS2 Servers <b>SMBv3</b> card on port 445. The <b>SMB Version</b> row does not apply.</li>
   <li>Use plain ASCII user names and passwords of at most 31 characters.</li>
   <li>A game with a VMC, a ZSO or UL image, a port other than 445, or a Neutrino folder without the SMB files launches on OPL's core with a warning instead.</li>
@@ -906,7 +906,7 @@ NFS needs a restart, like any protocol change.</p>
 launches through Neutrino's own NFS backend, also by <a href="https://github.com/sahlberg">Ronnie Sahlberg</a>
 (<a href="https://github.com/ps2max32/neutrino/pull/240">ps2max32/neutrino PR #240</a>, merged 2026-11-12). RiptOPL
 writes the network, server and export into <code>config/bsd-nfs.toml</code> in the Neutrino folder and starts Neutrino
-with <code>-bsd=nfs</code>. Neutrino has this backend from v1.9.0-beta on, and the standard kits carry v1.9.0-beta5. With an
+with <code>-bsd=nfs</code>. Neutrino has this backend from v1.9.0-beta on, and the kits carry v1.9.0-beta5. With an
 older one these games run on the OPL core with the message "This Neutrino has no NFS support -- launching with the OPL
 core." A VMC, a ZSO or USB Extreme image, <code>neutrino.elf</code> only on the
 export, or an export or path past Neutrino's limits also keep the game on the OPL core with a message. Details:
