@@ -391,11 +391,11 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 
 <ul class="checklist">
 <li><b>Neutrino Launch Args</b>, <b>Neutrino Video</b>, <b>Neutrino GSM Fix</b>, <b>Neutrino Filesystem</b> and <b>Virtual Hard Drive</b> are active.</li>
-<li><b>Modes 3, 7 and 10</b> are available. The other compatibility modes are greyed: they do nothing in Neutrino.</li>
+<li><b>Modes 3, 7 and 10</b> are available. The other compatibility modes are greyed: they do nothing in Neutrino. Only RetroAchievements editions keep <b>Mode 6</b>, which switches off the <a href="igr.html">in-game reset</a> of their kit's Neutrino.</li>
 <li>The <b>Configure GSM</b>, <b>Controller Emulation</b> and <b>OSD Settings</b> screens show a "not used with the Neutrino core" message instead of dead controls. Use the Neutrino Video picker for video forcing.</li>
 <li><b>Cheat Settings</b> works on both cores; only its <b>PS2RD Cheat Image</b> row is greyed, because Neutrino has no cheat-image support. See <a href="cheats.html#neutrino">Cheats with the Neutrino core</a>.</li>
 <li><b>VMC</b> and the rest of <b>Game Settings</b> remain fully available — VMC is passed to Neutrino as <code>-mc0</code>/<code>-mc1</code> arguments on BDM devices (USB/iLink/MX4SIO/exFAT&nbsp;HDD/UDPBD), MMCE and UDPFS. The one exception is <b>APA HDD</b>: Neutrino has no APA/pfs backing store to open the <code>.bin</code> from, so the game boots <em>without</em> the VMC and OPL shows a warning (the OPL core honors the same card normally). See <a href="vmc.html#neutrino-vmc">VMC with the Neutrino core</a>.</li>
-<li><b>UDPBD and UDPFS games</b> (Files and IMG) keep the selector open; there, <b>Default</b> means Neutrino and <code>&lt;OPL&gt;</code> picks the OPL core.</li>
+<li><b>UDPBD and UDPFS games</b> (Files and IMG) keep the selector open. <b>Default</b> follows the global <b>Default Loader Core</b>, except that RetroAchievements editions use Neutrino for UDPFS games.</li>
 </ul>
 
 <h3>When Loader Core = &lt;OPL&gt;</h3>
