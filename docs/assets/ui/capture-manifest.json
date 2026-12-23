@@ -335,20 +335,20 @@
       }
     },
     "settings": {
-      "source_commit": "6745b3382d5c18aacd8f859d70332947a0a61b3f",
-      "version": "v1.2.0-Beta-4317-6745b33-PS2BUILD-RiptOPL-LLVM",
-      "elf_sha256": "c929f6bb788fedb21fbd503f92af5cf9571180d6e76766ab35b88527ebb76319",
+      "source_commit": "cd70d567b9333f58480ef58c6bc8c8dd4b0f0be7",
+      "version": "v1.2.0-Beta-5239-cd70d56-PS2BUILD-RiptOPL-LLVM",
+      "elf_sha256": "6701bf14fb91c584cc19a3a8263dfe90683400c554e80abb5ee92bffe8f88e80",
       "start_view": "list",
       "wide_screen": 0,
       "filter_mode": 0,
-      "steps": "wait:21,start,wait:1,down,down,cross,wait:2,shot,cross,wait:2,shot,circle,wait:1,down,down,down,down,cross,wait:2,shot,r1,wait:2,shot,down,down,down,cross,wait:1,r1,wait:1,l1,wait:2,shot",
+      "steps": "wait:25,start,wait:1,cross,wait:2,shot,down,cross,wait:1,shot,r1,wait:1,shot,circle,wait:1,down,down,cross,wait:1,shot,circle,wait:1,down,cross,wait:1,shot",
       "source_screenshots": {
-        "settings-overview": "RIPTOPL-THEME-SETTINGS [_]_RIPTOPL-THEME-SETTINGS_20261122013506.png",
-        "game-sources": "RIPTOPL-THEME-SETTINGS [_]_RIPTOPL-THEME-SETTINGS_20261122013510.png",
-        "interface-settings": "RIPTOPL-THEME-SETTINGS [_]_RIPTOPL-THEME-SETTINGS_20261122013516.png",
-        "theme-settings": "RIPTOPL-THEME-SETTINGS [_]_RIPTOPL-THEME-SETTINGS_20261122013520.png"
+        "settings-overview": "row [_]_row_20261222202002.png",
+        "game-sources": "row [_]_row_20261222202005.png",
+        "interface-settings": "row [_]_row_20261222202020.png",
+        "theme-settings": "row [_]_row_20261222202025.png"
       },
-      "captured_on": "2026-11-22"
+      "captured_on": "2026-12-22"
     },
     "game-controls": {
       "start_view": "coverflow",
@@ -420,22 +420,22 @@
       "file": "settings-overview.png",
       "width": 640,
       "height": 480,
-      "sha256": "b3d9fa67d104b5b7aaa4923cc89ee9303ea8e99a672ead44c17b5b6d2d0c42b6",
-      "bytes": 94839
+      "sha256": "676e1ac29f1d0c59a4370cbf0988d872aaa316d236fb89316c4b0b94ad0cb49f",
+      "bytes": 160967
     },
     {
       "file": "game-sources.png",
       "width": 640,
       "height": 480,
-      "sha256": "e426d744a18f1d6d021635bb2bb658cfe98b71b60aa1d1b041554e05a97c6b6c",
-      "bytes": 122898
+      "sha256": "0c48a923d1d50020f70d3961222513d32afae72c585ab39e683f649fdc08b775",
+      "bytes": 144153
     },
     {
       "file": "interface-settings.png",
       "width": 640,
       "height": 480,
-      "sha256": "dd4210368acfe45eb50dbccd211349d054d89fb98e5134c962aa00110be82caa",
-      "bytes": 128333
+      "sha256": "b48c8a913566717e228f72fd6d3e1d9788b45dd4604c4d9bbe3e92fe91194c3c",
+      "bytes": 134998
     },
     {
       "file": "game-options.png",
@@ -490,8 +490,8 @@
       "file": "theme-settings.png",
       "width": 640,
       "height": 480,
-      "sha256": "1cd46cff0d0704bd756d6e3b4bff17078a2f23180278b4a782b7819b2271809d",
-      "bytes": 108565
+      "sha256": "c74a7952ad4a3cb1572f772b1fab652841cd91dddc13a4b5189faec659319fdd",
+      "bytes": 146909
     }
   ]
 }
