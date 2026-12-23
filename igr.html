@@ -107,7 +107,9 @@ combination. When it sees one, it tears the game down and either leaves for the 
 
 <h2 id="combinations">The button combinations</h2>
 <p>Every combination starts the same way: <b>hold all four shoulder buttons — L1 + L2 + R1 + R2</b> — and
-then, while still holding them, press the second half.</p>
+then, while still holding them, press the second half. For a reset a short press is enough: it comes at once, and
+holding the buttons for long can keep it from working. Only with the <a href="#in-game-menu">in-game menu</a> on, hold
+them until the menu shows.</p>
 
 <table>
 <thead><tr><th>Hold</th><th>Then press</th><th>Result</th></tr></thead>
@@ -143,21 +145,21 @@ the tap even while controller IGR works. The console's normal press-and-hold sta
 the hardware fallback; avoid cutting AC power during disk activity.</div>
 
 <h2 id="where-reset-goes">Where a reset takes you</h2>
-<p>With the <b>IGR Path</b> setting (<em>Settings → General &amp; System</em>) left blank, a reset exits to the
+<p>With the <b>IGR Path</b> setting (<em>Settings → System → General</em>) left blank, a reset exits to the
 <b>PS2 browser</b>, the same place the menu's own <b>Exit</b> goes. It does not come back to RiptOPL by itself.</p>
 
 <p>Point IGR Path at an ELF and that ELF is booted on reset instead: another launcher, a homebrew menu, or
 RiptOPL itself. To come straight back to RiptOPL, give it RiptOPL's own ELF —
 <code>mc0:/APP_RIPTOPL/RIPTOPL.ELF</code> if you imported <code>APP_RIPTOPL.psu</code> to the first memory card.
 RiptOPL then starts fresh. It does not restore what you had selected: <b>Remember Last Played Game</b>
-(<em>Settings → General &amp; System</em>) is a separate setting, off by default, and it is what re-selects the last
+(<em>Settings → Library → Start-up</em>) is a separate setting, off by default, and it is what re-selects the last
 game you ran.</p>
 
 <p>The ELF must live <b>on a memory card</b> (<code>mc0:</code> or <code>mc1:</code>) or on a <b>FAT32 USB drive</b>
 (<code>mass:/…</code>). After a reset the console can only reach USB through <code>USBD.IRX</code> and
 <code>USBHDFSD.IRX</code> in the memory card's <code>SYS-CONF</code> folder, the files FMCB installs; without them the
 reset drops to the PS2 browser instead. If they are missing, RiptOPL offers to copy its own there the first time you
-launch a game on the OPL core with a USB IGR Path (Neutrino has no IGR, so its launches never ask). It never replaces
+launch a game on the OPL core with a USB IGR Path (a Neutrino launch never uses IGR Path, so it never asks). It never replaces
 files that are already there. Games started by <b>Auto Loading</b> skip the offer, because nobody is at the menu to
 answer it: launch a game on the OPL core from the menu once, or copy the two files yourself, before relying on a USB
 IGR Path there.</p>
@@ -167,9 +169,9 @@ exFAT use the same IGR hook as other OPL transports. The reset loader does not r
 for an <code>ata:</code> return path. Test with a blank IGR Path (PS2 browser) or a memory-card ELF to
 distinguish a failed return target from a combination that is not detected.</p>
 
-<p>If you use MMCE cards, <b>IGR Bootcard Slot(s)</b> (<em>Settings → Game Sources → MMCE Settings</em>) additionally sends a
-"switch to bootcard" command to slot 0, slot 1, both, or neither as the reset happens, so the card is already
-back on its boot image by the time the next thing loads. See <a href="mmce.html">MMCE</a>.</p>
+<p>If you use MMCE cards, <b>IGR Bootcard Slot(s)</b> (<em>Settings → Devices → Start modes → MMCE Settings</em>) additionally sends a
+"switch to bootcard" command to Slot 1, Slot 2, both, or neither as the reset happens, so the card is already
+back on its boot image by the time the next thing loads. <a href="mmce.html#load-bootcard">Load MMCE BootCard</a> in the Start menu does it without a reset. See <a href="mmce.html">MMCE</a>.</p>
 
 <h2 id="limitations">When IGR is not available</h2>
 <p>IGR is not universal. It is worth knowing the three cases where the combinations will do nothing, so you do
@@ -202,14 +204,21 @@ reject any VBLANK handler may still be affected.</p>
 power-button inputs until a later pad-open successfully registers an alarm. It does not spin a recovery
 thread; without another pad-open, IGR remains unavailable for the session.</p>
 
-<h3>Under the Neutrino core</h3>
-<div class="callout amber"><div class="h">Neutrino has no IGR</div>
-This is a property of that loader, not a RiptOPL limitation, and it is why <b>Mode 6 is greyed out</b>
-whenever the Loader Core is set to Neutrino — there is no hook there to disable. To leave a Neutrino-launched
-game, use the console's power or reset button. See <a href="neutrino.html">Neutrino Core</a>.</div>
+<h3 id="neutrino">Under the Neutrino core</h3>
+<p>Official Neutrino, the one in the standard kits, has no IGR: <b>Mode 6 is greyed out</b>, and the console's
+power or reset button is the way out of a game. The Neutrino in the RetroAchievements kit
+(<a href="https://github.com/danielnuld/nuld">NULD</a>'s, by danielnuld) has one, and RetroAchievements editions
+switch it on for every start with it:</p>
+<ul>
+<li>The reset and power-off combinations are the ones above or your own, and the console's power button works as above.</li>
+<li>It restarts the console at once. <b>IGR Path</b>, the screenshot and <b>In-Game Menu (Beta)</b> are not available, and an MMCE card stays on the game's card (<b>IGR Bootcard Slot(s)</b> is for the OPL core).</li>
+<li>Mode 6 switches it off for a game, and an <code>-igr=</code> typed in the launch arguments replaces RiptOPL's.</li>
+<li>It is left out for physical discs, and when the start has no room left for its arguments.</li>
+</ul>
+<p>See <a href="neutrino.html">Neutrino Core</a>.</p>
 
-<p>PS1 titles do not use RiptOPL's PS2 IGR hook. POPSTARTER supplies its own reset behavior;
-<b>Ember does not provide IGR</b>. See
+<p>PS1 titles do not use RiptOPL's PS2 IGR hook. POPSTARTER supplies its own reset behavior, and Ember opens its own
+menu (Reset Game, Exit Game, Power Off) with the default reset combination. See
 <a href="ps1-vcd.html">PS1 Games</a> and the sister
 <a href="https://nathanneurotic.github.io/POPSLoader/">POPStarter docs</a>.</p>
 
@@ -241,7 +250,7 @@ GSM 1080p plus IGS and RA will not both fit in the console's <code>ram84</code> 
 achievements or in-game screenshots, not both. See <a href="retroachievements.html">RetroAchievements</a>.</div>
 
 <h2 id="in-game-menu">The in-game menu (beta)</h2>
-<p><b>Settings → Game Launching → In-Game Menu (Beta)</b>, off by default. With it on,
+<p><b>Settings → PS2 Games → In-game reset → In-Game Menu (Beta)</b>, off by default. With it on,
 <b>L1 + L2 + R1 + R2 + Start + Select</b> no longer leaves the game at once: it <b>pauses</b> the game under a small panel.
 NOT TESTED on hardware yet: please report games where pausing misbehaves.</p>
 
@@ -279,7 +288,7 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 
 <h3 id="in-game-menu-limits">Where it works</h3>
 <ul>
-<li>Games on the <b>OPL core</b> only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE, UDPBD/UDPFS). Neutrino has no IGR at all, and PS1 games use POPStarter's or Ember's own.</li>
+<li>Games on the <b>OPL core</b> only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE, UDPBD/UDPFS). PS1 games use POPStarter's or Ember's own.</li>
 <li>The menu draws into the picture the game is showing, found through the same GS write breakpoint GSM uses. <b>PCSX2 cannot show it</b> (no data breakpoints), so there the combination leaves the game as before; so does a game whose picture the menu cannot see or draw.</li>
 <li><b>The game goes quiet while the menu is open</b> and its sound goes on where it stopped when you resume: a small IOP module, <code>igrmbox.irx</code>, turns the SPU2's volume down and holds every voice. A game that streams PCM straight to the sound cores keeps that stream running, silently.</li>
 <li><b>Resume gives back the exact picture</b>: the pixels under the panel are kept in IOP memory and drawn back. A game that leaves the IOP too little free memory (up to 315 KB for a 640-wide picture) keeps the panel until it draws over it.</li>
@@ -292,7 +301,7 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 
 <p><b>Nothing happens when I press the combination.</b> Check, in order: the game has actually started (past
-the early boot logos); the Loader Core is OPL rather than Neutrino; Mode 6 is not set for this game; and — for
+the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in a RetroAchievements edition; Mode 6 is not set for this game; and — for
 the power-off combination specifically — the controller is in analog mode, since L3 and R3 are the stick
 clicks. The screenshot combination uses <b>Up</b>, so it needs no analog mode.</p>
 
@@ -306,7 +315,7 @@ internal-exFAT failures including Beta-4032. Current builds include
 Passing that regression does not prove every console report resolved. The power button is an additional
 cross-check independent of the pad buffer, subject to the hardware limits above.</p>
 
-<p><b>Reset takes me somewhere unexpected.</b> Check <b>IGR Path</b> in <em>Settings → General &amp; System</em>. A stale
+<p><b>Reset takes me somewhere unexpected.</b> Check <b>IGR Path</b> in <em>Settings → System → General</em>. A stale
 path left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that lands
 in the PS2 browser anyway is missing its memory-card drivers — see <a href="#where-reset-goes">Where a reset takes
 you</a>.</p>

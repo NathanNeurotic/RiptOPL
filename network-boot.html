@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Network (SMB / NFS / UDPFS / UDPBD) · RiptOPL Docs</title>
-<meta name="description" content="Stream games from a PC over the LAN with Network Connectivity (Off / Manual / Auto) in Game Sources, then Protocol (SMB / UDPFS / UDPBD / HTTP / NFS), SMB Version and Access (Files / IMG) on the Network page.">
+<meta name="description" content="Stream games from a PC over the LAN with Network Connectivity (Off / Manual / Auto) under Settings, Devices, then Protocol (SMB / UDPFS / UDPBD / HTTP / NFS), SMB Version and Access (Files / IMG) on the Network page.">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <meta property="og:site_name" content="RiptOPL Docs">
 <meta property="og:type" content="website">
@@ -98,14 +98,13 @@
   </nav>
   <main class="content">
 <h1>Network (SMB / NFS / UDPFS / UDPBD)</h1>
-<p class="lead">Every network protocol is on this page: <a href="#smb">SMB</a> shares, <a href="#nfs">NFS</a> exports, and UDPFS and UDPBD, which stream PS2 games from a PC. UDPFS and UDPBD launch through Neutrino by default; their games (UDPFS Files and IMG, and UDPBD) can also run on OPL's own core, per game. Set <b>Network Connectivity</b> (Off / Manual / Auto) in <b>Game Sources</b> and choose the <b>Protocol</b> indented under it (the same row is on the <b>Network</b> page). The picker contains SMB / UDPFS / UDPBD / HTTP / NFS. SMB and NFS use OPL's own core unless a game is set to Neutrino; <a href="http.html">HTTP</a> uses OPL's own core and has separate setup and limits.</p>
+<p class="lead">Every network protocol is on this page: <a href="#smb">SMB</a> shares, <a href="#nfs">NFS</a> exports, and UDPFS and UDPBD, which stream PS2 games from a PC. Their games run on OPL's own core or on Neutrino: <a href="#neutrino-only">which core runs a network game</a>. Set <b>Network Connectivity</b> (Off / Manual / Auto) under <b>Settings → Devices → Start modes</b> and choose the <b>Protocol</b> under <b>Settings → Network</b>. The picker contains SMB / UDPFS / UDPBD / HTTP / NFS. <a href="http.html">HTTP</a> always uses OPL's own core and has separate setup and limits.</p>
 
 <div class="callout info"><div class="h">Four rows, Off by default</div>
-The old <b>Network Boot</b> ON/OFF toggle and the separate <b>Net Boot Protocol</b> picker are retired
-placeholders. The network is now four rows. <b>Network Connectivity</b>, on Game Sources, is an
+<b>Network Connectivity</b>, under Settings → Devices → Start modes, is an
 <b>Off / Manual / Auto</b> start mode and defaults to <b>Off</b> (no network device).
-<b>Protocol</b> chooses <b>SMB / UDPFS / UDPBD / HTTP / NFS</b>; it sits indented under Network Connectivity on
-Game Sources and on the Network page, as one setting. <b>Access</b>, on the Network page, qualifies the chosen
+<b>Protocol</b>, under Settings → Network, chooses <b>SMB / UDPFS / UDPBD / HTTP / NFS</b>.
+<b>Access</b>, on the same page, qualifies the chosen
 protocol (for SMB, <b>SMB Version</b> picks SMBv1 or SMB2/3; NFS has <b>NFS Export</b> and <b>NFS Writes</b>). Turning Connectivity <b>Off</b> keeps your protocol for when you turn it
 back on. UDPFS needs a static PS2 IP and a matching
 PC-side server. Pick a protocol only when you have those pieces in place. Local devices
@@ -114,7 +113,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
 
 <h2 id="protocols">The Network rows</h2>
 
-<p><b>Game Sources</b> holds <b>Network Connectivity</b> with <b>Protocol</b> indented under it. <b>Network</b> holds the same <b>Protocol</b> row, plus <b>SMB Version</b> and <b>Access</b>, and <b>NFS Export</b> and <b>NFS Writes</b> while Protocol is NFS. SMB Version (SMBv1 / SMB2/3) is editable for SMB. Access is Files/IMG for UDPFS, locked to Files for SMB/HTTP/NFS and IMG for UDPBD. The first protocol can start while the NIC is unused; switching an already loaded protocol requires restarting RiptOPL.</p>
+<p><b>Settings → Devices → Start modes</b> holds <b>Network Connectivity</b>. <b>Settings → Network</b> holds <b>Protocol</b>, <b>SMB Version</b> and <b>Access</b>, and <b>NFS Export</b> and <b>NFS Writes</b> while Protocol is NFS. SMB Version (SMBv1 / SMB2/3) is editable for SMB. Access is Files/IMG for UDPFS, locked to Files for SMB/HTTP/NFS and IMG for UDPBD. The first protocol can start while the NIC is unused; switching an already loaded protocol requires restarting RiptOPL.</p>
 
 <table data-sortable>
 <thead><tr><th>Choice</th><th>Wire protocol</th><th>On the PS2</th><th>PC server</th><th>Core</th></tr></thead>
@@ -131,7 +130,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <td>SMBv1, or SMB 2.0.2/2.1 with an SMB 3.0 fallback, on OPL's core (Network &rarr; SMB Version: SMB2/3 on a new install, SMBv1 for a settings file from before that row); SMB 3.0 on TCP 445 on the Neutrino core</td>
   <td>a mounted file share</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended) / Samba / Windows / a NAS</td>
-  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: needs a newer Neutrino than the kits carry, <a href="#smb-neutrino">SMB through Neutrino</a>)</td>
+  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: the standard kit's Neutrino can, the RetroAchievements kit's cannot yet, <a href="#smb-neutrino">SMB through Neutrino</a>)</td>
 </tr>
 <tr>
   <td><b>UDPFS</b></td>
@@ -140,14 +139,14 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <b>block device</b> (<code>massN:</code>, disk image), set by <b>Access</b> below</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended, PC) /
   <a href="https://github.com/YouKnow-sys/udpfs-server">udpfs-server</a> (Android) / <code>udpfsd</code></td>
-  <td>Neutrino by default, <code>&lt;OPL&gt;</code> per game (Files and IMG)</td>
+  <td>OPL's <b>own</b> core or Neutrino, per game or by global Loader Core (Files and IMG). RetroAchievements editions: Neutrino unless the game says <code>&lt;OPL&gt;</code></td>
 </tr>
 <tr>
   <td><b>UDPBD</b></td>
   <td>SUDPBDv2</td>
   <td>a served disk image mounted as <code>massN:</code></td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended) / <code>udpbd-server</code></td>
-  <td>Neutrino by default, <code>&lt;OPL&gt;</code> per game</td>
+  <td>OPL's <b>own</b> core or Neutrino, per game or by global Loader Core</td>
 </tr>
 <tr><td><b>HTTP</b></td><td>HTTP byte ranges</td><td>games.csv catalog and ISO streams</td><td>Server meeting the <a href="http.html">client profile</a></td><td>OPL core; hardware validation pending</td></tr>
 <tr>
@@ -155,7 +154,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <td>NFS version 4.0 on TCP 2049</td>
   <td>a mounted export, read-only unless <b>NFS Writes</b> is On</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> v0.9.3 or later (its NFS card); other NFS 4.0 servers not tried yet</td>
-  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: needs a newer Neutrino than the kits carry, <a href="#nfs-neutrino">NFS through Neutrino</a>). <b>Not tested on hardware.</b></td>
+  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: the standard kit's Neutrino can, the RetroAchievements kit's cannot yet, <a href="#nfs-neutrino">NFS through Neutrino</a>). <b>Not tested on hardware.</b></td>
 </tr>
 </tbody>
 </table>
@@ -202,7 +201,7 @@ which only fits a server exporting a single raw ISO. NFS has not been tested on 
 
 <h2 id="udpfs-vs-udpfsbd">Access — Files vs IMG</h2>
 
-<p>The <b>Access</b> row is on <b>Settings &rarr; Network</b>, alongside Protocol. Game Sources shows Connectivity and Protocol, but no Access row. Access is only free to change while
+<p>The <b>Access</b> row is on <b>Settings &rarr; Network</b>, alongside Protocol. Access is only free to change while
 <b>Protocol</b> = <b>UDPFS</b> — under SMB it is value-locked to <b>Files</b> and under UDPBD to
 <b>IMG</b>, greyed in both cases. Its two values are <b>Files</b> (default) and <b>IMG</b>.
 They are the <b>same UDPFS protocol</b> in two shapes: Files is
@@ -308,12 +307,9 @@ the RiptOPL source tree into your <code>neutrino/config/</code> folder.</p>
   <a href="https://github.com/pcm720/udpfsd">pcm720/udpfsd</a> directly. The standalone
   <code>udpbd-server</code> (SUDPBDv2) does <b>not</b> work with UDPFS — it belongs to the separate
   <b>Protocol</b> = <b>UDPBD</b> choice.</li>
-  <li><b>Neutrino ELF</b> for UDPFS. UDPFS Files and IMG
-  launch via Neutrino by default and fall back to OPL's own core without it (see
-  <a href="#neutrino-only">Which core runs a network game</a>). The
-  UDPFS feature ships its <b>own bundled Neutrino</b> (a ready-to-use <code>neutrino/</code> folder in
-  the release zip, pre-populated with the UDPFS config). See <a href="neutrino.html">Neutrino
-  Core</a>. <i>(SMB and NFS need no Neutrino: they use OPL's own core unless a game is set to Neutrino.)</i></li>
+  <li><b>Neutrino</b>, for games that <a href="#neutrino-only">run on it</a>. The release zip brings
+  a ready-to-use <code>neutrino/</code> folder with the UDPFS config. See <a href="neutrino.html">Neutrino
+  Core</a>.</li>
   <li><b>UDPFS runtime IP:</b> RiptOPL rewrites the active Neutrino TOML's <code>ip=</code> value from the configured PS2 static IP before launch. Files uses <code>config/bsd-udpfs.toml</code>; IMG uses <code>config/bsd-udpfsbd.toml</code>. Keep that configuration writable and retain its expected IP token. A missing or unreadable required TOML aborts before teardown. A restructured, oversized or unwritable file is logged and left under the existing manual-IP contract; verify its IP yourself in that case.</li>
   <li><b>Game files laid out with standard OPL folders</b> for the <b>IMG</b> mode, SMB and NFS:
   <code>CD/</code>, <code>DVD/</code>, <code>ART/</code>, <code>CFG/</code>, etc. — the same
@@ -336,8 +332,8 @@ way to acquire a lease later.</p>
 </div>
 <div class="step">
 <h3>Pick your Network Protocol (and Access)</h3>
-<p>In <b>Settings &rarr; Game Sources</b>, set <b>Network Connectivity</b> to <b>Manual</b> or
-<b>Auto</b>, and set the <b>Protocol</b> under it (or on <b>Settings &rarr; Network</b>) to <b>SMB</b>,
+<p>In <b>Settings &rarr; Devices &rarr; Start modes</b>, set <b>Network Connectivity</b> to <b>Manual</b> or
+<b>Auto</b>, and under <b>Settings &rarr; Network</b> set <b>Protocol</b> to <b>SMB</b>,
 <b>UDPFS</b>, <b>UDPBD</b>, <b>HTTP</b> or <b>NFS</b>. Set Network Connectivity back to <b>Off</b> to disable networking;
 the protocol is kept for when you turn it back on. When Protocol = <b>SMB</b>, pick the <b>SMB Version</b>: <b>SMB2/3</b>
 (a new install's default) or <b>SMBv1</b>. The <b>Access</b> row (<b>Files</b> / <b>IMG</b>) is always present, but it is
@@ -374,21 +370,23 @@ udpfsd.exe -bdpath C:\path\to\games.img  # IMG   (Windows)
 <h3>Boot the PS2 and find your games</h3>
 <p>RiptOPL loads the IOP module as soon as it starts. UDPFS <b>Files</b> mounts the <code>udpfs:</code>
 filesystem; UDPFS <b>IMG</b> mounts the served image as <code>massN:</code>. Your games appear in the
-UDPFS games list. Select a game and launch it — Neutrino is invoked automatically unless the game's Loader Core is
-<code>&lt;OPL&gt;</code>; SMB and NFS boot through OPL's own core unless the game is set to Neutrino.</p>
+UDPFS games list. Select a game and launch it; <a href="#neutrino-only">the next section</a> says which core it runs on.</p>
 </div>
 </div>
 
 <h2 id="neutrino-only">Which core runs a network game</h2>
 
-<p><b>UDPBD and UDPFS</b> (Files and IMG) launch via Neutrino by default, even when the
-global Default Loader Core is <code>&lt;OPL&gt;</code>. Set a game's Loader Core to <code>&lt;OPL&gt;</code>
-to run it on OPL's own core instead (ported from YAOPL). The selector stays open, and its <b>Default</b>
-entry means Neutrino on these tabs. If the Neutrino launch cannot start (no <code>neutrino.elf</code>, a
-<code>.zso</code> image, too many fragments), the game falls back to the OPL core; a missing or
-unwritable bsd toml still returns to the menu with its message.</p>
+<p>The global <b>Default Loader Core</b> decides, which is <code>&lt;OPL&gt;</code> on a new install, and each
+game can have its own choice under <b>Loader Core</b>. Two sources differ: HTTP always uses OPL's own core, and in
+<b>RetroAchievements editions</b> a <b>UDPFS</b> game (Files and IMG) runs on Neutrino unless it is set to
+<code>&lt;OPL&gt;</code>, because only Neutrino can report achievements over UDPFS.</p>
 
-<p>On the OPL core the game keeps the network: after the IOP reset OPL reloads the same block driver
+<p>If Neutrino cannot take a game (no <code>neutrino.elf</code>, a <code>.zso</code> image), it starts on OPL's own core;
+a UDPFS game in a RetroAchievements edition returns to the menu instead. An image in too many pieces and a missing or
+unwritable bsd toml always return to the menu with a message.</p>
+
+<p>On the OPL core (support ported from YAOPL) a UDPBD or UDPFS game keeps the network: after the IOP reset OPL
+reloads the same block driver
 the menu used, gives it the static PS2 IP from <b>Settings → Network</b>, and fakes the game's own DEV9
 and SMAP modules. There is no <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) telemetry and no in-game UDPTTY on that path. UDPBD
 reads at most 16 KiB per request. If the block driver does not start, the screen blinks red and the
@@ -410,17 +408,14 @@ read after a dropped connection. <b>VMCs work and save to the server</b>: each c
 and kept open the same way, and a card the server will not open for writing (read-only share, file
 already open) offers the usual prompt to continue without it. If the PC server is restarted while a
 game runs, the game cannot reopen its files; restart the game (Neutrino has the same limit).
-<b>Not tested on hardware yet.</b></p>
+On a PS2, Black and Jackie Chan Adventures start and run this way; a report with a VMC on is still missing.</p>
 
-<p><b>SMB and NFS are different:</b> they run on OPL's own core by default, need no Neutrino, and
-behave like the classic OPL network share. A game set to Neutrino (per game, or <b>Default</b> while the global
-Loader Core is Neutrino) launches through Neutrino's own SMB or NFS backend instead, which the Neutrino build
-in the release kits does not have yet. See <a href="#smb">SMB (network share)</a> and <a href="#nfs">NFS</a>.</p>
+<p><b>SMB and NFS</b> on OPL's own core behave like the classic OPL network share. On Neutrino they use its own SMB
+or NFS backend, which the standard kit's Neutrino has and the RetroAchievements kit's does not yet. See <a href="#smb">SMB (network share)</a> and <a href="#nfs">NFS</a>.</p>
 
 <div class="callout info"><div class="h">Per-game settings still work</div>
 UDPFS games support the full per-game settings screen in its Neutrino-aware mode:
-compat modes 1/2/3/5 (mapped to <code>-gc</code>), mode 7 (fix IOP buffer overrun,
-<code>-gc=7</code>), the Neutrino Video picker (<code>-gsm</code>), VMC, and free-text
+compatibility modes 3, 7 and 10 (<code>-gc</code>), the Neutrino Video picker (<code>-gsm</code>), VMC, and free-text
 Neutrino Launch Args. OPL-core-only panels (GSM, PADEMU, OSD Language) show a
 "not used with the Neutrino core" notice. Text cheats use the same selection UI when the installed Neutrino runtime supports them; cheat images remain native-only. See <a href="per-game-settings.html">Per-game Settings</a>
 and <a href="neutrino.html">Neutrino Core</a> for details.
@@ -503,7 +498,7 @@ server-dependent virtual ISO exposure (see the format limits below).</p>
 <tr>
   <td>No network games list appears</td>
   <td>Network Protocol is Off, or the IOP module failed to load (no network link at boot).</td>
-  <td>Check <b>Game Sources &rarr; Network Connectivity</b> is <b>Manual</b> or <b>Auto</b> (not Off),
+  <td>Check that <b>Settings &rarr; Devices &rarr; Start modes &rarr; Network Connectivity</b> is <b>Manual</b> or <b>Auto</b> (not Off),
   and that <b>Protocol</b> is set to your chosen transport.
   Verify the PS2 has a physical Ethernet link before power-on.</td>
 </tr>
@@ -558,7 +553,7 @@ launch args).</p>
 <p>Load PS2 (and PS1) games directly from a shared folder on a Windows PC, Linux Samba server, or NAS over your local network. RiptOPL's own core speaks <b>SMB2/3</b> on a new install (<b>SMBv1</b> for a settings file from before the <b>SMB Version</b> row), and that row in Network switches between them; a game on the Neutrino core can instead use Neutrino's experimental SMB 3.0 client. No USB drive required — the PS2 mounts the share and reads ISOs straight off it.</p>
 
 <div class="callout info"><div class="h">SMB and Network Boot share the same adapter</div>
-The PS2 has one Ethernet port and one network driver. <b>SMB (ETH) and Network Boot (UDPBD/UDPFS) are mutually exclusive</b> — selecting one in <b>Game Sources</b> excludes the others. If you switch, you must save and restart for the change to take effect. See <a href="#single-nic">One NIC, one transport</a> for how the rows interlock.</div>
+The PS2 has one Ethernet port and one network driver. <b>SMB (ETH) and Network Boot (UDPBD/UDPFS) are mutually exclusive</b> — selecting one under <b>Settings → Network</b> excludes the others. If you switch, you must save and restart for the change to take effect. See <a href="#single-nic">One NIC, one transport</a> for how the rows interlock.</div>
 
 <h3 id="smb-requirements">What you need</h3>
 <ul class="checklist">
@@ -652,21 +647,21 @@ another already-configured SMB server.</p>
 </table>
 
 <div class="callout info"><div class="h">Subfolder prefix (ETH Prefix)</div>
-If your share contains more than one OPL layout — for example you have multiple consoles sharing one NAS share — you can point OPL at a subfolder inside the share. Set <b>ETH Prefix Path</b> on <b>Settings → Game Sources</b> (config key <code>eth_prefix</code>) to the subfolder name. OPL will prepend that path to every read/write inside the share. Leave it empty to use the share root directly.</div>
+If your share contains more than one OPL layout — for example you have multiple consoles sharing one NAS share — you can point OPL at a subfolder inside the share. Set <b>ETH Prefix Path</b> on <b>Settings → Devices → Folders</b> (config key <code>eth_prefix</code>) to the subfolder name. OPL will prepend that path to every read/write inside the share. Leave it empty to use the share root directly.</div>
 
 <h4 id="save-connect">Saving and connecting</h4>
 
 <p>After filling in the fields, press <b>OK</b> to save. The dialog also has a <b>Reconnect</b> button: it saves and immediately retries the SMB connection without a full restart. If anything changed on the server (new files, credentials updated), Reconnect refreshes the game list without rebooting.</p>
 
-<h3 id="enable-smb">3. Enable SMB in Game Sources</h3>
+<h3 id="enable-smb">3. Turn the network on and pick SMB</h3>
 
-<p>The <b>Network</b> page stores the <em>how</em>: protocol, address and credentials. <b>Game Sources</b> stores the <em>whether</em>. For SMB, set <b>Network Connectivity</b> on Game Sources to Manual or Auto and the <b>Protocol</b> under it to SMB, then on the Network page set <b>SMB Version</b> to the dialect your server speaks:</p>
+<p>The <b>Network</b> page stores the <em>how</em>: protocol, address and credentials. <b>Settings → Devices → Start modes</b> stores the <em>whether</em>. For SMB, set <b>Network Connectivity</b> there to Manual or Auto, then on the Network page set <b>Protocol</b> to SMB and <b>SMB Version</b> to the dialect your server speaks:</p>
 
 <table data-sortable>
   <thead><tr><th>Row</th><th>Values</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td><b>Network Connectivity</b> (Game Sources)</td><td>Off / Manual / Auto</td><td>The network <em>start mode</em>, using the same three options as every other device. <b>Off</b> loads no network transport at all. <b>Manual</b> registers the <b>ETH Games</b> tab and connects when you navigate into it — boot stays fast and you only pay the connection cost on entry. <b>Auto</b> brings the stack up during startup instead.</td></tr>
-    <tr><td><b>Protocol</b> (Game Sources, under Network Connectivity, and Network)</td><td>SMB / UDPFS / UDPBD / HTTP / NFS</td><td>Which transport owns the single Ethernet adapter. One setting shown on both pages. <b>SMB</b> is the network-share client documented in this section, and <a href="#nfs">NFS</a> has its own section; UDPFS and UDPBD select Network Boot instead — see <a href="#protocols">The Network rows</a> and <a href="#nic-exclusive">the NIC interlock</a>.</td></tr>
+    <tr><td><b>Network Connectivity</b> (Devices → Start modes)</td><td>Off / Manual / Auto</td><td>The network <em>start mode</em>, using the same three options as every other device. <b>Off</b> loads no network transport at all. <b>Manual</b> registers the <b>ETH Games</b> tab and connects when you navigate into it — boot stays fast and you only pay the connection cost on entry. <b>Auto</b> brings the stack up during startup instead.</td></tr>
+    <tr><td><b>Protocol</b> (Network)</td><td>SMB / UDPFS / UDPBD / HTTP / NFS</td><td>Which transport owns the single Ethernet adapter. <b>SMB</b> is the network-share client documented in this section, and <a href="#nfs">NFS</a> has its own section; UDPFS and UDPBD select Network Boot instead — see <a href="#protocols">The Network rows</a> and <a href="#nic-exclusive">the NIC interlock</a>.</td></tr>
     <tr><td><b>SMB Version</b> (Network)</td><td>SMBv1 / SMB2/3</td><td>Which SMB dialect to speak. A new install starts on <b>SMB2/3</b>; a settings file from before this row keeps <b>SMBv1</b>. Live only while <b>Protocol</b> is SMB, and greyed out otherwise, but the value is kept. See <a href="#smb-version">SMB Version</a> below.</td></tr>
     <tr><td><b>Access</b> (Network)</td><td>Files / IMG</td><td>Only meaningful for UDPFS. Under <b>SMB</b> (and HTTP and NFS) it is locked to <b>Files</b> and greyed out; under UDPBD it is locked to <b>IMG</b>. You never need to touch it for an SMB setup.</td></tr>
   </tbody>
@@ -708,7 +703,7 @@ Each network transport loads its modules once per boot. If an SMB driver is alre
 <p>A game whose <b>Loader Core</b> is <b>Neutrino</b>, or <b>Default</b> while the global Loader Core is Neutrino, launches from the share through Neutrino's own SMB driver instead: the backend <a href="https://github.com/sahlberg">Ronnie Sahlberg</a> added to Neutrino (<a href="https://github.com/ps2max32/neutrino/pull/236">ps2max32/neutrino PR #236</a>, merged 2026-10-31), built on his <a href="https://github.com/sahlberg/usmb2">usmb2</a> client. At launch RiptOPL writes the menu's network, server and share settings into <code>config/bsd-smb.toml</code> in the Neutrino folder, closes its own SMB session and starts Neutrino with <code>-bsd=smb</code>.</p>
 
 <ul>
-  <li>Install a <b>complete Neutrino folder built after that merge</b> (with <code>config/bsd-smb.toml</code> and both SMB modules) on a memory card or USB, not on the share. The release kits bundle upstream's latest development build, which is still <b>v1.8.0-61-g7be8de2 from 2026-08-31</b> (checked 2026-11-12) and has no SMB backend, so with the kit as shipped these games run on OPL's core with a warning, until upstream publishes a newer build or you install one built from upstream's <code>master</code> yourself.</li>
+  <li>Install the <b>complete Neutrino folder</b> of v1.9.0-beta or later (with <code>config/bsd-smb.toml</code> and both SMB modules) on a memory card or USB, not on the share. The standard kits carry v1.9.0-beta5. With an older folder these games run on OPL's core with a warning.</li>
   <li>The server must offer <b>SMB 3.0</b> on TCP <b>445</b> with NTLM login and no signing or encryption, such as the PS2 Servers <b>SMBv3</b> card on port 445. The <b>SMB Version</b> row does not apply.</li>
   <li>Use plain ASCII user names and passwords of at most 31 characters.</li>
   <li>A game with a VMC, a ZSO or UL image, a port other than 445, or a Neutrino folder without the SMB files launches on OPL's core with a warning instead.</li>
@@ -741,7 +736,7 @@ Each network transport loads its modules once per boot. If an SMB driver is alre
 
 <h3 id="ps1-smb">5. PS1 games over SMB</h3>
 
-<p>The L3 PS1 view works on SMB just like USB: with <b>PS2/PS1 Game Display</b> set to <b>Both (L3)</b> or <b>Mixed</b> (see <a href="settings.html#display-settings">Interface</a>), press <b>L3</b> on the ETH Games page to switch between your PS2 disc list and your PS1 list (VCDs and Ember games). With it locked to <b>PS2</b>, PS1 games are not shown. Place your VCDs (and <code>POPSTARTER.ELF</code>) in the <code>POPS\</code> subfolder of the share. Ember games go in <code>EMBER\games\&lt;Game Name&gt;\</code> beside it and need none of the memory-card setup below.</p>
+<p>The L3 PS1 view works on SMB just like USB: with <b>PS2/PS1 Game Display</b> set to <b>Both (L3)</b> or <b>Mixed</b> (see <a href="settings.html#library-settings">Library settings</a>), press <b>L3</b> on the ETH Games page to switch between your PS2 disc list and your PS1 list (VCDs and Ember games). With it locked to <b>PS2</b>, PS1 games are not shown. Place your VCDs (and <code>POPSTARTER.ELF</code>) in the <code>POPS\</code> subfolder of the share. Ember games go in <code>EMBER\games\&lt;Game Name&gt;\</code> beside it and need none of the memory-card setup below.</p>
 
 <p>Launching a PS1 game over SMB has one extra requirement: POPSTARTER needs its own copy of the network configuration and its SMB modules on the memory card — it cannot read them from the share at launch time.</p>
 
@@ -752,7 +747,7 @@ Each network transport loads its modules once per boot. If an SMB driver is alre
   </div>
   <div class="step">
     <h3>Set up the POPSTARTER network config</h3>
-    <p>Open <b>POPSTARTER Network Settings</b>, from <b>Settings → Network</b> or <b>Settings → PS Emulation Settings</b>. It edits POPSTARTER's own <code>mc?:/POPSTARTER/IPCONFIG.DAT</code> and <code>SMBCONFIG.DAT</code> in the format POPSTARTER expects, so you do not need to edit those files by hand.</p>
+    <p>Open <b>POPSTARTER Network Settings</b>, from <b>Settings → PS1 Games → POPSTARTER</b>. It edits POPSTARTER's own <code>mc?:/POPSTARTER/IPCONFIG.DAT</code> and <code>SMBCONFIG.DAT</code> in the format POPSTARTER expects, so you do not need to edit those files by hand.</p>
     <p>The screen shows what those files already contain, or says none were found. <b>Import from SMB POPS Directory</b> copies both from the connected share's <code>POPS</code> folder. On OK, only the values you changed are written, to the card the existing files came from, and replacing an existing configuration asks first. On a first setup, with neither file on the card, saving the SMB values writes <code>IPCONFIG.DAT</code> too, as DHCP unless a complete static IP is entered. If writing fails, OPL shows an error message.</p>
   </div>
 </div>
@@ -763,7 +758,7 @@ POPSTARTER uses its own SMBv1 modules (the module set OPL checks for on the memo
 <p>For deeper PS1 coverage — cover art by PS1 disc ID, the four <b>PS2/PS1 Game Display</b> modes, and BDMA module equipping for block devices — see <a href="ps1-vcd.html">PS1 Games (VCD)</a>.</p>
 
 <details class="deep"><summary>Does the BDMA exFAT equip apply to SMB?</summary>
-<p>No. The BDMA equip copies block-device driver modules for POPSTARTER to use when reading an exFAT drive. SMB is a pure network path — there is no block device involved. The BDMA Mode and BDMA Source settings on PS Emulation Settings have no effect on an SMB VCD launch. The only prerequisite for PS1 over SMB is the four network IRX modules above plus the POPSTARTER network config files.</p>
+<p>No. The BDMA equip copies block-device driver modules for POPSTARTER to use when reading an exFAT drive. SMB is a pure network path — there is no block device involved. The BDMA Mode and BDMA Source settings under Settings → PS1 Games → Drivers have no effect on an SMB VCD launch. The only prerequisite for PS1 over SMB is the four network IRX modules above plus the POPSTARTER network config files.</p>
 </details>
 
 <h3 id="nic-exclusive">6. SMB vs. Network Boot — the NIC interlock</h3>
@@ -772,10 +767,10 @@ POPSTARTER uses its own SMBv1 modules (the module set OPL checks for on the memo
 
 <ul class="checklist">
   <li><b>SMB active:</b> OPL loads its own network stack (NETMAN + SMAP + PS2IP) and connects to the share. UDPBD/UDPFS cannot load.</li>
-  <li><b>Network Boot active:</b> Neutrino's UDPBD or UDPFS driver owns the adapter. The SMB stack will not load (enforced both in the Game Sources UI and by a runtime guard in <code>ethsupport.c</code>).</li>
+  <li><b>Network Boot active:</b> Neutrino's UDPBD or UDPFS driver owns the adapter. The SMB stack will not load (enforced both in the settings and by a runtime guard).</li>
 </ul>
 
-<p>To switch from SMB to Network Boot (or vice versa), go to <b>Game Sources</b>, change the <b>Protocol</b> row, save, and restart OPL. You do not need to change any hardware.</p>
+<p>To switch from SMB to Network Boot (or vice versa), go to <b>Settings → Network</b>, change the <b>Protocol</b> row, save, and restart OPL. You do not need to change any hardware.</p>
 
 <p>The two approaches serve different use cases: SMB lets any device on the LAN (NAS, always-on PC, server) host your library with no special server software beyond a standard file share; Network Boot via UDPBD/UDPFS requires a dedicated server process running on a PC during play but streams the disc image at block-device level (Neutrino handles the disc emulation, not OPL's loader core). See <a href="#udpfs-vs-udpfsbd">Access — Files vs IMG</a> and <a href="#neutrino-only">Which core runs a network game</a> above for details.</p>
 
@@ -864,7 +859,7 @@ socket options = SO_KEEPALIVE=1 TCP_NODELAY=1</pre>
 </table>
 
 <details class="deep"><summary>What about eth_prefix / ETH Prefix?</summary>
-<p>The <code>eth_prefix</code> key (set via <b>Settings → Game Sources → ETH Prefix Path</b>) is stored in <code>settings_riptopl.cfg</code>, not in <code>conf_network.cfg</code>. When non-empty, OPL appends it (plus a backslash) between the share root and every path it constructs — so <code>smb0:PS2\DVD\game.iso</code> instead of <code>smb0:DVD\game.iso</code>. Use this if the share hosts multiple setups and OPL's root is not the share root.</p>
+<p>The <code>eth_prefix</code> key (set via <b>Settings → Devices → Folders → ETH Prefix Path</b>) is stored in <code>settings_riptopl.cfg</code>, not in <code>conf_network.cfg</code>. When non-empty, OPL appends it (plus a backslash) between the share root and every path it constructs — so <code>smb0:PS2\DVD\game.iso</code> instead of <code>smb0:DVD\game.iso</code>. Use this if the share hosts multiple setups and OPL's root is not the share root.</p>
 </details>
 
 <h2 id="nfs">NFS (network export)</h2>
@@ -887,8 +882,8 @@ card's <b>Allow writes</b> switch. On another server, export the folder over NFS
 </div>
 <div class="step">
 <h3>Pick NFS in RiptOPL</h3>
-<p>Set <b>Network Connectivity</b> to <b>Manual</b> or <b>Auto</b> and <b>Protocol</b> to <b>NFS</b> under
-<b>Settings &rarr; Game Sources</b>, then fill in the <b>Network</b> page.</p>
+<p>Set <b>Network Connectivity</b> to <b>Manual</b> or <b>Auto</b> under
+<b>Settings &rarr; Devices &rarr; Start modes</b>, then set <b>Protocol</b> to <b>NFS</b> on the <b>Network</b> page and fill in its rows.</p>
 </div>
 </div>
 
@@ -911,9 +906,9 @@ NFS needs a restart, like any protocol change.</p>
 launches through Neutrino's own NFS backend, also by <a href="https://github.com/sahlberg">Ronnie Sahlberg</a>
 (<a href="https://github.com/ps2max32/neutrino/pull/240">ps2max32/neutrino PR #240</a>, merged 2026-11-12). RiptOPL
 writes the network, server and export into <code>config/bsd-nfs.toml</code> in the Neutrino folder and starts Neutrino
-with <code>-bsd=nfs</code>. <b>No Neutrino release or development build has this backend yet</b>: the build the kits
-bundle is from 2026-08-31. Until one does, these games run on the OPL core with the message "This Neutrino has no NFS
-support -- launching with the OPL core." A VMC, a ZSO or USB Extreme image, <code>neutrino.elf</code> only on the
+with <code>-bsd=nfs</code>. Neutrino has this backend from v1.9.0-beta on, and the standard kits carry v1.9.0-beta5. With an
+older one these games run on the OPL core with the message "This Neutrino has no NFS support -- launching with the OPL
+core." A VMC, a ZSO or USB Extreme image, <code>neutrino.elf</code> only on the
 export, or an export or path past Neutrino's limits also keep the game on the OPL core with a message. Details:
 <a href="neutrino.html">Neutrino Core</a> and <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#nfs-through-neutrino-experimental">NFS through Neutrino</a>.</p>
 

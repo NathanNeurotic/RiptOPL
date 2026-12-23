@@ -108,7 +108,7 @@ and the loader core independently for each game — without touching any other t
 <div class="ui-capture-grid"><figure><a href="assets/ui/game-options.png"><img src="assets/ui/game-options.png" width="796" height="448" loading="lazy" decoding="async" alt="Per-game options"></a><figcaption>Per-game options</figcaption></figure></div>
 
 <ul class="checklist">
-  <li><b>Game Settings</b> — Loader Core, DMA Mode, Game ID, Custom ELF, compatibility modes, Neutrino args &amp; video</li>
+  <li><b>Game Settings</b> — Loader Core, DMA Mode, DNAS ID, Custom ELF, compatibility modes and the Neutrino rows</li>
   <li><b>Cheat Settings</b> — enable/disable PS2RD cheats for this title</li>
   <li><b>Configure GSM</b> — per-game video-mode override (OPL core only)</li>
   <li><b>Configure VMC</b> — assign Virtual Memory Cards to slot 1 and slot 2</li>
@@ -139,16 +139,17 @@ RiptOPL / OPL / wOPL builds that read from the same device; only the master sett
   <tbody>
     <tr><td><code>&lt;OPL&gt;</code></td><td>Pin this title to OPL's built-in EE core.</td></tr>
     <tr><td><code>Neutrino</code></td><td>Hand the game off to an external <code>neutrino.elf</code>. See <a href="neutrino.html">Neutrino Core</a>.</td></tr>
-    <tr><td><code>Default</code></td><td>Make no per-game choice — follow the global <b>Settings &rarr; Game Launching &rarr; Default Loader Core</b> value. This is what a title shows while it has no saved <code>$CoreLoader</code> key, so it is the state every game starts in. It reads <b>Default (Neutrino)</b> or <b>Default (&lt;OPL&gt;)</b>, naming the core it resolves to for that game; PS1 games keep plain <b>Default</b>.</td></tr>
+    <tr><td><code>retrOPLore 093</code>, <code>retrOPLore 093plus</code></td><td>Hand the game off to an external <code>retrOPLore.elf</code>. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RETROPLORE.md">retrOPLore external cores</a>.</td></tr>
+    <tr><td><code>Default</code></td><td>Make no per-game choice — follow the global <b>Settings &rarr; PS2 Games &rarr; Starting &rarr; Default Loader Core</b> value. This is what a title shows while it has no saved <code>$CoreLoader</code> key, so it is the state every game starts in. It reads <b>Default (Neutrino)</b> or <b>Default (&lt;OPL&gt;)</b>, naming the core it resolves to for that game; PS1 games keep plain <b>Default</b>.</td></tr>
   </tbody>
 </table>
 <p>Config key: <code>$CoreLoader</code> — no key is written while the picker reads <b>Default</b>.
 The screen adapts immediately when you change this picker — see
 <a href="#core-aware-adaptation">Core-aware adaptation</a> below.</p>
 
-<div class="callout info"><div class="h">i UDPBD / UDPFS games default to Neutrino</div>
-UDPBD and UDPFS games (<b>Files</b> and <b>IMG</b>) launch through Neutrino by default; set the
-Loader Core to <code>&lt;OPL&gt;</code> to use OPL's own core (on these games <b>Default</b> means Neutrino).
+<div class="callout info"><div class="h">i UDPFS games in RetroAchievements editions default to Neutrino</div>
+There <b>Default</b> means Neutrino for UDPFS games (<b>Files</b> and <b>IMG</b>); set the Loader Core to
+<code>&lt;OPL&gt;</code> to use OPL's own core.
 </div>
 
 <h3 id="neutrino-args-video">Neutrino Launch Args &amp; Neutrino Video (Neutrino core only)</h3>
@@ -157,13 +158,13 @@ Neutrino — that is, Loader Core = <b>Neutrino</b>, or <b>Default</b> while the
 Core is Neutrino. They are greyed under <code>&lt;OPL&gt;</code>.</p>
 <ul class="checklist">
   <li><b>Neutrino Launch Args</b> — a button that opens the same <b>structured args sub-screen</b> as the
-  global setting: named fields (Quick Boot, Working Dir, Config, Boot ELF, ATA0 / ATA0 ID / ATA1 image, plus
+  global setting: named fields (Quick Boot, Working Dir, Config, Boot ELF, Virtual HDD Image / Virtual HDD ID / Virtual HDD 2 Image, plus
   a free-form Extra field) reassembled in a valid order with <code>--b</code> last. Stored in config key
-  <code>$NeutrinoArgs</code> as a single flat string (e.g. <code>-gsm=fp2</code>). Each text field opens a full-value keyboard; the row is a preview. The complete saved string is limited to 255 characters, and launch preflight also checks the combined 14-entry / 256-byte budget. A global default is set in <b>Settings → Game
-  Launching → Neutrino Advanced Arguments</b>; per-game args are appended after it.</li>
+  <code>$NeutrinoArgs</code> as a single flat string (e.g. <code>-gsm=fp2</code>). Each text field opens a full-value keyboard; the row is a preview. The complete saved string is limited to 255 characters, and launch preflight also checks the combined 14-entry / 256-byte budget. A global default is set in <b>Settings → PS2 Games → Neutrino →
+  Neutrino Advanced Arguments</b>; per-game args are appended after it.</li>
   <li><b>Neutrino Video</b> — structured picker for Neutrino's <code>-gsm</code> video-mode flag.
   Config key: <code>$NeutrinoVideo</code>.</li>
-  <li><b>Neutrino GSM Compatibility</b> — the <code>:c</code> field-flipping half of <code>-gsm</code>, for
+  <li><b>Neutrino GSM Fix</b> — the <code>:c</code> field-flipping half of <code>-gsm</code>, for
   games that shake or tear under a forced video mode. Values <em>Off / Type 1 (GSM/OPL) / Type 2 / Type 3 /
   Default</em>. The row is greyed while the <b>Neutrino Video</b> picker reads Off, and the value is only
   emitted when the effective video mode is not Off. Config key: <code>$NeutrinoGsmComp</code>.</li>
@@ -174,6 +175,10 @@ Core is Neutrino. They are greyed under <code>&lt;OPL&gt;</code>.</p>
   UDPBD server) holding a single raw ISO, and it is refused before launch on a drive that never reported its
   device number (see <a href="neutrino.html#launch-args">Launch arguments</a>). Leave <em>Auto</em> for a normal
   FAT/exFAT device with games in <code>DVD/</code>. Config key: <code>$NeutrinoBsdfs</code>.</li>
+  <li id="virtual-hard-drive"><b>Virtual Hard Drive</b> — <em>On</em> gives the game a PS2 hard drive that is really an image file,
+  <code>HDD/hdd0.img</code> on the game's device. For the few games that install data or save to a hard drive; see
+  <a href="neutrino.html#virtual-hard-drive">Virtual hard drive</a>. It is a switch for the game's own <code>-ata0=</code> in
+  <b>Neutrino Launch Args</b>. When an image is set for every game, <em>Off</em> leaves this game without it.</li>
 </ul>
 
 <table data-sortable>
@@ -185,7 +190,7 @@ Core is Neutrino. They are greyed under <code>&lt;OPL&gt;</code>.</p>
     <tr><td>1080i x1</td><td><code>-gsm=1080ix1</code></td><td>Force 1080i</td></tr>
     <tr><td>1080i x2</td><td><code>-gsm=1080ix2</code></td><td>Force 1080i</td></tr>
     <tr><td>1080i x3</td><td><code>-gsm=1080ix3</code></td><td>Force 1080i — interlaced output mapping; not 1080p</td></tr>
-    <tr><td>Default</td><td><em>(nothing per-game)</em></td><td>Removes <code>$NeutrinoVideo</code> entirely, so the title follows the global <b>Settings → Game Launching → Neutrino Defaults → Neutrino Video</b> value</td></tr>
+    <tr><td>Default</td><td><em>(nothing per-game)</em></td><td>Removes <code>$NeutrinoVideo</code> entirely, so the title follows the global <b>Settings → PS2 Games → Neutrino → Neutrino Video</b> value</td></tr>
   </tbody>
 </table>
 <p>See <a href="neutrino.html#neutrino-video">Neutrino Core &sect;5</a> for the same table with the global
@@ -197,10 +202,9 @@ precedence over the picker. OPL emits only one <code>-gsm</code> argument — Ne
 duplicate — so a manually typed value suppresses the picker's output entirely.
 </div>
 
-<h3 id="compatibility-modes">Compatibility Modes 1–7</h3>
-<p>Seven toggle switches control low-level loading behavior. OPL stores them as a bitmask in
-<code>$Compatibility</code>; under the Neutrino core the set that maps to Neutrino's <code>-gc</code>
-flag is forwarded automatically.</p>
+<h3 id="compatibility-modes">Compatibility Modes 1–10</h3>
+<p>Ten switches control low-level loading behavior. RiptOPL stores them as a bitmask in
+<code>$Compatibility</code>. Modes the chosen core does not use are greyed.</p>
 
 <div class="callout info"><div class="h">Some games start with a mode already on</div>
 A few titles are known to need a mode and default to it until you save your own choice. Today that is
@@ -211,62 +215,23 @@ audio plays correctly. The screen shows the default ticked. Untick it and save t
 <table data-sortable>
   <thead><tr><th>Mode</th><th>Label</th><th>What it does</th><th>Core</th></tr></thead>
   <tbody>
-    <tr>
-      <td>1</td>
-      <td>Accurate Reads</td>
-      <td>Use a slower but more accurate CD/DVD read path. Fixes some games that fail with the
-      fast default reads.</td>
-      <td>OPL + Neutrino (<code>-gc</code>)</td>
-    </tr>
-    <tr>
-      <td>2</td>
-      <td>Synchronous Mode</td>
-      <td>Forces synchronous (blocking) data reads instead of asynchronous ones. Helps games
-      that are sensitive to read-ahead buffering.</td>
-      <td>OPL + Neutrino (<code>-gc</code>)</td>
-    </tr>
-    <tr>
-      <td>3</td>
-      <td>Unhook Syscalls</td>
-      <td>Removes OPL's syscall hooks after the game boots. Required for a small number of
-      titles that patch or inspect syscalls themselves.</td>
-      <td>OPL + Neutrino (<code>-gc</code>)</td>
-    </tr>
-    <tr>
-      <td>4</td>
-      <td>Skip Videos</td>
-      <td>Applies a zero file size to PSS video files and also skips Bink (.BIK) videos,
-      preventing hangs on games that stall waiting for FMV playback.</td>
-      <td><b>OPL core only</b> — greyed under Neutrino</td>
-    </tr>
-    <tr>
-      <td>5</td>
-      <td>Emulate DVD-DL</td>
-      <td>Emulates a dual-layer DVD. Necessary for a handful of titles that check the disc
-      layer-break position.</td>
-      <td>OPL + Neutrino (<code>-gc</code>)</td>
-    </tr>
-    <tr>
-      <td>6</td>
-      <td>Disable IGR</td>
-      <td>Disables the <a href="igr.html">In-Game Reset (IGR)</a> hook. Use when IGR interferes with a game's own
-      reset handling.</td>
-      <td><b>OPL core only</b> — greyed under Neutrino</td>
-    </tr>
-    <tr>
-      <td>7</td>
-      <td>Neutrino only — fix games that overrun an IOP buffer (<code>-gc=7</code>)</td>
-      <td>Passes <code>-gc=7</code> to Neutrino, which applies an IOP-side fix for games that
-      overrun an IOP buffer. Has no effect at all under the OPL core.</td>
-      <td><b>Neutrino only</b> — greyed under OPL</td>
-    </tr>
+    <tr><td>1</td><td>Accurate Reads</td><td>Reads at the speed of a disc drive instead of as fast as the device allows. Fixes some games that fail with the fast default reads.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>2</td><td>Synchronous Mode</td><td>Finishes each read before the game goes on.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>3</td><td>Unhook Syscalls</td><td>Removes the loader's hooks from the game's system calls after it has started. Needed by a small number of titles that patch or inspect syscalls themselves.</td><td>OPL + Neutrino (<code>-gc=3</code>)</td></tr>
+    <tr><td>4</td><td>Skip Videos</td><td>Gives PSS video files a size of zero and also skips Bink (.BIK) videos, for games that hang on a video.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>5</td><td>Emulate DVD-DL</td><td>Tells the game it runs from a dual-layer disc. Needed by a handful of titles that check the layer-break position.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>6</td><td>Disable IGR</td><td>Switches the <a href="igr.html">In-Game Reset</a> off, for games it disturbs.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>7</td><td>Neutrino only — fix games that overrun an IOP buffer</td><td>An IOP-side fix for games that overrun an IOP buffer.</td><td><b>Neutrino only</b> (<code>-gc=7</code>)</td></tr>
+    <tr><td>8</td><td>Slow Reads</td><td>Accurate Reads at the speed of a CD (about 900 KB/s), for DVD games whose sound breaks under Mode 1.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>9</td><td>Seek Delay</td><td>Waits as long as a disc drive seeks (about 60 to 400 ms, by distance) before a read that jumps, for games that crash or lose sound on fast devices. Always on for Tales of the Abyss (USA).</td><td><b>OPL core only</b></td></tr>
+    <tr><td>10</td><td>Neutrino only — fast disc reads</td><td>Can help games that stutter or load slowly.</td><td><b>Neutrino only</b> (<code>-gc=0</code>)</td></tr>
   </tbody>
 </table>
 
 <div class="callout info"><div class="h">i How -gc is built for Neutrino</div>
-When the Loader Core is Neutrino, OPL converts the compatibility bitmask to Neutrino's
-<code>-gc=&lt;value&gt;</code> format, forwarding modes 1, 2, 3, 5, and 7 (mode 4 and mode 6 have
-no Neutrino equivalent and are silently skipped).
+RiptOPL passes modes 3, 7 and 10 to Neutrino as <code>-gc=3</code>, <code>7</code> and <code>0</code>; the others do
+nothing there. Neutrino applies them from v1.9.0-beta5 on. The NULD Neutrino in the RetroAchievements kits is older and
+ignores them, but with it Mode 6 switches off the <a href="igr.html">in-game reset</a>.
 </div>
 
 <h3 id="dma-mode">DMA Mode</h3>
@@ -282,7 +247,7 @@ useful for multi-disc sets or non-standard disc layouts. Both fields are 31 char
 on-screen editor.</p>
 
 <h3 id="parental-lock">Per-game parental lock</h3>
-<p>Set a password under General &amp; System → Security, then enable <b>Parental Lock</b> in the game's Compatibility settings and save. The stored <code>$ParentalLock=1</code> prompts for each PS2 launch, including Favorites and Last Played. Unlocking settings does not authorize later game launches. Test Changes checks a stored lock before applying an unsaved unlock, and saving/removing a stored lock also needs authorization. With no configured password, the saved game lock warns but is not effective. See <a href="settings.html#parental-lock">parental-lock behavior</a>.</p>
+<p>Set a password under Settings → System → General, then enable <b>Parental Lock</b> in the game's Compatibility settings and save. The stored <code>$ParentalLock=1</code> prompts for each PS2 launch, including Favorites and Last Played. Unlocking settings does not authorize later game launches. Test Changes checks a stored lock before applying an unsaved unlock, and saving/removing a stored lock also needs authorization. With no configured password, the saved game lock warns but is not effective. See <a href="settings.html#parental-lock">parental-lock behavior</a>.</p>
 <h2 id="vmc">VMC — Virtual Memory Cards</h2>
 <p>The <b>VMC</b> screen assigns a Virtual Memory Card image to each of the two memory-card slots for
 this title. Native OPL can activate both slots; the <a href="vmc.html#neutrino-vmc">Neutrino runtime has slot/geometry limits</a>. HTTP, PC CARD CF and DESR DVR do not support VMCs. VMC images are <code>.bin</code> files in the
@@ -361,15 +326,16 @@ will be silently ignored at launch.</p>
   <tbody>
     <tr><td>Neutrino Launch Args</td><td>Greyed (never read)</td><td><b>Active</b></td></tr>
     <tr><td>Neutrino Video picker</td><td>Greyed (never read)</td><td><b>Active</b></td></tr>
-    <tr><td>Mode 4 — Skip Videos</td><td><b>Active</b></td><td>Greyed (no Neutrino equivalent)</td></tr>
-    <tr><td>Mode 6 — Disable IGR</td><td><b>Active</b></td><td>Greyed (no Neutrino equivalent)</td></tr>
-    <tr><td>Mode 7 — Fix IOP buffer overrun</td><td>Greyed (no OPL effect)</td><td><b>Active</b></td></tr>
+    <tr><td>Virtual Hard Drive</td><td>Greyed (never read)</td><td><b>Active</b></td></tr>
+    <tr><td>Modes 1, 2, 4, 5, 6, 8 and 9</td><td><b>Active</b></td><td>Greyed</td></tr>
+    <tr><td>Mode 3 — Unhook Syscalls</td><td><b>Active</b></td><td><b>Active</b></td></tr>
+    <tr><td>Modes 7 and 10</td><td>Greyed</td><td><b>Active</b></td></tr>
     <tr><td>Cheats panel</td><td><b>Active</b></td><td><b>Active</b> (PS2RD Cheat Image row greyed)</td></tr>
     <tr><td>GSM panel</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>PADEMU / Pad Macro panels</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>OSD Language panel</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>VMC panel</td><td><b>Active</b></td><td><b>Active</b> (via -mc0/-mc1)</td></tr>
-    <tr><td>Loader Core selector</td><td><b>Active</b> where supported</td><td><b>Active</b> where supported; on UDPBD and UDPFS (Files and IMG), Default means Neutrino, and locked away from Neutrino for HTTP, PC Card CF and PS1</td></tr>
+    <tr><td>Loader Core selector</td><td><b>Active</b> where supported</td><td><b>Active</b> where supported; in RetroAchievements editions Default means Neutrino on UDPFS (Files and IMG); locked away from Neutrino for HTTP, PC Card CF and PS1</td></tr>
   </tbody>
 </table>
 
@@ -429,10 +395,9 @@ $AltStartup       override ELF path at boot</pre>
 <details class="deep"><summary>How are compat modes stored as a bitmask?</summary>
 <p>Each mode maps to a power-of-two bit: Mode 1 = <code>0x01</code>, Mode 2 = <code>0x02</code>,
 Mode 3 = <code>0x04</code>, Mode 4 = <code>0x08</code>, Mode 5 = <code>0x10</code>,
-Mode 6 = <code>0x20</code>, Mode 7 = <code>0x40</code>. They are OR'd together into a single integer.
-For example, enabling Mode 1 + Mode 3 gives <code>$Compatibility=5</code>. When the Loader Core is
-Neutrino, OPL converts this to a <code>-gc=</code> value by forwarding only modes 1, 2, 3, 5, and 7
-(modes 4 and 6 have no Neutrino equivalent).</p>
+Mode 6 = <code>0x20</code>, Mode 7 = <code>0x40</code>, Mode 8 = <code>0x80</code>, Mode 9 = <code>0x100</code>,
+Mode 10 = <code>0x200</code>. They are OR'd together into a single integer. For example, enabling Mode 1 + Mode 3
+gives <code>$Compatibility=5</code>.</p>
 </details>
 
 <details class="deep"><summary>Where exactly is the .cfg file stored?</summary>
