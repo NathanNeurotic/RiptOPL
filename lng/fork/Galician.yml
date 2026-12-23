@@ -81,9 +81,9 @@ translations:
   MMCE_USE_ALARMS: Usar alarmas de tempo esgotado
   MMCE_WAIT_CYCLES: Ciclos de espera tras /ACK baixo
   MODE7: Modo 7
-  NARGS_ATA0: Imaxe ATA0 (-ata0)
-  NARGS_ATA0ID: ID ATA0 (-ata0id)
-  NARGS_ATA1: Imaxe ATA1 (-ata1)
+  NARGS_ATA0: "Imaxe do HDD virtual (-ata0)"
+  NARGS_ATA0ID: "ID do HDD virtual (-ata0id)"
+  NARGS_ATA1: "Imaxe do HDD virtual 2 (-ata1)"
   NARGS_AUTO_NOTE: 'RiptOPL engade el mesmo a unidade, o ISO, os VMC e o modo de vídeo: vexa a axuda de cada fila'
   NARGS_CFG: Configuración (-cfg)
   NARGS_CWD: Cartafol de traballo (-cwd)
@@ -246,7 +246,7 @@ translations:
   EMBER_DISPLAY: Modo de pantalla de Ember
   HINT_EMBER_DISPLAY: Modo de saída que usa Ember para os xogos de PS1, escrito en settings.txt no cartafol EMBER do dispositivo iniciado. 480p precisa compoñentes ou HDMI. Predeterminado non toca un axuste escrito a man; escoller Predeterminado tras un cambio quítao de novo.
   GAME_VIEW_MODE: Vista de xogos PS2/PS1
-  HINT_GAME_VIEW_MODE: Todo lista xuntos os xogos de PS2 e PS1 e L3 alterna Todo, PS1, PS2. PS2 ou PS1 mostra só ese tipo e desactiva L3. APPS e Xogos favoritos usan as súas propias regras de vista.
+  HINT_GAME_VIEW_MODE: "Both usa páxinas separadas para PS2 e PS1, e L3 cambia entre elas. Mixed xúntaas, e L3 alterna Mixed, PS2 e PS1. PS2 ou PS1 fixa o filtro. Manter L3 segue cambiando a vista se o tema ten varias. Aplicacións e Favoritos teñen os seus propios filtros."
   VIEW_MIXED: Mostrando xogos de PS2 + PS1
   VIEW_PS1_ELF: Mostrando aplicacións ELF de PS1
   APPS_DISPLAY: Vista de aplicacións
@@ -371,9 +371,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Defina un contrasinal de control parental, ou este xogo non quedará bloqueado.
   SAVE_ICONS: Iconas 3D de gardados
   HINT_SAVE_ICONS: Mostra a icona de gardado do xogo escollido, xirando, onde o tema ten sitio para ela. Le primeiro o propio VMC do xogo, e despois as tarxetas de memoria.
-  HINT_NET_PROTOCOL: 'Que servizo de rede usa RiptOPL: un recurso SMB, UDPFS, UDPBD ou HTTP. O mesmo axuste que en Orixes de xogos. Cambiar desde un que xa estea funcionando require reiniciar.'
+  HINT_NET_PROTOCOL: "Que servizo de rede usa RiptOPL: un cartafol SMB, UDPFS, UDPBD, HTTP ou unha exportación NFS. Cambiar dun que xa funciona precisa reiniciar."
   HINT_UDPFS_ACCESS: Só UDPFS. Ficheiros le ISO soltos do cartafol de xogos do servidor; IMG le unha imaxe de disco como unidade. SMB e HTTP usan sempre Ficheiros, UDPBD sempre IMG.
-  HINT_SMB_VERSION: Que versión de SMB falar co recurso do PC.
+  HINT_SMB_VERSION: "SMB2 para Windows, Samba, un NAS ou as tarxetas SMBv2/SMBv3 de PS2 Servers (sobe a SMB 3 cando o servidor o pide). SMBv1 para a tarxeta SMBv1 de PS2 Servers ou un servidor antigo."
   HINT_NET_ADVANCED: Desbloquea para editar o modo de ligazón Ethernet e o porto SMB.
   HINT_ETH_LINK_MODE: Forza a velocidade e o dúplex da ligazón de rede. Déixeo en Auto salvo que a ligazón caia a miúdo.
   HINT_IP_ADDR_TYPE: Estática usa o enderezo de abaixo; DHCP pregúntallo ao seu router. UDPFS e UDPBD usan sempre Estática.
@@ -416,7 +416,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Que imaxes se cargan: portadas, imaxes de disco, fondos e iconas de gardados.'
   HINT_COLORS_BUTTON: Cores de texto, resalte, diálogo e fondo.
   HINT_NOTIFICATIONS: Avisos breves cando se carga un ficheiro de configuración, tema ou idioma.
-  HINT_AUTOSORT: Ordena as listas de xogos de A a Z. Desactivado mantén a orde en que se atoparon.
+  HINT_AUTOSORT: "Da A á Z ordena as listas por título. Último xogado pon primeiro os últimos 10 xogos, o máis recente arriba, e debaixo o resto da A á Z. Desactivado mantén a orde en que se atoparon."
   HINT_AUTOREFRESH: Engade xogos de dispositivos recén conectados sen actualizar a man.
   HINT_COVERART: Carga as portadas do cartafol ART.
   HINT_DISCART: Mostra a imaxe do disco (<ID>_ICO). Desactivado oculta o disco pero mantén portadas e fondos.
@@ -443,7 +443,7 @@ translations:
   HINT_BDMCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (16 = 32 KB). Tamén se usa para o HDD interno (exFAT), PC CARD CF e UDPFS. 0 desactívao. Déixao en 16 salvo que un xogo falle."
   HINT_HDDCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (8 = 16 KB). 0 desactívao. Déixao en 8 salvo que un xogo falle."
   HINT_SMBCACHE: "Só importa mentres un xogo está en marcha e non ten nada que ver coas listas de xogos. As lecturas pequenas de disco do xogo saen dun búfer desta cantidade de bloques de 2 KB (16 = 32 KB). 0 desactívao. Déixao en 16 salvo que un xogo falle."
-  HINT_CORE_LOADER: Núcleo para este xogo onde se admiten os dous. SMB/HTTP só <OPL>. Predeterminado segue Inicio de xogos. En UDPFS/UDPBD, Predeterminado é Neutrino.
+  HINT_CORE_LOADER: "O núcleo para este xogo cando ambos son posibles. HTTP só funciona con <OPL>. Predeterminado segue o Núcleo do cargador predeterminado de Xogos de PS2."
   HINT_DMA_MODE: Modo de transferencia do HDD interno para este xogo. Báixeo se o xogo vai a saltos ou se conxela.
   HINT_DNAS_GAMEID: ID do disco para xogos en liña DNAS. Cargar desde o disco leo do disco orixinal.
   HINT_LOAD_FROM_DISC: Le o ID DNAS do disco orixinal da unidade.
@@ -534,9 +534,9 @@ translations:
   HINT_NARGS_CWD: 'O cartafol que o xogo ve como propio. Baleiro: o predeterminado de Neutrino.'
   HINT_NARGS_CFG: 'Un ficheiro de configuración de Neutrino propio (-cfg). Baleiro: o de Neutrino.'
   HINT_NARGS_ELF: 'Inicia este ELF en vez do ficheiro de arranque que indica o disco. Baleiro: o do propio xogo.'
-  HINT_NARGS_ATA0: Unha imaxe de HDD que Neutrino monta como HDD interno da consola, para xogos que usan o HDD (-ata0).
-  HINT_NARGS_ATA0ID: O ficheiro de ID que acompaña esa imaxe de HDD (-ata0id).
-  HINT_NARGS_ATA1: Unha segunda imaxe de HDD (-ata1).
+  HINT_NARGS_ATA0: "Ficheiro de imaxe dun disco duro de PS2, para xogos que usan un. Gárdao no propio dispositivo do xogo e escribe alí a súa ruta, como HDD/hdd0.img. Non é posible para xogos no HDD interno, SMB ou NFS."
+  HINT_NARGS_ATA0ID: "Ficheiro de ID do HDD virtual. Os xogos non o precisan, só os programas que comproban se o disco é orixinal, como HDD-OSD."
+  HINT_NARGS_ATA1: "Imaxe dun segundo disco duro. Neutrino acéptaa, pero polo de agora só usa o primeiro."
   HINT_NARGS_EXTRA: Outras marcas de Neutrino, separadas por espazos, enviadas despois de todo o de arriba. RiptOPL engade sempre -bsd e -dvd para a unidade e o ISO do xogo, -mc0 e -mc1 para os seus VMC, -gsm para o seu modo de vídeo, e os modos de compatibilidade propios do xogo. Unha marca con fila propia arriba (como -logo) pasa a esa fila ao gardar, e envíase igualmente.
   NETBOOT_RESTART_NOW: O protocolo de rede cambia tras un reinicio. Gardar a configuración e reiniciar OPL agora?
   HINT_GSM_DEFAULTS_BUTTON: Correccións de modo de vídeo que recibe cada xogo salvo que teña a súa propia configuración GSM.
@@ -556,7 +556,7 @@ translations:
   HINT_OSD_VMODE: Modo de vídeo que se pasa ao xogo.
   DNAS_ID: ID DNAS
   THEME_VIEW: "Vista do tema"
-  HINT_THEME_VIEW: "Como mostra o tema os teus xogos: List, Coverflow, PSBBN Flow ou Grid. Mantén L3 na páxina principal para cambiar. Os temas sen esa vista usan a súa vista predeterminada."
+  HINT_THEME_VIEW: "Como amosa o tema os teus xogos: List, Coverflow con 3 ou 5 carátulas, PSBBN Flow, Grid ou Grid (7x2) con 14 carátulas por páxina. Mantén L3 na páxina principal para cambiar. Os temas sen esa vista usan a súa predeterminada."
   BOTH: Ambas
   NET_READ_ONLY_VMC: "Este servidor UDPBD/UDPFS é só de lectura, polo que non se pode usar unha VMC nel. O xogo garda na tarxeta de memoria real."
   SETNAV_DEVICES: "Dispositivos"
@@ -730,9 +730,9 @@ translations:
   IGR_MENU: Menú no xogo (Beta)
   HINT_IGR_MENU: 'A combinación IGR pausa o xogo baixo un menú: Continuar, Trucos, Saír do xogo, Apagar. Só xogos do núcleo OPL nunha PS2 real; onde non pode debuxar, a combinación sae do xogo coma antes.'
   IGR_ALT_COMBO: Combinación IGR
-  HINT_IGR_ALT_COMBO: 'Os botóns que saen dun xogo (xogos do núcleo OPL). Preme para gravar a túa: mantén polo menos 3 botóns durante 3 segundos. Coa túa combinación, as habituais quedan para o xogo, e só a Combinación IGR de apagado (se está definida) ou o botón de acendido apagan.'
+  HINT_IGR_ALT_COMBO: 'Os botóns que saen dun xogo (xogos do núcleo OPL + Neutrino RA). Preme para gravar a túa: mantén polo menos 3 botóns durante 3 segundos. Coa túa combinación, as habituais quedan para o xogo, e só a Combinación IGR de apagado (se está definida) ou o botón de acendido apagan.'
   IGR_POWER_COMBO: Combinación IGR de apagado
-  HINT_IGR_POWER_COMBO: 'Desactivada por defecto. Preme para gravar botóns que apagan a consola desde un xogo (xogos do núcleo OPL): mantén polo menos 3 botóns durante 3 segundos. Debe ser distinta da Combinación IGR.'
+  HINT_IGR_POWER_COMBO: 'Desactivada por defecto. Preme para gravar botóns que apagan a consola desde un xogo (xogos do núcleo OPL + Neutrino RA): mantén polo menos 3 botóns durante 3 segundos. Debe ser distinta da Combinación IGR.'
   IGR_POWER_COMBO_RECORD: Mantén os botóns da túa combinación de apagado (polo menos 3) durante 3 segundos. Mantén só Triángulo 5 segundos para desactivala. Mantén só Círculo 5 segundos para cancelar.
   IGR_COMBO_TAKEN: A Combinación IGR e a Combinación IGR de apagado deben usar botóns distintos. Non se cambiou nada.
   IGR_COMBO_RECORD: Mantén os botóns da túa combinación IGR (polo menos 3) durante 3 segundos. Mantén só Triángulo 5 segundos para volver á combinación habitual (L1+L2+R1+R2+Start+Select). Mantén só Círculo 5 segundos para cancelar.
@@ -743,7 +743,7 @@ translations:
   GRID_COMPACT: Compacta
   LIBRARY: Biblioteca
   LIBRARY_PAGES: Páxinas
-  HINT_LIBRARY: Páxinas dálle a cada dispositivo a súa propia lapela. Lista de todos os xogos pon os xogos de todos os dispositivos iniciados, PS2, PS1 e aplicacións, nunha páxina. O mesmo axuste que Lista de todos os xogos en Fontes de xogos.
+  HINT_LIBRARY: "Páxinas dálle a cada dispositivo a súa propia lapela. Lista de todos os xogos pon os xogos de todos os dispositivos iniciados, PS2, PS1 e aplicacións, nunha páxina."
   VMC_EXPORT_PSU: Copiar fóra como PSU
   HINT_VMC_EXPORT_PSU: Copia a partida escollida ao cartafol como un ficheiro .psu, o formato que usan uLaunchELF, EMS e Apollo. A tarxeta non cambia.
   VMC_SAVES_ERR_PSU: Este ficheiro .psu está incompleto ou non é unha partida de PS2.
@@ -959,3 +959,104 @@ translations:
   COLOR_TEAL: "Verde azulado"
   COLOR_PINK: "Rosa"
   COLOR_GRAY: "Gris"
+  UPDATE_LANGUAGES_ASK: "Actualizar tamén os teus ficheiros de idioma para esta versión?"
+  UPDATE_LANGUAGES_FAILED: "Non se puideron descargar os ficheiros de idioma. Non se cambiaron."
+  UPDATE_LANGUAGES_PARTIAL: "Actualizáronse %d de %d ficheiros de idioma. Os demais non se puideron escribir."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino só chega a SMB polo porto 445. Neutrino iníciase igualmente; se non chega ao cartafol compartido, pon o xogo co núcleo OPL."
+  NEUTRINO_NET_VMC_WARN: "Neutrino non pode escribir unha VMC no cartafol de rede. Iniciar Neutrino sen a VMC? As partidas gardaranse na tarxeta de memoria."
+  UPDATE_LANGUAGES_NONE: "Esta versión non ten ningún dos teus ficheiros de idioma. Non se cambiaron."
+  NFS_EMBER_EXPORT: "Exportación Ember"
+  HINT_NFS_EMBER_EXPORT: "Opcional. Unha exportación co cartafol EMBER para os xogos de PS1 de Ember e o seu cartafol ART: /export no mesmo servidor, ou servidor:/export noutro (enderezo IP ou nome NetBIOS). Baleiro: os xogos de Ember lense da Exportación NFS."
+  NEUTRINO_FRAGMAP_FAILED: "Non se puido ler onde están os ficheiros deste xogo no disco (erro %d). Comproba o disco no PC; inicio cancelado."
+  DIAGNOSTICS_DEVICES: "Dispositivos"
+  DIAGNOSTICS_HARDWARE: "Hardware"
+  DIAGNOSTICS_EMBER: "Valores de Ember"
+  HINT_DIAGNOSTICS_SECTION: "Selecciona esta fila e cambia de sección con Esquerda ou Dereita. Selecciónaa de novo para volver ás outras filas."
+  SMB_EMBER_SHARE: "Cartafol Ember"
+  HINT_SMB_EMBER_SHARE: "Opcional. Un segundo cartafol compartido no mesmo servidor, co mesmo usuario e contrasinal, que contén o cartafol EMBER para os xogos de PS1 de Ember e o seu cartafol ART. Baleiro: os xogos de Ember lense do cartafol compartido."
+  RA_PATCHES: "Parches do xogo"
+  RA_PATCH_NONE: "O cliente do PC non ten parches para esta versión do xogo."
+  RA_PATCH_LOOKUP_FAILED: "Non se puideron buscar parches. Comproba a imaxe e a conexión con xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Os parches precisan unha imaxe local de PS2 e o núcleo OPL."
+  RA_PATCH_REMOVE: "O catálogo de parches non está dispoñible. Eliminar os parches gardados?"
+  RA_PATCH_SAVED: "Parches gardados."
+  RA_PATCH_REMOVED: "Parches gardados eliminados."
+  RA_PATCH_SAVE_FAILED: "Non se puideron actualizar os parches gardados."
+  RA_PATCH_IMAGE_CHANGED: "Omitíronse os parches gardados. Comproba a versión do xogo en Parches do xogo."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino non pode executar este formato. Escolle <OPL> como núcleo do xogo para xogar sen logros."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Non se atopou o ELF de Neutrino. Instala o cartafol neutrino do paquete RA ou escolle <OPL> para xogar sen logros."
+  ERR_FRAGMENTED_COUNT: "Demasiado fragmentado para o núcleo OPL (%d fragmentos, límite %d) -- desfragmenta no PC; inicio cancelado."
+  ERR_GAME_FILE_EMPTY: "O ficheiro do xogo está baleiro no disco. Cópiao de novo; inicio cancelado."
+  MODE9: "Modo 9"
+  HINT_MODE9: "Atraso de busca -- antes dunha lectura con salto agarda tanto como un disco real (uns 60-400 ms, segundo a distancia), para xogos que fallan ou perden o son en dispositivos rápidos. Sempre activo en Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "As carátulas aínda se están cargando. Proba a actualización cando rematen."
+  UPDATE_ERR_IO_QUEUE: "A actualización non puido comezar porque a cola de E/S está ocupada. Téntao de novo."
+  ENABLEPNACH: "Parches PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Aplica a este ELF os parches PCSX2 .pnach de PATCHES/, sen mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino conéctase polo porto 445, non polo porto SMB configurado. O servidor debe ofrecer alí un SMB compatible. Probar Neutrino igualmente?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: O servidor SMB non acepta ningunha versión de SMB que use RiptOPL (2.0.2 a 3.0.2). Pon o seu mínimo en SMB2 ou SMB3_00, non en SMB3 (só 3.1.1)."
+  CRT_FILTER: "Filtro CRT"
+  HINT_CRT_FILTER: "Debuxa liñas de varrido sobre o menú para un aspecto CRT en pantallas planas. Os xogos non cambian."
+  CLOCK_SECONDS: "Activado, con segundos"
+  SHOW_TEMPERATURE: "Temperatura da consola"
+  HINT_SHOW_TEMPERATURE: "Amosa a temperatura da consola (o sensor do controlador de CD/DVD) no menú Start e onde a coloque o tema. Algunhas consolas non a indican."
+  MODE10: "Modo 10"
+  HINT_MODE10: "Só Neutrino -- lecturas rápidas do disco (-gc=0). Pode axudar a xogos que van a tiróns ou cargan amodo"
+  SHOW_CLOCK_MENUS: "Reloxo"
+  HINT_SHOW_CLOCK_MENUS: "Amosa a hora no menú Start, e a data e a hora no menú principal onde as coloque o tema (DateTimeText). Usa a zona de Data e hora."
+  LANG_CACHE_ASK: "Gardar unha copia local deste idioma para usalo sen rede?"
+  LANG_CACHE_FAILED: "Non se copiou o idioma. Comproba o espazo libre ou copia o idioma xunto ao ELF. A túa escolla mantense."
+  LANG_CACHE_FONT_MISSING: "Gardouse o idioma, pero non a súa fonte. Sen rede poden faltar caracteres. Copia a fonte xunto ao ficheiro do idioma."
+  LANG_CACHE_FONT_ASK: "Copiar tamén a súa fonte? Escolle Non para aforrar espazo; sen rede poden faltar caracteres."
+  PANELCOLOR: "Cadro do menú"
+  HINT_PANELCOLOR: "A cor dos cadros detrás de menús e listas. Ata que a cambies, segue a Cor de fondo. Restablecer cores volve a iso."
+  PANEL_OPACITY: "Opacidade do cadro"
+  HINT_PANEL_OPACITY: "Canto tapan os cadros detrás de menús e listas. Menos deixa ver o fondo."
+  POPS_UDPFS_NET_ERR_IO: "Erro ao escribir a configuración de rede UDPFS de POPSTARTER na tarxeta de memoria."
+  LAUNCH_NEUTRINO_DISC: "Iniciar disco con Neutrino"
+  DISC_NEUTRINO_MISSING: "Non se atopou Neutrino. Instala o paquete completo ou indica a Ruta de Neutrino."
+  DISC_ESR_RUNTIME: "Os ficheiros de ESR están incompletos. Instala o paquete completo e actualizado de Neutrino, cos tres módulos ESR."
+  DISC_NEUTRINO_ARGS: "Os argumentos do disco non encaixan co modo óptico ou son demasiado longos. Revisa Configuración principal > Xogos de PS2 > Neutrino."
+  PS1_ART_NAMING: "Nomes das imaxes de PS1"
+  HINT_PS1_ART_NAMING: "Both (predeterminado) amosa ao momento as imaxes polo nome do ficheiro e le o ID do disco do xogo seleccionado. GameID usa só os ID dos discos. File/Folder Name usa o nome do ficheiro ou cartafol."
+  PS1_ART_BOTH_CONFIRM: "Os dous modos de nomear xuntos poden engadir buscas. Activar Both?"
+  RETROPLORE_SETTINGS: "Opcións de retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Define os modos de compatibilidade antigos e argumentos adicionais para este xogo."
+  RETROPLORE_SETTING_ARGS: "Pon -gsm= ou -mc0=/-mc1= nos argumentos adicionais de retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Esta opción está dispoñible para os núcleos OPL e Neutrino."
+  RA_FLUSH: "RA: lectura exacta da memoria"
+  HINT_RA_FLUSH: "Escribe a caché de datos na RAM antes de cada lectura RA; pode restar velocidade"
+  RA_PATCH_HARDCORE: "No modo hardcore os parches están desactivados. Desactiva hardcore no cliente do PC."
+  NET_UDPBD_OFF_HINT: "Dispositivo de bloques de rede desactivado -- pon antes Conectividade de rede en Automático ou Manual en Dispositivos > Modos de inicio."
+  MANAGE_HIDDEN_GAMES: "Xestionar xogos agochados"
+  HIDDEN_MANAGER_EMPTY: "Non hai xogos para agochar nesta fonte."
+  HIDDEN_MANAGER_SAVED: "Xogos agochados actualizados (%d agochados)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Gardar os cambios dos xogos agochados?"
+  HIDDEN_MANAGER_TOGGLE: "Cambiar"
+  HIDDEN_MANAGER_SAVE: "Gardar"
+  HIDDEN_MANAGER_COUNT: "%d / %d agochados"
+  HIDDEN_LIST_READ_FAILED: "Non se puido ler a lista de agochados dun dispositivo, así que faltan os seus xogos. Téntao de novo cando o dispositivo responda."
+  HIDDEN_DEVICE_CHANGED: "O dispositivo cambiou mentres a lista estaba aberta, así que non se gardou nada nel."
+  HIDDEN_LIST_TOO_LONG: "O hidden.txt dun dispositivo é demasiado grande: ata %d nomes de ata %d caracteres, %d KB en total. Faltan os seus xogos. Reduce o ficheiro nun PC e abre de novo Xestionar xogos agochados."
+  HIDDEN_LIST_UNREADABLE: "Non se puido ler a lista de agochados do dispositivo do xogo, así que non se cambiou nada. Téntao de novo cando o dispositivo responda."
+  HIDDEN_LIST_NO_MEMORY: "Non hai memoria abonda para todos os xogos, así que faltan algúns na lista. Gardar só cambia os xogos que se ven."
+  DATE_TIME_AUTO: "Axustar ao iniciar"
+  HINT_DATE_TIME_AUTO: "Axusta o reloxo da consola por Internet cada vez que se inicia RiptOPL, en segundo plano. Non con UDPBD nin UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "A configuración UDPFS de POPSTARTER na tarxeta de memoria non encaixa con esta rede, así que o xogo non atoparía o servidor. A tarxeta indica PS2 %d.%d.%d.%d, RiptOPL usa %d.%d.%d.%d. Usar o enderezo de RiptOPL tamén para POPSTARTER? Con Non, o xogo iníciase coa configuración da tarxeta."
+  POPS_UDPFS_SERVER_MISMATCH: "A configuración UDPFS de POPSTARTER na tarxeta de memoria indica outro servidor, así que pode que non se atope o xogo. A tarxeta indica o servidor %d.%d.%d.%d, RiptOPL está conectado a %d.%d.%d.%d. Usar o servidor de RiptOPL tamén para POPSTARTER? Con Non, o xogo iníciase coa configuración da tarxeta."
+  RA_PCGAMES: "Xogos do PC (experimental)"
+  HINT_RA_PCGAMES: "Inicia un xogo desde o cliente de PC xeRAbora pola rede (UDPFS)"
+  RA_PC_STARTING: "Iniciando un xogo do PC"
+  RA_PC_START_FAILED: "Non se puido iniciar o xogo"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID pode facer inaccesibles os ficheiros de Neutrino desta tarxeta de memoria. Se falla o inicio, move Neutrino a outro dispositivo ou desactiva GameID."
+  IGR_HDD_PATH_INVALID: "A Ruta IGR do HDD interno non ten un formato válido. Usa hdd0:<partición>:pfs:/ruta.elf para APA ou ata0:/ruta.elf para un HDD exFAT. IGR volverá ao navegador da PS2."
+  IGR_HDD_DRIVERS_MISSING: "Esta versión non inclúe os controladores do HDD interno para esa Ruta IGR. Usa un RiptOPL completo, un RiptOPLite con HDD ou unha ruta mc0:/ ou mass:/. IGR volverá ao navegador da PS2."
+  UDPFS_SERVER: "Servidor UDPFS"
+  HINT_UDPFS_SERVER: "Enderezo IP opcional do servidor UDPFS. Deixa 0.0.0.0 para atopalo automaticamente. Os xogos con Neutrino usan sempre o primeiro servidor que responda."
+  UDPFS_SERVER_CHANGED: "Non se iniciou o xogo: respondeu outro servidor UDPFS mentres se preparaba. Escribe o enderezo do teu servidor como Servidor UDPFS en Configuración principal > Rede e téntao de novo."
+  MMCE_BOOTCARD: "Cargar BootCard MMCE"
+  MMCE_BOOTCARD_LOADED: "BootCard cargada"
+  MMCE_BOOTCARD_NO_CARD: "Non respondeu ningunha tarxeta MMCE"
+  NEUTRINO_DRIVE_LEFT_OUT: "O xogo iníciase sen este ficheiro do HDD virtual. Ten que estar no mesmo dispositivo ca o xogo, que non pode ser o HDD interno, SMB nin NFS."
+  NEUTRINO_HDD: "HDD virtual"
+  HINT_NEUTRINO_HDD: "Dálle a este xogo un disco duro de PS2, para os poucos xogos que usan un. Pon a imaxe dun disco formatado no propio dispositivo do xogo como HDD/hdd0.img. Non é posible no HDD interno, SMB ou NFS."

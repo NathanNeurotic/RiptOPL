@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Dili suportahan sa Neutrino kining file format, i-launch gamit ang <OPL> core
   NEUTRINO_NOT_FOUND: Wala makita ang Neutrino ELF, i-launch gamit ang <OPL> core
-  UDPBD_NEEDS_STATIC_IP: Kinahanglan og static nga PS2 IP ang UDPBD. I-set sa Setting > Network (naka-on ang DHCP karon).
+  UDPBD_NEEDS_STATIC_IP: "Ang UDPFS/UDPBD mogamit sa na-save nga static IP sa PS2, nga gikinahanglan nila; magpabilin ang imong DHCP para sa SMB/HTTP."
   NEUTRINO_SETTING_NA: Kining setting dili gigamit sa Neutrino core.
   POPSTARTER_NOT_FOUND: Nawala ang POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: Kulang ang mga POPSTARTER SMB nga kinahanglanon
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Dili ma-sulat ang POPSTARTER network config sa memory card.
   VCD: PS1
   VCD_ON: Gipakita ang PS1 games
-  VCD_OFF: Gipakita ang disc games
+  VCD_OFF: "Gipakita ang mga dula sa PS2"
   NEUTRINO_ARGS: Neutrino Launch Args
-  HINT_NEUTRINO_ARGS: Dugang Neutrino flags, gibulag og espasyo (hal. -mt=dvd). Global alang sa tanan nga laro; per-game dugang pa. Ibutang ang $ sa unahan sa flag aron ma-disable nga dili pa ma-delete.
+  HINT_NEUTRINO_ARGS: "Mga abante nga opsyon sa Neutrino. Ang global para sa tanang dula; ang iya sa dula idugang. Ang Extra modawat og uban pang suportado nga opsyon. Ang $ sa unahan mopalong sa opsyon nga dili kini papason."
   NEUTRINO_VIDEO: Neutrino Video
   HINT_NEUTRINO_VIDEO: Puwersahon ang GS output video mode sa Neutrino (-gsm). Ang Off magpadayon sa default sa laro.
   NEUTRINO_PATH: Neutrino ELF Path
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Working Dir (-cwd)
   NARGS_CFG: Config (-cfg)
   NARGS_ELF: Boot ELF (-elf)
-  NARGS_ATA0: ATA0 Image (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: ATA1 Image (-ata1)
+  NARGS_ATA0: "Image sa Virtual HDD (-ata0)"
+  NARGS_ATA0ID: "ID sa Virtual HDD (-ata0id)"
+  NARGS_ATA1: "Image sa Virtual HDD 2 (-ata1)"
   NARGS_EXTRA: Extra Args
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: device ug ISO sa dula, compatibility ug VMC sa dula, napili nga video mode"
   ENABLE_ART_TAR: .tar nga arkibo sa hapin
   DISABLE_ALL: I-disable Tanan
   BOOT_LOADING_CONFIG: Gikarga ang mga setting...
@@ -276,9 +276,9 @@ translations:
   POPS_OVERWRITE_MSG: Naa nay network configuration ang POPSTARTER. Ilisan kini niining mga setting?
   POPS_KEEP_EXISTING: Ibilin ang naa na
   POPS_REPLACE: Ilisan
-  GSM_1080P_WARNING: PASIDAAN -- eksperimental ug wala pa mapamatud-i ang pagpugos sa 1080p. Mahimong walay motungha nga imahe o, sa ubang hardware, mabug-atan ang console. Padayon sa imong kaugalingong risgo.
+  GSM_1080P_WARNING: "PASIDAAN -- ang gipugos nga progressive 1080p mogamit og GSM raster nga gawas sa sumbanan. Migana kini sa tinuod nga hardware, apan basin walay mugawas nga hulagway sa imong screen. Sa imong kaugalingong risgo."
   GSM_1080P_PROCEED: Pugson ba ang 1080p para niining dulaa?
-  GSM_1080P_SURE: Sigurado ka? Ipadapat ang eksperimental nga 1080p mode niining dulaa.
+  GSM_1080P_SURE: "Sigurado ka? Modagan kining dulaa sa gipugos nga progressive 1080p."
   CUSTOM_SETTINGS_PATH: Custom nga Path sa Setting
   HINT_CUSTOM_SETTINGS_PATH: I-save ang mga setting sa folder nga imong pilion, pananglitan mass0:/OPL. Ibilin nga blangko aron gamiton ang folder diin nag-boot ang OPL. Ang device gikarga kon gikinahanglan, mao nga dili kini kinahanglan naka-mount samtang nagtype ka.
   PERGAME_MIXED_SETTINGS: Matag dula + global
@@ -314,7 +314,7 @@ translations:
   EMBER_NO_DISC: Walay PS1 disc image niining folder sa dula sa Ember.
   VIEW_APPS: Gipakita ang mga app
   EMBER_DISPLAY: Display Mode sa Ember
-  HINT_EMBER_DISPLAY: Ang output mode nga gamiton sa Ember para sa mga dula sa PS1. Ang 240p o 480p isulat sa settings.txt sulod sa EMBER folder sa device nga gilunsad. Ang Default magtangtang pag-usab niini nga setting, ug apil ang file kon wala nay laing sulod.
+  HINT_EMBER_DISPLAY: "Ang output mode sa Ember para sa mga dula sa PS1, isulat sa settings.txt sa EMBER folder sa device sa dula. Ang 480p nagkinahanglan og component o HDMI. Ang Default dili mohilabot sa setting nga gisulat sa kamot; kon pilion human sa kausaban, tangtangon kini pag-usab."
   MEDIUM: Tunga-tunga
   BDMMODE: BDM Start Mode
   CAT_SMB_SERVER: '- SMB Server -'
@@ -352,7 +352,7 @@ translations:
   NEUTRINO_AUTO_ELF: Awtomatikong Boot ELF (-elf)
   HINT_NEUTRINO_PATH: 'Asa ang neutrino.elf? <not set> = Device sa dula -> mc0/mc1. Unang sulayan ang custom nga tibuok path. Mga pananglitan: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Pagpakita sa PS2/PS1 nga dula
-  HINT_GAME_VIEW_MODE: Ipakita sa Tanan ang PS2 ug PS1 nga dula nga dungan ug ilisi-ilisi sa L3 ang Tanan, PS1, PS2. Ipakita ra sa PS2 o PS1 kana nga klase ug i-disable ang L3. Ang APPS ug Mga Paborito adunay kaugalingong lagda sa pagpakita.
+  HINT_GAME_VIEW_MODE: "Ang Both adunay lahi nga panid para sa PS2 ug PS1, ug ang L3 mobalhin tali nila. Ang Mixed mohiusa nila, ug ang L3 motuyok sa Mixed, PS2 ug PS1. Ang PS2 o PS1 mo-lock sa filter. Ang dugay nga pagpislit sa L3 mag-ilis gihapon sa hitsura kon daghan ang sa tema. Ang Mga App ug Mga Paborito adunay kaugalingong filter."
   VIEW_MIXED: Gipakita ang PS2 + PS1 nga dula
   VIEW_PS1_ELF: Gipakita ang mga PS1 ELF app
   APPS_DISPLAY: Pagpakita sa mga application
@@ -477,9 +477,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Pag-set og parental lock password, kay kung dili, dili ma-lock kining dula.
   SAVE_ICONS: Mga 3D save icon
   HINT_SAVE_ICONS: Ipakita ang nagtuyok nga save icon sa gipiling dula, kung asa adunay lugar ang tema alang niini. Basahon una ang kaugalingong VMC sa dula, unya ang mga memory card.
-  HINT_NET_PROTOCOL: 'Unsang network service ang gigamit sa RiptOPL: SMB share, UDPFS, UDPBD o HTTP. Pareho nga setting sa Game Sources. Kinahanglan og restart aron mobalhin gikan sa nagdagan na.'
+  HINT_NET_PROTOCOL: "Unsang network service ang gigamit sa RiptOPL: SMB share, UDPFS, UDPBD, HTTP o NFS export. Kinahanglan og restart aron mobalhin gikan sa nagdagan na."
   HINT_UDPFS_ACCESS: UDPFS ra. Gibasa sa Files ang bulag nga mga ISO gikan sa games folder sa server; gibasa sa IMG ang disk image isip drive. Kanunay Files ang SMB ug HTTP, kanunay IMG ang UDPBD.
-  HINT_SMB_VERSION: Unsang bersyon sa SMB ang gamiton sa PC share.
+  HINT_SMB_VERSION: "SMB2 para sa Windows, Samba, NAS, o mga SMBv2/SMBv3 card sa PS2 Servers (mosaka sa SMB 3 kon gikinahanglan sa server). SMBv1 para sa SMBv1 card sa PS2 Servers o karaan nga server."
   HINT_NET_ADVANCED: I-unlock ang Ethernet Link Mode ug ang SMB Port aron ma-edit.
   HINT_ETH_LINK_MODE: Pugson ang katulin ug duplex sa network link. Biyai sa Auto gawas kung kanunay maputol ang link.
   HINT_IP_ADDR_TYPE: Gigamit sa Static ang address sa ubos; mangutana ang DHCP sa imong router. Kanunay Static ang UDPFS ug UDPBD.
@@ -522,7 +522,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Unsang art ang i-load: mga cover, disc art, background ug save icon.'
   HINT_COLORS_BUTTON: Mga kolor sa text, highlight, dialog ug background.
   HINT_NOTIFICATIONS: Mubo nga pahibalo kung mag-load ang config, tema o language file.
-  HINT_AUTOSORT: Han-ayon ang mga lista sa dula gikan A ngadto Z. Tipigan sa Off ang han-ay kung giunsa sila pagkakita.
+  HINT_AUTOSORT: "Ang A hangtod Z mohan-ay sa mga lista sumala sa titulo. Ang Katapusang gidula mobutang pag-una sa katapusang 10 ka dula, ang pinakabag-o sa ibabaw, unya ang uban gikan sa A hangtod Z. Ang Gipalong mohupot sa han-ay kon giunsa sila pagkakita."
   HINT_AUTOREFRESH: Idugang ang mga dula gikan sa bag-ong nakonektang device nga walay mano-manong refresh.
   HINT_COVERART: I-load ang cover art gikan sa ART folder.
   HINT_DISCART: Ipakita ang disc art (<ID>_ICO). Itago sa Off ang disc apan tipigan ang mga cover ug background.
@@ -549,7 +549,7 @@ translations:
   HINT_BDMCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (16 = 32 KB). Gigamit usab para sa Internal HDD (exFAT), PC CARD CF ug UDPFS. Ang 0 mopalong niini. Biyai sa 16 gawas kon dunay dula nga magka-problema."
   HINT_HDDCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (8 = 16 KB). Ang 0 mopalong niini. Biyai sa 8 gawas kon dunay dula nga magka-problema."
   HINT_SMBCACHE: "Importante lang samtang nagdagan ang dula, ug walay kalabotan sa mga lista sa dula. Ang gagmayng pagbasa sa disc sa dula gikan sa buffer nga ingon niini kadaghan nga 2 KB nga block (16 = 32 KB). Ang 0 mopalong niini. Biyai sa 16 gawas kon dunay dula nga magka-problema."
-  HINT_CORE_LOADER: Core alang niining dula kung asa suportado ang duha. <OPL> ra ang SMB/HTTP. Gisundan sa Default ang Game Launching. Sa UDPFS/UDPBD, Neutrino ang Default.
+  HINT_CORE_LOADER: "Ang core para niining dulaa kon puwede ang duha. Sa <OPL> ra ang HTTP. Ang Default mosunod sa Default nga Loader Core sa Mga Dula sa PS2."
   HINT_DMA_MODE: Transfer mode sa internal HDD alang niining dula. Paubsa kini kung mag-utal o mo-freeze ang dula.
   HINT_DNAS_GAMEID: Disc ID alang sa DNAS online nga dula. Basahon kini sa Load From Disc gikan sa orihinal nga disc.
   HINT_LOAD_FROM_DISC: Basahon ang DNAS ID gikan sa orihinal nga disc sa drive.
@@ -640,9 +640,9 @@ translations:
   HINT_NARGS_CWD: 'Ang folder nga makita sa dula isip iyaha. Blangko: default sa Neutrino.'
   HINT_NARGS_CFG: 'Imong kaugalingong Neutrino config file (-cfg). Blangko: ang sa Neutrino.'
   HINT_NARGS_ELF: 'Sugdan kining ELF puli sa boot file nga ginganlan sa disc. Blangko: ang sa dula mismo.'
-  HINT_NARGS_ATA0: HDD image nga i-mount sa Neutrino isip internal HDD sa console, alang sa mga dula nga mogamit sa HDD (-ata0).
-  HINT_NARGS_ATA0ID: Ang ID file nga kauban niadtong HDD image (-ata0id).
-  HINT_NARGS_ATA1: Ikaduhang HDD image (-ata1).
+  HINT_NARGS_ATA0: "Image file sa usa ka PS2 hard drive, alang sa mga dula nga mogamit niini. Ibutang kini sa device sa dula mismo ug isulod ang path niini didto, sama sa HDD/hdd0.img. Dili mahimo alang sa mga dula sa internal HDD, SMB o NFS."
+  HINT_NARGS_ATA0ID: "ID file sa virtual HDD. Wala kini kinahanglana sa mga dula, sa software lang nga nagsusi kung orihinal ang drive, sama sa HDD-OSD."
+  HINT_NARGS_ATA1: "Image sa ikaduhang hard drive. Gidawat kini sa Neutrino apan ang una lang ang gipadagan sa pagkakaron."
   HINT_NARGS_EXTRA: Ubang Neutrino flag, gibulag sa espasyo, nga ipadala human sa tanan sa ibabaw. Kanunay idugang sa RiptOPL ang -bsd ug -dvd alang sa drive ug ISO sa dula, -mc0 ug -mc1 alang sa mga VMC niini, -gsm alang sa video mode niini, ug ang kaugalingong compatibility mode sa dula. Ang flag nga adunay kaugalingong row sa ibabaw (sama sa -logo) mobalhin sa maong row sa pag-save, ug ipadala gihapon.
   NETBOOT_RESTART_NOW: Mausab ang network protocol human sa restart. I-save ang settings ug i-restart ang OPL karon?
   HINT_GSM_DEFAULTS_BUTTON: Mga ayo sa video mode nga makuha sa matag dula gawas kung adunay kaugalingong GSM settings.
@@ -662,7 +662,7 @@ translations:
   HINT_OSD_VMODE: Video mode nga ihatag sa dula.
   DNAS_ID: DNAS ID
   THEME_VIEW: "Hitsura sa Tema"
-  HINT_THEME_VIEW: "Giunsa pagpakita sa tema ang imong mga dula: List, Coverflow, PSBBN Flow o Grid. Pugngi ang L3 sa main page aron mobalhin. Ang mga tema nga walay ingon niana nga hitsura mogamit sa ilang default."
+  HINT_THEME_VIEW: "Giunsa pagpakita sa tema ang imong mga dula: List, Coverflow nga adunay 3 o 5 ka cover, PSBBN Flow, Grid o Grid (7x2) nga adunay 14 ka cover matag panid. Pugngi ang L3 sa main page aron mag-ilis. Ang mga tema nga walay ingon niana nga hitsura mogamit sa ilang default."
   BOTH: Pareho
   NET_READ_ONLY_VMC: "Kining UDPBD/UDPFS server pang-basa lang, busa dili magamit ang VMC niini. Ang dula mag-save sa tinuod nga memory card."
   SETNAV_DEVICES: "Mga Device"
@@ -831,9 +831,9 @@ translations:
   IGR_MENU: In-Game Menu (Beta)
   HINT_IGR_MENU: 'Ang IGR combo mohunong sa dula ubos sa menu: Resume, Cheats, Exit Game, Power Off. OPL core nga dula sa tinuod nga PS2 lang; kung dili kini makadrowing, mogawas ang combo sa dula sama kaniadto.'
   IGR_ALT_COMBO: IGR Combo
-  HINT_IGR_ALT_COMBO: 'Ang mga button nga mogawas sa dula (OPL core nga dula). Pindota aron i-record ang imo: kuptan ang labing menos 3 ka button sulod sa 3 segundos. Sa imong kaugalingong combo, ang naandan nga combos ibilin sa dula, ug ang IGR Power-Off Combo (kung naa) o ang power button ra ang mopalong.'
+  HINT_IGR_ALT_COMBO: 'Ang mga button nga mogawas sa dula (OPL core nga dula + Neutrino RA). Pindota aron i-record ang imo: kuptan ang labing menos 3 ka button sulod sa 3 segundos. Sa imong kaugalingong combo, ang naandan nga combos ibilin sa dula, ug ang IGR Power-Off Combo (kung naa) o ang power button ra ang mopalong.'
   IGR_POWER_COMBO: IGR Power-Off Combo
-  HINT_IGR_POWER_COMBO: 'Naka-off sa default. Pindota aron i-record ang mga button nga mopalong sa console gikan sa dula (OPL core nga dula): kuptan ang labing menos 3 ka button sulod sa 3 segundos. Kinahanglan lahi kini sa IGR Combo.'
+  HINT_IGR_POWER_COMBO: 'Naka-off sa default. Pindota aron i-record ang mga button nga mopalong sa console gikan sa dula (OPL core nga dula + Neutrino RA): kuptan ang labing menos 3 ka button sulod sa 3 segundos. Kinahanglan lahi kini sa IGR Combo.'
   IGR_POWER_COMBO_RECORD: Kuptan ang mga button sa imong power-off combo (labing menos 3) sulod sa 3 segundos. Kuptan ang Triangle ra sulod sa 5 segundos aron i-off kini. Kuptan ang Circle ra sulod sa 5 segundos aron kanselahon.
   IGR_COMBO_TAKEN: Ang IGR Combo ug ang IGR Power-Off Combo kinahanglan lahi ug button. Walay giusab.
   IGR_COMBO_RECORD: Kuptan ang mga button sa imong IGR combo (labing menos 3) sulod sa 3 segundos. Kuptan ang Triangle ra sulod sa 5 segundos aron mobalik sa naandan nga combo (L1+L2+R1+R2+Start+Select). Kuptan ang Circle ra sulod sa 5 segundos aron kanselahon.
@@ -844,7 +844,7 @@ translations:
   GRID_COMPACT: Hugot
   LIBRARY: Library
   LIBRARY_PAGES: Mga panid
-  HINT_LIBRARY: Ang Mga panid naghatag sa matag device ug kaugalingong tab. Ang Lista sa tanang dula nagbutang sa mga dula sa matag nasugdan nga device, PS2, PS1 ug apps, sa usa ka panid. Parehas sa Lista sa tanang dula sa Game Sources.
+  HINT_LIBRARY: "Ang Mga panid naghatag sa matag device ug kaugalingong tab. Ang Lista sa tanang dula nagbutang sa mga dula sa matag nasugdan nga device, PS2, PS1 ug apps, sa usa ka panid."
   VMC_EXPORT_PSU: Kopya pagawas isip PSU
   HINT_VMC_EXPORT_PSU: Gikopya ang napili nga save ngadto sa folder isip usa ka .psu file, ang save file nga gigamit sa uLaunchELF, EMS ug Apollo. Dili usbon ang card.
   VMC_SAVES_ERR_PSU: Kini nga .psu file putol o dili PS2 save.
@@ -1060,3 +1060,104 @@ translations:
   COLOR_TEAL: "Teal"
   COLOR_PINK: "Rosas"
   COLOR_GRAY: "Abuhon"
+  UPDATE_LANGUAGES_ASK: "I-update usab ang imong mga language file aron mohaom niini nga bersyon?"
+  UPDATE_LANGUAGES_FAILED: "Wala ma-download ang mga language file. Wala kini usba."
+  UPDATE_LANGUAGES_PARTIAL: "Na-update ang %d sa %d ka language file. Ang uban dili masulat."
+  NEUTRINO_SMB_PORT_WARN: "Sa port 445 ra maabot sa Neutrino ang SMB. Sugdan gihapon ang Neutrino; kon dili maabot ang share, ibutang ang dula sa OPL core."
+  NEUTRINO_NET_VMC_WARN: "Dili makasulat ang Neutrino og VMC sa network share. Sugdan ang Neutrino nga walay VMC? Ang mga save moadto sa memory card."
+  UPDATE_LANGUAGES_NONE: "Wala niini nga release ang bisan usa sa imong mga language file. Wala kini usba."
+  NFS_EMBER_EXPORT: "Ember export"
+  HINT_NFS_EMBER_EXPORT: "Opsyonal. Usa ka export nga adunay EMBER folder para sa mga dula sa PS1 sa Ember ug ang ilang ART folder: /export sa samang server, o server:/export sa lain (IP address o NetBIOS name). Kon walay sulod, basahon ang mga dula sa Ember gikan sa NFS export."
+  NEUTRINO_FRAGMAP_FAILED: "Dili mabasa kon asa ang mga file niining dulaa sa drive (error %d). Susiha ang drive sa PC; gi-abort ang paglunsad."
+  DIAGNOSTICS_DEVICES: "Mga Device"
+  DIAGNOSTICS_HARDWARE: "Hardware"
+  DIAGNOSTICS_EMBER: "Mga default sa Ember"
+  HINT_DIAGNOSTICS_SECTION: "Pilia kini nga linya, unya gamita ang Wala o Tuo aron mag-ilis og seksyon. Pilia pag-usab aron mobalik sa ubang linya."
+  SMB_EMBER_SHARE: "Ember share"
+  HINT_SMB_EMBER_SHARE: "Opsyonal. Ikaduhang share sa samang server, sa samang user ug password, nga adunay EMBER folder para sa mga dula sa PS1 sa Ember ug ang ilang ART folder. Kon walay sulod, basahon ang mga dula sa Ember gikan sa Share."
+  RA_PATCHES: "Mga patch sa dula"
+  RA_PATCH_NONE: "Walay patch ang PC client para niini nga bersyon sa dula."
+  RA_PATCH_LOOKUP_FAILED: "Dili makapangita og mga patch. Susiha ang image ug ang koneksyon sa xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Ang mga patch nagkinahanglan og lokal nga PS2 image ug sa OPL core."
+  RA_PATCH_REMOVE: "Dili magamit ang katalogo sa patch. Tangtangon ang na-save nga mga patch?"
+  RA_PATCH_SAVED: "Na-save ang mga patch."
+  RA_PATCH_REMOVED: "Gitangtang ang na-save nga mga patch."
+  RA_PATCH_SAVE_FAILED: "Dili ma-update ang na-save nga mga patch."
+  RA_PATCH_IMAGE_CHANGED: "Gilaktawan ang na-save nga mga patch. Susiha ang bersyon sa dula sa Mga patch sa dula."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Dili mapadagan sa Neutrino kini nga format. Pilia ang <OPL> sa Loader Core sa dula aron magdula nga walay achievement."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Wala makit-i ang Neutrino ELF. I-install ang neutrino folder sa RA kit o pilia ang <OPL> aron magdula nga walay achievement."
+  ERR_FRAGMENTED_COUNT: "Sobra ka tipik-tipik para sa OPL core (%d ka tipik, limitasyon %d) -- i-defragment sa PC; gi-abort ang paglunsad."
+  ERR_GAME_FILE_EMPTY: "Walay sulod ang file sa dula sa drive. Kopyaha pag-usab; gi-abort ang paglunsad."
+  MODE9: "Mode 9"
+  HINT_MODE9: "Seek delay -- mohulat sama kadugay sa tinuod nga disc (mga 60-400 ms, depende sa gilay-on) sa dili pa mobasa nga molukso, para sa mga dula nga mag-crash o mawad-an og tingog sa paspas nga device. Kanunay nga buhi sa Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "Nag-load pa ang mga cover. Sulayi pag-usab ang update inig kahuman."
+  UPDATE_ERR_IO_QUEUE: "Dili masugdan ang update kay puliki ang I/O queue. Sulayi pag-usab."
+  ENABLEPNACH: "Mga patch nga PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Ipadapat niini nga ELF ang mga patch nga PCSX2 .pnach gikan sa PATCHES/, nga walay mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Mokonektar ang Neutrino sa port 445, dili sa gibutang nga SMB port. Kinahanglan adunay mohaom nga SMB ang server didto. Sulayan gihapon ang Neutrino?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Walay gidawat ang SMB server nga bersyon sa SMB nga nahibaloan sa RiptOPL (2.0.2 hangtod 3.0.2). Ibutang ang minimum niini sa SMB2 o SMB3_00, dili sa SMB3 (3.1.1 ra)."
+  CRT_FILTER: "CRT Filter"
+  HINT_CRT_FILTER: "Modrowing og mga scanline ibabaw sa menu aron mura og CRT ang flat screen. Dili mausab ang mga dula."
+  CLOCK_SECONDS: "Gibuksan, uban ang segundo"
+  SHOW_TEMPERATURE: "Temperatura sa console"
+  HINT_SHOW_TEMPERATURE: "Ipakita ang temperatura sa console (sensor sa CD/DVD controller) sa Start menu ug kon asa kini ibutang sa tema. Adunay mga console nga dili moreport niini."
+  MODE10: "Mode 10"
+  HINT_MODE10: "Neutrino ra -- paspas nga pagbasa sa disc (-gc=0). Makatabang sa mga dula nga magputol-putol o hinay mo-load"
+  SHOW_CLOCK_MENUS: "Orasan"
+  HINT_SHOW_CLOCK_MENUS: "Ipakita ang oras sa Start menu, ug ang petsa ug oras sa main menu kon asa ibutang sa tema (DateTimeText). Gamiton ang time zone sa Petsa ug oras."
+  LANG_CACHE_ASK: "Magtago og lokal nga kopya niini nga pinulongan aron magamit nga walay network?"
+  LANG_CACHE_FAILED: "Wala makopya ang pinulongan. Susiha ang bakante nga luna o kopyaha ang pinulongan tupad sa ELF. Wala mausab ang imong gipili."
+  LANG_CACHE_FONT_MISSING: "Na-save ang pinulongan, apan ang font niini wala. Kon walay network, tingali adunay kulang nga letra. Kopyaha ang font tupad sa language file."
+  LANG_CACHE_FONT_ASK: "Kopyahon usab ang kaugalingong font niini? Pilia ang Dili aron makatipig og luna; kon walay network, tingali adunay kulang nga letra."
+  PANELCOLOR: "Kahon sa menu"
+  HINT_PANELCOLOR: "Ang kolor sa mga kahon luyo sa mga menu ug lista. Samtang wala nimo usba, mosunod kini sa kolor sa background. Ibalik kini sa I-reset ang mga kolor."
+  PANEL_OPACITY: "Kabaga sa kahon sa menu"
+  HINT_PANEL_OPACITY: "Unsa ka solido ang mga kahon luyo sa mga menu ug lista. Kon ubos, makita ang background."
+  POPS_UDPFS_NET_ERR_IO: "Error sa pagsulat sa UDPFS network settings sa POPSTARTER sa memory card."
+  LAUNCH_NEUTRINO_DISC: "Ilunsad ang disc gamit ang Neutrino"
+  DISC_NEUTRINO_MISSING: "Wala makit-i ang Neutrino. I-install ang tibuok nga package o ibutang ang Neutrino ELF Path."
+  DISC_ESR_RUNTIME: "Dili kompleto ang mga file sa ESR. I-install ang tibuok ug bag-ong Neutrino package, apil ang tulo ka ESR module."
+  DISC_NEUTRINO_ARGS: "Dili mohaom ang mga argument sa disc sa optical mode o taas ra kaayo. Susiha ang Setting > Mga Dula sa PS2 > Neutrino."
+  PS1_ART_NAMING: "Ngalan sa mga hulagway sa PS1"
+  HINT_PS1_ART_NAMING: "Ang Both (default) mopakita dayon sa mga hulagway sumala sa filename ug mobasa sa disc ID sa napili nga dula. Ang GameID mogamit ra og mga disc ID. Ang File/Folder Name mogamit sa ngalan sa file o folder."
+  PS1_ART_BOTH_CONFIRM: "Ang duha ka paagi sa pagngalan nga dungan makadugang og mga pangita. Buksan ang Both?"
+  RETROPLORE_SETTINGS: "Mga setting sa retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Ibutang ang karaan nga mga compatibility mode ug dugang nga mga argument para niining dulaa."
+  RETROPLORE_SETTING_ARGS: "Ibutang ang -gsm= o -mc0=/-mc1= sa dugang nga mga argument sa retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Kini nga setting para sa mga core nga OPL ug Neutrino."
+  RA_FLUSH: "RA: eksakto nga pagbasa sa memory"
+  HINT_RA_FLUSH: "Isulat ang data cache sa RAM sa dili pa ang matag RA nga pagbasa; makahinay"
+  RA_PATCH_HARDCORE: "Gipalong ang mga patch sa hardcore mode. Palonga ang hardcore sa PC client."
+  NET_UDPBD_OFF_HINT: "Gipalong ang network block device -- ibutang una ang Koneksyon sa network sa Awto o Manwal sa Mga Device > Mga start mode."
+  MANAGE_HIDDEN_GAMES: "Dumalaha ang mga gitagoan nga dula"
+  HIDDEN_MANAGER_EMPTY: "Walay dula nga matago niini nga source."
+  HIDDEN_MANAGER_SAVED: "Na-update ang mga gitagoan nga dula (%d ang gitagoan)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "I-save ang mga kausaban sa mga gitagoan nga dula?"
+  HIDDEN_MANAGER_TOGGLE: "Ilisi"
+  HIDDEN_MANAGER_SAVE: "I-save"
+  HIDDEN_MANAGER_COUNT: "%d / %d ang gitagoan"
+  HIDDEN_LIST_READ_FAILED: "Dili mabasa ang lista sa gitagoan sa usa ka device, mao nga wala dinhi ang mga dula niini. Sulayi pag-usab inig tubag sa device."
+  HIDDEN_DEVICE_CHANGED: "Nausab ang device samtang abli ang lista, mao nga walay na-save niini."
+  HIDDEN_LIST_TOO_LONG: "Dako ra kaayo ang hidden.txt sa usa ka device: hangtod %d ka ngalan nga hangtod %d ka karakter, %d KB tanan. Wala dinhi ang mga dula niini. Pagamya ang file sa PC, unya ablihi pag-usab ang Dumalaha ang mga gitagoan nga dula."
+  HIDDEN_LIST_UNREADABLE: "Dili mabasa ang lista sa gitagoan sa device sa dula, mao nga walay nausab. Sulayi pag-usab inig tubag sa device."
+  HIDDEN_LIST_NO_MEMORY: "Kulang ang memory para sa tanang dula, mao nga adunay wala sa lista. Ang pag-save mousab ra sa mga dula nga gipakita."
+  DATE_TIME_AUTO: "Ibutang sa pagsugod"
+  HINT_DATE_TIME_AUTO: "Ibutang ang orasan sa console gikan sa Internet matag sugod sa RiptOPL, sa background. Dili sa UDPBD o UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "Dili mohaom niini nga network ang UDPFS settings sa POPSTARTER sa memory card, mao nga dili makit-an sa dula ang server. Sa card, PS2 %d.%d.%d.%d; ang RiptOPL migamit sa %d.%d.%d.%d. Gamiton usab ang address sa RiptOPL para sa POPSTARTER? Kon Dili, magsugod ang dula gamit ang settings sa card."
+  POPS_UDPFS_SERVER_MISMATCH: "Laing server ang anaa sa UDPFS settings sa POPSTARTER sa memory card, mao nga basin dili makit-an ang dula. Sa card, server %d.%d.%d.%d; ang RiptOPL konektado sa %d.%d.%d.%d. Gamiton usab ang server sa RiptOPL para sa POPSTARTER? Kon Dili, magsugod ang dula gamit ang settings sa card."
+  RA_PCGAMES: "Mga dula gikan sa PC (eksperimental)"
+  HINT_RA_PCGAMES: "Magsugod og dula gikan sa xeRAbora PC client pinaagi sa network (UDPFS)"
+  RA_PC_STARTING: "Nagsugod og dula gikan sa PC"
+  RA_PC_START_FAILED: "Dili masugdan ang dula"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "Tungod sa GameID, basin dili na maabot ang mga file sa Neutrino niini nga memory card. Ibalhin ang Neutrino sa laing device o palonga ang GameID kon mapakyas ang paglunsad."
+  IGR_HDD_PATH_INVALID: "Sayop ang format sa IGR Path sa internal nga HDD. Gamita ang hdd0:<partition>:pfs:/path.elf para sa APA o ata0:/path.elf para sa exFAT HDD. Mobalik ang IGR sa PS2 browser."
+  IGR_HDD_DRIVERS_MISSING: "Wala niini nga bersyon ang mga driver sa internal nga HDD para niana nga IGR Path. Gamita ang tibuok nga RiptOPL, RiptOPLite nga adunay HDD, o path nga mc0:/ o mass:/. Mobalik ang IGR sa PS2 browser."
+  UDPFS_SERVER: "UDPFS server"
+  HINT_UDPFS_SERVER: "Opsyonal nga IP address sa UDPFS server. Biyai ang 0.0.0.0 aron makit-an nga awtomatiko. Ang mga dula sa Neutrino kanunay mogamit sa unang server nga motubag."
+  UDPFS_SERVER_CHANGED: "Wala masugdi ang dula: laing UDPFS server ang mitubag samtang giandam kini. Ibutang ang address sa imong server isip UDPFS server sa Setting > Network, unya sulayi pag-usab."
+  MMCE_BOOTCARD: "I-load ang MMCE BootCard"
+  MMCE_BOOTCARD_LOADED: "Na-load ang BootCard"
+  MMCE_BOOTCARD_NO_CARD: "Walay MMCE card nga mitubag"
+  NEUTRINO_DRIVE_LEFT_OUT: "Magsugod ang dula nga wala kining file sa virtual HDD. Kinahanglan naa kini sa samang device sa dula, ug dili kini mahimong internal HDD, SMB o NFS."
+  NEUTRINO_HDD: "Virtual HDD"
+  HINT_NEUTRINO_HDD: "Naghatag niining dulaa og PS2 hard drive, alang sa pipila ka mga dula nga mogamit niini. Ibutang ang image sa usa ka na-format nga drive sa device sa dula mismo isip HDD/hdd0.img. Dili mahimo sa internal HDD, SMB o NFS."

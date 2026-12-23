@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: ローダーコア
   NEUTRINO_BAD_FORMAT: Neutrino はこのファイル形式をサポートしていません。<OPL> コアで起動します
   NEUTRINO_NOT_FOUND: Neutrino ELF が見つかりません。<OPL> コアで起動します
-  UDPBD_NEEDS_STATIC_IP: UDPBD には PS2 の固定 IP が必要です。設定 > ネットワーク で設定してください（現在 DHCP が有効です）。
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD では、必須の保存済み PS2 固定 IP を使います。DHCP の設定は SMB/HTTP 用に残ります。"
   NEUTRINO_SETTING_NA: この設定は Neutrino コアでは使用されません。
   POPSTARTER_NOT_FOUND: POPSTARTER.ELF が見つかりません
   POPSTARTER_SMB_MISSING: POPSTARTER の SMB 要件が不足しています
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: メモリーカードへの POPSTARTER ネットワーク設定の書き込みに失敗しました。
   VCD: PS1
   VCD_ON: PS1 ゲームを表示中
-  VCD_OFF: ディスクゲームを表示中
+  VCD_OFF: "PS2 ゲームを表示中"
   NEUTRINO_ARGS: Neutrino 起動引数
-  HINT_NEUTRINO_ARGS: 追加の Neutrino フラグをスペース区切りで指定（例 -mt=dvd）。グローバルは全ゲームに適用、ゲーム個別はその上に追加。フラグの先頭に $ を付けると削除せずに無効化できます。
+  HINT_NEUTRINO_ARGS: "Neutrino の詳細オプション。共通設定はすべてのゲームに使われ、ゲームごとの設定が加わります。Extra にはほかの対応オプションを入力できます。オプションの前に $ を付けると、消さずに無効にできます。"
   NEUTRINO_VIDEO: Neutrino ビデオ
   HINT_NEUTRINO_VIDEO: Neutrino の GS 出力ビデオモードを強制します（-gsm）。オフでゲームのデフォルトを使用。
   NEUTRINO_PATH: Neutrino ELF パス
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: 作業ディレクトリ (-cwd)
   NARGS_CFG: 設定ファイル (-cfg)
   NARGS_ELF: 起動 ELF (-elf)
-  NARGS_ATA0: ATA0 イメージ (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: ATA1 イメージ (-ata1)
+  NARGS_ATA0: "仮想 HDD イメージ (-ata0)"
+  NARGS_ATA0ID: "仮想 HDD の ID (-ata0id)"
+  NARGS_ATA1: "仮想 HDD 2 イメージ (-ata1)"
   NARGS_EXTRA: 追加引数
-  NARGS_AUTO_NOTE: '自動: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: ゲームのデバイスと ISO、ゲームの互換設定と VMC、選択した映像モード"
   ENABLE_ART_TAR: カバーアートの.tarアーカイブ
   DISABLE_ALL: すべて無効化
   BOOT_LOADING_CONFIG: 設定を読み込み中...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: POPSTARTER のネットワーク設定はすでに存在します。この内容で置き換えますか?
   POPS_KEEP_EXISTING: 既存のまま
   POPS_REPLACE: 置き換える
-  GSM_1080P_WARNING: 警告 -- 1080p の強制は実験的で未検証です。映像が出ない場合や、環境によっては本体に負荷がかかる場合があります。自己責任で実行してください。
+  GSM_1080P_WARNING: "警告 -- プログレッシブ 1080p の強制は規格外の GSM 走査を使います。実機で動作しましたが、画面によっては映らないことがあります。自己責任でお使いください。"
   GSM_1080P_PROCEED: このゲームで 1080p を強制しますか?
-  GSM_1080P_SURE: 本当によろしいですか? このゲームに実験的な 1080p モードが適用されます。
+  GSM_1080P_SURE: "本当によろしいですか? このゲームはプログレッシブ 1080p に固定されます。"
   CUSTOM_SETTINGS_PATH: 設定の保存先を指定
   HINT_CUSTOM_SETTINGS_PATH: '任意のフォルダに設定を保存します (例: mass0:/OPL)。空欄にすると OPL の起動元フォルダを使用します。デバイスは必要になった時点で読み込まれるため、入力時にマウントされている必要はありません。'
   PERGAME_MIXED_SETTINGS: ゲームごと + 全体
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: この Ember ゲームフォルダに PS1 のディスクイメージがありません。
   VIEW_APPS: アプリを表示中
   EMBER_DISPLAY: Ember の表示モード
-  HINT_EMBER_DISPLAY: Ember が PS1 ゲームで使用する出力モードです。240p または 480p を選ぶと、起動したデバイスの EMBER フォルダ内の settings.txt に書き込まれます。既定 を選ぶとその設定は削除され、ほかに何も無ければファイルごと削除されます。
+  HINT_EMBER_DISPLAY: "Ember が PS1 ゲームで使う出力モード。ゲームのデバイスの EMBER フォルダにある settings.txt に書き込みます。480p にはコンポーネントか HDMI が必要です。デフォルト は手書きの設定には触れません。変更後に選ぶと、その設定を消します。"
   LOGOART: "ゲームロゴ"
   HINT_LOGOART: "テーマで使用するゲームロゴ (<ID>_LGO) を表示します。オフにすると既定画像も非表示になります。カバー、ディスク画像、背景には影響しません。"
   IP_ADDRESS_TYPE_STATIC: 固定
@@ -326,7 +326,7 @@ translations:
   NEUTRINO_AUTO_ELF: Boot ELF を自動（-elf）
   HINT_NEUTRINO_PATH: neutrino.elf はどこにありますか？<未設定> = ゲームのデバイス -> mc0/mc1。指定したフルパスが最初に試されます。例：mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf
   GAME_VIEW_MODE: PS2/PS1 ゲームの表示
-  HINT_GAME_VIEW_MODE: 「すべて」は PS2 と PS1 のゲームを一緒に並べ、L3 で すべて、PS1、PS2 を切り替えます。PS2 か PS1 ではその種類だけを表示し、L3 は無効になります。APPS とお気に入りゲームには独自の表示ルールがあります。
+  HINT_GAME_VIEW_MODE: "Both は PS2 と PS1 を別々のページにし、L3 で切り替えます。Mixed は一緒に並べ、L3 で Mixed、PS2、PS1 を切り替えます。PS2 か PS1 はその種類に固定します。テーマに複数の表示があれば、L3 の長押しで切り替えられます。アプリとお気に入りには独自のフィルターがあります。"
   VIEW_MIXED: PS2 + PS1 ゲームを表示中
   VIEW_PS1_ELF: PS1 ELF アプリを表示中
   APPS_DISPLAY: アプリケーションの表示
@@ -449,9 +449,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: ペアレンタルロックのパスワードを設定してください。設定しないとこのゲームはロックされません。
   SAVE_ICONS: 3D セーブアイコン
   HINT_SAVE_ICONS: テーマに場所があれば、選んだゲームのセーブアイコンを回転させて表示します。まずゲーム自身の VMC を、次にメモリーカードを読みます。
-  HINT_NET_PROTOCOL: RiptOPL が使うネットワークサービス：SMB 共有、UDPFS、UDPBD、HTTP。ゲームソースの設定と同じです。動作中のものから切り替えるには再起動が必要です。
+  HINT_NET_PROTOCOL: "RiptOPL が使うネットワークサービス: SMB 共有、UDPFS、UDPBD、HTTP、NFS エクスポート。動作中のものから切り替えるには再起動が必要です。"
   HINT_UDPFS_ACCESS: UDPFS のみ。「ファイル」はサーバーのゲームフォルダから個別の ISO を読み、IMG はディスクイメージをドライブとして読みます。SMB と HTTP は常に「ファイル」、UDPBD は常に IMG です。
-  HINT_SMB_VERSION: PC の共有と話す SMB のバージョン。
+  HINT_SMB_VERSION: "SMB2 は Windows、Samba、NAS、PS2 Servers の SMBv2/SMBv3 カード用です (サーバーが求めれば SMB 3 になります)。SMBv1 は PS2 Servers の SMBv1 カードか古いサーバー用です。"
   HINT_NET_ADVANCED: イーサネットのリンクモードと SMB ポートを編集できるようにします。
   HINT_ETH_LINK_MODE: ネットワークのリンク速度とデュプレックスを固定します。リンクが切れ続けるのでなければ自動のままにしてください。
   HINT_IP_ADDR_TYPE: 固定は下のアドレスを使い、DHCP はルーターに尋ねます。UDPFS と UDPBD は常に固定です。
@@ -494,7 +494,7 @@ translations:
   HINT_ARTWORK_BUTTON: 読み込むアート：カバー、ディスクアート、背景、セーブアイコン。
   HINT_COLORS_BUTTON: 文字、ハイライト、ダイアログ、背景の色。
   HINT_NOTIFICATIONS: 設定、テーマ、言語ファイルを読み込んだときの短いお知らせ。
-  HINT_AUTOSORT: ゲームリストを A から Z に並べます。オフでは見つかった順のままです。
+  HINT_AUTOSORT: "AからZ はタイトル順に並べます。最近遊んだ順 は最近の 10 本を新しい順に先頭に置き、残りを A から Z で続けます。オフ は見つかった順のままです。"
   HINT_AUTOREFRESH: 手動で更新しなくても、新しくつないだデバイスのゲームを加えます。
   HINT_COVERART: ART フォルダからカバーアートを読み込みます。
   HINT_DISCART: ディスクアート（<ID>_ICO）を表示します。オフではディスクを隠し、カバーと背景は残します。
@@ -521,7 +521,7 @@ translations:
   HINT_BDMCACHE: "ゲームの実行中だけ関係し、ゲームリストとは無関係です。ゲームの小さなディスク読み込みは、この数の2 KBブロックのバッファから行われます (16 = 32 KB)。内蔵HDD (exFAT)、PC CARD CF、UDPFSにも使われます。0でオフになります。ゲームに不具合がなければ16のままにしてください。"
   HINT_HDDCACHE: "ゲームの実行中だけ関係し、ゲームリストとは無関係です。ゲームの小さなディスク読み込みは、この数の2 KBブロックのバッファから行われます (8 = 16 KB)。0でオフになります。ゲームに不具合がなければ8のままにしてください。"
   HINT_SMBCACHE: "ゲームの実行中だけ関係し、ゲームリストとは無関係です。ゲームの小さなディスク読み込みは、この数の2 KBブロックのバッファから行われます (16 = 32 KB)。0でオフになります。ゲームに不具合がなければ16のままにしてください。"
-  HINT_CORE_LOADER: 両方に対応する場合にこのゲームで使うコア。SMB/HTTP は <OPL> のみ。既定は「ゲームの起動」に従います。UDPFS/UDPBD では既定は Neutrino です。
+  HINT_CORE_LOADER: "両方使える場合にこのゲームで使うコア。HTTP は <OPL> のみです。デフォルト は PS2ゲーム のデフォルトローダーコアに従います。"
   HINT_DMA_MODE: このゲームの内蔵 HDD の転送モード。ゲームがカクついたり固まったりするなら下げてください。
   HINT_DNAS_GAMEID: DNAS オンラインゲームのディスク ID。「ディスクから読み込む」は元のディスクから読みます。
   HINT_LOAD_FROM_DISC: ドライブに入っている元のディスクから DNAS ID を読みます。
@@ -612,9 +612,9 @@ translations:
   HINT_NARGS_CWD: ゲームが自分のものとみなすフォルダ。空欄：Neutrino の既定値。
   HINT_NARGS_CFG: 自分用の Neutrino 設定ファイル（-cfg）。空欄：Neutrino のもの。
   HINT_NARGS_ELF: ディスクが指定する起動ファイルの代わりにこの ELF を起動します。空欄：ゲーム自身のもの。
-  HINT_NARGS_ATA0: Neutrino が本体の内蔵 HDD としてマウントする HDD イメージ。HDD を使うゲーム用（-ata0）。
-  HINT_NARGS_ATA0ID: その HDD イメージに対応する ID ファイル（-ata0id）。
-  HINT_NARGS_ATA1: 2 つ目の HDD イメージ（-ata1）。
+  HINT_NARGS_ATA0: "PS2 用 HDD のイメージファイル。HDD を使うゲーム用。ゲームと同じデバイスに置き、そこでのパスを入力（例：HDD/hdd0.img）。内蔵 HDD、SMB、NFS 上のゲームでは使用不可。"
+  HINT_NARGS_ATA0ID: "仮想 HDD の ID ファイル。ゲームには不要で、HDD-OSD など純正ドライブかどうかを確認するソフトにのみ必要。"
+  HINT_NARGS_ATA1: "2 台目の HDD のイメージ。Neutrino は受け付けますが、今のところ動くのは 1 台目だけです。"
   HINT_NARGS_EXTRA: そのほかの Neutrino フラグをスペース区切りで。上のすべての後に送ります。RiptOPL は常に、ゲームのドライブと ISO に -bsd と -dvd、VMC に -mc0 と -mc1、映像モードに -gsm、そしてゲーム自身の互換モードを付けます。上に専用の行があるフラグ（-logo など）は保存時にその行に移り、送られるのは変わりません。
   NETBOOT_RESTART_NOW: ネットワークプロトコルは再起動後に変わります。今設定を保存して OPL を再起動しますか？
   HINT_GSM_DEFAULTS_BUTTON: 独自の GSM 設定がない限りすべてのゲームに適用される映像モードの修正。
@@ -634,7 +634,7 @@ translations:
   HINT_OSD_VMODE: ゲームに渡す映像モード。
   DNAS_ID: DNAS ID
   THEME_VIEW: "テーマビュー"
-  HINT_THEME_VIEW: "テーマでのゲームの表示方法: List, Coverflow, PSBBN Flow、Grid。メインページでL3を長押しすると切り替わります。その表示がないテーマは既定の表示を使います。"
+  HINT_THEME_VIEW: "テーマでのゲームの表示方法: List、カバー 3 枚か 5 枚の Coverflow、PSBBN Flow、Grid、1 ページ 14 枚の Grid (7x2)。メインページで L3 を長押しすると切り替わります。その表示がないテーマは既定の表示を使います。"
   BOTH: 両方
   NET_READ_ONLY_VMC: "このUDPBD/UDPFSサーバーは読み取り専用のため、VMCは使えません。ゲームは本物のメモリーカードにセーブします。"
   SETNAV_DEVICES: "デバイス"
@@ -802,9 +802,9 @@ translations:
   IGR_MENU: ゲーム内メニュー（ベータ）
   HINT_IGR_MENU: IGRコンボでゲームを一時停止し、メニューを表示します：再開、チート、ゲーム終了、電源オフ。実機PS2のOPLコアのゲームのみ。描画できない場合は従来どおりゲームを終了します。
   IGR_ALT_COMBO: IGRコンボ
-  HINT_IGR_ALT_COMBO: ゲームを終了するボタン（OPLコアのゲーム）。押して自分のコンボを記録：3つ以上のボタンを3秒押し続けます。自分のコンボ使用時は通常のコンボはゲームに任され、電源を切るのはIGR電源オフコンボ（設定時）か電源ボタンだけです。
+  HINT_IGR_ALT_COMBO: ゲームを終了するボタン（OPLコアのゲーム + Neutrino RA）。押して自分のコンボを記録：3つ以上のボタンを3秒押し続けます。自分のコンボ使用時は通常のコンボはゲームに任され、電源を切るのはIGR電源オフコンボ（設定時）か電源ボタンだけです。
   IGR_POWER_COMBO: IGR電源オフコンボ
-  HINT_IGR_POWER_COMBO: 初期設定はオフ。押すと、ゲーム中に本体の電源を切るボタン（OPLコアのゲーム）を記録します：3つ以上のボタンを3秒押し続けます。IGRコンボとは別にする必要があります。
+  HINT_IGR_POWER_COMBO: 初期設定はオフ。押すと、ゲーム中に本体の電源を切るボタン（OPLコアのゲーム + Neutrino RA）を記録します：3つ以上のボタンを3秒押し続けます。IGRコンボとは別にする必要があります。
   IGR_POWER_COMBO_RECORD: 電源オフコンボのボタン（3つ以上）を3秒押し続けてください。△だけを5秒押すとオフにします。○だけを5秒押すとキャンセルします。
   IGR_COMBO_TAKEN: IGRコンボとIGR電源オフコンボは別のボタンにする必要があります。何も変更していません。
   IGR_COMBO_RECORD: IGRコンボのボタン（3つ以上）を3秒押し続けてください。△だけを5秒押すと通常のコンボ（L1+L2+R1+R2+Start+Select）に戻ります。○だけを5秒押すとキャンセルします。
@@ -815,7 +815,7 @@ translations:
   GRID_COMPACT: コンパクト
   LIBRARY: ライブラリ
   LIBRARY_PAGES: ページ
-  HINT_LIBRARY: ページは各デバイスに専用タブを与えます。すべてのゲーム一覧は起動中の全デバイスのゲーム（PS2、PS1、アプリ）を1ページにまとめます。ゲームソースのすべてのゲーム一覧と同じ設定です。
+  HINT_LIBRARY: "ページは各デバイスに専用タブを与えます。すべてのゲーム一覧は起動中の全デバイスのゲーム（PS2、PS1、アプリ）を1ページにまとめます。"
   VMC_EXPORT_PSU: PSUとして外へコピー
   HINT_VMC_EXPORT_PSU: 選んだセーブを1つの.psuファイルとしてフォルダへコピーします。uLaunchELF、EMS、Apolloが使う形式です。カードは変更されません。
   VMC_SAVES_ERR_PSU: この.psuファイルは途中で切れているか、PS2のセーブではありません。
@@ -1031,3 +1031,104 @@ translations:
   COLOR_TEAL: "ティール"
   COLOR_PINK: "ピンク"
   COLOR_GRAY: "グレー"
+  UPDATE_LANGUAGES_ASK: "言語ファイルもこのビルドに合わせて更新しますか?"
+  UPDATE_LANGUAGES_FAILED: "言語ファイルをダウンロードできませんでした。変更はありません。"
+  UPDATE_LANGUAGES_PARTIAL: "言語ファイルを %d / %d 個更新しました。残りは書き込めませんでした。"
+  NEUTRINO_SMB_PORT_WARN: "Neutrino の SMB はポート 445 のみです。このまま Neutrino を起動します。共有に接続できない場合は、ゲームを OPL コアに設定してください。"
+  NEUTRINO_NET_VMC_WARN: "Neutrino はネットワーク共有上の VMC に書き込めません。VMC なしで起動しますか? セーブはメモリーカードに保存されます。"
+  UPDATE_LANGUAGES_NONE: "このリリースにはお使いの言語ファイルがありません。変更はありません。"
+  NFS_EMBER_EXPORT: "Ember エクスポート"
+  HINT_NFS_EMBER_EXPORT: "省略可。Ember の PS1 ゲーム用 EMBER フォルダと ART フォルダがあるエクスポート。同じサーバーなら /export、別のサーバーなら サーバー:/export (IP アドレスまたは NetBIOS 名)。空欄: Ember のゲームは NFSエクスポート から読み込みます。"
+  NEUTRINO_FRAGMAP_FAILED: "このゲームのファイルがドライブのどこにあるか読み取れませんでした (エラー %d)。PC でドライブを確認してください。起動を中止しました。"
+  DIAGNOSTICS_DEVICES: "デバイス"
+  DIAGNOSTICS_HARDWARE: "ハードウェア"
+  DIAGNOSTICS_EMBER: "Ember のデフォルト"
+  HINT_DIAGNOSTICS_SECTION: "この行を選び、左右でセクションを切り替えます。もう一度選ぶとほかの行に戻ります。"
+  SMB_EMBER_SHARE: "Ember 共有"
+  HINT_SMB_EMBER_SHARE: "省略可。同じサーバー、同じユーザー名とパスワードの 2 つ目の共有。Ember の PS1 ゲーム用 EMBER フォルダと ART フォルダを置きます。空欄: Ember のゲームは通常の共有から読み込みます。"
+  RA_PATCHES: "ゲームのパッチ"
+  RA_PATCH_NONE: "このゲームのバージョン用のパッチは PC クライアントにありません。"
+  RA_PATCH_LOOKUP_FAILED: "パッチを検索できませんでした。イメージと xeRAbora の接続を確認してください。"
+  RA_PATCH_UNAVAILABLE: "パッチにはローカルの PS2 イメージと OPL コアが必要です。"
+  RA_PATCH_REMOVE: "パッチのカタログを利用できません。保存済みのパッチを削除しますか?"
+  RA_PATCH_SAVED: "パッチを保存しました。"
+  RA_PATCH_REMOVED: "保存済みのパッチを削除しました。"
+  RA_PATCH_SAVE_FAILED: "保存済みのパッチを更新できませんでした。"
+  RA_PATCH_IMAGE_CHANGED: "保存済みのパッチを適用しませんでした。ゲームのパッチ でゲームのバージョンを確認してください。"
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino はこの形式を実行できません。実績なしで遊ぶには、ゲームのローダーコアで <OPL> を選んでください。"
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Neutrino の ELF が見つかりません。RA キットの neutrino フォルダを入れるか、実績なしで遊ぶには <OPL> を選んでください。"
+  ERR_FRAGMENTED_COUNT: "OPL コアには断片化しすぎています (%d 個、上限 %d) -- PC でデフラグしてください。起動を中止しました。"
+  ERR_GAME_FILE_EMPTY: "ドライブ上のゲームファイルが空です。コピーし直してください。起動を中止しました。"
+  MODE9: "モード9"
+  HINT_MODE9: "シーク待ち -- 位置が飛ぶ読み込みの前に、実際のディスクと同じだけ待ちます (距離により約 60-400 ms)。高速なデバイスで止まる、音が消えるゲーム向けです。Tales of the Abyss (USA) では常に有効"
+  UPDATE_ERR_ART_BUSY: "カバーを読み込み中です。終わってからもう一度更新してください。"
+  UPDATE_ERR_IO_QUEUE: "I/O キューが混んでいるため、更新を開始できませんでした。もう一度試してください。"
+  ENABLEPNACH: "PCSX2 .pnach パッチ"
+  HINT_ENABLEPNACH: "PATCHES/ の PCSX2 .pnach パッチを、マスターコードなしでこの ELF に適用します。"
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino は設定した SMB ポートではなくポート 445 に接続します。サーバーがそこで対応する SMB を提供している必要があります。それでも Neutrino を試しますか?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: SMB サーバーは RiptOPL が使えるバージョン (2.0.2 から 3.0.2) を受け付けません。最小値を SMB3 (3.1.1 のみ) ではなく SMB2 か SMB3_00 にしてください。"
+  CRT_FILTER: "CRT フィルター"
+  HINT_CRT_FILTER: "メニューに走査線を重ねて、薄型画面をブラウン管のように見せます。ゲームには影響しません。"
+  CLOCK_SECONDS: "オン (秒も表示)"
+  SHOW_TEMPERATURE: "本体の温度"
+  HINT_SHOW_TEMPERATURE: "本体の温度 (CD/DVD コントローラーのセンサー) を Start メニューと、テーマが指定した場所に表示します。取得できない本体もあります。"
+  MODE10: "モード10"
+  HINT_MODE10: "Neutrino のみ -- ディスクの高速読み込み (-gc=0)。カクつく、読み込みが遅いゲームに効くことがあります"
+  SHOW_CLOCK_MENUS: "時計"
+  HINT_SHOW_CLOCK_MENUS: "Start メニューに時刻を、メインメニューではテーマが指定した場所 (DateTimeText) に日付と時刻を表示します。日付と時刻 のタイムゾーンを使います。"
+  LANG_CACHE_ASK: "ネットワークなしでも使えるように、この言語のコピーを保存しますか?"
+  LANG_CACHE_FAILED: "言語をコピーできませんでした。空き容量を確認するか、言語ファイルを ELF と同じ場所にコピーしてください。選択はそのままです。"
+  LANG_CACHE_FONT_MISSING: "言語は保存しましたが、フォントは保存できませんでした。ネットワークがないと表示できない文字があるかもしれません。フォントを言語ファイルと同じ場所にコピーしてください。"
+  LANG_CACHE_FONT_ASK: "専用フォントもコピーしますか? 「いいえ」なら容量を節約できますが、ネットワークがないと表示できない文字があるかもしれません。"
+  PANELCOLOR: "メニュー枠"
+  HINT_PANELCOLOR: "メニューとリストの背後にある枠の色です。変更するまでは背景色に合わせます。色をリセット で元に戻ります。"
+  PANEL_OPACITY: "メニュー枠の不透明度"
+  HINT_PANEL_OPACITY: "メニューとリストの背後にある枠の濃さです。下げると背景が透けて見えます。"
+  POPS_UDPFS_NET_ERR_IO: "POPSTARTER の UDPFS ネットワーク設定をメモリーカードに書き込めませんでした。"
+  LAUNCH_NEUTRINO_DISC: "ディスクを Neutrino で起動"
+  DISC_NEUTRINO_MISSING: "Neutrino が見つかりません。完全版のパッケージを入れるか、Neutrino ELF パス を設定してください。"
+  DISC_ESR_RUNTIME: "ESR のファイルが足りません。3 つの ESR モジュールを含む最新の Neutrino パッケージ一式を入れてください。"
+  DISC_NEUTRINO_ARGS: "ディスクの起動引数がディスクのモードと合わないか、長すぎます。設定 > PS2ゲーム > Neutrino を確認してください。"
+  PS1_ART_NAMING: "PS1 画像の名前"
+  HINT_PS1_ART_NAMING: "Both (既定) はファイル名の画像をすぐに表示し、選択中のゲームのディスク ID も読み取ります。GameID はディスク ID だけ、File/Folder Name はファイル名かフォルダ名を使います。"
+  PS1_ART_BOTH_CONFIRM: "両方の名前を使うと検索が増えることがあります。Both にしますか?"
+  RETROPLORE_SETTINGS: "retrOPLore の設定"
+  HINT_RETROPLORE_SETTINGS: "このゲームの旧互換モードと追加の引数を設定します。"
+  RETROPLORE_SETTING_ARGS: "-gsm= や -mc0=/-mc1= は retrOPLore の追加の引数に入力してください。"
+  RETROPLORE_SETTING_UNAVAILABLE: "この設定は OPL コアと Neutrino コアで使えます。"
+  RA_FLUSH: "RA: 正確なメモリ読み取り"
+  HINT_RA_FLUSH: "RA が読み取るたびにデータキャッシュを RAM に書き出します。遅くなることがあります"
+  RA_PATCH_HARDCORE: "ハードコアモードではパッチは無効です。PC クライアントでハードコアをオフにしてください。"
+  NET_UDPBD_OFF_HINT: "ネットワークブロックデバイスがオフです -- 先に デバイス > 起動モード の ネットワーク接続 を自動か手動にしてください。"
+  MANAGE_HIDDEN_GAMES: "隠したゲームの管理"
+  HIDDEN_MANAGER_EMPTY: "このソースには隠せるゲームがありません。"
+  HIDDEN_MANAGER_SAVED: "隠したゲームを更新しました (%d 本)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "隠したゲームの変更を保存しますか?"
+  HIDDEN_MANAGER_TOGGLE: "切り替え"
+  HIDDEN_MANAGER_SAVE: "保存"
+  HIDDEN_MANAGER_COUNT: "%d / %d 本を非表示"
+  HIDDEN_LIST_READ_FAILED: "あるデバイスの非表示リストを読み取れなかったため、そのゲームは出ていません。デバイスが応答してからもう一度試してください。"
+  HIDDEN_DEVICE_CHANGED: "リストを開いている間にデバイスが変わったため、何も保存しませんでした。"
+  HIDDEN_LIST_TOO_LONG: "あるデバイスの hidden.txt が大きすぎます: 名前は %d 個まで、1 つ %d 文字まで、合計 %d KB まで。そのゲームは出ていません。PC でファイルを小さくしてから、隠したゲームの管理 を開き直してください。"
+  HIDDEN_LIST_UNREADABLE: "このゲームのデバイスの非表示リストを読み取れなかったため、何も変更していません。デバイスが応答してからもう一度試してください。"
+  HIDDEN_LIST_NO_MEMORY: "メモリが足りず、一部のゲームがこのリストにありません。保存で変わるのは表示されているゲームだけです。"
+  DATE_TIME_AUTO: "起動時に設定"
+  HINT_DATE_TIME_AUTO: "RiptOPL を起動するたびに、裏でインターネットから本体の時計を合わせます。UDPBD と UDPFS では使えません。"
+  POPS_UDPFS_NET_MISMATCH: "メモリーカードにある POPSTARTER の UDPFS 設定がこのネットワークに合わないため、ゲームはサーバーを見つけられません。カードの PS2 は %d.%d.%d.%d、RiptOPL は %d.%d.%d.%d です。POPSTARTER でも RiptOPL のアドレスを使いますか? 「いいえ」ならカードの設定で起動します。"
+  POPS_UDPFS_SERVER_MISMATCH: "メモリーカードにある POPSTARTER の UDPFS 設定が別のサーバーを指しているため、ゲームが見つからないかもしれません。カードのサーバーは %d.%d.%d.%d、RiptOPL の接続先は %d.%d.%d.%d です。POPSTARTER でも RiptOPL のサーバーを使いますか? 「いいえ」ならカードの設定で起動します。"
+  RA_PCGAMES: "PC からのゲーム (実験的)"
+  HINT_RA_PCGAMES: "PC クライアント xeRAbora のゲームをネットワーク経由で起動します (UDPFS)"
+  RA_PC_STARTING: "PC のゲームを起動しています"
+  RA_PC_START_FAILED: "ゲームを起動できませんでした"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID を使うと、このメモリーカードの Neutrino ファイルにアクセスできなくなることがあります。起動に失敗する場合は、Neutrino を別のデバイスに移すか GameID をオフにしてください。"
+  IGR_HDD_PATH_INVALID: "内蔵 HDD の IGR パスの形式が正しくありません。APA は hdd0:<パーティション>:pfs:/path.elf、exFAT HDD は ata0:/path.elf を使ってください。IGR は PS2 ブラウザに戻ります。"
+  IGR_HDD_DRIVERS_MISSING: "このビルドには、その IGR パスに必要な内蔵 HDD ドライバーがありません。完全版の RiptOPL、HDD 対応の RiptOPLite、または mc0:/ か mass:/ のパスを使ってください。IGR は PS2 ブラウザに戻ります。"
+  UDPFS_SERVER: "UDPFS サーバー"
+  HINT_UDPFS_SERVER: "UDPFS サーバーの IP アドレス (省略可)。0.0.0.0 のままなら自動で探します。Neutrino のゲームは常に最初に応答したサーバーを使います。"
+  UDPFS_SERVER_CHANGED: "ゲームを起動しませんでした: 準備中に別の UDPFS サーバーが応答しました。設定 > ネットワーク の UDPFS サーバー に自分のサーバーのアドレスを入力してから、もう一度試してください。"
+  MMCE_BOOTCARD: "MMCE BootCard を読み込む"
+  MMCE_BOOTCARD_LOADED: "BootCard を読み込みました"
+  MMCE_BOOTCARD_NO_CARD: "MMCE カードから応答がありません"
+  NEUTRINO_DRIVE_LEFT_OUT: "この仮想 HDD ファイルなしでゲームを起動します。ゲームと同じデバイスに置く必要があり、内蔵 HDD、SMB、NFS では使えません。"
+  NEUTRINO_HDD: "仮想 HDD"
+  HINT_NEUTRINO_HDD: "このゲームに PS2 用 HDD を持たせます。HDD を使う一部のゲーム用。フォーマット済み HDD のイメージを、ゲームと同じデバイスに HDD/hdd0.img として置いてください。内蔵 HDD、SMB、NFS では使用不可。"
