@@ -65,10 +65,8 @@ emulation settings page, because the PS2 per-game options do not apply to PS1 ga
 on an entry in Apps it opens the app menu. Folder rows have no settings screen, so Triangle does
 nothing on them.
 
-**Square** opens the info page. Folder rows have no info page. The built-in theme shows the game's ID,
-such as `SLUS_213.17`, under the title. A PS1 title shows its name there until its ID has been read from
-the image, and an app shows the path of its ELF. On PS1 titles and direct HDD entries the size field is
-intentionally left blank rather than computed.
+**Square** opens the info page. Folder rows have no info page. On PS1 titles and direct HDD entries
+the size field is intentionally left blank rather than computed.
 
 **R3** does nothing when Favorites is disabled — it never writes silently. On the Favorites page
 itself, R3 removes the selected entry. See [the Favorites docs](https://nathanneurotic.github.io/RiptOPL/favourites.html).

@@ -25,9 +25,9 @@ def check_static_contracts():
     supportbase = (ROOT / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
     base_yml = (ROOT / "lng/tmpl/_base.yml").read_text(encoding="utf-8")
 
-    exit_fn = padhook[padhook.index("static void IGR_Leave("):padhook.index("void IGR_Exit(")]
+    exit_fn = padhook[padhook.index("void IGR_Exit("):padhook.index("// IGR VBLANK_END")]
     assert "ExecPS2(config->igrExitEntry ? config->igrExitEntry : IGR_ExitElfEntry, &_gp, 0, NULL);" in exit_fn, (
-        "IGR_Leave must jump to config->igrExitEntry when set, else IGR_ExitElfEntry"
+        "IGR_Exit must jump to config->igrExitEntry when set, else IGR_ExitElfEntry"
     )
     assert "wipeTargetMem();" in igrexit, "igrexit/loader.c must wipe target user RAM before loading the target ELF"
 

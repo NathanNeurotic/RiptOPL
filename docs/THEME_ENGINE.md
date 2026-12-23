@@ -614,7 +614,7 @@ Set with `type=`. Elements marked **item** redraw when you move the selection.
 | `ItemsList` *(item)* | The scrolling list of games/apps. (Auto-added if omitted.) |
 | `ItemIcon` *(item)* | The selected item's icon: a `GameImage` bound to the `ICO` cache (64×64 by default). Per-row list icons come from the `ItemsList`'s own `decorator=` instead. |
 | `ItemCover` *(item)* | The selected item's cover, with optional `overlay`. |
-| `ItemText` *(item)* | The selected item's startup filename: a PS2 game's ID, a PS1 game's ID (its name until the ID has been read from the image) or the path of an app's ELF. The built-in theme places it under the title of the info page. |
+| `ItemText` *(item)* | The selected item's startup filename. |
 | `HintText` | Button hints for the list screen. |
 | `InfoHintText` | Button hints for the info screen. |
 | `LoadingIcon` | The animated loading spinner. Launch/exit uses the embedded spinner at the bottom-right if the theme has no drawable loading icon, even with `use_default=0`. The ordinary menu busy overlay still respects the theme. |

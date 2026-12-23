@@ -27,7 +27,6 @@
 #include "padhook.h"
 #include "padpatterns.h"
 #include "syshook.h"
-#include "thread1.h"
 #include "tlb.h"
 #ifdef RETROACHIEVEMENTS
 #include "ra.h"
@@ -108,7 +107,6 @@ static volatile int IGR_PcReset = 0;
 /* Extern symbol */
 extern void *_gp;
 extern void *_end;
-extern u8 _igr_fallback_end[];
 
 #ifdef IGR_MENU
 /*
@@ -651,7 +649,7 @@ static void IGR_Thread(void *arg)
     }
 }
 
-static void IGR_Leave(void *exit_code)
+void IGR_Exit(s32 exit_code)
 {
     USE_LOCAL_EECORE_CONFIG;
     // Execute home loader
@@ -659,14 +657,7 @@ static void IGR_Leave(void *exit_code)
         ExecPS2(config->igrExitEntry ? config->igrExitEntry : IGR_ExitElfEntry, &_gp, 0, NULL);
 
     // Return to PS2 Browser
-    Exit((s32)exit_code);
-}
-
-void IGR_Exit(s32 exit_code)
-{
-    // The linker keeps at least 3 KB free here. The hooks that would use them as their stack have been removed.
-    leaveInThread1(IGR_Leave, (void *)exit_code, _igr_fallback_end, (u8 *)&_end - _igr_fallback_end);
-    IGR_Leave((void *)exit_code);
+    Exit(exit_code);
 }
 
 // IGR VBLANK_END interrupt handler install to monitor combo trick in pad data aera

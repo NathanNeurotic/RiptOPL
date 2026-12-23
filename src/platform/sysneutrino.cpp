@@ -21,7 +21,6 @@
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
-#include "include/sysexec.h"
 #include "include/elfldr_args.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/discsupport.h"
@@ -1618,7 +1617,6 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
         sysNeutrinoRANetDown();
     }
 #endif
-    sysClearLowWords(startup);
     if (sysLoadELFKeepIOP(neutrinoPath, "", argc, argv) < 0)
         LOG("[NEUTRINO] keep-IOP handoff failed for %s\n", neutrinoPath);
     return 0;

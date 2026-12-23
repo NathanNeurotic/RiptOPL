@@ -20,7 +20,6 @@
 #include "include/ioman.h"      // LOG (kernel argv-budget refusal trace)
 #include "include/launchdiag.h" // UDPBD hang-triage stage markers (keep-IOP handoffs only)
 #include "include/system.h"     // SYS_LOAD_ELF_RESET_ROM0_MC
-#include "include/sysexec.h"    // sysExecPS2
 #include <sifrpc.h>
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioOpen/fileXioDopen: the probe's second opinion (the child's own route)
@@ -278,8 +277,7 @@ static int sysLoadELFCommon(const char *filename, const char *partition, int arg
         launchDiagMark(11); // ExecPS2 into the elfldr child is the next (and last) step on this side
 
     sysLaunchMark(LAUNCH_MARK_EXEC);
-    sysExecPS2((void *)eh->entry, argc + 2 + extra_args, new_argv);
-    return 0; // not reached
+    return ExecPS2((void *)eh->entry, NULL, argc + 2 + extra_args, new_argv);
 }
 
 static int sysLoadELF(const char *filename, const char *partition, int argc, char *argv[], int resetIop)

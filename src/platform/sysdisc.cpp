@@ -36,7 +36,6 @@ constexpr int SYS_DISC_NODISC_MS = 2000;
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
-#include "include/sysexec.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/discsupport.h"
 #endif
@@ -424,7 +423,6 @@ int sysLaunchDisc(int (*progress)(void), const char *discArg)
     host::app().deinit(NO_EXCEPTION, IO_MODE_SELECTED_ALL); // tear OPL down (mirrors sysExecExit)
 
     args[0] = path;
-    sysClearLowWords(gameid);
-    sysLoadExecPS2("rom0:PS2LOGO", 1, args); // logo performs the disc region/auth check
-    return 0;                                // unreachable on success
+    LoadExecPS2("rom0:PS2LOGO", 1, args); // logo performs the disc region/auth check
+    return 0;                             // unreachable on success
 }

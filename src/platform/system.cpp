@@ -23,7 +23,6 @@
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
-#include "include/sysexec.h"
 #include "include/igrhdd.h"
 #include "include/igrexit_path.h"
 #ifdef RETROACHIEVEMENTS
@@ -1143,6 +1142,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     irxptr_tab[0].ptr = irxptr; // UDNL is the first module.
 #endif
 
+    total_size = (sizeof(irxtab_t) + sizeof(irxptr_t) * modcount + 0xF) & ~0xF;
     irxptr = (void *)((((unsigned int)irxptr_tab + sizeof(irxptr_t) * modcount) + 0xF) & ~0xF);
 
 #ifdef __DECI2_DEBUG
@@ -1153,12 +1153,12 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         curIrxSize = GET_OPL_MOD_SIZE(irxptr_tab[i].info);
 
         if (curIrxSize > 0) {
-            irxptr = sysSkipLowWords(startup, irxptr, curIrxSize);
             LOG("SYSTEM IRX %u address start: %p end: %p\n", GET_OPL_MOD_ID(irxptr_tab[i].info), irxptr, (void *)((u8 *)irxptr + curIrxSize));
             memcpy(irxptr, irxptr_tab[i].ptr, curIrxSize);
 
             irxptr_tab[i].ptr = irxptr;
             irxptr = (void *)((u8 *)irxptr + ((curIrxSize + 0xF) & ~0xF));
+            total_size += ((curIrxSize + 0xF) & ~0xF);
         } else {
             irxptr_tab[i].ptr = NULL;
         }
@@ -1166,7 +1166,6 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 
     free(ioprp_image);
 
-    total_size = (unsigned int)irxptr - (unsigned int)ModuleStorage;
     LOG("SYSTEM IRX STORAGE %p - %p\n", ModuleStorage, (u8 *)ModuleStorage + total_size);
 
     return total_size;
@@ -1565,7 +1564,6 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 #pragma GCC diagnostic ignored "-Wstringop-overflow"
     memset((void *)0x00084000, 0, 0x00100000 - 0x00084000);
 #pragma GCC diagnostic pop
-    sysClearLowWords(filename);
 
     modules = 0;
     ModuleStorage = GetModStorageLocation(filename, compatflags);
@@ -1606,8 +1604,6 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     LOG("SYSTEM LaunchLoaderElf loading modules\n");
     ModuleStorageSize = (sendIrxKernelRAM(filename, mode_str, modules, ModuleStorage, size_cdvdman_irx, cdvdman_irx, size_mcemu_irx, mcemu_irx) + 0x3F) & ~0x3F;
-    // Two games need an empty word in the storage. What follows goes behind it as a whole: its size is not known yet.
-    ModuleStorageSize = (u8 *)sysSkipLowWords(filename, (u8 *)ModuleStorage + ModuleStorageSize, 0x100000) - (u8 *)ModuleStorage;
 
 #ifdef RETROACHIEVEMENTS
     /* ee_core's RetroAchievements buffers live at the end of module storage,
@@ -1925,5 +1921,5 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     FlushCache(2);
 
     sysLaunchMark(LAUNCH_MARK_EXEC);
-    sysExecPS2((void *)eh->entry, argc, argv);
+    ExecPS2((void *)eh->entry, NULL, argc, argv);
 }
