@@ -504,8 +504,8 @@ them.
 Three cases where the combinations do nothing, all expected: before the game has opened a controller
 (the hook patches the game's own pad-open call - `scePadPortOpen` or `scePad2CreateSocket`), when
 per-game compatibility **Mode 6 - Disable
-IGR** is set, and under the **Neutrino core**, which has no IGR at all - which is why Mode 6 is greyed
-out there. PS1 titles use POPSTARTER's or Ember's own IGR, not this one.
+IGR** is set, and under official **Neutrino**, the one in the standard kits, which has no IGR (Mode 6 is greyed
+out there). The RetroAchievements kit's Neutrino has one: see [docs/IGR.md](docs/IGR.md). PS1 titles use POPSTARTER's or Ember's own IGR, not this one.
 
 **IGR Path** (*Settings → System → General*) boots a custom ELF from `mc0:`/`mc1:` or a FAT32 USB drive (`mass:/`) on reset instead of
 exiting to the PS2 browser; give it RiptOPL's own ELF to come back to RiptOPL. A USB path also needs two driver files on the
