@@ -98,7 +98,7 @@
   </nav>
   <main class="content">
 <h1>Network (SMB / NFS / UDPFS / UDPBD)</h1>
-<p class="lead">Every network protocol is on this page: <a href="#smb">SMB</a> shares, <a href="#nfs">NFS</a> exports, and UDPFS and UDPBD, which stream PS2 games from a PC. UDPFS and UDPBD launch through Neutrino by default; their games (UDPFS Files and IMG, and UDPBD) can also run on OPL's own core, per game. Set <b>Network Connectivity</b> (Off / Manual / Auto) under <b>Settings → Devices → Start modes</b> and choose the <b>Protocol</b> under <b>Settings → Network</b>. The picker contains SMB / UDPFS / UDPBD / HTTP / NFS. SMB and NFS use OPL's own core unless a game is set to Neutrino; <a href="http.html">HTTP</a> uses OPL's own core and has separate setup and limits.</p>
+<p class="lead">Every network protocol is on this page: <a href="#smb">SMB</a> shares, <a href="#nfs">NFS</a> exports, and UDPFS and UDPBD, which stream PS2 games from a PC. Their games run on OPL's own core or on Neutrino: <a href="#neutrino-only">which core runs a network game</a>. Set <b>Network Connectivity</b> (Off / Manual / Auto) under <b>Settings → Devices → Start modes</b> and choose the <b>Protocol</b> under <b>Settings → Network</b>. The picker contains SMB / UDPFS / UDPBD / HTTP / NFS. <a href="http.html">HTTP</a> always uses OPL's own core and has separate setup and limits.</p>
 
 <div class="callout info"><div class="h">Four rows, Off by default</div>
 <b>Network Connectivity</b>, under Settings → Devices → Start modes, is an
@@ -130,7 +130,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <td>SMBv1, or SMB 2.0.2/2.1 with an SMB 3.0 fallback, on OPL's core (Network &rarr; SMB Version: SMB2/3 on a new install, SMBv1 for a settings file from before that row); SMB 3.0 on TCP 445 on the Neutrino core</td>
   <td>a mounted file share</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended) / Samba / Windows / a NAS</td>
-  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: needs a newer Neutrino than the kits carry, <a href="#smb-neutrino">SMB through Neutrino</a>)</td>
+  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: the standard kit's Neutrino can, the RetroAchievements kit's cannot yet, <a href="#smb-neutrino">SMB through Neutrino</a>)</td>
 </tr>
 <tr>
   <td><b>UDPFS</b></td>
@@ -139,14 +139,14 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <b>block device</b> (<code>massN:</code>, disk image), set by <b>Access</b> below</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended, PC) /
   <a href="https://github.com/YouKnow-sys/udpfs-server">udpfs-server</a> (Android) / <code>udpfsd</code></td>
-  <td>Neutrino by default, <code>&lt;OPL&gt;</code> per game (Files and IMG)</td>
+  <td>OPL's <b>own</b> core or Neutrino, per game or by global Loader Core (Files and IMG). RetroAchievements editions: Neutrino unless the game says <code>&lt;OPL&gt;</code></td>
 </tr>
 <tr>
   <td><b>UDPBD</b></td>
   <td>SUDPBDv2</td>
   <td>a served disk image mounted as <code>massN:</code></td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> (recommended) / <code>udpbd-server</code></td>
-  <td>Neutrino by default, <code>&lt;OPL&gt;</code> per game</td>
+  <td>OPL's <b>own</b> core or Neutrino, per game or by global Loader Core</td>
 </tr>
 <tr><td><b>HTTP</b></td><td>HTTP byte ranges</td><td>games.csv catalog and ISO streams</td><td>Server meeting the <a href="http.html">client profile</a></td><td>OPL core; hardware validation pending</td></tr>
 <tr>
@@ -154,7 +154,7 @@ PC-side server. Pick a protocol only when you have those pieces in place. Local 
   <td>NFS version 4.0 on TCP 2049</td>
   <td>a mounted export, read-only unless <b>NFS Writes</b> is On</td>
   <td><a href="https://github.com/NathanNeurotic/PS2-Servers">PS2 Servers</a> v0.9.3 or later (its NFS card); other NFS 4.0 servers not tried yet</td>
-  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: needs a newer Neutrino than the kits carry, <a href="#nfs-neutrino">NFS through Neutrino</a>). <b>Not tested on hardware.</b></td>
+  <td>OPL's <b>own</b> core; Neutrino per game or by global Loader Core (experimental: the standard kit's Neutrino can, the RetroAchievements kit's cannot yet, <a href="#nfs-neutrino">NFS through Neutrino</a>). <b>Not tested on hardware.</b></td>
 </tr>
 </tbody>
 </table>
@@ -307,12 +307,9 @@ the RiptOPL source tree into your <code>neutrino/config/</code> folder.</p>
   <a href="https://github.com/pcm720/udpfsd">pcm720/udpfsd</a> directly. The standalone
   <code>udpbd-server</code> (SUDPBDv2) does <b>not</b> work with UDPFS — it belongs to the separate
   <b>Protocol</b> = <b>UDPBD</b> choice.</li>
-  <li><b>Neutrino ELF</b> for UDPFS. UDPFS Files and IMG
-  launch via Neutrino by default and fall back to OPL's own core without it (see
-  <a href="#neutrino-only">Which core runs a network game</a>). The
-  UDPFS feature ships its <b>own bundled Neutrino</b> (a ready-to-use <code>neutrino/</code> folder in
-  the release zip, pre-populated with the UDPFS config). See <a href="neutrino.html">Neutrino
-  Core</a>. <i>(SMB and NFS need no Neutrino: they use OPL's own core unless a game is set to Neutrino.)</i></li>
+  <li><b>Neutrino</b>, for games that <a href="#neutrino-only">run on it</a>. The release zip brings
+  a ready-to-use <code>neutrino/</code> folder with the UDPFS config. See <a href="neutrino.html">Neutrino
+  Core</a>.</li>
   <li><b>UDPFS runtime IP:</b> RiptOPL rewrites the active Neutrino TOML's <code>ip=</code> value from the configured PS2 static IP before launch. Files uses <code>config/bsd-udpfs.toml</code>; IMG uses <code>config/bsd-udpfsbd.toml</code>. Keep that configuration writable and retain its expected IP token. A missing or unreadable required TOML aborts before teardown. A restructured, oversized or unwritable file is logged and left under the existing manual-IP contract; verify its IP yourself in that case.</li>
   <li><b>Game files laid out with standard OPL folders</b> for the <b>IMG</b> mode, SMB and NFS:
   <code>CD/</code>, <code>DVD/</code>, <code>ART/</code>, <code>CFG/</code>, etc. — the same
@@ -373,21 +370,23 @@ udpfsd.exe -bdpath C:\path\to\games.img  # IMG   (Windows)
 <h3>Boot the PS2 and find your games</h3>
 <p>RiptOPL loads the IOP module as soon as it starts. UDPFS <b>Files</b> mounts the <code>udpfs:</code>
 filesystem; UDPFS <b>IMG</b> mounts the served image as <code>massN:</code>. Your games appear in the
-UDPFS games list. Select a game and launch it — Neutrino is invoked automatically unless the game's Loader Core is
-<code>&lt;OPL&gt;</code>; SMB and NFS boot through OPL's own core unless the game is set to Neutrino.</p>
+UDPFS games list. Select a game and launch it; <a href="#neutrino-only">the next section</a> says which core it runs on.</p>
 </div>
 </div>
 
 <h2 id="neutrino-only">Which core runs a network game</h2>
 
-<p><b>UDPBD and UDPFS</b> (Files and IMG) launch via Neutrino by default, even when the
-global Default Loader Core is <code>&lt;OPL&gt;</code>. Set a game's Loader Core to <code>&lt;OPL&gt;</code>
-to run it on OPL's own core instead (ported from YAOPL). The selector stays open, and its <b>Default</b>
-entry means Neutrino on these tabs. If the Neutrino launch cannot start (no <code>neutrino.elf</code>, a
-<code>.zso</code> image, too many fragments), the game falls back to the OPL core; a missing or
-unwritable bsd toml still returns to the menu with its message.</p>
+<p>The global <b>Default Loader Core</b> decides, which is <code>&lt;OPL&gt;</code> on a new install, and each
+game can have its own choice under <b>Loader Core</b>. Two sources differ: HTTP always uses OPL's own core, and in
+<b>RetroAchievements editions</b> a <b>UDPFS</b> game (Files and IMG) runs on Neutrino unless it is set to
+<code>&lt;OPL&gt;</code>, because only Neutrino can report achievements over UDPFS.</p>
 
-<p>On the OPL core the game keeps the network: after the IOP reset OPL reloads the same block driver
+<p>If Neutrino cannot take a game (no <code>neutrino.elf</code>, a <code>.zso</code> image), it starts on OPL's own core;
+a UDPFS game in a RetroAchievements edition returns to the menu instead. An image in too many pieces and a missing or
+unwritable bsd toml always return to the menu with a message.</p>
+
+<p>On the OPL core (support ported from YAOPL) a UDPBD or UDPFS game keeps the network: after the IOP reset OPL
+reloads the same block driver
 the menu used, gives it the static PS2 IP from <b>Settings → Network</b>, and fakes the game's own DEV9
 and SMAP modules. There is no <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) telemetry and no in-game UDPTTY on that path. UDPBD
 reads at most 16 KiB per request. If the block driver does not start, the screen blinks red and the
@@ -409,12 +408,10 @@ read after a dropped connection. <b>VMCs work and save to the server</b>: each c
 and kept open the same way, and a card the server will not open for writing (read-only share, file
 already open) offers the usual prompt to continue without it. If the PC server is restarted while a
 game runs, the game cannot reopen its files; restart the game (Neutrino has the same limit).
-<b>Not tested on hardware yet.</b></p>
+On a PS2, Black and Jackie Chan Adventures start and run this way; a report with a VMC on is still missing.</p>
 
-<p><b>SMB and NFS are different:</b> they run on OPL's own core by default, need no Neutrino, and
-behave like the classic OPL network share. A game set to Neutrino (per game, or <b>Default</b> while the global
-Loader Core is Neutrino) launches through Neutrino's own SMB or NFS backend instead, which the Neutrino build
-in the release kits does not have yet. See <a href="#smb">SMB (network share)</a> and <a href="#nfs">NFS</a>.</p>
+<p><b>SMB and NFS</b> on OPL's own core behave like the classic OPL network share. On Neutrino they use its own SMB
+or NFS backend, which the standard kit's Neutrino has and the RetroAchievements kit's does not yet. See <a href="#smb">SMB (network share)</a> and <a href="#nfs">NFS</a>.</p>
 
 <div class="callout info"><div class="h">Per-game settings still work</div>
 UDPFS games support the full per-game settings screen in its Neutrino-aware mode:
