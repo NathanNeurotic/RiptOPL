@@ -110,9 +110,16 @@ static int guiConfirmId(int strId, const char *detail) /* host.cpp: "<string>\n\
     snprintf(msgText, sizeof(msgText), "%s\n\n%s", _l(strId), detail);
     return msgAnswer;
 }
+static char cleared[32]; /* the game whose low memory words were made ready (test_low_memory_words.py) */
+static int clears;
+static void sysClearLowWords(const char *startup) { snprintf(cleared, sizeof(cleared), "%s", startup ? startup : ""); clears++; }
 static int sysLoadELFKeepIOP(const char *path, const char *args, int argc, char **argv)
 {
     (void)path; (void)args;
+    if (clears != loads + 1) {
+        printf("FAIL handed over with the low memory words cleared %d time(s)\n", clears - loads);
+        exit(1);
+    }
     lastArgc = argc;
     for (int i = 0; i < argc; i++) snprintf(lastArgs[i], sizeof(lastArgs[i]), "%s", argv[i]);
     loads++;
@@ -238,6 +245,10 @@ int main(void)
         strcmp(lastArgs[6], "-a") || strcmp(lastArgs[10], "-e") ||
         strcmp(lastArgs[11], "--b") || strcmp(lastArgs[12], "tail")) {
         puts("FAIL boundary argv must preserve each token without concatenated suffixes");
+        failures++;
+    }
+    if (strcmp(cleared, "SLUS_123.45")) {
+        printf("FAIL the low memory words were cleared for \"%s\"\n", cleared);
         failures++;
     }
 
