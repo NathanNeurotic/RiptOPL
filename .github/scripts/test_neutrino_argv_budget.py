@@ -3,6 +3,9 @@
 Also covers Show Launch Arguments (original): with the toggle on, the preflight shows the exact argv
 the launch will pass -- including a per-game -logo -- and Back stays in the menu without the overflow
 warning. Autolaunch (no GUI) and the real handoff never ask.
+
+And the virtual hard drive's files: a path without a device is the game's own, and a file Neutrino could not
+open is left out and named while the menu is still there.
 """
 from pathlib import Path
 import re
@@ -27,6 +30,8 @@ functions = "\n\n".join(function(sig) for sig in (
     "static int appendArgTokens(",
     "static int sysStartupShapeOk(",
     "static int neutrinoArgHasActiveFlag(",
+    "static int neutrinoArgActiveValue(",
+    "static int neutrinoAppendDrive(",
     "static int neutrinoEffectiveBsdfs(",
     "static const char *sysLastPathSeparator(",
     "static void sysFormatNeutrinoArgv(",
@@ -60,6 +65,8 @@ harness = r'''
 #define _STR_NEUTRINO_LAUNCH_ARGS_OVERFLOW 7
 #define _STR_NEUTRINO_ARGS_CONFIRM 8
 #define _STR_RA_NEUTRINO_UNTRACKED 9
+#define _STR_NEUTRINO_DRIVE_LEFT_OUT 10
+#define O_RDONLY 0
 #define NEUTRINO_VMC_SLOTS 2
 typedef struct { char arg[NEUTRINO_VMC_SLOTS][160]; } neutrino_vmc_args_t;
 
@@ -77,6 +84,11 @@ static int bdmGetLoadedNetProtocol(void) { return 0; }
 static int convertCompatmaskToModes(int mask, char *out, int size) { return mask > 0 ? snprintf(out, size, "%d", mask) : (out[0] = 0); }
 static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NEUTRINO_UNTRACKED; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
+static char leftOut[192];
+static int leftOutCalls;
+static void guiMsgBoxMissing(const char *msg, const char *path) { (void)msg; snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
+static int open(const char *path, int flags) { (void)flags; return !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") ? 3 : -1; }
+static void close(int fd) { (void)fd; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }
 static void launchDiagMark(int stage) { (void)stage; }
 static char sysNeutrinoCheatArg[24], sysNeutrinoCheatStartup[32]; /* set by sysNeutrinoHandCheats */
@@ -115,9 +127,41 @@ static int check(const char *name, const char *global, const char *game, const n
     return 0;
 }
 
+/* The virtual hard drive's arguments of one launch: the preflight, then the real handoff. */
+static int drive(const char *driver, const char *path, const char *global, const char *game, const char *want, const char *wantLeftOut)
+{
+    char got[256] = "";
+    snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", global);
+    leftOut[0] = '\0';
+    int calls = leftOutCalls;
+    int result = sysNeutrinoArgsPreflight(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL);
+    int asked = leftOutCalls - calls;
+    sysRunNeutrinoLaunch(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    for (int i = 0; i < lastArgc; i++)
+        if (!strncmp(lastArgs[i], "-ata", 4) || !strcmp(lastArgs[i], "--b"))
+            snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
+    gNeutrinoArgs[0] = '\0';
+    if (result == 0 && !strcmp(got, want) && !strcmp(leftOut, wantLeftOut) && asked == (wantLeftOut[0] != '\0') && leftOutCalls == calls + asked)
+        return 0;
+    printf("FAIL drive files '%s' '%s' on %s: got '%s', left out '%s' (%d)\n", global, game, path, got, leftOut, asked);
+    return 1;
+}
+
 int main(void)
 {
     int failures = 0;
+    const char *usb = "mass0:/DVD/Game.iso";
+    failures += drive("usb", usb, "-ata0=HDD/hdd0.img", "", "-ata0=mass0:/HDD/hdd0.img ", "");
+    failures += drive("usb", usb, "-ata0=/HDD/hdd0.img", "", "-ata0=mass0:/HDD/hdd0.img ", "");
+    failures += drive("usb", usb, "-ata0=HDD/gone.img", "-ata0=mass0:/HDD/two.img", "-ata0=mass0:/HDD/two.img ", ""); /* the game's own wins */
+    failures += drive("usb", usb, "-ata0=HDD/hdd0.img", "-ata0=no", "", "");                                          /* ...or none */
+    failures += drive("usb", usb, "$-ata0=HDD/hdd0.img", "", "", "");
+    failures += drive("usb", usb, "", "-ata0=HDD/gone.img", "", "mass0:/HDD/gone.img");
+    failures += drive("usb", usb, "", "-ata0=mass1:/HDD/hdd0.img", "", "mass1:/HDD/hdd0.img"); /* there, but not on the game's device */
+    failures += drive("ata", usb, "", "-ata0=HDD/hdd0.img", "", "mass0:/HDD/hdd0.img");        /* the internal drive itself */
+    failures += drive("smb", "smb:DVD/Game.iso", "", "-ata0=HDD/hdd0.img", "", "smb:/HDD/hdd0.img");
+    failures += drive("apa", "PP.SLUS-12345..GAME", "", "-ata0=HDD/hdd0.img", "", "/HDD/hdd0.img");
+    failures += drive("usb", usb, "", "-ata0=HDD/hdd0.img --b -ata0=game", "-ata0=mass0:/HDD/hdd0.img --b -ata0=game ", "");
     char many[160] = "";
     for (int i = 0; i < 18; i++) strcat(many, "-x ");
     char longArg[224];

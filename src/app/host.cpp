@@ -33,7 +33,7 @@ public:
     int msgBox(const char *text, int addAccept, struct UIItem *ui) override { return guiMsgBox(text, addAccept, ui); }
     void missingFile(const char *message, const char *path) override
     {
-        char text[384];
+        char text[768];
         if (path == NULL || path[0] == '\0') {
             guiMsgBox(message, 0, NULL);
             return;

@@ -146,7 +146,8 @@ static int appendArgTokens(char **argv, int argc, int argvMax, char *buf, int bu
         // A leading '$' marks a user-disabled flag (NHDDL convention): keep it in the
         // args field for easy re-enabling, but don't forward it to Neutrino. Neutrino
         // flags are all '-'-prefixed, so '$' never collides with a real argument.
-        if (afterBreak == elfArgs && tok[0] != '$')
+        // The virtual hard drive's files (-ata0=, -ata0id=, -ata1=) are neutrinoAppendDrive's.
+        if (afterBreak == elfArgs && tok[0] != '$' && (elfArgs || strncmp(tok, "-ata", 4)))
             argv[argc++] = tok;
         tok = strtok(NULL, " \t");
     }
@@ -1201,7 +1202,39 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 }
 #endif
 
-// Settings > Game Launching > Show Launch Arguments: before the teardown, show the exact argv this
+// The virtual hard drive's files, typed in the advanced arguments. Neutrino opens them on the game's own device and ends
+// the start when it can't, after the menu is gone. So a path without a device means the game's, and a file that can't
+// work is left out and named while the menu is still there. The internal drive can't be real and virtual at once, and
+// Neutrino only reads from SMB and NFS.
+static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *deviceName, const char *path, const char *extraArgs, int checkOnly)
+{
+    static const char *const flags[] = {"-ata0=", "-ata0id=", "-ata1="};
+    static char args[3][192]; // outlives argv[] until the ExecPS2 handoff
+    const char *colon = strchr(path, ':');
+    const int root = colon != NULL ? (int)(colon - path) + 1 : 0; // "mass0:"
+    const int possible = root && strcmp(deviceName, "ata") && strcmp(deviceName, "apa") && strcmp(deviceName, "smb") && strcmp(deviceName, "nfs");
+
+    for (int i = 0; i < 3 && argc < argvMax; i++) {
+        char typed[160];
+        if (!neutrinoArgActiveValue(extraArgs, flags[i], typed, sizeof(typed)) || !strcmp(typed, "no"))
+            continue;
+        if (strchr(typed, ':') != NULL)
+            snprintf(args[i], sizeof(args[i]), "%s%s", flags[i], typed);
+        else
+            snprintf(args[i], sizeof(args[i]), "%s%.*s%s%s", flags[i], root, path, typed[0] == '/' ? "" : "/", typed);
+        const char *file = args[i] + strlen(flags[i]);
+        int fd = possible && !strncmp(file, path, root) ? open(file, O_RDONLY) : -1;
+        if (fd >= 0) {
+            close(fd);
+            argv[argc++] = args[i];
+        } else if (checkOnly) {
+            host::ui().missingFileId(_STR_NEUTRINO_DRIVE_LEFT_OUT, file);
+        }
+    }
+    return argc;
+}
+
+// Settings > PS2 Games > Neutrino > Show Launch Arguments: before the teardown, show the exact argv this
 // launch will hand to Neutrino -- the array sysRunNeutrinoLaunch just composed, not a reconstruction --
 // and let the user back out. Autolaunch has no menu to answer it, so it launches as configured.
 // Returns 1 = launch, 0 = the user chose Back.
@@ -1491,6 +1524,7 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     int globalBreak = 0, gameBreak = 0;
     argc = appendArgTokens(argv, argc, argvMax, globalArgsBuf, sizeof(globalArgsBuf), gNeutrinoArgs, 0, &globalBreak);
     argc = appendArgTokens(argv, argc, argvMax, extraArgsBuf, sizeof(extraArgsBuf), extraArgs, 0, &gameBreak);
+    argc = neutrinoAppendDrive(argv, argc, argvMax, deviceName, path, extraArgs, checkOnly);
     // Cheats (sysNeutrinoHandCheats): after the user's own options, so the -cfg Neutrino keeps -- its
     // last -- is ours, which loads theirs through `depends`. Only for the game the file was written for.
     if (sysNeutrinoCheatArg[0] != '\0' && startup != NULL && !strcmp(startup, sysNeutrinoCheatStartup)) {

@@ -844,11 +844,11 @@ gui_strings:
 - label: MODE7
   string: Mode 7
 - label: NARGS_ATA0
-  string: ATA0 Image (-ata0)
+  string: Virtual HDD Image (-ata0)
 - label: NARGS_ATA0ID
-  string: ATA0 ID (-ata0id)
+  string: Virtual HDD ID (-ata0id)
 - label: NARGS_ATA1
-  string: ATA1 Image (-ata1)
+  string: Virtual HDD 2 Image (-ata1)
 - label: NARGS_AUTO_NOTE
   string: 'Auto: game device and ISO, per-game compatibility and VMC, selected video mode'
 - label: NARGS_CFG
@@ -1870,11 +1870,11 @@ gui_strings:
 - label: HINT_NARGS_ELF
   string: "Boots this ELF instead of the disc's own and finds its per-title config."
 - label: HINT_NARGS_ATA0
-  string: "Disk image for Neutrino's emulated HDD 0."
+  string: "Image file of a PS2 hard drive, for games that use one. Keep it on the game's own device and enter its path there, such as HDD/hdd0.img. Not possible for games on the internal HDD, SMB or NFS."
 - label: HINT_NARGS_ATA0ID
-  string: "ID file for Neutrino's emulated HDD 0."
+  string: "ID file of the virtual HDD. Games don't need it, only software that checks for an original drive, such as HDD-OSD."
 - label: HINT_NARGS_ATA1
-  string: "Disk image for Neutrino's emulated HDD 1."
+  string: "Image of a second hard drive. Neutrino accepts it but only runs the first one so far."
 - label: HINT_OSD_ENABLE
   string: "Hands the settings below to the game. Off uses the console's own."
 - label: HINT_OSD_TVASPECT
@@ -3251,3 +3251,6 @@ gui_strings:
   string: BootCard loaded
 - label: MMCE_BOOTCARD_NO_CARD
   string: No MMCE card answered
+- comment: Shown before a Neutrino launch when a virtual HDD file (-ata0, -ata0id or -ata1) can't be used. The file's path follows on the next line.
+  label: NEUTRINO_DRIVE_LEFT_OUT
+  string: "The game starts without this virtual HDD file. It has to be on the same device as the game, which can't be the internal HDD, SMB or NFS."
