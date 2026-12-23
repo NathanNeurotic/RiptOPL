@@ -157,7 +157,7 @@ game you ran.</p>
 (<code>mass:/…</code>). After a reset the console can only reach USB through <code>USBD.IRX</code> and
 <code>USBHDFSD.IRX</code> in the memory card's <code>SYS-CONF</code> folder, the files FMCB installs; without them the
 reset drops to the PS2 browser instead. If they are missing, RiptOPL offers to copy its own there the first time you
-launch a game on the OPL core with a USB IGR Path (Neutrino has no IGR, so its launches never ask). It never replaces
+launch a game on the OPL core with a USB IGR Path (a Neutrino launch never uses IGR Path, so it never asks). It never replaces
 files that are already there. Games started by <b>Auto Loading</b> skip the offer, because nobody is at the menu to
 answer it: launch a game on the OPL core from the menu once, or copy the two files yourself, before relying on a USB
 IGR Path there.</p>
@@ -202,14 +202,22 @@ reject any VBLANK handler may still be affected.</p>
 power-button inputs until a later pad-open successfully registers an alarm. It does not spin a recovery
 thread; without another pad-open, IGR remains unavailable for the session.</p>
 
-<h3>Under the Neutrino core</h3>
-<div class="callout amber"><div class="h">Neutrino has no IGR</div>
-This is a property of that loader, not a RiptOPL limitation, and it is why <b>Mode 6 is greyed out</b>
-whenever the Loader Core is set to Neutrino — there is no hook there to disable. To leave a Neutrino-launched
-game, use the console's power or reset button. See <a href="neutrino.html">Neutrino Core</a>.</div>
+<h3 id="neutrino">Under the Neutrino core</h3>
+<p>Official Neutrino, the one in the standard kits, has no IGR: <b>Mode 6 is greyed out</b>, and the console's
+power or reset button is the way out of a game. The Neutrino in the RetroAchievements kit
+(<a href="https://github.com/danielnuld/nuld">NULD</a>'s, by danielnuld) has one, and RetroAchievements editions
+switch it on for every start with it:</p>
+<ul>
+<li>The reset and power-off combinations are the ones above or your own, and the console's power button works as above.</li>
+<li>It restarts the console. <b>IGR Path</b> and the screenshot are not available.</li>
+<li>With <b>In-Game Menu (Beta)</b> on, the reset combination opens that Neutrino's own small menu: Restart, Power Off, Cancel.</li>
+<li>Mode 6 switches it off for a game, and an <code>-igr=</code> typed in the launch arguments replaces RiptOPL's.</li>
+<li>It is left out for physical discs, and when the start has no room left for its arguments.</li>
+</ul>
+<p>See <a href="neutrino.html">Neutrino Core</a>.</p>
 
-<p>PS1 titles do not use RiptOPL's PS2 IGR hook. POPSTARTER supplies its own reset behavior;
-<b>Ember does not provide IGR</b>. See
+<p>PS1 titles do not use RiptOPL's PS2 IGR hook. POPSTARTER supplies its own reset behavior, and Ember opens its own
+menu (Reset Game, Exit Game, Power Off) with the default reset combination. See
 <a href="ps1-vcd.html">PS1 Games</a> and the sister
 <a href="https://nathanneurotic.github.io/POPSLoader/">POPStarter docs</a>.</p>
 
@@ -279,7 +287,7 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 
 <h3 id="in-game-menu-limits">Where it works</h3>
 <ul>
-<li>Games on the <b>OPL core</b> only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE, UDPBD/UDPFS). Neutrino has no IGR at all, and PS1 games use POPStarter's or Ember's own.</li>
+<li>Games on the <b>OPL core</b> only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE, UDPBD/UDPFS). The RetroAchievements kit's Neutrino has its own menu (<a href="#neutrino">see above</a>), and PS1 games use POPStarter's or Ember's own.</li>
 <li>The menu draws into the picture the game is showing, found through the same GS write breakpoint GSM uses. <b>PCSX2 cannot show it</b> (no data breakpoints), so there the combination leaves the game as before; so does a game whose picture the menu cannot see or draw.</li>
 <li><b>The game goes quiet while the menu is open</b> and its sound goes on where it stopped when you resume: a small IOP module, <code>igrmbox.irx</code>, turns the SPU2's volume down and holds every voice. A game that streams PCM straight to the sound cores keeps that stream running, silently.</li>
 <li><b>Resume gives back the exact picture</b>: the pixels under the panel are kept in IOP memory and drawn back. A game that leaves the IOP too little free memory (up to 315 KB for a 640-wide picture) keeps the panel until it draws over it.</li>
@@ -292,7 +300,7 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 
 <p><b>Nothing happens when I press the combination.</b> Check, in order: the game has actually started (past
-the early boot logos); the Loader Core is OPL rather than Neutrino; Mode 6 is not set for this game; and — for
+the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in a RetroAchievements edition; Mode 6 is not set for this game; and — for
 the power-off combination specifically — the controller is in analog mode, since L3 and R3 are the stick
 clicks. The screenshot combination uses <b>Up</b>, so it needs no analog mode.</p>
 

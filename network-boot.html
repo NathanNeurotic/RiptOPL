@@ -706,7 +706,7 @@ Each network transport loads its modules once per boot. If an SMB driver is alre
 <p>A game whose <b>Loader Core</b> is <b>Neutrino</b>, or <b>Default</b> while the global Loader Core is Neutrino, launches from the share through Neutrino's own SMB driver instead: the backend <a href="https://github.com/sahlberg">Ronnie Sahlberg</a> added to Neutrino (<a href="https://github.com/ps2max32/neutrino/pull/236">ps2max32/neutrino PR #236</a>, merged 2026-10-31), built on his <a href="https://github.com/sahlberg/usmb2">usmb2</a> client. At launch RiptOPL writes the menu's network, server and share settings into <code>config/bsd-smb.toml</code> in the Neutrino folder, closes its own SMB session and starts Neutrino with <code>-bsd=smb</code>.</p>
 
 <ul>
-  <li>Install a <b>complete Neutrino folder built after that merge</b> (with <code>config/bsd-smb.toml</code> and both SMB modules) on a memory card or USB, not on the share. The release kits bundle upstream's latest development build, which is still <b>v1.8.0-61-g7be8de2 from 2026-08-31</b> (checked 2026-11-12) and has no SMB backend, so with the kit as shipped these games run on OPL's core with a warning, until upstream publishes a newer build or you install one built from upstream's <code>master</code> yourself.</li>
+  <li>Install the <b>complete Neutrino folder</b> of v1.9.0-beta or later (with <code>config/bsd-smb.toml</code> and both SMB modules) on a memory card or USB, not on the share. The standard kits carry v1.9.0-beta5. With an older folder these games run on OPL's core with a warning.</li>
   <li>The server must offer <b>SMB 3.0</b> on TCP <b>445</b> with NTLM login and no signing or encryption, such as the PS2 Servers <b>SMBv3</b> card on port 445. The <b>SMB Version</b> row does not apply.</li>
   <li>Use plain ASCII user names and passwords of at most 31 characters.</li>
   <li>A game with a VMC, a ZSO or UL image, a port other than 445, or a Neutrino folder without the SMB files launches on OPL's core with a warning instead.</li>
@@ -909,9 +909,9 @@ NFS needs a restart, like any protocol change.</p>
 launches through Neutrino's own NFS backend, also by <a href="https://github.com/sahlberg">Ronnie Sahlberg</a>
 (<a href="https://github.com/ps2max32/neutrino/pull/240">ps2max32/neutrino PR #240</a>, merged 2026-11-12). RiptOPL
 writes the network, server and export into <code>config/bsd-nfs.toml</code> in the Neutrino folder and starts Neutrino
-with <code>-bsd=nfs</code>. <b>No Neutrino release or development build has this backend yet</b>: the build the kits
-bundle is from 2026-08-31. Until one does, these games run on the OPL core with the message "This Neutrino has no NFS
-support -- launching with the OPL core." A VMC, a ZSO or USB Extreme image, <code>neutrino.elf</code> only on the
+with <code>-bsd=nfs</code>. Neutrino has this backend from v1.9.0-beta on, and the standard kits carry v1.9.0-beta5. With an
+older one these games run on the OPL core with the message "This Neutrino has no NFS support -- launching with the OPL
+core." A VMC, a ZSO or USB Extreme image, <code>neutrino.elf</code> only on the
 export, or an export or path past Neutrino's limits also keep the game on the OPL core with a message. Details:
 <a href="neutrino.html">Neutrino Core</a> and <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#nfs-through-neutrino-experimental">NFS through Neutrino</a>.</p>
 

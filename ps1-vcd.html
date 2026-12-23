@@ -410,8 +410,8 @@ configuration it uses PS2 <code>192.168.1.10/24</code> and server discovery. The
 subnet: the driver does not route through the gateway. USB <code>mass:/POPS/</code> config files from the Alpha
 driver are no longer read.</p>
 
-<p><strong>RiptOPL setup:</strong> open <strong>POPSTARTER Network Settings</strong> (on <strong>Settings → PS Emulation
-Settings</strong> or <strong>Settings → Network</strong>) and choose <strong>POPS UDPFS Network Settings</strong>. It edits the
+<p><strong>RiptOPL setup:</strong> open <strong>POPSTARTER Network Settings</strong> (on <strong>Settings → PS1 Games →
+POPSTARTER</strong> or <strong>Settings → Network</strong>) and choose <strong>POPS UDPFS Network Settings</strong>. It edits the
 effective memory-card files, shows where they are, and asks before replacing them; server <code>0.0.0.0</code>
 selects discovery. A file on MC0 wins over its MC1 counterpart. Saving checks the original and the
 replacement and keeps a backup without relying on memory-card rename; if a restore fails, recover the
@@ -531,14 +531,14 @@ volume mounted through the BDM mass-device namespace, never a typed <code>ata0:<
 
 <p>PS1 games on an SMB share need POPSTARTER's own network config
 (<code>IPCONFIG.DAT</code> + <code>SMBCONFIG.DAT</code>) on the memory card, plus its SMB
-modules. Edit those files from <b>POPSTARTER Network Settings</b>, on <b>Settings → PS Emulation
-Settings</b> or <b>Settings → Network</b>. The screen shows what the files on the memory card already
+modules. Edit those files from <b>POPSTARTER Network Settings</b>, on <b>Settings → PS1 Games →
+POPSTARTER</b> or <b>Settings → Network</b>. The screen shows what the files on the memory card already
 contain, can import both from the connected share's <code>POPS</code> folder, and writes back only what you
 change. On a first setup, with neither file on the card, saving the SMB values writes <code>IPCONFIG.DAT</code> too, as DHCP unless a complete static IP is entered. See <a href="settings.html#pops-network-settings">POPSTARTER Network Settings</a>.</p>
 
-<p>The SMB modules themselves ship in the release's <code>POPS/</code> folder — copy them to
-<code>mc?:/POPSTARTER/</code>. If they are missing, an SMB VCD launch warns you rather than
-hanging silently.</p>
+<p>The SMB modules themselves ship in the release's <code>POPS/</code> folder. An SMB launch copies the ones missing from
+<code>mc?:/POPSTARTER/</code> out of the share's <code>POPS</code> folder, and warns you rather than hanging silently if
+they are in neither place.</p>
 
 <p><b>NFS:</b> POPSTARTER cannot launch over NFS, because it restarts the I/O processor and has no NFS
 driver (on the network it reaches SMB, and UDPFS Files through UDPFS Assault), so the NFS page lists Ember games
@@ -570,7 +570,7 @@ Current builds skip loose files (the original's
 exFAT images). If you are on an older build, move loose files out of <code>EMBER/games/</code>; this does not
 require reformatting the disk or changing the PS2 BDM Prefix.</p>
 <ul class="checklist">
-  <li>Ember does not provide IGR. POPSTARTER supplies its own reset behavior; neither uses
+  <li>Ember opens its own menu, with Exit Game in it, on L1 + L2 + R1 + R2 + Select + Start. POPSTARTER supplies its own reset behavior; neither uses
   <a href="igr.html">RiptOPL's PS2 IGR hook</a>.</li>
   <li>The PS1 view reuses the normal device pipeline, so covers, favorites, and the theme all work
   exactly as they do for disc games.</li>
