@@ -34,6 +34,8 @@ assert '"github.com/NathanNeurotic/RiptOPL"' in dia_about[home:]
 first_name = dia_about.find("{UI_LABEL, 0, 1, 1, -1, 0, 15, ")
 assert first_name != -1, "the wall of names was not found"
 assert home < first_name, "the links sit above the names, right under the header"
+for label in ("NULL, _STR_FORUM_DETAILS", '"Discord:", -1', "NULL, _STR_PROJECT_HOME", "NULL, _STR_BUILD_DETAILS"):
+    assert "{UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {" + label + "}}}" in dia_about, label + ": the values line up"
 print("PASS: links right under the page header")
 
 # 2. One wall of names, no credit headings

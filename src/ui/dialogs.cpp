@@ -2360,24 +2360,24 @@ struct UIItem diaAbout[] = {
     {UI_HEADER, ABOUT_TITLE, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_SPLITTER},
 
-    // The links first, right under the page header
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_FORUM_DETAILS}}},
+    // The links first, right under the page header. The labels' width lines their values up in every language.
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {NULL, _STR_FORUM_DETAILS}}},
     {UI_SPACER},
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"psx-place.com", -1}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"Discord:", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {"Discord:", -1}}},
     {UI_SPACER},
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"discord.gg/xQhac7aRaB", -1}}},
     {UI_BREAK},
 
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_PROJECT_HOME}}},
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {NULL, _STR_PROJECT_HOME}}},
     {UI_SPACER},
     {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {"github.com/NathanNeurotic/RiptOPL", -1}}},
     {UI_BREAK},
 
     // Build Options
-    {UI_LABEL, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_BUILD_DETAILS}}},
+    {UI_LABEL, 0, 1, 1, -1, 170, 0, {.label = {NULL, _STR_BUILD_DETAILS}}},
     {UI_SPACER},
     {UI_LABEL, ABOUT_BUILD_DETAILS, 1, 1, -1, 0, 0, {.label = {NULL, -1}}},
     {UI_BREAK},
