@@ -38,6 +38,18 @@ enum GAME_MODE {
 }
 #endif
 
+// How the GSM engine fits a game's picture into the forced mode (gsm_engine.S, have_DISPLAY_write). It has always
+// picked the largest whole number of VCK per game pixel that fits, 16 at most: {16, 0, 0, 0, 0}. "Pixel perfect"
+// (src/core/gsm.cpp) limits or replaces its choice.
+struct GsmScale_t
+{
+    u8 max;       // the most VCK per game pixel the engine may pick
+    u8 vck;       // the player's own VCK per pixel, DW and DX; 0 leaves one to the engine
+    s16 dx_shift; // added to DX when the engine picks `max`
+    u16 dw;
+    u16 dx;
+};
+
 struct GsmConfig_t
 {
     s16 interlace;
@@ -51,6 +63,7 @@ struct GsmConfig_t
     int k576P_fix;
     int kGsDxDyOffsetSupported;
     int FIELD_fix;
+    struct GsmScale_t scale;
 };
 
 

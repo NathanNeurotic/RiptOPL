@@ -262,7 +262,7 @@ protocol pick retain their previous SMB fallback.
 | PS2 Logo | Shows the PS2 logo before a game. | `ps2logo` |
 | Create VMC on First Launch | Creates a virtual memory card the first time a game starts. See [AUTOMATIC-VMC.md](AUTOMATIC-VMC.md). | `auto_create_vmc` |
 | App Handoff Path | Legacy (`massN:`) or typed (`usb0:`, `ata0:`) paths passed to apps. | `app_handoff_path` |
-| GSM Defaults (All Games) *(Modify)* | The video mode games launch in unless a game has its own. See [GSM.md](GSM.md). | `$EnableGSM`, `$GSMVMode`, `$GSMXOffset`, `$GSMYOffset`, `$GSMFIELDFix` (global game config) |
+| GSM Defaults (All Games) *(Modify)* | The video mode games launch in unless a game has its own. See [GSM.md](GSM.md). | `$EnableGSM`, `$GSMVMode`, `$GSMXOffset`, `$GSMYOffset`, `$GSMFIELDFix`, `$GSMPPAuto`, `$GSMPixelPerfect`, `$GSMWidth`, `$GSMVck`, `$GSMDw`, `$GSMDx` (global game config) |
 
 ### In-game reset
 

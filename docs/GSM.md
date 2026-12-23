@@ -37,11 +37,13 @@ for everything else.
 
 | Option | What it does |
 |---|---|
-| **GSM Selector** | The on/off switch. With it off, the four rows below are greyed out and GSM does nothing. |
+| **GSM Selector** | The on/off switch. With it off, the rows below are greyed out and GSM does nothing. |
 | **Forced custom display mode** | The video mode to output. See the list below. |
 | **H-POS** | Horizontal position offset, −100 to +100. Shifts the picture left/right. |
 | **V-POS** | Vertical position offset, −100 to +100. Shifts the picture up/down. |
 | **Emulate FIELD Flipping** | Compatibility fix for games that shake, tear, or judder under a progressive mode. Try this first when a game looks wrong *after* GSM is applied. |
+| **Automatic pixel perfect** | For PS2-to-HDMI converters, in the NTSC and PAL modes only: a narrower game is centred instead of widened. See [Pixel perfect](#pixel-perfect-for-ps2-to-hdmi-converters). |
+| **Manual pixel perfect** | The same with your own numbers, which are the four rows below it. Hidden while Automatic is on. |
 
 On the per-game page the mode list ends with **Default**, which means "follow the global setting".
 Picking it removes the key rather than storing a value, so the game genuinely tracks the global from
@@ -73,6 +75,45 @@ Modes 0–5 are the standard console rasters; the rest are forced progressive, H
 **HDTV 480p @60Hz** (8) is the safe starting point on almost any modern display. **720p** (10) and
 **1080i** (11) are the next most widely accepted. The VGA modes need a display fed over VGA or a
 component/VGA-capable path; a plain HDMI adapter will usually not sync them.
+
+---
+
+## Pixel perfect, for PS2-to-HDMI converters
+
+A game's pixel lasts a whole number of video clocks (VCK). In NTSC and PAL a game that is 640 pixels wide
+gets 4 per pixel. GSM widens a narrower game to fill the same line, so a 512-pixel game gets 5. A
+PS2-to-HDMI converter that takes one sample every 4 clocks then shows every fourth pixel of that game
+twice, and the picture looks uneven.
+
+**Automatic pixel perfect** keeps the 4 clocks for every game and puts the picture in the middle. A
+512-pixel game gets narrower, with wider black borders, and each of its pixels comes out once. It follows
+a game that changes its width while it runs. A game wider than 640 pixels is left as it is. A 320-pixel
+game is better off without it: GSM gives it 8 per pixel, which is even already, and Automatic would make
+its picture half as wide.
+
+**Manual pixel perfect** does the same with numbers you can change. Turn Automatic off to see its rows:
+
+| Row | Key | What it is |
+|---|---|---|
+| **Game Internal Width** | `$GSMWidth` | How many pixels wide the game draws, often 512 or 640. Changing it, or the video mode, fills in the three numbers below. |
+| **VCK** | `$GSMVck` | Video clocks per pixel, 1 to 16. |
+| **DW** | `$GSMDw` | Width of the picture in clocks: width × VCK − 1, at most 4095. |
+| **DX** | `$GSMDx` | Where the picture starts, in clocks. A smaller number moves it to the left. |
+
+A 0 in VCK, DW or DX leaves that one to GSM. The numbers for the usual widths (VCK / DW / DX):
+
+| Game width | NTSC and PAL @60Hz (modes 0, 1, 4, 5) | PAL (modes 2, 3) |
+|---|---|---|
+| 512 | 4 / 2047 / 880 | 4 / 2047 / 900 |
+| 640 | 4 / 2559 / 624 | 4 / 2559 / 644 |
+
+Both options are off unless you turn them on, and both work in modes 0 to 5 only. In the other modes
+their rows are greyed out and do nothing.
+
+They come from official OPL ([pull request 1800](https://github.com/ps2homebrew/Open-PS2-Loader/pull/1800),
+LeonardoDaLuz), whose author tried them on a PS2 in NTSC. They also move the picture 76 clocks (19 pixels of
+a 640-pixel game) to the left, because the author's converter showed it centred there. If yours does not,
+move it with **H-POS**. RiptOPL's own version of the code is host-tested; it has not run on a console yet.
 
 ---
 
@@ -178,6 +219,9 @@ This is what it exists for.
 
 **Picture off-centre** — adjust **H-POS** and **V-POS**.
 
+**Uneven columns through a PS2-to-HDMI converter**, in an NTSC or PAL mode — turn on **Automatic pixel
+perfect**.
+
 **Some scenes fine, others broken** — a few games switch video mode mid-run (typically for FMVs).
 Those tend to be poor GSM candidates; try a less aggressive mode or leave GSM off for that title.
 
@@ -185,7 +229,7 @@ Those tend to be poor GSM candidates; try a less aggressive mode or leave GSM of
 
 ## GSM and the other cores
 
-**Neutrino** does not use OPL's GSM. It has its own forced video mode handling, and the per-game
+**Neutrino** does not use OPL's GSM, pixel perfect included. It has its own forced video mode handling, and the per-game
 **Neutrino GSM Compatibility** option is the equivalent field-flipping fix — "for games that shake or
 tear under a forced Neutrino video mode". Set it there rather than on the GSM page when the Loader
 Core is Neutrino. See [NEUTRINO.md](NEUTRINO.md).
@@ -217,8 +261,9 @@ targets drops the two 1080p rows and leaves 29.
 | File | Role |
 |---|---|
 | `ee_core/src/gsm_api.c`, `gsm_engine.S`, `gsm_engine_adv.S` | The GSM engine |
-| `src/guigame.c` | The GSM settings page, the mode list, and the 1080p confirmation gate |
-| `src/dialogs.c` | The six GSM dialog rows |
+| `src/core/gsm.cpp` | The table of video modes and the pixel perfect numbers |
+| `src/ui/guigame.cpp` | The GSM settings page, the mode list, and the 1080p confirmation gate |
+| `src/ui/dialogs.cpp` | The GSM dialog rows |
 
 ## See also
 

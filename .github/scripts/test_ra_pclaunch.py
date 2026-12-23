@@ -144,6 +144,7 @@ gsm = (ROOT / "src/core/gsm.cpp").read_text(encoding="utf-8")
 cheats = (ROOT / "src/core/cheatman.cpp").read_text(encoding="utf-8")
 keys = "\n".join(re.findall(r"^#define CONFIG_ITEM_\w+\s+\".*$", (ROOT / "include/config.h").read_text(encoding="utf-8"), re.M))
 guigame = "\n".join(re.findall(r"^constexpr int SETTINGS_\w+ = \d;", (ROOT / "include/guigame.h").read_text(encoding="utf-8"), re.M))
+pixel_perfect = re.search(r"^constexpr int GSM_PP_\w+ = .*;$", (ROOT / "include/pggsm.h").read_text(encoding="utf-8"), re.M).group(0)
 program = f'''
 #include <cassert>
 #include <cstdio>
@@ -152,6 +153,7 @@ program = f'''
 #include <string>
 {keys}
 {guigame}
+{pixel_perfect}
 #define CONFIG_GAME 1
 typedef std::map<std::string, std::string> config_set_t;
 static config_set_t global;
@@ -163,13 +165,16 @@ static int configSetStr(config_set_t *c, const char *k, const char *v) {{ if (++
 static int configSetInt(config_set_t *c, const char *k, int v) {{ return configSetStr(c, k, std::to_string(v).c_str()); }}
 static int configGetInt(config_set_t *c, const char *k, int *v) {{ auto i = c->find(k); if (i == c->end()) return 0; *v = std::atoi(i->second.c_str()); return 1; }}
 static int gGSMSource, gEnableGSM, gGSMVMode, gGSMXOffset, gGSMYOffset, gGSMFIELDFix;
+static int gGSMPPAuto, gGSMPixelPerfect, gGSMVck, gGSMDw, gGSMDx;
 static int gCheatSource, gEnableCheat, gCheatMode, gCheatFromGlobal, gEnableImage, gEnablePnach;
 static void freeCheatTable(void) {{}}
+{extract_function(gsm, "static void gsmReadPixelPerfect(")}
 {extract_function(gsm, "void InitGSMConfig(")}
 {extract_function(cheats, "void InitCheatsConfig(")}
 {extract_function(source, "static config_set_t *pcConfig(")}
 int main() {{
-    for (const char *key : {{CONFIG_ITEM_ENABLEGSM, CONFIG_ITEM_ENABLECHEAT, CONFIG_ITEM_ENABLEIMAGE, CONFIG_ITEM_ENABLEPNACH, CONFIG_ITEM_GSMVMODE}})
+    for (const char *key : {{CONFIG_ITEM_ENABLEGSM, CONFIG_ITEM_ENABLECHEAT, CONFIG_ITEM_ENABLEIMAGE, CONFIG_ITEM_ENABLEPNACH, CONFIG_ITEM_GSMVMODE,
+                            CONFIG_ITEM_GSMPPAUTO, CONFIG_ITEM_GSMPIXELPERFECT}})
         global[key] = "1";
     const config_set_t before = global;
 
@@ -177,13 +182,13 @@ int main() {{
     config_set_t empty;
     InitGSMConfig(&empty);
     InitCheatsConfig(&empty);
-    assert(gEnableGSM && gEnableCheat && gEnableImage && gEnablePnach);
+    assert(gEnableGSM && gGSMPPAuto && gGSMPixelPerfect && gEnableCheat && gEnableImage && gEnablePnach);
 
     config_set_t *c = pcConfig("SCUS_971.24");
     assert(c != NULL);
     InitGSMConfig(c);
     InitCheatsConfig(c);
-    assert(!gEnableGSM && !gGSMVMode && !gEnableCheat && !gCheatMode && !gEnableImage && !gEnablePnach);
+    assert(!gEnableGSM && !gGSMVMode && !gGSMPPAuto && !gGSMPixelPerfect && !gEnableCheat && !gCheatMode && !gEnableImage && !gEnablePnach);
     assert(global == before);
     /* The per-title compatibility tables look the game up by this key. */
     assert((*c)[CONFIG_ITEM_STARTUP] == "SCUS_971.24");

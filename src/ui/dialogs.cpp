@@ -1884,6 +1884,37 @@ struct UIItem diaGSConfig[] = {
     {UI_BOOL, GSMCFG_GSMFIELDFIX, 1, 1, _STR_HINT_GSM_FIELD_FIX, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    // Pixel perfect. The manual rows hide while Automatic is on. VCK, DW and DX are the GS's names, in every language.
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GSM_PP_AUTO}}},
+    {UI_SPACER},
+    {UI_BOOL, GSMCFG_GSMPPAUTO, 1, 1, _STR_HINT_GSM_PP_AUTO, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, GSMCFG_LBL_GSMPIXELPERFECT, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GSM_PIXEL_PERFECT}}},
+    {UI_SPACER},
+    {UI_BOOL, GSMCFG_GSMPIXELPERFECT, 1, 1, _STR_HINT_GSM_PIXEL_PERFECT, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, GSMCFG_LBL_GSMWIDTH, 1, 1, -1, -40, 0, {.label = {NULL, _STR_GSM_WIDTH}}},
+    {UI_SPACER},
+    {UI_INT, GSMCFG_GSMWIDTH, 1, 1, _STR_HINT_GSM_WIDTH, -5, 0, {.intvalue = {0, 0, 0, 1024}}},
+    {UI_BREAK},
+
+    {UI_LABEL, GSMCFG_LBL_GSMVCK, 1, 1, -1, -40, 0, {.label = {"VCK", -1}}},
+    {UI_SPACER},
+    {UI_INT, GSMCFG_GSMVCK, 1, 1, _STR_HINT_GSM_VCK, -5, 0, {.intvalue = {0, 0, 0, 16}}},
+    {UI_BREAK},
+
+    {UI_LABEL, GSMCFG_LBL_GSMDW, 1, 1, -1, -40, 0, {.label = {"DW", -1}}},
+    {UI_SPACER},
+    {UI_INT, GSMCFG_GSMDW, 1, 1, _STR_HINT_GSM_DW, -5, 0, {.intvalue = {0, 0, 0, 4095}}},
+    {UI_BREAK},
+
+    {UI_LABEL, GSMCFG_LBL_GSMDX, 1, 1, -1, -40, 0, {.label = {"DX", -1}}},
+    {UI_SPACER},
+    {UI_INT, GSMCFG_GSMDX, 1, 1, _STR_HINT_GSM_DX, -5, 0, {.intvalue = {0, 0, 0, 4095}}},
+    {UI_BREAK},
+
     // buttons
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},
     {UI_BREAK},

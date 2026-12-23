@@ -30,6 +30,7 @@
 #include "include/ds34common.h"
 #include "include/vmc_groups.h"
 #include "include/gamesource.h"
+#include "include/pggsm.h"
 #include "include/vmcrebuild.h"
 #include "include/vmcsaves.h"
 
@@ -941,6 +942,116 @@ void guiGameShowVMCMenu(int id, item_list_t *support, config_set_t *configSet)
 }
 
 // GSM
+// UI-only sentinel for "this row follows the global". Appended LAST to gsmvmodeNames below, so it
+// sits one past the final real mode. It is NEVER written to disk -- picking it REMOVES $GSMVMode --
+// so unlike the real modes its index does not have to stay stable across builds.
+// Index of the last REAL mode in gsmvmodeNames[] / predef_vmode[]: 28 for the 29 base modes, 30 when
+// the 1080p and 1080p 4:3 rows are compiled in (which is every shipped build -- Makefile GSM1080P ?= 1).
+#ifdef GSM_1080P
+#define GSM_VMODE_LAST_REAL_IDX 30
+#else
+#define GSM_VMODE_LAST_REAL_IDX 28
+#endif
+#define GSM_VMODE_DEFAULT_IDX (GSM_VMODE_LAST_REAL_IDX + 1)
+
+// Pixel perfect: the keys, their rows, the labels that hide with a row while Automatic is on, and what a missing key means.
+static const struct
+{
+    const char *key;
+    int row, label, value;
+} gsmPixelPerfect[] = {
+    {CONFIG_ITEM_GSMPPAUTO, GSMCFG_GSMPPAUTO, 0, 0},
+    {CONFIG_ITEM_GSMPIXELPERFECT, GSMCFG_GSMPIXELPERFECT, GSMCFG_LBL_GSMPIXELPERFECT, 0},
+    {CONFIG_ITEM_GSMWIDTH, GSMCFG_GSMWIDTH, GSMCFG_LBL_GSMWIDTH, GSM_PP_WIDTH},
+    {CONFIG_ITEM_GSMVCK, GSMCFG_GSMVCK, GSMCFG_LBL_GSMVCK, GSM_PP_VCK},
+    {CONFIG_ITEM_GSMDW, GSMCFG_GSMDW, GSMCFG_LBL_GSMDW, GSM_PP_DW},
+    {CONFIG_ITEM_GSMDX, GSMCFG_GSMDX, GSMCFG_LBL_GSMDX, GSM_PP_DX},
+};
+static int gsmNumbersWidth, gsmNumbersMode; // the width and the video mode that VCK, DW and DX on the page belong to
+
+// The video mode a game gets with the page as it stands: "Default" is the global one.
+static int guiGameGetGSMMode(void)
+{
+    int mode = 0;
+
+    diaGetInt(diaGSConfig, GSMCFG_GSMVMODE, &mode);
+    if (mode == GSM_VMODE_DEFAULT_IDX) {
+        mode = 0;
+        configGetInt(configGetByType(CONFIG_GAME), CONFIG_ITEM_GSMVMODE, &mode);
+    }
+    return mode;
+}
+
+static void guiGameLoadGSMPixelPerfect(config_set_t *configSet, config_set_t *configGame)
+{
+    for (const auto &pp : gsmPixelPerfect) {
+        int value = pp.value;
+        if (gGSMSource != SETTINGS_PERGAME)
+            configGetInt(configGame, pp.key, &value);
+        if (gGSMSource != SETTINGS_GLOBAL)
+            configGetInt(configSet, pp.key, &value);
+        diaSetInt(diaGSConfig, pp.row, value);
+    }
+    diaGetInt(diaGSConfig, GSMCFG_GSMWIDTH, &gsmNumbersWidth);
+    gsmNumbersMode = guiGameGetGSMMode();
+}
+
+// changedOnly: a row that says what a missing key means anyway leaves no key.
+static int guiGameSaveGSMPixelPerfect(config_set_t *configSet, bool changedOnly)
+{
+    int result = 0;
+
+    for (const auto &pp : gsmPixelPerfect) {
+        int value = pp.value;
+        diaGetInt(diaGSConfig, pp.row, &value);
+        if (changedOnly && value == pp.value)
+            configRemoveKey(configSet, pp.key);
+        else
+            result = configSetInt(configSet, pp.key, value);
+    }
+    return result;
+}
+
+static void guiGameRemoveGSMPixelPerfect(config_set_t *configSet)
+{
+    for (const auto &pp : gsmPixelPerfect)
+        configRemoveKey(configSet, pp.key);
+}
+
+// Which rows are on offer, and VCK, DW and DX for the width and the video mode the page says now.
+static void guiGameUpdateGSMRows(void)
+{
+    const int mode = guiGameGetGSMMode();
+    const int offered = EnableGSM && GSMIsPixelPerfectMode(mode);
+    int automatic = 0, manual = 0, width = 0;
+
+    diaSetEnabled(diaGSConfig, GSMCFG_GSMVMODE, EnableGSM);
+    diaSetEnabled(diaGSConfig, GSMCFG_GSMXOFFSET, EnableGSM);
+    diaSetEnabled(diaGSConfig, GSMCFG_GSMYOFFSET, EnableGSM);
+    diaSetEnabled(diaGSConfig, GSMCFG_GSMFIELDFIX, EnableGSM);
+
+    diaGetInt(diaGSConfig, GSMCFG_GSMPPAUTO, &automatic);
+    diaGetInt(diaGSConfig, GSMCFG_GSMPIXELPERFECT, &manual);
+    for (const auto &pp : gsmPixelPerfect) {
+        const bool isSwitch = pp.row == GSMCFG_GSMPPAUTO || pp.row == GSMCFG_GSMPIXELPERFECT;
+        diaSetEnabled(diaGSConfig, pp.row, offered && (isSwitch || manual));
+        if (pp.label) {
+            diaSetVisible(diaGSConfig, pp.label, !automatic);
+            diaSetVisible(diaGSConfig, pp.row, !automatic);
+        }
+    }
+
+    diaGetInt(diaGSConfig, GSMCFG_GSMWIDTH, &width);
+    if (width <= 0 || !GSMIsPixelPerfectMode(mode) || (width == gsmNumbersWidth && mode == gsmNumbersMode))
+        return; // the numbers stay, the ones typed by hand too
+    gsmNumbersWidth = width;
+    gsmNumbersMode = mode;
+    const struct GsmScale_t numbers = GSMCalcFromWidth(mode, width);
+    diaSetInt(diaGSConfig, GSMCFG_GSMVCK, numbers.vck);
+    diaSetInt(diaGSConfig, GSMCFG_GSMDW, numbers.dw);
+    diaSetInt(diaGSConfig, GSMCFG_GSMDX, numbers.dx);
+}
+
 static void guiGameSetGSMSettingsState(void)
 {
     int previousSource = gGSMSource;
@@ -959,6 +1070,7 @@ static void guiGameSetGSMSettingsState(void)
         configRemoveKey(configSet, CONFIG_ITEM_GSMXOFFSET);
         configRemoveKey(configSet, CONFIG_ITEM_GSMYOFFSET);
         configRemoveKey(configSet, CONFIG_ITEM_GSMFIELDFIX);
+        guiGameRemoveGSMPixelPerfect(configSet);
         guiGameLoadGSMConfig(configSet, configGetByType(CONFIG_GAME));
     } else if (previousSource != gGSMSource && gGSMSource == SETTINGS_PERGAME_MIXED) {
         // 1 -> 2 must NOT reload: the rows already hold the resolved values and saving pins them
@@ -972,10 +1084,7 @@ static void guiGameSetGSMSettingsState(void)
     }
 
     diaGetInt(diaGSConfig, GSMCFG_ENABLEGSM, &EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMVMODE, EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMXOFFSET, EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMYOFFSET, EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMFIELDFIX, EnableGSM);
+    guiGameUpdateGSMRows();
 }
 
 static int guiGameGSMUpdater(int modified)
@@ -986,18 +1095,6 @@ static int guiGameGSMUpdater(int modified)
 
     return 0;
 }
-
-// UI-only sentinel for "this row follows the global". Appended LAST to gsmvmodeNames below, so it
-// sits one past the final real mode. It is NEVER written to disk -- picking it REMOVES $GSMVMode --
-// so unlike the real modes its index does not have to stay stable across builds.
-// Index of the last REAL mode in gsmvmodeNames[] / predef_vmode[]: 28 for the 29 base modes, 30 when
-// the 1080p and 1080p 4:3 rows are compiled in (which is every shipped build -- Makefile GSM1080P ?= 1).
-#ifdef GSM_1080P
-#define GSM_VMODE_LAST_REAL_IDX 30
-#else
-#define GSM_VMODE_LAST_REAL_IDX 28
-#endif
-#define GSM_VMODE_DEFAULT_IDX (GSM_VMODE_LAST_REAL_IDX + 1)
 
 // forceGlobal: shown from Settings -> Display Settings as the GLOBAL defaults page instead of from a
 // game's settings. Same dialog, source row pinned to Global, values read from and written back to
@@ -1071,10 +1168,7 @@ int guiGameShowGSConfig(int forceGlobal)
     if (forceGlobal)
         guiGameLoadGSMConfig(NULL, configGetByType(CONFIG_GAME));
 
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMVMODE, EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMXOFFSET, EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMYOFFSET, EnableGSM);
-    diaSetEnabled(diaGSConfig, GSMCFG_GSMFIELDFIX, EnableGSM);
+    guiGameUpdateGSMRows();
 
     int ret = diaExecuteDialog(diaGSConfig, -1, 1, &guiGameGSMUpdater);
 
@@ -1736,6 +1830,7 @@ static void guiGameSaveGSMGlobalConfig(config_set_t *configGame)
     configSetInt(configGame, CONFIG_ITEM_GSMXOFFSET, GSMXOffset);
     configSetInt(configGame, CONFIG_ITEM_GSMYOFFSET, GSMYOffset);
     configSetInt(configGame, CONFIG_ITEM_GSMFIELDFIX, GSMFIELDFix);
+    guiGameSaveGSMPixelPerfect(configGame, false);
 }
 
 // Resolve the Compatibility dialog's Loader row against the source's default.
@@ -2098,6 +2193,7 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         result = configSetInt(configSet, CONFIG_ITEM_GSMXOFFSET, GSMXOffset);
         result = configSetInt(configSet, CONFIG_ITEM_GSMYOFFSET, GSMYOffset);
         result = configSetInt(configSet, CONFIG_ITEM_GSMFIELDFIX, GSMFIELDFix);
+        result = guiGameSaveGSMPixelPerfect(configSet, false);
     } else if (gGSMSource == SETTINGS_PERGAME) {
         result = configSetInt(configSet, CONFIG_ITEM_GSMSOURCE, gGSMSource);
         if (EnableGSM != 0)
@@ -2128,6 +2224,8 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
             result = configSetInt(configSet, CONFIG_ITEM_GSMFIELDFIX, GSMFIELDFix);
         else
             configRemoveKey(configSet, CONFIG_ITEM_GSMFIELDFIX);
+
+        guiGameSaveGSMPixelPerfect(configSet, true);
     } else if (gGSMSource == SETTINGS_GLOBAL) {
         configSetInt(configGame, CONFIG_ITEM_ENABLEGSM, EnableGSM);
         // "Default" (follow the global) on the global itself changes nothing: keep the stored mode
@@ -2137,6 +2235,7 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         configSetInt(configGame, CONFIG_ITEM_GSMXOFFSET, GSMXOffset);
         configSetInt(configGame, CONFIG_ITEM_GSMYOFFSET, GSMYOffset);
         configSetInt(configGame, CONFIG_ITEM_GSMFIELDFIX, GSMFIELDFix);
+        guiGameSaveGSMPixelPerfect(configGame, false);
     }
 
     /// Cheats ///
@@ -2310,6 +2409,7 @@ void guiGameRemoveGlobalSettings(config_set_t *configGame)
         configRemoveKey(configGame, CONFIG_ITEM_GSMXOFFSET);
         configRemoveKey(configGame, CONFIG_ITEM_GSMYOFFSET);
         configRemoveKey(configGame, CONFIG_ITEM_GSMFIELDFIX);
+        guiGameRemoveGSMPixelPerfect(configGame);
         // OSD Language
         configRemoveKey(configGame, CONFIG_ITEM_OSD_SETTINGS_LANGID);
         configRemoveKey(configGame, CONFIG_ITEM_OSD_SETTINGS_TV_ASP);
@@ -2357,6 +2457,7 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveKey(configSet, CONFIG_ITEM_GSMXOFFSET);
         configRemoveKey(configSet, CONFIG_ITEM_GSMYOFFSET);
         configRemoveKey(configSet, CONFIG_ITEM_GSMFIELDFIX);
+        guiGameRemoveGSMPixelPerfect(configSet);
 
         // Cheats
         configRemoveKey(configSet, CONFIG_ITEM_CHEATSSOURCE);
@@ -2522,6 +2623,7 @@ static void guiGameLoadGSMConfig(config_set_t *configSet, config_set_t *configGa
     diaSetInt(diaGSConfig, GSMCFG_GSMXOFFSET, GSMXOffset);
     diaSetInt(diaGSConfig, GSMCFG_GSMYOFFSET, GSMYOffset);
     diaSetInt(diaGSConfig, GSMCFG_GSMFIELDFIX, GSMFIELDFix);
+    guiGameLoadGSMPixelPerfect(configSet, configGame);
 }
 
 static void guiGameLoadCheatsConfig(config_set_t *configSet, config_set_t *configGame)

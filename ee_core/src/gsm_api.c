@@ -15,6 +15,7 @@
 #include <kernel.h>
 #include <syscallnr.h>
 
+#include "coreconfig.h"
 #include "gsm_api.h"
 #include "dve_reg.h"
 
@@ -71,6 +72,7 @@ struct GSMFlags
     u8 FIELD_fix;
     u8 gs576P_param;
     u8 track_only;
+    struct GsmScale_t scale; // SCALE_* in gsm_defines.h
 } __attribute__((packed));
 
 extern struct GSMDestSetGsCrt GSMDestSetGsCrt;
@@ -86,7 +88,7 @@ static unsigned int KSEG_backup[2]; // Copies of the original words at 0x8000010
 /*-------------------*/
 /*-------------------*/
 // Update parameters to be enforced by Hook_SetGsCrt syscall hook and GSHandler service routine functions
-void UpdateGSMParams(s16 interlace, s16 mode, s16 ffmd, u64 display, u64 syncv, u64 smode2, u32 dx_offset, u32 dy_offset, int k576p_fix, int kGsDxDyOffsetSupported, int FIELD_fix)
+void UpdateGSMParams(s16 interlace, s16 mode, s16 ffmd, u64 display, u64 syncv, u64 smode2, u32 dx_offset, u32 dy_offset, int k576p_fix, int kGsDxDyOffsetSupported, int FIELD_fix, const struct GsmScale_t *scale)
 {
     unsigned int hvParam = GetGsVParam();
     // Initialised: _GetGsDxDyOffset() below is a ROM syscall and only writes these out-params for
@@ -117,6 +119,7 @@ void UpdateGSMParams(s16 interlace, s16 mode, s16 ffmd, u64 display, u64 syncv, 
     GSMFlags.DISPLAY_fix = 1;    // Default = 1 = On
     GSMFlags.FIELD_fix = (FIELD_fix ? (1 << 2) : 0);
     GSMFlags.gs576P_param = (k576p_fix ? (1 << 1) : 0) | (hvParam & 1);
+    GSMFlags.scale = *scale;
 
     // GS_MODE_DTV_1080P (0x54) is GSM-synthetic -- the BIOS has no case for it (that is exactly why we
     // program its raster ourselves), so asking the ROM for its DX/DY offset is meaningless. The

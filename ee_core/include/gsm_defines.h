@@ -84,6 +84,11 @@ GS_MODE_DTV_1080P=0x54
 .equ DISPLAY_fix,          16 # BYTE
 .equ FIELD_fix,            17 # BYTE
 .equ gs576P_param,         18 # BYTE
+.equ SCALE_max,            20 # BYTE -> struct GsmScale_t (coreconfig.h)
+.equ SCALE_vck,            21 # BYTE
+.equ SCALE_dx_shift,       22 # HALF
+.equ SCALE_dw,             24 # HALF
+.equ SCALE_dx,             26 # HALF
 
 #GSMAdapts
 .equ Adapted_DISPLAY1,             0 # DWORD

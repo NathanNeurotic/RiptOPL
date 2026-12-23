@@ -3259,3 +3259,24 @@ gui_strings:
   string: Virtual Hard Drive
 - label: HINT_NEUTRINO_HDD
   string: "Gives this game a PS2 hard drive, for the few games that use one. Put an image of a formatted drive on the game's own device as HDD/hdd0.img. Not possible on the internal HDD, SMB or NFS."
+- comment: GSM page. A PS2-to-HDMI converter reads the picture at a fixed rate; this keeps a game's pixels at that rate.
+  label: GSM_PP_AUTO
+  string: Automatic pixel perfect
+- label: HINT_GSM_PP_AUTO
+  string: "Sharper picture through a PS2-to-HDMI converter: narrower games are no longer widened. NTSC and PAL video modes only."
+- comment: GSM page. As GSM_PP_AUTO, with numbers the player can change.
+  label: GSM_PIXEL_PERFECT
+  string: Manual pixel perfect
+- label: HINT_GSM_PIXEL_PERFECT
+  string: "Does the same with your own numbers. Set the game's width, then adjust the numbers below it if needed."
+- label: GSM_WIDTH
+  string: Game Internal Width
+- label: HINT_GSM_WIDTH
+  string: "How many pixels wide the game draws, often 512 or 640. Fills in the three numbers below."
+- comment: VCK, DW and DX are names of the graphics chip. Do not translate them.
+  label: HINT_GSM_VCK
+  string: "Video clocks per pixel. These converters expect 4. With 0, GSM decides."
+- label: HINT_GSM_DW
+  string: "Width of the picture in video clocks: the game's width times VCK, minus 1. With 0, GSM decides."
+- label: HINT_GSM_DX
+  string: "Where the picture starts, in video clocks. A smaller number moves it to the left. With 0, GSM decides."

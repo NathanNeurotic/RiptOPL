@@ -62,7 +62,7 @@ GSMSourceGSRegs:    .space 88
 GSMDestGSRegs:      .space 88
 
 .globl GSMFlags
-GSMFlags: .space 20 # the last byte: TRACK_ONLY (RetroAchievements cards, the in-game menu)
+GSMFlags: .space 28 # byte 19: TRACK_ONLY (RetroAchievements cards, the in-game menu); then struct GsmScale_t
 
 .p2align 4                                          # align 16 bytes (IMPORTANT!!!)
 
@@ -757,15 +757,15 @@ have_DISPLAY_write_1:
     sub     $t0, $t6, $t4                           #   t0 = Target_Width - Source_Pixels_Width
     li      $t4, 0                                  #   t4 = Target_MAGH = 0
     beql    $zero, $zero, have_DISPLAY_write_4      # }
-    nop                                             # otherwise
+    li      $t3, 1                                  #   t3 = Below_Max = 1
+                                                    # otherwise
                                                     #   Target_Width_Scale nonzero
 
 have_DISPLAY_write_2:                               # {
-    addi    $t1, $t0, -16                           #   t1 = Target_Width_Scale - 16
-    bgtzl   $t1, have_DISPLAY_write_3               #   in case of (Target_Width_Scale > 16)
-    or      $t0, $zero, 16                          #     t0 = Target_Width_Scale = 16;
+    lbu     $t2, SCALE_max($s2)                     #   t2 = SCALE_max (16, less with Automatic pixel perfect)
+    slt     $t3, $t0, $t2                           #   t3 = Below_Max = (Target_Width_Scale < SCALE_max)
+    movz    $t0, $t2, $t3                           #   in case of (!Below_Max) t0 = Target_Width_Scale = SCALE_max
 
-have_DISPLAY_write_3:
     mult    $t1, $t4, $t0                           #   LO = Calculated_Width = (Source_Pixels_Width * Target_Width_Scale)
     addi    $t7, $t1, -1                            #   t7 = Calculated_DW = Calculated_Width - 1
     addi    $t4, $t0, -1                            #   t4 = Calculated_MAGH = Target_Width_Scale - 1
@@ -790,6 +790,15 @@ have_DISPLAY_write_5:
     add     $t7, $t7, $t0                           #   t7 = Calculated_DW = Calculated_DW + Target_DX - Calculated_DX  # Target DW adjusted
 
 have_DISPLAY_write_6:
+#  Manual pixel perfect: the player's own values, those that are not 0
+    lbu     $t0, SCALE_vck($s2)
+    addi    $t1, $t0, -1
+    movn    $t4, $t1, $t0                           # t4 = Calculated_MAGH = SCALE_vck - 1
+    lhu     $t0, SCALE_dw($s2)
+    movn    $t7, $t0, $t0                           # t7 = Calculated_DW = SCALE_dw
+    lhu     $t0, SCALE_dx($s2)
+    movn    $t6, $t0, $t0                           # t6 = Calculated_DX = SCALE_dx
+
     andi    $t7, $t7, 0x0FFF
     andi    $t4, $t4, 0x000F
     andi    $t6, $t6, 0x0FFF
@@ -798,6 +807,9 @@ have_DISPLAY_write_6:
     dsll    $t0, $t4, 23
     or      $v0, $v0, $t0                           # v0 = Adapted_DISPLAY = (Adapted_DISPLAY) OR (Calculated_MAGH)
 
+    lh      $t1, SCALE_dx_shift($s2)                # t1 = SCALE_dx_shift (signed, 0 but for Automatic pixel perfect)
+    movn    $t1, $zero, $t3                         #   in case of (Below_Max) 0
+    add     $t6, $t6, $t1                           # t6 = Calculated_DX = Calculated_DX + SCALE_dx_shift
     lw      $t1, X_offset($s2)                      # t1 = X_offset (signed)
     add     $t6, $t6, $t1                           # t6 = Calculated_DX = Calculated_DX + X_offset
     bltzl   $t6, have_DISPLAY_write_7               # Is the result not greater or equal to zero?

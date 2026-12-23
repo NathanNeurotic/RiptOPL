@@ -59,7 +59,12 @@ typedef struct predef_vmode_struct
     u64 syncv;
 } predef_vmode_struct;
 
+// Pixel perfect without numbers in the config: those of a 512-pixel game in NTSC.
+constexpr int GSM_PP_WIDTH = 512, GSM_PP_VCK = 4, GSM_PP_DW = 2047, GSM_PP_DX = 880;
+
 void InitGSMConfig(config_set_t *configSet);
+int GSMIsPixelPerfectMode(int vmode);
+struct GsmScale_t GSMCalcFromWidth(int vmode, int width);
 int GetGSMEnabled(void);
 void PrepareGSM(char *cmdline, struct GsmConfig_t *config);
 
