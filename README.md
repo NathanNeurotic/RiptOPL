@@ -493,7 +493,7 @@ and then, still holding them, press the second half:
 | ---- | ---------- | ------ |
 | L1 + L2 + R1 + R2 | **Start + Select** | Reset - quit the game to the PS2 browser, or to the **IGR Path** ELF |
 | L1 + L2 + R1 + R2 | **L3 + R3** | Power off the console |
-| L1 + L2 + R1 + R2 | **Up** | In-game screenshot (needs GSM on **and** an `IGS=1` build: off in the main release loader, on in the `extras/` and `extras_ds5/` loaders in `RIPTOPL-VARIANTS-<version>.zip` — see [docs/IGR.md](docs/IGR.md#in-game-screenshots-igs)) |
+| L1 + L2 + R1 + R2 | **Up** | In-game screenshot (needs GSM on **and** a loader with IGS: not the main one, but `APP_RIPTOPL-EXTRAS/` and `APP_RIPTOPL-EXTRAS-DS5/` in `RIPTOPL-VARIANTS-<version>.zip` — see [docs/IGR.md](docs/IGR.md#in-game-screenshots-igs)) |
 
 The console's own power button works too: **one press** powers off, **two presses** reset. **IGR Combo** and **IGR Power-Off
 Combo** (*Settings → PS2 Games → In-game reset*) set your own buttons instead: at least three, held for three seconds to record

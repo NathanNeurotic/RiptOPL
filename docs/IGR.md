@@ -114,17 +114,15 @@ Two conditions gate it, and both catch people out:
 
 1. **GSM must be enabled** for the running game. The capture is gated on the game's GSM setting, so
    with GSM off the combination does nothing at all.
-2. **The build must include IGS.** The `Makefile` defaults `EXTRA_FEATURES` to `0` and `IGS`
-   follows it, and the **main release loader is built with that default** — so the loader most
-   people run has no IGS and the Up combination is simply inert.
+2. **The build must include IGS.** The main release loader, the one most people run, does not have it, and
+   the Up combination does nothing there.
 
-You do not have to build it yourself. The rolling release also publishes an IGS-enabled loader:
-inside `RIPTOPL-VARIANTS-*.zip`, the variants named `-extra1` are built with `EXTRA_FEATURES=1`,
-which turns IGS on. They come in `pademu0`/`pademu1` and optional `-ds5` flavours. Building from
-source with `make IGS=1` (or `EXTRA_FEATURES=1`) works too.
+You do not have to build it yourself. `RIPTOPL-VARIANTS-<version>.zip` on the release page has two loaders with
+IGS: `APP_RIPTOPL-EXTRAS/RIPTOPL-EXTRAS.ELF`, and `APP_RIPTOPL-EXTRAS-DS5/RIPTOPL-EXTRAS-DS5.ELF` with DualSense
+support as well. From source: `python3 tools/build_edition.py riptopl --configuration extras`.
 
 One combination is not available: the **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** loader (`RIPTOPL-RetroAchievements-*.zip`) is
-deliberately built without `EXTRA_FEATURES`, because GSM 1080p plus IGS and RA cannot both fit in
+deliberately built without it, because GSM 1080p plus IGS and RA cannot both fit in
 the `ram84` region — you can have achievements or in-game screenshots, not both.
 
 ---
@@ -217,7 +215,7 @@ into the picture the game is showing, which it finds through the same GS write b
   (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. A game whose modules are moved elsewhere
   (`mod_storage_location_list`), or whose launch data runs past 0xCC000, gets the plain combo in those
   editions. With **Debug Colors** on, the combo blinks grey first.
-* Not in the IGS (`-extra1`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
+* Not in the IGS (`EXTRAS`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
   keep the plain combo and have no *In-Game Menu* row.
 * The CHEATS page needs a game whose modules sit at the usual address. The games moved elsewhere
   (`mod_storage_location_list`) get the menu without this page in editions that embed it in the EE core.

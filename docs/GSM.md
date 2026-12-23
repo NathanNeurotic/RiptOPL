@@ -208,12 +208,9 @@ Two settings are easy to mistake for GSM options:
 
 ## Notes for builders
 
-Two names are involved, and they are not the same thing. **`GSM1080P` is the Makefile variable**; it
-defaults to `1`, and when set the `Makefile` adds **`-DGSM_1080P`** — the preprocessor macro the code
-actually tests — to the EE build, and forwards `GSM1080P=1` on to `ee_core/Makefile`.
-
-So every shipped build has modes 29 and 30, and the list is a consistent 31 entries across published flavours.
-Building with `GSM1080P=0` drops both 1080p rows and shortens the list to 29 entries.
+`ps2.yaml` defines **`GSM_1080P`** for the menu (`riptopl`) and for the in-game core (`eecore`). Every shipped
+build has it, so modes 29 and 30 are always there and the list has 31 entries. Taking the define out of both
+targets drops the two 1080p rows and leaves 29.
 
 `In-game screenshots (IGS) require GSM to be enabled` — see [IGR.md](IGR.md#in-game-screenshots-igs).
 

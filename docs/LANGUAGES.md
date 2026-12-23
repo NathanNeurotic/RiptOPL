@@ -24,10 +24,10 @@ translations:
   MMCE_PREFIX: Chemin du préfixe MMCE
 ```
 
-## The build flow (`make languages`, all via `tools/lang_compiler.py`)
+## The build flow (`python3 tools/assets.py lang`, all via `tools/lang_compiler.py`)
 
 1. **`--make_header` / `--make_source`** → generate `include/lang_autogen.h` (the `_STR_*`
-   enum every `.c` file uses) and `src/lang_internal.c` (the built-in **English fallback**)
+   enum the code uses) and `src/core/lang_internal.c` (the built-in **English fallback**)
    straight from `_base.yml`. So English is always complete and automatic — you never
    translate English, and a missing translation always falls back to English, never blank.
 2. **`--update_translation_yml`** → sync each upstream `lng_src/<Lang>.yml` against
@@ -66,14 +66,14 @@ Repeat per language you want to cover. Untranslated languages fall back to Engli
 ## Important: there is **no auto-translator** in the build
 
 `tools/lang_compiler.py` only *merges* translations that already exist in `lng/fork/*.yml`. The
-initial bulk fill of the 31 fork languages was a **one-off external step** (a machine
-translation pass), not part of this repo's build. So to keep translations current you must
+texts in `lng/fork/` (33 languages) come from **translation passes outside the build**, mostly by
+machine. So to keep translations current you must
 supply the translated text for `lng/fork/*.yml` yourself (by hand, an external MT tool, or
 an assistant) — the build will not invent it.
 
 ## Which languages are built, and adding one
 
-The `TRANSLATIONS` list in the `Makefile` decides which `lang_<Language>.lng` files get built. A
+The `TRANSLATIONS` list in `tools/assets.py` decides which `lang_<Language>.lng` files get built. A
 language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name to that list.
 
 - **Fonts.** A language that needs glyphs the built-in font lacks has a `font_<Language>.ttf` (or
@@ -94,15 +94,15 @@ language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name t
 ## Building just the languages
 
 ```sh
-make languages
+python3 tools/assets.py fetch   # once: puts the upstream language files into lng_src/
+python3 tools/assets.py lang
 ```
-Requires `python3` + `PyYAML` (`py3-yaml`) and network access for `tools/download_lng.sh` (first
-run clones the upstream lang repo into `lng_src/`). CI does this automatically.
+Requires `python3` + `PyYAML` (`py3-yaml`), and network access for `fetch`. CI does this automatically.
 
 ## Where the fork strings live
 
 Fork-added strings are the labels in `lng/tmpl/_base.yml` that upstream doesn't have. To
-see which are still English-only in a given language, run `make languages` and look for
+see which are still English-only in a given language, run `python3 tools/assets.py lang` and look for
 `untranslated` entries in `lng_src/<Language>.yml` after the overlay step.
 
 ## Where language files are found
