@@ -799,11 +799,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: La VMC %s est en %d fragments. Continuer avec la carte mémoire du slot %d ?
   VMC_DEFRAGMENT_HINT: Sauvegardez la VMC sur un PC, retirez-la du périphérique puis recopiez-la. Si elle est encore fragmentée, libérez de l'espace et réessayez. Ne supprimez jamais votre seule copie.
   IGR_MENU: Menu en jeu (Bêta)
-  HINT_IGR_MENU: 'La combinaison IGR met le jeu en pause sous un menu : Reprendre, Codes, Quitter le jeu, Éteindre. Jeux du cœur OPL sur une vraie PS2 uniquement ; s''il ne peut pas s''afficher, la combinaison quitte le jeu comme avant.'
+  HINT_IGR_MENU: 'La combinaison IGR met le jeu en pause sous un menu : Reprendre, Codes, Quitter le jeu, Éteindre. Jeux du cœur OPL + Neutrino RA sur une vraie PS2 uniquement ; s''il ne peut pas s''afficher, la combinaison quitte le jeu comme avant.'
   IGR_ALT_COMBO: Combinaison IGR
-  HINT_IGR_ALT_COMBO: 'Les boutons qui quittent un jeu (jeux du cœur OPL). Appuyez pour enregistrer la vôtre : maintenez au moins 3 boutons pendant 3 secondes. Avec votre combinaison, les habituelles sont laissées au jeu, et seule la Combinaison IGR d''extinction (si définie) ou le bouton d''alimentation éteint.'
+  HINT_IGR_ALT_COMBO: 'Les boutons qui quittent un jeu (jeux du cœur OPL + Neutrino RA). Appuyez pour enregistrer la vôtre : maintenez au moins 3 boutons pendant 3 secondes. Avec votre combinaison, les habituelles sont laissées au jeu, et seule la Combinaison IGR d''extinction (si définie) ou le bouton d''alimentation éteint.'
   IGR_POWER_COMBO: Combinaison IGR d'extinction
-  HINT_IGR_POWER_COMBO: 'Désactivée par défaut. Appuyez pour enregistrer des boutons qui éteignent la console depuis un jeu (jeux du cœur OPL) : maintenez au moins 3 boutons pendant 3 secondes. Elle doit différer de la Combinaison IGR.'
+  HINT_IGR_POWER_COMBO: 'Désactivée par défaut. Appuyez pour enregistrer des boutons qui éteignent la console depuis un jeu (jeux du cœur OPL + Neutrino RA) : maintenez au moins 3 boutons pendant 3 secondes. Elle doit différer de la Combinaison IGR.'
   IGR_POWER_COMBO_RECORD: Maintenez les boutons de votre combinaison d'extinction (au moins 3) pendant 3 secondes. Maintenez Triangle seul 5 secondes pour la désactiver. Maintenez Rond seul 5 secondes pour annuler.
   IGR_COMBO_TAKEN: La Combinaison IGR et la Combinaison IGR d'extinction doivent utiliser des boutons différents. Rien n'a été modifié.
   IGR_COMBO_RECORD: Maintenez les boutons de votre combinaison IGR (au moins 3) pendant 3 secondes. Maintenez Triangle seul 5 secondes pour revenir à la combinaison habituelle (L1+L2+R1+R2+Start+Select). Maintenez Rond seul 5 secondes pour annuler.

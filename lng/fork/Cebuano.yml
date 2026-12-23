@@ -829,11 +829,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: Ang VMC %s naa sa %d ka fragments. Padayon gamit ang Memory Card sa slot %d?
   VMC_DEFRAGMENT_HINT: I-back up ang VMC sa PC, tangtanga kini sa device, dayon kopyaha pagbalik. Kung pira-piraso gihapon, paghawan ug luna ug sulayi pag-usab. Ayaw gyud papasa ang imong bugtong kopya.
   IGR_MENU: In-Game Menu (Beta)
-  HINT_IGR_MENU: 'Ang IGR combo mohunong sa dula ubos sa menu: Resume, Cheats, Exit Game, Power Off. OPL core nga dula sa tinuod nga PS2 lang; kung dili kini makadrowing, mogawas ang combo sa dula sama kaniadto.'
+  HINT_IGR_MENU: 'Ang IGR combo mohunong sa dula ubos sa menu: Resume, Cheats, Exit Game, Power Off. OPL core nga dula + Neutrino RA sa tinuod nga PS2 lang; kung dili kini makadrowing, mogawas ang combo sa dula sama kaniadto.'
   IGR_ALT_COMBO: IGR Combo
-  HINT_IGR_ALT_COMBO: 'Ang mga button nga mogawas sa dula (OPL core nga dula). Pindota aron i-record ang imo: kuptan ang labing menos 3 ka button sulod sa 3 segundos. Sa imong kaugalingong combo, ang naandan nga combos ibilin sa dula, ug ang IGR Power-Off Combo (kung naa) o ang power button ra ang mopalong.'
+  HINT_IGR_ALT_COMBO: 'Ang mga button nga mogawas sa dula (OPL core nga dula + Neutrino RA). Pindota aron i-record ang imo: kuptan ang labing menos 3 ka button sulod sa 3 segundos. Sa imong kaugalingong combo, ang naandan nga combos ibilin sa dula, ug ang IGR Power-Off Combo (kung naa) o ang power button ra ang mopalong.'
   IGR_POWER_COMBO: IGR Power-Off Combo
-  HINT_IGR_POWER_COMBO: 'Naka-off sa default. Pindota aron i-record ang mga button nga mopalong sa console gikan sa dula (OPL core nga dula): kuptan ang labing menos 3 ka button sulod sa 3 segundos. Kinahanglan lahi kini sa IGR Combo.'
+  HINT_IGR_POWER_COMBO: 'Naka-off sa default. Pindota aron i-record ang mga button nga mopalong sa console gikan sa dula (OPL core nga dula + Neutrino RA): kuptan ang labing menos 3 ka button sulod sa 3 segundos. Kinahanglan lahi kini sa IGR Combo.'
   IGR_POWER_COMBO_RECORD: Kuptan ang mga button sa imong power-off combo (labing menos 3) sulod sa 3 segundos. Kuptan ang Triangle ra sulod sa 5 segundos aron i-off kini. Kuptan ang Circle ra sulod sa 5 segundos aron kanselahon.
   IGR_COMBO_TAKEN: Ang IGR Combo ug ang IGR Power-Off Combo kinahanglan lahi ug button. Walay giusab.
   IGR_COMBO_RECORD: Kuptan ang mga button sa imong IGR combo (labing menos 3) sulod sa 3 segundos. Kuptan ang Triangle ra sulod sa 5 segundos aron mobalik sa naandan nga combo (L1+L2+R1+R2+Start+Select). Kuptan ang Circle ra sulod sa 5 segundos aron kanselahon.

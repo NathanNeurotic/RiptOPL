@@ -816,11 +816,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s består af %d fragmenter. Fortsæt med hukommelseskortet i plads %d?
   VMC_DEFRAGMENT_HINT: Tag en sikkerhedskopi af VMC'et på en pc, fjern det fra enheden, og kopiér det tilbage. Er det stadig fragmenteret, så frigør plads og prøv igen. Slet aldrig din eneste kopi.
   IGR_MENU: Menu i spillet (beta)
-  HINT_IGR_MENU: 'IGR-kombinationen sætter spillet på pause under en menu: Fortsæt, Snyd, Afslut spil, Sluk. Kun OPL-kernens spil på en rigtig PS2; hvor den ikke kan tegne, forlader kombinationen spillet som før.'
+  HINT_IGR_MENU: 'IGR-kombinationen sætter spillet på pause under en menu: Fortsæt, Snyd, Afslut spil, Sluk. Kun OPL-kernens spil + Neutrino RA på en rigtig PS2; hvor den ikke kan tegne, forlader kombinationen spillet som før.'
   IGR_ALT_COMBO: IGR-kombination
-  HINT_IGR_ALT_COMBO: 'Knapperne, der forlader et spil (OPL-kernens spil). Tryk for at optage din egen: hold mindst 3 knapper i 3 sekunder. Med din egen kombination overlades de sædvanlige til spillet, og kun IGR-slukkombinationen (hvis sat) eller tænd/sluk-knappen slukker.'
+  HINT_IGR_ALT_COMBO: 'Knapperne, der forlader et spil (OPL-kernens spil + Neutrino RA). Tryk for at optage din egen: hold mindst 3 knapper i 3 sekunder. Med din egen kombination overlades de sædvanlige til spillet, og kun IGR-slukkombinationen (hvis sat) eller tænd/sluk-knappen slukker.'
   IGR_POWER_COMBO: IGR-slukkombination
-  HINT_IGR_POWER_COMBO: 'Fra som standard. Tryk for at optage knapper, der slukker konsollen fra et spil (OPL-kernens spil): hold mindst 3 knapper i 3 sekunder. Den skal være forskellig fra IGR-kombinationen.'
+  HINT_IGR_POWER_COMBO: 'Fra som standard. Tryk for at optage knapper, der slukker konsollen fra et spil (OPL-kernens spil + Neutrino RA): hold mindst 3 knapper i 3 sekunder. Den skal være forskellig fra IGR-kombinationen.'
   IGR_POWER_COMBO_RECORD: Hold knapperne til din slukkombination (mindst 3) i 3 sekunder. Hold Trekant alene i 5 sekunder for at slå den fra. Hold Cirkel alene i 5 sekunder for at annullere.
   IGR_COMBO_TAKEN: IGR-kombinationen og IGR-slukkombinationen skal bruge forskellige knapper. Intet blev ændret.
   IGR_COMBO_RECORD: Hold knapperne til din IGR-kombination (mindst 3) i 3 sekunder. Hold Trekant alene i 5 sekunder for at gå tilbage til den sædvanlige (L1+L2+R1+R2+Start+Select). Hold Cirkel alene i 5 sekunder for at annullere.

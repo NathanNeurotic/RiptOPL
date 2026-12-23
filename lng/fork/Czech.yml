@@ -799,11 +799,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s je v %d fragmentech. Pokračovat s paměťovou kartou ve slotu %d?
   VMC_DEFRAGMENT_HINT: Zálohujte VMC na PC, odstraňte ji ze zařízení a zkopírujte zpět. Pokud je stále fragmentovaná, uvolněte místo a zkuste znovu. Nikdy nemažte svou jedinou kopii.
   IGR_MENU: Menu ve hře (beta)
-  HINT_IGR_MENU: 'Kombinace IGR pozastaví hru pod menu: Pokračovat, Cheaty, Ukončit hru, Vypnout. Jen hry jádra OPL na skutečné PS2; kde kreslit nemůže, kombinace ukončí hru jako dřív.'
+  HINT_IGR_MENU: 'Kombinace IGR pozastaví hru pod menu: Pokračovat, Cheaty, Ukončit hru, Vypnout. Jen hry jádra OPL + Neutrino RA na skutečné PS2; kde kreslit nemůže, kombinace ukončí hru jako dřív.'
   IGR_ALT_COMBO: Kombinace IGR
-  HINT_IGR_ALT_COMBO: 'Tlačítka, která ukončí hru (hry jádra OPL). Stiskněte pro nahrání vlastní: držte aspoň 3 tlačítka 3 sekundy. S vlastní kombinací zůstanou obvyklé hře a vypíná jen Kombinace IGR pro vypnutí (je-li nastavena) nebo vypínač.'
+  HINT_IGR_ALT_COMBO: 'Tlačítka, která ukončí hru (hry jádra OPL + Neutrino RA). Stiskněte pro nahrání vlastní: držte aspoň 3 tlačítka 3 sekundy. S vlastní kombinací zůstanou obvyklé hře a vypíná jen Kombinace IGR pro vypnutí (je-li nastavena) nebo vypínač.'
   IGR_POWER_COMBO: Kombinace IGR pro vypnutí
-  HINT_IGR_POWER_COMBO: 'Ve výchozím stavu vypnuto. Stiskněte pro nahrání tlačítek, která vypnou konzoli ze hry (hry jádra OPL): držte aspoň 3 tlačítka 3 sekundy. Musí se lišit od Kombinace IGR.'
+  HINT_IGR_POWER_COMBO: 'Ve výchozím stavu vypnuto. Stiskněte pro nahrání tlačítek, která vypnou konzoli ze hry (hry jádra OPL + Neutrino RA): držte aspoň 3 tlačítka 3 sekundy. Musí se lišit od Kombinace IGR.'
   IGR_POWER_COMBO_RECORD: Držte tlačítka kombinace pro vypnutí (aspoň 3) 3 sekundy. Držte jen Trojúhelník 5 sekund pro její vypnutí. Držte jen Kolečko 5 sekund pro zrušení.
   IGR_COMBO_TAKEN: Kombinace IGR a Kombinace IGR pro vypnutí musí používat různá tlačítka. Nic se nezměnilo.
   IGR_COMBO_RECORD: Držte tlačítka kombinace IGR (aspoň 3) 3 sekundy. Držte jen Trojúhelník 5 sekund pro návrat k obvyklé kombinaci (L1+L2+R1+R2+Start+Select). Držte jen Kolečko 5 sekund pro zrušení.

@@ -799,11 +799,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: La VMC %s está en %d fragmentos. ¿Continuar con la Memory Card de la ranura %d?
   VMC_DEFRAGMENT_HINT: Haz una copia de la VMC en un PC, quítala del dispositivo y vuelve a copiarla. Si sigue fragmentada, libera espacio y reinténtalo. Nunca borres tu única copia.
   IGR_MENU: Menú en juego (Beta)
-  HINT_IGR_MENU: 'La combinación IGR pausa el juego bajo un menú: Reanudar, Trucos, Salir del juego, Apagar. Solo juegos del núcleo OPL en una PS2 real; donde no puede dibujar, la combinación sale del juego como antes.'
+  HINT_IGR_MENU: 'La combinación IGR pausa el juego bajo un menú: Reanudar, Trucos, Salir del juego, Apagar. Solo juegos del núcleo OPL + Neutrino RA en una PS2 real; donde no puede dibujar, la combinación sale del juego como antes.'
   IGR_ALT_COMBO: Combinación IGR
-  HINT_IGR_ALT_COMBO: 'Los botones que salen de un juego (juegos del núcleo OPL). Pulsa para grabar la tuya: mantén al menos 3 botones durante 3 segundos. Con tu combinación, las habituales quedan para el juego, y solo la Combinación IGR de apagado (si está puesta) o el botón de encendido apagan.'
+  HINT_IGR_ALT_COMBO: 'Los botones que salen de un juego (juegos del núcleo OPL + Neutrino RA). Pulsa para grabar la tuya: mantén al menos 3 botones durante 3 segundos. Con tu combinación, las habituales quedan para el juego, y solo la Combinación IGR de apagado (si está puesta) o el botón de encendido apagan.'
   IGR_POWER_COMBO: Combinación IGR de apagado
-  HINT_IGR_POWER_COMBO: 'Desactivada por defecto. Pulsa para grabar botones que apagan la consola desde un juego (juegos del núcleo OPL): mantén al menos 3 botones durante 3 segundos. Debe ser distinta de la Combinación IGR.'
+  HINT_IGR_POWER_COMBO: 'Desactivada por defecto. Pulsa para grabar botones que apagan la consola desde un juego (juegos del núcleo OPL + Neutrino RA): mantén al menos 3 botones durante 3 segundos. Debe ser distinta de la Combinación IGR.'
   IGR_POWER_COMBO_RECORD: Mantén los botones de tu combinación de apagado (al menos 3) durante 3 segundos. Mantén solo Triángulo 5 segundos para desactivarla. Mantén solo Círculo 5 segundos para cancelar.
   IGR_COMBO_TAKEN: La Combinación IGR y la Combinación IGR de apagado deben usar botones distintos. No se cambió nada.
   IGR_COMBO_RECORD: Mantén los botones de tu combinación IGR (al menos 3) durante 3 segundos. Mantén solo Triángulo 5 segundos para volver a la combinación habitual (L1+L2+R1+R2+Start+Select). Mantén solo Círculo 5 segundos para cancelar.

@@ -867,11 +867,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s bestaat uit %d fragmenten. Doorgaan met de memory card in slot %d?
   VMC_DEFRAGMENT_HINT: Maak een back-up van de VMC op een pc, verwijder hem van het apparaat en kopieer hem terug. Is hij nog gefragmenteerd, maak ruimte vrij en probeer opnieuw. Verwijder nooit je enige kopie.
   IGR_MENU: In-game menu (bèta)
-  HINT_IGR_MENU: 'De IGR-combinatie pauzeert de game onder een menu: Hervatten, Cheats, Game afsluiten, Uitschakelen. Alleen OPL-core-games op een echte PS2; waar het niet kan tekenen, verlaat de combinatie de game zoals vroeger.'
+  HINT_IGR_MENU: 'De IGR-combinatie pauzeert de game onder een menu: Hervatten, Cheats, Game afsluiten, Uitschakelen. Alleen OPL-core-games + Neutrino RA op een echte PS2; waar het niet kan tekenen, verlaat de combinatie de game zoals vroeger.'
   IGR_ALT_COMBO: IGR-combinatie
-  HINT_IGR_ALT_COMBO: 'De knoppen die een game verlaten (OPL-core-games). Druk om je eigen op te nemen: houd minstens 3 knoppen 3 seconden vast. Met je eigen combinatie blijven de gebruikelijke voor de game, en alleen de IGR-uitschakelcombinatie (indien ingesteld) of de aan/uit-knop schakelt uit.'
+  HINT_IGR_ALT_COMBO: 'De knoppen die een game verlaten (OPL-core-games + Neutrino RA). Druk om je eigen op te nemen: houd minstens 3 knoppen 3 seconden vast. Met je eigen combinatie blijven de gebruikelijke voor de game, en alleen de IGR-uitschakelcombinatie (indien ingesteld) of de aan/uit-knop schakelt uit.'
   IGR_POWER_COMBO: IGR-uitschakelcombinatie
-  HINT_IGR_POWER_COMBO: 'Standaard uit. Druk om knoppen op te nemen die de console vanuit een game uitschakelen (OPL-core-games): houd minstens 3 knoppen 3 seconden vast. Moet verschillen van de IGR-combinatie.'
+  HINT_IGR_POWER_COMBO: 'Standaard uit. Druk om knoppen op te nemen die de console vanuit een game uitschakelen (OPL-core-games + Neutrino RA): houd minstens 3 knoppen 3 seconden vast. Moet verschillen van de IGR-combinatie.'
   IGR_POWER_COMBO_RECORD: Houd de knoppen van je uitschakelcombinatie (minstens 3) 3 seconden vast. Houd alleen Driehoek 5 seconden vast om hem uit te zetten. Houd alleen Cirkel 5 seconden vast om te annuleren.
   IGR_COMBO_TAKEN: De IGR-combinatie en de IGR-uitschakelcombinatie moeten verschillende knoppen gebruiken. Er is niets gewijzigd.
   IGR_COMBO_RECORD: Houd de knoppen van je IGR-combinatie (minstens 3) 3 seconden vast. Houd alleen Driehoek 5 seconden vast om terug te gaan naar de gebruikelijke combinatie (L1+L2+R1+R2+Start+Select). Houd alleen Cirkel 5 seconden vast om te annuleren.

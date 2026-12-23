@@ -2196,19 +2196,19 @@ gui_strings:
   string: In-Game Menu (Beta)
 
 - label: HINT_IGR_MENU
-  string: "The IGR combo pauses the game under a menu: Resume, Cheats, Exit Game, Power Off. OPL core games on a real PS2 only; where it cannot draw, the combo leaves the game as before."
+  string: "The IGR combo pauses the game under a menu: Resume, Cheats, Exit Game, Power Off. OPL core games on a real PS2 only (in RA editions also the kit's Neutrino, with its own menu); where it cannot draw, the combo leaves the game as before."
 
 - label: IGR_ALT_COMBO
   string: IGR Combo
 
 - label: HINT_IGR_ALT_COMBO
-  string: "The buttons that leave a game (OPL core games). Press to record your own: hold at least 3 buttons for 3 seconds. With your own combo, the usual combos are left to the game, and only the IGR Power-Off Combo (if set) or the power button powers off."
+  string: "The buttons that leave a game (OPL core games; in RA editions also the kit's Neutrino). Press to record your own: hold at least 3 buttons for 3 seconds. With your own combo, the usual combos are left to the game, and only the IGR Power-Off Combo (if set) or the power button powers off."
 
 - label: IGR_POWER_COMBO
   string: IGR Power-Off Combo
 
 - label: HINT_IGR_POWER_COMBO
-  string: "Off by default. Press to record buttons that power the console off from a game (OPL core games): hold at least 3 buttons for 3 seconds. It must differ from the IGR Combo."
+  string: "Off by default. Press to record buttons that power the console off from a game (OPL core games; in RA editions also the kit's Neutrino): hold at least 3 buttons for 3 seconds. It must differ from the IGR Combo."
 
 - label: IGR_POWER_COMBO_RECORD
   string: "Hold the buttons for your power-off combo (at least 3) for 3 seconds. Hold Triangle alone for 5 seconds to turn it off. Hold Circle alone for 5 seconds to cancel."

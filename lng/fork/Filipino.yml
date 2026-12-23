@@ -839,11 +839,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: Ang VMC %s ay nasa %d fragment. Ituloy gamit ang Memory Card sa slot %d?
   VMC_DEFRAGMENT_HINT: I-back up ang VMC sa PC, alisin ito sa device, saka kopyahin pabalik. Kung pira-piraso pa rin, magbakante ng espasyo at subukan ulit. Huwag kailanman burahin ang nag-iisa mong kopya.
   IGR_MENU: In-Game Menu (Beta)
-  HINT_IGR_MENU: 'Pinapahinto ng IGR combo ang laro sa ilalim ng menu: Resume, Cheats, Exit Game, Power Off. OPL core na laro sa totoong PS2 lang; kung hindi ito makapag-drawing, lalabas ang combo sa laro gaya ng dati.'
+  HINT_IGR_MENU: 'Pinapahinto ng IGR combo ang laro sa ilalim ng menu: Resume, Cheats, Exit Game, Power Off. OPL core na laro + Neutrino RA sa totoong PS2 lang; kung hindi ito makapag-drawing, lalabas ang combo sa laro gaya ng dati.'
   IGR_ALT_COMBO: IGR Combo
-  HINT_IGR_ALT_COMBO: 'Ang mga button na naglalabas sa laro (OPL core na laro). Pindutin para i-record ang sarili mo: hawakan ang hindi bababa sa 3 button nang 3 segundo. Sa sariling combo, maiiwan sa laro ang karaniwang combo, at ang IGR Power-Off Combo (kung nakatakda) o power button lang ang magpapatay.'
+  HINT_IGR_ALT_COMBO: 'Ang mga button na naglalabas sa laro (OPL core na laro + Neutrino RA). Pindutin para i-record ang sarili mo: hawakan ang hindi bababa sa 3 button nang 3 segundo. Sa sariling combo, maiiwan sa laro ang karaniwang combo, at ang IGR Power-Off Combo (kung nakatakda) o power button lang ang magpapatay.'
   IGR_POWER_COMBO: IGR Power-Off Combo
-  HINT_IGR_POWER_COMBO: 'Naka-off bilang default. Pindutin para i-record ang mga button na papatay sa console mula sa laro (OPL core na laro): hawakan ang hindi bababa sa 3 button nang 3 segundo. Dapat iba ito sa IGR Combo.'
+  HINT_IGR_POWER_COMBO: 'Naka-off bilang default. Pindutin para i-record ang mga button na papatay sa console mula sa laro (OPL core na laro + Neutrino RA): hawakan ang hindi bababa sa 3 button nang 3 segundo. Dapat iba ito sa IGR Combo.'
   IGR_POWER_COMBO_RECORD: Hawakan ang mga button ng iyong power-off combo (hindi bababa sa 3) nang 3 segundo. Hawakan ang Triangle lang nang 5 segundo para i-off ito. Hawakan ang Circle lang nang 5 segundo para kanselahin.
   IGR_COMBO_TAKEN: Dapat magkaiba ang button ng IGR Combo at IGR Power-Off Combo. Walang binago.
   IGR_COMBO_RECORD: Hawakan ang mga button ng iyong IGR combo (hindi bababa sa 3) nang 3 segundo. Hawakan ang Triangle lang nang 5 segundo para bumalik sa karaniwang combo (L1+L2+R1+R2+Start+Select). Hawakan ang Circle lang nang 5 segundo para kanselahin.

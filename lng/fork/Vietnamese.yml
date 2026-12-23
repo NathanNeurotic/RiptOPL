@@ -848,11 +848,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s có %d mảnh. Tiếp tục với Thẻ nhớ ở khe %d?
   VMC_DEFRAGMENT_HINT: Sao lưu VMC sang máy tính, xóa khỏi thiết bị, rồi chép lại. Nếu vẫn phân mảnh, hãy giải phóng chỗ và thử lại. Đừng bao giờ xóa bản duy nhất của bạn.
   IGR_MENU: Menu trong game (Beta)
-  HINT_IGR_MENU: 'Tổ hợp IGR tạm dừng game dưới một menu: Tiếp tục, Gian lận, Thoát game, Tắt máy. Chỉ game lõi OPL trên PS2 thật; nơi không vẽ được, tổ hợp thoát game như trước.'
+  HINT_IGR_MENU: 'Tổ hợp IGR tạm dừng game dưới một menu: Tiếp tục, Gian lận, Thoát game, Tắt máy. Chỉ game lõi OPL + Neutrino RA trên PS2 thật; nơi không vẽ được, tổ hợp thoát game như trước.'
   IGR_ALT_COMBO: Tổ hợp IGR
-  HINT_IGR_ALT_COMBO: 'Các nút để thoát game (game lõi OPL). Nhấn để ghi tổ hợp riêng: giữ ít nhất 3 nút trong 3 giây. Với tổ hợp riêng, các tổ hợp thường được để cho game, và chỉ Tổ hợp tắt máy IGR (nếu đặt) hoặc nút nguồn mới tắt máy.'
+  HINT_IGR_ALT_COMBO: 'Các nút để thoát game (game lõi OPL + Neutrino RA). Nhấn để ghi tổ hợp riêng: giữ ít nhất 3 nút trong 3 giây. Với tổ hợp riêng, các tổ hợp thường được để cho game, và chỉ Tổ hợp tắt máy IGR (nếu đặt) hoặc nút nguồn mới tắt máy.'
   IGR_POWER_COMBO: Tổ hợp tắt máy IGR
-  HINT_IGR_POWER_COMBO: 'Mặc định tắt. Nhấn để ghi các nút tắt máy từ trong game (game lõi OPL): giữ ít nhất 3 nút trong 3 giây. Phải khác Tổ hợp IGR.'
+  HINT_IGR_POWER_COMBO: 'Mặc định tắt. Nhấn để ghi các nút tắt máy từ trong game (game lõi OPL + Neutrino RA): giữ ít nhất 3 nút trong 3 giây. Phải khác Tổ hợp IGR.'
   IGR_POWER_COMBO_RECORD: Giữ các nút của tổ hợp tắt máy (ít nhất 3) trong 3 giây. Chỉ giữ Tam giác 5 giây để tắt nó. Chỉ giữ Tròn 5 giây để hủy.
   IGR_COMBO_TAKEN: Tổ hợp IGR và Tổ hợp tắt máy IGR phải dùng nút khác nhau. Không có gì thay đổi.
   IGR_COMBO_RECORD: Giữ các nút của tổ hợp IGR (ít nhất 3) trong 3 giây. Chỉ giữ Tam giác 5 giây để về tổ hợp thường (L1+L2+R1+R2+Start+Select). Chỉ giữ Tròn 5 giây để hủy.

@@ -823,11 +823,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s është në %d fragmente. Të vazhdohet me kartën e memories në folenë %d?
   VMC_DEFRAGMENT_HINT: Bëj kopje rezervë të VMC në një PC, hiqe nga pajisja, pastaj kopjoje mbrapsht. Nëse është ende e fragmentuar, liro hapësirë dhe provo sërish. Mos e fshi kurrë kopjen e vetme.
   IGR_MENU: Menyja brenda lojës (Beta)
-  HINT_IGR_MENU: 'Kombinimi IGR e ndal lojën nën një meny: Vazhdo, Mashtrime, Dil nga loja, Fik. Vetëm lojërat e bërthamës OPL në PS2 të vërtetë; ku nuk mund të vizatojë, kombinimi del nga loja si më parë.'
+  HINT_IGR_MENU: 'Kombinimi IGR e ndal lojën nën një meny: Vazhdo, Mashtrime, Dil nga loja, Fik. Vetëm lojërat e bërthamës OPL + Neutrino RA në PS2 të vërtetë; ku nuk mund të vizatojë, kombinimi del nga loja si më parë.'
   IGR_ALT_COMBO: Kombinimi IGR
-  HINT_IGR_ALT_COMBO: 'Butonat që dalin nga një lojë (lojërat e bërthamës OPL). Shtyp për të regjistruar tëndin: mbaj të paktën 3 butona për 3 sekonda. Me kombinimin tënd, të zakonshmet i mbeten lojës dhe fik vetëm Kombinimi IGR i fikjes (nëse është caktuar) ose butoni i ndezjes.'
+  HINT_IGR_ALT_COMBO: 'Butonat që dalin nga një lojë (lojërat e bërthamës OPL + Neutrino RA). Shtyp për të regjistruar tëndin: mbaj të paktën 3 butona për 3 sekonda. Me kombinimin tënd, të zakonshmet i mbeten lojës dhe fik vetëm Kombinimi IGR i fikjes (nëse është caktuar) ose butoni i ndezjes.'
   IGR_POWER_COMBO: Kombinimi IGR i fikjes
-  HINT_IGR_POWER_COMBO: 'Fikur si parazgjedhje. Shtyp për të regjistruar butonat që fikin konsolën nga një lojë (lojërat e bërthamës OPL): mbaj të paktën 3 butona për 3 sekonda. Duhet të ndryshojë nga Kombinimi IGR.'
+  HINT_IGR_POWER_COMBO: 'Fikur si parazgjedhje. Shtyp për të regjistruar butonat që fikin konsolën nga një lojë (lojërat e bërthamës OPL + Neutrino RA): mbaj të paktën 3 butona për 3 sekonda. Duhet të ndryshojë nga Kombinimi IGR.'
   IGR_POWER_COMBO_RECORD: Mbaj butonat e kombinimit të fikjes (të paktën 3) për 3 sekonda. Mbaj vetëm Trekëndëshin 5 sekonda për ta çaktivizuar. Mbaj vetëm Rrethin 5 sekonda për të anuluar.
   IGR_COMBO_TAKEN: Kombinimi IGR dhe Kombinimi IGR i fikjes duhet të përdorin butona të ndryshëm. Asgjë nuk ndryshoi.
   IGR_COMBO_RECORD: Mbaj butonat e kombinimit IGR (të paktën 3) për 3 sekonda. Mbaj vetëm Trekëndëshin 5 sekonda për t'u kthyer te i zakonshmi (L1+L2+R1+R2+Start+Select). Mbaj vetëm Rrethin 5 sekonda për të anuluar.

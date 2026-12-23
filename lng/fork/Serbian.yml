@@ -716,11 +716,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s je u %d fragmenata. Nastaviti sa memorijskom karticom u slotu %d?
   VMC_DEFRAGMENT_HINT: Napravite rezervnu kopiju VMC-a na računaru, uklonite ga sa uređaja, pa ga kopirajte nazad. Ako je i dalje fragmentiran, oslobodite prostor i pokušajte ponovo. Nikada ne brišite svoju jedinu kopiju.
   IGR_MENU: Meni u igri (beta)
-  HINT_IGR_MENU: 'IGR kombinacija pauzira igru ispod menija: Nastavi, Šifre, Izlaz iz igre, Isključi. Samo igre OPL jezgra na pravom PS2; gde ne može da crta, kombinacija izlazi iz igre kao i ranije.'
+  HINT_IGR_MENU: 'IGR kombinacija pauzira igru ispod menija: Nastavi, Šifre, Izlaz iz igre, Isključi. Samo igre OPL jezgra + Neutrino RA na pravom PS2; gde ne može da crta, kombinacija izlazi iz igre kao i ranije.'
   IGR_ALT_COMBO: IGR kombinacija
-  HINT_IGR_ALT_COMBO: 'Tasteri koji izlaze iz igre (igre OPL jezgra). Pritisnite da snimite sopstvenu: držite najmanje 3 tastera 3 sekunde. Sa sopstvenom kombinacijom uobičajene ostaju igri, a isključuje samo IGR kombinacija za isključivanje (ako je postavljena) ili taster za napajanje.'
+  HINT_IGR_ALT_COMBO: 'Tasteri koji izlaze iz igre (igre OPL jezgra + Neutrino RA). Pritisnite da snimite sopstvenu: držite najmanje 3 tastera 3 sekunde. Sa sopstvenom kombinacijom uobičajene ostaju igri, a isključuje samo IGR kombinacija za isključivanje (ako je postavljena) ili taster za napajanje.'
   IGR_POWER_COMBO: IGR kombinacija za isključivanje
-  HINT_IGR_POWER_COMBO: 'Podrazumevano isključeno. Pritisnite da snimite tastere koji isključuju konzolu iz igre (igre OPL jezgra): držite najmanje 3 tastera 3 sekunde. Mora da se razlikuje od IGR kombinacije.'
+  HINT_IGR_POWER_COMBO: 'Podrazumevano isključeno. Pritisnite da snimite tastere koji isključuju konzolu iz igre (igre OPL jezgra + Neutrino RA): držite najmanje 3 tastera 3 sekunde. Mora da se razlikuje od IGR kombinacije.'
   IGR_POWER_COMBO_RECORD: Držite tastere za kombinaciju za isključivanje (najmanje 3) 3 sekunde. Držite samo Trougao 5 sekundi da je isključite. Držite samo Krug 5 sekundi da otkažete.
   IGR_COMBO_TAKEN: IGR kombinacija i IGR kombinacija za isključivanje moraju da koriste različite tastere. Ništa nije promenjeno.
   IGR_COMBO_RECORD: Držite tastere za IGR kombinaciju (najmanje 3) 3 sekunde. Držite samo Trougao 5 sekundi za povratak na uobičajenu (L1+L2+R1+R2+Start+Select). Držite samo Krug 5 sekundi da otkažete.

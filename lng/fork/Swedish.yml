@@ -821,11 +821,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s består av %d fragment. Fortsätta med minneskortet i plats %d?
   VMC_DEFRAGMENT_HINT: Säkerhetskopiera VMC till en dator, ta bort det från enheten och kopiera tillbaka det. Är det fortfarande fragmenterat, frigör utrymme och försök igen. Ta aldrig bort din enda kopia.
   IGR_MENU: Meny i spelet (beta)
-  HINT_IGR_MENU: 'IGR-kombinationen pausar spelet under en meny: Fortsätt, Fusk, Avsluta spel, Stäng av. Endast OPL-kärnans spel på riktig PS2; där den inte kan rita lämnar kombinationen spelet som förut.'
+  HINT_IGR_MENU: 'IGR-kombinationen pausar spelet under en meny: Fortsätt, Fusk, Avsluta spel, Stäng av. Endast OPL-kärnans spel + Neutrino RA på riktig PS2; där den inte kan rita lämnar kombinationen spelet som förut.'
   IGR_ALT_COMBO: IGR-kombination
-  HINT_IGR_ALT_COMBO: 'Knapparna som lämnar ett spel (OPL-kärnans spel). Tryck för att spela in din egen: håll minst 3 knappar i 3 sekunder. Med egen kombination lämnas de vanliga åt spelet, och bara IGR-avstängningskombinationen (om satt) eller strömknappen stänger av.'
+  HINT_IGR_ALT_COMBO: 'Knapparna som lämnar ett spel (OPL-kärnans spel + Neutrino RA). Tryck för att spela in din egen: håll minst 3 knappar i 3 sekunder. Med egen kombination lämnas de vanliga åt spelet, och bara IGR-avstängningskombinationen (om satt) eller strömknappen stänger av.'
   IGR_POWER_COMBO: IGR-avstängningskombination
-  HINT_IGR_POWER_COMBO: 'Av som standard. Tryck för att spela in knappar som stänger av konsolen från ett spel (OPL-kärnans spel): håll minst 3 knappar i 3 sekunder. Den måste skilja sig från IGR-kombinationen.'
+  HINT_IGR_POWER_COMBO: 'Av som standard. Tryck för att spela in knappar som stänger av konsolen från ett spel (OPL-kärnans spel + Neutrino RA): håll minst 3 knappar i 3 sekunder. Den måste skilja sig från IGR-kombinationen.'
   IGR_POWER_COMBO_RECORD: Håll knapparna för din avstängningskombination (minst 3) i 3 sekunder. Håll enbart Triangel i 5 sekunder för att stänga av den. Håll enbart Cirkel i 5 sekunder för att avbryta.
   IGR_COMBO_TAKEN: IGR-kombinationen och IGR-avstängningskombinationen måste använda olika knappar. Inget ändrades.
   IGR_COMBO_RECORD: Håll knapparna för din IGR-kombination (minst 3) i 3 sekunder. Håll enbart Triangel i 5 sekunder för att återgå till den vanliga (L1+L2+R1+R2+Start+Select). Håll enbart Cirkel i 5 sekunder för att avbryta.

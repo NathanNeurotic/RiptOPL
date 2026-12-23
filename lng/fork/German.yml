@@ -803,11 +803,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s besteht aus %d Fragmenten. Mit der Memory Card in Slot %d fortfahren?
   VMC_DEFRAGMENT_HINT: Sichere die VMC auf einen PC, entferne sie vom Gerät und kopiere sie zurück. Ist sie noch fragmentiert, gib Platz frei und versuche es erneut. Lösche nie deine einzige Kopie.
   IGR_MENU: Im-Spiel-Menü (Beta)
-  HINT_IGR_MENU: 'Die IGR-Kombination pausiert das Spiel unter einem Menü: Fortsetzen, Cheats, Spiel beenden, Ausschalten. Nur OPL-Kern-Spiele auf einer echten PS2; wo es nicht zeichnen kann, beendet die Kombination das Spiel wie bisher.'
+  HINT_IGR_MENU: 'Die IGR-Kombination pausiert das Spiel unter einem Menü: Fortsetzen, Cheats, Spiel beenden, Ausschalten. Nur OPL-Kern-Spiele + Neutrino RA auf einer echten PS2; wo es nicht zeichnen kann, beendet die Kombination das Spiel wie bisher.'
   IGR_ALT_COMBO: IGR-Kombination
-  HINT_IGR_ALT_COMBO: 'Die Tasten, die ein Spiel verlassen (OPL-Kern-Spiele). Drücken, um eine eigene aufzunehmen: mindestens 3 Tasten 3 Sekunden halten. Mit eigener Kombination bleiben die üblichen dem Spiel überlassen, und nur die IGR-Ausschaltkombination (falls gesetzt) oder die Power-Taste schaltet aus.'
+  HINT_IGR_ALT_COMBO: 'Die Tasten, die ein Spiel verlassen (OPL-Kern-Spiele + Neutrino RA). Drücken, um eine eigene aufzunehmen: mindestens 3 Tasten 3 Sekunden halten. Mit eigener Kombination bleiben die üblichen dem Spiel überlassen, und nur die IGR-Ausschaltkombination (falls gesetzt) oder die Power-Taste schaltet aus.'
   IGR_POWER_COMBO: IGR-Ausschaltkombination
-  HINT_IGR_POWER_COMBO: 'Standardmäßig aus. Drücken, um Tasten aufzunehmen, die die Konsole aus einem Spiel ausschalten (OPL-Kern-Spiele): mindestens 3 Tasten 3 Sekunden halten. Muss sich von der IGR-Kombination unterscheiden.'
+  HINT_IGR_POWER_COMBO: 'Standardmäßig aus. Drücken, um Tasten aufzunehmen, die die Konsole aus einem Spiel ausschalten (OPL-Kern-Spiele + Neutrino RA): mindestens 3 Tasten 3 Sekunden halten. Muss sich von der IGR-Kombination unterscheiden.'
   IGR_POWER_COMBO_RECORD: Halte die Tasten deiner Ausschaltkombination (mindestens 3) 3 Sekunden. Halte nur Dreieck 5 Sekunden, um sie abzuschalten. Halte nur Kreis 5 Sekunden zum Abbrechen.
   IGR_COMBO_TAKEN: IGR-Kombination und IGR-Ausschaltkombination müssen verschiedene Tasten nutzen. Nichts wurde geändert.
   IGR_COMBO_RECORD: Halte die Tasten deiner IGR-Kombination (mindestens 3) 3 Sekunden. Halte nur Dreieck 5 Sekunden, um zur üblichen Kombination (L1+L2+R1+R2+Start+Select) zurückzukehren. Halte nur Kreis 5 Sekunden zum Abbrechen.

@@ -810,11 +810,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s 有 %d 個片段。使用插槽 %d 的記憶卡繼續嗎？
   VMC_DEFRAGMENT_HINT: 把 VMC 備份到電腦，從裝置上刪除，再複製回去。如果仍有片段，請騰出空間後重試。切勿刪除唯一的副本。
   IGR_MENU: 遊戲內選單（測試版）
-  HINT_IGR_MENU: IGR 組合鍵會暫停遊戲並顯示選單：繼續、金手指、離開遊戲、關機。僅限實機 PS2 上的 OPL 核心遊戲；無法繪製時，組合鍵照舊離開遊戲。
+  HINT_IGR_MENU: IGR 組合鍵會暫停遊戲並顯示選單：繼續、金手指、離開遊戲、關機。僅限實機 PS2 上的 OPL 核心遊戲 + Neutrino RA；無法繪製時，組合鍵照舊離開遊戲。
   IGR_ALT_COMBO: IGR 組合鍵
-  HINT_IGR_ALT_COMBO: 離開遊戲的按鍵（OPL 核心遊戲）。按下以錄製自己的組合：按住至少 3 個鍵 3 秒。使用自訂組合時，常用組合鍵留給遊戲，只有 IGR 關機組合鍵（若已設置）或電源鍵能關機。
+  HINT_IGR_ALT_COMBO: 離開遊戲的按鍵（OPL 核心遊戲 + Neutrino RA）。按下以錄製自己的組合：按住至少 3 個鍵 3 秒。使用自訂組合時，常用組合鍵留給遊戲，只有 IGR 關機組合鍵（若已設置）或電源鍵能關機。
   IGR_POWER_COMBO: IGR 關機組合鍵
-  HINT_IGR_POWER_COMBO: 預設關閉。按下以錄製在遊戲中關閉主機的按鍵（OPL 核心遊戲）：按住至少 3 個鍵 3 秒。必須與 IGR 組合鍵不同。
+  HINT_IGR_POWER_COMBO: 預設關閉。按下以錄製在遊戲中關閉主機的按鍵（OPL 核心遊戲 + Neutrino RA）：按住至少 3 個鍵 3 秒。必須與 IGR 組合鍵不同。
   IGR_POWER_COMBO_RECORD: 按住關機組合的按鍵（至少 3 個）3 秒。單獨按住三角鍵 5 秒可關閉它。單獨按住圓圈鍵 5 秒取消。
   IGR_COMBO_TAKEN: IGR 組合鍵和 IGR 關機組合鍵必須使用不同的按鍵。未做任何變更。
   IGR_COMBO_RECORD: 按住 IGR 組合的按鍵（至少 3 個）3 秒。單獨按住三角鍵 5 秒恢復常用組合（L1+L2+R1+R2+Start+Select）。單獨按住圓圈鍵 5 秒取消。

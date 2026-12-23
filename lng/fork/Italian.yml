@@ -809,11 +809,11 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: La VMC %s è in %d frammenti. Continuare con la Memory Card nello slot %d?
   VMC_DEFRAGMENT_HINT: Fai un backup della VMC su un PC, rimuovila dal dispositivo e ricopiala. Se è ancora frammentata, libera spazio e riprova. Non eliminare mai la tua unica copia.
   IGR_MENU: Menu in gioco (Beta)
-  HINT_IGR_MENU: 'La combinazione IGR mette in pausa il gioco sotto un menu: Riprendi, Trucchi, Esci dal gioco, Spegni. Solo giochi del core OPL su una PS2 reale; dove non può disegnare, la combinazione esce dal gioco come prima.'
+  HINT_IGR_MENU: 'La combinazione IGR mette in pausa il gioco sotto un menu: Riprendi, Trucchi, Esci dal gioco, Spegni. Solo giochi del core OPL + Neutrino RA su una PS2 reale; dove non può disegnare, la combinazione esce dal gioco come prima.'
   IGR_ALT_COMBO: Combinazione IGR
-  HINT_IGR_ALT_COMBO: 'I tasti che fanno uscire da un gioco (giochi del core OPL). Premi per registrare la tua: tieni premuti almeno 3 tasti per 3 secondi. Con la tua combinazione, quelle abituali restano al gioco, e solo la Combinazione IGR di spegnimento (se impostata) o il tasto di accensione spengono.'
+  HINT_IGR_ALT_COMBO: 'I tasti che fanno uscire da un gioco (giochi del core OPL + Neutrino RA). Premi per registrare la tua: tieni premuti almeno 3 tasti per 3 secondi. Con la tua combinazione, quelle abituali restano al gioco, e solo la Combinazione IGR di spegnimento (se impostata) o il tasto di accensione spengono.'
   IGR_POWER_COMBO: Combinazione IGR di spegnimento
-  HINT_IGR_POWER_COMBO: 'Disattivata di default. Premi per registrare tasti che spengono la console da un gioco (giochi del core OPL): tieni premuti almeno 3 tasti per 3 secondi. Deve essere diversa dalla Combinazione IGR.'
+  HINT_IGR_POWER_COMBO: 'Disattivata di default. Premi per registrare tasti che spengono la console da un gioco (giochi del core OPL + Neutrino RA): tieni premuti almeno 3 tasti per 3 secondi. Deve essere diversa dalla Combinazione IGR.'
   IGR_POWER_COMBO_RECORD: Tieni premuti i tasti della combinazione di spegnimento (almeno 3) per 3 secondi. Tieni premuto solo Triangolo per 5 secondi per disattivarla. Tieni premuto solo Cerchio per 5 secondi per annullare.
   IGR_COMBO_TAKEN: La Combinazione IGR e la Combinazione IGR di spegnimento devono usare tasti diversi. Nulla è stato modificato.
   IGR_COMBO_RECORD: Tieni premuti i tasti della combinazione IGR (almeno 3) per 3 secondi. Tieni premuto solo Triangolo per 5 secondi per tornare alla combinazione abituale (L1+L2+R1+R2+Start+Select). Tieni premuto solo Cerchio per 5 secondi per annullare.
