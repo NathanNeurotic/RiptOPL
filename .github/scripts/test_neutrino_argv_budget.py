@@ -133,7 +133,7 @@ static int check(const char *name, const char *global, const char *game, const n
 /* The virtual hard drive's arguments of one launch: the preflight, then the real handoff. */
 static int drive(const char *driver, const char *path, const char *global, const char *game, const char *want, const char *wantLeftOut)
 {
-    char got[256] = "";
+    char got[sizeof(lastArgs)] = "";
     snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", global);
     leftOut[0] = '\0';
     int calls = leftOutCalls;
@@ -153,7 +153,7 @@ static int drive(const char *driver, const char *path, const char *global, const
 /* The storage setup one launch names, with every -bsd= and -bsdfs= it passes. */
 static int setup(const char *driver, const char *path, const char *game, const char *want)
 {
-    char got[128] = "";
+    char got[sizeof(lastArgs)] = "";
     sysRunNeutrinoLaunch(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
     for (int i = 0; i < lastArgc; i++)
         if (!strncmp(lastArgs[i], "-bsd", 4))
