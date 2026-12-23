@@ -17,8 +17,7 @@ slots remain unchanged. Slot 2 is untouched.
 Apps and PS1 rows are skipped. HTTP has no writable VMC backend, and internal
 APA HDD games under Neutrino have no supported VMC path, so those are skipped
 too. Favorites resolve the owning source before applying this policy.
-UDPFS (Files and IMG) and UDPBD use
-Neutrino unless the game's own Loader Core is `<OPL>`, and SMB uses the native core. The same effective-loader rules govern VMC checks and warnings.
+The core that runs the game (its own Loader Core, or the default for its source) also governs VMC checks and warnings.
 The VMC configuration dialogs resolve the effective launch core for the selected
 title, ensuring games launching through Neutrino suppress native mcemu single-extent
 fragmentation warnings on card creation.
