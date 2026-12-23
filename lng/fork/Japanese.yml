@@ -1131,4 +1131,7 @@ translations:
   MMCE_BOOTCARD_NO_CARD: "MMCE カードから応答がありません"
   NEUTRINO_DRIVE_LEFT_OUT: "この仮想 HDD ファイルなしでゲームを起動します。ゲームと同じデバイスに置く必要があり、内蔵 HDD、SMB、NFS では使えません。"
   NEUTRINO_HDD: "仮想 HDD"
-  HINT_NEUTRINO_HDD: "このゲームに PS2 用 HDD を持たせます。HDD を使う一部のゲーム用。フォーマット済み HDD のイメージを、ゲームと同じデバイスに HDD/hdd0.img として置いてください。内蔵 HDD、SMB、NFS では使用不可。"
+  HINT_NEUTRINO_HDD: "このゲームに PS2 用 HDD を持たせます。HDD を使う一部のゲーム用で、ゲームと同じデバイスの HDD/hdd0.img を使います。ない場合は RiptOPL が作成を提案します (MMCE を除く)。内蔵 HDD、SMB、NFS では使用不可。"
+  NEUTRINO_DRIVE_CREATE: "このゲームの仮想 HDD ファイルはまだありません。空の 40 GB の HDD を作成しますか？ない場合、ゲームは HDD なしで起動します。"
+  NEUTRINO_DRIVE_CREATING: "仮想 HDD を作成しています..."
+  NEUTRINO_DRIVE_NOT_CREATED: "仮想 HDD は作成されませんでした。ゲームは HDD なしで起動します。連続した 40 GB の空き容量が必要で、USB や SD のドライブは exFAT でなければなりません。"

@@ -63,6 +63,31 @@ static void verifySavedCard(void) {
     }
     assert(f_close(&f)==FR_OK);
 }
+/* The virtual hard drive's file: all its space at once, wherever the last file ended, or a refusal. */
+static int reserve(FIL *file,const void *data,unsigned int datalen) {
+    int ret=0;
+    switch(BDM_IOCTL_RESERVE) {
+@RESERVE@
+    }
+    return ret;
+}
+static void verifyReserve(void) {
+    FIL f;bd_fragment_t extent;UINT written;
+    u64 most=40*1048576U,next=50*1048576U,over=0x100000000ULL;
+    assert(f_open(&f,"0:/drive",FA_CREATE_NEW|FA_WRITE)==FR_OK);
+    assert(reserve(&f,NULL,8)==-EINVAL&&reserve(&f,&most,4)==-EINVAL);
+    assert(reserve(&f,&over,sizeof(over))==-FR_DENIED&&f_size(&f)==0);
+    assert(reserve(&f,&most,sizeof(most))==BDM_IOCTL_RESERVE&&f_size(&f)==most);
+    assert(reserve(&f,&next,sizeof(next))==-FR_DENIED&&f_size(&f)==most); /* never a file with something in it */
+    assert(f_close(&f)==FR_OK&&f_unlink("0:/drive")==FR_OK);
+    assert(f_open(&f,"0:/drive",FA_CREATE_NEW|FA_WRITE)==FR_OK);
+    assert(reserve(&f,&next,sizeof(next))==BDM_IOCTL_RESERVE&&f_size(&f)==next);
+    assert(get_frag_list(&f,&extent,sizeof(extent))==1&&extent.count==next/512);
+    assert(f_close(&f)==FR_OK&&f_unlink("0:/drive")==FR_OK);
+    assert(f_open(&f,"0:/drive",FA_CREATE_NEW|FA_WRITE)==FR_OK);
+    assert(f_write(&f,"x",1,&written)==FR_OK&&reserve(&f,&next,sizeof(next))==-FR_DENIED);
+    assert(f_close(&f)==FR_OK&&f_unlink("0:/drive")==FR_OK);
+}
 static void run(BYTE format) {
     FATFS fs;FIL f;unsigned char work[4096],buf[4096];UINT written;
     MKFS_PARM options={.fmt=format|FM_SFD,.n_fat=1,.align=1,.n_root=512,.au_size=512};
@@ -71,6 +96,7 @@ static void run(BYTE format) {
     assert(f_mkfs("0:",&options,work,sizeof(work))==FR_OK);
     assert(f_mount(&fs,"0:",1)==FR_OK);
     assert(fs.fs_type==(format==FM_EXFAT?FS_EXFAT:FS_FAT32));
+    verifyReserve();
     assert(f_open(&f,"0:/saved.bin",FA_CREATE_NEW|FA_READ|FA_WRITE)==FR_OK);
     assert(vmc_allocate_contiguous(&f,&request,1)==VMC_ALLOC_V1);
     memset(buf,0x5a,sizeof(buf));
@@ -240,6 +266,8 @@ def driver_function(signature):
 
 walker = driver_function('static int get_frag_list(')
 allocation = driver_function('static int vmc_allocate_contiguous(')
+start = driver.index('        case BDM_IOCTL_RESERVE:')
+reserve = driver[start:driver.index('        case ', start + 20)]
 fatfs = root / 'modules/bdm/bdmfs_fatfs/fatfs'
 with tempfile.TemporaryDirectory() as temp:
     build = Path(temp)
@@ -256,7 +284,7 @@ with tempfile.TemporaryDirectory() as temp:
     header = build / 'ff.h'
     header.write_text(header.read_text().replace('#if defined(_WIN32)', '#if defined(_MSC_VER)'))
     c, exe = build / 'image.c', build / 'image.exe'
-    c.write_text(program.replace('@WALKER@', walker).replace('@ALLOCATION@', allocation).replace('@ADAPTER@', adapter.replace('@FORMATTER@', formatter)))
+    c.write_text(program.replace('@WALKER@', walker).replace('@ALLOCATION@', allocation).replace('@RESERVE@', reserve).replace('@ADAPTER@', adapter.replace('@FORMATTER@', formatter)))
     subprocess.run(['gcc', '-std=gnu99', '-O2', '-Wall', '-Wextra', '-Werror',
                     '-Wno-unused-function', '-I', str(build), '-I', str(root / 'modules/vmc/genvmc'), '-Wno-sign-compare',
                     str(c), str(build / 'ff.c'), str(build / 'ffunicode.c'), '-o', str(exe)], check=True)

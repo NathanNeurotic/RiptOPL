@@ -314,8 +314,8 @@ This build layers several features on top of upstream OPL:
 - **Neutrino external core (per-game):** hand a game off to an external `neutrino.elf`
   instead of OPL's built-in core, chosen per title, with custom launch flags you can set
   globally and per-game. See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
-- **A virtual hard drive for games (Neutrino):** give Neutrino a hard drive image file, and games that can use the PS2's
-  hard drive find one, with no real drive in the console. See
+- **A virtual hard drive for games (Neutrino):** games that can use the PS2's hard drive find one, with no real drive in
+  the console. It is one file, and RiptOPL creates it for you. See
   [Virtual hard drive](docs/NEUTRINO.md#virtual-hard-drive).
 - **HTTP library:** point RiptOPL at a server meeting the [HTTP client response profile](docs/HTTP.md), and it reads a `games.csv` catalog and streams the ISOs straight off it
   through OPL’s own core. The PC side is **[Docmine17](https://github.com/Docmine17)’s**

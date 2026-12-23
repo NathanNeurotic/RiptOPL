@@ -39,6 +39,7 @@
 #include "include/sema_lock.h"
 #include "include/cheatman.h"
 #include "include/xparam.h"
+#include "include/drivefile.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rawatch.h"
 #include "modules/network/common/ra_snap.h"
@@ -1210,8 +1211,9 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 
 // The virtual hard drive's files, typed in the advanced arguments. Neutrino opens them on the game's own device and ends
 // the start when it can't, after the menu is gone. So a path without a device means the game's, and a file that can't
-// work is left out and named while the menu is still there. The internal drive can't be real and virtual at once,
-// Neutrino only reads from SMB and NFS, and the UDPFS image mode (udpfsbd) has no setup that lets the game see a drive.
+// work is left out and named while the menu is still there. A drive that is not there yet can be made (drivefile.cpp).
+// The internal drive can't be real and virtual at once, Neutrino only reads from SMB and NFS, and the UDPFS image mode
+// (udpfsbd) has no setup that lets the game see a drive.
 static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *deviceName, const char *path, const char *extraArgs, int checkOnly)
 {
     static const char *const flags[] = {"-ata0=", "-ata0id=", "-ata1="};
@@ -1230,12 +1232,21 @@ static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *d
         else
             snprintf(args[i], sizeof(args[i]), "%s%.*s%s%s", flags[i], root, path, typed[0] == '/' ? "" : "/", typed);
         const char *file = args[i] + strlen(flags[i]);
-        int fd = possible && !strncmp(file, path, root) ? open(file, O_RDONLY) : -1;
+        const int usable = possible && !strncmp(file, path, root);
+        int message = _STR_NEUTRINO_DRIVE_LEFT_OUT;
+        int fd = usable ? open(file, O_RDONLY) : -1;
+        if (fd < 0 && usable && i == 0 && checkOnly && driveFileMissing(file) && host::ui().active()) {
+            if (!host::ui().confirmId(_STR_NEUTRINO_DRIVE_CREATE, file))
+                continue;
+            message = _STR_NEUTRINO_DRIVE_NOT_CREATED;
+            if (driveFileCreate(file))
+                fd = open(file, O_RDONLY);
+        }
         if (fd >= 0) {
             close(fd);
             argv[argc++] = args[i];
         } else if (checkOnly) {
-            host::ui().missingFileId(_STR_NEUTRINO_DRIVE_LEFT_OUT, file);
+            host::ui().missingFileId(message, file);
         }
     }
     return argc;

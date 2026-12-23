@@ -1141,4 +1141,7 @@ translations:
   MMCE_BOOTCARD_NO_CARD: "沒有 MMCE 卡回應"
   NEUTRINO_DRIVE_LEFT_OUT: "遊戲將在沒有此虛擬硬碟檔案的情況下啟動。該檔案必須與遊戲在同一裝置上，且不能是內建硬碟、SMB 或 NFS。"
   NEUTRINO_HDD: "虛擬硬碟"
-  HINT_NEUTRINO_HDD: "為此遊戲提供 PS2 硬碟，用於少數會使用硬碟的遊戲。請將已格式化硬碟的映像放在遊戲所在的裝置上，命名為 HDD/hdd0.img。內建硬碟、SMB 或 NFS 上無法使用。"
+  HINT_NEUTRINO_HDD: "為此遊戲提供 PS2 硬碟，用於少數會使用硬碟的遊戲：遊戲所在裝置上的 HDD/hdd0.img 檔案。如果沒有該檔案，RiptOPL 會詢問是否建立（MMCE 除外）。內建硬碟、SMB 或 NFS 上無法使用。"
+  NEUTRINO_DRIVE_CREATE: "此遊戲的虛擬硬碟檔案尚不存在。要建立一個 40 GB 的空硬碟嗎？沒有它，遊戲將在沒有硬碟的情況下啟動。"
+  NEUTRINO_DRIVE_CREATING: "正在建立虛擬硬碟..."
+  NEUTRINO_DRIVE_NOT_CREATED: "虛擬硬碟未建立，遊戲將在沒有它的情況下啟動。它需要 40 GB 連續的可用空間，USB 或 SD 磁碟機必須為 exFAT。"

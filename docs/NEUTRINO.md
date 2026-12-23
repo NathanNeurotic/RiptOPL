@@ -371,11 +371,19 @@ Neutrino can give a game a PS2 hard drive that is really one image file, with no
 few games that used the hard drive on a real PS2, to install data or to save. Neutrino games only; the OPL core has no
 such drive.
 
-1. Get an image of an empty, formatted PS2 hard drive. [PCSX2](https://pcsx2.net/) creates the image file (its settings,
-   *Network & HDD*), and wLaunchELF, started in PCSX2, formats it (*MISC → HddManager*). 40 GB, the size of Sony's own
-   drive, suits every game.
-2. Copy it to the device the game is on, into a folder `HDD` at the top, as `HDD/hdd0.img`. A file over 4 GB needs exFAT.
-3. Press **Triangle** on the game, open **Game Settings**, set **Loader Core** to Neutrino and **Virtual Hard Drive** to On.
+1. Press **Triangle** on the game, open **Game Settings**, set **Loader Core** to Neutrino and **Virtual Hard Drive** to On.
+2. Start the game. Its drive is the file `HDD/hdd0.img` on the device the game is on. If there is none yet, RiptOPL offers
+   to create it: an empty, formatted drive of 40 GB, the size of Sony's own, which suits every game. A file that is
+   already there is never touched.
+
+Creating the drive needs 40 GB of free space in one piece. A USB, SD or iLink drive also has to be exFAT, because a file
+on FAT32 ends at 4 GB. It takes seconds there: RiptOPL reserves the space and writes only what a format writes. On UDPFS
+**Files** the PC makes the space, which can take minutes on a hard disk. **Back** stops it, and the game starts without the
+drive. If the power goes out meanwhile, start the game again; on UDPFS, first delete the unfinished `hdd0.img` on the PC.
+
+RiptOPL can't create the drive on MMCE. Copy one there that it created on another device, or make the image on a PC:
+[PCSX2](https://pcsx2.net/) creates the file (its settings, *Network & HDD*), and wLaunchELF, started in PCSX2, formats it
+(*MISC → HddManager*).
 
 An image under another name is typed as **Virtual HDD Image** in **Triangle → Game Settings → Neutrino Launch Args**. The
 same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Arguments** sets one for every Neutrino game, and
@@ -388,8 +396,9 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
 | SMB, NFS | No: Neutrino can only read from them |
 | UDPFS **IMG** | No: Neutrino has no setup for it |
 
-- If the file isn't there, or the game's device can't do it, RiptOPL names the file and starts the game without the drive.
-- Copy the image to the drive in one go, like a game: Neutrino counts the pieces of all its files together.
+- If the game's device can't do it, or the file can't be opened, RiptOPL names the file and starts the game without the
+  drive.
+- Copy an image to the drive in one go, like a game: Neutrino counts the pieces of all its files together.
 - Games take the drive for one of Sony's. **Virtual HDD ID** is only for software that checks which drive it is, such as
   HDD-OSD: a file with the 512 bytes of the drive's ID.
 - **Virtual HDD 2 Image** is passed on, but Neutrino shows the game one drive only.

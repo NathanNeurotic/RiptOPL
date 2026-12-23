@@ -3258,4 +3258,13 @@ gui_strings:
   label: NEUTRINO_HDD
   string: Virtual Hard Drive
 - label: HINT_NEUTRINO_HDD
-  string: "Gives this game a PS2 hard drive, for the few games that use one. Put an image of a formatted drive on the game's own device as HDD/hdd0.img. Not possible on the internal HDD, SMB or NFS."
+  string: "Gives this game a PS2 hard drive, for the few games that use one: the file HDD/hdd0.img on the game's own device. RiptOPL offers to create it if it is missing (not on MMCE). Not possible on the internal HDD, SMB or NFS."
+- comment: Asked before a Neutrino launch when the game's virtual hard drive is on but its file does not exist. The file's path follows on the next line. Accept creates it, Back starts the game without it.
+  label: NEUTRINO_DRIVE_CREATE
+  string: "This game's virtual hard drive file does not exist yet. Create an empty 40 GB drive? Without one the game starts with no hard drive."
+- comment: While that file is created. The percent done follows.
+  label: NEUTRINO_DRIVE_CREATING
+  string: "Creating the virtual hard drive..."
+- comment: After that failed or was stopped. The file's path follows on the next line.
+  label: NEUTRINO_DRIVE_NOT_CREATED
+  string: "The virtual hard drive was not created, so the game starts without it. It needs 40 GB of free space in one piece, and a USB or SD drive has to be exFAT."
