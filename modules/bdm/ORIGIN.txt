@@ -37,7 +37,7 @@ against a simulated device and fails on the SDK original):
    claiming more sectors than its partition cannot write into the next one. Reads are the SDK's (#870:
    refusing them hid the games past the partition's end). For the write bound,
    src/part_driver_gpt.c now treats last_lba as inclusive (the SDK made every GPT partition one
-   sector short, which these bounds would otherwise turn into an unreachable last sector).
+   sector short, which that bound would otherwise turn into a last sector no one can write).
 4. src/part_driver_gpt.c (#653): an unused entry (all-zero type GUID) marks only itself, so the scan
    continues past it; the SDK stopped at the first one, hiding every partition listed after a gap in
    the entry array (for example after deleting the first partition on a PC). The scan is bounded by

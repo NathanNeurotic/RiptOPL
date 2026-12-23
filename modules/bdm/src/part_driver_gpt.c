@@ -158,8 +158,8 @@ int part_connect_gpt(struct block_device *bd)
                 g_part_bd[partIndex].parId = 0;
                 g_part_bd[partIndex].sectorSize = bd->sectorSize;
                 g_part_bd[partIndex].sectorOffset = bd->sectorOffset + pGptPartitionEntry[x].first_lba;
-                // RiptOPL: last_lba is inclusive. part_read/part_write bound I/O by this count, so the SDK's
-                // one-short length would make the last sector of every GPT partition unreachable.
+                // RiptOPL: last_lba is inclusive. part_write is held to this count, so with the SDK's one-short
+                // length the last sector of every GPT partition could not be written.
                 g_part_bd[partIndex].sectorCount = pGptPartitionEntry[x].last_lba - pGptPartitionEntry[x].first_lba + 1;
                 bdm_connect_bd(&g_part_bd[partIndex]);
                 mountCount++;
