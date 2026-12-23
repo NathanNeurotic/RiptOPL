@@ -89,6 +89,11 @@ language exists upstream as `lng_src/<Language>.yml`; to ship it, add its name t
   holds only the 325 characters the menu uses, so game titles drew boxes. It covers all of JIS X 0208 (about
   1.3 MB; the Chinese fonts are 5.4 MB) and is rebuilt by `tools/japanese_font_subset.py`. The loader tries
   `.ttf` before `.otf`, so an old `font_Japanese.otf` left in `LNG/` is not used.
+- **Arabic** ships `third_party/fonts/DejaVuSans-Arabic.ttf` (DejaVu Sans 2.37, free to use and change, licence in
+  the font's own name table) as `font_Arabic.ttf`. Upstream's has no joined letters, so up to 1.0.8 every Arabic
+  letter was an empty square: replace an old `font_Arabic.ttf` with the one from the new language pack. Rebuild it with
+  `python -m fontTools.subset DejaVuSans.ttf --unicodes=U+20-7E,U+A0-FF,U+600-6FF,U+2010-2026,U+FB50-FDFF,U+FE70-FEFF
+  --no-hinting --layout-features= --name-IDs=* --notdef-outline --output-file=third_party/fonts/DejaVuSans-Arabic.ttf`.
 - **Fork strings.** A language with no `lng/fork/<Language>.yml` shows
   the fork's own strings in English until someone adds that file.
 
