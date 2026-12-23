@@ -8,6 +8,9 @@ import hostmap  # noqa: F401  (maps host::ui() calls back to the names the mocks
 
 root = Path(__file__).resolve().parents[2]
 source = (root / 'src/platform/drivefile.cpp').read_text(encoding='utf-8').replace('\r\n', '\n')
+host = (root / 'src/app/host.cpp').read_text(encoding='utf-8').replace('\r\n', '\n')
+progress = host[host.index('    bool progressId('):]
+progress = 'static ' + progress[:progress.index('\n    }\n') + 7].lstrip().replace(' override', '')
 program = r"""
 #include <assert.h>
 #include <errno.h>
@@ -72,6 +75,7 @@ static int getKeyOn(int key) { return key == KEY_CIRCLE && fails == CANCEL && lo
 #define rename ps2Rename
 #define close  ps2Close
 #define write  ps2Write
+@PROGRESS@
 @SOURCE@
 #undef open
 #undef close
@@ -109,7 +113,7 @@ int main(void)
     assert(!driveFileMissing(files[0]) && !driveFileMissing(files[1]));
     return 0;
 }
-""".replace('@SOURCE@', source[source.index('static const u32 DRIVE_SECTORS'):])
+""".replace('@PROGRESS@', progress).replace('@SOURCE@', source[source.index('static const u32 DRIVE_SECTORS'):])
 
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)

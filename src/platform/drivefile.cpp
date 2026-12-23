@@ -11,7 +11,6 @@
 #include "include/drivefile.h"
 #include "include/host.h"
 #include "include/lang.h"
-#include "include/pad.h"
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>
 #include "include/ps2sdkapi_compat.h"
@@ -77,14 +76,6 @@ static bool putSectors(int fd, u32 sector, const u8 *data, u32 count)
     return lseek64(fd, (s64)sector * 512, SEEK_SET) >= 0 && write(fd, data, bytes) == bytes;
 }
 
-static void showProgress(u32 percent)
-{
-    char line[256];
-    snprintf(line, sizeof(line), "%s %u%%\n\n%s: %s", _l(_STR_NEUTRINO_DRIVE_CREATING), (unsigned int)percent,
-             _l(gSelectButton == KEY_CIRCLE ? _STR_CROSS : _STR_CIRCLE), _l(_STR_CANCEL));
-    host::ui().renderTextScreen(line);
-}
-
 bool driveFileCreate(const char *file)
 {
     // A drive gives the file its space at once, and its name when it is whole. A UDPFS server can do neither: there the
@@ -95,7 +86,7 @@ bool driveFileCreate(const char *file)
     const char *slash = strrchr(file, '/');
     char name[300];
 
-    showProgress(0);
+    host::ui().progressId(_STR_NEUTRINO_DRIVE_CREATING, 0);
     if (slash != NULL) {
         snprintf(name, sizeof(name), "%.*s", (int)(slash - file), file);
         mkdir(name, 0777);
@@ -111,13 +102,8 @@ bool driveFileCreate(const char *file)
     }
 
     bool ok = !fat || fileXioIoctl2(ps2sdk_get_iop_fd(fd), BDM_IOCTL_RESERVE, (void *)&bytes, sizeof(bytes), NULL, 0) == BDM_IOCTL_RESERVE;
-    for (u32 sector = CLEAR_FROM, shown = 0; ok && sector < DRIVE_SECTORS; sector += step) {
-        const u32 percent = sector / (DRIVE_SECTORS / 100);
-        if (percent != shown)
-            showProgress(shown = percent);
-        readPads();
-        ok = !getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE) && putSectors(fd, sector, data, 2);
-    }
+    for (u32 sector = CLEAR_FROM; ok && sector < DRIVE_SECTORS; sector += step)
+        ok = host::ui().progressId(_STR_NEUTRINO_DRIVE_CREATING, sector / (DRIVE_SECTORS / 100)) && putSectors(fd, sector, data, 2);
     ok = ok && putSectors(fd, DRIVE_SECTORS - 1, data, 1) && uncompress(data, &size, formatted, sizeof(formatted)) == Z_OK;
     for (const u8 *piece = data; ok && piece < data + size;) {
         const u32 *head = (const u32 *)piece;
