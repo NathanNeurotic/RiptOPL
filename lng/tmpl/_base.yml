@@ -2196,7 +2196,7 @@ gui_strings:
   string: In-Game Menu (Beta)
 
 - label: HINT_IGR_MENU
-  string: "The IGR combo pauses the game under a menu: Resume, Cheats, Exit Game, Power Off. OPL core games on a real PS2 only (in RA editions also the kit's Neutrino, with its own menu); where it cannot draw, the combo leaves the game as before."
+  string: "The IGR combo pauses the game under a menu: Resume, Cheats, Exit Game, Power Off. OPL core games on a real PS2 only; where it cannot draw, the combo leaves the game as before."
 
 - label: IGR_ALT_COMBO
   string: IGR Combo

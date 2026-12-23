@@ -803,7 +803,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s besteht aus %d Fragmenten. Mit der Memory Card in Slot %d fortfahren?
   VMC_DEFRAGMENT_HINT: Sichere die VMC auf einen PC, entferne sie vom Gerät und kopiere sie zurück. Ist sie noch fragmentiert, gib Platz frei und versuche es erneut. Lösche nie deine einzige Kopie.
   IGR_MENU: Im-Spiel-Menü (Beta)
-  HINT_IGR_MENU: 'Die IGR-Kombination pausiert das Spiel unter einem Menü: Fortsetzen, Cheats, Spiel beenden, Ausschalten. Nur OPL-Kern-Spiele + Neutrino RA auf einer echten PS2; wo es nicht zeichnen kann, beendet die Kombination das Spiel wie bisher.'
+  HINT_IGR_MENU: 'Die IGR-Kombination pausiert das Spiel unter einem Menü: Fortsetzen, Cheats, Spiel beenden, Ausschalten. Nur OPL-Kern-Spiele auf einer echten PS2; wo es nicht zeichnen kann, beendet die Kombination das Spiel wie bisher.'
   IGR_ALT_COMBO: IGR-Kombination
   HINT_IGR_ALT_COMBO: 'Die Tasten, die ein Spiel verlassen (OPL-Kern-Spiele + Neutrino RA). Drücken, um eine eigene aufzunehmen: mindestens 3 Tasten 3 Sekunden halten. Mit eigener Kombination bleiben die üblichen dem Spiel überlassen, und nur die IGR-Ausschaltkombination (falls gesetzt) oder die Power-Taste schaltet aus.'
   IGR_POWER_COMBO: IGR-Ausschaltkombination

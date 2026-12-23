@@ -825,7 +825,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s terdiri dari %d fragmen. Lanjutkan dengan Memory Card di slot %d?
   VMC_DEFRAGMENT_HINT: Cadangkan VMC ke PC, hapus dari perangkat, lalu salin kembali. Jika masih terfragmentasi, kosongkan ruang lalu coba lagi. Jangan pernah menghapus satu-satunya salinan Anda.
   IGR_MENU: Menu dalam game (Beta)
-  HINT_IGR_MENU: 'Kombinasi IGR menjeda game di bawah menu: Lanjutkan, Cheat, Keluar game, Matikan. Hanya game core OPL + Neutrino RA di PS2 asli; bila tidak bisa menggambar, kombinasi keluar dari game seperti sebelumnya.'
+  HINT_IGR_MENU: 'Kombinasi IGR menjeda game di bawah menu: Lanjutkan, Cheat, Keluar game, Matikan. Hanya game core OPL di PS2 asli; bila tidak bisa menggambar, kombinasi keluar dari game seperti sebelumnya.'
   IGR_ALT_COMBO: Kombinasi IGR
   HINT_IGR_ALT_COMBO: 'Tombol untuk keluar dari game (game core OPL + Neutrino RA). Tekan untuk merekam milik Anda: tahan minimal 3 tombol selama 3 detik. Dengan kombinasi sendiri, kombinasi biasa diserahkan ke game, dan hanya Kombinasi IGR mati (jika diatur) atau tombol daya yang mematikan.'
   IGR_POWER_COMBO: Kombinasi IGR mati

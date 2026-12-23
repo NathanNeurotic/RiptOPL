@@ -184,6 +184,7 @@ people have reported:
 | **NFS** | PS2 games and Ember, from a Linux server | Neutrino's own NFS driver |
 | **i.LINK** | Lists, artwork and Ember. The OPL core, Neutrino and POPSTARTER have each started a game | Not every drive is found again after a game resets the I/O processor ([#86](https://github.com/NathanNeurotic/RiptOPL/issues/86)) |
 | **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** | Tracking from USB, MMCE and UDPFS Files, unlocks with the on-screen card | Achievements for a disc in the drive, the badges in the game list |
+| **In-game reset on the RetroAchievements kit's Neutrino** | Jackie Chan Adventures over UDPFS | One copy of Black ignores the buttons. Reports of other games are welcome |
 | **In-Game Menu** (beta) | Games on the OPL core | Dirge of Cerberus gets the plain reset instead of the menu. Reports of games that misbehave are welcome |
 | **1080p GSM** | A PSX DESR-7000 | It depends on the game and the display, so RiptOPL asks before switching it on |
 | **HTTP**, **PC CARD CF**, **PSX DESR DVR** | | Everything: these are built and tested on a PC only |

@@ -728,7 +728,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: A VMC %s está en %d fragmentos. Continuar coa Memory Card da rañura %d?
   VMC_DEFRAGMENT_HINT: Fai unha copia da VMC nun PC, quítaa do dispositivo e cópiaa de volta. Se segue fragmentada, libera espazo e téntao de novo. Nunca borres a túa única copia.
   IGR_MENU: Menú no xogo (Beta)
-  HINT_IGR_MENU: 'A combinación IGR pausa o xogo baixo un menú: Continuar, Trucos, Saír do xogo, Apagar. Só xogos do núcleo OPL + Neutrino RA nunha PS2 real; onde non pode debuxar, a combinación sae do xogo coma antes.'
+  HINT_IGR_MENU: 'A combinación IGR pausa o xogo baixo un menú: Continuar, Trucos, Saír do xogo, Apagar. Só xogos do núcleo OPL nunha PS2 real; onde non pode debuxar, a combinación sae do xogo coma antes.'
   IGR_ALT_COMBO: Combinación IGR
   HINT_IGR_ALT_COMBO: 'Os botóns que saen dun xogo (xogos do núcleo OPL + Neutrino RA). Preme para gravar a túa: mantén polo menos 3 botóns durante 3 segundos. Coa túa combinación, as habituais quedan para o xogo, e só a Combinación IGR de apagado (se está definida) ou o botón de acendido apagan.'
   IGR_POWER_COMBO: Combinación IGR de apagado

@@ -867,7 +867,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s bestaat uit %d fragmenten. Doorgaan met de memory card in slot %d?
   VMC_DEFRAGMENT_HINT: Maak een back-up van de VMC op een pc, verwijder hem van het apparaat en kopieer hem terug. Is hij nog gefragmenteerd, maak ruimte vrij en probeer opnieuw. Verwijder nooit je enige kopie.
   IGR_MENU: In-game menu (bèta)
-  HINT_IGR_MENU: 'De IGR-combinatie pauzeert de game onder een menu: Hervatten, Cheats, Game afsluiten, Uitschakelen. Alleen OPL-core-games + Neutrino RA op een echte PS2; waar het niet kan tekenen, verlaat de combinatie de game zoals vroeger.'
+  HINT_IGR_MENU: 'De IGR-combinatie pauzeert de game onder een menu: Hervatten, Cheats, Game afsluiten, Uitschakelen. Alleen OPL-core-games op een echte PS2; waar het niet kan tekenen, verlaat de combinatie de game zoals vroeger.'
   IGR_ALT_COMBO: IGR-combinatie
   HINT_IGR_ALT_COMBO: 'De knoppen die een game verlaten (OPL-core-games + Neutrino RA). Druk om je eigen op te nemen: houd minstens 3 knoppen 3 seconden vast. Met je eigen combinatie blijven de gebruikelijke voor de game, en alleen de IGR-uitschakelcombinatie (indien ingesteld) of de aan/uit-knop schakelt uit.'
   IGR_POWER_COMBO: IGR-uitschakelcombinatie

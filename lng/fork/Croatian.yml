@@ -821,7 +821,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s je u %d fragmenata. Nastaviti s memorijskom karticom u utoru %d?
   VMC_DEFRAGMENT_HINT: Napravite sigurnosnu kopiju VMC-a na računalu, uklonite ga s uređaja, a zatim ga kopirajte natrag. Ako je i dalje fragmentiran, oslobodite prostor i pokušajte ponovno. Nikada ne brišite svoju jedinu kopiju.
   IGR_MENU: Izbornik u igri (beta)
-  HINT_IGR_MENU: 'IGR kombinacija pauzira igru ispod izbornika: Nastavi, Varke, Izlaz iz igre, Isključi. Samo igre OPL jezgre + Neutrino RA na pravom PS2; gdje ne može crtati, kombinacija izlazi iz igre kao i prije.'
+  HINT_IGR_MENU: 'IGR kombinacija pauzira igru ispod izbornika: Nastavi, Varke, Izlaz iz igre, Isključi. Samo igre OPL jezgre na pravom PS2; gdje ne može crtati, kombinacija izlazi iz igre kao i prije.'
   IGR_ALT_COMBO: IGR kombinacija
   HINT_IGR_ALT_COMBO: 'Tipke koje izlaze iz igre (igre OPL jezgre + Neutrino RA). Pritisnite za snimanje vlastite: držite najmanje 3 tipke 3 sekunde. S vlastitom kombinacijom uobičajene ostaju igri, a isključuje samo IGR kombinacija isključivanja (ako je postavljena) ili tipka napajanja.'
   IGR_POWER_COMBO: IGR kombinacija isključivanja

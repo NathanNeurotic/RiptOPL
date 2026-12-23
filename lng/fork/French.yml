@@ -799,7 +799,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: La VMC %s est en %d fragments. Continuer avec la carte mémoire du slot %d ?
   VMC_DEFRAGMENT_HINT: Sauvegardez la VMC sur un PC, retirez-la du périphérique puis recopiez-la. Si elle est encore fragmentée, libérez de l'espace et réessayez. Ne supprimez jamais votre seule copie.
   IGR_MENU: Menu en jeu (Bêta)
-  HINT_IGR_MENU: 'La combinaison IGR met le jeu en pause sous un menu : Reprendre, Codes, Quitter le jeu, Éteindre. Jeux du cœur OPL + Neutrino RA sur une vraie PS2 uniquement ; s''il ne peut pas s''afficher, la combinaison quitte le jeu comme avant.'
+  HINT_IGR_MENU: 'La combinaison IGR met le jeu en pause sous un menu : Reprendre, Codes, Quitter le jeu, Éteindre. Jeux du cœur OPL sur une vraie PS2 uniquement ; s''il ne peut pas s''afficher, la combinaison quitte le jeu comme avant.'
   IGR_ALT_COMBO: Combinaison IGR
   HINT_IGR_ALT_COMBO: 'Les boutons qui quittent un jeu (jeux du cœur OPL + Neutrino RA). Appuyez pour enregistrer la vôtre : maintenez au moins 3 boutons pendant 3 secondes. Avec votre combinaison, les habituelles sont laissées au jeu, et seule la Combinaison IGR d''extinction (si définie) ou le bouton d''alimentation éteint.'
   IGR_POWER_COMBO: Combinaison IGR d'extinction

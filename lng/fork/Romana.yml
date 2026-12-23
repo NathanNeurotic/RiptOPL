@@ -858,7 +858,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s are %d fragmente. Continui cu Memory Card-ul din slotul %d?
   VMC_DEFRAGMENT_HINT: Fă o copie a VMC pe un PC, scoate-l de pe dispozitiv, apoi copiază-l înapoi. Dacă e încă fragmentat, eliberează spațiu și reîncearcă. Nu șterge niciodată singura copie.
   IGR_MENU: Meniu în joc (Beta)
-  HINT_IGR_MENU: 'Combinația IGR pune jocul pe pauză sub un meniu: Continuă, Coduri, Ieși din joc, Oprește. Doar jocuri cu nucleul OPL + Neutrino RA pe un PS2 real; unde nu poate desena, combinația iese din joc ca înainte.'
+  HINT_IGR_MENU: 'Combinația IGR pune jocul pe pauză sub un meniu: Continuă, Coduri, Ieși din joc, Oprește. Doar jocuri cu nucleul OPL pe un PS2 real; unde nu poate desena, combinația iese din joc ca înainte.'
   IGR_ALT_COMBO: Combinație IGR
   HINT_IGR_ALT_COMBO: 'Butoanele care ies dintr-un joc (jocuri cu nucleul OPL + Neutrino RA). Apasă pentru a înregistra combinația ta: ține cel puțin 3 butoane 3 secunde. Cu combinația ta, cele obișnuite rămân jocului, și doar Combinația IGR de oprire (dacă e setată) sau butonul de pornire oprește.'
   IGR_POWER_COMBO: Combinație IGR de oprire

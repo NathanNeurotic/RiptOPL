@@ -829,7 +829,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: Ang VMC %s naa sa %d ka fragments. Padayon gamit ang Memory Card sa slot %d?
   VMC_DEFRAGMENT_HINT: I-back up ang VMC sa PC, tangtanga kini sa device, dayon kopyaha pagbalik. Kung pira-piraso gihapon, paghawan ug luna ug sulayi pag-usab. Ayaw gyud papasa ang imong bugtong kopya.
   IGR_MENU: In-Game Menu (Beta)
-  HINT_IGR_MENU: 'Ang IGR combo mohunong sa dula ubos sa menu: Resume, Cheats, Exit Game, Power Off. OPL core nga dula + Neutrino RA sa tinuod nga PS2 lang; kung dili kini makadrowing, mogawas ang combo sa dula sama kaniadto.'
+  HINT_IGR_MENU: 'Ang IGR combo mohunong sa dula ubos sa menu: Resume, Cheats, Exit Game, Power Off. OPL core nga dula sa tinuod nga PS2 lang; kung dili kini makadrowing, mogawas ang combo sa dula sama kaniadto.'
   IGR_ALT_COMBO: IGR Combo
   HINT_IGR_ALT_COMBO: 'Ang mga button nga mogawas sa dula (OPL core nga dula + Neutrino RA). Pindota aron i-record ang imo: kuptan ang labing menos 3 ka button sulod sa 3 segundos. Sa imong kaugalingong combo, ang naandan nga combos ibilin sa dula, ug ang IGR Power-Off Combo (kung naa) o ang power button ra ang mopalong.'
   IGR_POWER_COMBO: IGR Power-Off Combo

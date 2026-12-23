@@ -810,7 +810,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: A(z) %s VMC %d töredékből áll. Folytatod a(z) %d. foglalat memóriakártyájával?
   VMC_DEFRAGMENT_HINT: Mentsd a VMC-t PC-re, töröld az eszközről, majd másold vissza. Ha még mindig töredezett, szabadíts fel helyet, és próbáld újra. Soha ne töröld az egyetlen példányt.
   IGR_MENU: Játékon belüli menü (béta)
-  HINT_IGR_MENU: 'Az IGR kombináció szünetelteti a játékot egy menü alatt: Folytatás, Csalások, Kilépés, Kikapcsolás. Csak OPL mag játékok + Neutrino RA valódi PS2-n; ahol nem tud rajzolni, a kombináció a korábbiak szerint lép ki.'
+  HINT_IGR_MENU: 'Az IGR kombináció szünetelteti a játékot egy menü alatt: Folytatás, Csalások, Kilépés, Kikapcsolás. Csak OPL mag játékok valódi PS2-n; ahol nem tud rajzolni, a kombináció a korábbiak szerint lép ki.'
   IGR_ALT_COMBO: IGR kombináció
   HINT_IGR_ALT_COMBO: 'A gombok, amelyekkel kilépsz a játékból (OPL mag játékok + Neutrino RA). Nyomd meg a saját rögzítéséhez: tarts lenyomva legalább 3 gombot 3 másodpercig. Saját kombinációval a szokásosak a játéké maradnak, és csak az IGR kikapcsoló kombináció (ha be van állítva) vagy a bekapcsológomb kapcsol ki.'
   IGR_POWER_COMBO: IGR kikapcsoló kombináció

@@ -848,7 +848,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: VMC %s có %d mảnh. Tiếp tục với Thẻ nhớ ở khe %d?
   VMC_DEFRAGMENT_HINT: Sao lưu VMC sang máy tính, xóa khỏi thiết bị, rồi chép lại. Nếu vẫn phân mảnh, hãy giải phóng chỗ và thử lại. Đừng bao giờ xóa bản duy nhất của bạn.
   IGR_MENU: Menu trong game (Beta)
-  HINT_IGR_MENU: 'Tổ hợp IGR tạm dừng game dưới một menu: Tiếp tục, Gian lận, Thoát game, Tắt máy. Chỉ game lõi OPL + Neutrino RA trên PS2 thật; nơi không vẽ được, tổ hợp thoát game như trước.'
+  HINT_IGR_MENU: 'Tổ hợp IGR tạm dừng game dưới một menu: Tiếp tục, Gian lận, Thoát game, Tắt máy. Chỉ game lõi OPL trên PS2 thật; nơi không vẽ được, tổ hợp thoát game như trước.'
   IGR_ALT_COMBO: Tổ hợp IGR
   HINT_IGR_ALT_COMBO: 'Các nút để thoát game (game lõi OPL + Neutrino RA). Nhấn để ghi tổ hợp riêng: giữ ít nhất 3 nút trong 3 giây. Với tổ hợp riêng, các tổ hợp thường được để cho game, và chỉ Tổ hợp tắt máy IGR (nếu đặt) hoặc nút nguồn mới tắt máy.'
   IGR_POWER_COMBO: Tổ hợp tắt máy IGR

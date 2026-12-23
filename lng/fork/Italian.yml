@@ -809,7 +809,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: La VMC %s è in %d frammenti. Continuare con la Memory Card nello slot %d?
   VMC_DEFRAGMENT_HINT: Fai un backup della VMC su un PC, rimuovila dal dispositivo e ricopiala. Se è ancora frammentata, libera spazio e riprova. Non eliminare mai la tua unica copia.
   IGR_MENU: Menu in gioco (Beta)
-  HINT_IGR_MENU: 'La combinazione IGR mette in pausa il gioco sotto un menu: Riprendi, Trucchi, Esci dal gioco, Spegni. Solo giochi del core OPL + Neutrino RA su una PS2 reale; dove non può disegnare, la combinazione esce dal gioco come prima.'
+  HINT_IGR_MENU: 'La combinazione IGR mette in pausa il gioco sotto un menu: Riprendi, Trucchi, Esci dal gioco, Spegni. Solo giochi del core OPL su una PS2 reale; dove non può disegnare, la combinazione esce dal gioco come prima.'
   IGR_ALT_COMBO: Combinazione IGR
   HINT_IGR_ALT_COMBO: 'I tasti che fanno uscire da un gioco (giochi del core OPL + Neutrino RA). Premi per registrare la tua: tieni premuti almeno 3 tasti per 3 secondi. Con la tua combinazione, quelle abituali restano al gioco, e solo la Combinazione IGR di spegnimento (se impostata) o il tasto di accensione spengono.'
   IGR_POWER_COMBO: Combinazione IGR di spegnimento

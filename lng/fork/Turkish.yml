@@ -805,7 +805,7 @@ translations:
   ERR_VMC_FRAGMENTS_CONTINUE: '%s VMC''si %d parçadan oluşuyor. %d. yuvadaki hafıza kartıyla devam edilsin mi?'
   VMC_DEFRAGMENT_HINT: VMC'yi bilgisayara yedekleyin, aygıttan kaldırın, sonra geri kopyalayın. Hâlâ parçalıysa yer açıp yeniden deneyin. Tek kopyanızı asla silmeyin.
   IGR_MENU: Oyun içi menü (Beta)
-  HINT_IGR_MENU: 'IGR tuş kombinasyonu oyunu bir menünün altında duraklatır: Devam et, Hileler, Oyundan çık, Kapat. Yalnızca gerçek PS2''de OPL çekirdeği oyunları + Neutrino RA; çizemediği yerde kombinasyon oyundan eskisi gibi çıkar.'
+  HINT_IGR_MENU: 'IGR tuş kombinasyonu oyunu bir menünün altında duraklatır: Devam et, Hileler, Oyundan çık, Kapat. Yalnızca gerçek PS2''de OPL çekirdeği oyunları; çizemediği yerde kombinasyon oyundan eskisi gibi çıkar.'
   IGR_ALT_COMBO: IGR kombinasyonu
   HINT_IGR_ALT_COMBO: 'Oyundan çıkan tuşlar (OPL çekirdeği oyunları + Neutrino RA). Kendinizinkini kaydetmek için basın: en az 3 tuşu 3 saniye basılı tutun. Kendi kombinasyonunuzla olağan kombinasyonlar oyuna kalır ve yalnızca IGR kapatma kombinasyonu (ayarlıysa) veya güç düğmesi kapatır.'
   IGR_POWER_COMBO: IGR kapatma kombinasyonu

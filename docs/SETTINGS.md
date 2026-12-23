@@ -268,7 +268,7 @@ protocol pick retain their previous SMB fallback.
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| In-Game Menu (Beta) | Off by default. The IGR combo pauses an OPL core game under a menu instead of leaving it (editions that carry it). In RetroAchievements editions it opens the RA kit's Neutrino's own menu too. See [IGR.md](IGR.md). | `igr_menu` |
+| In-Game Menu (Beta) | Off by default. The IGR combo pauses an OPL core game under a menu instead of leaving it (editions that carry it). See [IGR.md](IGR.md). | `igr_menu` |
 | IGR Combo | The buttons that leave an OPL core game, in RetroAchievements editions also one on the RA kit's Neutrino: the usual combos, or your own of at least three buttons, recorded by holding them for three seconds. With your own combo the usual ones are left to the game. | `igr_alt_combo` |
 | IGR Power-Off Combo | Off by default. At least three buttons that switch the console off from an OPL core game, in RetroAchievements editions also from one on the RA kit's Neutrino. It must differ from the IGR Combo. | `igr_power_combo` |
 

@@ -12,7 +12,8 @@ button combination. When it sees one, it tears the game down and either leaves f
 ## The button combinations
 
 Every combination starts the same way: **hold all four shoulder buttons — L1 + L2 + R1 + R2 —** and
-then, while still holding them, press the second half.
+then, while still holding them, press the second half. A short press is enough: the reset comes at once,
+and holding the buttons for long can keep it from working.
 
 | Hold | Then press | Result |
 |---|---|---|
