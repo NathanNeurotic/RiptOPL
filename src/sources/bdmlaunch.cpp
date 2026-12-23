@@ -301,7 +301,7 @@ static int neutrinoCountFileFragments(const char *path)
 // has the same 64-entry limit for the ISO.
 int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs)
 {
-    char msg[256]; // headroom for the lng/fork overlay's longer translations
+    char msg[384]; // headroom for the lng/fork overlay's longer translations
     int vmcFrags[NEUTRINO_VMC_SLOTS] = {0};
     const char *vmcPaths[NEUTRINO_VMC_SLOTS] = {NULL};
 

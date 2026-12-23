@@ -117,7 +117,7 @@ void Overlays::drawAutoStart(bool pending)
         if (CronStart == 0) {
             CronStart = clock() / CLOCKS_PER_SEC;
         } else {
-            char strAutoStartInNSecs[21];
+            char strAutoStartInNSecs[128];
             clock_t CronCurrent;
 
             CronCurrent = clock() / CLOCKS_PER_SEC;

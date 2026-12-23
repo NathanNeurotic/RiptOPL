@@ -96,7 +96,7 @@ int guiDrawWrappedLines(const char *wrapped, int lines)
     const char *ls = wrapped;
     while (ls != NULL) {
         const char *eol = strchr(ls, '\n');
-        char line[192];
+        char line[384];
         int n = eol ? (int)(eol - ls) : (int)strlen(ls);
         if (n > (int)sizeof(line) - 1)
             n = (int)sizeof(line) - 1;
@@ -115,7 +115,7 @@ int guiDrawWrappedLines(const char *wrapped, int lines)
 // and off the screen. Ported from YAOPL 6a091fc (Roman Kelesidis).
 int guiDrawMsgText(const char *text)
 {
-    char wrapped[512];
+    char wrapped[1024];
     int lines = fntWrapText(gTheme->fonts[0], text, gGuiScreenWidth - 120, wrapped, sizeof(wrapped));
     return guiDrawWrappedLines(wrapped, lines);
 }

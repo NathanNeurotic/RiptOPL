@@ -1102,6 +1102,8 @@ static int fntWrapPut(char *out, int outSize, int *wlen, const char *src, int n)
 
 int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
 {
+    // Widths add up in the font's own pixels: unscaled word by word, a line lost up to a pixel at every word and
+    // came out wider than innerW, so the drawing cut its last letters.
     int wlen = 0, lineW = 0, lines = 1;
     int spaceW;
     const char *p = text;
@@ -1111,7 +1113,7 @@ int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
     out[0] = '\0';
     if (text == NULL)
         return 0;
-    spaceW = rmUnScaleX(fntCalcDimensions(id, " "));
+    spaceW = fntCalcDimensions(id, " ");
 
     while (*p) {
         if (*p == '\n') { // an explicit newline in the source string is a hard break
@@ -1136,9 +1138,9 @@ int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
             char buf[256];
             memcpy(buf, word, len);
             buf[len] = '\0';
-            int wordW = rmUnScaleX(fntCalcDimensions(id, buf)); // the whole word, so kerning stays exact
-            if (wordW <= innerW) {
-                if (lineW > 0 && lineW + spaceW + wordW > innerW) {
+            int wordW = fntCalcDimensions(id, buf); // the whole word, so kerning stays exact
+            if (rmUnScaleX(wordW) <= innerW) {
+                if (lineW > 0 && rmUnScaleX(lineW + spaceW + wordW) > innerW) {
                     fntWrapPut(out, outSize, &wlen, "\n", 1);
                     lines++;
                     lineW = 0;
@@ -1171,8 +1173,8 @@ int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
                 n = 1;
             memcpy(glyph, q, n);
             glyph[n] = '\0';
-            int glyphW = rmUnScaleX(fntCalcDimensions(id, glyph));
-            if (lineW > 0 && lineW + glyphW > innerW && (!noSpaces || q == word || txtBreakAt(word, q))) {
+            int glyphW = fntCalcDimensions(id, glyph);
+            if (lineW > 0 && rmUnScaleX(lineW + glyphW) > innerW && (!noSpaces || q == word || txtBreakAt(word, q))) {
                 fntWrapPut(out, outSize, &wlen, "\n", 1);
                 lines++;
                 lineW = 0;

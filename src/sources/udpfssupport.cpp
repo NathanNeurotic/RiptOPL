@@ -78,7 +78,7 @@ static int udpfsArtCaseChecked = 0;
 #define UDPFS_DEVCTL_SERVER_IP 0x55460002
 static int udpfsIpConflictWarned = 0;
 static volatile int udpfsIpConflictNotice = 0;
-static char udpfsIpConflictText[320];
+static char udpfsIpConflictText[512];
 
 UdpfsSupport gUdpfsSupport;
 

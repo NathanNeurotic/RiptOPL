@@ -319,7 +319,7 @@ static void menuRenameGame(submenu_list_t **submenu)
         return;
     }
     if (row.favourited) {
-        char text[128];
+        char text[256];
         snprintf(text, sizeof(text), _l(_STR_FAV_PERSISTENCE_MSG), _l(_STR_RENAME));
         guiMsgBox(text, 0, NULL);
         return;
@@ -759,7 +759,7 @@ static void menuDeleteGame(submenu_list_t **submenu)
         return;
     }
     if (row.favourited) {
-        char text[128];
+        char text[256];
         snprintf(text, sizeof(text), _l(_STR_FAV_PERSISTENCE_MSG), _l(_STR_DELETE));
         guiMsgBox(text, 0, NULL);
         return;

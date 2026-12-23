@@ -126,7 +126,7 @@ static void resetRefreshFrames()
 static clock_t lastBgRescan[MODE_COUNT];
 static unsigned int lastSeenBdmGeneration;
 
-static char errorMessage[256];
+static char errorMessage[512];
 static int errorMessageStringId = -1;
 static volatile unsigned int errorMessageGeneration = 0;
 // A message appended below the pending one (appendErrorMessageWithCode), kept so that clearing

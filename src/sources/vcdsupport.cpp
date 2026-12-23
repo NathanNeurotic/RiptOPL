@@ -3046,7 +3046,7 @@ static int vcdPopsUdpfsNetMismatch(const vcd_pops_udpfs_t *card, const int ip[4]
 int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4])
 {
     vcd_pops_udpfs_t card, fixed;
-    char text[512];
+    char text[640];
 
     if (vcdReadPopsUdpfsNet(&card) != 0) {
         diagLog("POPS UDPFS: the card's network files cannot be read");

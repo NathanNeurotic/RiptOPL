@@ -34,7 +34,7 @@
 #include "include/pad.h"
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 
-#define DS_LINE_SIZE         160
+#define DS_LINE_SIZE         256
 #define DS_SUMMARY_LINES     8
 #define DS_SUMMARY_LINE_SIZE 288
 

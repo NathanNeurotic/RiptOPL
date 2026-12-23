@@ -3516,7 +3516,7 @@ static void sbHashGameDeferredWorker(void)
 
 static void sbTestPCLinkWorker(void)
 {
-    char line1[96], line2[96];
+    char line1[256], line2[256];
 
     raNetTestLink(line1, sizeof(line1), line2, sizeof(line2));
     host::ui().raNotice(line1, line2);
