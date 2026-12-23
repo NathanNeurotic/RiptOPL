@@ -189,7 +189,10 @@ static int bdmUpdateDeviceData(item_list_t *itemList)
 }
 static void sfxPlay(int id) { (void)id; }
 static int folderPasses, themePasses, languagePasses;
-static void sbCreateFolders(const char *path, int disc) { ++folderPasses; (void)path; (void)disc; }
+static char foldersIn[64];
+static void sbCreateFolders(const char *path, int disc) { ++folderPasses; snprintf(foldersIn, sizeof(foldersIn), "%s", path); (void)disc; }
+static const char *library; /* where bdmFindLibrary finds the games; NULL: where the slot looked already */
+static void bdmFindLibrary(bdm_device_data_t *d) { if (library) snprintf(d->bdmPrefix, sizeof(d->bdmPrefix), "%s", library); }
 static int libListViewActive(item_list_t *itemList) { (void)itemList; return view; }
 static int thmAddElements(const char *p, const char *s, int m) { ++themePasses; (void)p; (void)s; (void)m; return 0; }
 static int lngAddLanguages(const char *p, const char *s, int m) { ++languagePasses; (void)p; (void)s; (void)m; return 0; }
@@ -238,6 +241,7 @@ static void reset(void)
 {
     pending = rejected = continuations = 0;
     folderPasses = themePasses = languagePasses = 0;
+    library = NULL;
     memset(&dev, 0, sizeof(dev));
     dev.bdmULSizePrev = -2;
     dev.bdmDeviceType = BDM_TYPE_USB;
@@ -490,11 +494,13 @@ static void ps1Recovery(void)
 static void batchedConnect(void)
 {
     reset(); pending = 5; view = LIB_VIEW_MIXED;
+    library = "mass0:found/";
     connectDevice();
     CHECK(!folderPasses && !themePasses && !languagePasses, "setup ahead of other probes: folders=%d themes=%d languages=%d", folderPasses, themePasses, languagePasses);
     CHECK(owner.menuItem.visible && continuations == 1 && !scans && !ps1Scans, "list walked ahead of other probes");
     pass();
     CHECK(folderPasses == 1 && themePasses == 1 && languagePasses == 1, "setup must run once before scanning");
+    CHECK(!strcmp(foldersIn, library), "folders made in '%s', the games are in '%s'", foldersIn, library);
     CHECK(scans == 1 && ps1Scans == 1 && continuations == 1 && deviceCalls == 1, "first list must run once");
     reset(); pending = 2; rejected = 1;
     connectDevice();

@@ -5,6 +5,8 @@ Two misses hide a page, so a swap whose unmount and mount both land before the n
 miss: the slot still opens, and bdmUpdateDeviceData used to answer "nothing changed". The page then went
 on showing, launching and saving (hidden.txt, CFG) for the old stick.
 
+A changed BDM Prefix Path takes the same way: the same stick, but its games are in another folder now (#870).
+
 BDM's callback does not say which device went away, so the EE counts removals (BdmUnmountSeq, bumped by
 BdmSupport::handleEvent on an unmount event) and, after one, a slot that already has an identity asks the FAT
 driver which volume it holds (bdmVolumeId: BDM_DEVCTL_VOLID, the boot sector's serial number). Same volume:
@@ -97,13 +99,14 @@ struct item_list_t { int mode; int flags; void *owner; void *priv; };
 struct bdm_device_data_t {
     int bdmMissCount, bdmSeenMounted, bdmDeviceType, bdmULSizePrev, massDeviceIndex, bdmHddIsLBA48, ataHighestUDMAMode;
     unsigned int FoldersCreated;
-    char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX], bdmDriver[32], bdmPrefix[64];
+    char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX], bdmDriver[32], bdmPrefix[64], bdmPrefixSetting[32];
     unsigned int identifiedUnmountSeq, volumeId;
     int identityPending;
 };
 static unsigned int BdmGeneration;
 static volatile unsigned int BdmUnmountSeq;
 static int gAllGames, gBDMStartMode = START_MODE_AUTO, gEnablePCCF;
+static char gBDMPrefix[32];
 
 // The scripted unit mass0:: whether it opens, and which volume (serial, type, clusters, first sector) it holds.
 static bool mounted = true;
@@ -270,6 +273,20 @@ int main() {
     volIdFails = false;
     assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
 
+    // The BDM Prefix Path was changed or cleared: the slot starts over, once, also when its driver cannot answer
+    // right away.
+    for (const char *prefix : {"OPL", ""}) {
+        snprintf(gBDMPrefix, sizeof(gBDMPrefix), "%s", prefix);
+        data.bdmULSizePrev = 0;
+        data.FoldersCreated = 1;
+        driver = "";
+        assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending);
+        driver = "usb";
+        assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending && data.FoldersCreated == 0);
+        data.bdmULSizePrev = 0;
+        assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 1);
+    }
+
     // What a hidden.txt write compares: the volume the slot was identified as, none while that is unproven, none for
     // a slot with no device and none for a mode that is not BDM's...
     bdmDeviceList[0].priv = &data;
@@ -313,4 +330,4 @@ if not failures:
 if failures:
     print('\n'.join(failures))
     sys.exit(1)
-print('bdm swap identity: a swapped stick is identified again; the same stick and unreadable roots are not')
+print('bdm swap identity: a swapped stick and a changed prefix are identified again; the same stick and unreadable roots are not')

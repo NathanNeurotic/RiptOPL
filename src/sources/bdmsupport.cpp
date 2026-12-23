@@ -249,6 +249,37 @@ void bdmBuildGamePrefix(char *target, int targetLength, const char *deviceRoot)
         snprintf(target, targetLength, "%s", deviceRoot);
 }
 
+// A listDir callback: counts what can be a game. games.bin is the list RiptOPL keeps in a folder it has read.
+static int bdmCountGame(int index, const char *path, const char *separator, const char *name, unsigned char d_type)
+{
+    (void)path, (void)separator, (void)d_type;
+    return index + (name[0] != '.' && strcasecmp(name, "games.bin") != 0);
+}
+
+static int bdmHasGames(const char *prefix)
+{
+    char path[BDM_PREFIX_MAX + 8];
+
+    snprintf(path, sizeof(path), "%sCD", prefix);
+    int games = listDir(path, "/", 1, &bdmCountGame);
+    snprintf(path, sizeof(path), "%sDVD", prefix);
+    games += listDir(path, "/", 1, &bdmCountGame);
+    snprintf(path, sizeof(path), "%sul.cfg", prefix);
+    int ul = openFile(path, O_RDONLY);
+    if (ul >= 0)
+        close(ul);
+    return games > 0 || ul >= 0;
+}
+
+// A prefix from an old configuration or another drive hid every game at the root without a word: RiptOPL made empty
+// CD and DVD folders under it and read only those (#870). NHDDL knows no prefix and lists them.
+void bdmFindLibrary(bdm_device_data_t *device)
+{
+    bdmBuildGamePrefix(device->bdmPrefix, sizeof(device->bdmPrefix), device->bdmDeviceRoot);
+    if (gBDMPrefix[0] != '\0' && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot))
+        snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), "%s", device->bdmDeviceRoot);
+}
+
 // The VCD (PS1/POPSTARTER) view is anchored to the DEVICE ROOT ("mass<N>:/"), never to the gBDMPrefix
 // library folder: POPSTARTER's own BDMA driver always reads <root>/POPS/<name>.VCD, so a prefixed scan
 // ("mass0:<prefix>/POPS") would list VCDs that POPSTARTER can never boot -- they'd all drop to OSDSYS.
@@ -1901,6 +1932,7 @@ static int bdmPrepareLibrary(item_list_t *itemList, bdm_device_data_t *device)
     if (!device->bdmPrefix[0])
         return 0;
     if (!device->FoldersCreated) {
+        bdmFindLibrary(device);
         if (!(itemList->flags & MODE_FLAG_READ_ONLY))
             sbCreateFolders(device->bdmPrefix, 1);
         device->FoldersCreated = 1;
