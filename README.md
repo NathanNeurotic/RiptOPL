@@ -178,7 +178,7 @@ people have reported:
 
 | Feature | Works on a real PS2 | No report yet, or still open |
 | --- | --- | --- |
-| **UDPFS** | PS2 games on the OPL core and on Neutrino | POPSTARTER starts, but the one report so far ended in a black screen ([#815](https://github.com/NathanNeurotic/RiptOPL/issues/815)) |
+| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | One POPSTARTER report still ends in a black screen ([#815](https://github.com/NathanNeurotic/RiptOPL/issues/815)) |
 | **UDPBD** | PS2 games on Neutrino | |
 | **SMB** | PS2 games and Ember over SMB2, from Samba | Neutrino's own SMB driver |
 | **NFS** | PS2 games and Ember, from a Linux server | Neutrino's own NFS driver |

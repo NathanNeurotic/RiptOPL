@@ -395,8 +395,8 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
 - **Virtual HDD 2 Image** is passed on, but Neutrino shows the game one drive only.
 - RetroAchievements kits: NULD's Neutrino gives the drive the size of the game's own file when the game is on UDPFS
   **Files** or MMCE, so a game can refuse to install for lack of space. The other kits' Neutrino has the right size.
-- Tested on a PS2: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto the drive, and the installed file is
-  identical to the data on its disc (with NULD's Neutrino and that size corrected).
+- Tested on a PS2: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto the drive and plays from it. The
+  installed file is identical to the data on its disc (with NULD's Neutrino and that size corrected).
 - Over the network, Neutrino hides the expansion bay from the game. With a virtual drive set, RiptOPL starts it with
   Neutrino's own setups for this instead: `-bsd=udpfs-hdd -bsdfs=no` or `-bsd=udpbd-hdd`.
 
