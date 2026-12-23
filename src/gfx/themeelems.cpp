@@ -13,7 +13,6 @@
 #include "include/pad.h"
 #include "include/sound.h"
 #include "include/texcache.h"
-#include "include/artindex.h"
 #include "include/coverglide.h"
 #include "include/favsupport.h"
 #include "include/gamesource.h"
@@ -1287,9 +1286,9 @@ void thmDrawDiscDecorator(const theme_element_t *elem, struct menu_list *menu, s
         return;
     if (item->item.isFolder || !gEnableArt || !gEnableDiscArt)
         return;
-    GSTEXTURE *disc = (cacheHasPendingArt() || guiInactiveFrames < 20)
+    GSTEXTURE *disc = guiInactiveFrames < 20
                           ? getGameImageCached(gTheme->discCache, &item->item)
-                          : getGameImageTexture(gTheme->discCache, thmGetItemSource(menu, item), &item->item);
+                          : getGameImageTextureEx(gTheme->discCache, thmGetItemSource(menu, item), &item->item, ART_RANK_LAST);
     if (disc == NULL || disc->Mem == NULL)
         return;
     int side = coverW / 4;
@@ -1316,7 +1315,9 @@ static int thmItemArtPairsReady(struct submenu_item *item)
     return cacheRowPairsReady(&item->cache_id, &item->cache_uid, &item->cache_count, &item->cache_gen, gTheme->gameCacheCount, gTheme->artGeneration);
 }
 
-GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct submenu_item *item, int isPriority)
+// The row's picture, or NULL while it is not there. Asks for it with rank (ART_RANK_*): a picture is only read as long
+// as every frame asks for it.
+GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct submenu_item *item, int rank)
 {
     // Folder browsing: a folder row has no cover art (and no startup key). Never route it through the
     // cover cache -- an empty key would thrash the cache and paint the empty case frame. Applies to
@@ -1345,6 +1346,10 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         if (startup == NULL || startup[0] == '\0')
             return NULL;
 
+        const bool selected = rank == ART_RANK_SELECTED;
+        if (selected)
+            cacheUpdateSelectedFocus(list, startup);
+
         int *cacheId = &item->cache_id[cache->userId()];
         int *cacheUid = &item->cache_uid[cache->userId()];
         char id[VCD_ID_MAX];
@@ -1353,16 +1358,14 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
-            const bool selected = isPriority == 1;
             // Both draws name art at once while the serial is unknown. Read disc IDs only for the
             // selected game there: on UDPFS each read is many small round trips that starve art.
-            const bool requestId = selected || (idOnly && isPriority != ART_REQUEST_LOOKAHEAD && !cacheHasPendingArt());
-            cacheUpdateSelectedFocus(list, startup, isPriority);
+            const bool requestId = selected || (idOnly && rank < ART_RANK_AHEAD && !cacheHasPendingArt());
             const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
             if (state > 0) {
                 if (idOnly)
-                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false, true);
-                return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, isPriority);
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank, true);
+                return cacheGetTextureIdOrName(cache, list, cacheId, cacheUid, id, startup, rank);
             }
             if (idOnly) {
                 if (state < 0)
@@ -1372,7 +1375,7 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
                 return NULL;
             }
         }
-        return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, isPriority);
+        return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, rank);
     }
 
     return NULL;
@@ -1380,7 +1383,7 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
 
 GSTEXTURE *getGameImageTexture(image_cache_t *cache, void *support, struct submenu_item *item)
 {
-    return getGameImageTextureEx(cache, support, item, 0);
+    return getGameImageTextureEx(cache, support, item, ART_RANK_ICON);
 }
 
 // Draw-what-we-have companion to the above: same eligibility checks, but it only ever returns art
@@ -1424,8 +1427,8 @@ GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu,
     return NULL;
 }
 
-// Frames past the art delay that a Background keeps showing the previous game's art while the selected one has not
-// been requested yet (the Coverflow gate above can hold the BG request back until the cover settles).
+// Frames past the art delay that a Background keeps showing the previous game's art while the selected one has no
+// slot in the cache yet.
 #define BG_HOLD_GRACE_FRAMES 30
 
 // Touch the background on screen BEFORE the next one is requested. The eviction scan skips an entry used this
@@ -1437,70 +1440,6 @@ static void keepLastBackground(mutable_image_t *gameImage)
         return;
     int lastId = gameImage->lastCacheId, lastUid = gameImage->lastUid;
     cacheLookupTexture(cache, &lastId, &lastUid);
-}
-
-static mutable_image_t *viewArtwork(theme_element_t *elem, struct menu_list *menu, struct submenu_list *row, bool info)
-{
-    if (elem->drawElem != drawGameImage)
-        return NULL;
-    theme_element_t *drawElem = thmGetElemForItem(menu, row, elem);
-    mutable_image_t *image = static_cast<mutable_image_t *>(drawElem->extended);
-    if (image == NULL || image->cache == NULL || isHiddenArtworkCache(image->cache))
-        return NULL;
-    const char *suffix = image->cache->suffix();
-    if (suffix == NULL)
-        return NULL;
-    if (info) {
-        if (!strcmp(suffix, "BG"))
-            return gEnableBGArt ? image : NULL;
-        return !strncmp(suffix, "SCR", 3) ? image : NULL;
-    }
-    return (!strcmp(suffix, "COV") || !strcmp(suffix, "ICO")) ? image : NULL;
-}
-
-static bool thmCoverPending(const mutable_image_t *img, const struct submenu_item *item, GSTEXTURE *coverTexture)
-{
-    if (!gEnableArt || coverTexture != NULL || img == NULL || img->cache == NULL || item == NULL || isHiddenArtworkCache(img->cache))
-        return false;
-    const int uid = img->cache->userId();
-    if (uid < 0 || uid >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
-        return false;
-    return !img->cache->isKnownAbsent(item->cache_id[uid], item->cache_uid[uid]);
-}
-
-bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row)
-{
-    if (!gEnableArt || row == NULL || row->item.isFolder || !thmItemArtPairsReady(&row->item))
-        return false;
-    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
-    if (list == NULL)
-        return false;
-    const char *startup = gsOf(list)->startup(list, row->item.id);
-    if (startup == NULL || startup[0] == '\0')
-        return false;
-
-    // Request screenshots first with priority (pushFront), then queue Info BG (push back)
-    // right away so it begins after screenshots without stalling behind missing-screenshot gaps.
-    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
-        mutable_image_t *image = viewArtwork(elem, menu, row, true);
-        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
-            continue;
-        const char *suffix = image->cache->suffix();
-        if (suffix == NULL || strncmp(suffix, "SCR", 3) != 0)
-            continue;
-        getGameImageTextureEx(image->cache, list, &row->item, 1);
-    }
-    for (theme_element_t *elem = family->first; elem != NULL; elem = elem->next) {
-        mutable_image_t *image = viewArtwork(elem, menu, row, true);
-        if (image == NULL || image->cache->userId() < 0 || image->cache->userId() >= row->item.cache_count)
-            continue;
-        const char *suffix = image->cache->suffix();
-        if (suffix != NULL && strcmp(suffix, "BG") == 0) {
-            keepLastBackground(image);
-            getGameImageTextureEx(image->cache, list, &row->item, 0);
-        }
-    }
-    return false;
 }
 
 // A Background keeps the last game art it drew on screen while the selected game's art is still coming, instead of
@@ -1533,8 +1472,7 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     // default is what is on screen now, so the kept entry is dropped too: the next pending game must not bring back an
     // older game's art.
     const int state = item->cache_id[userId];
-    // A request Coverflow is still holding back (state -1 while its selected cover settles) is coming too, however long
-    // the cover takes; a confirmed absence (including a keyed miss) is not pending.
+    // A confirmed absence (including a keyed miss) is not pending.
     const int pending = !cache->isKnownAbsent(state, item->cache_uid[userId]) &&
                         (state != -1 || requestDeferred || (list != NULL && guiInactiveFrames <= list->delay + BG_HOLD_GRACE_FRAMES));
     // A background may bridge a transition. Covers, icons and screenshots identify a
@@ -1669,88 +1607,35 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         if (isHiddenArtworkCache(gameImage->cache))
             return;
 
-        // A per-game BACKGROUND must never be REQUESTED before the cover. This function draws both,
-        // and the theme's Background element is the FIRST in the list (painter's order), so on the
-        // settle frame its request reached the empty queue first and became the executing head --
-        // and the head cannot be jumped by any amount of priority, because the worker is already
-        // inside it. A full-screen PNG is ~5x the pixels of a cover, so the cover the user is
-        // actually waiting for sat behind the better part of a second of somebody else's scenery.
-        // That is the whole gap to official OPL, whose built-in theme has no per-game background on
-        // the main page at all (it uses a static image), and it explains why a device with no _BG
-        // art in its set feels fine while one with a full art set does not.
-        //
-        // So hold the background back: request it only once the cover has had its turn -- an extra
-        // idle margin beyond the art delay AND an idle art path. Until then draw whatever is already
-        // cached, which keeps a background that IS loaded on screen instead of flickering to the
-        // default. Nothing is lost but the order.
         int isBackground = (drawElem->type == ELEM_TYPE_BACKGROUND);
         const char *suffix = gameImage->cache != NULL ? gameImage->cache->suffix() : NULL;
         const bool keepArtwork = isBackground || (suffix != NULL && (!strcmp(suffix, "COV") ||
             !strcmp(suffix, "ICO") || !strcmp(suffix, "BG") || !strncmp(suffix, "SCR", 3)));
-        GSTEXTURE *texture;
-        int coverflowCoverSettled = 1;
-
-        if (keepArtwork)
-            keepLastBackground(gameImage);
         if (isBackground)
             sWallpaperShown = 0; // until the fallback below draws it instead of game art
 
+        // The info page shows one game: it does not keep another one's background.
         if (isBackground && suffix != NULL && !strcmp(suffix, "BG") && thmElemIsInfo(elem)) {
             const item_list_t *infoList = (const item_list_t *)menu->item->userdata;
             if (infoList == NULL || infoList->mode != gameImage->lastMode || item->item.id != gameImage->lastItemId) {
                 gameImage->lastCacheId = -1;
                 gameImage->lastUid = -1;
             }
-            texture = getGameImageCached(gameImage->cache, &item->item);
-        } else if (isBackground) {
-            // Prioritize the highlighted game's cover before the background so the small cover
-            // is read and displayed first before starting the larger background read.
-            if (gTheme != NULL && !item->item.isFolder) {
-                if (gTheme->itemsList != NULL && gTheme->itemsList->extended != NULL) {
-                    items_list_t *itemsList = (items_list_t *)gTheme->itemsList->extended;
-                    if (itemsList->coverElem != NULL) {
-                        struct theme_element *covElem = thmGetElemForItem(menu, item, itemsList->coverElem);
-                        if (covElem != NULL && covElem->extended != NULL) {
-                            mutable_image_t *selImg = (mutable_image_t *)covElem->extended;
-                            if (selImg != NULL && selImg->cache != NULL)
-                                getGameImageTextureEx(selImg->cache, menu->item->userdata, &item->item, 1);
-                        }
-                    } else if (itemsList->decoratorImage != NULL && itemsList->decoratorImage->cache != NULL) {
-                        getGameImageTextureEx(itemsList->decoratorImage->cache, menu->item->userdata, &item->item, 1);
-                    }
-                } else if (gTheme->coverflow != NULL) {
-                    struct theme_element *cfElem = thmGetElemForItem(menu, item, gTheme->coverflow);
-                    if (cfElem != NULL && cfElem->extended != NULL) {
-                        mutable_image_t *cfImg = (mutable_image_t *)cfElem->extended;
-                        if (cfImg != NULL && cfImg->cache != NULL) {
-                            GSTEXTURE *coverTexture = getGameImageTextureEx(cfImg->cache, menu->item->userdata, &item->item, 1);
-
-                            // Coverflow draws after the Background element. If its selected cover is still
-                            // pending, hold this background request briefly so the carousel's visible neighbours
-                            // enqueue before a large BG read starts.
-                            if (thmCoverPending(cfImg, &item->item, coverTexture))
-                                coverflowCoverSettled = 0;
-                        }
-                    }
-                }
-            }
-
-            // List mode queues BG immediately into ART_TIER_BACKGROUND (behind COV in lane 0, ahead of
-            // ICO in lane 3), avoiding an extra VSync frame and preventing ICO from jumping ahead of BG.
-            // Coverflow holds BG while its selected cover settles.
-            if (coverflowCoverSettled)
-                texture = getGameImageTexture(gameImage->cache, menu->item->userdata, &item->item);
-            else
-                texture = getGameImageCached(gameImage->cache, &item->item);
-        } else {
-            // Only the highlighted game's cover and Info screenshots preempt the queue;
-            // smaller decorators (ICO, LGO) must not jump ahead of the cover.
-            const int isPriority = (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3))) ? 1 : 0;
-            texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, isPriority);
         }
+        if (keepArtwork)
+            keepLastBackground(gameImage);
+
+        // The selected game's cover and screenshots first, then its background: a full screen picture takes several
+        // covers' time, so while the user scrolls it also waits for the covers ahead.
+        int rank = ART_RANK_ICON;
+        if (isBackground)
+            rank = guiInactiveFrames < 15 ? ART_RANK_LAST : ART_RANK_BACKGROUND;
+        else if (suffix != NULL && (!strcmp(suffix, "COV") || !strncmp(suffix, "SCR", 3)))
+            rank = ART_RANK_SELECTED;
+        GSTEXTURE *texture = getGameImageTextureEx(gameImage->cache, menu->item->userdata, &item->item, rank);
 
         if (keepArtwork)
-            texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground || !coverflowCoverSettled);
+            texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground);
         // Cover Shape crops a game's cover art (COV), not its placeholder and not its other pictures.
         int isCover = !isBackground && texture != NULL && texture->Mem != NULL && gameImage->cache->suffix() != NULL &&
                       !strcmp(gameImage->cache->suffix(), "COV");
@@ -2015,7 +1900,7 @@ static theme_elems_t *thmPs2Family(theme_element_t *elem)
 // time (thmCoverCropBegin): PS2 sends PS1 and app rows to the PS2 family, PS1 or APP sends every row to that family.
 //
 // Single chokepoint for the selected-cover panel (drawGameImage), the coverflow carousel and the
-// items-list cover warming. Only the ELEMENT is redirected -- geometry, case overlay, placeholder
+// covers read ahead (thmReadAhead). Only the ELEMENT is redirected -- geometry, case overlay, placeholder
 // and cover cache; the texture lookup stays on the page's own list, so art resolution, the
 // Favourites index proxying and per-row art gating are all untouched.
 theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem)
@@ -2752,39 +2637,41 @@ void drawBDMIndex(struct menu_list *menu, struct submenu_list *item, config_set_
         rmDrawPixmap(indexTex, elem->posX, elem->posY, elem->aligned, elem->width, elem->height, elem->scaled, gDefaultCol, 0);
 }
 
-static bool thmBdmArtIndexReady(item_list_t *list)
+// Issue 835: the covers next to the screen are read before they are needed, on both sides and the way the user goes
+// first, one screenful after the other for as long as the cache has room. They wait behind everything on screen.
+// first/last: the outermost rows shown, visible: how many there are. cache: the one that holds the rows' pictures;
+// NULL: each row's own, as elem draws it.
+void thmReadAhead(struct menu_list *menu, struct submenu_list *first, struct submenu_list *last, int visible, bool wrap, theme_element_t *elem, image_cache_t *cache)
 {
-    const char *prefix = gsOf(list)->hasPrefix() ? gsOf(list)->prefix(list) : NULL;
-    if (prefix == NULL || prefix[0] == '\0')
-        return false;
-    char artDir[192];
-    if (snprintf(artDir, sizeof(artDir), "%sART", prefix) >= (int)sizeof(artDir))
-        return false;
-    return artIndexHasValidDir(artDir) != 0;
-}
+    static int back = 0;
+    const bool sideways = gTheme->grid == NULL; // in the Grid, Left and Right stay on the page
+    if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1) || (sideways && getKeyPressed(KEY_LEFT)))
+        back = 1;
+    else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1) || (sideways && getKeyPressed(KEY_RIGHT)))
+        back = 0;
 
-bool thmCanWarmArt(item_list_t *list, const char *startup, bool selectedLoaded)
-{
-    if (!gEnableArt || list == NULL || startup == NULL || startup[0] == '\0')
-        return false;
-    if (cacheRequestIsSIO2(list, startup))
-        return false;
-    if (list->mode == UDPFS_MODE || list->mode == ETH_MODE || list->mode == HTTP_MODE ||
-        list->mode == FAV_MODE || list->mode == APP_MODE)
-        return false;
-    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST)
-        return selectedLoaded || thmBdmArtIndexReady(list);
-    return true;
-}
+    // Drives (UDPBD's too) and SD cards only: from a network share or a memory card a read is too slow to be made on a guess.
+    item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
+    if (list == NULL || (list->mode > BDM_MODE_LAST && list->mode != HDD_MODE))
+        return;
 
-int thmWarmRadius(item_list_t *list, const char *startup, int cacheCount, bool selectedLoaded)
-{
-    if (cacheCount < 3 || !thmCanWarmArt(list, startup, selectedLoaded))
-        return 0;
-    const int maxRadius = (cacheCount - 1) / 2;
-    if (list->mode >= BDM_MODE && list->mode <= BDM_MODE_LAST && !thmBdmArtIndexReady(list))
-        return maxRadius < 4 ? maxRadius : 4;
-    return maxRadius;
+    auto beside = [&](struct submenu_list *row, int up) {
+        struct submenu_list *next = up ? row->prev : row->next;
+        return next != NULL || !wrap ? next : up ? menu->item->last : menu->item->submenu;
+    };
+    struct submenu_list *edge[2] = {last, first}; // [0] down the list, [1] up
+    const int room = (cache != NULL ? cache : static_cast<mutable_image_t *>(elem->extended)->cache)->count() - 2 - visible;
+    for (int n = 0; n < room; n++) {
+        int side = (back + n / visible) % 2;
+        if (beside(edge[side], side) == NULL)
+            side = !side; // the list ends there: the other side takes the turn
+        struct submenu_list *row = beside(edge[side], side);
+        if (row == NULL)
+            return;
+        edge[side] = row;
+        mutable_image_t *image = cache != NULL ? NULL : static_cast<mutable_image_t *>(thmGetElemForItem(menu, row, elem)->extended);
+        getGameImageTextureEx(image != NULL ? image->cache : cache, list, &row->item, ART_RANK_AHEAD + n);
+    }
 }
 
 void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set_t *config, struct theme_element *elem)
@@ -2804,22 +2691,6 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             posY -= elem->height >> 1;
         }
 
-        // Ask for the selected cover first. Warm neighbours into Lane 4 after the visible-row loop
-        // below so resident visible decorator icons receive current-frame stamps before warming.
-        image_cache_t *selectedCache = NULL;
-        bool selectedLoaded = false;
-        if (itemsList->decoratorImage != NULL && !item->item.isFolder &&
-            !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
-            selectedCache = itemsList->decoratorImage->cache;
-            selectedLoaded = getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1) != NULL;
-        } else if (itemsList->coverElem != NULL && !item->item.isFolder) {
-            mutable_image_t *selImg = (mutable_image_t *)thmGetElemForItem(menu, item, itemsList->coverElem)->extended;
-            if (selImg != NULL && selImg->cache != NULL) {
-                selectedCache = selImg->cache;
-                selectedLoaded = getGameImageTextureEx(selectedCache, menu->item->userdata, &item->item, 1) != NULL;
-            }
-        }
-
         // PSBBN shows the title only once the covers come to rest.
         submenu_list_t *ps = psbbnFlowIsMoving() ? NULL : menu->item->pagestart;
         if (itemsList->hidden)
@@ -2830,9 +2701,11 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
         // lists (notably Coverflow's one-line title) must retain their theme-defined anchor:
         // turning Favorites on must never turn ALIGN_HCENTER into a left-aligned title.
         const int favRoom = gFAVStartMode ? MENU_ITEM_HEIGHT + 4 : 0;
-        const int hasDecorator = itemsList->decoratorImage &&
-                                 !isHiddenArtworkCache(itemsList->decoratorImage->cache);
-        int rowX = elem->posX + (hasDecorator ? DECORATOR_SIZE : 0);
+        image_cache_t *icons = itemsList->decoratorImage != NULL && !isHiddenArtworkCache(itemsList->decoratorImage->cache) ?
+                                   itemsList->decoratorImage->cache :
+                                   NULL;
+        submenu_list_t *lastRow = NULL;
+        int rowX = elem->posX + (icons != NULL ? DECORATOR_SIZE : 0);
         const int rowRoom = elem->textRoom > 0 ? elem->textRoom : elem->width;
         short textAlign = elem->aligned;
         int textX = rowX, textRoom = rowRoom;
@@ -2847,6 +2720,10 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             textX = rowX + favRoom;
             textRoom = rowRoom > favRoom ? rowRoom - favRoom : 1;
         }
+
+        // The selected row's icon is asked for first, so that it has a slot when the others take the last ones.
+        if (icons != NULL && ps != NULL)
+            getGameImageTextureEx(icons, list, &item->item, ART_RANK_SELECTED);
         while (ps && (others++ < itemsList->displayedItems)) {
             if (ps == item) {
                 // Theme Settings -> Selection: each piece can be turned off; all on is the original look.
@@ -2887,33 +2764,18 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
                 }
             }
 
-            if (itemsList->decoratorImage &&
-                !isHiddenArtworkCache(itemsList->decoratorImage->cache)) {
-                GSTEXTURE *itemIconTex = NULL;
-
-                if (!ps->item.isFolder) {
-                    // Admission happened center-out above. Farther visible rows draw only what is
-                    // already resident, so a 10-20-row viewport cannot flood USB with loose PNG opens.
-                    itemIconTex = getGameImageCached(itemsList->decoratorImage->cache, &ps->item);
-                }
-
+            if (icons != NULL) {
+                GSTEXTURE *itemIconTex = getGameImageTextureEx(icons, list, &ps->item, ps == item ? ART_RANK_SELECTED : ART_RANK_VISIBLE + others);
                 if (itemIconTex && itemIconTex->Mem)
                     rmDrawPixmap(itemIconTex, posX, posY, elem->aligned, DECORATOR_SIZE, DECORATOR_SIZE, elem->scaled, gDefaultCol, 0);
                 else if (itemsList->decoratorImage->defaultTexture)
                     rmDrawPixmap(&itemsList->decoratorImage->defaultTexture->source, posX, posY, elem->aligned, DECORATOR_SIZE, DECORATOR_SIZE, elem->scaled, gDefaultCol, 0);
-
-                if (elem->textRoom > 0)
-                    fntRenderStringFit(elem->font, textX, posY, textAlign, textRoom, dispText, color, ps == item);
-                else
-                    fntRenderString(elem->font, textX, posY, textAlign, textRoom, elem->height, dispText, color);
-            } else {
-                // Decorator-less Lists use the same center-out warming above; their separate COV
-                // element draws the selected cover. No additional per-visible-row reads start here.
-                if (elem->textRoom > 0)
-                    fntRenderStringFit(elem->font, textX, posY, textAlign, textRoom, dispText, color, ps == item);
-                else
-                    fntRenderString(elem->font, textX, posY, textAlign, textRoom, elem->height, dispText, color);
             }
+
+            if (elem->textRoom > 0)
+                fntRenderStringFit(elem->font, textX, posY, textAlign, textRoom, dispText, color, ps == item);
+            else
+                fntRenderString(elem->font, textX, posY, textAlign, textRoom, elem->height, dispText, color);
 
             if (favRoom && ps->item.favourited) {
                 GSTEXTURE *favTex = thmGetTexture(FAV_MARK);
@@ -2933,43 +2795,15 @@ void drawItemsList(struct menu_list *menu, struct submenu_list *item, config_set
             }
 
             posY += MENU_ITEM_HEIGHT;
+            lastRow = ps;
             ps = ps->next;
         }
 
-        static int sListNavBackwards = 0;
-        if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
-            sListNavBackwards = 1;
-        else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
-            sListNavBackwards = 0;
-
-        const char *selStartup = (!item->item.isFolder && list != NULL) ? gsOf(list)->startup(list, item->item.id) : NULL;
-        const int warmRadius = selectedCache != NULL ? thmWarmRadius(list, selStartup, selectedCache->count(), selectedLoaded) : 0;
-        if (warmRadius > 0) {
-            submenu_list_t *walkSide[2] = {item, item}; // [0] next, [1] prev
-            const int firstSide = sListNavBackwards;
-            for (int step = 0; step < warmRadius; step++) {
-                for (int s = 0; s < 2; s++) {
-                    const int side = (firstSide + s) % 2;
-                    submenu_list_t *walk = walkSide[side];
-                    submenu_list_t *cand = side ? walk->prev : walk->next;
-                    if (cand == NULL || cand == walk)
-                        continue;
-                    walkSide[side] = cand;
-                    if (cand->item.isFolder)
-                        continue;
-                    image_cache_t *warmCache = NULL;
-                    if (itemsList->decoratorImage != NULL) {
-                        warmCache = itemsList->decoratorImage->cache;
-                    } else if (itemsList->coverElem != NULL) {
-                        mutable_image_t *warmImg = (mutable_image_t *)thmGetElemForItem(menu, cand, itemsList->coverElem)->extended;
-                        if (warmImg != NULL)
-                            warmCache = warmImg->cache;
-                    }
-                    if (warmCache != NULL && warmCache->count() > 2)
-                        getGameImageTextureEx(warmCache, list, &cand->item, ART_REQUEST_LOOKAHEAD);
-                }
-            }
-        }
+        // The rows' icons, or the one cover beside the list. Coverflow, PSBBN and the Grid see to their own covers.
+        if (icons != NULL && lastRow != NULL)
+            thmReadAhead(menu, menu->item->pagestart, lastRow, itemsList->displayedItems, false, elem, icons);
+        else if (icons == NULL && itemsList->coverElem != NULL && itemsList->coverElem->drawElem == &drawGameImage)
+            thmReadAhead(menu, item, item, 1, false, itemsList->coverElem);
     }
 }
 

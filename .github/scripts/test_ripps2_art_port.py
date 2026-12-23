@@ -32,6 +32,8 @@ with tempfile.TemporaryDirectory(prefix='ripps2-art-') as temp:
         shutil.copy(root / 'include' / h, t / 'include' / h)
     (t / 'include/opl.h').write_text('')
     (t / 'include/ioman.h').write_text('#define LOG(...) ((void)0)\n')
+    (t / 'fileXio_rpc.h').write_text(''.join(f'static inline int fileXio{name} {{ return -1; }}\n' for name in (
+        'Dopen(const char *)', 'Dclose(int)', 'Ioctl2(int, int, void *, unsigned, void *, unsigned)')))  # mass*: test_art_index_fatfs.py
     (t / 'kernel.h').write_text(r'''
 #include <dirent.h>
 #include <time.h>
@@ -50,7 +52,7 @@ static inline clock_t artTestClock(void) {
 static inline DIR *artTestOpen(const char *path) {
     ++sweeps;
     readsCount = 0;
-    const char *colon = strchr(path, ':'); /* massN: and pfs0: all read the one folder here */
+    const char *colon = strchr(path, ':'); /* mcN: and pfs0: all read the one folder here */
     return opendir(colon != NULL ? colon + 1 : path);
 }
 static inline dirent *artTestRead(DIR *dir) {
@@ -116,18 +118,17 @@ int main(void) {
     assert(artIndexMayExist(absentBgm) == 1 && sweeps == before + 1);
     assert(artIndexMayExistCached(absentBgm) == 1 && sweeps == before + 1);
     assert(artIndexMayExist(absentBgm) == 0 && sweeps == before + 2);
-    const int massBefore = sweeps;
-    assert(artIndexMayExist("mass0:ART/SLUS_123.45_COV.png") == 1 && sweeps == massBefore + 1);
-    assert(artIndexMayExist("mass0:ART/SLUS_000.00_COV.png") == 0 && sweeps == massBefore + 1);
-    assert(artIndexMayExistCached("mass0:ART/SLUS_000.00_BGM.ogg") == 0 && sweeps == massBefore + 1);
-    assert(artIndexFindPicture("mass0:ART/SLUS_123.45_COV", out, sizeof(out)) == -1);
-    /* A BDM hotplug drops the BDM listings and keeps every other device's. */
+    const int cardBefore = sweeps;
+    assert(artIndexMayExist("mc0:ART/SLUS_123.45_COV.png") == 1 && sweeps == cardBefore + 1);
+    assert(artIndexMayExist("mc0:ART/SLUS_000.00_COV.png") == 0 && sweeps == cardBefore + 1);
+    assert(artIndexMayExistCached("mc0:ART/SLUS_000.00_BGM.ogg") == 0 && sweeps == cardBefore + 1);
+    /* One device's listings are dropped, every other device's are kept. */
     assert(artIndexMayExistCached(absentBgm) == 0);
-    artIndexInvalidateDevice("mass");
-    assert(artIndexMayExistCached("mass0:ART/SLUS_000.00_BGM.ogg") == 1);
+    artIndexInvalidateDevice("mc");
+    assert(artIndexMayExistCached("mc0:ART/SLUS_000.00_BGM.ogg") == 1);
     assert(artIndexMayExistCached(absentBgm) == 0);
     const int afterScoped = sweeps;
-    assert(artIndexMayExist("mass0:ART/SLUS_000.00_COV.png") == 0 && sweeps == afterScoped + 1);
+    assert(artIndexMayExist("mc0:ART/SLUS_000.00_COV.png") == 0 && sweeps == afterScoped + 1);
     assert(artIndexMayExist(absentBgm) == 0 && sweeps == afterScoped + 1);
 
     /* Abort flag stops a sweep early without counting a failure or keeping an unusable slot. */
@@ -148,44 +149,44 @@ int main(void) {
        folder that is slow to list is one where every missing picture costs seconds. */
     slowSweep = true;
     const int slowSweeps = sweeps;
-    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 0 && sweeps == slowSweeps + 1);
-    assert(artIndexMayExist("mass0:SLOW/OTHER.png") == 0 && artIndexMayExist("mass0:SLOW/GAME_001_COV.png") == 1);
+    assert(artIndexMayExist("mc0:SLOW/MISSING.png") == 0 && sweeps == slowSweeps + 1);
+    assert(artIndexMayExist("mc0:SLOW/OTHER.png") == 0 && artIndexMayExist("mc0:SLOW/GAME_001_COV.png") == 1);
     assert(artIndexMayExist("SLOW/MISSING.png") == 0 && sweeps == slowSweeps + 2);
     unsigned int failedSlow = 0;
     artIndexDebug(nullptr, nullptr, &failedSlow);
     assert(failedSlow == failedBefore);
     slowSweep = false;
 
-    /* A folder listed after a hotplug takes a slot the hotplug emptied, not another device's listing. */
-    const char *const bdm[] = {"mass0:ART/NO.png", "mass1:ART/NO.png", "mass2:ART/NO.png", "mass3:ART/NO.png",
-                               "mass4:ART/NO.png", "mass5:ART/NO.png", "mass6:ART/NO.png"};
+    /* A folder listed after some were dropped takes a slot that emptied, not another device's listing. */
+    const char *const cards[] = {"mc0:ART/NO.png", "mc1:ART/NO.png", "mc2:ART/NO.png", "mc3:ART/NO.png",
+                                 "mc4:ART/NO.png", "mc5:ART/NO.png", "mc6:ART/NO.png"};
     const char *const hdd = "pfs0:ART/NO.png";
     artIndexInvalidate();
     assert(artIndexMayExist(hdd) == 0);
-    for (const char *path : bdm)
+    for (const char *path : cards)
         assert(artIndexMayExist(path) == 0);
     int held = 0;
     artIndexDebug(&held, nullptr, nullptr);
     assert(held == 8); /* every slot is taken, the HDD's first */
-    artIndexInvalidateDevice("mass");
-    assert(artIndexMayExist(bdm[0]) == 0);
+    artIndexInvalidateDevice("mc");
+    assert(artIndexMayExist(cards[0]) == 0);
     int listed = sweeps;
     assert(artIndexMayExist(hdd) == 0 && sweeps == listed);
     /* The same for a slot an aborted sweep left empty. */
     for (int i = 1; i < 6; i++)
-        assert(artIndexMayExist(bdm[i]) == 0);
+        assert(artIndexMayExist(cards[i]) == 0);
     artIndexSetAbortFlag(&abortFlag);
     abortAfterReads = 2;
-    assert(artIndexMayExist("mass6:SLOW/NO.png") == 1);
+    assert(artIndexMayExist("mc6:SLOW/NO.png") == 1);
     abortAfterReads = 0;
     abortFlag = 0;
     artIndexSetAbortFlag(nullptr);
-    assert(artIndexMayExist(bdm[6]) == 0);
+    assert(artIndexMayExist(cards[6]) == 0);
     listed = sweeps;
     assert(artIndexMayExist(hdd) == 0 && sweeps == listed);
     /* With no empty slot the next in turn is replaced. */
-    assert(artIndexMayExist("mass7:ART/NO.png") == 0 && sweeps == listed + 1);
-    for (const char *path : bdm)
+    assert(artIndexMayExist("mc7:ART/NO.png") == 0 && sweeps == listed + 1);
+    for (const char *path : cards)
         assert(artIndexMayExist(path) == 0 && sweeps == listed + 1);
     assert(artIndexMayExist(hdd) == 0 && sweeps == listed + 2);
 
@@ -230,126 +231,14 @@ int main(void) {
     artIndexNoteAbsent(gone);
     artIndexSetOwnerThread(8);
     assert(artIndexMayExist(gone) == 1 && artIndexMayExistCached(gone) == 0); /* a theme load always looks */
-
-    /* Paused mass* sweep resumes in place via pumpPending instead of restarting from entry 0,
-       and hasValidDir tracks completion. */
-    artIndexSetOwnerThread(7);
-    artIndexInvalidate();
-    artIndexSetAbortFlag(&abortFlag);
-    abortAfterReads = 2;
-    const int resumeSweeps = sweeps;
-    assert(artIndexHasValidDir("mass0:SLOW") == 0);
-    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1 && sweeps == resumeSweeps + 1);
-    assert(artIndexHasPending() == 1 && artIndexHasValidDir("mass0:SLOW") == 0);
-    abortAfterReads = 0;
-    abortFlag = 0;
-    artIndexSetAbortFlag(nullptr);
-    while (artIndexPumpPending(16))
-        ;
-    assert(artIndexHasPending() == 0 && artIndexHasValidDir("mass0:SLOW") == 1 && sweeps == resumeSweeps + 1);
-    assert(artIndexMayExistCached("mass0:SLOW/MISSING.png") == 0);
-    assert(artIndexMayExistCached("mass0:SLOW/GAME_001_COV.png") == 1);
-
-    /* Hard abort stops pumpPending mid-batch and discards pending state cleanly. */
-    artIndexInvalidate();
-    volatile int hardAbort = 0;
-    artIndexSetHardAbortFlag(&hardAbort);
-    artIndexSetAbortFlag(&abortFlag);
-    abortAfterReads = 2;
-    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1);
-    assert(artIndexHasPending() == 1 && artIndexPendingBusy() == 1);
-    abortAfterReads = 0;
-    abortFlag = 0;
-    hardAbort = 1;
-    assert(artIndexPumpPending(64) == 0);
-    assert(artIndexHasPending() == 0 && artIndexPendingBusy() == 0 && artIndexHasValidDir("mass0:SLOW") == 0);
-    hardAbort = 0;
-    artIndexSetHardAbortFlag(nullptr);
-
-    /* Requesting discard from another caller clears pending work on next pump/abort so pendingBusy drops to 0. */
-    abortAfterReads = 2;
-    assert(artIndexMayExist("mass0:SLOW/MISSING.png") == 1);
-    assert(artIndexHasPending() == 1 && artIndexPendingBusy() == 1);
-    abortAfterReads = 0;
-    abortFlag = 0;
-    artIndexRequestDiscardPending();
-    assert(artIndexCancelPendingRequested() == 1);
-    assert(artIndexPumpPending(64) == 0);
-    assert(artIndexHasPending() == 0 && artIndexPendingBusy() == 0 && artIndexCancelPendingRequested() == 0);
-    artIndexSetAbortFlag(nullptr);
     return 0;
 }
 ''')
     exe = t / 'artindex.exe'
-    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-I', str(t), str(t / 'main.cpp'),
-                    str(root / 'src/gfx/artindex.cpp'), '-o', str(exe)], check=True)
-    subprocess.run([str(exe)], cwd=temp, check=True)
-    # The real lookup on the real index, over one ART folder: what missing covers cost on a listed device.
-    (t / 'cold.cpp').write_text(r'''
-#include <assert.h>
-#include <stdio.h>
-#include <string.h>
-#include <strings.h>
-#include "include/artindex.h"
-#define ERR_BAD_FILE -1
-#define ERR_LOAD_ABORTED -8
-int sweeps, readsCount, abortAfterReads, clockCalls;
-volatile int abortFlag;
-bool invalidateDuringSweep, slowSweep;
-struct GSTEXTURE {};
-static int opens;
-static bool texLoadAbortRequested() { return abortFlag != 0; }
-static int texLoad(GSTEXTURE *, const char *path) {
-    ++opens;
-    FILE *file = fopen(strchr(path, ':') + 1, "r");
-    if (file == NULL)
-        return ERR_BAD_FILE;
-    fclose(file);
-    return 0;
-}
-''' + function(tex, 'static int texFindArt(') + r'''
-static int ask(const char *stem) { return texFindArt(nullptr, stem, !strncmp(stem, "mass", 4) || !strncmp(stem, "mmce", 4)); }
-static int cost() { const int both = opens * 100 + sweeps; opens = sweeps = 0; return both; }
-int main(void) {
-    char stem[64];
-    artIndexSetOwnerThread(7);
-    artIndexSetAbortFlag(&abortFlag);
-    /* A cover that is there is read at once, however cold the folder. */
-    assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
-    /* The first that is not there costs its own open and the one listing. No later one touches the device. */
-    assert(ask("mass0:ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 101);
-    for (int i = 1; i < 60; i++) {
-        snprintf(stem, sizeof(stem), "mass0:ART/SLUS_000.%02d_%s", i, i & 1 ? "COV" : "ICO");
-        assert(ask(stem) == ERR_BAD_FILE);
-    }
-    assert(cost() == 0);
-    assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
-    /* An icon can be the first to find out, and each device has its own folder. */
-    assert(ask("mass1:ART/SLUS_000.00_ICO") == ERR_BAD_FILE && cost() == 101);
-    assert(ask("mass1:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 0);
-    /* A scroll abort pauses the mass* listing and resumes it on the next miss without calling opendir again. */
-    artIndexInvalidateDevice("mass");
-    abortAfterReads = 2;
-    assert(ask("mass0:ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 101);
-    abortAfterReads = 0;
-    abortFlag = 0;
-    assert(ask("mass0:ART/SLUS_000.01_COV") == ERR_BAD_FILE && cost() == 100);
-    assert(ask("mass0:ART/SLUS_000.02_COV") == ERR_BAD_FILE && cost() == 0);
-    /* A cold BG on mass* also opens directly without blocking on a directory sweep first. */
-    artIndexInvalidateDevice("mass");
-    assert(ask("mass0:ART/SLUS_999.99_COV") == 0 && cost() == 100);
-    /* MMCE is never listed. */
-    assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 100);
-    assert(ask("mmce0:/ART/SLUS_000.00_COV") == ERR_BAD_FILE && cost() == 0);
-    return 0;
-}
-''')
-    exe = t / 'cold.exe'
-    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-I', str(t), str(t / 'cold.cpp'),
+    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-I', str(t), '-I', str(root), str(t / 'main.cpp'),
                     str(root / 'src/gfx/artindex.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=temp, check=True)
 print('ok   art index: real picture names and cached BGM misses from complete, current listings')
-print('ok   missing covers: the first one lists the folder, every later one is answered from RAM')
 
 alias = function(tex, 'int texArtAlias(')
 with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
@@ -365,17 +254,17 @@ with tempfile.TemporaryDirectory(prefix='ripps2-alias-') as temp:
 #define ERR_FILE_IO -9
 #define LOG(...) ((void)0)
 struct GSTEXTURE {};
-static int findQueries, mayExistQueries, cachedQueries, opens;
+static int findQueries, mayExistQueries, opens;
 static int noted;
 static char notedPath[256];
 static void artIndexNoteAbsent(const char *path) { ++noted; strcpy(notedPath, path); }
-static int artIndexMayExistCached(const char *) { ++cachedQueries; return 1; }
 static char last[256];
 static int artIndexFindPicture(const char *, char *, int) { ++findQueries; return -1; }
-static int artIndexMayExist(const char *) { ++mayExistQueries; return 1; }
+static int artIndexMayExist(const char *path) { ++mayExistQueries; return strncmp(path, "mass", 4) ? 1 : 4711; }
 static bool texLoadAbortRequested() { return false; }
-static int texLoad(GSTEXTURE *, const char *path) {
+static int texLoad(GSTEXTURE *, const char *path, int openMode) {
     ++opens;
+    assert(openMode == (strncmp(path, "mass", 4) ? 1 : 4711)); /* what the index said about it */
     strcpy(last, path);
     return strstr(path, "_BG.png") ? ERR_BAD_FILE : strstr(path, "_LGO.png") ? ERR_FILE_IO : 0;
 }
@@ -387,27 +276,26 @@ int main(void) {
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG"));
     assert(opens == 3 && !strcmp(last, "mass1:ART/ID_BG_00.png"));
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_PSBBN"));
-    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 1 && cachedQueries == 4);
+    assert(opens == 4 && !strcmp(last, "mass1:ART/PSBBN/ID.png") && findQueries == 0 && mayExistQueries == 4);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_COV"));
-    assert(findQueries == 0 && mayExistQueries == 1 && cachedQueries == 5 && opens == 5);
+    assert(findQueries == 0 && mayExistQueries == 5 && opens == 5);
     assert(!texDiscoverArt(nullptr, "mass0:ART/ID_COV"));
     assert(!texDiscoverArt(nullptr, "mass3:/OPL/ART/ID_COV"));
-    assert(findQueries == 0 && mayExistQueries == 1 && cachedQueries == 7 && opens == 7); // FAT/exFAT skip name lookup and check cached index first
+    assert(findQueries == 0 && mayExistQueries == 7 && opens == 7); // FAT/exFAT skip name lookup
     assert(!texDiscoverArt(nullptr, "pfs0:/ART/ID_COV"));
-    assert(findQueries == 1 && mayExistQueries == 2 && opens == 8);
-    /* MX4SIO (a massN: device) and MMCE have every picture name the others have, and MX4SIO's folder is listed on miss. */
+    assert(findQueries == 1 && mayExistQueries == 8 && opens == 8);
+    /* MX4SIO (a massN: device) and MMCE have every picture name the others have. */
     assert(!texDiscoverArt(nullptr, "mass1:ART/ID_BG") && !strcmp(last, "mass1:ART/ID_BG_00.png"));
-    assert(opens == 10 && mayExistQueries == 3 && cachedQueries == 9);
+    assert(opens == 10 && mayExistQueries == 10);
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG") && !strcmp(last, "mmce0:ART/ID_BG_00.png"));
-    assert(opens == 12 && findQueries == 1 && mayExistQueries == 4 && cachedQueries == 11);
+    assert(opens == 12 && findQueries == 1 && mayExistQueries == 12);
     /* The name that is not there is reported; the one that was found, and a busy card's failed read, are not. */
     noted = 0;
     assert(!texDiscoverArt(nullptr, "mmce0:ART/ID_BG"));
     assert(noted == 1 && !strcmp(notedPath, "mmce0:ART/ID_BG.png"));
     assert(texDiscoverArt(nullptr, "mmce0:ART/ID_LGO") == ERR_FILE_IO && noted == 1);
-    /* A cold icon is list-row art like a cover: it asks the cached index and never builds it on hit. */
     assert(!texDiscoverArt(nullptr, "mass2:ART/ID_ICO"));
-    assert(opens == 16 && mayExistQueries == 5 && cachedQueries == 15 && !strcmp(last, "mass2:ART/ID_ICO.png"));
+    assert(opens == 16 && mayExistQueries == 16 && !strcmp(last, "mass2:ART/ID_ICO.png"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG"), "mass0:ART/SLUS_123.45_BG_00"));
     assert(!strcmp(a("mass0:ART/SLUS_123.45_BG_00"), "mass0:ART/SLUS_123.45_BG"));
     assert(!strcmp(a("pfs0:ART/SLUS_123.45_SCR"), "pfs0:ART/SLUS_123.45_SCR_00"));
@@ -461,7 +349,6 @@ discover = function(tex, 'int texDiscoverArt(')
 assert discover.index('texFindArt(texture, path, caseInsensitive') < discover.index('texArtAlias(path'), 'alias must come after the asked-for name'
 find = function(tex, 'static int texFindArt(')
 assert 'artIndexFindPicture(' in find and '"%s.png"' in find and '.jpg' not in find and '.jpeg' not in find
-assert 'alignas(64) unsigned char buffer[4096]' in tex
 assert 'texLoadJpg' not in tex and 'jpeglib.h' not in tex
 # Theme images keep their single PNG probe.
 theme_load = function(tex, 'int texDiscoverLoad(')

@@ -44,12 +44,12 @@ void artIndexSetHardAbortFlag(volatile int *hardAbort);
 void artIndexAbortPending(void);
 void artIndexRequestDiscardPending(void);
 int artIndexCancelPendingRequested(void);
-int artIndexPendingBusy(void);
 int artIndexHasPending(void);
-int artIndexPumpPending(int maxEntries);
-int artIndexHasValidDir(const char *dir);
+int artIndexPumpPending(void);
 
-/* 1 = this file may exist, probe it normally. 0 = it is definitely NOT there, skip the open.
+/* 1 = this file may exist, probe it normally. 0 = it is definitely NOT there, skip the open. Any other value is
+ * for a file in a mass* folder's listing: open() given it as its mode goes straight to the file, where it would else
+ * read the folder up to it (vmc_alloc.h BDM_OPEN_AT).
  *
  * Takes the full path INCLUDING extension, e.g. "mass0:/ART/SLUS_123.45_COV.png". Lazily sweeps the
  * containing directory on first use. Returns 1 for anything it cannot answer with certainty, which
@@ -87,9 +87,12 @@ void artIndexInvalidate(void);
  * hotplug ("mass", menuUpdateHook), a remount of the HDD ("pfs", hddMountSupportHome) and a card that came back
  * ("mmce", probePresence).
  *
- * Scoped because listing a folder again costs a whole directory sweep: a USB hotplug keeps the APA HDD's. It does
- * not keep an exFAT HDD's, which is a massN: unit like any USB stick. */
+ * Scoped because listing a folder again costs a whole directory sweep: a USB hotplug keeps the APA HDD's, and those
+ * of every massN: drive that is still mounted, which its driver is asked about (ArtIndex::pump). */
 void artIndexInvalidateDevice(const char *prefix);
+
+/* The same as artIndexInvalidate, after the IOP was reset: the folders it held open there are gone. */
+void artIndexIopWasReset(void);
 
 /* Debug HUD: directories currently held, and how many probes this has answered as "absent" without
  * touching the device. Either argument may be NULL. */

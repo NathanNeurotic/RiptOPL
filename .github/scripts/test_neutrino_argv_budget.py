@@ -432,13 +432,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert result.returncode == 0, result.stdout + result.stderr
 
 
-# The disc handoff only needs the MMCE settle gate when its resolved Neutrino
-# runtime is on MX4SIO, which shares SIO2 with MMCE. Keep the notification and
-# any required settle ahead of the one-way menu teardown.
+# The disc handoff tells the MMCE card ahead of the one-way menu teardown.
 support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
 disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
-assert "const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);" in disc_launch
-assert disc_launch.index("sbNeutrinoAddHistory(") < disc_launch.index("mmceSendGameID(") < disc_launch.index("if (mx4sioRuntime && mmceGameIdSettle(5000, historyWritten) < 0)") < disc_launch.index("deinitEx(")
+assert disc_launch.index("sbNeutrinoAddHistory(") < disc_launch.index("mmceSendGameID(") < disc_launch.index("deinitEx(")
 
 menu = (root / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 native = menu.split("if (id == MENU_LAUNCH_PS2_DISC) {", 1)[1].split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC)", 1)[0]

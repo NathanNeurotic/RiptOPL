@@ -501,12 +501,8 @@ int PadManager::readOne(struct pad_data_t *pad, int *pollClean)
             emptyRun_ = 0;
     }
     if (padsRead > 0) {
-        if (newpdata != 0x0) // something
-            rcode = 1;
-        else
-            rcode = 0;
-
-        newpdata |= readLeftJoy(pad, newpdata);
+        newpdata |= readLeftJoy(pad, newpdata); // before the answer: scrolling with the stick is not idle
+        rcode = newpdata != 0;
 
         pad->oldpaddata = pad->paddata;
         pad->paddata = newpdata;

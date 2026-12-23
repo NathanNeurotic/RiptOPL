@@ -2,7 +2,6 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <sysmem.h>
 
 #include <bdm.h>
 #include "mbr_types.h"
@@ -34,7 +33,8 @@ int partitions_sanity_check_mbr(struct block_device *bd, master_boot_record *pMb
 
 int part_connect_mbr(struct block_device *bd)
 {
-    master_boot_record *pMbrBlock = NULL;
+    // RiptOPL: on the stack, not from the heap (see bd_cache_create). BDM's thread has 4 KB and used under 1 KB.
+    master_boot_record mbrBlock __attribute__((aligned(4))), *pMbrBlock = &mbrBlock;
     int rval = -1;
     int ret;
     int mountCount = 0;
@@ -48,20 +48,11 @@ int part_connect_mbr(struct block_device *bd)
     if (bd->sectorOffset != 0)
         return rval;
 
-    // Allocate memory for MBR partition sector.
-    pMbrBlock = AllocSysMemory(ALLOC_FIRST, sizeof(master_boot_record), NULL);
-    if (pMbrBlock == NULL) {
-        // Failed to allocate memory for mbr block.
-        M_DEBUG("Failed to allocate memory for MBR block\n");
-        return rval;
-    }
-
     // Read the MBR block from the block device.
     ret = bd->read(bd, 0, pMbrBlock, 1);
     if (ret < 0) {
         // Failed to read MBR block from the block device.
         M_DEBUG("Failed to read MBR sector from block device %d\n", ret);
-        FreeSysMemory(pMbrBlock);
         return rval;
     }
 
@@ -69,14 +60,12 @@ int part_connect_mbr(struct block_device *bd)
     if (pMbrBlock->boot_signature != MBR_BOOT_SIGNATURE) {
         // Boot signature is invalid, device is not valid MBR.
         M_DEBUG("MBR boot signature is invalid, device is not MBR\n");
-        FreeSysMemory(pMbrBlock);
         return rval;
     }
 
     // Check the first primary partition to see if this is a GPT protective MBR.
     if (pMbrBlock->primary_partitions[0].partition_type == MBR_PART_TYPE_GPT_PROTECTIVE_MBR) {
         // We explicitly fail to connect GPT protective MBRs in order to let the GPT driver handle it.
-        FreeSysMemory(pMbrBlock);
         return rval;
     }
 
@@ -86,7 +75,6 @@ int part_connect_mbr(struct block_device *bd)
     //Most likely a VBR
     if (valid_partitions == 0) {
         M_PRINTF("MBR disk valid_partitions=%d \n", valid_partitions);
-        FreeSysMemory(pMbrBlock);
         return -1;
     }
 
@@ -129,6 +117,5 @@ int part_connect_mbr(struct block_device *bd)
     // If one or more partitions were mounted then return success.
     rval = mountCount > 0 ? 0 : -1;
 
-    FreeSysMemory(pMbrBlock);
     return rval;
 }

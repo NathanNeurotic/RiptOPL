@@ -196,7 +196,7 @@ static void raHashLogClose(void) {}
 static int ioPutRequest(int mode,void *fn) {(void)mode;(void)fn;queue_count++;return queued_result;}
 static int sbLoadWatchList(const char *p,const char *s) {assert(!strcmp(p,"mc0:/OPL/"));assert(!strcmp(s,"SLUS_201.74"));return watch_count;}
 static void mmceSendGameID(const char *s,const char *p,int mode) {assert(!strcmp(s,"SLUS_201.74"));assert(p==NULL && mode==0);}
-static int sysAddHistoryRecord(const char *s) {assert(!strcmp(s,"SLUS_201.74") && !torn_down);return 1;}
+static void sysAddHistoryRecord(const char *s) {assert(!strcmp(s,"SLUS_201.74") && !torn_down);}
 static int igr_checks;
 static void sbEnsureIgrUsbDrivers(int compat) {assert(compat==0 && !torn_down);igr_checks++;}
 static void deinit(int a,int b) {assert(a==NO_EXCEPTION && b==IO_MODE_SELECTED_ALL);torn_down++;}
@@ -492,7 +492,7 @@ static bool discPadEmuDefaults(unsigned &pad, unsigned &macros)
 }
 // The IGR USB drivers are fetched while mc0: is still the boot card: before the MMCE switch.
 static void discCorePrepare() { assert(mmceCalls == 0); igrDrivers++; }
-static int sysAddHistoryRecord(const char *id) { assert(strcmp(id, "SLUS_201.74") == 0 && mmceCalls == 0); return 1; }
+static void sysAddHistoryRecord(const char *id) { assert(strcmp(id, "SLUS_201.74") == 0 && mmceCalls == 0); }
 static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); mmceCalls++; }
 static void deinit(int, int) { deinitCalls++; mmceCalls = 0; }
 static void LoadExecPS2(const char *elf, int argc, char **argv)

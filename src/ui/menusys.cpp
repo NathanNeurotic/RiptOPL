@@ -40,6 +40,7 @@
 #endif
 #include "include/texcache.h"
 #include "include/ioman.h"
+#include "include/mmcesupport.h"
 #include "include/sound.h"
 #include "include/gamesource.h"
 #include "include/favsupport.h"   // gFAVStartMode -- the Favourites tab counts as "something to show"
@@ -1128,7 +1129,7 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
         const char *name = gsOf(list)->startup(list, configId);
         if (name != NULL && name[0] != '\0') {
             char serial[VCD_ID_MAX];
-            cacheUpdateSelectedFocus(list, name, 1);
+            cacheUpdateSelectedFocus(list, name);
             gsOf(list)->ps1ArtId(list, configId, name, serial, sizeof(serial), true, true, true);
         }
     }
@@ -1756,6 +1757,8 @@ static void menuInitMainMenu(void)
     }
     if (hasWritableGames)
         submenuAppendItem(&mainMenu, -1, NULL, MENU_HIDE_GAMES, _STR_MANAGE_HIDDEN_GAMES);
+    if (gMMCEStartMode || gMMCEEnableGameID)
+        submenuAppendItem(&mainMenu, -1, NULL, MENU_MMCE, _STR_MMCE_BOOTCARD);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
 #ifdef RIPTOPL_UPDATER
     submenuAppendItem(&mainMenu, -1, NULL, MENU_UPDATE, _STR_UPDATE_CHECK);
@@ -3446,6 +3449,8 @@ void menuHandleInputMenu()
 #endif
         } else if (id == MENU_DRIVE_STATUS) {
             guiShowDriveStatus();
+        } else if (id == MENU_MMCE) {
+            mmceLoadBootCard();
         } else if (id == MENU_FILE_MANAGER) {
             if (menuCheckParentalLock() == 0) // it can delete and run anything
                 guiShowFileManager();
@@ -3575,7 +3580,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
         const char *name = gsOf(list)->startup(list, id);
         if (name != NULL && name[0] != '\0') {
             char serial[VCD_ID_MAX];
-            cacheUpdateSelectedFocus(list, name, 1);
+            cacheUpdateSelectedFocus(list, name);
             gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
         }
     }
@@ -3591,7 +3596,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
         if (name != NULL) {
             if (list->mode != FAV_MODE) {
                 char serial[VCD_ID_MAX];
-                cacheUpdateSelectedFocus(list, name, 1);
+                cacheUpdateSelectedFocus(list, name);
                 gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
             } else {
                 int ember = 0;
@@ -3612,8 +3617,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
     submenu_list_t *row = selected_item->item->current;
     config_set_t *rowConfig = menuConfigForRow(list, row);
-    if (info)
-        (void)thmPrepareInfoArtwork(elems, selected_item, row);
 
     while (elem) {
         if (backdrop && !thmIsBackdropElem(elems, elem)) {
@@ -3624,12 +3627,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
             elem->drawElem(selected_item, row, rowConfig, elem);
 
         elem = elem->next;
-    }
-    static unsigned int lastPrunedFocusEpoch;
-    const unsigned int curFocusEpoch = cacheArtFocusEpoch();
-    if (curFocusEpoch != lastPrunedFocusEpoch) {
-        lastPrunedFocusEpoch = curFocusEpoch;
-        cachePruneStaleVisibleArt();
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);

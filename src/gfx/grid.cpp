@@ -102,12 +102,12 @@ static image_cache_t *gridBackCache(const theme_element_t *elem)
 }
 
 // A game's back cover when it is in memory (asking for it when not), else NULL.
-static GSTEXTURE *gridBackTexture(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem, int priority)
+static GSTEXTURE *gridBackTexture(struct menu_list *menu, struct submenu_list *item, theme_element_t *elem)
 {
     image_cache_t *cache = gridBackCache(elem);
     if (cache == NULL || item->item.isFolder)
         return NULL;
-    GSTEXTURE *t = getGameImageTextureEx(cache, thmGetItemSource(menu, item), &item->item, priority);
+    GSTEXTURE *t = getGameImageTexture(cache, thmGetItemSource(menu, item), &item->item);
     return t != NULL && t->Mem != NULL ? t : NULL;
 }
 
@@ -366,7 +366,7 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
     }
     const bool leaving = (steps < 0);
     GSTEXTURE *texture = leaving ? getGameImageCached(image->cache, &item->item)
-                                 : getGameImageTexture(image->cache, thmGetItemSource(menu, item), &item->item);
+                                 : getGameImageTextureEx(image->cache, thmGetItemSource(menu, item), &item->item, ART_RANK_VISIBLE + steps);
     GSTEXTURE *art = texture != NULL && texture->Mem != NULL ? texture : NULL; // Cover Shape crops art only
     if (texture == NULL || texture->Mem == NULL) {
         if (gTheme->gridCoverless) {
@@ -621,16 +621,15 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
     int focused = !(sidebar && gGridSidebarOpen); // the covers have the pad
     int vignette = gCoverflowDimCovers ? 2 : gTheme->gridVignette;
 
-    // The selected cover first, at priority, so its neighbours cannot crowd it out of the queue.
+    // The selected cover is asked for first, so that it has a slot when the others take the last ones.
     mutable_image_t *selected = (mutable_image_t *)thmGetElemForItem(menu, item, elem)->extended;
-    GSTEXTURE *selFront = selected ? getGameImageTextureEx(selected->cache, thmGetItemSource(menu, item), &item->item, 1) : NULL;
-    // Its back cover once its front is there; keep it at secondary priority after visible art settles
-    // so an invisible back cover never preempts visible front covers on screen.
+    GSTEXTURE *selFront = selected ? getGameImageTextureEx(selected->cache, thmGetItemSource(menu, item), &item->item, ART_RANK_SELECTED) : NULL;
+    // Its back cover once its front is there and the cursor rests on it.
     GSTEXTURE *selBack = NULL;
     if (gTheme->gridFlip && selFront != NULL && selFront->Mem != NULL) {
         selBack = gridBackTextureCached(menu, item, elem);
-        if (selBack == NULL && (gridFlipTurn(item) != 0.0f || (guiInactiveFrames >= 2 && !cacheHasPendingForegroundArt())))
-            selBack = gridBackTexture(menu, item, elem, 0);
+        if (selBack == NULL && (gridFlipTurn(item) != 0.0f || guiInactiveFrames >= 2))
+            selBack = gridBackTexture(menu, item, elem);
     }
     gridFlipUpdate(item->item.isFolder ? NULL : item, selBack != NULL);
 
@@ -672,11 +671,12 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
     struct submenu_list *cell = menu->item->submenu;
     for (int i = 0; i < first && cell != NULL; i++)
         cell = cell->next;
-    struct submenu_list *pageFirst = cell;
+    struct submenu_list *pageFirst = cell, *pageLast = cell;
     float selX = 0.0f, selY = 0.0f;
     int shown = 0;
     for (int slot = 0; slot < perPage && cell != NULL; slot++, cell = cell->next) {
         float x = x0 + (slot % columns) * stepX, y = y0 + (slot / columns) * stepY + shiftY;
+        pageLast = cell;
         if (cell == item) {
             selX = x;
             selY = y;
@@ -684,7 +684,7 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
             continue; // drawn last, larger, over its neighbours
         }
         float turn = gridFlipTurn(cell); // a case left turned keeps its back
-        drawCell(menu, cell, elem, x, y, inDim, 100, turn, turn != 0.0f ? gridBackTexture(menu, cell, elem, 0) : NULL, activeVignette,
+        drawCell(menu, cell, elem, x, y, inDim, 100, turn, turn != 0.0f ? gridBackTexture(menu, cell, elem) : NULL, activeVignette,
                  abs(first + slot - index));
     }
     if (shown) {
@@ -706,31 +706,8 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
             drawFrameBorder((int)selX, (int)selY, drawnSelW, coverH, gTheme->selTextColor);
     }
 
-    // Track page/row scroll direction and warm the adjacent page into spare cache slots
-    // once the visible page's foreground art has settled.
-    static int sGridNavBackwards = 0;
-    if (getKeyPressed(KEY_UP) || getKeyPressed(KEY_L1))
-        sGridNavBackwards = 1;
-    else if (getKeyPressed(KEY_DOWN) || getKeyPressed(KEY_R1))
-        sGridNavBackwards = 0;
-
-    if (gridSlideFrom < 0 && !cacheHasPendingForegroundArt() && selected != NULL && selected->cache != NULL &&
-        !item->item.isFolder && selected->cache->count() > perPage + 2) {
-        item_list_t *list = static_cast<item_list_t *>(menu->item->userdata);
-        const char *selStartup = list != NULL ? gsOf(list)->startup(list, item->item.id) : NULL;
-        const int maxWarm = thmWarmRadius(list, selStartup, selected->cache->count(), selFront != NULL);
-        const int budget = selected->cache->count() - perPage - 2;
-        const int warmCount = budget < maxWarm ? budget : maxWarm;
-        struct submenu_list *cand = sGridNavBackwards ? (pageFirst != NULL ? pageFirst->prev : NULL) : cell;
-        for (int step = 0; step < warmCount && cand != NULL && cand != pageFirst; step++) {
-            if (!cand->item.isFolder) {
-                mutable_image_t *candImg = (mutable_image_t *)thmGetElemForItem(menu, cand, elem)->extended;
-                if (candImg != NULL && candImg->cache != NULL && candImg->cache->count() > perPage + 2 && !isHiddenArtworkCache(candImg->cache))
-                    getGameImageTextureEx(candImg->cache, thmGetItemSource(menu, cand), &cand->item, ART_REQUEST_LOOKAHEAD);
-            }
-            cand = sGridNavBackwards ? cand->prev : cand->next;
-        }
-    }
+    if (pageFirst != NULL)
+        thmReadAhead(menu, pageFirst, pageLast, perPage, false, elem);
 
     // Under the grid, clear of the selected cover's growth on the bottom row.
     int gridRight = x0 + (columns - 1) * stepX + drawnW / 2;

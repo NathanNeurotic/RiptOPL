@@ -16,6 +16,12 @@ I_ClearEventFlag
 I_WaitEventFlag
 thevent_IMPORTS_end
 
+thsemap_IMPORTS_start
+I_CreateSema
+I_SignalSema
+I_WaitSema
+thsemap_IMPORTS_end
+
 stdio_IMPORTS_start
 I_printf
 stdio_IMPORTS_end

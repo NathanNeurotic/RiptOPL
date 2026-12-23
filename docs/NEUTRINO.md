@@ -47,10 +47,9 @@ silently substituted.
 The original-disc path can send an MMCE GameID notification when the disc ID
 is available and **Send GameID on Launch** (off by default) is enabled for a
 slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
-a non-blocking warning and still notifies the card. An MX4SIO-hosted runtime
-uses the shared-SIO2 settle check on any BDM slot; other runtime locations
-(including `mmceN:`) do not incur proactive card-switch waits. ESR does not
-know the GameID until Neutrino initializes the disc.
+a non-blocking warning and still notifies the card. The launch does not wait for
+the card to switch. ESR does not know the GameID until Neutrino initializes the
+disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
 

@@ -48,17 +48,22 @@ struct block_device
 
 STUB_INTRMAN = r'''
 #pragma once
-static inline int CpuSuspendIntr(int *state) { *state = 0; return 0; }
-static inline int CpuResumeIntr(int state) { (void)state; return 0; }
+extern int intr_off;
+static inline int CpuSuspendIntr(int *state) { *state = intr_off; intr_off = 1; return 0; }
+static inline int CpuResumeIntr(int state) { intr_off = state; return 0; }
 '''
 
 STUB_SYSMEM = r'''
 #pragma once
+#include <assert.h>
 #include <stdlib.h>
 #define ALLOC_FIRST 0
 extern int alloc_fail; /* the harness sets it to make the next allocations fail */
-static inline void *AllocSysMemory(int mode, int size, void *ptr) { (void)mode; (void)ptr; return alloc_fail ? NULL : calloc(1, (size_t)size); }
-static inline int FreeSysMemory(void *ptr) { free(ptr); return 0; }
+/* The console's memory list is broken while a call changes it, and a thread that comes in meanwhile walks it for ever.
+   So every call needs interrupts off. */
+extern int intr_off;
+static inline void *AllocSysMemory(int mode, int size, void *ptr) { assert(intr_off); (void)mode; (void)ptr; return alloc_fail ? NULL : calloc(1, (size_t)size); }
+static inline int FreeSysMemory(void *ptr) { assert(intr_off); free(ptr); return 0; }
 '''
 
 HARNESS = r'''
@@ -73,6 +78,7 @@ static int fail_from = -1, fail_to = -1; /* read of any sector in [from, to] fai
 static int short_reads;                  /* reads return at most this many sectors (0 = off) */
 static int device_reads;
 int alloc_fail; /* read by the sysmem stub */
+int intr_off;
 
 static int dev_read(struct block_device *bd, u64 sector, void *buffer, u16 count)
 {

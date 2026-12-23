@@ -25,6 +25,7 @@
 #include <loadcore.h>
 #include <thbase.h>
 #include <thevent.h>
+#include <thsemap.h>
 #include <stdio.h>
 #include <sysclib.h>
 #ifdef ATA_USE_DEV9
@@ -67,6 +68,7 @@ IRX_ID(MODNAME, 2, 7);
 
 static int ata_devinfo_init = 0;
 static int ata_evflg = -1;
+static int ata_lock = -1; /* FORK: see sceAtaExecCmd() */
 
 // Workarounds
 static u8 ata_dvrp_workaround = 0; // Please read the comments in _start().
@@ -261,6 +263,14 @@ static int ata_create_event_flag(void)
     return CreateEventFlag(&event);
 }
 
+static int ata_create_lock(void)
+{
+    iop_sema_t sema = {0};
+
+    sema.initial = sema.max = 1;
+    return CreateSema(&sema);
+}
+
 int _start(int argc, char *argv[])
 {
 #ifdef ATA_USE_DEV9
@@ -321,8 +331,8 @@ int _start(int argc, char *argv[])
 #endif
 #endif
 
-    if ((ata_evflg = ata_create_event_flag()) < 0) {
-        M_PRINTF("Couldn't create event flag, exiting.\n");
+    if ((ata_evflg = ata_create_event_flag()) < 0 || (ata_lock = ata_create_lock()) < 0) {
+        M_PRINTF("Couldn't create event flag or lock, exiting.\n");
         goto out;
     }
 
@@ -508,7 +518,6 @@ static int ata_device_select(int device)
     return ata_wait_bus_busy();
 }
 
-/* Export 6 */
 /*
     28-bit LBA:
         sector  (7:0)    -> LBA (7:0)
@@ -518,7 +527,7 @@ static int ata_device_select(int device)
 
     48-bit LBA just involves writing the upper 24 bits in the format above into each respective register on the first write pass, before writing the lower 24 bits in the 2nd write pass. The LBA bits within the device field are not used in either write pass.
 */
-int sceAtaExecCmd(void *buf, u32 blkcount, u16 feature, u16 nsector, u16 sector, u16 lcyl, u16 hcyl, u16 select, u16 command)
+static int ata_exec_cmd(void *buf, u32 blkcount, u16 feature, u16 nsector, u16 sector, u16 lcyl, u16 hcyl, u16 select, u16 command)
 {
 #ifdef ATA_USE_DEV9
     USE_ATA_REGS;
@@ -758,8 +767,7 @@ static int ata_dma_complete(void *buf, u32 blkcount, int dir)
 }
 #endif
 
-/* Export 7 */
-int sceAtaWaitResult(void)
+static int ata_wait_result(void)
 {
 #ifdef ATA_USE_DEV9
     USE_SPD_REGS;
@@ -840,6 +848,31 @@ finish:
     if (res)
         M_PRINTF("error: ATA failed, %d\n", res);
 
+    return res;
+}
+
+/* Export 6 */
+/* FORK: one command at a time, from here to the end of sceAtaWaitResult(). Two threads send commands: fileXio's, and
+   BDM's, which tries every partition without a known file system again whenever a drive appears. When one cut into the
+   other, ata_dma_complete() waited for sectors that never came, in a loop that kept the controllers' servers from
+   running, and the menu froze. */
+int sceAtaExecCmd(void *buf, u32 blkcount, u16 feature, u16 nsector, u16 sector, u16 lcyl, u16 hcyl, u16 select, u16 command)
+{
+    int res;
+
+    WaitSema(ata_lock);
+    if ((res = ata_exec_cmd(buf, blkcount, feature, nsector, sector, lcyl, hcyl, select, command)) != 0)
+        SignalSema(ata_lock);
+
+    return res;
+}
+
+/* Export 7 */
+int sceAtaWaitResult(void)
+{
+    int res = ata_wait_result();
+
+    SignalSema(ata_lock);
     return res;
 }
 
@@ -1105,6 +1138,7 @@ int ata_device_sector_io64(int device, void *buf, u64 lba, u32 nsectors, int dir
         }
 
         for (retries = 3; retries > 0; retries--) {
+            WaitSema(ata_lock); /* FORK: the direction and the DMA enable bit belong to the command as well */
 #ifdef ATA_USE_DEV9
 #ifdef ATA_GAMESTAR_WORKAROUND
             /* Due to the retry loop, put this call (for the GameStar workaround) here instead of the old location. */
@@ -1113,8 +1147,10 @@ int ata_device_sector_io64(int device, void *buf, u64 lba, u32 nsectors, int dir
 #endif
 #endif
 
-            if ((res = sceAtaExecCmd(buf, chunk, 0, len, sector, lcyl, hcyl, select, command)) != 0)
+            if ((res = ata_exec_cmd(buf, chunk, 0, len, sector, lcyl, hcyl, select, command)) != 0) {
+                SignalSema(ata_lock);
                 break;
+            }
 
 #ifdef ATA_USE_DEV9
 #ifdef ATA_GAMESTAR_WORKAROUND
@@ -1126,10 +1162,11 @@ int ata_device_sector_io64(int device, void *buf, u64 lba, u32 nsectors, int dir
 #endif
 #endif
 
-            res = sceAtaWaitResult();
+            res = ata_wait_result();
 
             /* In v1.04, this was not done. Neither was there a mechanism to retry if a non-permanent error occurs. */
             SPD_REG16(SPD_R_IF_CTRL) &= ~SPD_IF_DMA_ENABLE;
+            SignalSema(ata_lock);
 
             if (res != ATA_RES_ERR_ICRC)
                 break;
