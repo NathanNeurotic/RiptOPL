@@ -3785,28 +3785,32 @@ static int letterCount, letterSel, letterStart; // letterCount is 0 while the me
 static int letterKey;
 static bool letterRuns;
 
-// Not in an unsorted list or one with a single letter: L1 / R1 go on turning pages there. The folders and the last
-// played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted by
-// tag first, so there the letters start again with each tag.
+// Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
+// the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted
+// by tag first, so there the letters start again with each tag.
 static bool menuLettersOpen(int key)
 {
     const menu_item_t *page = selected_item->item;
     item_list_t *list = static_cast<item_list_t *>(page->userdata);
-    int count = 0, number = 0;
+    const submenu_list_t *row = libViewSorted(list->mode) ? page->submenu : NULL;
+    const char *before = "";
+    int count = 0, tagBefore = 0;
     letterSel = letterStart = 0;
-    if (libViewSorted(list->mode))
-        for (const submenu_list_t *row = page->submenu; row != NULL && count < (int)(sizeof(letters) / sizeof(letters[0])); row = row->next, number++) {
-            char *letter = letters[count].text;
-            if (row->item.isFolder || row->item.lastPlayed)
-                strcpy(letter, row->item.isFolder ? "/" : "*");
-            else
-                titleLetter(submenuSortText(row, list), letter);
-            if (count == 0 || strcmp(letter, letters[count - 1].text) != 0)
-                letters[count++].row = number;
-            if (row == page->current)
-                letterSel = letterStart = count - 1;
-        }
-    if (count < 2)
+    for (int number = 0; row != NULL && count < (int)(sizeof(letters) / sizeof(letters[0])); row = row->next, number++) {
+        char *letter = letters[count].text;
+        const bool front = row->item.isFolder || row->item.lastPlayed;
+        const char *title = front ? "" : submenuSortText(row, list);
+        const int tag = titleLetter(title, letter);
+        if (front)
+            strcpy(letter, row->item.isFolder ? "/" : "*");
+        if (count == 0 || strcmp(letter, letters[count - 1].text) != 0 || tag != tagBefore || strncasecmp(title, before, tag) != 0)
+            letters[count++].row = number;
+        if (row == page->current)
+            letterSel = letterStart = count - 1;
+        before = title;
+        tagBefore = tag;
+    }
+    if (count < 2 || row != NULL)
         return false;
     letterCount = count;
     letterKey = key;

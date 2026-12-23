@@ -65,8 +65,8 @@ hold the button; **Left / Right** stops it and picks a letter. Let go, and the l
 A tag in front, such as the `[APP]` of an app, does not count. The list is sorted by tag first, so the letters start again
 with each tag.
 
-It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, a held L1 or R1 keeps
-turning pages.
+It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, or with a single
+letter, a held L1 or R1 keeps turning pages.
 
 ### Notes on individual buttons
 
