@@ -291,7 +291,7 @@ protocol pick retain their previous SMB fallback.
 | --- | --- | --- |
 | RA Mode | The PC client: Xerabora (the default) or Caduceus. | `ra_mode` |
 | RA companion IP | Optional: the PC client's own address. 0.0.0.0 (the default) uses the SMB or HTTP server's address, or xeRAbora discovery. | `ra_host_ip` |
-| [RetroAchievements](https://retroachievements.org/) telemetry | The master switch, Off by default. Off launches games as a standard edition does, with two exceptions: UDPFS games still default to Neutrino, and the [in-game reset](IGR.md) in games on this kit's Neutrino stays. | `ra_telemetry` |
+| [RetroAchievements](https://retroachievements.org/) telemetry | The master switch, Off by default. Off launches games as a standard edition does, with two exceptions: the games in the UDPFS lists still default to Neutrino, and the [in-game reset](IGR.md) in games on this kit's Neutrino stays. | `ra_telemetry` |
 | [RetroAchievements](https://retroachievements.org/) badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
 | RA mark in game list | Prefix puts "RA " before the name, Suffix puts " [RA]" after it. | `ra_badge_suffix` |
 | Experimental achievement cards | Off by default; needs telemetry. On: an unlock shows a small text card instead of the gold pulse. | `ra_experimental_cards` |
