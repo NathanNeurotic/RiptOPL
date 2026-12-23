@@ -2,9 +2,9 @@
 
 Those four screens drew their text as one unbounded line, so a long translation ran past the
 message rules and off the screen (YAOPL 6a091fc, Roman Kelesidis). This compiles the real
-guiDrawWrappedLines/guiDrawMsgText from src/ui/guimodal.cpp with a fixed-width font stub and checks
+drawWrappedLines/guiDrawMsgText from src/ui/guimodal.cpp with a fixed-width font stub and checks
 that every line fits between the rules, that a one-line message stays at its old position, and
-that each of the four screens draws through the wrapping helper.
+that each of the four screens draws through a wrapping helper.
 """
 from pathlib import Path
 import re
@@ -37,8 +37,8 @@ for path, signature in (('src/ui/guiwait.cpp', 'void guiRenderTextScreen('),
                         ('src/ui/guisettings.cpp', 'static int guiConfirmVideoMode('),
                         ('src/ui/guimodal.cpp', 'void RemoveSettingsPrompt::draw(')):
     body = body_of(path, signature)
-    if body and 'guiDrawMsgText(' not in body:
-        failures.append(signature + ' does not wrap its text through guiDrawMsgText')
+    if body and 'guiDrawMsgText(' not in body and 'guiDrawMessage(' not in body:
+        failures.append(signature + ' does not wrap its text through guiDrawMsgText or guiDrawMessage')
     if re.search(r'fntRenderString\([^;]*usedHeight >> 1, ALIGN_CENTER[^;]*\);', body):
         failures.append(signature + ' still draws its text as one unbounded line')
 
@@ -46,6 +46,7 @@ harness = r'''
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+typedef int u64; /* the stub theme's colour */
 enum { ALIGN_CENTER = 1, MENU_ITEM_HEIGHT = 20, CHAR_W = 8 };
 static struct {int fonts[1], usedHeight, textColor;} theme = {{0}, 448, 1}, *gTheme = &theme;
 static int gGuiScreenWidth = 640;
@@ -123,7 +124,7 @@ if not failures:
     if compiler is None:
         failures.append('no C++ compiler for the harness')
     else:
-        functions = (function_text(modal, 'int guiDrawWrappedLines(') +
+        functions = (function_text(modal, 'static int drawWrappedLines(') +
                      function_text(modal, 'int guiDrawMsgText('))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

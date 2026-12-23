@@ -88,7 +88,7 @@ int gEnableAmbientEffects = 1;
 // The launch cover: whether the selected game's cover is in memory, and what the animation drew.
 #include "include/guiscreens.h"
 ScreenManager gScreens;
-int gGuiScreenWidth = 640, gGuiScreenHeight = 448;
+int gGuiScreenWidth = 640, gGuiScreenHeight = 480;
 float PlasmaBackground::smoothStep(float t) const
 {
     return t;
@@ -96,9 +96,11 @@ float PlasmaBackground::smoothStep(float t) const
 static int coverResident;
 static int coverDraws;
 static int rects;
-int menuRenderLaunchCover(float in)
+static int coverEnd;
+int menuRenderLaunchCover(float in, int end)
 {
-    CHECK(lockDepth == 1 && in >= 0.0f && in <= 1.0f);
+    CHECK(lockDepth == 1 && in >= 0.0f && in <= 1.0f && end > 0 && end <= gGuiScreenHeight);
+    coverEnd = end;
     coverDraws += coverResident;
     return coverResident;
 }
@@ -106,6 +108,10 @@ void rmDrawRect(int, int, int, int, u64)
 {
     CHECK(lockDepth == 1);
     rects++;
+}
+int fntScaleFontSize(int size)
+{
+    return size;
 }
 #ifndef GS_SETREG_RGBA
 #define GS_SETREG_RGBA(r, g, b, a) ((u64)(r) | ((u64)(g) << 8) | ((u64)(b) << 16) | ((u64)(a) << 24))
@@ -166,6 +172,31 @@ int main()
     CHECK(guiLaunchFrameHeld() && guiLaunchTransitionPlayed());
     guiFrameId++; // an intervening error prompt must not be left on screen
     CHECK(!guiLaunchFrameHeld() && guiLaunchTransitionPlayed());
+
+    // A message during the start stands below the cover. A short one leaves the cover in place, a long one moves it up:
+    // all of the way before the message is drawn, which can be only once.
+    const int rest = gGuiScreenHeight * 7 / 10;
+    for (int lines = 3; lines <= 10; lines += 7) {
+        const int text = lines * MENU_ITEM_HEIGHT / 2;
+        guiMarkLaunchTransitionPlayed(1);
+        for (int drawn = 1; drawn <= 2; drawn++) {
+            resetCounts();
+            gui.startFrame();
+            const int middle = gui.drawLaunchPage(lines);
+            CHECK(frames == (drawn == 1 ? LIFT_FRAMES : 0) && lockDepth == 1);
+            CHECK(lines == 3 ? coverEnd == rest : coverEnd < rest);
+            CHECK(coverEnd <= middle - text && middle + text <= 410);
+            gui.endFrame(false);
+        }
+    }
+    // The start goes on: no second animation, the cover back in place in both buffers, and nothing more when it is.
+    resetCounts();
+    gui.playLaunchTransition();
+    CHECK(frames > 2 && shows == 0 && launchBegins == 0 && coverEnd == rest && guiLaunchFrameHeld());
+    resetCounts();
+    gui.playLaunchTransition();
+    CHECK(frames == 0 && guiLaunchFrameHeld());
+
     guiMarkLaunchTransitionPlayed(0);
     CHECK(!guiLaunchFrameHeld() && !guiLaunchTransitionPlayed());
     CHECK(lockDepth == 0);

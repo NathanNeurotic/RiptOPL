@@ -132,7 +132,7 @@ enum ERROR_CODE {
 #define COMPAT_MODE_3 0x04  // Unhook Syscalls: supported by both OPL and Neutrino
 #define COMPAT_MODE_4 0x08  // Skip Videos: OPL core only (PSS/Bink video skip)
 #define COMPAT_MODE_5 0x10  // Emulate DVD-DL: OPL core only; Neutrino MODE5 is NOP
-#define COMPAT_MODE_6 0x20  // Disable IGR: OPL core only
+#define COMPAT_MODE_6 0x20  // Disable IGR: OPL core, and the RA kit's Neutrino
 #define COMPAT_MODE_7 0x40  // Neutrino only: fix game buffer overrun (-gc=7)
 #define COMPAT_MODE_8 0x80  // Slow Reads: Accurate Reads with DVD media at the CD rate (~900KB/s), OPL core only
 #define COMPAT_MODE_9 0x100 // Seek Delay: wait like a disc seek before a read that jumps (IOPCORE_COMPAT_SEEK_DELAY), OPL core only; not Neutrino MODE9

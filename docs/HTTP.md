@@ -46,7 +46,7 @@ On the PC, run an HTTP server meeting the profile above, with your ISOs under it
 and put a `games.csv` beside them. [Docmine17](https://github.com/Docmine17)'s `http_server.py` does exactly this and defaults to
 port **1100**.
 
-On the console, set **Network Connectivity** to **Manual** or **Auto** in **Game Sources**, then open **Settings → Network**:
+On the console, set **Network Connectivity** to **Manual** or **Auto** under **Settings → Devices → Start modes**, then open **Settings → Network**:
 
 | Row | What it is |
 | --- | --- |
@@ -166,12 +166,11 @@ then reports a disc error. It will not sit there reconnecting forever.
 * **`src/httpcatalog.c` and `tools/pc/http/catalog_reference.py` are one contract.** The fixtures in
   `tools/pc/http/fixtures/` hold them to it and `tools/pc/http/tests/compare_catalog.py` proves it. Change one,
   change all three, in the same commit.
-* **Run the host tests.** `sh tools/tools/pc/http/tests/run.sh` compiles the real sources and exercises the
+* **Run the host tests.** `sh tools/pc/http/tests/run.sh` compiles the real sources and exercises the
   parsers directly — header framing, range validation, truncation, and every catalog fixture in
   three line-ending forms.
 * **`modules/network/common/httpstream.inc` is shared** by the menu RPC module and the in-game
-  cdvdman driver. Both IRX rules depend on it in the top-level Makefile, because make cannot see
-  inside a sub-make and a stale IRX otherwise builds clean locally and fails CI.
+  cdvdman driver, so a change there has to work in both.
 * **The two lwIP stacks are not interchangeable.** `MSG_DONTWAIT` is `0x08` on the menu path and
   `0x40` in SMSTCPIP, and SMSTCPIP exports no `select`, so the in-game reader polls against a
   deadline instead.

@@ -9,7 +9,7 @@ For the button map, see [CONTROLS.md](CONTROLS.md).
 
 ## Language
 
-**Settings → Language** holds the one menu-language picker and the **OSD Defaults** action. The picker
+**Settings → System → Language** holds the one menu-language picker and the **OSD Defaults** action. The picker
 changes RiptOPL's interface. OSD Defaults opens the editor for the console language, screen size and
 video mode the OPL core passes to games; it changes neither the menu language nor the console's own
 OSDSYS settings. Per-game overrides stay in each game's settings, and leaving the global editor no longer
@@ -20,7 +20,7 @@ hides them. Back and L1/R1 keep edits for the session; **Save Changes** keeps th
 
 ## Theme selection
 
-**Settings → Theme Settings → Theme** picks the theme: `<OPL>` or a disk theme from `THM/`, a `thm_<Name>` folder
+**Settings → Theme & Artwork → Theme → Theme** picks the theme: `<OPL>` or a disk theme from `THM/`, a `thm_<Name>` folder
 or one `thm_<Name>.tar` file (see [Theme engine](THEME_ENGINE.md), one-file themes).
 **Theme View** picks how it draws your games: **List**, **Coverflow (3)** or **Coverflow (5)** (the
 centered carousel with 3 or 5 covers), **PSBBN Flow** (the PSBBN Definitive Project Game Collection look) or **Grid** (rows and columns of
@@ -35,9 +35,9 @@ separate settings. A configuration that saved the former `<Coverflow>` or `<PSBB
 `coverflow_count=3` or `5`, the keys earlier builds used, so an older configuration keeps its count
 and the Layout Settings page no longer has a Cover Count row.
 
-**Settings → Interface → Library** picks **Pages** (every device keeps its own tab) or **All Games
+**Settings → Library → Lists → Library** picks **Pages** (every device keeps its own tab) or **All Games
 List** (one page with the games of every started device; see [Game library](GAME-LIBRARY.md#all-games-list)).
-It works with every view and is the same `all_games` setting as **Game Sources → All Games List**.
+It works with every view and is saved as `all_games`.
 
 **Alternate Background** shows the theme's second background when its author gave one
 (`alt=` in `conf_theme.cfg`; idea: [KrahJohlito](https://github.com/KrahJohlito)), so one theme can ship two looks. It is Off on fresh
@@ -46,7 +46,7 @@ a theme with `alt=` is reloaded when the setting changes. Per-game background ar
 theme's picture while a game is selected. See
 [THEME_ENGINE.md, Alternate background](THEME_ENGINE.md#alternate-background-alt--this-fork).
 
-**Boot Theme Wait** in Theme Settings is how many seconds (0 to 10) the start-up screen waits
+**Boot Theme Wait** (Settings → Theme & Artwork → Theme) is how many seconds (0 to 10) the start-up screen waits
 for your saved theme while the drive that holds it is still starting up, so the built-in theme does not show
 for a moment first. It is Off (0) on fresh configurations: the menu opens right away and the saved theme
 replaces the built-in one as soon as its drive is up. Saved as `boot_theme_wait`; 6 is the old fixed wait.
@@ -62,12 +62,11 @@ and a message says why. The info pages keep the theme's own background, and per-
 (Background Art) still wins while a game is selected. It is Off on fresh configurations and saved as
 `wallpaper=1`; changing it reloads the theme. *Not yet tested on hardware.*
 
-**Ambient Effects**, under User Wallpaper in Theme Settings, draws a seamless 24-second crystal light
+**Ambient Effects** (Settings → Theme & Artwork → Background) draws a seamless 24-second crystal light
 scene over the built-in PSBBN backdrop and per-game background art, and over the Start menu, settings
 and dialog plasma. Foreground elements stay above the effect. Launching a game or app adds a 0.7-second
 convergence before the fade. **Off** keeps the static backdrops and original fade. On by default and
 saved as `ambient_effects=1`.
-*Not yet tested on hardware.*
 
 In the flow views, Left/Right browse covers. Coverflow shows devices in a left vertical list and
 Up/Down switches them immediately; PSBBN Flow keeps its existing device navigation. Grid wraps between
@@ -78,13 +77,12 @@ L1/R1 move 2 titles in Coverflow (3), 4 in Coverflow (5) and 1 in PSBBN Flow; Li
 25-frame glide. All four views share the editable palette, artwork and audio settings.
 Theme authors declare views with `views=` and `<view>.` blocks; see the
 [Theme Engine reference](THEME_ENGINE.md#views-multi-view-themes--this-fork). Idea and design: [KrahJohlito](https://github.com/KrahJohlito).
-**NOT TESTED on hardware.**
 
 ---
 
 ## Menu font size
 
-**Settings → Interface → Font Size.** Choose from **50% through 150% in 5% increments**
+**Settings → Display → Text → Font Size.** Choose from **50% through 150% in 5% increments**
 (21 settings). **100%** is the default, based on 17-pixel menu text. Each percentage scales the
 standard size to the nearest whole pixel; adjacent percentages may therefore render identically
 where both round to the same pixel size.
@@ -99,7 +97,7 @@ spacing recalculated. Explicit custom-theme point sizes stay unchanged.
 
 ## Button glyphs
 
-**Settings → Theme Settings → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**. A fresh install starts on **White**; a choice already saved is kept.
+**Settings → Theme & Artwork → Theme → Button Glyphs.** Choose **Theme**, **Built-in**, **Standard** or **White**. A fresh install starts on **White**; a choice already saved is kept.
 
 These are the button pictures in the hint bar. **Theme** uses the theme's own glyphs, or the set its
 `glyph_set` key names. Each of the other choices replaces the glyphs on every theme. **Built-in** is the
@@ -112,7 +110,7 @@ built-in set. **Standard** and **White** are additional built-in glyph sets (cre
 
 ## Show Legend
 
-**Settings → Interface → Show Legend** (requested by Berion). **Off** hides the button
+**Settings → Display → Text → Show Legend** (requested by Berion). **Off** hides the button
 legend at the bottom of the menu and of the game info page in every theme; the buttons keep working. **On**,
 the default, draws it as the theme lays it out (its `hints_*` keys). The change shows on the next frame and is
 saved as `show_legend=0`. *Not yet tested on hardware.*
@@ -121,7 +119,7 @@ saved as `show_legend=0`. *Not yet tested on hardware.*
 
 ## List Title and Description
 
-**Settings → Theme Settings → List Title and Description.** Choose **Theme**, **On** or **Off**.
+**Settings → Theme & Artwork → Theme → List Title and Description.** Choose **Theme**, **On** or **Off**.
 
 Some themes show the `Title` and `Description` from each game's CFG beside the game list. **Theme**, the
 default, shows them the way the theme sets them, and a theme can leave them off its list pages with
@@ -139,7 +137,7 @@ Credit: [akilluminati47](https://gitlab.com/akilluminati247). Theme authors can 
 
 ## Menu video modes
 
-**Settings → Interface → Video Mode** sets the signal the **menu** uses. Games are not affected; they
+**Settings → Display → Screen → Video Mode** sets the signal the **menu** uses. Games are not affected; they
 use their own mode, or GSM, described in [GSM.md](GSM.md). After a change, **hold** Accept to keep the new
 mode; a tap does nothing, and Back or 10 seconds goes back to the old one (see
 [Keeping a new video mode](CONTROLS.md#keeping-a-new-video-mode)). Holding **Triangle + Cross** at
@@ -167,7 +165,7 @@ instead of starting in Auto and switching. The FLICKER FILTER and 448-line modes
 
 ## Folder browsing
 
-**Settings → General & System → Browse Folders in Game List.** Off by default.
+**Settings → Library → Start-up → Browse Folders in Game List.** Off by default.
 
 With it on, subfolders of `CD/` and `DVD/` appear in the game list as browsable entries instead of
 the loader flattening everything into one long list.
@@ -198,7 +196,7 @@ Turning the setting on simply has no effect on those pages.
 
 ## Parental lock
 
-**Parental Lock Password**, on **Settings → General & System**. Sets a password that must be entered
+**Parental Lock Password**, on **Settings → System → General**. Sets a password that must be entered
 before configuration can be changed. Leave it blank to disable the lock.
 
 ### What it actually gates
@@ -235,7 +233,7 @@ at the community forums for it.
 
 ## Background music and sound effects
 
-**Settings → Audio Settings.**
+**Settings → Sound.**
 
 ### Background music
 
@@ -274,7 +272,7 @@ If the game has no track, or the file is not valid Ogg Vorbis, RiptOPL plays the
 opens:
 
 1. `<theme>/sound/bgm.ogg` — a disk theme's own music.
-2. The **Default Theme Music** path from Audio Settings.
+2. The **Default Theme Music** path from Settings → Sound.
 3. `bgm.ogg` in RiptOPL's own folder — **the built-in `<OPL>` theme only**, in every view. On an APA
    hard disk home (`__common/OPL` or `+OPL`) the file is `THM/bgm.ogg`; on every other device it sits
    directly in the folder RiptOPL started from. A disk theme never falls through to this.

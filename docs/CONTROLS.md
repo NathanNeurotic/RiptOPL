@@ -4,11 +4,11 @@ Every button RiptOPL responds to, in one place.
 
 Two settings change what you read below, so check them first if the tables do not match your console:
 
-* **Select Button** (*Settings → Controller Settings*) swaps which face button confirms. The tables use
+* **Select Button** (*Settings → Controller*) swaps which face button confirms. The tables use
   **Cross = confirm, Circle = back**, which is the default everywhere except **Japanese consoles**,
   where RiptOPL starts with Circle as confirm to match the regional convention. If Circle is your
   select button, swap those two everywhere, including the Settings screens.
-* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme Settings → Theme View*, or hold L3) change the navigation on
+* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme & Artwork → Theme → Theme View*, or hold L3) change the navigation on
   the game list. The layouts are given below.
 
 ---
@@ -112,7 +112,7 @@ A row that cannot be changed right now is drawn at half strength, label included
 controls are all hidden takes no line. A page too long for the screen shows a scroll bar. The
 **right stick** slides the page to look further down without moving the cursor; the D-pad or a
 confirm brings the cursor back into view, and the confirm acts on its row at once. Backing out of a submenu lands on the button that
-opened it. Credit: [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED on hardware.
+opened it. Credit: [akilluminati47](https://gitlab.com/akilluminati247).
 
 ### Settings screens
 
@@ -167,7 +167,8 @@ These work inside a running game. Hold all four shoulder buttons, then press the
 
 The console's own power button also works: **one press** powers off, **two presses** reset.
 
-This is In-Game Reset. It does not apply under the Neutrino core, and it can be turned off per game
+This is In-Game Reset. Under the Neutrino core it works in RetroAchievements editions only and restarts the console
+(no screenshot, no `IGR Path`). It can be turned off per game
 with compatibility Mode 6. Full detail, including the limitations, is in [IGR.md](IGR.md).
 
 ---
@@ -225,7 +226,7 @@ can't show leaves you looking at a black screen, so pressing buttons blind can't
 ## Rumble
 
 RiptOPL can give a short vibration when you move the cursor, confirm, or go back. It is controlled by
-**Controller Vibration in Menus** in *Settings → Controller Settings*, and is off on a fresh install.
+**Controller Vibration in Menus** in *Settings → Controller*, and is off on a fresh install.
 
 It needs a **DualShock in analog mode** — with the analog light off, the controller has no motors
 available and the setting does nothing. Third-party pads and most adapters vary in whether they

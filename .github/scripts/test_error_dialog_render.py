@@ -12,5 +12,5 @@ start = source.index('void MessageBoxScreen::draw()')
 draw = source[start:source.index('\n}', start) + 2]
 assert 'guiShow()' not in draw, 'a context-free message box must not render the active menu'
 assert 'diaRenderUI(ui_,' in draw, 'a supplied UI stays visible behind the box'
-assert 'ui_ ? SETUI_MSG_OVER : SETUI_MSG_PLASMA' in draw, 'context-free errors get an opaque background'
+assert 'behind = ui_ ? SETUI_MSG_OVER : SETUI_MSG_PLASMA;' in draw and 'drawMessage(wrapped_, lines_, behind)' in draw, 'context-free errors get an opaque background'
 print('PASS: error dialogs avoid active-menu rendering; supplied UI context preserved')

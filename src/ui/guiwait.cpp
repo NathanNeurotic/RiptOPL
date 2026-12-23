@@ -289,9 +289,7 @@ void guiRenderTextScreen(const char *message, bool drawMenu, bool updaterWait)
     // caller chose what sits behind them (guiMsgBox with a ui, the prompts over the settings
     // background); the video-mode, remove-settings and cheat-selection screens went opaque too.
     // Keep the theme's existing plasma texture while the updater is moving data.
-    setuiMessageFrame(updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA);
-
-    guiDrawMsgText(message);
+    guiDrawMessage(message, updaterWait ? SETUI_MSG_STILL_PLASMA : SETUI_MSG_PLASMA);
 
     /* One read of each per frame (the I/O worker rewrites them): the check, clamp and division use the same values. */
     const int barTotal = guiWaitBarTotal, barDone = guiWaitBarDone;

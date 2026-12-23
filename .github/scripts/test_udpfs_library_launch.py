@@ -248,7 +248,6 @@ static int vcdResolvePopstarter(const char *root, char *elf, int size) {
     snprintf(elf, size, "udpfs:/POPS/POPSTARTER.ELF"); return 1;
 }
 static void vcdDescribePopstarterLookup(const char*, char *elf, int size) { snprintf(elf, size, "missing"); }
-static int vcdInstallPopstarterMc(const char *root) { assert(!strcmp(root, udpfsPrefix)); events.push_back(2); return 0; }
 static int vcdInstallPopsUdpfsNet(const char *pops) { assert(!strcmp(pops, "udpfs:/POPS/")); ++configs; return configError; }
 static int ps2_ip[4], ps2_netmask[4], ps2_gateway[4], netStops;
 static void udpfsConnectedServer(int ip[4]) { ip[0] = 10; ip[1] = 13; ip[2] = 24; ip[3] = 200; }
@@ -283,7 +282,7 @@ int main() {
     source.launchVcd(&item, nullptr, nullptr); source.launchVcd(&item, "", nullptr);
     source.launchVcd(&item, "POPSTARTER", nullptr); assert(events.empty());
     // Network only: the config pair, POPSTARTER and the driver pair all come from the server.
-    assert(launch() && equips == 1 && configs == 1 && (events == std::vector<int>{1, 2, 3, 4, 5, 6, 7}));
+    assert(launch() && equips == 1 && configs == 1 && (events == std::vector<int>{1, 3, 4, 5, 6, 7}));
     assert(launch(VCD_BDMA_UDPFS) && equips == 0 && configs == 1);    // an equipped pair is not recopied
     assert(launch(VCD_BDMA_UDPFS, 0) && equips == 0);                  // manual pair, auto-equip off
     assert(!launch(0, 0) && error == _STR_POPS_UDPFS_DRIVER_NOT_READY);

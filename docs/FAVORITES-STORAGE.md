@@ -52,4 +52,4 @@ memory-card, BDM, MMCE, HDD and network filesystem acceptance remains separate.
 page or All Games is on, or Sort Games is **Last played**. It is saved the same way, one write in place. A `recents.bin` the device cannot read is never
 replaced; one that reads but is cut short or not understood is replaced by the next launch, as the
 list is rebuilt by playing.
-See [Game library](GAME-LIBRARY.md) for what reads it. NOT TESTED on hardware.
+See [Game library](GAME-LIBRARY.md) for what reads it.

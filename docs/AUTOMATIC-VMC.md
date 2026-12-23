@@ -1,6 +1,6 @@
 # Automatic VMC creation
 
-In **Settings → Game Launching**, enable **Create VMC on First Launch** to create
+In **Settings → PS2 Games → Starting**, enable **Create VMC on First Launch** to create
 and assign an 8 MB card when a PS2 game's slot 1 has no card assigned. The option
 defaults off and is saved as `auto_create_vmc`. It applies to menu launches,
 including PS2 Favorites, on all three ps2build editions. It does not change

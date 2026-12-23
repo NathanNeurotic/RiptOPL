@@ -1,6 +1,6 @@
 # DESR DVR: discovery and launch contract
 
-Off by default. With Game Sources > **DESR DVR ISOs (experimental)** on, the HDD page checks the
+Off by default. With **DESR DVR ISOs (experimental)** on (Settings → Devices → Start modes), the HDD page checks the
 DVRP capability bit (`SPD_CAPS_DVR`). Only a PSX DESR has it, so ordinary PS2 models never load a
 module or touch a partition. On a DESR the page loads `dvrdrv` and `dvrfile` once, mounts
 `dvr_hdd0:__xcontents` and `__xdata` read-only as `dvr_pfs0:`/`dvr_pfs1:`, and lists the `.iso`

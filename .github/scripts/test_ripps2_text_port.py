@@ -64,6 +64,26 @@ static int fntCalcDimensions(int id, const char *s) /* 10 a Latin character, 20 
 run('wrap', mocks + wrap + '\n' + shape_main.split('/* ---- wrap ---- */')[1])
 print('ok   fntWrapText: words, hard breaks, over-wide words, CJK breaks, full buffer')
 
+# At other display widths a word is not a whole number of screen units wide. Rounding each one down made a line wider
+# than its box, and the drawing cut its last letters ("shows what c|an" on a PS2, File Manager).
+run('wrapscale', mocks.replace('{ return x; }', '{ return (x * 640) / 1000; }') + wrap + '''
+#include <assert.h>
+int main(void)
+{
+    char out[256], *line = out;
+    int lines = fntWrapText(0, "it is as if we do go on to me or by us so no at be he in my of up", 200, out, sizeof(out));
+    for (int i = 0; i < lines; i++) {
+        char *end = strchr(line, '\\n');
+        if (end != NULL)
+            *end = '\\0';
+        assert(rmUnScaleX(fntCalcDimensions(0, line)) <= 200);
+        line = end + 1;
+    }
+    return 0;
+}
+''')
+print('ok   fntWrapText: no line is wider than its box at any display width')
+
 render = function(fnt, 'int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, size_t height, const char *string, u64 colour)')
 assert render.index('calcDimensionsLocked(font, string)') < render.index('txtShape(string, shaped, sizeof(shaped), 1)'), 'measure, then shape for drawing'
 assert 'txtZeroWidth(run.codepoint)' in render
