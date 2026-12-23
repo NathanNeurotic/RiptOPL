@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Neutrino tidak mendukung format file ini, menjalankan dengan core <OPL>
   NEUTRINO_NOT_FOUND: ELF Neutrino tidak ditemukan, menjalankan dengan core <OPL>
-  UDPBD_NEEDS_STATIC_IP: UDPBD membutuhkan IP PS2 statis. Atur di Setingan > Jaringan (DHCP sedang aktif).
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD memakai IP statis PS2 yang tersimpan dan mewajibkannya; pilihan DHCP Anda tetap untuk SMB/HTTP."
   NEUTRINO_SETTING_NA: Pengaturan ini tidak digunakan dengan core Neutrino.
   POPSTARTER_NOT_FOUND: POPSTARTER.ELF tidak ditemukan
   POPSTARTER_SMB_MISSING: Persyaratan SMB POPSTARTER tidak terpenuhi
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Gagal menulis konfigurasi jaringan POPSTARTER ke kartu memori.
   VCD: PS1
   VCD_ON: Menampilkan game PS1
-  VCD_OFF: Menampilkan game disc
+  VCD_OFF: "Menampilkan game PS2"
   NEUTRINO_ARGS: Argumen Launch Neutrino
-  HINT_NEUTRINO_ARGS: 'Flag Neutrino tambahan, dipisah spasi (misal -mt=dvd). Global berlaku untuk semua game; per-game ditambahkan di atasnya. Awali flag dengan $ untuk menonaktifkan tanpa menghapus.'
+  HINT_NEUTRINO_ARGS: "Opsi lanjutan Neutrino. Global berlaku untuk semua game; opsi per game ditambahkan. Extra menerima opsi lain yang didukung. Tanda $ di depan opsi mematikannya tanpa menghapusnya."
   NEUTRINO_VIDEO: Video Neutrino
   HINT_NEUTRINO_VIDEO: Paksa mode video output GS Neutrino (-gsm). Off mempertahankan default game.
   NEUTRINO_PATH: Path ELF Neutrino
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Direktori Kerja (-cwd)
   NARGS_CFG: Config (-cfg)
   NARGS_ELF: Boot ELF (-elf)
-  NARGS_ATA0: Image ATA0 (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: Image ATA1 (-ata1)
+  NARGS_ATA0: "Image HDD Virtual (-ata0)"
+  NARGS_ATA0ID: "ID HDD Virtual (-ata0id)"
+  NARGS_ATA1: "Image HDD Virtual 2 (-ata1)"
   NARGS_EXTRA: Argumen Tambahan
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: perangkat dan ISO game, kompatibilitas dan VMC game, mode video yang dipilih"
   ENABLE_ART_TAR: Arsip .tar sampul
   DISABLE_ALL: Nonaktifkan Semua
   BOOT_LOADING_CONFIG: Memuat pengaturan...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: Konfigurasi jaringan POPSTARTER sudah ada. Ganti dengan pengaturan ini?
   POPS_KEEP_EXISTING: Pertahankan yang ada
   POPS_REPLACE: Ganti
-  GSM_1080P_WARNING: PERINGATAN -- memaksa 1080p bersifat eksperimental dan belum diverifikasi. Mungkin tidak ada gambar sama sekali atau, pada sebagian perangkat, membebani konsol. Lanjutkan dengan risiko Anda sendiri.
+  GSM_1080P_WARNING: "PERINGATAN -- 1080p progresif paksa memakai raster GSM di luar standar. Ini berjalan di perangkat asli, tetapi layar Anda mungkin tidak menampilkan gambar. Risiko ditanggung sendiri."
   GSM_1080P_PROCEED: Paksa 1080p untuk gim ini?
-  GSM_1080P_SURE: Anda yakin? Mode 1080p eksperimental akan diterapkan pada gim ini.
+  GSM_1080P_SURE: "Anda yakin? Game ini akan berjalan dalam 1080p progresif paksa."
   CUSTOM_SETTINGS_PATH: Jalur pengaturan khusus
   HINT_CUSTOM_SETTINGS_PATH: Menyimpan pengaturan ke folder pilihan Anda, mis. mass0:/OPL. Biarkan kosong untuk memakai folder tempat OPL dijalankan. Perangkat dimuat saat dibutuhkan, jadi tidak harus terpasang saat Anda mengetik.
   PERGAME_MIXED_SETTINGS: Per gim + global
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: Tidak ada image cakram PS1 di folder gim Ember ini.
   VIEW_APPS: Menampilkan aplikasi
   EMBER_DISPLAY: Mode tampilan Ember
-  HINT_EMBER_DISPLAY: Mode keluaran yang dipakai Ember untuk gim PS1. 240p atau 480p ditulis ke settings.txt di folder EMBER pada perangkat yang diluncurkan. Bawaan menghapus pengaturan itu lagi, berikut berkasnya jika tidak berisi apa pun selain itu.
+  HINT_EMBER_DISPLAY: "Mode keluaran Ember untuk game PS1, ditulis ke settings.txt di folder EMBER pada perangkat game. 480p memerlukan komponen atau HDMI. Default tidak menyentuh pengaturan yang ditulis sendiri; memilihnya setelah perubahan menghapusnya lagi."
   LOGOART: "Logo Game"
   HINT_LOGOART: "Menampilkan logo game (<ID>_LGO) saat digunakan oleh tema. Mematikannya juga menyembunyikan gambar bawaan tanpa mengubah sampul, gambar cakram, atau latar belakang."
   BDM_GAMES: Game BDM
@@ -351,7 +351,7 @@ translations:
   NEUTRINO_AUTO_ELF: Boot ELF Otomatis (-elf)
   HINT_NEUTRINO_PATH: 'Di mana neutrino.elf berada? <belum diatur> = Perangkat game -> mc0/mc1. Jalur lengkap khusus dicoba lebih dulu. Contoh: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Tampilan Game PS2/PS1
-  HINT_GAME_VIEW_MODE: Semua menampilkan game PS2 dan PS1 bersama dan L3 berganti Semua, PS1, PS2. PS2 atau PS1 hanya menampilkan jenis itu dan mematikan L3. APPS dan Game Berbintang memakai aturan tampilannya sendiri.
+  HINT_GAME_VIEW_MODE: "Both memakai halaman terpisah untuk PS2 dan PS1, dan L3 berpindah di antaranya. Mixed menggabungkannya, dan L3 bergilir antara Mixed, PS2 dan PS1. PS2 atau PS1 mengunci filter. Menahan L3 tetap mengganti tampilan jika tema punya beberapa. Aplikasi dan Favorit punya filter sendiri."
   VIEW_MIXED: Menampilkan game PS2 + PS1
   VIEW_PS1_ELF: Menampilkan aplikasi ELF PS1
   APPS_DISPLAY: Tampilan Aplikasi
@@ -474,9 +474,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Atur kata sandi kunci orang tua, kalau tidak game ini tidak akan terkunci.
   SAVE_ICONS: Ikon Simpanan 3D
   HINT_SAVE_ICONS: Menampilkan ikon simpanan game yang dipilih, berputar, di tempat yang disediakan tema. Membaca VMC milik game lebih dulu, lalu kartu memori.
-  HINT_NET_PROTOCOL: 'Layanan jaringan yang dipakai RiptOPL: share SMB, UDPFS, UDPBD, atau HTTP. Pengaturan yang sama dengan di Sumber Game. Beralih dari layanan yang sudah berjalan butuh mulai ulang.'
+  HINT_NET_PROTOCOL: "Layanan jaringan yang dipakai RiptOPL: share SMB, UDPFS, UDPBD, HTTP atau ekspor NFS. Beralih dari layanan yang sudah berjalan memerlukan mulai ulang."
   HINT_UDPFS_ACCESS: Hanya UDPFS. File membaca ISO lepas dari folder game di server; IMG membaca image disk sebagai drive. SMB dan HTTP selalu memakai File, UDPBD selalu IMG.
-  HINT_SMB_VERSION: Versi SMB yang dipakai untuk berbicara dengan share PC.
+  HINT_SMB_VERSION: "SMB2 untuk Windows, Samba, NAS, atau kartu SMBv2/SMBv3 di PS2 Servers (naik ke SMB 3 jika server memintanya). SMBv1 untuk kartu SMBv1 di PS2 Servers atau server lama."
   HINT_NET_ADVANCED: Membuka Mode Link Ethernet dan Port SMB untuk diedit.
   HINT_ETH_LINK_MODE: Memaksa kecepatan link jaringan dan duplex. Biarkan Otomatis kecuali link terus putus.
   HINT_IP_ADDR_TYPE: Statis memakai alamat di bawah; DHCP meminta ke router-mu. UDPFS dan UDPBD selalu memakai Statis.
@@ -519,7 +519,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Gambar yang dimuat: sampul, gambar disk, latar, dan ikon simpanan.'
   HINT_COLORS_BUTTON: Warna teks, sorotan, dialog, dan latar.
   HINT_NOTIFICATIONS: Pemberitahuan singkat saat file konfigurasi, tema, atau bahasa dimuat.
-  HINT_AUTOSORT: Mengurutkan daftar game dari A ke Z. Mati mempertahankan urutan saat ditemukan.
+  HINT_AUTOSORT: "A ke Z mengurutkan daftar menurut judul. Terakhir dimainkan menaruh 10 game terakhir di depan, yang terbaru paling atas, lalu sisanya A ke Z di bawahnya. Mati mempertahankan urutan saat ditemukan."
   HINT_AUTOREFRESH: Menambahkan game dari perangkat yang baru dihubungkan tanpa penyegaran manual.
   HINT_COVERART: Memuat sampul dari folder ART.
   HINT_DISCART: Menampilkan gambar disk (<ID>_ICO). Mati menyembunyikan disk tetapi mempertahankan sampul dan latar.
@@ -546,7 +546,7 @@ translations:
   HINT_BDMCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (16 = 32 KB). Juga dipakai untuk HDD Internal (exFAT), PC CARD CF, dan UDPFS. 0 mematikannya. Biarkan 16 kecuali ada game yang bermasalah."
   HINT_HDDCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (8 = 16 KB). 0 mematikannya. Biarkan 8 kecuali ada game yang bermasalah."
   HINT_SMBCACHE: "Hanya berpengaruh saat game berjalan, dan tidak ada hubungannya dengan daftar game. Pembacaan disk kecil oleh game diambil dari buffer sebanyak blok 2 KB ini (16 = 32 KB). 0 mematikannya. Biarkan 16 kecuali ada game yang bermasalah."
-  HINT_CORE_LOADER: Inti untuk game ini jika keduanya didukung. SMB/HTTP hanya <OPL>. Bawaan mengikuti Peluncuran Game. Pada UDPFS/UDPBD, Bawaan berarti Neutrino.
+  HINT_CORE_LOADER: "Core untuk game ini bila keduanya bisa. HTTP hanya untuk <OPL>. Default mengikuti Loader Core Bawaan di Game PS2."
   HINT_DMA_MODE: Mode transfer HDD internal untuk game ini. Turunkan jika game tersendat atau macet.
   HINT_DNAS_GAMEID: ID disk untuk game online DNAS. Muat dari Disk membacanya dari disk asli.
   HINT_LOAD_FROM_DISC: Membaca ID DNAS dari disk asli di drive.
@@ -637,9 +637,9 @@ translations:
   HINT_NARGS_CWD: 'Folder yang dianggap game sebagai miliknya. Kosong: bawaan Neutrino.'
   HINT_NARGS_CFG: 'File konfigurasi Neutrino milikmu sendiri (-cfg). Kosong: milik Neutrino.'
   HINT_NARGS_ELF: 'Menjalankan ELF ini alih-alih file boot yang ditunjuk disk. Kosong: milik game sendiri.'
-  HINT_NARGS_ATA0: Image HDD yang dipasang Neutrino sebagai HDD internal konsol, untuk game yang memakai HDD (-ata0).
-  HINT_NARGS_ATA0ID: File ID yang menyertai image HDD itu (-ata0id).
-  HINT_NARGS_ATA1: Image HDD kedua (-ata1).
+  HINT_NARGS_ATA0: "File image dari hard drive PS2, untuk game yang memakainya. Simpan di perangkat tempat game itu berada dan isi path-nya di sana, misalnya HDD/hdd0.img. Tidak bisa untuk game di HDD internal, SMB, atau NFS."
+  HINT_NARGS_ATA0ID: "File ID dari HDD virtual. Game tidak memerlukannya, hanya software yang memeriksa drive asli, seperti HDD-OSD."
+  HINT_NARGS_ATA1: "Image hard drive kedua. Neutrino menerimanya, tetapi sejauh ini hanya menjalankan yang pertama."
   HINT_NARGS_EXTRA: Flag Neutrino lainnya, dipisahkan spasi, dikirim setelah semua yang di atas. RiptOPL selalu menambahkan -bsd dan -dvd untuk drive dan ISO game, -mc0 dan -mc1 untuk VMC-nya, -gsm untuk mode videonya, dan mode kompatibilitas milik game. Flag yang punya baris sendiri di atas (seperti -logo) dipindah ke baris itu saat disimpan, dan tetap dikirim.
   NETBOOT_RESTART_NOW: Protokol jaringan berubah setelah mulai ulang. Simpan pengaturan dan mulai ulang OPL sekarang?
   HINT_GSM_DEFAULTS_BUTTON: Perbaikan mode video yang didapat setiap game kecuali punya pengaturan GSM sendiri.
@@ -659,7 +659,7 @@ translations:
   HINT_OSD_VMODE: Mode video yang diberikan ke game.
   DNAS_ID: ID DNAS
   THEME_VIEW: "Tampilan Tema"
-  HINT_THEME_VIEW: "Cara tema menampilkan game Anda: List, Coverflow, PSBBN Flow atau Grid. Tahan L3 di halaman utama untuk beralih. Tema tanpa tampilan itu memakai tampilan bawaannya."
+  HINT_THEME_VIEW: "Cara tema menampilkan game Anda: List, Coverflow dengan 3 atau 5 cover, PSBBN Flow, Grid atau Grid (7x2) dengan 14 cover per halaman. Tahan L3 di halaman utama untuk mengganti. Tema tanpa tampilan itu memakai tampilan bawaannya."
   BOTH: Keduanya
   NET_READ_ONLY_VMC: "Server UDPBD/UDPFS ini hanya-baca, jadi VMC tidak dapat digunakan di sana. Game menyimpan ke memory card asli."
   SETNAV_DEVICES: "Perangkat"
@@ -840,7 +840,7 @@ translations:
   GRID_COMPACT: Rapat
   LIBRARY: Pustaka
   LIBRARY_PAGES: Halaman
-  HINT_LIBRARY: Halaman memberi tiap perangkat tab sendiri. Daftar semua game menaruh game dari setiap perangkat aktif, PS2, PS1, dan aplikasi, dalam satu halaman. Sama dengan Daftar semua game di Sumber Game.
+  HINT_LIBRARY: "Halaman memberi tiap perangkat tab sendiri. Daftar semua game menaruh game dari setiap perangkat aktif, PS2, PS1, dan aplikasi, dalam satu halaman."
   VMC_EXPORT_PSU: Salin keluar sebagai PSU
   HINT_VMC_EXPORT_PSU: Menyalin simpanan yang dipilih ke folder sebagai satu berkas .psu, format simpanan yang dipakai uLaunchELF, EMS, dan Apollo. Kartu tidak diubah.
   VMC_SAVES_ERR_PSU: Berkas .psu ini terpotong atau bukan simpanan PS2.
@@ -1056,6 +1056,105 @@ translations:
   COLOR_TEAL: "Hijau Kebiruan"
   COLOR_PINK: "Merah Muda"
   COLOR_GRAY: "Abu-abu"
+  UPDATE_LANGUAGES_ASK: "Perbarui juga berkas bahasa Anda agar cocok dengan versi ini?"
+  UPDATE_LANGUAGES_FAILED: "Berkas bahasa tidak dapat diunduh. Berkas tidak diubah."
+  UPDATE_LANGUAGES_PARTIAL: "%d dari %d berkas bahasa diperbarui. Sisanya tidak dapat ditulis."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino hanya menjangkau SMB lewat port 445. Neutrino tetap dimulai; jika share tidak terjangkau, atur game ke core OPL."
+  NEUTRINO_NET_VMC_WARN: "Neutrino tidak dapat menulis VMC di share jaringan. Mulai Neutrino tanpa VMC? Save akan masuk ke kartu memori."
+  UPDATE_LANGUAGES_NONE: "Rilis ini tidak memiliki satu pun berkas bahasa Anda. Berkas tidak diubah."
+  NFS_EMBER_EXPORT: "Ekspor Ember"
+  HINT_NFS_EMBER_EXPORT: "Opsional. Ekspor dengan folder EMBER untuk game PS1 Ember dan folder ART-nya: /export di server yang sama, atau server:/export di server lain (alamat IP atau nama NetBIOS). Kosong: game Ember dibaca dari Ekspor NFS."
+  NEUTRINO_FRAGMAP_FAILED: "Letak berkas game ini di drive tidak dapat dibaca (kesalahan %d). Periksa drive di PC; peluncuran dibatalkan."
+  DIAGNOSTICS_DEVICES: "Perangkat"
+  DIAGNOSTICS_HARDWARE: "Perangkat keras"
+  DIAGNOSTICS_EMBER: "Bawaan Ember"
+  HINT_DIAGNOSTICS_SECTION: "Pilih baris ini, lalu ganti bagian dengan Kiri atau Kanan. Pilih lagi untuk kembali ke baris lain."
+  SMB_EMBER_SHARE: "Share Ember"
+  HINT_SMB_EMBER_SHARE: "Opsional. Share kedua di server yang sama, dengan pengguna dan kata sandi yang sama, berisi folder EMBER untuk game PS1 Ember dan folder ART-nya. Kosong: game Ember dibaca dari Share."
+  RA_PATCHES: "Patch game"
+  RA_PATCH_NONE: "Klien PC tidak punya patch untuk versi game ini."
+  RA_PATCH_LOOKUP_FAILED: "Patch tidak dapat dicari. Periksa image dan koneksi xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Patch game memerlukan image PS2 lokal dan core OPL."
+  RA_PATCH_REMOVE: "Katalog patch tidak tersedia. Hapus patch yang tersimpan?"
+  RA_PATCH_SAVED: "Patch disimpan."
+  RA_PATCH_REMOVED: "Patch tersimpan dihapus."
+  RA_PATCH_SAVE_FAILED: "Patch tersimpan tidak dapat diperbarui."
+  RA_PATCH_IMAGE_CHANGED: "Patch tersimpan dilewati. Periksa versi game di Patch game."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino tidak dapat menjalankan format ini. Pilih <OPL> di Loader Core game untuk bermain tanpa pencapaian."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "ELF Neutrino tidak ditemukan. Pasang folder neutrino dari paket RA atau pilih <OPL> untuk bermain tanpa pencapaian."
+  ERR_FRAGMENTED_COUNT: "Terlalu terfragmentasi untuk core OPL (%d fragmen, batas %d) -- defragmentasi di PC; peluncuran dibatalkan."
+  ERR_GAME_FILE_EMPTY: "Berkas game di drive kosong. Salin lagi; peluncuran dibatalkan."
+  MODE9: "Mode 9"
+  HINT_MODE9: "Jeda pencarian -- menunggu selama disc asli (sekitar 60-400 ms, menurut jarak) sebelum pembacaan yang melompat, untuk game yang crash atau kehilangan suara dari perangkat cepat. Selalu aktif untuk Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "Cover masih dimuat. Coba lagi pembaruannya setelah selesai."
+  UPDATE_ERR_IO_QUEUE: "Pembaruan tidak dapat dimulai karena antrean I/O sibuk. Coba lagi."
+  ENABLEPNACH: "Patch PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Terapkan patch PCSX2 .pnach dari PATCHES/ ke ELF ini, tanpa mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino terhubung lewat port 445, bukan port SMB yang diatur. Server harus menyediakan SMB yang cocok di sana. Tetap coba Neutrino?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Server SMB tidak menerima satu pun versi SMB yang dipakai RiptOPL (2.0.2 sampai 3.0.2). Atur minimumnya ke SMB2 atau SMB3_00, bukan SMB3 (hanya 3.1.1)."
+  CRT_FILTER: "Filter CRT"
+  HINT_CRT_FILTER: "Menggambar garis pindai di atas menu agar layar datar tampak seperti CRT. Game tidak berubah."
+  CLOCK_SECONDS: "Hidup, dengan detik"
+  SHOW_TEMPERATURE: "Suhu konsol"
+  HINT_SHOW_TEMPERATURE: "Menampilkan suhu konsol (sensor pengendali CD/DVD) di menu Start dan di tempat yang diatur tema. Beberapa konsol tidak melaporkannya."
+  MODE10: "Mode 10"
+  HINT_MODE10: "Hanya Neutrino -- pembacaan disc cepat (-gc=0). Dapat membantu game yang tersendat atau lambat dimuat"
+  SHOW_CLOCK_MENUS: "Jam"
+  HINT_SHOW_CLOCK_MENUS: "Menampilkan jam di menu Start, serta tanggal dan jam di menu utama di tempat yang diatur tema (DateTimeText). Memakai zona dari Tanggal dan waktu."
+  LANG_CACHE_ASK: "Simpan salinan lokal bahasa ini untuk dipakai tanpa jaringan?"
+  LANG_CACHE_FAILED: "Bahasa tidak disalin. Periksa ruang kosong atau salin bahasa ke sebelah ELF. Pilihan Anda tetap berlaku."
+  LANG_CACHE_FONT_MISSING: "Bahasa disimpan, tetapi font-nya tidak. Tanpa jaringan sebagian karakter bisa hilang. Salin font ke sebelah berkas bahasa."
+  LANG_CACHE_FONT_ASK: "Salin juga font-nya? Pilih Tidak untuk menghemat ruang; tanpa jaringan sebagian karakter bisa hilang."
+  PANELCOLOR: "Kotak menu"
+  HINT_PANELCOLOR: "Warna kotak di belakang menu dan daftar. Sebelum diubah, warnanya mengikuti Warna background. Atur Ulang Warna mengembalikannya."
+  PANEL_OPACITY: "Kepekatan kotak menu"
+  HINT_PANEL_OPACITY: "Seberapa pekat kotak di belakang menu dan daftar. Nilai rendah membuat latar terlihat."
+  POPS_UDPFS_NET_ERR_IO: "Kesalahan saat menulis pengaturan jaringan UDPFS POPSTARTER ke kartu memori."
+  LAUNCH_NEUTRINO_DISC: "Luncurkan disc dengan Neutrino"
+  DISC_NEUTRINO_MISSING: "Neutrino tidak ditemukan. Pasang paket lengkap atau atur Path ELF Neutrino."
+  DISC_ESR_RUNTIME: "Berkas ESR tidak lengkap. Pasang paket Neutrino terbaru yang lengkap, termasuk ketiga modul ESR."
+  DISC_NEUTRINO_ARGS: "Argumen disc tidak cocok dengan mode optik atau terlalu panjang. Periksa Pengaturan > Game PS2 > Neutrino."
+  PS1_ART_NAMING: "Penamaan gambar PS1"
+  HINT_PS1_ART_NAMING: "Both (bawaan) langsung menampilkan gambar menurut nama berkas dan membaca ID disc game yang dipilih. GameID hanya memakai ID disc. File/Folder Name memakai nama berkas atau folder."
+  PS1_ART_BOTH_CONFIRM: "Kedua cara penamaan bersama-sama dapat menambah pencarian. Aktifkan Both?"
+  RETROPLORE_SETTINGS: "Pengaturan retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Atur mode kompatibilitas lama dan argumen tambahan untuk game ini."
+  RETROPLORE_SETTING_ARGS: "Isi -gsm= atau -mc0=/-mc1= di argumen tambahan retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Pengaturan ini tersedia untuk core OPL dan Neutrino."
+  RA_FLUSH: "RA: pembacaan memori tepat"
+  HINT_RA_FLUSH: "Menulis cache data ke RAM sebelum setiap pembacaan RA; bisa mengurangi kecepatan"
+  RA_PATCH_HARDCORE: "Patch nonaktif dalam mode hardcore. Matikan hardcore di klien PC."
+  NET_UDPBD_OFF_HINT: "Perangkat blok jaringan nonaktif -- atur dulu Konektivitas jaringan ke Otomatis atau Manual di Perangkat > Mode mulai."
+  MANAGE_HIDDEN_GAMES: "Kelola game tersembunyi"
+  HIDDEN_MANAGER_EMPTY: "Tidak ada game yang bisa disembunyikan di sumber ini."
+  HIDDEN_MANAGER_SAVED: "Game tersembunyi diperbarui (%d tersembunyi)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Simpan perubahan game tersembunyi?"
+  HIDDEN_MANAGER_TOGGLE: "Ganti"
+  HIDDEN_MANAGER_SAVE: "Simpan"
+  HIDDEN_MANAGER_COUNT: "%d / %d tersembunyi"
+  HIDDEN_LIST_READ_FAILED: "Daftar tersembunyi sebuah perangkat tidak dapat dibaca, jadi game-nya tidak ditampilkan. Coba lagi setelah perangkat merespons."
+  HIDDEN_DEVICE_CHANGED: "Perangkat berubah saat daftar terbuka, jadi tidak ada yang disimpan ke perangkat itu."
+  HIDDEN_LIST_TOO_LONG: "hidden.txt sebuah perangkat terlalu besar: paling banyak %d nama dengan hingga %d karakter, total %d KB. Game-nya tidak ditampilkan. Perkecil berkas itu di PC, lalu buka lagi Kelola game tersembunyi."
+  HIDDEN_LIST_UNREADABLE: "Daftar tersembunyi di perangkat game ini tidak dapat dibaca, jadi tidak ada yang diubah. Coba lagi setelah perangkat merespons."
+  HIDDEN_LIST_NO_MEMORY: "Memori tidak cukup untuk semua game, jadi sebagian tidak ada di daftar. Menyimpan hanya mengubah game yang ditampilkan."
+  DATE_TIME_AUTO: "Atur saat mulai"
+  HINT_DATE_TIME_AUTO: "Mengatur jam konsol dari Internet setiap kali RiptOPL dimulai, di latar belakang. Tidak dengan UDPBD atau UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "Pengaturan UDPFS POPSTARTER di kartu memori tidak cocok dengan jaringan ini, jadi game tidak akan menemukan server. Kartu menyebut PS2 %d.%d.%d.%d, RiptOPL memakai %d.%d.%d.%d. Pakai alamat RiptOPL untuk POPSTARTER juga? Dengan Tidak, game dimulai dengan pengaturan kartu."
+  POPS_UDPFS_SERVER_MISMATCH: "Pengaturan UDPFS POPSTARTER di kartu memori menyebut server lain, jadi game mungkin tidak ditemukan. Kartu menyebut server %d.%d.%d.%d, RiptOPL terhubung ke %d.%d.%d.%d. Pakai server RiptOPL untuk POPSTARTER juga? Dengan Tidak, game dimulai dengan pengaturan kartu."
+  RA_PCGAMES: "Game dari PC (eksperimental)"
+  HINT_RA_PCGAMES: "Mulai game dari klien PC xeRAbora lewat jaringan (UDPFS)"
+  RA_PC_STARTING: "Memulai game dari PC"
+  RA_PC_START_FAILED: "Game tidak dapat dimulai"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID dapat membuat berkas Neutrino di kartu memori ini tidak terjangkau. Pindahkan Neutrino ke perangkat lain atau matikan GameID jika peluncuran gagal."
+  IGR_HDD_PATH_INVALID: "Path IGR HDD internal formatnya tidak valid. Gunakan hdd0:<partisi>:pfs:/path.elf untuk APA atau ata0:/path.elf untuk HDD exFAT. IGR akan kembali ke browser PS2."
+  IGR_HDD_DRIVERS_MISSING: "Versi ini tidak memuat driver HDD internal untuk Path IGR itu. Gunakan RiptOPL lengkap, RiptOPLite dengan HDD, atau path mc0:/ atau mass:/. IGR akan kembali ke browser PS2."
+  UDPFS_SERVER: "Server UDPFS"
+  HINT_UDPFS_SERVER: "Alamat IP server UDPFS, opsional. Biarkan 0.0.0.0 agar ditemukan otomatis. Game di Neutrino selalu memakai server pertama yang menjawab."
+  UDPFS_SERVER_CHANGED: "Game tidak dimulai: server UDPFS lain menjawab saat persiapan. Masukkan alamat server Anda sebagai Server UDPFS di Pengaturan > Jaringan, lalu coba lagi."
+  MMCE_BOOTCARD: "Muat BootCard MMCE"
+  MMCE_BOOTCARD_LOADED: "BootCard dimuat"
+  MMCE_BOOTCARD_NO_CARD: "Tidak ada kartu MMCE yang menjawab"
+  NEUTRINO_DRIVE_LEFT_OUT: "Game dimulai tanpa file HDD virtual ini. File itu harus berada di perangkat yang sama dengan game, dan perangkat itu tidak boleh HDD internal, SMB, atau NFS."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:

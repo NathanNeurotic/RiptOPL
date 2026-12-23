@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Neutrino nepodporuje tento formát souboru, spouštím s jádrem <OPL>
   NEUTRINO_NOT_FOUND: Neutrino ELF nenalezeno, spouštím s jádrem <OPL>
-  UDPBD_NEEDS_STATIC_IP: UDPBD vyžaduje statickou IP PS2. Nastavte ji v nabídce Nastavení > Síť (DHCP je zapnuto).
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD používají uloženou statickou IP PS2, která je pro ně povinná; vaše volba DHCP zůstává pro SMB/HTTP."
   NEUTRINO_SETTING_NA: Toto nastavení se s jádrem Neutrino nepoužívá.
   POPSTARTER_NOT_FOUND: Chybí POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: Chybí požadavky POPSTARTER SMB
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Nepodařilo se zapsat síťovou konfiguraci POPSTARTER na paměťovou kartu.
   VCD: PS1
   VCD_ON: Zobrazuji PS1 hry
-  VCD_OFF: Zobrazuji diskové hry
+  VCD_OFF: "Zobrazují se hry PS2"
   NEUTRINO_ARGS: Neutrino Spouštěcí Args
-  HINT_NEUTRINO_ARGS: 'Extra příznaky Neutrino, oddělené mezerami (např. -mt=dvd). Globální platí pro všechny hry; na hru se přidá navíc. Prefix příznaku $ ho zakáže bez smazání.'
+  HINT_NEUTRINO_ARGS: "Pokročilé volby Neutrina. Globální platí pro všechny hry; volby hry se přidají. Extra přijímá další podporované volby. Znak $ před volbou ji vypne bez smazání."
   NEUTRINO_VIDEO: Neutrino Video
   HINT_NEUTRINO_VIDEO: 'Vynutit výstupní video režim GS Neutrino (-gsm). Vypnuto ponechá výchozí nastavení hry.'
   NEUTRINO_PATH: Neutrino ELF Cesta
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Pracovní adresář (-cwd)
   NARGS_CFG: Konfigurace (-cfg)
   NARGS_ELF: Spouštěcí ELF (-elf)
-  NARGS_ATA0: Obraz ATA0 (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: Obraz ATA1 (-ata1)
+  NARGS_ATA0: "Obraz virtuálního HDD (-ata0)"
+  NARGS_ATA0ID: "ID virtuálního HDD (-ata0id)"
+  NARGS_ATA1: "Obraz virtuálního HDD 2 (-ata1)"
   NARGS_EXTRA: Extra Args
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: zařízení a ISO hry, kompatibilita a VMC hry, zvolený režim videa"
   ENABLE_ART_TAR: Archiv obalů .tar
   DISABLE_ALL: Vypnout vše
   BOOT_LOADING_CONFIG: Načítání nastavení...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: Síťová konfigurace POPSTARTERu už existuje. Nahradit ji těmito nastaveními?
   POPS_KEEP_EXISTING: Ponechat stávající
   POPS_REPLACE: Nahradit
-  GSM_1080P_WARNING: VAROVÁNÍ -- vynucení 1080p je experimentální a neověřené. Nemusí být žádný obraz nebo se na některém hardwaru může konzole přetěžovat. Pokračuješ na vlastní riziko.
+  GSM_1080P_WARNING: "VAROVÁNÍ -- vynucené progresivní 1080p používá nestandardní rastr GSM. Na skutečném hardwaru fungovalo, ale vaše obrazovka nemusí ukázat obraz. Používáte na vlastní riziko."
   GSM_1080P_PROCEED: Vynutit u této hry 1080p?
-  GSM_1080P_SURE: Určitě? Na tuto hru se použije experimentální režim 1080p.
+  GSM_1080P_SURE: "Opravdu? Tato hra poběží ve vynuceném progresivním 1080p."
   CUSTOM_SETTINGS_PATH: Vlastní cesta k nastavení
   HINT_CUSTOM_SETTINGS_PATH: Uloží nastavení do složky dle tvého výběru, např. mass0:/OPL. Ponech prázdné pro složku, ze které se OPL spustil. Zařízení se načítá na vyžádání, takže při psaní nemusí být připojené.
   PERGAME_MIXED_SETTINGS: Na hru + globální
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: V této složce hry Ember není žádný obraz disku PS1.
   VIEW_APPS: Zobrazeny aplikace
   EMBER_DISPLAY: Režim zobrazení Ember
-  HINT_EMBER_DISPLAY: Výstupní režim, který Ember používá pro hry PS1. 240p nebo 480p se zapíše do souboru settings.txt ve složce EMBER spouštěného zařízení. Výchozí toto nastavení zase odstraní, a spolu s ním i soubor, pokud v něm nic dalšího nebylo.
+  HINT_EMBER_DISPLAY: "Režim obrazu Emberu pro hry PS1, zapsaný do settings.txt ve složce EMBER na zařízení hry. 480p vyžaduje komponentní výstup nebo HDMI. Výchozí nechá ručně psané nastavení být; po změně ho volba Výchozí zase odebere."
   LOGOART: "Loga her"
   HINT_LOGOART: "Zobrazí logo hry (<ID>_LGO), pokud jej téma používá. Vypnutí skryje i výchozí obrázek; obaly, obrázky disků a pozadí zůstanou beze změny."
   HINT_NEUTRINO_AUTO_ELF: Předá zaváděcí ELF hry Neutrinu, aby vyhledalo nastavení pro daný titul. Ve výchozím stavu zapnuto; ručně nastavená volba Boot ELF má přednost.
@@ -325,7 +325,7 @@ translations:
   NEUTRINO_AUTO_ELF: Automatický Boot ELF (-elf)
   HINT_NEUTRINO_PATH: 'Kde je neutrino.elf? <nenastaveno> = zařízení hry -> mc0/mc1. Vlastní úplná cesta se zkouší první. Příklady: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Zobrazení her PS2/PS1
-  HINT_GAME_VIEW_MODE: Vše zobrazí hry PS2 a PS1 dohromady a L3 přepíná Vše, PS1, PS2. PS2 nebo PS1 zobrazí jen ten typ a vypne L3. APPS a Oblíbené hry mají vlastní pravidla zobrazení.
+  HINT_GAME_VIEW_MODE: "Both má samostatné stránky PS2 a PS1 a L3 mezi nimi přepíná. Mixed je spojí a L3 střídá Mixed, PS2 a PS1. PS2 nebo PS1 filtr zafixuje. Podržení L3 dál mění zobrazení, pokud jich motiv má víc. Aplikace a Oblíbené mají vlastní filtry."
   VIEW_MIXED: Zobrazeny hry PS2 + PS1
   VIEW_PS1_ELF: Zobrazeny aplikace PS1 ELF
   APPS_DISPLAY: Zobrazení aplikací
@@ -448,9 +448,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Nastavte heslo rodičovského zámku, jinak tato hra nebude zamčená.
   SAVE_ICONS: 3D ikony uložených pozic
   HINT_SAVE_ICONS: Ukáže otáčející se ikonu uložené pozice vybrané hry tam, kde pro ni má motiv místo. Nejdřív čte vlastní VMC hry, pak paměťové karty.
-  HINT_NET_PROTOCOL: 'Kterou síťovou službu RiptOPL používá: sdílení SMB, UDPFS, UDPBD nebo HTTP. Stejné nastavení jako ve Zdrojích her. Přepnutí z již běžící vyžaduje restart.'
+  HINT_NET_PROTOCOL: "Kterou síťovou službu RiptOPL používá: sdílenou složku SMB, UDPFS, UDPBD, HTTP nebo export NFS. Přechod z již běžící služby vyžaduje restart."
   HINT_UDPFS_ACCESS: Jen UDPFS. Soubory čte jednotlivá ISO ze složky her na serveru; IMG čte obraz disku jako disk. SMB a HTTP vždy používají Soubory, UDPBD vždy IMG.
-  HINT_SMB_VERSION: Kterou verzí SMB mluvit se sdílenou složkou na PC.
+  HINT_SMB_VERSION: "SMB2 pro Windows, Sambu, NAS nebo karty SMBv2/SMBv3 v PS2 Servers (přejde na SMB 3, když to server vyžaduje). SMBv1 pro kartu SMBv1 v PS2 Servers nebo starý server."
   HINT_NET_ADVANCED: Odemkne úpravy režimu spojení Ethernet a portu SMB.
   HINT_ETH_LINK_MODE: Vynutí rychlost a duplex síťového spojení. Nechte na Auto, pokud spojení stále nepadá.
   HINT_IP_ADDR_TYPE: Statická použije adresu níže; DHCP se zeptá routeru. UDPFS a UDPBD vždy používají Statickou.
@@ -493,7 +493,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Které obrázky se načítají: obaly, obrázky disků, pozadí a ikony uložených pozic.'
   HINT_COLORS_BUTTON: Barvy textu, zvýraznění, dialogů a pozadí.
   HINT_NOTIFICATIONS: Krátká upozornění, když se načte soubor nastavení, motivu nebo jazyka.
-  HINT_AUTOSORT: Seřadí seznamy her od A do Z. Vypnuto ponechá pořadí, v jakém byly nalezeny.
+  HINT_AUTOSORT: "A až Z řadí seznamy podle názvu. Naposledy hráno dá na začátek posledních 10 her od nejnovější a pod ně zbytek od A do Z. Vyp ponechá pořadí, v jakém byly nalezeny."
   HINT_AUTOREFRESH: Přidá hry z nově připojených zařízení bez ručního obnovení.
   HINT_COVERART: Načte obaly ze složky ART.
   HINT_DISCART: Ukáže obrázek disku (<ID>_ICO). Vypnuto skryje disk, ale ponechá obaly a pozadí.
@@ -520,7 +520,7 @@ translations:
   HINT_BDMCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (16 = 32 KB). Používá se i pro interní HDD (exFAT), PC CARD CF a UDPFS. 0 ho vypne. Nechte 16, pokud hra nezlobí."
   HINT_HDDCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (8 = 16 KB). 0 ho vypne. Nechte 8, pokud hra nezlobí."
   HINT_SMBCACHE: "Má význam jen za běhu hry a se seznamy her nesouvisí. Malá čtení disku hrou se berou z bufferu o tolika blocích po 2 KB (16 = 32 KB). 0 ho vypne. Nechte 16, pokud hra nezlobí."
-  HINT_CORE_LOADER: Jádro pro tuto hru tam, kde jsou podporována obě. SMB/HTTP jen <OPL>. Výchozí se řídí Spouštěním her. Na UDPFS/UDPBD je Výchozí Neutrino.
+  HINT_CORE_LOADER: "Jádro pro tuto hru tam, kde jsou možná obě. HTTP jde jen s <OPL>. Výchozí se řídí nastavením Výchozí jádro loaderu v Hry PS2."
   HINT_DMA_MODE: Režim přenosu interního HDD pro tuto hru. Snižte ho, pokud se hra trhá nebo zamrzá.
   HINT_DNAS_GAMEID: ID disku pro online hry DNAS. Načíst z disku ho přečte z originálního disku.
   HINT_LOAD_FROM_DISC: Přečte ID DNAS z originálního disku v mechanice.
@@ -611,9 +611,9 @@ translations:
   HINT_NARGS_CWD: 'Složka, kterou hra považuje za svou. Prázdné: výchozí Neutrina.'
   HINT_NARGS_CFG: 'Váš vlastní soubor nastavení Neutrina (-cfg). Prázdné: ten od Neutrina.'
   HINT_NARGS_ELF: 'Spustí tento ELF místo zaváděcího souboru, který určuje disk. Prázdné: vlastní soubor hry.'
-  HINT_NARGS_ATA0: Obraz HDD, který Neutrino připojí jako interní HDD konzole, pro hry, které HDD používají (-ata0).
-  HINT_NARGS_ATA0ID: Soubor ID, který k tomuto obrazu HDD patří (-ata0id).
-  HINT_NARGS_ATA1: Druhý obraz HDD (-ata1).
+  HINT_NARGS_ATA0: "Soubor s obrazem pevného disku PS2, pro hry, které ho používají. Mějte ho na zařízení samotné hry a zadejte cestu k němu, například HDD/hdd0.img. Nelze použít u her na interním HDD, SMB nebo NFS."
+  HINT_NARGS_ATA0ID: "Soubor ID virtuálního HDD. Hry ho nepotřebují, jen programy, které ověřují originální disk, například HDD-OSD."
+  HINT_NARGS_ATA1: "Obraz druhého pevného disku. Neutrino ho přijme, ale zatím používá jen ten první."
   HINT_NARGS_EXTRA: Další příznaky Neutrina, oddělené mezerami, posílané po všem výše. RiptOPL vždy přidá -bsd a -dvd pro disk a ISO hry, -mc0 a -mc1 pro její VMC, -gsm pro režim videa a vlastní režimy kompatibility hry. Příznak s vlastním řádkem výše (například -logo) se při uložení přesune do toho řádku a posílá se dál.
   NETBOOT_RESTART_NOW: Síťový protokol se změní po restartu. Uložit nastavení a restartovat OPL teď?
   HINT_GSM_DEFAULTS_BUTTON: Opravy režimu videa, které dostane každá hra, pokud nemá vlastní nastavení GSM.
@@ -633,7 +633,7 @@ translations:
   HINT_OSD_VMODE: Režim videa předávaný hře.
   DNAS_ID: ID DNAS
   THEME_VIEW: "Zobrazení motivu"
-  HINT_THEME_VIEW: "Jak motiv zobrazuje vaše hry: List, Coverflow, PSBBN Flow nebo Grid. Přepnete podržením L3 na hlavní stránce. Motivy bez tohoto vzhledu použijí své výchozí zobrazení."
+  HINT_THEME_VIEW: "Jak motiv zobrazuje hry: List, Coverflow se 3 nebo 5 obaly, PSBBN Flow, Grid nebo Grid (7x2) se 14 obaly na stránku. Přepnete podržením L3 na hlavní stránce. Motivy bez tohoto zobrazení použijí své výchozí."
   BOTH: Oba
   NET_READ_ONLY_VMC: "Tento server UDPBD/UDPFS je jen pro čtení, takže na něm nelze použít VMC. Hra ukládá na skutečnou paměťovou kartu."
   SETNAV_DEVICES: "Zařízení"
@@ -814,7 +814,7 @@ translations:
   GRID_COMPACT: Kompaktní
   LIBRARY: Knihovna
   LIBRARY_PAGES: Stránky
-  HINT_LIBRARY: Stránky dají každému zařízení vlastní kartu. Seznam všech her dá hry všech spuštěných zařízení, PS2, PS1 i aplikace, na jednu stránku. Stejné nastavení jako Seznam všech her ve Zdrojích her.
+  HINT_LIBRARY: "Stránky dají každému zařízení vlastní kartu. Seznam všech her dá hry všech spuštěných zařízení, PS2, PS1 i aplikace, na jednu stránku."
   VMC_EXPORT_PSU: Kopírovat ven jako PSU
   HINT_VMC_EXPORT_PSU: Zkopíruje vybranou pozici do složky jako jeden soubor .psu, formát, který používají uLaunchELF, EMS a Apollo. Karta se nemění.
   VMC_SAVES_ERR_PSU: Tento soubor .psu je zkrácený nebo to není pozice PS2.
@@ -1030,3 +1030,102 @@ translations:
   COLOR_TEAL: "Modrozelené"
   COLOR_PINK: "Růžové"
   COLOR_GRAY: "Šedé"
+  UPDATE_LANGUAGES_ASK: "Aktualizovat i vaše jazykové soubory pro tuto verzi?"
+  UPDATE_LANGUAGES_FAILED: "Jazykové soubory se nepodařilo stáhnout. Nebyly změněny."
+  UPDATE_LANGUAGES_PARTIAL: "Aktualizováno %d z %d jazykových souborů. Ostatní se nepodařilo zapsat."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino se k SMB připojuje jen přes port 445. Neutrino se přesto spustí; pokud sdílenou složku nenajde, nastavte hře jádro OPL."
+  NEUTRINO_NET_VMC_WARN: "Neutrino neumí zapisovat VMC na síťovou složku. Spustit Neutrino bez VMC? Uložené pozice půjdou na paměťovou kartu."
+  UPDATE_LANGUAGES_NONE: "Tato verze neobsahuje žádný z vašich jazykových souborů. Nebyly změněny."
+  NFS_EMBER_EXPORT: "Export Ember"
+  HINT_NFS_EMBER_EXPORT: "Volitelné. Export se složkou EMBER pro hry PS1 v Emberu a jejich složkou ART: /export na stejném serveru, nebo server:/export na jiném (IP adresa nebo název NetBIOS). Prázdné: hry Ember se čtou z Exportu NFS."
+  NEUTRINO_FRAGMAP_FAILED: "Nepodařilo se zjistit, kde na disku leží soubory této hry (chyba %d). Zkontrolujte disk na PC; spuštění přerušeno."
+  DIAGNOSTICS_DEVICES: "Zařízení"
+  DIAGNOSTICS_HARDWARE: "Hardware"
+  DIAGNOSTICS_EMBER: "Výchozí hodnoty Emberu"
+  HINT_DIAGNOSTICS_SECTION: "Vyberte tento řádek a změňte část tlačítkem vlevo nebo vpravo. Dalším výběrem se vrátíte k ostatním řádkům."
+  SMB_EMBER_SHARE: "Složka Ember"
+  HINT_SMB_EMBER_SHARE: "Volitelné. Druhá sdílená složka na stejném serveru, se stejným uživatelem a heslem, která obsahuje složku EMBER pro hry PS1 v Emberu a jejich složku ART. Prázdné: hry Ember se čtou ze sdílené složky."
+  RA_PATCHES: "Záplaty hry"
+  RA_PATCH_NONE: "PC klient nemá pro tuto verzi hry žádné záplaty."
+  RA_PATCH_LOOKUP_FAILED: "Záplaty se nepodařilo vyhledat. Zkontrolujte obraz a spojení s xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Záplaty potřebují místní obraz PS2 a jádro OPL."
+  RA_PATCH_REMOVE: "Katalog záplat není dostupný. Odebrat uložené záplaty?"
+  RA_PATCH_SAVED: "Záplaty uloženy."
+  RA_PATCH_REMOVED: "Uložené záplaty odebrány."
+  RA_PATCH_SAVE_FAILED: "Uložené záplaty se nepodařilo aktualizovat."
+  RA_PATCH_IMAGE_CHANGED: "Uložené záplaty přeskočeny. Zkontrolujte verzi hry v Záplaty hry."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino tento formát nespustí. Zvolte u hry Loader Core <OPL> a hrajte bez úspěchů."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "ELF Neutrina nenalezen. Nainstalujte složku neutrino ze sady RA nebo zvolte <OPL> a hrajte bez úspěchů."
+  ERR_FRAGMENTED_COUNT: "Příliš fragmentováno pro jádro OPL (%d fragmentů, limit %d) -- defragmentujte na PC; spuštění přerušeno."
+  ERR_GAME_FILE_EMPTY: "Soubor hry na disku je prázdný. Zkopírujte ho znovu; spuštění přerušeno."
+  MODE9: "Režim 9"
+  HINT_MODE9: "Zpoždění vyhledávání -- před čtením se skokem čeká stejně dlouho jako skutečný disk (asi 60-400 ms podle vzdálenosti), pro hry, které na rychlých zařízeních padají nebo ztrácejí zvuk. U Tales of the Abyss (USA) vždy zapnuto"
+  UPDATE_ERR_ART_BUSY: "Obaly se ještě načítají. Zkuste aktualizaci, až skončí."
+  UPDATE_ERR_IO_QUEUE: "Aktualizace se nemohla spustit, protože fronta V/V je obsazená. Zkuste to znovu."
+  ENABLEPNACH: "Záplaty PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Použije na tento ELF záplaty PCSX2 .pnach ze složky PATCHES/, bez mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino se připojuje přes port 445, ne přes nastavený port SMB. Server tam musí nabízet kompatibilní SMB. Zkusit Neutrino přesto?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Server SMB nepřijímá žádnou verzi SMB, kterou RiptOPL umí (2.0.2 až 3.0.2). Nastavte jeho minimum na SMB2 nebo SMB3_00, ne na SMB3 (jen 3.1.1)."
+  CRT_FILTER: "Filtr CRT"
+  HINT_CRT_FILTER: "Kreslí přes menu řádky obrazu, aby plochá obrazovka vypadala jako CRT. Hry se nemění."
+  CLOCK_SECONDS: "Zap, se sekundami"
+  SHOW_TEMPERATURE: "Teplota konzole"
+  HINT_SHOW_TEMPERATURE: "Ukazuje teplotu konzole (čidlo řadiče CD/DVD) v nabídce Start a tam, kam ji umístí motiv. Některé konzole ji nehlásí."
+  MODE10: "Režim 10"
+  HINT_MODE10: "Jen Neutrino -- rychlé čtení disku (-gc=0). Může pomoci hrám, které se zasekávají nebo pomalu načítají"
+  SHOW_CLOCK_MENUS: "Hodiny"
+  HINT_SHOW_CLOCK_MENUS: "Ukazuje čas v nabídce Start a datum a čas v hlavním menu tam, kam je umístí motiv (DateTimeText). Používá pásmo z Datum a čas."
+  LANG_CACHE_ASK: "Ponechat místní kopii tohoto jazyka pro použití bez sítě?"
+  LANG_CACHE_FAILED: "Jazyk nebyl zkopírován. Zkontrolujte volné místo nebo zkopírujte jazyk vedle ELF. Vaše volba zůstává."
+  LANG_CACHE_FONT_MISSING: "Jazyk uložen, ale jeho písmo ne. Bez sítě mohou chybět znaky. Zkopírujte písmo vedle jazykového souboru."
+  LANG_CACHE_FONT_ASK: "Zkopírovat i jeho písmo? Volba Ne šetří místo; bez sítě mohou chybět znaky."
+  PANELCOLOR: "Rámeček menu"
+  HINT_PANELCOLOR: "Barva rámečků za menu a seznamy. Dokud ji nezměníte, řídí se Barvou pozadí. Obnovit barvy to vrátí."
+  PANEL_OPACITY: "Krytí rámečku"
+  HINT_PANEL_OPACITY: "Jak moc kryjí rámečky za menu a seznamy. Nižší hodnota nechá prosvítat pozadí."
+  POPS_UDPFS_NET_ERR_IO: "Chyba při zápisu síťového nastavení UDPFS pro POPSTARTER na paměťovou kartu."
+  LAUNCH_NEUTRINO_DISC: "Spustit disk s Neutrinem"
+  DISC_NEUTRINO_MISSING: "Neutrino nenalezeno. Nainstalujte celý balíček nebo nastavte Neutrino ELF Cesta."
+  DISC_ESR_RUNTIME: "Soubory ESR nejsou úplné. Nainstalujte celý aktuální balíček Neutrino se všemi třemi moduly ESR."
+  DISC_NEUTRINO_ARGS: "Argumenty disku se neshodují s režimem mechaniky nebo jsou příliš dlouhé. Zkontrolujte Nastavení > Hry PS2 > Neutrino."
+  PS1_ART_NAMING: "Názvy obrázků PS1"
+  HINT_PS1_ART_NAMING: "Both (výchozí) hned ukáže obrázky podle názvu souboru a načte ID disku vybrané hry. GameID používá jen ID disků. File/Folder Name používá název souboru nebo složky."
+  PS1_ART_BOTH_CONFIRM: "Oba způsoby pojmenování najednou mohou přidat hledání. Zapnout Both?"
+  RETROPLORE_SETTINGS: "Nastavení retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Nastaví této hře staré režimy kompatibility a další argumenty."
+  RETROPLORE_SETTING_ARGS: "Zadejte -gsm= nebo -mc0=/-mc1= do dalších argumentů retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Toto nastavení je k dispozici pro jádra OPL a Neutrino."
+  RA_FLUSH: "RA: přesné čtení paměti"
+  HINT_RA_FLUSH: "Před každým čtením RA zapíše datovou cache do RAM; může zpomalovat"
+  RA_PATCH_HARDCORE: "V režimu hardcore jsou záplaty vypnuté. Vypněte hardcore v PC klientu."
+  NET_UDPBD_OFF_HINT: "Síťové blokové zařízení je vypnuté -- nejdřív nastavte Síťové připojení na Automaticky nebo Ručně v Zařízení > Režimy startu."
+  MANAGE_HIDDEN_GAMES: "Spravovat skryté hry"
+  HIDDEN_MANAGER_EMPTY: "V tomto zdroji nejsou žádné hry ke skrytí."
+  HIDDEN_MANAGER_SAVED: "Skryté hry aktualizovány (skryto: %d)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Uložit změny skrytých her?"
+  HIDDEN_MANAGER_TOGGLE: "Přepnout"
+  HIDDEN_MANAGER_SAVE: "Uložit"
+  HIDDEN_MANAGER_COUNT: "Skryto: %d / %d"
+  HIDDEN_LIST_READ_FAILED: "Seznam skrytých her zařízení nešlo přečíst, proto jeho hry chybí. Zkuste to znovu, až zařízení odpoví."
+  HIDDEN_DEVICE_CHANGED: "Zařízení se při otevřeném seznamu změnilo, proto se na něj nic neuložilo."
+  HIDDEN_LIST_TOO_LONG: "Soubor hidden.txt na zařízení je příliš velký: nejvýš %d názvů do %d znaků, celkem %d KB. Jeho hry chybí. Zmenšete soubor na PC a znovu otevřete Spravovat skryté hry."
+  HIDDEN_LIST_UNREADABLE: "Seznam skrytých her na zařízení hry nešlo přečíst, proto se nic nezměnilo. Zkuste to znovu, až zařízení odpoví."
+  HIDDEN_LIST_NO_MEMORY: "Paměť nestačí na všechny hry, proto některé v seznamu chybí. Uložení změní jen zobrazené hry."
+  DATE_TIME_AUTO: "Nastavit při startu"
+  HINT_DATE_TIME_AUTO: "Při každém startu RiptOPL nastaví na pozadí hodiny konzole z internetu. Ne s UDPBD ani UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "Nastavení UDPFS pro POPSTARTER na paměťové kartě neodpovídá této síti, takže by hra nenašla server. Karta uvádí PS2 %d.%d.%d.%d, RiptOPL používá %d.%d.%d.%d. Použít adresu RiptOPL i pro POPSTARTER? Volba Ne spustí hru s nastavením karty."
+  POPS_UDPFS_SERVER_MISMATCH: "Nastavení UDPFS pro POPSTARTER na paměťové kartě uvádí jiný server, takže se hra nemusí najít. Karta uvádí server %d.%d.%d.%d, RiptOPL je připojen k %d.%d.%d.%d. Použít server RiptOPL i pro POPSTARTER? Volba Ne spustí hru s nastavením karty."
+  RA_PCGAMES: "Hry z PC (experimentální)"
+  HINT_RA_PCGAMES: "Spustí hru z PC klienta xeRAbora přes síť (UDPFS)"
+  RA_PC_STARTING: "Spouští se hra z PC"
+  RA_PC_START_FAILED: "Hru se nepodařilo spustit"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID může znepřístupnit soubory Neutrina na této paměťové kartě. Pokud spuštění selže, dejte Neutrino na jiné zařízení nebo GameID vypněte."
+  IGR_HDD_PATH_INVALID: "Cesta IGR pro interní HDD nemá platný tvar. Použijte hdd0:<oddíl>:pfs:/cesta.elf pro APA nebo ata0:/cesta.elf pro HDD s exFAT. IGR se vrátí do prohlížeče PS2."
+  IGR_HDD_DRIVERS_MISSING: "Tato verze neobsahuje ovladače interního HDD pro tuto cestu IGR. Použijte plný RiptOPL, RiptOPLite s HDD nebo cestu mc0:/ či mass:/. IGR se vrátí do prohlížeče PS2."
+  UDPFS_SERVER: "Server UDPFS"
+  HINT_UDPFS_SERVER: "Volitelná IP adresa serveru UDPFS. Nechte 0.0.0.0, aby se našel automaticky. Hry v Neutrinu vždy použijí první server, který odpoví."
+  UDPFS_SERVER_CHANGED: "Hra nebyla spuštěna: při přípravě odpověděl jiný server UDPFS. Zadejte adresu svého serveru jako Server UDPFS v Nastavení > Síť a zkuste to znovu."
+  MMCE_BOOTCARD: "Načíst BootCard MMCE"
+  MMCE_BOOTCARD_LOADED: "BootCard načtena"
+  MMCE_BOOTCARD_NO_CARD: "Žádná karta MMCE neodpověděla"
+  NEUTRINO_DRIVE_LEFT_OUT: "Hra se spustí bez tohoto souboru virtuálního HDD. Musí být na stejném zařízení jako hra, a tím nemůže být interní HDD, SMB ani NFS."
