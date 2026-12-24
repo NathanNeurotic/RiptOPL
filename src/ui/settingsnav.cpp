@@ -308,7 +308,7 @@ static const short navPs2Neutrino[] = {CFG_NEUTRINO_PATH, CFG_NEUTRINO_VIDEO, CF
 static const short navPs1Pops[] = {CFG_POPSTARTER_PATH, CFG_POPSTARTER_RETROGEM_GAMEID, VCD_LIST_BUTTON,
                                    VCD_NET_BUTTON, 0};
 static const short navPs1Ember[] = {CFG_EMBER_DISPLAY, CFG_EMBER_TIMING, CFG_EMBER_DITHER, CFG_EMBER_SHADING,
-                                    CFG_EMBER_CONTROLLER, 0};
+                                    CFG_EMBER_CONTROLLER, CFG_EMBER_MMCE_GAMEID, 0};
 static const short navPs1Drivers[] = {CFG_BDMA_APPLY, CFG_BDMASOURCE, CFG_BDMAMODE, CFG_VCD_USB_BDMA, 0};
 static const short navSysGeneral[] = {CFG_EXITTO, CFG_EXITMENU, CFG_PARENLOCK_PASSWORD, CFG_CUSTOMCFGPATH, CFG_DEBUG, 0};
 

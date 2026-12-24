@@ -1156,3 +1156,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Filen för det här spelets virtuella HDD finns inte än. Skapa en tom disk på 40 GB? Utan den startar spelet utan hårddisk."
   NEUTRINO_DRIVE_CREATING: "Skapar den virtuella HDD:n..."
   NEUTRINO_DRIVE_NOT_CREATED: "Den virtuella HDD:n skapades inte, så spelet startar utan den. Den behöver 40 GB ledigt utrymme. På en USB-, SD- eller iLink-enhet måste det vara i ett stycke och enheten måste vara exFAT."
+  EMBER_MMCE_GAMEID: "Ember-GameID till MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Även Ember-spel skickar sitt GameID till de MMCE-kort som valts under Skicka GameID vid start, och korten byter då till det spelets minneskort. Behövs inte så länge Ember sparar i sina egna kortfiler."

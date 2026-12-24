@@ -1208,3 +1208,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "ໄຟລ໌ HDD ສະເໝືອນ ຂອງເກມນີ້ ຍັງບໍ່ມີ. ສ້າງ HDD ເປົ່າ 40 GB ບໍ? ຖ້າບໍ່ມີ, ເກມຈະເລີ່ມ ໂດຍບໍ່ມີ HDD."
   NEUTRINO_DRIVE_CREATING: "ກຳລັງສ້າງ HDD ສະເໝືອນ..."
   NEUTRINO_DRIVE_NOT_CREATED: "ບໍ່ໄດ້ສ້າງ HDD ສະເໝືອນ, ເກມຈະເລີ່ມ ໂດຍບໍ່ມີມັນ. ຕ້ອງການ ພື້ນທີ່ຫວ່າງ 40 GB. ໃນ USB, SD ຫຼື iLink ພື້ນທີ່ ຕ້ອງຕິດຕໍ່ກັນ, ແລະ ຕ້ອງເປັນ exFAT."
+  EMBER_MMCE_GAMEID: "GameID ຂອງ Ember ໄປ MMCE"
+  HINT_EMBER_MMCE_GAMEID: "ເກມ Ember ກໍສົ່ງ GameID ໄປຍັງບັດ MMCE ທີ່ເລືອກໄວ້ໃນ ສົ່ງ GameID ຕອນເປີດເກມ, ແລ້ວບັດຈະປ່ຽນໄປ ເມມໂມຣີກາດ ຂອງເກມນັ້ນ. ບໍ່ຈຳເປັນ ຕາບໃດທີ່ Ember ບັນທຶກໃສ່ໄຟລ໌ບັດຂອງມັນເອງ."

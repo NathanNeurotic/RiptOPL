@@ -1164,3 +1164,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Wala pa ang virtual HDD file niining dulaa. Maghimo ba og walay sulod nga drive nga 40 GB? Kon wala kini, magsugod ang dula nga walay hard drive."
   NEUTRINO_DRIVE_CREATING: "Gihimo ang virtual HDD..."
   NEUTRINO_DRIVE_NOT_CREATED: "Wala mahimo ang virtual HDD, busa magsugod ang dula nga wala kini. Nagkinahanglan kini og 40 GB nga bakanteng luna. Sa USB, SD o iLink drive kinahanglang usa kini ka piraso ug exFAT ang drive."
+  EMBER_MMCE_GAMEID: "Ember GameID ngadto sa MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Ang mga dula sa Ember magpadala usab sa GameID ngadto sa mga MMCE card nga gipili sa Ipadala ang GameID sa launch, ug mobalhin kini sa memory card sa maong dula. Dili kinahanglan samtang ang Ember nagtipig sa kaugalingon niyang mga card file."

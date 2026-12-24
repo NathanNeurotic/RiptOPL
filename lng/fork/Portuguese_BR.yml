@@ -1138,3 +1138,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "O arquivo do HD virtual deste jogo ainda não existe. Criar um HD vazio de 40 GB? Sem ele, o jogo inicia sem HD."
   NEUTRINO_DRIVE_CREATING: "Criando o HD virtual..."
   NEUTRINO_DRIVE_NOT_CREATED: "O HD virtual não foi criado, então o jogo inicia sem ele. São necessários 40 GB de espaço livre. Em uma unidade USB, SD ou iLink, ele precisa estar em um só bloco e a unidade precisa ser exFAT."
+  EMBER_MMCE_GAMEID: "GameID do Ember para MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Os jogos do Ember também enviam o GameID aos cartões MMCE escolhidos em Enviar GameID ao Iniciar, que então trocam para o cartão de memória desse jogo. Não é preciso enquanto o Ember salvar nos próprios arquivos de cartão."

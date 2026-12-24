@@ -115,6 +115,7 @@ enum UI_ITEMS {
     CFG_EMBER_DITHER,     // Ember settings.txt "dither"
     CFG_EMBER_SHADING,    // Ember settings.txt "shading"
     CFG_EMBER_CONTROLLER, // Ember settings.txt "controller"
+    CFG_EMBER_MMCE_GAMEID,
 
     CFG_BDMA_APPLY,
     CFG_LBL_BDMASOURCE,

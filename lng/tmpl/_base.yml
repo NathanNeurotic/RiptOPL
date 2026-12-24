@@ -3268,3 +3268,8 @@ gui_strings:
 - comment: After that failed or was stopped. The file's path follows on the next line.
   label: NEUTRINO_DRIVE_NOT_CREATED
   string: "The virtual hard drive was not created, so the game starts without it. It needs 40 GB of free space. A USB, SD or iLink drive needs it in one piece and has to be exFAT."
+- comment: Ember settings row, On or Off.
+  label: EMBER_MMCE_GAMEID
+  string: Ember GameID to MMCE
+- label: HINT_EMBER_MMCE_GAMEID
+  string: "Ember games also send their GameID to the MMCE cards chosen under Send GameID on Launch, which then switch to that game's memory card. Not needed while Ember saves to its own card files."

@@ -40,6 +40,7 @@ Settings row, the page it is on and the key it is saved under, see
 | Clock | Off | Settings → Theme & Artwork → Theme → Clock |
 | Console Temperature | Off | Settings → Theme & Artwork → Theme → Console Temperature |
 | GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Display → Screen |
+| Ember GameID to MMCE | Off (an Ember start leaves the MMCE card as it is) | Settings → PS1 Games → Ember |
 
 Background music still needs a playable configured/default track. An enabled
 setting alone does not supply music. Storage discovery and saved configuration
