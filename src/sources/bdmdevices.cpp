@@ -385,6 +385,7 @@ int bdmUpdateDeviceData(item_list_t *itemList)
     // The BDM Prefix Path was changed: this page's games are in another folder now, so it starts over as after a swap.
     if (dir >= 0 && pDeviceData->bdmDeviceRoot[0] != '\0' && strcmp(pDeviceData->bdmPrefixSetting, gBDMPrefix)) {
         pDeviceData->identityPending = 1;
+        pDeviceData->identifiedUnmountSeq = BdmUnmountSeq - 1; // changed back before the driver answers: confirmed above
         swapped = true;
     }
 

@@ -251,6 +251,7 @@ int main() {
     assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 0);
     const int later = bdmUpdateDeviceData(&list);
     assert(later == 0 && owner.menuItem.visible == 0); // nor on any later probe
+    assert(data.identityPending);                      // and the card's rows are not confirmed for the stick
     usbEnabled = true;
     assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // published now: the caller reads its list
     assert(!data.identityPending); // ...and may save to it again
@@ -292,6 +293,13 @@ int main() {
         subfolder = 1; // the same library: stays where the user went
         assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 1 && subfolder);
     }
+    // Changed and changed back before the driver answered: the rows on screen are the right ones, and are confirmed.
+    snprintf(gBDMPrefix, sizeof(gBDMPrefix), "OPL");
+    driver = "";
+    assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending);
+    gBDMPrefix[0] = '\0';
+    driver = "usb";
+    assert(bdmUpdateDeviceData(&list) == 0 && !data.identityPending);
 
     // What a hidden.txt write compares: the volume the slot was identified as, none while that is unproven, none for
     // a slot with no device and none for a mode that is not BDM's...
