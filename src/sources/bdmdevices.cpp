@@ -386,6 +386,7 @@ int bdmUpdateDeviceData(item_list_t *itemList)
     if (dir >= 0 && pDeviceData->bdmDeviceRoot[0] != '\0' && strcmp(pDeviceData->bdmPrefixSetting, gBDMPrefix)) {
         pDeviceData->identityPending = 1;
         swapped = true;
+        folderReset(itemList->mode); // a subfolder of the old one
     }
 
     if (dir >= 0 && visible == 0 && !swapped && bdmSlotIdentified(pDeviceData)) {

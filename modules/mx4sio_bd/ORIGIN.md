@@ -65,5 +65,6 @@ had it missed, and the wait then took the first 0xFE data byte for the token or 
 Test: `.github/scripts/test_mx4sio_thread_waits.py` compiles the driver against a simulated IOP, SIO2
 and SD card, and removes each guard in turn.
 
-Sector numbers past 32 bits (local): a damaged file system can ask for one, and the read command cut it
-to 32 bits and returned another sector. Such a read is refused. Test: `.github/scripts/test_mx4sio_retry.py`.
+Sector numbers past what the read command holds (local): it has 32 bits, for sectors or on older cards for
+bytes. A damaged file system can ask for more, and cut to 32 bits it was another sector. Such a read is
+refused. Test: `.github/scripts/test_mx4sio_retry.py`.

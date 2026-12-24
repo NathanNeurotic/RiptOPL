@@ -5,8 +5,8 @@ headers and a simulated 512-byte-sector device. These pin: partition writes that
 the next partition, reads that can (#870: a table that gives less than the file system uses hid
 games), inclusive GPT lengths (without which the write bound would cut off the last sector of every
 GPT partition), MBR partitions past the 2 TiB mark still mounting on a drive whose
-reported size saturates at 0xffffffff sectors, and bd_cache refusing devices whose sectors are not
-512 bytes.
+reported size saturates at 0xffffffff sectors, tables whose sector was not read (the driver returned
+0) mounting nothing from it, and bd_cache refusing devices whose sectors are not 512 bytes.
 """
 from pathlib import Path
 import re
@@ -99,6 +99,7 @@ static unsigned char disk[DISK_SECTORS * 512];
 static u64 last_io_sector;
 static int last_io_count;
 static u64 max_read_sector; /* highest sector any read touched, to prove a scan stays bounded */
+static int unread = -1;     /* the sector the driver can't read: 0 sectors, and the buffer as it was */
 
 static int dev_read(struct block_device *bd, u64 sector, void *buffer, u16 count)
 {
@@ -109,6 +110,8 @@ static int dev_read(struct block_device *bd, u64 sector, void *buffer, u16 count
         max_read_sector = sector + count - 1;
     if (sector + count > DISK_SECTORS)
         return -5;
+    if (sector == (u64)unread)
+        return 0;
     memcpy(buffer, disk + sector * 512, (size_t)count * 512);
     return count;
 }
@@ -272,6 +275,23 @@ int main(void)
     gpt_entry(0, 10, 19);
     gpt_entry(2, 30, 39);
     assert(part_connect_gpt(&raw) == 0 && nconnected == 1 && connected[0]->sectorOffset == 10);
+
+    /* Sectors the driver could not read: nothing is mounted from them, nor a second time from the sector before.
+       The parsers read into their stack, which still holds the same table from the pass before. */
+    for (unread = 0; unread < 4; unread++) {
+        reset();
+        mbr_entry(0, 0x07, 8, 40);
+        gpt_header(8, 128);
+        gpt_entry(0, 10, 19);
+        int sector = unread;
+        unread = -1;
+        part_connect_mbr(&raw);
+        unread = sector;
+        nconnected = 0;
+        assert(unread != 0 || (part_connect_mbr(&raw) < 0 && nconnected == 0));
+        assert(unread == 0 || (part_connect_gpt(&raw) < 0 && nconnected == (unread == 3)));
+    }
+    unread = -1;
 
     /* The block cache refuses devices whose sectors are not 512 bytes (its slots are 8 * 512). */
     reset();

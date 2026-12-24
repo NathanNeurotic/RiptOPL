@@ -279,7 +279,8 @@ static int bdmHasGames(const char *prefix)
 void bdmFindLibrary(bdm_device_data_t *device)
 {
     bdmBuildGamePrefix(device->bdmPrefix, sizeof(device->bdmPrefix), device->bdmDeviceRoot);
-    if (gBDMPrefix[0] != '\0' && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot))
+    // The prefix is asked again after the root: a drive that did not answer yet at first does by then.
+    if (gBDMPrefix[0] != '\0' && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot) && !bdmHasGames(device->bdmPrefix))
         snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), "%s", device->bdmDeviceRoot);
 }
 

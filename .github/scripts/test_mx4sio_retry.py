@@ -40,7 +40,8 @@ struct block_device { int unused; };
 #define M_DEBUG(...) do {} while (0)
 #define MAX_RETRIES @RETRIES@
 static struct { int abort; } cmd;
-static struct { int used; } sdcard;
+enum { CARD_TYPE_SDV1, CARD_TYPE_SDV2HC };
+static struct { int used, card_type; } sdcard;
 static unsigned char disk[32 * 512], buffer[8 * 512], before[32 * 512];
 static int schedule[4], attempt, done, locked, fail_begin, fail_end, recover_mode;
 static int spisd_resync, bus_failed, bus_fail_attempt = -1, resyncs;
@@ -151,7 +152,11 @@ int main(void) {
     }
     locked = attempt = sdcard.used = 0;
     assert(spisd_read(NULL,9,buffer,0) == 0);
-    assert(spisd_read(NULL,0x100000009ull,buffer,8) == 0); /* not sector 9 */
+    /* Cut to the command's 32 bits each of these is sector 9 or runs on into it. SDHC counts sectors, older cards bytes. */
+    sdcard.card_type = CARD_TYPE_SDV2HC;
+    assert(spisd_read(NULL,0x100000009ull,buffer,8) == 0 && spisd_read(NULL,0xfffffffeull,buffer,8) == 0);
+    sdcard.card_type = CARD_TYPE_SDV1;
+    assert(spisd_read(NULL,0x800009ull,buffer,8) == 0 && spisd_read(NULL,0x7ffffeull,buffer,8) == 0);
     assert(spisd_write(NULL,9,buffer,0) == 0);
     assert(!locked && !attempt && !sdcard.used);
     puts("MX4SIO: 24 retry/error/zero-count/resync scenarios passed (host only)");
@@ -174,7 +179,8 @@ struct block_device { int unused; };
 #define M_DEBUG(...) do {} while (0)
 #define MAX_RETRIES 1
 static struct { int abort; } cmd;
-static struct { int used; } sdcard;
+enum { CARD_TYPE_SDV1, CARD_TYPE_SDV2HC };
+static struct { int used, card_type; } sdcard;
 static unsigned char disk[16 * 512], before[16 * 512];
 static uint32_t storage[8 * 512 / 4 + 1];
 static uint32_t current;

@@ -148,6 +148,8 @@ static int bdmEffectiveStartMode() { return START_MODE_AUTO; }
 static int bdmTransportEnabled(int type) { return type != BDM_TYPE_USB || usbEnabled; }
 static int bdmCheckWritable(int) { return 1; }
 static void loadFavourites() {}
+static int subfolder; // Folder Browsing: the page is in a folder
+static void folderReset(int) { subfolder = 0; }
 static void bdmLogIdentityDiagnosticLive(const char *, item_list_t *, void *) {}
 static int bdmSlotIdentified(const bdm_device_data_t *d) {
     return d->bdmDeviceRoot[0] && d->bdmDriver[0] && d->bdmDeviceType != BDM_TYPE_UNKNOWN && d->bdmULSizePrev != -2;
@@ -279,12 +281,14 @@ int main() {
         snprintf(gBDMPrefix, sizeof(gBDMPrefix), "%s", prefix);
         data.bdmULSizePrev = 0;
         data.FoldersCreated = 1;
+        subfolder = 1;
         driver = "";
-        assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending);
+        assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && !subfolder);
         driver = "usb";
         assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending && data.FoldersCreated == 0);
         data.bdmULSizePrev = 0;
-        assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 1);
+        subfolder = 1; // the same library: stays where the user went
+        assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 1 && subfolder);
     }
 
     // What a hidden.txt write compares: the volume the slot was identified as, none while that is unproven, none for
