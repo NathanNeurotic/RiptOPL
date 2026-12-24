@@ -371,12 +371,14 @@ ATA commands (`79bb3112`, `77abbe2e`, `873208c9`, `c9542e61`); those are not def
 
 **Still in master.**
 
-- **What goes wrong:** `ata_device_sector_io64()` never checks the request against the drive's capacity
-  or the device index, and the 28-bit encoding keeps only LBA bits 0–27. LBA `0x10000000` reaches the
-  drive as LBA 0, so a write lands on the partition table area instead of failing.
+- **What goes wrong:** `ata_device_sector_io64()` never checks the request against the device index or
+  what the command can address, and the 28-bit encoding keeps only LBA bits 0–27. LBA `0x10000000`
+  reaches the drive as LBA 0, so a write lands on the partition table area instead of failing.
 - **Who hits it:** only a corrupt partition table or a caller bug produces such a request, but the result
   is silent misdirected I/O rather than an error.
-- **Our change:** `ata_request_in_range()` refuses the request before any command is sent.
+- **Our change:** `ata_request_in_range()` refuses the request before any command is sent. Do not add the
+  drive's reported size to it, as we first did: an adapter can report less than its card holds, and then
+  everything past that point fails ([#870](https://github.com/NathanNeurotic/RiptOPL/issues/870)).
 - **Evidence:** review harness (master sends LBA 0); `test_apa_table_safety.py` checks our helper. Not
   tested on hardware.
 
@@ -386,9 +388,10 @@ ATA commands (`79bb3112`, `77abbe2e`, `873208c9`, `c9542e61`); those are not def
 
 atad never reads the drive's logical sector size (IDENTIFY words 106 and 117–118). It reports 512 to BDM
 and sizes every DMA at 512 bytes per sector, so on a 4Kn drive every LBA lands at eight times the intended
-offset. What a real 4Kn drive then does was not measured. Our copy reads the size and refuses any drive
-whose sectors are not 512 bytes; it does not add 4Kn support. `test_apa_table_safety.py` checks the
-parser. No 4Kn drive has been tested.
+offset. What a real 4Kn drive then does was not measured. Our copy reads the size and refuses a drive
+with 4096-byte sectors; it does not add 4Kn support. Anything else in those words is ignored, because
+some SD card adapters overwrite parts of the IDENTIFY data with text. `test_apa_table_safety.py` checks
+the parser. No 4Kn drive has been tested.
 
 ### Fixed in master: an LBA48 transfer of 65536 sectors loops forever
 
@@ -543,14 +546,15 @@ Master fixed it in
 `gpt_types.h` says. Our fix adds 1. It matters once partition I/O is bounded (next entry).
 (`test_bdm_partitions.py`.)
 
-### Partition reads and writes are not bounded by the partition
+### Partition writes are not bounded by the partition
 
 **Still in master.**
 
 `part_driver.c`, `part_read()` and `part_write()`, add the partition offset and pass the I/O on without
 checking it against the partition's size. FatFs trusts the boot sector's size, so a filesystem that claims
-more sectors than its partition holds writes into the next partition. Our copy refuses I/O past the end,
-written to be overflow-safe; it needs the previous fix. (`test_bdm_partitions.py`.)
+more sectors than its partition holds writes into the next partition. Our copy refuses writes past the
+end, written to be overflow-safe; it needs the previous fix. Reads go through: a partition table that
+gives less than the file system uses must not hide files. (`test_bdm_partitions.py`.)
 
 ### A device whose sectors are not 512 bytes overflows the block cache
 
@@ -609,20 +613,27 @@ device. (Source.)
 **Still in master.**
 
 `part_connect_mbr()` returns without `FreeSysMemory(pMbrBlock)` when the read fails. BDM retries the mount
-on every mount event, so the 512-byte leak repeats. Our copy frees it. (Source.)
+on every mount event, so the 512-byte leak repeats. Our copy reads into the stack of BDM's thread, so there
+is nothing to free. The same goes for the GPT parser, where a failed allocation returns 0, which reads as
+success. (Source.)
+
+### A partition table sector that was not read
+
+**Still in master.**
+
+- `part_connect_mbr()` and `part_connect_gpt()` take only a negative result as a failed read. The drivers
+  return the number of sectors they read. After a 0 the buffer still holds the sector before, and its
+  entries count again.
+- `part_connect_gpt()` returns -1 when a later entry sector fails, although it has connected the partitions
+  before it. BDM asks again on every mount event and connects them once more.
+
+Our copy stops at such a sector and keeps what it found up to there. (Source for master;
+`test_bdm_partitions.py` for ours.)
 
 ### Our choice: report refused devices
 
 Our copy marks a refused device and fires the mount callback for it, so OPL can show code 500. That
 changes what the callback means, so it is not meant for ps2sdk.
-
-### Seen in BDM, not changed here
-
-- `part_connect_gpt()` returns -1 when a later entry sector cannot be read, after it has already
-  connected earlier partitions.
-- A failed allocation in the GPT parser returns 0, which reads as success.
-
-(Both source; the effects were not checked.)
 
 ## bdmfs_fatfs
 

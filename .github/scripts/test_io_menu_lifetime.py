@@ -145,7 +145,8 @@ struct Menu { Entry *last, *submenu, *current, *pagestart; int remindLast; unsig
 struct Update { struct { Menu *menu; Entry **subMenu; int preserveSelection; } menu; };
 enum { GUI_OP_SORT = 1 };
 static int sortedMode = -2;
-static void submenuSort(Entry **head, int mode) { sortedMode = mode; Entry *a = *head, *b = a->next; b->next = a; a->next = nullptr; *head = b; }
+static bool inOrder;
+static void submenuSort(Entry **head, int mode) { sortedMode = mode; if (inOrder) return; Entry *a = *head, *b = a->next; b->next = a; a->next = nullptr; *head = b; }
 static void run(Update *item) {
     switch (GUI_OP_SORT) {
 @SORT@
@@ -166,6 +167,9 @@ int main() {
     menu.page_gen = 7; menu.current = &b; item.menu.preserveSelection = 0;
     run(&item); // b -> a becomes a -> b: the selection (b) is not the new head, so a reset is visible
     assert(menu.submenu == &a && menu.current == &a && menu.pagestart == &a && menu.page_gen == 0);
+    inOrder = true; menu.page_gen = 7; menu.current = &b;
+    run(&item); // the user has gone to b while the rows came in: they stay there
+    assert(menu.submenu == &a && menu.current == &b && menu.pagestart == &b && menu.page_gen == 0);
     std::puts("PASS: GUI_OP_SORT restarts the page at the selection with page_gen 0");
 }
 """.replace("@SORT@", sort_case)

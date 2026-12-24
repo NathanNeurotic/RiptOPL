@@ -241,12 +241,48 @@ void bdmSetLaunchDeviceBinding(struct cdvdman_settings_bdm *settings, const char
         settings->bdDeviceDriver[0] = '\0';
 }
 
-void bdmBuildGamePrefix(char *target, int targetLength, const char *deviceRoot)
+// The setting is noted with the path that is made from it: the menu can change it at any time.
+void bdmBuildGamePrefix(bdm_device_data_t *device)
 {
-    if (gBDMPrefix[0] != '\0')
-        snprintf(target, targetLength, "%s%s/", deviceRoot, gBDMPrefix);
-    else
-        snprintf(target, targetLength, "%s", deviceRoot);
+    snprintf(device->bdmPrefixSetting, sizeof(device->bdmPrefixSetting), "%s", gBDMPrefix);
+    snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), device->bdmPrefixSetting[0] ? "%s%s/" : "%s%s",
+             device->bdmDeviceRoot, device->bdmPrefixSetting);
+}
+
+// A listDir callback: counts what the scan would list: games, and with Folder Browsing on also folders.
+static int bdmCountGame(int index, const char *path, const char *separator, const char *name, unsigned char d_type)
+{
+    int length;
+    (void)path, (void)separator;
+    return index + ((isValidIsoName(const_cast<char *>(name), &length) > 0 && length <= ISO_GAME_NAME_MAX) ||
+                    (gEnableFolderNav && d_type != DT_REG && name[0] != '.' && strlen(name) <= ISO_GAME_NAME_MAX));
+}
+
+static int bdmHasGames(const char *prefix)
+{
+    char path[BDM_PREFIX_MAX + 8];
+
+    snprintf(path, sizeof(path), "%sCD", prefix);
+    int games = listDir(path, "/", 1, &bdmCountGame);
+    snprintf(path, sizeof(path), "%sDVD", prefix);
+    games += listDir(path, "/", 1, &bdmCountGame);
+    snprintf(path, sizeof(path), "%sul.cfg", prefix);
+    int ul = openFile(path, O_RDONLY);
+    if (ul >= 0) {
+        games += getFileSize(ul) / (int)sizeof(USBExtreme_game_entry_t); // it stays behind, empty, after its last game
+        close(ul);
+    }
+    return games > 0;
+}
+
+// A prefix from an old configuration or another drive hid every game at the root without a word: RiptOPL made empty
+// CD and DVD folders under it and read only those (#870). NHDDL knows no prefix and lists them.
+void bdmFindLibrary(bdm_device_data_t *device)
+{
+    bdmBuildGamePrefix(device);
+    // The prefix is asked again after the root: a drive that did not answer yet at first does by then.
+    if (device->bdmPrefixSetting[0] && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot) && !bdmHasGames(device->bdmPrefix))
+        snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), "%s", device->bdmDeviceRoot);
 }
 
 // The VCD (PS1/POPSTARTER) view is anchored to the DEVICE ROOT ("mass<N>:/"), never to the gBDMPrefix
@@ -1901,6 +1937,7 @@ static int bdmPrepareLibrary(item_list_t *itemList, bdm_device_data_t *device)
     if (!device->bdmPrefix[0])
         return 0;
     if (!device->FoldersCreated) {
+        bdmFindLibrary(device);
         if (!(itemList->flags & MODE_FLAG_READ_ONLY))
             sbCreateFolders(device->bdmPrefix, 1);
         device->FoldersCreated = 1;
@@ -2201,6 +2238,13 @@ int BdmSource::update(item_list_t *itemList)
                          !pDeviceData->bdmMissCount && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
     if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && !reusePs2) {
         const char *sub = folderGetSub(itemList->mode);
+        // A failed read keeps the rows from before. Rows of another drive or folder must go first: deleting or
+        // renaming one of them would write this one's ul.cfg.
+        if (pDeviceData->ps2RowsGeneration == 0) {
+            free(pDeviceData->bdmGames);
+            pDeviceData->bdmGames = NULL;
+            pDeviceData->bdmGameCount = 0;
+        }
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         bdmScanStage(itemList->mode, 2);
         // On failure sbReadList returns the previous count but leaves the size untouched.
@@ -2225,7 +2269,7 @@ int BdmSource::update(item_list_t *itemList)
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += pDeviceData->bdmGameCount;
-    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
+    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: PS1 rows a
     // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
     //
     // Rows read while the slot's identity is unproven (Menu > Refresh reads without a probe) may be another

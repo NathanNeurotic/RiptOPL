@@ -392,6 +392,8 @@ jobs:
         run: python3 .github/scripts/test_bdm_keep_page_on_reapply.py
       - name: Check a stick swapped in a BDM slot between polls is identified again
         run: python3 .github/scripts/test_bdm_swap_identity.py
+      - name: Check a drive with its games at the root is listed whatever prefix is set (#870)
+        run: python3 .github/scripts/test_bdm_library_folder.py
       - name: Check a volume's identity is read into a buffer the block driver's DMA takes
         run: python3 .github/scripts/test_bdm_volid_read.py
       - name: Check the IO worker skips duplicate module passes and APPS rebuilds on L3

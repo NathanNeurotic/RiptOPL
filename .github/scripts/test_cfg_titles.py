@@ -975,7 +975,9 @@ prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfg
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
 late = update.index("cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration)")
 assert prefill < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
-assert "cfgTitleRefresh(" not in update and "gup->menu.preserveSelection = titlesPending;" in update
+assert "cfgTitleRefresh(" not in update
+# A new list opens at its top (or at the kept row): only the later title sort keeps the cursor where it is.
+assert "preserveSelection" not in update
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
 assert "reuseCfgTitles && !libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged

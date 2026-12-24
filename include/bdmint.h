@@ -11,7 +11,7 @@ extern s32 bdmLoadModuleLock;
 int bdmParseBootStem(const char *bootPath, char *stem, size_t stemSize, int *unit);
 int bdmReadDeviceIdentity(const char *path, char *driverName, int driverNameLength, int *deviceIndex);
 
-void bdmBuildGamePrefix(char *target, int targetLength, const char *deviceRoot);
+void bdmBuildGamePrefix(bdm_device_data_t *device);
 int bdmDeviceIsPresent(int deviceId);
 extern item_list_t bdmDeviceList[MAX_BDM_DEVICES];
 extern int bdmDeviceListInitialized;

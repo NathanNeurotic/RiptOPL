@@ -1,11 +1,12 @@
 """Exercise modules/bdm's partition I/O bounds and sector-size refusal on the host.
 
 part_driver.c, part_driver_mbr.c and part_driver_gpt.c are compiled unmodified against stub SDK
-headers and a simulated 512-byte-sector device. These pin: partition reads/writes that cannot cross
-into the next partition, inclusive GPT lengths (without which those bounds would cut off the last
-sector of every GPT partition), MBR partitions past the 2 TiB mark still mounting on a drive whose
-reported size saturates at 0xffffffff sectors, and bd_cache refusing devices whose sectors are not
-512 bytes.
+headers and a simulated 512-byte-sector device. These pin: partition writes that cannot cross into
+the next partition, reads that can (#870: a table that gives less than the file system uses hid
+games), inclusive GPT lengths (without which the write bound would cut off the last sector of every
+GPT partition), MBR partitions past the 2 TiB mark still mounting on a drive whose
+reported size saturates at 0xffffffff sectors, tables whose sector was not read (the driver returned
+0) mounting nothing from it, and bd_cache refusing devices whose sectors are not 512 bytes.
 """
 from pathlib import Path
 import re
@@ -98,6 +99,7 @@ static unsigned char disk[DISK_SECTORS * 512];
 static u64 last_io_sector;
 static int last_io_count;
 static u64 max_read_sector; /* highest sector any read touched, to prove a scan stays bounded */
+static int unread = -1;     /* the sector the driver can't read: 0 sectors, and the buffer as it was */
 
 static int dev_read(struct block_device *bd, u64 sector, void *buffer, u16 count)
 {
@@ -108,6 +110,8 @@ static int dev_read(struct block_device *bd, u64 sector, void *buffer, u16 count
         max_read_sector = sector + count - 1;
     if (sector + count > DISK_SECTORS)
         return -5;
+    if (sector == (u64)unread)
+        return 0;
     memcpy(buffer, disk + sector * 512, (size_t)count * 512);
     return count;
 }
@@ -186,15 +190,21 @@ int main(void)
     assert(part_connect_mbr(&raw) == 0 && nconnected == 1);
     assert(connected[0]->sectorOffset == 8 && connected[0]->sectorCount == 40);
 
-    /* Partition I/O stays inside the partition. */
+    /* Writes stay inside the partition; reads go where the file system asks. */
     struct block_device *p = connected[0];
     unsigned char buf[4 * 512];
     assert(p->read(p, 39, buf, 1) == 1 && last_io_sector == 47);
-    assert(p->read(p, 39, buf, 2) < 0);
-    assert(p->read(p, 41, buf, 1) < 0);
+    assert(p->read(p, 41, buf, 1) == 1 && last_io_sector == 49);
+    assert(p->write(p, 39, buf, 2) < 0);
     assert(p->write(p, 40, buf, 1) < 0);
     assert(p->write(p, 36, buf, 4) == 4 && last_io_sector == 44);
     assert(p->write(p, 0xFFFFFFFFFFFFFFFFull, buf, 2) < 0); /* no wrap-around */
+
+    /* A damaged GPT inside a partition can ask for sectors so far out that adding the partition's start (8) or
+       the count wraps: the driver must not be asked for a sector at the start of the drive instead. */
+    assert(p->read(p, 0ull - 13, buf, 4) == -5 && last_io_sector == 0ull - 5); /* ends just below 2^64: the driver's */
+    assert(p->read(p, 0ull - 11, buf, 4) == -1 && last_io_sector == 0ull - 5);
+    assert(p->read(p, 0ull - 8, buf, 1) == -1 && last_io_sector == 0ull - 5);
 
     /* MBR on a drive past 2 TiB: the ATA driver reports 0xffffffff sectors there, and a maximum-size
        MBR partition (1 MiB to the 2 TiB mark) ends one sector beyond that. It must still mount; a
@@ -205,7 +215,7 @@ int main(void)
     assert(part_connect_mbr(&raw) == 0 && nconnected == 1);
     assert(connected[0]->sectorOffset == 2048 && connected[0]->sectorCount == 0xfffff800u);
 
-    /* GPT: lengths are inclusive, so the bounds above still reach each partition's last sector. */
+    /* GPT: lengths are inclusive, so the write bound still reaches each partition's last sector. */
     reset();
     gpt_header(2, 128);
     gpt_entry(0, 10, 19);
@@ -214,8 +224,8 @@ int main(void)
     assert(connected[0]->sectorOffset == 10 && connected[0]->sectorCount == 10);
     assert(connected[1]->sectorOffset == 20 && connected[1]->sectorCount == 10);
     p = connected[0];
-    assert(p->read(p, 9, buf, 1) == 1 && last_io_sector == 19);
-    assert(p->read(p, 10, buf, 1) < 0);
+    assert(p->write(p, 9, buf, 1) == 1 && last_io_sector == 19);
+    assert(p->write(p, 10, buf, 1) < 0);
 
     /* GPT (#653): an unused entry marks only itself, so a partition after a gap still mounts, and it
        keeps its own entry number. The SDK stopped at the first unused entry and saw no partitions. */
@@ -271,6 +281,25 @@ int main(void)
     gpt_entry(0, 10, 19);
     gpt_entry(2, 30, 39);
     assert(part_connect_gpt(&raw) == 0 && nconnected == 1 && connected[0]->sectorOffset == 10);
+
+    /* Sectors the driver could not read: nothing is mounted from them, nor a second time from the sector before.
+       The parsers read into their stack, which still holds the same table from the pass before. A partition found
+       before such a sector (3) stays, and the device counts as mounted: BDM would ask an unmounted one again. */
+    for (unread = 0; unread < 4; unread++) {
+        reset();
+        mbr_entry(0, 0x07, 8, 40);
+        gpt_header(8, 128);
+        gpt_entry(0, 10, 19);
+        int sector = unread;
+        unread = -1;
+        part_connect_mbr(&raw);
+        unread = sector;
+        nconnected = 0;
+        assert(unread != 0 || (part_connect_mbr(&raw) < 0 && nconnected == 0));
+        assert(unread == 0 || part_connect_gpt(&raw) == (unread == 3 ? 0 : -1));
+        assert(nconnected == (unread == 3));
+    }
+    unread = -1;
 
     /* The block cache refuses devices whose sectors are not 512 bytes (its slots are 8 * 512). */
     reset();

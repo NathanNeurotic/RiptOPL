@@ -270,14 +270,8 @@ void autoLaunchBDMGame(char *argv[], int ataOnly)
     // it saw an empty string.
     snprintf(gAutoLaunchDeviceData->bdmDeviceRoot, sizeof(gAutoLaunchDeviceData->bdmDeviceRoot), "%s", apaDevicePrefix);
 
-    if (gBDMPrefix[0] != '\0') {
-        snprintf(path, sizeof(path), "%s%s/CFG/%s.cfg", apaDevicePrefix, gBDMPrefix, gAutoLaunchBDMGame->startup);
-        snprintf(gAutoLaunchDeviceData->bdmPrefix, sizeof(gAutoLaunchDeviceData->bdmPrefix), "%s%s/", apaDevicePrefix, gBDMPrefix);
-    } else {
-        snprintf(path, sizeof(path), "%sCFG/%s.cfg", apaDevicePrefix, gAutoLaunchBDMGame->startup);
-        snprintf(gAutoLaunchDeviceData->bdmPrefix, sizeof(gAutoLaunchDeviceData->bdmPrefix), "%s", apaDevicePrefix);
-    }
-
+    bdmFindLibrary(gAutoLaunchDeviceData);
+    snprintf(path, sizeof(path), "%sCFG/%s.cfg", gAutoLaunchDeviceData->bdmPrefix, gAutoLaunchBDMGame->startup);
 
     configSet = configAlloc(0, NULL, path);
     if (configSet == NULL) {
