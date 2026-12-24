@@ -2,6 +2,7 @@
 #include <sifrpc.h>
 #include <string.h>
 #include <time.h>
+#include "libds34usb.h"
 
 #define DS34USB_INIT       1
 #define DS34USB_GET_STATUS 2
@@ -20,6 +21,7 @@ static SifRpcClientData_t ds34usb;
 static u8 rpcbuf[64] __attribute__((aligned(64)));
 
 static u8 ds34usb_inited = 0;
+static u8 ds34usb_options = 0;
 
 int ds34usb_init()
 {
@@ -40,6 +42,7 @@ int ds34usb_init()
     } while (!ds34usb.server);
 
     ds34usb_inited = 1;
+    ds34usb_set_options(ds34usb_options); // an IOP reset (NBD server, updater) has loaded the module anew
 
     return 1;
 }
@@ -156,6 +159,8 @@ int ds34usb_reset()
 // Option bits for the IOP pad driver: bit 0 = start fake DS4 pads like a PC does.
 int ds34usb_set_options(u8 options)
 {
+    ds34usb_options = options;
+
     if (!ds34usb_inited)
         return 0;
 

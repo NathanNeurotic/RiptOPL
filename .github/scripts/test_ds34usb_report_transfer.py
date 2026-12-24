@@ -334,6 +334,56 @@ int main(void)
 
 
 class Ds4CloneStartTests(unittest.TestCase):
+    def test_every_change_of_the_saved_setting_reaches_the_driver(self):
+        source = strip_comments((ROOT / "src/ui/guigame.cpp").read_text())
+        for name in ("guiGameSavePadEmuGlobalConfig", "guiGameRemoveGlobalSettings"):
+            self.assertIn("padApplyDs4CloneFromConfig()", function(source, name))
+
+    def test_a_driver_loaded_anew_gets_the_option_again(self):
+        text = strip_comments((ROOT / "modules/ds34usb/ee/libds34usb.c").read_text())
+        state = re.findall(r"^static u8 [^\n]+;", text, re.M)
+        logic = "".join(function(text, name) for name in ("ds34usb_set_options", "ds34usb_init", "ds34usb_deinit"))
+        prefix = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <time.h>
+typedef uint8_t u8;
+enum { DS34USB_BIND_RPC_ID = 1, DS34USB_OPTIONS = 9 };
+static struct client { void *server; } ds34usb;
+static int driver = -1; // what the loaded module has been told
+static void nopdelay(void) {}
+static int SifBindRpc(struct client *client, int id, int mode)
+{
+    assert(id == DS34USB_BIND_RPC_ID && !mode);
+    client->server = client;
+    return 0;
+}
+static int SifCallRpc(struct client *client, int number, int mode, u8 *send, int size, void *receive, int rsize, void *end, void *arg)
+{
+    assert(client->server && number == DS34USB_OPTIONS && !mode && size == 1 && !receive && !rsize && !end && !arg);
+    driver = send[0];
+    return 0;
+}
+'''
+        test = r'''
+int main(void)
+{
+    assert(ds34usb_init() == 1 && driver == 0);
+    assert(ds34usb_set_options(1) == 1 && driver == 1);
+    ds34usb_deinit(), driver = -1; // the NBD server's reset
+    assert(ds34usb_init() == 1 && driver == 1);
+    ds34usb_deinit(), driver = -1;
+    assert(!ds34usb_set_options(0) && driver == -1); // changed while no driver is there
+    assert(ds34usb_init() == 1 && driver == 0);
+}
+'''
+        with tempfile.TemporaryDirectory(prefix="ds4-reload-") as directory:
+            main = Path(directory) / "reload.c"
+            exe = Path(directory) / "reload"
+            main.write_text(prefix + "\n".join(state) + logic + test)
+            subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", str(main), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
+
     def test_the_menu_starts_a_waiting_pad_once_and_stops_when_it_is_released(self):
         text = strip_comments(MENU.read_text())
         state = re.findall(r"^static (?:u8|unsigned int) (?:ds4_|gip_generation)[^\n;]+;", text, re.M)

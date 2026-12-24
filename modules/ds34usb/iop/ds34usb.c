@@ -1407,7 +1407,8 @@ void ds34usb_init(u8 pads)
     }
 }
 
-// Options sent by the EE (ds34usb_set_options in libds34usb): bit 0 = DS4 clone start-up.
+// Options sent by the EE (ds34usb_set_options in libds34usb): bit 0 = DS4 clone start-up. Switched off, it counts
+// from a pad's next connection.
 void ds34usb_set_options(u8 options)
 {
     int pad;
