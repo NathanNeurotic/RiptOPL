@@ -57,6 +57,7 @@ assert re.search(r"if \(sysNeutrinoArgsPreflight\([^;]+?\) < 0\)\s*return abortL
     "BDM budget refusal must not fall back to the native core"
 
 harness = r'''
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -101,8 +102,10 @@ static int leftOutCalls;
 static void guiMsgBoxMissingId(int id, const char *path) { (void)_l(id); snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
 static int driveCanBeMade, driveWorks, driveMade, driveTries; /* drivefile.cpp, for mass0:/HDD/new.img */
 static int driveCopied, driveUnread;                          /* while the question is open: the player copies it there; the device stops answering */
+static int driveLeft;                                         /* a try that failed could not remove its file: the network was gone */
+static bool neutrinoNoDrive;
 static int driveFileMissing(const char *file) { return driveCanBeMade && !strcmp(file, "mass0:/HDD/new.img"); }
-static int driveFileCreate(const char *file) { (void)file; driveTries++; return driveMade = driveWorks; }
+static int driveFileCreate(const char *file) { (void)file; driveTries++; driveMade = driveWorks || driveLeft; return driveWorks; }
 static int open(const char *path, int flags) { (void)flags; return (driveMade && !strcmp(path, "mass0:/HDD/new.img")) || !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") || !strcmp(path, "udpfs:/HDD/hdd0.img") ? 3 : -1; }
 static void close(int fd) { (void)fd; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }
@@ -247,6 +250,9 @@ int main(void)
     failures += offer("yes makes the drive", "-ata0=", 1, 1, 1, 1, 0, 1);
     failures += offer("no starts without it", "-ata0=", 0, 1, 1, 0, 0, 0);
     failures += offer("a drive that could not be made", "-ata0=", 1, 0, 1, 1, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveLeft = 1;
+    failures += offer("an unfinished drive left behind", "-ata0=", 1, 0, 1, 1, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveLeft = 0;
     driveCopied = 1;
     failures += offer("a drive copied there meanwhile", "-ata0=", 1, 1, 1, 0, 0, 1);
     driveCopied = 0;
@@ -571,6 +577,7 @@ int main(void)
     gIgrAltCombo = gIgrPowerCombo = 0;
     failures += reset("usb", 0, "-a -b -c -d", usual); /* 13 arguments: all of them fit */
     failures += reset("usb", 0, "-a -b -c -d -e", "");
+    failures += offer("asked once, also when the reset's arguments have to go", "-a -b -c -d -e -ata0=", 0, 1, 1, 0, 0, 0);
     /* The achievements come first when only one of the two fits. */
     snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mc0:/a.wl");
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");

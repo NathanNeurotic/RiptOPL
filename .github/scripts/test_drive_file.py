@@ -42,10 +42,16 @@ static const char *host(const char *path) // mass0:/x -> mass0/x
     memmove(colon, colon + 1, strlen(colon));
     return name;
 }
-static int ps2Open(const char *path, int flags, int mode) { return fails == OPEN ? -1 : open(host(path), flags | O_LARGEFILE, mode); }
+static int ps2Open(const char *path, int flags, int mode) // the UDPFS servers ignore O_EXCL
+{
+    return fails == OPEN ? -1 : open(host(path), (flags & ~(path[0] == 'u' ? O_EXCL : 0)) | O_LARGEFILE, mode);
+}
 static int ps2Mkdir(const char *path, int mode) { return mkdir(host(path), mode); }
 static int ps2Unlink(const char *path) { return unlink(host(path)); }
-static int ps2Rename(const char *from, const char *to) { return fails == RENAME ? -1 : rename(host(from), host(to)); }
+static int ps2Rename(const char *from, const char *to) // FatFs never replaces a file
+{
+    return fails == RENAME || access(host(to), F_OK) == 0 ? -1 : rename(host(from), host(to));
+}
 static int ps2Close(int fd) { return close(fd) == 0 && fails != CLOSE ? 0 : -1; }
 static int ps2Write(int fd, const void *data, int bytes)
 {
@@ -78,7 +84,10 @@ static int getKeyOn(int key) { return key == KEY_CIRCLE && looks == (fails == CA
 @PROGRESS@
 @SOURCE@
 #undef open
+#undef mkdir
+#undef unlink
 #undef close
+#undef write
 
 static bool there(const char *path) { return access(host(path), F_OK) == 0; }
 
@@ -90,6 +99,15 @@ int main(void)
         fails = AT_ONCE; // stopped in the first moment: not even the folder is made
         looks = 0;
         assert(!driveFileCreate(file) && !there(usb ? "mass0:/HDD" : "udpfs:/HDD"));
+        fails = NOTHING; // a file that somebody copied there at the last moment stays as it is
+        mkdir(host(usb ? "mass0:/HDD" : "udpfs:/HDD"), 0777);
+        int theirs = open(host(file), O_RDWR | O_CREAT, 0666);
+        char kept[8];
+        assert(write(theirs, "theirs", 6) == 6);
+        assert(!driveFileCreate(file) && there(file) && !there("mass0:/HDD/hdd0.img.new"));
+        assert(pread(theirs, kept, sizeof(kept), 0) == 6 && !memcmp(kept, "theirs", 6));
+        close(theirs);
+        unlink(host(file));
         for (fails = RENAME; fails >= NOTHING; fails--) {
             if (!usb && (fails == RESERVE || fails == RENAME))
                 continue;

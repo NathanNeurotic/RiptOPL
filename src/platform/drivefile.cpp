@@ -96,7 +96,11 @@ bool driveFileCreate(const char *file)
 
     uLongf size = FORMATTED_BYTES;
     u8 *data = (u8 *)calloc(1, size); // zeros at first
-    const int fd = data != NULL ? open(name, O_WRONLY | O_CREAT | (fat ? O_TRUNC : O_EXCL), 0666) : -1;
+    int fd = data != NULL ? open(name, O_WRONLY | O_CREAT | (fat ? O_TRUNC : O_EXCL), 0666) : -1;
+    if (fd >= 0 && lseek64(fd, 0, SEEK_END) != 0) { // the UDPFS servers ignore O_EXCL: this one is not ours
+        close(fd);
+        fd = -1;
+    }
     if (fd < 0) {
         free(data);
         return false;

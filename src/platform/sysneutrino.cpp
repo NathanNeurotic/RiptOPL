@@ -1209,6 +1209,8 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
 }
 #endif
 
+static bool neutrinoNoDrive; // this start goes without the drive: it was not wanted, or could not be made
+
 // The virtual hard drive's files, typed in the advanced arguments. Neutrino opens them on the game's own device and ends
 // the start when it can't, after the menu is gone. So a path without a device means the game's, and a file that can't
 // work is left out and named while the menu is still there. A drive that is not there yet can be made (drivefile.cpp).
@@ -1225,7 +1227,7 @@ static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *d
 
     for (int i = 0; i < 3 && argc < argvMax; i++) {
         char typed[256];
-        if (!neutrinoArgActiveValue(extraArgs, flags[i], typed, sizeof(typed)) || !strcmp(typed, "no"))
+        if ((i == 0 && neutrinoNoDrive) || !neutrinoArgActiveValue(extraArgs, flags[i], typed, sizeof(typed)) || !strcmp(typed, "no"))
             continue;
         if (strchr(typed, ':') != NULL)
             snprintf(args[i], sizeof(args[i]), "%s%s", flags[i], typed);
@@ -1236,12 +1238,14 @@ static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *d
         int message = _STR_NEUTRINO_DRIVE_LEFT_OUT;
         int fd = usable ? open(file, O_RDONLY) : -1;
         if (fd < 0 && usable && i == 0 && checkOnly && driveFileMissing(file) && host::ui().active()) {
+            neutrinoNoDrive = true;
             if (!host::ui().confirmId(_STR_NEUTRINO_DRIVE_CREATE, file))
                 continue;
             message = _STR_NEUTRINO_DRIVE_NOT_CREATED;
             // Asked again: it may have been copied there while the question was open.
             if ((fd = open(file, O_RDONLY)) < 0 && driveFileMissing(file) && driveFileCreate(file))
                 fd = open(file, O_RDONLY);
+            neutrinoNoDrive = fd < 0;
         }
         if (fd >= 0) {
             close(fd);
@@ -1636,6 +1640,7 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
 
 int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *startup, int compatmask, int EnablePS2Logo, const char *neutrinoPath, const char *extraArgs, int neutrinoVideo, int neutrinoGsmComp, int neutrinoBsdfs, int bdDevNr, const neutrino_vmc_args_t *vmcArgs)
 {
+    neutrinoNoDrive = false;
 #ifdef RETROACHIEVEMENTS
     sysNeutrinoIgr = !(compatmask & COMPAT_MODE_6) && sysNeutrinoRARuntime(neutrinoPath, extraArgs);
 #endif

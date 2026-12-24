@@ -3825,7 +3825,7 @@ static bool menuLettersOpen(int key)
 static void menuLettersInput(void)
 {
     menu_item_t *page = selected_item->item;
-    if (page->page_gen != gTheme->artGeneration) { // a refresh since the last frame: the rows have other numbers now
+    if (page->page_gen != gTheme->artGeneration) { // a refresh since the page was drawn (menuRenderMain sees the others)
         letterCount = 0;
         return;
     }
@@ -3901,6 +3901,7 @@ void menuRenderMain(void)
     if (menuViewSwitched || selected_item->item->page_gen != gTheme->artGeneration) {
         menuViewSwitched = 0;
         selected_item->item->page_gen = gTheme->artGeneration;
+        letterCount = 0; // its rows have other numbers now
         menuFillPage();
     }
     menuRenderElements(kindElems);

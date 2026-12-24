@@ -1,8 +1,9 @@
 """The letter menu (hold L1 / R1 in a sorted list): where letting go lands, and when it does not open.
 
-Compiles the real menuLettersOpen and menuLettersInput of src/ui/menusys.cpp on the host. Letting go lands on the
-first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset by GUI_OP_SORT and
-GUI_OP_CLEAR_SUBMENU), the list stays where it is, because the row numbers kept for the letters are the old list's.
+Compiles the real menuLettersOpen, menuLettersInput and menuRenderMain's refresh of src/ui/menusys.cpp on the host.
+Letting go lands on the first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset
+by GUI_OP_SORT and GUI_OP_CLEAR_SUBMENU), the list stays where it is, because the row numbers kept for the letters are the
+old list's. A refresh comes after the page is drawn or, from the I/O thread, before.
 """
 from pathlib import Path
 import subprocess
@@ -14,6 +15,8 @@ source = (root / 'src/ui/menusys.cpp').read_text(encoding='utf-8')
 gui = (root / 'src/ui/gui.cpp').read_text(encoding='utf-8')
 start = source.index('static struct\n{\n    char text[5];')
 span = source[start:source.index('static void menuDrawLetters(void)')]
+refresh = source[source.index('    if (menuViewSwitched || selected_item->item->page_gen != '):]
+refresh = refresh[:refresh.index('\n    }\n') + 7]
 clear = gui[gui.index('case GUI_OP_CLEAR_SUBMENU:'):]
 assert 'page_gen = 0;' in clear[:clear.index('break;')], 'an emptied list must close the letter menu too'
 
@@ -40,7 +43,11 @@ static int getKey(int key) { return key == pressed; }
 static void sfxPlay(int) {}
 static void menuFillPage() {}
 static void thmTriggerCoverflowAnim(int) {}
+static int menuViewSwitched;
 @SPAN@
+static void draw()
+{
+@REFRESH@}
 static std::vector<submenu_list_t> rows;
 static void show(const std::vector<std::string> &titles, int current)
 {
@@ -52,7 +59,14 @@ static void show(const std::vector<std::string> &titles, int current)
     page = {&list, &rows[0], &rows[current], &rows[current], theme.artGeneration};
 }
 static void frame(int key) { pressed = key; menuLettersInput(); pressed = -1; }
-static void letGo() { held = false; menuLettersInput(); held = true; assert(letterCount == 0); }
+static void letGo()
+{
+    held = false;
+    if (letterCount > 0) // as in menuHandleInputMain
+        menuLettersInput();
+    held = true;
+    assert(letterCount == 0);
+}
 
 int main()
 {
@@ -69,14 +83,18 @@ int main()
     letGo();
     assert(page.current == &rows[3]); // nothing chosen, nothing moved
 
-    show({"Alpha", "Bravo", "Charlie"}, 0);
-    assert(menuLettersOpen(KEY_R1));
-    frame(KEY_RIGHT);
-    frame(KEY_RIGHT);
-    show({"Aardvark", "Alpha", "Bravo", "Charlie"}, 1);
-    page.page_gen = 0;
-    letGo();
-    assert(page.current == &rows[1]); // a refresh in between: the old number would be another title
+    for (bool before : {false, true}) {
+        show({"Alpha", "Bravo", "Charlie"}, 0);
+        assert(menuLettersOpen(KEY_R1));
+        frame(KEY_RIGHT);
+        frame(KEY_RIGHT);
+        show({"Aardvark", "Alpha", "Bravo", "Charlie"}, 1);
+        page.page_gen = 0;
+        if (before)
+            draw();
+        letGo();
+        assert(page.current == &rows[1]); // a refresh in between: the old number would be another title
+    }
 
     std::vector<std::string> titles; // 256 letters: Cyrillic and what follows it, two bytes each
     for (int i = 0; i < 256; i++)
@@ -94,6 +112,6 @@ int main()
 
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
-    (work / 'harness.cpp').write_text(HARNESS.replace('@ROOT@', root.as_posix()).replace('@SPAN@', span), encoding='utf-8')
+    (work / 'harness.cpp').write_text(HARNESS.replace('@ROOT@', root.as_posix()).replace('@SPAN@', span).replace('@REFRESH@', refresh), encoding='utf-8')
     subprocess.run(['g++', '-std=c++17', '-Wall', '-Werror', '-fsanitize=address,undefined', str(work / 'harness.cpp'), '-o', str(work / 'harness')], check=True)
     sys.exit(subprocess.run([str(work / 'harness')]).returncode)
