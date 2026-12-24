@@ -67,7 +67,7 @@ struct game_cache_list
 // supportbase.cpp as file-scope statics (see supportbaseint.h); everything else stays free.
 SupportBase gSupportBase;
 
-int sbIsSameSize(const char *prefix, int prevSize)
+static int sbULCfgSize(const char *prefix)
 {
     int size = -1;
     char path[256];
@@ -79,7 +79,12 @@ int sbIsSameSize(const char *prefix, int prevSize)
         close(fd);
     }
 
-    return size == prevSize;
+    return size;
+}
+
+int sbIsSameSize(const char *prefix, int prevSize)
+{
+    return sbULCfgSize(prefix) == prevSize;
 }
 
 int sbCreateSemaphore(void)
@@ -581,7 +586,7 @@ static int sbDedupFolderList(struct game_list_t **head)
 
 int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *gamecount)
 {
-    int fd = -1, size, id = 0, ulError = 0;
+    int fd = -1, id = 0, ulError = 0;
     int count, cdRet, dvdRet;
     char path[256];
     const int atRoot = (sub == NULL || sub[0] == '\0');
@@ -641,89 +646,57 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
 
     // count and process games in ul.cfg -- a device-ROOT concept (USBLD split games live at the
     // library root); never present or scanned inside a browse subfolder.
+    const int recordSize = sizeof(USBExtreme_game_entry_t);
+    int ulEntries = 0;
     if (atRoot && fsize != NULL) {
         snprintf(path, sizeof(path), "%sul.cfg", prefix);
         fd = openFile(path, O_RDONLY);
     }
     if (fd >= 0) {
-        USBExtreme_game_entry_t GameEntry;
-
-        if (count < 0)
-            count = 0;
-        size = getFileSize(fd);
-        const int recordSize = sizeof(USBExtreme_game_entry_t);
-        const int maxEntries = INT_MAX / sizeof(base_game_info_t);
-        const int ulEntries = size >= 0 ? size / recordSize : 0;
-        if (size < 0)
+        newfsize = getFileSize(fd);
+        if (newfsize < 0)
             ulError = EIO;
-        else if (size % recordSize != 0)
-            ulError = EINVAL;
-        else if (count > maxEntries - fcount || ulEntries > maxEntries - fcount - count)
+        else if (newfsize / recordSize > (int)(INT_MAX / sizeof(base_game_info_t)) - fcount - count)
             ulError = EOVERFLOW;
-        else {
-            newfsize = size;
-            count += ulEntries;
-        }
-
-        int total = (count > 0 ? count : 0) + fcount;
-        if (ulError == 0 && total > 0) {
-            if ((newlist = (base_game_info_t *)malloc(sizeof(base_game_info_t) * total)) != NULL) {
-                memset(newlist, 0, sizeof(base_game_info_t) * total);
-
-                while (size >= recordSize) {
-                    int received = 0;
-                    while (received < recordSize) {
-                        int got = read(fd, (char *)&GameEntry + received, recordSize - received);
-                        if (got <= 0 || got > recordSize - received) {
-                            ulError = EIO;
-                            break;
-                        }
-                        received += got;
-                    }
-                    if (ulError != 0)
-                        break;
-                    size -= recordSize;
-                    base_game_info_t *g = &newlist[id++];
-
-                    // to ensure no leaks happen, we copy manually and pad the strings
-                    memcpy(g->name, GameEntry.name, UL_GAME_NAME_MAX);
-                    g->name[UL_GAME_NAME_MAX] = '\0';
-                    memcpy(g->startup, GameEntry.startup, GAME_STARTUP_MAX);
-                    g->startup[GAME_STARTUP_MAX] = '\0';
-                    g->extension[0] = '\0';
-                    g->parts = GameEntry.parts;
-                    g->media = GameEntry.media;
-                    g->format = GAME_FORMAT_USBLD;
-                    g->sizeMB = 0;
-
-                    /* TODO: size calculation is very slow
-                    implmented some caching, or do not touch at all */
-
-                    // calculate total size for individual game
-                    /*int ulfd = 1;
-                    u8 part;
-                    unsigned int name_checksum = USBA_crc32(g->name);
-
-                    for (part = 0; part < g->parts && ulfd >= 0; part++) {
-                        snprintf(path, sizeof(path), "%sul.%08X.%s.%02x", prefix, name_checksum, g->startup, part);
-                        ulfd = openFile(path, O_RDONLY);
-                        if (ulfd >= 0) {
-                            g->sizeMB += (getFileSize(ulfd) >> 20);
-                            close(ulfd);
-                        }
-                    }*/
-                }
-            }
-        }
-        if (close(fd) < 0)
-            ulError = EIO;
-    } else if (count + fcount > 0) {
-        newlist = (base_game_info_t *)malloc(sizeof(base_game_info_t) * (count + fcount));
-        if (newlist != NULL)
-            memset(newlist, 0, sizeof(base_game_info_t) * (count + fcount));
+        else
+            ulEntries = newfsize / recordSize; // the start of a record that was cut off is no game
     }
 
-    const int total = (count > 0 ? count : 0) + fcount;
+    const int total = count + ulEntries + fcount;
+    if (total > 0 && (newlist = (base_game_info_t *)malloc(sizeof(base_game_info_t) * total)) != NULL)
+        memset(newlist, 0, sizeof(base_game_info_t) * total);
+
+    while (newlist != NULL && id < ulEntries) {
+        USBExtreme_game_entry_t GameEntry;
+        int received = 0;
+        while (received < recordSize) {
+            int got = read(fd, (char *)&GameEntry + received, recordSize - received);
+            if (got <= 0 || got > recordSize - received) {
+                ulError = EIO;
+                break;
+            }
+            received += got;
+        }
+        if (ulError != 0)
+            break;
+        base_game_info_t *g = &newlist[id++];
+
+        // to ensure no leaks happen, we copy manually and pad the strings
+        memcpy(g->name, GameEntry.name, UL_GAME_NAME_MAX);
+        g->name[UL_GAME_NAME_MAX] = '\0';
+        memcpy(g->startup, GameEntry.startup, GAME_STARTUP_MAX);
+        g->startup[GAME_STARTUP_MAX] = '\0';
+        g->extension[0] = '\0';
+        g->parts = GameEntry.parts;
+        g->media = GameEntry.media;
+        g->format = GAME_FORMAT_USBLD;
+        g->sizeMB = 0; // not worked out: that means opening every part of the game
+    }
+    if (fd >= 0 && close(fd) < 0)
+        ulError = EIO;
+    if (ulError != 0)
+        id = 0; // all of ul.cfg or nothing: deleting or renaming one of its games writes it anew from this list
+
     if (newlist != NULL) {
         // copy the dlist into the list, then append the folder rows after the games
         while ((id < total) && dlist_head) {
@@ -738,8 +711,7 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
             memcpy(&newlist[id++], &cur->gameinfo, sizeof(base_game_info_t));
             free(cur);
         }
-    } else
-        count = 0;
+    }
 
     // Free any nodes not consumed above (e.g. when the output array alloc failed).
     while (dlist_head) {
@@ -753,9 +725,11 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         free(cur);
     }
 
-    // A total device-read failure or failed output allocation must preserve the last-good list.
+    // A total device-read failure, a failed output allocation or an unreadable ul.cfg must preserve the
+    // last-good list. Without one, a bad ul.cfg costs only its own rows: it used to hide every ISO game
+    // on the device (#870).
     // ISO-only callers need an explicit error so they retry instead of latching an empty library.
-    if (ulError != 0 || (cdRet < 0 && dvdRet < 0 && fd < 0) || (total > 0 && newlist == NULL)) {
+    if ((ulError != 0 && (*gamecount > 0 || id == 0)) || (cdRet < 0 && dvdRet < 0 && fd < 0) || (total > 0 && newlist == NULL)) {
         if (ulError != 0)
             sbReadListErrno = ulError;
         free(newlist);
@@ -763,14 +737,13 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
     }
 
     // Success or genuinely-empty: publish the freshly-built list (frees the previous one).
-    const int published = (newlist != NULL && total > 0) ? total : 0;
     free(*list);
     *list = newlist;
     if (fsize != NULL)
         *fsize = newfsize;
-    *gamecount = published;
+    *gamecount = id;
 
-    return published;
+    return id;
 }
 
 extern int probed_fd;
@@ -886,22 +859,23 @@ static const struct
     int cores;
     int devices;
 } sbTitleCompatDefaults[] = {
-    // Modes 1/2/5/6 have no Neutrino implementation; defaults for them must stay OPL-scoped.
+    // Modes 1/2/5 have no Neutrino implementation; defaults for them must stay OPL-scoped. Mode 6 counts for the RA
+    // kit's Neutrino, whose in-game reset hooks the same interrupt.
     {"SLES_511.14", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Pro Evolution Soccer 2 (Europe): streamed audio breaks without Accurate Reads (upstream OPL #1686)
     {"SLUS_210.41", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 1: black screens / lock-ups on area changes and save loads (PCSX2 #7139: Mode 1 fixes it under OPL)
     {"SLUS_210.44", COMPAT_MODE_1, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Shadow Hearts: Covenant (USA) disc 2: same engine and streaming as disc 1
     {"SLUS_201.51", COMPAT_MODE_2, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Klonoa 2 (USA): gameplay micro-stutter on the OPL core, fixed by Synchronous reads (PSX-Place "Klonoa 2 & OPL"); smooth on Neutrino, so left alone there
-    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
+    {"SLUS_217.23", COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL}, // Fatal Fury: Battle Archives Volume 2 (USA): black screen with IGR's VBLANK_END handler (upstream OPL #1762)
     // Jak and Daxter: The Precursor Legacy, every region (USA, Europe and its re-release, Japan and its
     // re-release): hangs on the "Sony presents" screen unless syscalls are unhooked and IGR is off
     // (upstream OPL #1171: "only modes 3 and 6"; PSX-Place OPL game bug reports, page 43: "Unhook
     // Syscalls, disable IGR"; a RiptOPL report of 2026-10-31). Neutrino unhooks the same IDs from its own
-    // compat.toml, so the default is for the OPL core only.
-    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
-    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_ALL},
+    // compat.toml too.
+    {"SCUS_971.24", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCES_503.61", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCES_506.14", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCPS_150.21", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
+    {"SCPS_550.04", COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_ALL, TITLE_DEV_ALL},
     // MX4SIO per-game compatibility defaults contributed by Wigget (issue #711): only auto-enabled on
     // MX4SIO (BDM_TYPE_SDC) under the OPL core when no saved $Compatibility key overrides them.
     {"SCES_538.51", COMPAT_MODE_1 | COMPAT_MODE_3 | COMPAT_MODE_6, TITLE_CORE_OPL, TITLE_DEV_MX4SIO},
@@ -1453,12 +1427,28 @@ void sbCreatePath(const base_game_info_t *game, char *path, const char *prefix, 
     sbCreatePath_name(game, path, prefix, sep, part, game->name);
 }
 
+// A UL game is renamed or deleted by writing ul.cfg anew from the list. The piece at the end of a cut-off ul.cfg is no
+// game in the list and would be lost, so such a file stays as it is, and its games with it.
+static bool sbCanChange(const base_game_info_t *game, const char *prefix)
+{
+    if (game->format != GAME_FORMAT_USBLD)
+        return true;
+    const int size = sbULCfgSize(prefix);
+    if (size >= 0 && size % sizeof(USBExtreme_game_entry_t) == 0)
+        return true;
+    LOG("sbCanChange: %sul.cfg is not whole; %s left as it was\n", prefix, game->name);
+    return false;
+}
+
 void sbDelete(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id)
 {
     int part;
     char path[256];
     base_game_info_t *game = &(*list)[id];
 
+    if (!sbCanChange(game, prefix))
+        return;
+    // The parts go before the entry in ul.cfg: on a full drive the new list needs the space they give back.
     for (part = 0; part < game->parts; part++) {
         sbCreatePath(game, path, prefix, sep, part);
         unlink(path);
@@ -1488,6 +1478,8 @@ void sbRename(base_game_info_t **list, const char *prefix, const char *sep, int 
     base_game_info_t *game = &(*list)[id];
     char oldname[UL_GAME_NAME_MAX + 1];
 
+    if (!sbCanChange(game, prefix))
+        return;
     int renamed = sbRenameParts(game, prefix, sep, game->parts, game->name, newname);
     if (renamed == game->parts) {
         if (game->format != GAME_FORMAT_USBLD)
@@ -3516,7 +3508,7 @@ static void sbHashGameDeferredWorker(void)
 
 static void sbTestPCLinkWorker(void)
 {
-    char line1[96], line2[96];
+    char line1[256], line2[256];
 
     raNetTestLink(line1, sizeof(line1), line2, sizeof(line2));
     host::ui().raNotice(line1, line2);

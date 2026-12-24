@@ -176,7 +176,7 @@ enum {
     VCD_BDMA_SRC_COUNT
 };
 // Equip the chosen variant (copy from SOURCE's POPS/, or remove for FAT32) + write the marker.
-//   0 ok, -1 bad args, -2 MC too full, -3 IO error, -4 = no source variant files in any seek-path
+//   0 ok, -1 bad args, -2 MC too full, -3 IO error, -4 = no readable source variant files in any seek-path
 //   device's POPS/ folder. BDMA pairs are loose release/device files and are never embedded in the ELF.
 // On -4, if diag != NULL it is filled with a human-readable summary (needed files + which source
 // devices were actually mounted) so the failure can be shown on screen / screenshotted to diagnose.
@@ -194,13 +194,6 @@ void vcdEnsureBdmaForLaunch(int source, int mode);
 // Explicit per-launch USB mode pick (the fat32/exFAT dialog on USB VCD launches).
 // BDMA prep is card preparation, never a POPSTARTER launch gate: failure toasts in passing, never blocks.
 void vcdApplyUsbModeForLaunch(int mode);
-
-// Install POPSTARTER's missing MC-side externals from the VCD device's direct POPS/ folder.
-// Existing card files always win. This copies only the SMB/utility IRX, .icn and icon.sys files;
-// IPCONFIG.DAT, SMBCONFIG.DAT and bdma_config.txt remain owned by their dedicated settings flows.
-// Returns 0 when every file was already present or copied, otherwise the first copy error (-1/-2/-3).
-int vcdInstallPopstarterMc(const char *devPrefix);
-
 
 // ---- POPStarter network files (IPCONFIG.DAT / SMBCONFIG.DAT) --------------------------------
 // POPSLoader-parity flow: READ existing values when available, otherwise stay blank until the

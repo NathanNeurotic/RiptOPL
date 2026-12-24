@@ -4,11 +4,11 @@ Every button RiptOPL responds to, in one place.
 
 Two settings change what you read below, so check them first if the tables do not match your console:
 
-* **Select Button** (*Settings → Controller Settings*) swaps which face button confirms. The tables use
+* **Select Button** (*Settings → Controller*) swaps which face button confirms. The tables use
   **Cross = confirm, Circle = back**, which is the default everywhere except **Japanese consoles**,
   where RiptOPL starts with Circle as confirm to match the regional convention. If Circle is your
   select button, swap those two everywhere, including the Settings screens.
-* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme Settings → Theme View*, or hold L3) change the navigation on
+* **Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2)** (*Settings → Theme & Artwork → Theme → Theme View*, or hold L3) change the navigation on
   the game list. The layouts are given below.
 
 ---
@@ -23,7 +23,7 @@ Two settings change what you read below, so check them first if the tables do no
 | **Circle** | Go up one folder level *(or launch, if Circle is your select button)* |
 | **Triangle** | Per-game settings for the selected title |
 | **Square** | Game info page — cover, screenshots, size, disc type |
-| **L1 / R1** | Back / on a whole page of the list (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); a jump past the first / last title stops on it, and the next press wraps around. When every game fits in one jump, they move one title, like the D-pad |
+| **L1 / R1** | Back / on a whole page of the list (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); a jump past the first / last title stops on it, and the next press wraps around. When every game fits in one jump, they move one title, like the D-pad. Hold one for the [letter menu](#the-letter-menu) |
 | **L2** | Jump to the first page |
 | **R2** | Jump to the last page |
 | **L3** | **View/Filter**. Tap to cycle this page's library filters. Supported devices offer PS2, PS1 and Mixed. All Games offers All, PS2, PS1, Apps, Favourites and Recent. Hold for half a second to switch to the next [theme view](THEME_ENGINE.md#views-multi-view-themes--this-fork) when the theme offers more than one. In that case, a tap acts on release. The **Hold for Theme** and **Tap for Filter** tips show the L3 icon when the other action is available. |
@@ -56,6 +56,17 @@ Left on the first column stays there.
 Custom layouts that display only one title row also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
 
 Every other button is unchanged, including **R3 = toggle Favorite**. While the Grid's device sidebar is open, only Up/Down, Right, Cross, Circle, START and R3 work; go back to the covers for the rest. In the sidebar, Up/Down pick a device and Right (or the confirm button) opens it, so the D-pad alone moves between the covers and the devices; the other face button goes back without changing device. With Circle set as the confirm button in Controller settings, Circle opens and Cross goes back.
+
+### The letter menu
+
+Hold **L1** or **R1** in a list sorted by title and a row of letters comes up: only those your titles start with, **#** for
+digits and signs, **/** for folders and **\*** for the games played last. The selection runs back (L1) or on (R1) while you
+hold the button; **Left / Right** stops it and picks a letter. Let go, and the list jumps to the first title of that letter;
+on the letter it started from, it stays where it is. A tag in front, such as the `[APP]` of an app, does not count. The list
+is sorted by tag first, so the letters start again with each tag.
+
+It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, or with a single
+letter, a held L1 or R1 keeps turning pages.
 
 ### Notes on individual buttons
 
@@ -112,7 +123,7 @@ A row that cannot be changed right now is drawn at half strength, label included
 controls are all hidden takes no line. A page too long for the screen shows a scroll bar. The
 **right stick** slides the page to look further down without moving the cursor; the D-pad or a
 confirm brings the cursor back into view, and the confirm acts on its row at once. Backing out of a submenu lands on the button that
-opened it. Credit: [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED on hardware.
+opened it. Credit: [akilluminati47](https://gitlab.com/akilluminati247).
 
 ### Settings screens
 
@@ -167,7 +178,8 @@ These work inside a running game. Hold all four shoulder buttons, then press the
 
 The console's own power button also works: **one press** powers off, **two presses** reset.
 
-This is In-Game Reset. It does not apply under the Neutrino core, and it can be turned off per game
+This is In-Game Reset. Under the Neutrino core it works in RetroAchievements editions only and restarts the console
+(no screenshot, no `IGR Path`). It can be turned off per game
 with compatibility Mode 6. Full detail, including the limitations, is in [IGR.md](IGR.md).
 
 ---
@@ -225,7 +237,7 @@ can't show leaves you looking at a black screen, so pressing buttons blind can't
 ## Rumble
 
 RiptOPL can give a short vibration when you move the cursor, confirm, or go back. It is controlled by
-**Controller Vibration in Menus** in *Settings → Controller Settings*, and is off on a fresh install.
+**Controller Vibration in Menus** in *Settings → Controller*, and is off on a fresh install.
 
 It needs a **DualShock in analog mode** — with the analog light off, the controller has no motors
 available and the setting does nothing. Third-party pads and most adapters vary in whether they

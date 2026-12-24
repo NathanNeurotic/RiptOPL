@@ -126,7 +126,7 @@ static void resetRefreshFrames()
 static clock_t lastBgRescan[MODE_COUNT];
 static unsigned int lastSeenBdmGeneration;
 
-static char errorMessage[256];
+static char errorMessage[512];
 static int errorMessageStringId = -1;
 static volatile unsigned int errorMessageGeneration = 0;
 // A message appended below the pending one (appendErrorMessageWithCode), kept so that clearing
@@ -494,6 +494,7 @@ static void clearMenuGameList(opl_io_module_t *mdl)
         mdl->menuItem.submenu = NULL;
         mdl->menuItem.current = NULL;
         mdl->menuItem.pagestart = NULL;
+        mdl->menuItem.page_gen = 0;
         mdl->menuItem.last = NULL; // coverflow wrap tail (list clear/refresh must reset it)
         mdl->menuItem.remindLast = 0;
 
@@ -828,7 +829,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
-    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
+    cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -958,13 +959,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     if (generationChanged || reuseRevoked)
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
 
-    // The Favourites Recent stop is already in play order; sorting it would undo the point.
-    if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
+    if (libViewSorted(mdl->support->mode)) {
         gup = guiOpCreate(GUI_OP_SORT);
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = titlesPending;
             guiDeferUpdate(gup);
         }
     }
@@ -1439,13 +1438,10 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // A menu launch already owns the displayed frame. Other entries and
     // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const bool played = guiLaunchTransitionPlayed();
-    if (policy.launchTransition) {
-        if (!played)
-            guiPlayLaunchTransition();
-    } else if (!played) {
+    if (policy.launchTransition)
+        guiPlayLaunchTransition();
+    else if (!guiLaunchTransitionPlayed())
         guiFadeCurrentScreenToBlack();
-    }
     guiRenderHandoffStep(1, 1);
     menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)
@@ -1534,13 +1530,10 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // A menu launch already owns the displayed frame. Other entries and
     // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const bool played = guiLaunchTransitionPlayed();
-    if (policy.launchTransition) {
-        if (!played)
-            guiPlayLaunchTransition();
-    } else if (!played) {
+    if (policy.launchTransition)
+        guiPlayLaunchTransition();
+    else if (!guiLaunchTransitionPlayed())
         guiFadeCurrentScreenToBlack();
-    }
     guiRenderHandoffStep(1, 1);
     menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)

@@ -5,7 +5,7 @@ default), and the rows come off the scan in reverse directory order. It used to 
 O(n^2), and worst-case on a library copied in alphabetical order. It is now a stable bottom-up merge
 sort with the same comparison, so every row must land exactly where the bubble sort put it.
 
-This compiles submenuItemGetText, submenuSortCompare and submenuSort from src/ui/menusys.c on the host,
+This compiles submenuItemGetText, submenuSortText, submenuSortCompare and submenuSort from src/ui/menusys.c on the host,
 next to the removed bubble sort (kept here only as the reference), and checks on random lists --
 case-only ties, folders, localized rows and PS1 rows whose game-ID prefix is hidden -- that both give
 the same row order with consistent prev links. It then counts comparisons on large lists.
@@ -33,6 +33,7 @@ def function_text(source, signature):
 
 functions = ''.join(function_text(menusys, sig) for sig in (
     'char *submenuItemGetText(',
+    'static const char *submenuSortText(',
     'static int submenuSortCompare(',
     'void submenuSort(',
 ))

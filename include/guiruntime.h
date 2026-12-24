@@ -30,6 +30,7 @@ public:
     void drawAmbientEffects();
     void playLaunchTransition();
     void playLaunchCover();
+    int drawLaunchPage(int lines);
     void fadeViewContent(bool fadeOut);
     void reloadScreenExtents();
 
@@ -59,6 +60,7 @@ public:
     void showAbout();
 
 private:
+    void drawLaunchPicture();
     void handleOp(struct gui_update_t *item);
     void pollPads();
     void showPendingToast();

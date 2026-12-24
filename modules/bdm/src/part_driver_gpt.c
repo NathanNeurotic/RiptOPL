@@ -38,7 +38,7 @@ int part_connect_gpt(struct block_device *bd)
 
     // Read the GPT partition table header from the block device.
     ret = bd->read(bd, 1, pGptHeader, 1);
-    if (ret < 0) {
+    if (ret != 1) {
         // Failed to read gpt partition table header.
         M_DEBUG("Failed to read GPT partition table header %d\n", ret);
         return -1;
@@ -90,14 +90,14 @@ int part_connect_gpt(struct block_device *bd)
         if (i % entriesPerSector == 0) {
             // Read the next sector from the block device.
             ret = bd->read(bd, pGptHeader->partition_table_lba + (i / entriesPerSector), pGptPartitionEntry, 1);
-            if (ret < 0) {
+            if (ret != 1) {
                 // Failed to read the next sector from the drive.
 #ifdef DEBUG
                 u64 lba = pGptHeader->partition_table_lba + (i / entriesPerSector);
                 DEBUG_U64_2XU32(lba);
                 M_DEBUG("Failed to read next partition table entry sector lba=0x%08x%08x\n", lba_u32[1], lba_u32[0]);
 #endif
-                return -1;
+                break; // RiptOPL: what was found so far stays. A failure here would have BDM ask again and add it twice.
             }
 
             // Parse the two partition table entries in the structure.
@@ -158,8 +158,8 @@ int part_connect_gpt(struct block_device *bd)
                 g_part_bd[partIndex].parId = 0;
                 g_part_bd[partIndex].sectorSize = bd->sectorSize;
                 g_part_bd[partIndex].sectorOffset = bd->sectorOffset + pGptPartitionEntry[x].first_lba;
-                // RiptOPL: last_lba is inclusive. part_read/part_write bound I/O by this count, so the SDK's
-                // one-short length would make the last sector of every GPT partition unreachable.
+                // RiptOPL: last_lba is inclusive. part_write is held to this count, so with the SDK's one-short
+                // length the last sector of every GPT partition could not be written.
                 g_part_bd[partIndex].sectorCount = pGptPartitionEntry[x].last_lba - pGptPartitionEntry[x].first_lba + 1;
                 bdm_connect_bd(&g_part_bd[partIndex]);
                 mountCount++;

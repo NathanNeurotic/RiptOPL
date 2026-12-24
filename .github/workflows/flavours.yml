@@ -110,6 +110,7 @@ jobs:
         run: |
           python3 .github/scripts/test_vmc_preserve_existing.py
           python3 .github/scripts/test_native_vmc_layout.py
+          python3 .github/scripts/test_drive_file.py
           python3 .github/scripts/test_mmce_sio2man_pack.py
           python3 .github/scripts/test_bdm_private_allocation.py
           python3 .github/scripts/test_ilink_readiness.py
@@ -130,6 +131,7 @@ jobs:
           python3 .github/scripts/test_launch_cover.py
           python3 .github/scripts/test_menu_allocation.py
           python3 .github/scripts/test_io_menu_lifetime.py
+          python3 .github/scripts/test_letter_menu.py
 
   apa-safety-host-tests:
     runs-on: ubuntu-24.04
@@ -392,6 +394,8 @@ jobs:
         run: python3 .github/scripts/test_bdm_keep_page_on_reapply.py
       - name: Check a stick swapped in a BDM slot between polls is identified again
         run: python3 .github/scripts/test_bdm_swap_identity.py
+      - name: Check a drive with its games at the root is listed whatever prefix is set (#870)
+        run: python3 .github/scripts/test_bdm_library_folder.py
       - name: Check a volume's identity is read into a buffer the block driver's DMA takes
         run: python3 .github/scripts/test_bdm_volid_read.py
       - name: Check the IO worker skips duplicate module passes and APPS rebuilds on L3

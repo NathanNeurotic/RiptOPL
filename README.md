@@ -26,12 +26,14 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 
 ## Contents
 
-- [Start here](#releases) — choose a stable or rolling build
+- [Start here](#releases) — choose an edition and a build
 - [Quick start](#quick-start) — install, prepare storage, and launch a game
+- [What is tested on a real PS2](#known-limitations) — and what still needs a report
 - [Supported sources](#introduction) — devices, networks, cores, and image formats
-- [Features](#major-features-overview) — core capabilities and RiptOPL additions
+- [Features](#major-features-overview) — what RiptOPL does, and [what it adds to OPL](#this-forks-additions)
 - [Controls](#controls-and-in-game-reset) — menu, reset, and in-game actions
-- [Setup and troubleshooting](#how-to-use) — folders, storage, network, apps, and common issues
+- [Folders](#how-to-use), [USB and SD](#usbmmcemx4sioilink), [network](#network), [internal HDD](#hdd), [apps](#apps) and [cheats](#cheats) — setup by topic
+- [Frequent issues](#frequent-issues) — common problems and what to do
 - [Documentation](docs/README.md) — complete searchable guides and reference pages
 - [Credits](#acknowledgements) — upstream projects, contributors, and testers
 
@@ -77,7 +79,9 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 
 </details>
 
-> **C++ / ps2build edition:** This repository is RiptOPL's main line. The C codebase continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader). One pinned **ps2build SDK** supports the current release channels: standard **RiptOPL** on LLVM/Clang (`rolling`), **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** on GCC (`rolling-ra`), and **RiptOPLite / RiptOPLite RA** on GCC (`rolling-lite`). All share the same built-in theme. Korium, IncebtIon, and the separate RiptOPLLVM release are historical channels; both compilers remain CI validation targets. See the [release contract](ROLLING_RELEASE.md), [migration checkpoint](docs/MIGRATION-CHECKPOINT-2026-10-12.md), [parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md), [documentation site](https://nathanneurotic.github.io/RiptOPL/) and [wiki](https://github.com/NathanNeurotic/RiptOPL/wiki). A passing build does not establish hardware acceptance; test the exact edition and commit on your console.
+> **What is RiptOPL?** A fork of [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader) with a built-in **PSBBN** theme (List, Grid, Coverflow and PSBBN Flow), a **Favorites** tab, two PS2 cores (OPL's own and **Neutrino**), two PS1 cores (**POPSTARTER** and **Ember**), five network protocols, and one settings screen with ten categories. This repository is the C++ edition and RiptOPL's main line; the C code continues as the [legacy Open-PS2-Loader edition](https://github.com/NathanNeurotic/Open-PS2-Loader).
+
+> 📖 **Full documentation & guides:** **<https://nathanneurotic.github.io/RiptOPL/>** — searchable setup and reference guides covering storage, network, the Neutrino core, PS1 games, the Theme Engine (with worked examples and an annotated sample theme), a full settings reference, and troubleshooting. The same material is on the [wiki](https://github.com/NathanNeurotic/RiptOPL/wiki).
 
 **An [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader) fork — aiming to be the "definitive build."**
 <br>
@@ -89,15 +93,12 @@ Review the LICENSE file for further details.<br>
 [![CI](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/ps2build.yml/badge.svg?branch=rebuild/main)](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/ps2build.yml)
 [![Format](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/check-format.yml/badge.svg?branch=rebuild/main)](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/check-format.yml)
 [![Rolling Release](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/rolling-release.yml/badge.svg?branch=rebuild/main)](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/rolling-release.yml)
-[![RiptOPL](https://img.shields.io/badge/Release-RiptOPL-skyblue)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling)
-[![RetroAchievements](https://img.shields.io/badge/Release-RetroAchievements-skyblue)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra)
-[![RiptOPLite](https://img.shields.io/badge/Release-RiptOPLite-skyblue)](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-lite)
 
 [![License](https://img.shields.io/github/license/NathanNeurotic/RiptOPL?style=flat&labelColor=navy&color=skyblue&logo=opensourceinitiative&logoColor=white&label=License)](LICENSE)
 ![Written in C++](https://img.shields.io/badge/Written%20in-C%2B%2B-skyblue?style=flat&logo=cplusplus&logoColor=white&labelColor=navy)
 ![Platform](https://img.shields.io/badge/Platform-PlayStation%202-skyblue?style=flat&logo=playstation2&logoColor=white&labelColor=navy)
 ![Toolchain](https://img.shields.io/badge/SDK-ps2build-skyblue?style=flat&logo=llvm&logoColor=white&labelColor=navy)
-![Translations](https://img.shields.io/badge/Translations-31%20languages-skyblue?style=flat&logo=googletranslate&logoColor=white&labelColor=navy)
+![Translations](https://img.shields.io/badge/Translations-33%20languages-skyblue?style=flat&logo=googletranslate&logoColor=white&labelColor=navy)
 ![Repo Size](https://img.shields.io/github/repo-size/NathanNeurotic/RiptOPL?style=flat&labelColor=navy&color=skyblue&logo=github&label=Repo%20Size)
 
 ![Last Commit](https://img.shields.io/github/last-commit/NathanNeurotic/RiptOPL/rebuild/main?style=flat&labelColor=navy&color=skyblue&logo=git&logoColor=white&label=Last%20Commit)
@@ -110,18 +111,14 @@ Review the LICENSE file for further details.<br>
 ![Network](https://img.shields.io/badge/Network-SMB%20%C2%B7%20NFS%20%C2%B7%20UDPBD%20%C2%B7%20UDPFS%20%C2%B7%20HTTP-2ea043?style=flat&labelColor=0b3d18)
 ![PS2 Cores](https://img.shields.io/badge/PS2%20Cores-OPL%20%C2%B7%20Neutrino-2ea043?style=flat&labelColor=0b3d18)
 ![PS1 Cores](https://img.shields.io/badge/PS1%20Cores-POPStarter%20%C2%B7%20Ember-2ea043?style=flat&labelColor=0b3d18)
-![RetroAchievements](https://img.shields.io/badge/RetroAchievements-dev%20build%2C%20untested-orange?style=flat&labelColor=7a3e00)
+![RetroAchievements](https://img.shields.io/badge/RetroAchievements-experimental-orange?style=flat&labelColor=7a3e00)
 
 [![Discord](https://img.shields.io/discord/1275875800318476381?style=flat&logo=Discord)](https://tinyurl.com/PS2SPACE)
 [![Documentation](https://img.shields.io/badge/Documentation-RiptOPL-skyblue?style=flat&logo=githubpages&logoColor=white&labelColor=navy)](https://nathanneurotic.github.io/RiptOPL/)
 
-> **What is RiptOPL?** A downstream fork of Open PS2 Loader with a built-in **PSBBN** theme for List, Grid, Coverflow and PSBBN Flow, a **Favorites** tab, per-game **Neutrino** external-core launching, a reorganized category **settings layout**, and DualSense support. Fresh configurations use **`<OPL>`**, **4:3**, and **Auto** menu video; see [Fresh-start defaults](docs/DEFAULTS.md). Its settings live in their own **`settings_riptopl.cfg`** to keep its master settings separate from official OPL and wOPL. Other files, including network and per-game settings, can still be shared. Favorites import from uOPL/wOPL is **one-way**: the next save writes RiptOPL’s own format to `favourites.bin`. See [Where your files live](#where-your-files-live). See **[This Fork's Additions](#this-forks-additions)**. For the canonical project, use [ps2homebrew/Open-PS2-Loader](https://github.com/ps2homebrew/Open-PS2-Loader).
-
-> 📖 **Full documentation & guides:** **<https://nathanneurotic.github.io/RiptOPL/>** — searchable setup and reference guides covering storage backends, the Neutrino core, PS1/VCD, the Theme Engine (with worked examples and an annotated sample theme), a full settings reference, and troubleshooting.
-
 ## See RiptOPL
 
-The built-in PSBBN theme shares the same library across List, Grid, Coverflow and PSBBN Flow. Change **Settings → Theme Settings → Theme View**, or hold **L3** while browsing.
+The built-in PSBBN theme shares the same library across List, Grid, Coverflow and PSBBN Flow. Change **Settings → Theme & Artwork → Theme → Theme View**, or hold **L3** while browsing.
 
 | List | Grid |
 | --- | --- |
@@ -139,37 +136,23 @@ See [interface captures and artwork credits](docs/UI-CAPTURES.md) and the [contr
 
 ## Releases
 
-Compare full kits and standalone loaders in the [download table](https://nathanneurotic.github.io/RiptOPL/releases.html#channels).
+| Edition | What it is | Builds |
+| --- | --- | --- |
+| **RiptOPL** | The normal choice: every feature except RetroAchievements | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) · [rolling](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling) |
+| **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** | RiptOPL plus achievements through a PC companion (experimental) | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) · [rolling](https://github.com/NathanNeurotic/RiptOPL/releases/tag/rolling-ra) |
+| **RiptOPLite**, with or without RetroAchievements | Smaller loaders with only the devices and features you pick | [Latest stable](https://github.com/NathanNeurotic/RiptOPL/releases/latest) · [rolling, with a picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) |
 
-The three current ps2build release channels are **RiptOPL** (`rolling`, LLVM/Clang),
-**[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** (`rolling-ra`, GCC), and **RiptOPLite / RiptOPLite RA**
-(`rolling-lite`, GCC). All variants share the same built-in multi-view theme.
-Korium, IncebtIon and RiptOPLLVM are historical releases, not current editions.
-GCC and LLVM remain mandatory CI validation targets; a successful build does not
-establish console runtime equivalence.
+**Stable** builds are releases with a version number. **Rolling** builds follow every change merged into this repository.
+Compare full kits and standalone loaders in the [download table](https://nathanneurotic.github.io/RiptOPL/releases.html#channels);
+what each package holds is in [release channels and packaging](ROLLING_RELEASE.md).
 
-The [Rolling Release workflow](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/rolling-release.yml)
-builds full-edition install kits, standalone loaders, PSU saves, source snapshots,
-manifests and checksums, plus the supported Lite devices. Publication is restricted
-to verified integration pushes or an explicitly authorized dispatch; pull-request
-builds remain Actions artifacts. See [release channels and packaging](ROLLING_RELEASE.md).
+**Updating:** **Check for Updates** in the menu downloads and verifies the newest build of the edition and format
+you are running, packed or unpacked, and writes its build number to `version.txt` beside the ELF. It also works for an
+ELF started from an APA path such as `hdd0:__system:pfs:/launcher/RIPTOPL-RA.ELF`. Debug and bug-report builds have no
+updater. See [Check for Updates](docs/CHECK-FOR-UPDATES.md) for supported paths and first-time setup.
 
-**Moving from Korium, IncebtIon or RiptOPLLVM?** Install the current full kit once to switch channels. Back up your settings and saves, then copy the updated companion folders from the kit for the cores you use.
-
-**Updating:** published RiptOPL, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and RiptOPLite builds use
-**Check for Updates** to download a verified replacement for their own configuration
-(debug and bug-report builds have no updater).
-The updater preserves packed or unpacked format, including [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) ELFs
-launched from a qualified APA path such as `hdd0:__system:pfs:/launcher/RIPTOPL-RA.ELF`.
-A successful update also writes the new build number to `version.txt` beside the ELF.
-See [Check for Updates](docs/CHECK-FOR-UPDATES.md) for supported paths and first-time setup.
-
-
-Hardware results in the feature documentation were measured on the legacy C edition unless a
-page says otherwise; each still needs a retest on this C++/ps2build edition. The parity port with the legacy
-edition is merged, including the RA browser, client and ORBIT integration; see the
-[parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md) and the
-[fork-gap status](docs/FORK-GAP-STATUS-2026-11-01.md) and the [October 28 status](docs/FORK-GAP-STATUS-2026-10-28.md) for what is still not tested on hardware.
+**Moving from Korium, IncebtIon or RiptOPLLVM?** Those releases have ended. Back up your settings and saves, install the
+current full kit once, and copy the updated companion folders from it for the cores you use.
 
 ## Quick Start
 
@@ -181,21 +164,39 @@ edition is merged, including the RA browser, client and ORBIT integration; see t
 
 ### Minimal startup path
 
-1. Extract the archive for the standard RiptOPL or [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) edition (Lite has device-specific standalone ELFs). Copy the supplied app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager. See the [download contract](ROLLING_RELEASE.md#download-contract) for the three ps2build release channels and their contents.
-2. Copy `ART/` to the device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to `mc0:/neutrino/` or `mc1:/neutrino/`. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list). The PSU contains the app files only.
+1. Extract the archive. Copy the app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager; the PSU holds the app files only. (RiptOPLite comes as single ELF files.)
+2. Copy `ART/` to the device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to `mc0:/neutrino/` or `mc1:/neutrino/`. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list).
 3. Prepare your game's source: `CD/` or `DVD/` for folder-based PS2 libraries, HDLoader partitions for APA, or `games.csv` for HTTP. See [How to use](#how-to-use).
-4. In **Settings → Game Sources**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto** and pick the **Protocol** under it, then enter your server's settings in **Network**.
-5. Use the server's Test action where available, then choose **Save Changes** before launching a game. A successful menu test is not proof that gameplay works.
-6. Launch one test game. If it fails, record the exact build, compiler, game source and launch core before changing settings; see [Frequent Issues](#frequent-issues).
+4. In **Settings → Devices → Start modes**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto**, then pick the **Protocol** and enter your server's settings under **Settings → Network**.
+5. Use the server's Test action where available, then choose **Save Changes**.
+6. Launch one test game. If it fails, note the build number (**About** page), the game's device and its core before you change settings; see [Frequent Issues](#frequent-issues).
 
 ### Known limitations
 
-- **HTTP:** implemented and host-tested, but not yet tested on PS2 hardware. ISO only; no VMC, Neutrino or PS1. DVD9 probing is implemented but unproven. [HTTP guide](docs/HTTP.md).
-- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)):** a separate development package; the console integration has not been hardware-tested. It requires [xeRAbora v2.8.0](https://github.com/hacan359/xerabora/releases/tag/v2.8.0) (v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) on a PC and OPL-core launching. Update the loader and PC client together and run **RA: check game support** again for each game. The RA build includes main-menu actions to check and launch a physical PS2 disc with achievements; this path also needs hardware validation. Keep games you play with achievements on a local device — upstream reports on hardware that a game with an achievement set stops loading about a minute in from a network share. [RA guide](docs/RETROACHIEVEMENTS.md).
-- **i.LINK:** native OPL, the bundled Neutrino driver and POPStarter retry transient configuration ROM reads after reset. The reported enclosure still needs a passing console retest. Use the current kit's `neutrino/` and `POPS/` folders when testing. [i.LINK issue](https://github.com/NathanNeurotic/RiptOPL/issues/86).
-- **Core switching is source-dependent.** HTTP uses OPL. SMB, NFS, UDPFS and UDPBD follow the global Loader Core unless a game picks its own. In RA editions, UDPFS Files and Image default to Neutrino, with `<OPL>` available per game. See the [source table](#introduction), [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental) and [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental).
-- **Neutrino over SMB or NFS is experimental.** Standard kits now select the newest published upstream archive, including [v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta), which includes both drivers. Games fall back to the OPL core if the installed Neutrino is missing the required backend or the game needs an unsupported image or VMC.
-- **NFS:** new, host-tested against PS2-Servers' NFS server only; not tested on hardware, in PCSX2 or against other NFS servers. POPSTARTER cannot launch over NFS (Ember can). See [NFS](#nfs).
+**Tested on real consoles.** USB, MX4SIO, MMCE and the internal HDD are in daily use. For the rest, this is what
+people have reported:
+
+| Feature | Works on a real PS2 | No report yet, or still open |
+| --- | --- | --- |
+| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | The POPSTARTER black screen in [#815](https://github.com/NathanNeurotic/RiptOPL/issues/815) should be gone in 1.0.9, which its reporter has not tried yet |
+| **UDPBD** | PS2 games on Neutrino | |
+| **SMB** | PS2 games and Ember over SMB2, from Samba | Neutrino's own SMB driver |
+| **NFS** | PS2 games and Ember, from a Linux server | Neutrino's own NFS driver |
+| **i.LINK** | Lists, artwork and Ember. The OPL core, Neutrino and POPSTARTER have each started a game | Not every drive is found again after a game resets the I/O processor ([#86](https://github.com/NathanNeurotic/RiptOPL/issues/86)) |
+| **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** | Tracking from USB, MMCE and UDPFS Files, unlocks with the on-screen card | Achievements for a disc in the drive, the badges in the game list |
+| **In-game reset on the RetroAchievements kit's Neutrino** | Jackie Chan Adventures over UDPFS | One copy of Black ignores the buttons. Reports of other games are welcome |
+| **In-Game Menu** (beta) | Games on the OPL core | Dirge of Cerberus gets the plain reset instead of the menu. Reports of games that misbehave are welcome |
+| **1080p GSM** | A PSX DESR-7000 | It depends on the game and the display, so RiptOPL asks before switching it on |
+| **HTTP**, **PC CARD CF**, **PSX DESR DVR** | | Everything: these are built and tested on a PC only |
+
+Reports for the right-hand column are very welcome in the [issue tracker](https://github.com/NathanNeurotic/RiptOPL/issues).
+
+**Limits that are by design:**
+
+- **HTTP** plays ISO files on the OPL core only: no VMC, no Neutrino, no PS1. [HTTP guide](docs/HTTP.md).
+- **POPSTARTER** cannot launch over NFS or UDPBD, because it restarts the I/O processor and has no driver for them. Ember can.
+- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** has its own kit and requires [xeRAbora v2.8.0](https://github.com/hacan359/xerabora/releases/tag/v2.8.0) (v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) on a PC. Update the loader and the PC client together and run **RA: check game support** again for each game. Keep games you play with achievements on a local device or on UDPFS Files; on other network shares a game with an achievement set can stop loading about a minute in. [RA guide](docs/RETROACHIEVEMENTS.md).
+- **Which core runs a game depends on its source.** Every source follows the global **Default Loader Core** unless a game picks its own. HTTP and PC CARD CF always use the OPL core, and in RetroAchievements editions UDPFS defaults to Neutrino. When Neutrino cannot take a game from SMB or NFS (its folder lacks the driver, a ZSO or UL image), RiptOPL says so and starts it on the OPL core.
 
 ## Introduction
 Open PS2 Loader (OPL) is a 100% Open source game and application loader for
@@ -204,49 +205,38 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 | PS2 game source | Loader core | Image/layout | VMC notes |
 | --- | --- | --- | --- |
 | USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino cards must be on the game's device |
-| iLink | OPL or Neutrino paths implemented | Local files | Launch remains pending hardware retest; see [iLink status](#usbmmcemx4sioilink) |
+| iLink | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; not every drive works with every core, see [iLink](#usbmmcemx4sioilink) |
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
-| SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs a Neutrino build with its SMB backend and an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; a game with a VMC stays on OPL |
-| NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental: needs a Neutrino build with its NFS backend) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
+| SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; on Neutrino a game with a VMC asks whether to use the physical memory card instead |
+| NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
 | UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
 | HTTP | OPL | ISO listed in `games.csv`; compressed images refuse to launch | No VMC; use physical memory cards |
 | PC CARD CF (experimental, off by default) | OPL only | ISO on MBR FAT32/exFAT CF, same `CD/`/`DVD/` layout; read-only | CF VMCs refused; use a physical memory card. Japanese SCPH-10000/15000/18000 only; see [PC CARD CF](docs/PC-CARD-CF.md) |
-| PSX DESR DVR ISOs (experimental, off by default) | Neutrino (DVR companion build) | `.iso` files on the DVR partitions, mounted read-only | Needs `bsd-dvr.toml` plus the `dvrdrv`/`dvrfile` modules; see [DESR DVR](docs/DESR-DVR.md) |
+| PSX DESR DVR ISOs (experimental, off by default) | Neutrino, with a companion build for the DVR drive | `.iso` files on the DVR partitions, mounted read-only | Needs `bsd-dvr.toml` plus the `dvrdrv`/`dvrfile` modules; see [DESR DVR](docs/DESR-DVR.md) |
 
 Neutrino does not read local ZSO or UL split images. CHD and CSO are not decoded on the PS2 by
 either core. A compatible UDPFS server (PS2-Servers Desktop/Core) can instead decompress a CHD, CSO
 or ZSO image on the PC and expose it to the console as an ISO; that is server-side support
 ([compressed images](docs/COMPRESSED-IMAGES.md), [game formats](docs/GAME-FORMATS.md)).
-PC CARD CF and DESR DVR are not yet tested on hardware.
 ELF apps and PS1 games have their own launch paths, described below.
 
->[!NOTE]
-OPL is developed continuously - anyone can contribute improvements to the project due to its open-source nature.
-
-You can visit the Open PS2 Loader forum at:\
-<https://www.psx-place.com/forums/open-ps2-loader-opl.77/>
-
-You can report compatibility game problems at:\
-<https://www.psx-place.com/threads/open-ps2-loader-game-bug-reports.19401/>
-
-For historical upstream OPL compatibility reports (not a current RiptOPL compatibility guarantee), visit:\
-<http://sx.sytes.net/oplcl/games.aspx>
+For Open PS2 Loader itself, visit the [Open PS2 Loader forum](https://www.psx-place.com/forums/open-ps2-loader-opl.77/) and its
+[game bug reports thread](https://www.psx-place.com/threads/open-ps2-loader-game-bug-reports.19401/). The old
+[OPL compatibility list](http://sx.sytes.net/oplcl/games.aspx) is a useful hint, but it was not made with RiptOPL.
 
 ### Major Features Overview
 
-This section is a fast feature map to improve discoverability of core OPL capabilities and reduce setup friction for first-time and returning users.
-
-- **MMCE support:** OPL supports MMCE devices using the Memory Card Mass Storage protocol for SD-based loading through the Memory Card slot.
-- **MX4SIO support:** OPL supports MX4SIO adapters for SD-based loading through the Memory Card slot. See the **USB/MMCE/MX4SIO/iLink** section for filesystem and layout guidance.
-- **Internal HDD exFAT support:** the internal ATA HDD can be loaded as **exFAT** — mounted through the Block Device Manager (BDMAssault / "BDMA") into the same `massN:` namespace as USB/MX4SIO — in addition to APA/PFS, including GPT partitioning for large disks, for PS2 **and** PS1 (POPSTARTER) games. See the **HDD** section for formatting, the BDMA equip, and fragmentation guidance.
-- **Themes:** Place theme assets in the `THM` folder, then select and apply themes from OPL settings. **UDPFS Files** also reads `udpfs:/THM` once the server is reachable: with Network Connectivity **Auto** this is available during boot; with **Manual** it appears after the UDPFS page starts the connection. The built-in `<OPL>` theme has four views, List, Coverflow, PSBBN Flow and Grid: pick one under **Settings → Theme Settings → Theme View**, or hold L3 on the main page to switch (fresh configurations start with List) — see the [Theme Engine reference](docs/THEME_ENGINE.md) to author your own themes.
-- **Per-game background music:** With Background Music enabled, RiptOPL can stream a title-specific Ogg Vorbis track from the game's source `ART/` folder as `<startup-key>_BGM.ogg`; a game without one gets the theme music. See [Per-game background music](docs/INTERFACE.md#per-game-background-music) for naming and source details.
-- **Cheats / PS2RD:** OPL supports PS2RD `.cht` cheat files from the `CHT` folder, with both auto-apply and launch-time selection modes.
-- **Pad emulation (DS3/DS4):** On any build with PADEMU (the default), a DualShock 3 or DualShock 4 plugged into the console's USB port can navigate the OPL menu right away, with nothing to enable first. To play games with it, turn on **Pad Emulator** under **Settings**, then **Controller Settings** (globally, or per game via **Game Settings**). One caveat: pad emulation shares the SIO2 bus with MX4SIO SD-card loading, so running both can cause a game to hang on a black screen; leave Pad Emulator off if you boot from an MX4SIO card.
-- **GSM (video mode handling):** Builds that include GSM allow game video mode handling/overrides for display compatibility.
-- **VMC (Virtual Memory Cards):** Create and use VMC images (8MB to 64MB) via the `VMC` folder and per-game options.
-- **Per-game settings workflow:** Highlight a game, open **Game Settings**, adjust options (such as compatibility modes, cheats, GSM, PADEMU, and VMC), then save so settings persist per title.
-- **App launching (APPS + config methods):** OPL can launch homebrew ELFs using either `conf_apps.cfg` entries or per-app `title.cfg` metadata in `APPS` subfolders.
+- **Storage:** USB, MX4SIO, MMCE, iLink and the internal hard drive, as APA/PFS or as exFAT with MBR or GPT partitions. Every source is off until you switch it on. See [USB/MMCE/MX4SIO/iLink](#usbmmcemx4sioilink) and [HDD](#hdd).
+- **Network:** SMB, NFS, UDPFS, UDPBD and HTTP. See [Network](#network).
+- **PS2 and PS1:** PS2 games on OPL's own core or on Neutrino, PS1 games on POPSTARTER or Ember, side by side in the same lists.
+- **Themes:** the built-in theme has [four views](#see-riptopl). Your own themes go into the `THM` folder and are picked under **Settings → Theme & Artwork**; the [Theme Engine reference](docs/THEME_ENGINE.md) explains how to make one. **UDPFS Files** also reads `udpfs:/THM` once the server is reachable: during boot with Network Connectivity on **Auto**, or when you start the page with **Manual**.
+- **Per-game background music:** with Background Music on, RiptOPL can stream an Ogg Vorbis track from the game's `ART/` folder as `<startup-key>_BGM.ogg`; a game without one gets the theme music. See [Per-game background music](docs/INTERFACE.md#per-game-background-music).
+- **Per-game settings:** highlight a game, press Triangle and open **Game Settings** for its core, compatibility modes, cheats, video mode, controller emulation and VMC. They are saved per title.
+- **VMC (Virtual Memory Cards):** create and use memory card images of 8 MB to 64 MB from the `VMC` folder, assigned per game.
+- **Cheats:** PS2RD `.cht` files from the `CHT` folder, applied automatically or picked at launch. See [Cheats](#cheats).
+- **GSM:** forces a game's video mode for displays that need it, up to 1080p. See [docs/GSM.md](docs/GSM.md).
+- **Pad emulation (DS3/DS4):** a DualShock 3 or 4 in the console's USB port works in the menu right away. To play games with it, turn on **Pad Emulator** under **Settings → Controller → Controller Emulation**, or per game in **Game Settings**. Leave it off for games on an MX4SIO card: both use the same bus, and a game can hang on a black screen.
+- **Apps:** launches homebrew ELFs listed in `conf_apps.cfg` or by a `title.cfg` in their own `APPS` subfolder. See [APPS](#apps).
 
 <details>
 <summary><strong>RiptOPL's additions</strong></summary>
@@ -255,16 +245,12 @@ This section is a fast feature map to improve discoverability of core OPL capabi
 
 This build layers several features on top of upstream OPL:
 
-- **Coverflow view (built-in, optional):** a centered cover-art carousel for
-  the game/app list, with an alpha-faded reflection, animated scrolling, 3 or 5 covers
-  (the **Coverflow (3)** and **Coverflow (5)** Theme Views), and aspect-correct covers in both 4:3
-  and widescreen. Tune it live under
-  **Theme Settings → Layout Settings**. Authoring details
-  and every theme value live in the **[Theme Engine reference](docs/THEME_ENGINE.md)**.
-- **PSBBN Flow view (built-in, optional):** the [PSBBN Definitive Project](https://github.com/CosmicScale/PSBBN-Definitive-Project) Game Collection look: a
-  rounded square focal cover with a tail of covers turned away into the distance, adapted from
-  [darkladark](https://github.com/dnunezx)'s [LUNA](https://github.com/dnunezx/LUNA) Collection display (#733). Same pages, artwork, palette and controls as Coverflow.
-  See [PSBBN Flow](docs/THEME_ENGINE.md#psbbn-flow).
+- **Four built-in views:** **List**, **Grid**, **Coverflow** (3 or 5 covers with an alpha-faded reflection) and
+  **PSBBN Flow**, the [PSBBN Definitive Project](https://github.com/CosmicScale/PSBBN-Definitive-Project) Game Collection look,
+  adapted from [darkladark](https://github.com/dnunezx)'s [LUNA](https://github.com/dnunezx/LUNA) Collection display (#733).
+  All share the same pages, artwork, palette and controls, with covers in the right shape in 4:3 and widescreen. Tune them under
+  **Settings → Theme & Artwork → Theme → Layout Settings**; every theme value is in the
+  **[Theme Engine reference](docs/THEME_ENGINE.md)**.
 - **Per-device theme placement (`devices=`):** themes can position the device icon, the games
   list and the button hints **differently per device page** (e.g. pin the MMCE icon top-right
   while every other page keeps the shared spot). Add `devices=usb,hdd,…` to a `MenuIcon`,
@@ -275,12 +261,12 @@ This build layers several features on top of upstream OPL:
   **`ART/art.tar`** (entries named `<GAMEID>_<suffix>.png`; VCD entries first use the filename without
   `.VCD`, or the displayed `PP.<name>` / `__.<name>` install name, then fall back to a parsed PS1 ID)
   instead of thousands of loose files.
-  Enable **Cover Art .tar Archive** under **Theme Settings** (default **off**); when on, each
+  Enable **Cover Art .tar Archive** under **Settings → Theme & Artwork → Artwork** (default **off**); when on, each
   cover is read from the archive and *falls back to the loose `.png`* when it isn't there, so the
   two coexist. A small `art_cache.bin` index written beside the archive lets later boots skip the
   re-scan. The format matches wOPL/sOPL art packs, so existing `.tar` packs work unchanged.
 - **Favorites tab:** press **R3** on any game to star it; a virtual **Favorites** page
-  (alongside the device tabs, switched on in **Game Sources**) gathers your starred games
+  (alongside the device tabs, switched on under **Settings → Devices → Start modes**) gathers your starred games
   from every device into one list, and a star marks favorited titles everywhere. Favorites
   are stored in a shared `favourites.bin`, and RiptOPL will **import an existing uOPL / wOPL
   `favourites.bin` file** if it finds one. This is a **one-way import**: the next favorites write replaces that file with RiptOPL’s `OFAV` format, which those loaders cannot read back. Keep a copy of the original if you also use them.
@@ -290,11 +276,11 @@ This build layers several features on top of upstream OPL:
   mixed **All in One** shelf each row's cover is drawn at its **own** media's size — PS2 cases stay
   portrait while PS1 cases and app boxes stay square — instead of one shape being stretched onto
   all three.
-- **Optional APPS / PS1ELF split:** **APPS Display** defaults to **Mixed**, with every configured
+- **Optional APPS / PS1ELF split:** **Applications Display** (**Settings → Library → Lists**) defaults to **Mixed**, with every configured
   ELF in one list and L3 inert. Choose **Apps / PS1ELF (L3)** to move entries whose displayed title
   contains **`[PS1]`** (case-insensitive) onto a second L3 view. This only organizes the list; both
   views still launch ordinary configured ELFs.
-- **Folder browsing (opt-in):** turn on **Browse Folders in Game List** in **Settings** to have
+- **Folder browsing (opt-in):** turn on **Browse Folders in Game List** in **Settings → Library → Start-up** to have
   subdirectories inside your `CD` / `DVD` folders appear as browsable entries (grouped at the
   top of the list, shown with a trailing `/`). Select a folder to open it, and press the
   **cancel button** to go back up — a
@@ -303,7 +289,7 @@ This build layers several features on top of upstream OPL:
   USB / MX4SIO / iLink / internal-BDM, MMCE and UDPFS-Files. Left off, a flat library looks and
   behaves exactly as before.
 - **Controller vibration in the menus (off by default):** toggle **Controller Vibration in Menus** in
-  **Settings** for a little haptic tap as you move around — a light tick when the cursor moves,
+  **Settings → Controller** for a little haptic tap as you move around — a light tick when the cursor moves,
   a slightly firmer bump on confirm / cancel / notifications, and one when OPL finishes booting
   and the menu is ready. Needs a **DualShock in analog mode** (a digital-only or clone pad simply
   won't buzz); DS3/DS4/DS5 pads are supported on builds with pad emulation. Left off, nothing
@@ -328,13 +314,14 @@ This build layers several features on top of upstream OPL:
 - **Neutrino external core (per-game):** hand a game off to an external `neutrino.elf`
   instead of OPL's built-in core, chosen per title, with custom launch flags you can set
   globally and per-game. See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
-
-- **HTTP library (new):** point RiptOPL at a server meeting the [HTTP client response profile](docs/HTTP.md), and it reads a `games.csv` catalog and streams the ISOs straight off it
+- **A virtual hard drive for games (Neutrino):** games that can use the PS2's hard drive find one, with no real drive in
+  the console. It is one file, and RiptOPL creates it for you. See
+  [Virtual hard drive](docs/NEUTRINO.md#virtual-hard-drive).
+- **HTTP library:** point RiptOPL at a server meeting the [HTTP client response profile](docs/HTTP.md), and it reads a `games.csv` catalog and streams the ISOs straight off it
   through OPL’s own core. The PC side is **[Docmine17](https://github.com/Docmine17)’s**
   **[HTTP server](https://github.com/Docmine17/Open-PS2-Loader-HTTP)**, used **unmodified** — existing catalogs and folder layouts need no conversion. Pick **HTTP** under
   **Network → Protocol**, set the address, port (default **1100**) and base path, then use **Test HTTP
-  server**. No VMC, no [Neutrino](https://github.com/ps2max32/neutrino) and no PS1 over HTTP, and it has **not been hardware-tested yet**.
-  See **[docs/HTTP.md](docs/HTTP.md)**.
+  server**. No VMC, no [Neutrino](https://github.com/ps2max32/neutrino) and no PS1 over HTTP. See **[docs/HTTP.md](docs/HTTP.md)**.
 - **Network loading (SMB, NFS, UDPFS, UDPBD):** load games from a PC or NAS over the LAN. Setup for all
   four protocols is in **[Network](#network)**.
 
@@ -401,8 +388,8 @@ This build layers several features on top of upstream OPL:
   re-opening the drive for itself, which is also why the partition is mounted read/write — Ember's
   memory cards and `settings.txt` are written straight through it.
 
-  **Credit and licence — [Ember](https://github.com/Gageformer/Ember) is created by [Gageformer](https://github.com/Gageformer), and its
-  bundled release is [Ember 0.8](https://github.com/Gageformer/Ember/releases/tag/v0.8).**
+  **Credit and licence — [Ember](https://github.com/Gageformer/Ember) is created by [Gageformer](https://github.com/Gageformer). The
+  kit carries [Ember 0.8](https://github.com/Gageformer/Ember/releases/tag/v0.8) with Gageformer's later fix for leaving a game ([Ember #170](https://github.com/Gageformer/Ember/issues/170)).**
   The repository shortcut ships as `EMBER/Ember Official Webpage.url`. Ember is an
   independent PS1 emulator written from scratch for the PS2. It is bundled unmodified under the **Ember
   Licence 1.0**, which ships in the release package as `EMBER/LICENSE.txt` and governs
@@ -411,7 +398,7 @@ This build layers several features on top of upstream OPL:
   supply your own, from hardware and media you lawfully own. Please report Ember problems to *us*
   first rather than to Gageformer: the launching is ours.
 
-  **Ember settings.** The **PS Emulation Settings** page carries five Ember rows: *Ember Display Mode*
+  **Ember settings.** **Settings → PS1 Games → Ember** has five rows: *Ember Display Mode*
   (**Default** / **240p** / **480i** / **480p**), *Ember Timing* (**Default** / **Auto** / **NTSC** /
   **PAL**), *Ember Dithering* (**Default** / **On** / **Off**), *Ember Shading* (**Default** /
   **15-bit** / **24-bit (experimental)**) and *Ember Controller* (**Default** / **Auto** / **Analog** /
@@ -442,7 +429,7 @@ This build layers several features on top of upstream OPL:
   are certain you do not need SMB; the alternate builds are here for the `USBDELAY` cases.
 
 - **Where [POPSTARTER](https://www.psx-place.com/resources/popstarter.683/)'s VCDs come from:** the PS1 library belongs to a device page, not a separate
-  device tab. The **PS2/PS1 Game Display** setting is on **Interface**. **Both (L3)** (the default) switches between separate PS2 and PS1
+  device tab. The **PS2/PS1 Game Display** setting is under **Settings → Library → Lists**. **Both (L3)** (the default) switches between separate PS2 and PS1
   views; **Mixed** starts with both in one list and L3 cycles Mixed → PS2 → PS1; **PS2** and **PS1**
   lock every applicable device page to one library and make L3 fully inert (no hint, sound,
   notification, or pause). APPS and Favorites remain independent. Wherever L3 does something, the
@@ -460,41 +447,35 @@ This build layers several features on top of upstream OPL:
   it. POPSTARTER VCDs work on USB / MMCE / MX4SIO / SMB **and the internal HDD** — both APA
   (exact `__.POPS[0-9]?` containers plus `PP.<name>` / `__.<name>` one-game partitions containing
   `IMAGE0.VCD`) and **exFAT** (BDMA; PS1 games in `massN:/POPS/`). [Ember](https://github.com/Gageformer/Ember)'s half of the list has its
-  own device coverage, noted above. The iLink POPSTARTER path is wired but still awaiting a passing
-  hardware test: RiptOPL reads `POPS/usbd.irx.ilink` and
-  `POPS/usbhdfsd.irx.ilink`, copies them to the memory card without the `.ilink` suffix, and hands
-  POPSTARTER the normal local-device `XX.` selector, but revision 2692 returned to wLaunchELF in all
-  four SDK flavours. Every BDMA pair ships as loose files in
-  `POPS/`; none is embedded in `RIPTOPL.ELF`. **UDPFS Files** also lists uppercase
-  VCDs and `POPS/*.cue` games through [Okeanos](https://github.com/Okeanos86)'s network-only [UDPFS Assault](https://github.com/Okeanos86/BDMAssault/releases) pair; no USB device is
-  involved. Its C++ handoff is implemented and host-tested; console acceptance remains open. **UDPBD and UDPFS IMG** remain Ember-only. See
+  own device coverage, noted above. For exFAT and iLink drives RiptOPL copies the matching driver pair from `POPS/` to the
+  memory card before the start; every pair ships as loose files in `POPS/`. **UDPFS Files** also lists uppercase
+  VCDs and `POPS/*.cue` games through [Okeanos](https://github.com/Okeanos86)'s network-only [UDPFS Assault](https://github.com/Okeanos86/BDMAssault/releases) pair;
+  no USB device is involved. **UDPBD and UDPFS IMG** are Ember-only. See
   **[POPS UDPFS setup](docs/VCD.md#pops-udpfs-with-bdm-udpfs-assault)**.
 - **Core-aware per-game settings:** the per-game screen adapts to the selected **Loader Core** —
-  under Neutrino it greys the panels Neutrino ignores (GSM, Cheats, PADEMU, OSD Language and the
+  under Neutrino it leaves out what Neutrino can't do (PADEMU, OSD Language and the
   OPL-only compat modes) and offers a structured **Neutrino Video** picker (Off / 240p / 480p /
-  1080i) plus Neutrino-only **Mode 7** (`-gc=7`) and **Mode 10** (`-gc=0`, fast reads). Its global **Default Device** picker can also
-  target a complete `neutrino/` folder on iLink explicitly. iLink is a FAT-model Neutrino backend;
-  post-2692 builds automatically pair `-bsd=ilink` with `-qb` so Neutrino keeps the mounted iLink
-  environment RiptOPL hands it. See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
-- **Category settings layout:** the start menu's settings are organised into nine category pages
-  instead of one flat list — **Game Sources** (device selection + start modes), **General & System**,
-  **Language** (the menu language and the game-facing OSD defaults), **Network**, **Interface** (theme,
-  artwork, Coverflow, PS2/PS1 Game Display), **Game Launching** (incl. the global Neutrino defaults), **PS Emulation Settings** (both PS1 cores: POPSTARTER
-  and Ember), **Controller Settings** and
-  **Audio Settings** — each with chained sub-pages, plus a **Save Changes** entry at the foot of the
-  index. Leaving the start/settings menu returns to the page you paused on when it is still visible;
-  it no longer falls back to the first USB page. Every row, page by page, with its saved key:
+  1080i) plus Neutrino-only **Mode 7** (`-gc=7`) and **Mode 10** (`-gc=0`, fast reads).
+  See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
+- **Category settings layout:** Settings is one screen with ten categories: **Library** (the lists and
+  what they show), **Devices** (which drives and pages start), **Network**, **Display**,
+  **Theme & Artwork**, **PS2 Games** (cores, in-game reset, Neutrino defaults), **PS1 Games**
+  (POPSTARTER and Ember), **Controller**, **Sound** and **System**. Larger categories have tabs, each row
+  explains itself at the bottom, and changes that are not saved yet are counted. Every row, page by page, with its saved key:
   **[docs/SETTINGS.md](docs/SETTINGS.md)**.
+- **Tools in the Start menu:** a [File Manager](docs/FILE_MANAGER.md) that copies, moves and backs up files and starts ELFs,
+  [Check for Updates](docs/CHECK-FOR-UPDATES.md), the console's date and time (also from the Internet), drive status, a random
+  game, and **Load MMCE BootCard**, which switches an SD2PSX or MemCard PRO2 back to its boot card.
 - **DualSense / DualShock 5 (USB):** optional controller support — available as `APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF` (and `APP_RIPTOPL-EXTRAS-DS5/`) in the
   RiptOPL release's `RIPTOPL-VARIANTS-<version>.zip`, or build with
   `python tools/build_edition.py riptopl --configuration ds5`.
-- **1080p GSM video mode:** forced progressive 1080p (1920×1080) GSM mode is built directly into all standard builds (`make GSM1080P=1`). Full GSM documentation: **[docs/GSM.md](docs/GSM.md)**. Selecting 1080p in the per-game GSM picker is guarded by a **three-step confirmation**; if a game loses the picture, disable/change its GSM override before relaunching. **Triangle + Cross** at boot affects only the OPL menu and requires a 480p-capable display/connection; **Triangle + Circle** forces the interlaced Auto mode instead.
+- **1080p GSM video mode:** all standard builds can force 1920×1080 progressive. Full GSM documentation: **[docs/GSM.md](docs/GSM.md)**. Selecting 1080p in the per-game GSM picker is guarded by a **three-step confirmation**; if a game loses the picture, disable or change its GSM override before relaunching.
 - **Fresh-start defaults:** a fresh install starts with cover art, notifications and the
   PS2 logo on; widescreen, sound effects and boot sound start
   off (see [Fresh-start defaults](docs/DEFAULTS.md)). Video mode stays **Auto**. Every storage device ships **off**, so the first boot
   lands on the start menu with no tabs — enable exactly the devices your console has under
-  **Game Sources**. Change any of it under Settings.
-- **Private master settings, shared support files:** `settings_riptopl.cfg` is separate from stock OPL's master file. Other configuration and data can still be shared; favorites migration from uOPL/wOPL is one-way. See [Where your files live](#where-your-files-live).
+  **Settings → Devices → Start modes**.
+- **Private master settings:** `settings_riptopl.cfg` keeps RiptOPL's settings apart from official OPL's and wOPL's. Other files can be shared; see [Where your files live](#where-your-files-live).
 
 </details>
 
@@ -513,21 +494,23 @@ and then, still holding them, press the second half:
 | ---- | ---------- | ------ |
 | L1 + L2 + R1 + R2 | **Start + Select** | Reset - quit the game to the PS2 browser, or to the **IGR Path** ELF |
 | L1 + L2 + R1 + R2 | **L3 + R3** | Power off the console |
-| L1 + L2 + R1 + R2 | **Up** | In-game screenshot (needs GSM on **and** an `IGS=1` build: off in the main release loader, on in the `extras/` and `extras_ds5/` loaders in `RIPTOPL-VARIANTS-<version>.zip` — see [docs/IGR.md](docs/IGR.md#in-game-screenshots-igs)) |
+| L1 + L2 + R1 + R2 | **Up** | In-game screenshot (needs GSM on **and** a loader with IGS: not the main one, but `APP_RIPTOPL-EXTRAS/` and `APP_RIPTOPL-EXTRAS-DS5/` in `RIPTOPL-VARIANTS-<version>.zip` — see [docs/IGR.md](docs/IGR.md#in-game-screenshots-igs)) |
 
-The console's own power button works too: **one press** powers off, **two presses** reset.
+The console's own power button works too: **one press** powers off, **two presses** reset. **IGR Combo** and **IGR Power-Off
+Combo** (*Settings → PS2 Games → In-game reset*) set your own buttons instead: at least three, held for three seconds to record
+them.
 
-**In-Game Menu (beta)** (*Settings -> Game Launching*, off by default; credit: [akilluminati47](https://gitlab.com/akilluminati247)): with it on, the reset combination pauses an OPL-core game under a panel with **Resume**, **Cheats** (switch the game's cheats on or off while playing), **Achievements** ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions), **Exit Game** and **Power Off**. The pause is silent and Resume gives back the exact picture. PCSX2 and games the menu cannot draw on keep the plain combination. NOT TESTED on hardware; see [docs/IGR.md](docs/IGR.md#the-in-game-menu-beta).
+**In-Game Menu (beta)** (*Settings → PS2 Games → In-game reset*, off by default; credit: [akilluminati47](https://gitlab.com/akilluminati247)): with it on, the reset combination pauses an OPL-core game under a panel with **Resume**, **Cheats** (switch the game's cheats on or off while playing), **Achievements** ([RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) editions), **Exit Game** and **Power Off**. The pause is silent and Resume gives back the exact picture. PCSX2 and games the menu cannot draw on keep the plain combination. See [docs/IGR.md](docs/IGR.md#the-in-game-menu-beta).
 
 Three cases where the combinations do nothing, all expected: before the game has opened a controller
 (the hook patches the game's own pad-open call - `scePadPortOpen` or `scePad2CreateSocket`), when
 per-game compatibility **Mode 6 - Disable
-IGR** is set, and under the **Neutrino core**, which has no IGR at all - which is why Mode 6 is greyed
-out there. PS1 titles use POPSTARTER's or Ember's own IGR, not this one.
+IGR** is set, and under official **Neutrino**, the one in the standard kits, which has no IGR (Mode 6 is greyed
+out there). The RetroAchievements kit's Neutrino has one: see [docs/IGR.md](docs/IGR.md). PS1 titles use POPSTARTER's or Ember's own IGR, not this one.
 
-**IGR Path** (*Settings -> General & System*) boots a custom ELF from `mc0:`/`mc1:` or a FAT32 USB drive (`mass:/`) on reset instead of
+**IGR Path** (*Settings → System → General*) boots a custom ELF from `mc0:`/`mc1:` or a FAT32 USB drive (`mass:/`) on reset instead of
 exiting to the PS2 browser; give it RiptOPL's own ELF to come back to RiptOPL. A USB path also needs two driver files on the
-memory card - see [docs/IGR.md](docs/IGR.md#where-a-reset-takes-you). **IGR Bootcard Slot(s)** (*Settings -> Game Sources ->
+memory card - see [docs/IGR.md](docs/IGR.md#where-a-reset-takes-you). **IGR Bootcard Slot(s)** (*Settings → Devices → Start modes →
 MMCE Settings*) sends a switch-to-bootcard command as the reset happens.
 
 ### Game list
@@ -540,7 +523,7 @@ MMCE Settings*) sends a switch-to-bootcard command as the reset happens.
 | Circle | Go up one folder level |
 | Triangle | Per-game settings |
 | Square | Game info page |
-| L1 / R1 | Back / on a whole page (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); stops on the first / last title, then wraps; when every game fits in one jump, one title, like the D-pad |
+| L1 / R1 | Back / on a whole page (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); stops on the first / last title, then wraps; when every game fits in one jump, one title, like the D-pad. Hold one to pick a letter |
 | L2 / R2 | First / last page |
 | L3 | Cycle the page's library view |
 | R3 | Star or un-star as a Favorite |
@@ -586,7 +569,7 @@ For APA, RiptOPL uses existing partitions only: a usable `hdd_partition` selecti
 `hdd0:__common/OPL/conf_hdd.cfg`, then an existing `+OPL`, then `__common/OPL/`.
 If no suitable data partition exists it fails without creating one. See [HDD](#hdd).
 
-HDDs are also able to be formatted as exFAT to avoid the 2TB limitation.  Please see below in the `HDD` section for more details on this configuration.
+An internal HDD can also be formatted as exFAT, which avoids APA's 2 TB limit; see [HDD](#hdd).
 
 ### Where your files live
 
@@ -614,105 +597,89 @@ home; placing them on the HTTP server does not make the console load them from t
 
 ## USB/MMCE/MX4SIO/iLink
 
-Supported file systems:
-FAT32 and exFAT are the usual folder-based layouts. MBR is the conventional setup for USB and SD media; partition-table support also depends on the device/driver. For large internal disks, see [HDD](#hdd) for GPT/exFAT. This section applies to MMCE and MX4SIO SD setups, USB storage, and iLink SBP2 storage.
-
-> [!WARNING]
-> **Revision 2692 iLink status is not a blanket pass.** On an SCPH-39001, Ember passed from the same
-> IEEE 1394 disk in all four SDK flavours, while the native OPL core, Neutrino, and POPSTARTER failed
-> at their reset/handoff boundaries. The current code corrects a confirmed RiptOPL-side Neutrino
-> handoff mismatch (`-qb` was not auto-emitted for iLink); only hardware retesting can establish
-> whether that was the complete cause. POPSTARTER's
-> external `.ilink` BDMA equip and `mass:/POPS/XX.<name>.ELF` handoff are present, but remain
-> unconfirmed, and the native OPL iLink reset path is still under investigation. See
-> [Neutrino](docs/NEUTRINO.md) and [PS1/VCD](docs/VCD.md) for the exact status and isolation checks.
+FAT32 and exFAT are the usual file systems, with `CD/` and `DVD/` folders for the games. MBR is the conventional setup for USB
+and SD media; partition-table support also depends on the device and driver. For large internal disks, see [HDD](#hdd) for
+GPT/exFAT. This section applies to MMCE and MX4SIO SD setups, USB storage, and iLink SBP2 storage.
 
 > [!NOTE]
-> MX4SIO game launch requires the matching PS2SDK `freesio2` module to load before
-> `mx4sio_bd` after OPL resets the game IOP. See [MX4SIO game-launch notes](docs/MX4SIO.md)
-> for the dependency, regression history, and hardware test checklist.
+> **iLink** needs a console with the port (the fat models) and copies of the current kit's `neutrino/` and `POPS/` folders:
+> older copies carry other i.LINK drivers. If a drive shows its games but a launch ends in a black screen, the drive was not
+> found again after the game reset the I/O processor; try the other core or Ember, and please report the drive's
+> enclosure in [#86](https://github.com/NathanNeurotic/RiptOPL/issues/86). Neutrino's own list ranks i.LINK as its least
+> compatible device. More in [Neutrino](docs/NEUTRINO.md) and [PS1/VCD](docs/VCD.md).
 
-Game files should be *ideally* defragmented either file by file or by whole drive.
+> [!NOTE]
+> **MX4SIO** games on the OPL core load PS2SDK's `freesio2` module before `mx4sio_bd`; see the
+> [MX4SIO game-launch notes](docs/MX4SIO.md) if a launch fails.
 
-> Fragmentation has a bounded budget. OPL’s BDM reader shares a 64-entry fragment table across the game image parts; Neutrino’s block-device budget includes the ISO and VMCs together. Contiguous copies leave the most headroom.
+**Fragmentation:** copy games one after the other onto a drive with enough free space, so each file lies in one piece. OPL's
+core handles up to 64 pieces across a game's image parts; Neutrino counts the ISO and its VMCs together. If RiptOPL reports
+that a game is too fragmented, copy it again, or defragment the drive on the PC.
 
-If you choose to use the FAT32 file system, games larger than 4gb must use USBExtreme format (see OPLUtil or USBUtil programs).
-
-If a fragment-limit error is reported, first try a fresh sequential copy with enough free space.
-Back up all data before considering a reformat; a screen colour alone does not diagnose fragmentation.
+**FAT32** holds no file larger than 4 GB: such games must use the USBExtreme format (see the OPLUtil or USBUtil programs) or an
+exFAT drive.
 
 <a name="smb"></a>
 
 ## Network
 
-RiptOPL loads games over the LAN with **SMB**, **NFS**, **UDPFS** and **UDPBD**; pick one with **Network
-Connectivity** and **Protocol** under **Game Sources**. HTTP has its own guide in [docs/HTTP.md](docs/HTTP.md).
+RiptOPL loads games over the LAN with **SMB**, **NFS**, **UDPFS** and **UDPBD**, and over **HTTP**
+([own guide](docs/HTTP.md)). The PC side for all of them is the
+**[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** launcher; release packages include a shortcut to it,
+`PS2-Servers.url`. The console side starts the same way for every protocol:
+
+1. **Settings → Devices → Start modes**: set **Network Connectivity** to **Manual** or **Auto** (a new install starts with
+   **Off**). Turning it off later keeps your protocol.
+2. **Settings → Network → Connection**: pick the **Protocol**. **Access** (**Files** for a shared folder, **IMG** for a served
+   disk image) is only a choice with UDPFS.
+3. **Settings → Network → This console**: the PS2's address, static `192.168.1.10` unless you change it. UDPFS and UDPBD
+   always use a static address.
+4. **Settings → Network → Server**: the PC's address (`192.168.1.100` unless you change it) and what the protocol needs.
+
+Confirming the page reconnects at once; **Select** on the network page tries again. One protocol is loaded at a time, so changing
+it after one has been used asks for a restart. **Default Menu → ETH Games** opens the page your protocol's games are on.
 
 ### SMB
 
-For loading games by SMB protocol, you need to share a folder (ex: PS2SMB)
-on the host machine or NAS device and grant read access for game loading. Write access is also needed for VMC saves and changes to files stored on the share. USB Advance/Extreme format is optional - \*.ISO images
-are supported using the folder structure above.
+Share a folder on the PC or NAS, for example `games`, with `CD/` and `DVD/` in it. Read access is enough to play; saving to a
+VMC and changing files on the share need write access. ISO, ZSO and USB Advance/Extreme images work. The defaults are share
+`games`, user `guest` and port **445**; with **Advanced Options** on (the default) you can change the port: select the row,
+then press Triangle.
 
-> **SMB version:** the **Network** page has an **SMB Version** row (**SMBv1** / **SMB2/3**) directly
-> under **Protocol**, live only while **Protocol** is **SMB**. A new install starts on **SMB2/3**; a saved setting is kept
-> (a settings file from before this row counts as **SMBv1**). **SMB2/3**
-> switches *both* sides (browsing loads the SMB2 driver instead of the SMBv1 one, and the in-game
-> reader follows). Both offer SMB 2.0.2 and 2.1 first and try SMB 3.0/3.0.2 only when the server
-> refuses 2.x; SMB 3.1.1 is never offered, so a server that accepts only SMB 3.1.1
-> is not reached and the menu shows error **306** (Samba's and Synology's `SMB3` minimum means 3.1.1 only:
-> use `SMB2` or `SMB3_00`). The menu's error names the step that failed: **300** no connection (address or
-> port), **301** user name or password refused, **303** the share, **306** no SMB version in common. A game set to
-> the Neutrino core opens its own SMB 3.0 connection on port 445, whatever the menu negotiated; the core
-> is never switched for it. SMB2 logs on with NTLMv2 and
-> signs requests when the server requires it, on 2.x and on 3.0/3.0.2. The menu checks the server's
-> signatures; the in-game reader signs its requests but does not check replies. SMB encryption is not
-> supported, so a share or server that requires it is refused. If the SMB2 driver cannot load (it
-> loads last, into the IOP memory the other drivers leave), a message says so and browsing falls
-> back to SMBv1 until the next start. Changing the version while an SMB driver is loaded offers a
-> restart. For SMBv1 use PS2-Servers' SMBv1 card, or Samba with `min protocol = NT1`.
->
-> **RiptOPL network defaults:** the network protocol selector defaults to **Off** — under
-> **Game Sources** set **Network Connectivity** to **Manual** or **Auto** and **Protocol** (under it,
-> or on **Network**) to **SMB**, before the **NET Games** tab appears. The Network page
-> ships static defaults (PS2 `192.168.1.10`, PC `192.168.1.100`, share `games`, user `guest`);
-> adjust them to your LAN. The default **SMB Port is `445`**, the standard port Windows, Samba, a NAS and
-> the Neutrino core use. The **Network** page opens with **Advanced Options** on, so
-> the **Port** field (and ETH link mode) are editable immediately. Windows 10/11 has SMB1 turned off:
-> either set **SMB Version** to **SMB2/3**, or use the **[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** all-in-one
-> launcher instead of Windows' own sharing. Choose its SMBv1 server (or its SMBv2 card with **SMB2/3**), then set RiptOPL's
-> IP, port, share and credentials to the values the launcher displays. Its cards listen on their own
-> ports (SMBv1 **1025**, SMBv2/SMBv3 **1445**, or 445 with **Take port 445**), so copy
-> the port the running card shows ([PS2-Servers SMB setup](https://github.com/NathanNeurotic/PS2-Servers/blob/main/docs/SMB.md)).
-> A server set to another port needs that port entered here. To type a port, select the row, then
-> press Triangle. Release packages include **`PS2-Servers.url`** as a direct shortcut to the repository.
->
-> **Video intros over SMB:** a game's intro or cutscene video can stutter over SMB (SMB2 sends many small packets), while gameplay runs normally. The same video from HDD, USB or UDPFS does not.
->
-> **SMB on the Neutrino core (experimental):** a game whose Loader Core is Neutrino (or Default while
-> the global Loader Core is Neutrino) launches from the share through Neutrino's own SMB driver, by
-> [Ronnie Sahlberg](https://github.com/sahlberg) ([usmb2](https://github.com/sahlberg/usmb2)). It
-> needs a complete Neutrino folder built after that backend was merged (2026-10-31) and a server that
-> offers SMB 3.0 on port **445**, such as PS2-Servers' SMBv3 card; **SMB Version** does not apply to it.
-> The standard kit built with [v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta)
-> includes the SMB driver. A ZSO or UL
-> image, or any other unmet requirement, launches on the OPL core with a warning; a game with a VMC asks
-> whether to start Neutrino with the physical memory card, since Neutrino's SMB driver is read-only. See
-> [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental). NOT TESTED on hardware.
->
-> **Ember Share (optional, empty by default):** the name of a second share on the same server that holds
-> the `EMBER/` folder for Ember PS1 games, with an `ART/` folder for their covers and music. RiptOPL
-> opens it with the same user and password next to **Share** (both SMB versions), so the page lists the
-> PS2 and POPSTARTER games of **Share** and the Ember games of this one together. **ETH Prefix Path**
-> applies to **Share** only, so `EMBER/` and `ART/` sit at the top of this share. POPSTARTER games stay on
-> **Share**: POPSTARTER connects to it itself. Empty: Ember games come from **Share**, as before.
+| **SMB Version** | Use it for |
+| --- | --- |
+| **SMB2/3** (a new install's default) | Windows 10/11, Samba, a NAS, PS2-Servers' SMBv2/SMBv3 cards (port **1445**, or 445 with **Take port 445**) |
+| **SMBv1** | Old servers, Samba with `min protocol = NT1`, PS2-Servers' SMBv1 card (port **1025**) |
+
+The setting applies to the menu and to games on the OPL core. SMB2/3 offers SMB 2.0.2 and 2.1 first and SMB 3.0/3.0.2 when the
+server refuses 2.x. It logs on with NTLMv2 and signs when the server requires it; the menu checks the server's signatures, the
+in-game reader does not. Two things are not supported: a server that accepts **only SMB 3.1.1** (Samba's and Synology's `SMB3`
+minimum means that; use `SMB2` or `SMB3_00`) and **SMB encryption**. If the SMB2 driver cannot load, a message says so and
+browsing falls back to SMBv1 until the next start.
+
+The number in a menu error names the step that failed:
+
+| Error | Step |
+| --- | --- |
+| **300** | No connection: check the address and the port |
+| **301** | User name or password refused |
+| **303** | The share name |
+| **306** | No SMB version in common |
+
+- **Video intros can stutter over SMB**, because SMB2 sends many small packets; gameplay runs normally. The same video from
+  HDD, USB or UDPFS does not.
+- **On the Neutrino core** a game opens its own SMB 3.0 connection on port **445**, through a read-only driver by
+  [Ronnie Sahlberg](https://github.com/sahlberg) ([usmb2](https://github.com/sahlberg/usmb2)); **SMB Version** does not apply to
+  it. The server must offer SMB 3.0, as PS2-Servers' SMBv3 card does. A game with a VMC asks whether to use the physical memory
+  card instead. See [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental).
+- **Ember Share** (optional, empty by default) names a second share on the same server that holds the `EMBER/` folder for PS1
+  games, with an `ART/` folder for their covers and music. RiptOPL opens it with the same user and password, so one page lists
+  the PS2 and POPSTARTER games of **Share** and the Ember games of this one. **ETH Prefix Path** applies to **Share** only.
 
 ### NFS
 
-**NFS** reads games from an NFS version 4.0 export on TCP port **2049**, such as the **NFS** card of
-**[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** v0.9.3 or later. Other NFS version 4.0
-servers (Linux, a NAS) have not been tried yet. Set **Network Connectivity** to **Manual** or **Auto** and **Protocol** to **NFS**,
-then fill in the **Network** page:
+**NFS** reads games from an NFS version 4.0 export on TCP port **2049**: a Linux server, a NAS, or the **NFS** card of
+**[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** v0.9.3 or later. RiptOPLite has no NFS. On the **Network** page:
 
 - **- NFS Server -** uses the same address rows as SMB: an IP address or a NetBIOS name. NFS has no port,
   user or password.
@@ -730,60 +697,46 @@ then fill in the **Network** page:
   the server allows them (PS2-Servers' NFS card also needs its own **Allow writes** switch).
 
 The export holds the same `CD/` and `DVD/` folders as an SMB share, under **ETH Prefix Path** if one is
-set. Games choose their core as SMB games do. The OPL core reads them with its NFS reader, built on
-[Ronnie Sahlberg](https://github.com/sahlberg)'s [unfs4](https://github.com/sahlberg/unfs4); ZSO and USB
-Advance/Extreme images work as on SMB. Standard kits built with Neutrino v1.9.0-beta include its read-only
-NFS driver. See [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental).
+set. The OPL core reads them with its NFS reader, built on [Ronnie Sahlberg](https://github.com/sahlberg)'s
+[unfs4](https://github.com/sahlberg/unfs4); ZSO and USB Advance/Extreme images work as on SMB. Games set to Neutrino use its own
+read-only driver; see [NFS through Neutrino](docs/NEUTRINO.md#nfs-through-neutrino-experimental).
 PS1: **Ember** games launch over NFS; with **NFS Writes** Off, Ember cannot keep memory card saves in the
-game's folder and says so before launch. **POPSTARTER** (`.VCD`) cannot launch over NFS, because it restarts
-the I/O processor and has no NFS driver (on the network it reaches SMB, and UDPFS Files through UDPFS Assault); use SMB for those. Switching between SMB and NFS needs a restart.
-RiptOPLite has no NFS. NOT TESTED on hardware or in PCSX2, and only tested against PS2-Servers' NFS server.
+game's folder and says so before launch. **POPSTARTER** has no NFS driver; use SMB or UDPFS Files for `.VCD` games.
 
 ### UDPFS (OPL core or Neutrino)
 
-UDPFS is a newer network transport (Neutrino's UDPRDMA) offered
-alongside UDPBD. **Game Sources** holds the **Network Connectivity** row (Off / Manual / Auto) with
-**Protocol** (**SMB / UDPFS / UDPBD / HTTP / NFS**) indented under it; the same **Protocol** row is on
-**Network** too, and changing it on either page changes both. Setting Connectivity to **Off** keeps
-your protocol: turning it back on brings the same one back. **Network** also holds
-**SMB Version** (SMBv1 / SMB2/3, live only while Protocol is SMB, see [SMB](#smb)),
-and **Access** (Files / IMG — locked to Files
-for SMB/HTTP/NFS and to IMG for UDPBD, free only for UDPFS). **Default Menu → ETH Games** opens
-whichever page that protocol's games are on (for UDPBD / UDPFS IMG, the network drive's page if it
-has attached by the time the menu appears). On Neutrino, UDPFS Files launches with Neutrino's stock `-bsd=udpfs`; UDPFS IMG launches with
-`-bsd=udpfsbd` and the bundled `bsd-udpfsbd.toml`. Use the
-**[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** all-in-one PC launcher for UDPFS,
-SMB and UDPBD; advanced users can run **[pcm720/udpfsd](https://github.com/pcm720/udpfsd)** directly.
-Same static-IP and SMB-exclusivity rules as UDPBD.
+The fast choice for a PC on the same network, built on Neutrino's UDPRDMA transport. **Access** picks what the console sees:
+
+- **Files**: the served folder, with `CD/`, `DVD/`, `ART/` and the other folders as on a USB drive. It lists PS2, Ember and
+  POPSTARTER games.
+- **IMG**: a disk image the PC serves as a drive. It lists PS2 and Ember games.
+
+The console finds the server by itself. With more than one on the network, enter the right one's address in **Settings → Network →
+Server → UDPFS server**: the menu and games on the OPL core then use it, while a game on Neutrino takes the first server that
+answers. Run the server from [PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers), or use
+**[pcm720/udpfsd](https://github.com/pcm720/udpfsd)** directly.
 
 ### UDPBD (OPL core or Neutrino)
 
-UDPBD streams games from a PC over the LAN as a network block
-device — they show up as a **UDPBD Games** list with full covers and per-game settings, just
-like a local drive. UDPBD games follow the Loader Core like every other device (`<OPL>` unless you change it, Neutrino per game). UDPBD is mutually exclusive with SMB (they share
-the one network adapter), and needs a static PS2 IP (the default is `192.168.1.10`); the
-fork's **network protocol defaults to Off** — pick UDPFS or UDPBD in **Network** and it
-loads live (a restart is only needed to *switch away* from a protocol already loaded). Confirming
-Network Settings applies the current values and reconnects immediately; if the first connection
-fails, press **Select / Refresh** on the failed network page to retry it. Run it from the
-**[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers)** all-in-one PC launcher. Confirmed
-on a real PS2 (Kingdom Hearts, 2026-09-26) with every Neutrino setting left at its default. See the
-network-boot section of **[docs/NEUTRINO.md](docs/NEUTRINO.md#4-network-boot--the-network-protocol-selector)**.
+UDPBD serves a whole disk image from the PC as a network drive: the games show up as a **UDPBD Games** list with covers and per-game
+settings, like a local drive. It lists PS2 and Ember games. Run it from
+[PS2 Servers](https://github.com/NathanNeurotic/PS2-Servers). See the network-boot section of
+**[docs/NEUTRINO.md](docs/NEUTRINO.md#4-network-boot--the-network-protocol-selector)**.
 
 ## HDD
-	
-Both PS2 HDD types are **off by default** in RiptOPL — enable the one you use under **Game
-Sources**. For PS2, 48-bit LBA internal HDDs are supported. The HDD can be formatted as:
+
+Both PS2 HDD types are **off by default** in RiptOPL — enable the one you use under **Settings →
+Devices → Start modes**. For PS2, 48-bit LBA internal HDDs are supported. The HDD can be formatted as:
 
 - APA partitioning with PFS filesystem (up to 2TB)
 	- RiptOPL mounts an existing data partition. A usable `hdd_partition` selection in `__common/OPL/conf_hdd.cfg` takes priority, followed by existing `+OPL`, then `__common/OPL/`. No partition is created, resized or formatted. `+OPL` uses its root for support folders; `__common` uses `OPL/`.
 	- **Table protection:** RiptOPL is a game loader, not a partition manager. It writes only inside PFS partitions (settings, art, VCD and Ember renames) and never to the APA partition table: its driver refuses formatting and creating, deleting or renaming partitions, and raw sector writes. So HDL games can't be deleted or renamed from RiptOPL, and neither can one-game `PP.*` PS1 installs; use a PC tool. If a disk reports **code 402** (or "Formatted: NO" elsewhere), **do not format it** — your games are almost certainly still there. See **[docs/APA-SAFETY.md](docs/APA-SAFETY.md)** and the PC recovery tool in [`tools/pc/apa-recovery`](tools/pc/apa-recovery/README.md).
 	- **4Kn drives** (4096-byte *logical* sectors) are refused: every PS2 driver counts in 512-byte sectors. 512e drives (4K physical, 512 logical, nearly every modern disk) work normally.
 - MBR partitioning (up to 2TB) or GPT partitioning (capacities above the MBR limit, subject to the driver and tested hardware) with the exFAT filesystem
-	- Enable **BDM HDD** in **Game Sources**. The exFAT HDD then mounts through the Block Device Manager (BDMAssault / "BDMA") into the shared `massN:` namespace — the same path as USB/MX4SIO — and appears as an **HDD (exFAT)** games list with the HDD icon.
+	- Enable **Internal HDD (exFAT)** and **BDM Devices Start Mode** under **Settings → Devices → Start modes**. The exFAT HDD then mounts through the Block Device Manager (BDMAssault / "BDMA") into the shared `massN:` namespace — the same path as USB/MX4SIO — and appears as an **HDD (exFAT)** games list with the HDD icon.
 	- Files should be added contiguously or synchronously to avoid fragmentation. For example, drag and drop files one at a time, or ensure that files are added sequentially.
 	- When formatting drives for the exFAT filesystem, please make sure the `Allocation unit size` is set to `Default`.
-	- **PS1 games:** PS1 `*.VCD` titles in the HDD's `POPS/` folder list under the **L3** PS1 view like any other device. To boot them, use the BDMA rows on **Settings → PS Emulation Settings**. **VCD BDMA Apply on Launch** is on by default and equips the matching exFAT driver automatically; turn it off to reveal the manual **BDMA Source** / **BDMA Mode** pickers and set **BDMA Mode → HDD (exFAT)** by hand so POPSTARTER can read the exFAT volume. See **[docs/VCD.md](docs/VCD.md)**.
+	- **PS1 games:** PS1 `*.VCD` titles in the HDD's `POPS/` folder list under the **L3** PS1 view like any other device. To boot them, use the BDMA rows on **Settings → PS1 Games → Drivers**. **VCD BDMA Apply on Launch** is on by default and equips the matching exFAT driver automatically; turn it off to reveal the manual **BDMA Source** / **BDMA Mode** pickers and set **BDMA Mode → HDD (exFAT)** by hand so POPSTARTER can read the exFAT volume. See **[docs/VCD.md](docs/VCD.md)**.
 
 ## APPS
 
@@ -812,10 +765,10 @@ The structure should look like this:
 My App Name=mass:APPS/MYAPP.ELF
 ```
 
-let's use OPL itself as an example:
+Using RiptOPL itself as an example:
 
 ```
-OPL=mass:APPS/RIPTOPL.ELF
+RiptOPL=mass:APPS/RIPTOPL.ELF
 ```
 
 With this method, ELFs do not need to be in `APPS`, but keeping them there can make your setup easier to manage.
@@ -841,10 +794,10 @@ title=My App Name
 boot=MYAPP.ELF
 ```
 
-Using OPL again as an example:
+With RiptOPL again as the example:
 
 ```
-title=Open PS2 Loader
+title=RiptOPL
 boot=RIPTOPL.ELF
 ```
 
@@ -877,7 +830,7 @@ whichever answer you give.
 
 For **BDM-backed apps** (USB, i.LINK, MX4SIO and exFAT/ATA volumes), RiptOPL loads the ELF
 through its shared `massN:` mount. Some apps misinterpret `mass` as "USB" and then initialize the wrong
-driver when started from ATA, i.LINK or SD storage. **Settings → Game Launching → App Handoff Path**
+driver when started from ATA, i.LINK or SD storage. **Settings → PS2 Games → Starting → App Handoff Path**
 controls the device spelling in an eligible app's launch argument (`argv[0]`), not its actual filesystem
 or the location of the ELF:
 
@@ -901,7 +854,7 @@ if it opens its own folder through argv[0] it finds nothing, and nothing detects
 
 OPL accepts `.cht` files in PS2RD format. Name them after the game’s startup ID, for example `CHT/SLUS_123.45.cht`. An uncompressed `CHT/cht.tar` containing `<startup>.cht` members is also supported; a game's own loose file wins over its `cht.tar` member. Each cheat file corresponds to a specific game and must be stored in the `CHT` directory on your device.
 Cheats are structured as hexadecimal codes, with proper headers as descriptions to identify their function.
-You can activate cheats via OPL's graphical interface. Navigate to a games settings, enable cheats and select the desired mode.
+You can activate cheats via OPL's graphical interface. Open the game's settings, enable cheats and select the desired mode.
 
 If a game has no cheat file, what happens depends on where cheats were turned on. With cheats on in the **Global Settings** (every game), the game just starts without cheats. With cheats on in that game's **Per-game Settings**, RiptOPL lists where it looked and asks: Accept starts the game without cheats, Back returns to the menu. A cheat file that exists but can't be read always asks: that includes a `cht.tar` member that is empty, over 1 MB or won't parse, and a loose file the device refuses (access denied, or held by another session). A generic I/O error still counts as missing, because an SMB share reports a missing file that way.
 
@@ -909,7 +862,7 @@ If a game has no cheat file, what happens depends on where cheats were turned on
 
 The standard kit (`RIPTOPL.zip`) ships a `CHT/` folder: copy it to your device like `POPS/` (on an internal HDD, into the OPL partition). Its `cht.tar` holds [OPL-Widescreen-Cheats](https://github.com/PS2-Widescreen/OPL-Widescreen-Cheats) by El_isra and contributors (master codes and widescreen codes for about 3,600 games) plus about 1,470 of [PCSX2's game patches](https://github.com/PCSX2/pcsx2_patches), as compiled by [xeRAbora](https://github.com/hacan359/xerabora) 2.4: widescreen, no interlacing, 480p, 50/60 fps, NTSC mode, no black bars and no blur, for about 1,000 of those games. Nothing changes until you switch cheats on; they are off by default.
 
-The PCSX2 patches are opt-in: each is its own cheat named `PCSX2: ...`, which **Auto Select Cheats** leaves off. Tick one in **Select Game Cheats** or on the in-game menu's **Cheats** page. A patch needs the game's master code. The pack also uses [Bare-Mastercodes-bin](https://github.com/PS2-Widescreen/Bare-Mastercodes-bin) (Unlicense) for additional games with matching ELF CRCs and compatible hooks; existing master hooks are preserved. RiptOPL reads the archive natively; no extraction is needed, and loose custom `.cht` files retain priority. When the cheat file names its ELF CRC, patches for other versions of the game are left out; a file with no ELF CRC line gets the patches for every version, each named with its CRC when there is more than one. A patch already in the cheat file is left out. RiptOPLite reads the same `CHT/` folder: copy it from the standard kit. The pack is rebuilt by `tools/cheat_pack.py` from the sources pinned in `third_party/cheats/sources.json`; `CHT/README-CHEATS.txt` lists what it holds. NOT tested on a PS2.
+The PCSX2 patches are opt-in: each is its own cheat named `PCSX2: ...`, which **Auto Select Cheats** leaves off. Tick one in **Select Game Cheats** or on the in-game menu's **Cheats** page. A patch needs the game's master code. The pack also uses [Bare-Mastercodes-bin](https://github.com/PS2-Widescreen/Bare-Mastercodes-bin) (Unlicense) for additional games with matching ELF CRCs and compatible hooks; existing master hooks are preserved. RiptOPL reads the archive natively; no extraction is needed, and loose custom `.cht` files retain priority. When the cheat file names its ELF CRC, patches for other versions of the game are left out; a file with no ELF CRC line gets the patches for every version, each named with its CRC when there is more than one. A patch already in the cheat file is left out. RiptOPLite reads the same `CHT/` folder: copy it from the standard kit. The pack is rebuilt by `tools/cheat_pack.py` from the sources pinned in `third_party/cheats/sources.json`; `CHT/README-CHEATS.txt` lists what it holds. There are no reports from a real PS2 for the PCSX2 patches yet.
 
 ### Cheat Modes
 
@@ -932,18 +885,16 @@ and the [NBD protocol](https://github.com/NetworkBlockDevice/nbd/blob/master/doc
 
 ## ZSO Format
 
-As of version 1.2.0, compressed ISO files in ZSO format is supported by OPL.
+ZSO is a compressed ISO that the OPL core plays directly. The Python script `tools/pc/ziso.py` converts both ways; it needs
+Python 3 and the LZ4 library:
 
-To handle ZSO files, a python script (ziso.py) is included in the pc folder of this repository.
-It requires Python 3 and the LZ4 library:
-
-  ```sh
+```sh
 pip install lz4
 ```
 
 To compress an ISO file to ZSO:
 
-  ```sh
+```sh
 python tools/pc/ziso.py -c 2 "input.iso" "output.zso"
 ```
 
@@ -964,19 +915,20 @@ To run OPL, you need an entry point for running PS2 titles. You can use everythi
 
 ## Some notes for DEVS
 
-Use [ps2build](docs/PS2BUILD-MIGRATION.md) for this C++ source tree. The legacy
-Makefile and container instructions belong to the legacy C edition and are
-not supported here. Run assets and matching audio-package setup, then
-`python tools/build_edition.py riptopl` or `ra` (or a Lite build with `--device`); see the complete
-commands and manifest contract in [ROLLING_RELEASE.md](ROLLING_RELEASE.md).
+Build this C++ source tree with [ps2build](docs/PS2BUILD-MIGRATION.md): run the assets and audio-package setup, then
+`python tools/build_edition.py riptopl` or `ra` (or a Lite build with `--device`). The complete commands and the manifest
+contract are in [ROLLING_RELEASE.md](ROLLING_RELEASE.md). The standard edition is built with LLVM/Clang, the RetroAchievements and
+Lite editions with GCC; CI checks both compilers. The Makefile and container instructions you may find elsewhere belong to the
+legacy C edition.
 
-Run `sh tools/run_tests.sh -k` on a host with the required C/C++ compilers and
-Python dependencies. Keep hardware acceptance separate from host and CI results.
-The internal special-disc parameter table now lives in `src/core/xparam.cpp`.
+Run `sh tools/run_tests.sh -k` on a PC with C/C++ compilers and the Python dependencies. A build and its tests don't show that a
+change works on a console: say in the pull request which consoles and devices you tried. How this edition compares with the
+legacy one is recorded in the [parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md) and the [fork-gap register](docs/FORK-GAPS.md).
 
 ## OPL Archive
 
-The [MEGA Rolling Archive](https://mega.nz/folder/74pRHKRB#9SLDkrkvZAbeKO4Qvxg9LQ) preserves historical builds of the legacy C edition. The C++ migration publishes its three ps2build editions through the GitHub release channels described above; automatic MEGA archival has not been migrated.
+The [MEGA Rolling Archive](https://mega.nz/folder/74pRHKRB#9SLDkrkvZAbeKO4Qvxg9LQ) holds old builds of the legacy C edition. Builds of this
+edition are on the [releases page](https://github.com/NathanNeurotic/RiptOPL/releases) only.
 
 ## Frequent Issues
 
@@ -998,7 +950,7 @@ Back up the device before any reformat; do not reformat solely because of the sc
 Hold **Triangle + Cross** while RiptOPL initializes to force **480p for the OPL menu**. Your display
 and connection must accept 480p. On a TV that only takes interlaced signals (a CRT, for example),
 hold **Triangle + Circle** instead: it forces **Auto**, the region's interlaced mode. Once visible,
-choose a suitable menu mode under **Interface** and save. **START** skips saved configuration and
+choose a suitable menu mode under **Settings → Display → Screen** and save. **START** skips saved configuration and
 uses defaults if you need to undo a saved menu setup.
 
 When you change the video mode, keeping it takes a **hold** of Accept (about 2 seconds, until the bar
@@ -1030,7 +982,8 @@ If RiptOPL says *Could not open the CD or DVD folder in mass0: (error 5)*, neith
 the path it names (the device plus your BDM Prefix Path, if set). Error 5 is an I/O error (check the
 device on a PC), 2 means the folder is missing and couldn't be created, 13 is access denied. An empty
 folder never shows this: RiptOPL creates `CD` and `DVD` itself and simply lists nothing. It scans once
-and does not retry in the background; press **Select** on that page to scan again. Details:
+and does not retry in the background; press **Select** on that page to scan again. With a **BDM Prefix Path**
+set, games at the root of a device are listed only if there is none under that path. Details:
 [Troubleshooting](https://nathanneurotic.github.io/RiptOPL/troubleshooting.html#ps2-folders-unreadable).
 
 ### The menu works, but launching a game loses the picture
@@ -1053,11 +1006,11 @@ RiptOPL is intended to work with these maintained companion tools:
 - **[OrbitPS2 Manager](https://github.com/Luden02/OrbitPS2-Manager)** by **[Luden](https://github.com/Luden02)** — cross-platform PC library manager for importing discs, artwork/screenshots, ZSO compression, per-game settings and VMC management.
 - **[OPL PS1 AIO Converter GUI](https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI)** by **[shaan](https://github.com/shaanhomebrew-cloud)** — Windows all-in-one PS1/POPStarter preparation tool for converting BIN/CUE backups to VCDs and installing them to USB, MX4SIO, MMCE, iLink, exFAT HDD, SMB and APA internal HDD.
 - **[xeRAbora](https://github.com/hacan359/xerabora)** by **[hacan359](https://github.com/hacan359)** — the PC client for **[RetroAchievements](https://retroachievements.org/)** on real PS2 hardware. Client: **[v2.8.0](https://github.com/hacan359/xerabora/releases/tag/v2.8.0)**; v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work. RiptOPL's RA build reads both clients' watch lists and keeps the snapshot-only Mode 6 behavior. After updating both the loader and client, run **RA: check game support** again for every game you play. xeRAbora runs rcheevos, talks to the [RetroAchievements](https://retroachievements.org/) servers and unlocks the achievements. It also builds the per-game watch list the console needs. Shipped as a shortcut inside `RIPTOPL-RetroAchievements-<version>.zip`; MIT licensed. RiptOPL’s RA stabilization on real hardware was driven by **[oMrRexD](https://github.com/oMrRexD)**, whose PRs #702–#705 fixed the ee_core stack squeeze, MMCE DEV9 path, cold-launch networking and settings placement.
-- **[OPL HTTP PC server](https://github.com/Docmine17/Open-PS2-Loader-HTTP)** by **[Docmine17](https://github.com/Docmine17)** — the PC side of RiptOPL’s **HTTP** protocol: a small static HTTP server with byte-range support that serves your `games.csv` catalog and streams the ISOs themselves. RiptOPL works with it **unmodified** — no new API, no catalog conversion, no changed folder layout — with host conformance checks against the upstream server. PS2 hardware validation is still pending.
+- **[OPL HTTP PC server](https://github.com/Docmine17/Open-PS2-Loader-HTTP)** by **[Docmine17](https://github.com/Docmine17)** — the PC side of RiptOPL’s **HTTP** protocol: a small static HTTP server with byte-range support that serves your `games.csv` catalog and streams the ISOs themselves. RiptOPL works with it **unmodified** — no new API, no catalog conversion, no changed folder layout — with host conformance checks against the upstream server.
 - **[PS2RD CHT Manager](https://github.com/TheRealNextria/PS2RD-CHT-Manager)** by **[TheRealNextria](https://github.com/TheRealNextria)** — PC manager for the PS2RD `.cht` cheat files RiptOPL reads from your device's `CHT` folder. A `PS2RD-CHT-Manager.url` shortcut ships in installable packages.
 - **[Ember](https://github.com/Gageformer/Ember)** by **[Gageformer](https://github.com/Gageformer)** — a PS1 emulator that runs natively on the PS2, used as RiptOPL's **second PS1 core** alongside [POPSTARTER](https://www.psx-place.com/resources/popstarter.683/). Unlike the others this one is not just a shortcut: an `EMBER/` folder ships **inside** the release package, ready to drop onto a device. It is bundled unmodified under the Ember Licence 1.0 (`EMBER/LICENSE.txt` in the package); releases: <https://github.com/Gageformer/Ember/releases>.
 - **[BDM-UDPFS Assault](https://github.com/Okeanos86/BDMAssault/releases)** by **[Okeanos](https://github.com/Okeanos86)** — UDPFS Assault (release 1.0.1 of 2026-11-08), the [POPSTARTER](https://www.psx-place.com/resources/popstarter.683/) network VCD driver RiptOPL ships as `POPS/usbd.irx.udpfs`: it reads every VCD file, plays `.cue` + `.bin` games without conversion, writes VMC saves on the PC and can share one save folder between the discs of a game (`PATHMAP.INI`). Based on [israpps](https://github.com/israpps)' BDM Assault.
-- **[POPStarter](https://www.psx-place.com/resources/popstarter.683/)** by **[krHACKen](https://www.psx-place.com/members/krhacken.98/)** — a PS1 launcher built around Sony's native **POPS** emulator for the PS2, used as RiptOPL's **primary PS1 core** alongside [Ember](https://github.com/Gageformer/Ember). POPStarter provides the compatibility and launch layer for running PS1 VCDs from USB, MX4SIO, MMCE, iLink, internal HDD, and SMB; RiptOPL's iLink handoff is wired but still awaiting a passing hardware retest. The official POPStarter r13 package contains **no Sony emulator binaries, libraries, or BIOS files**; those components must be supplied separately by the user. Official download, documentation, compatibility information, and releases are maintained on **[PSX-Place](https://www.psx-place.com/resources/popstarter.683/)**.
+- **[POPStarter](https://www.psx-place.com/resources/popstarter.683/)** by **[krHACKen](https://www.psx-place.com/members/krhacken.98/)** — a PS1 launcher built around Sony's native **POPS** emulator for the PS2, used as RiptOPL's **primary PS1 core** alongside [Ember](https://github.com/Gageformer/Ember). POPStarter provides the compatibility and launch layer for running PS1 VCDs from USB, MX4SIO, MMCE, iLink, internal HDD, SMB and UDPFS. The official POPStarter r13 package contains **no Sony emulator binaries, libraries, or BIOS files**; those components must be supplied separately by the user. Official download, documentation, compatibility information, and releases are maintained on **[PSX-Place](https://www.psx-place.com/resources/popstarter.683/)**.
 - **[NULD (formerly ORBIT) Neutrino RA runtime](https://github.com/danielnuld/nuld/releases/tag/v1.4)** by **[Daniel (danielnuld)](https://github.com/danielnuld)** — the existing RA-capable [Neutrino](https://github.com/ps2max32/neutrino) runtime, bundled only in the [RetroAchievements](https://retroachievements.org/) kit. Based on Neutrino by [Maximus32](https://github.com/rickgaiser) and [xeRAbora](https://github.com/hacan359/xerabora) protocol work by [hacan359](https://github.com/hacan359); AFL-3.0. The exact release, archive digest and source commit ship in `neutrino/ORBIT-RA.json`. Standard kits retain ordinary upstream Neutrino.
 - **[Neutrino](https://github.com/ps2max32/neutrino)** by **[rickgaiser](https://github.com/rickgaiser)** — a *"Small, Fast and Modular PS2 Device Emulator"*, and RiptOPL's **second PS2 loader core** alongside OPL's own. Like [Ember](https://github.com/Gageformer/Ember) it is not a shortcut: a ready-to-use `neutrino/` folder ships **inside** each installable ZIP, drag-and-drop to `mc?:/neutrino/`. Neutrino is deliberately **UI-agnostic** — it has no interface of its own, which is exactly what lets a front-end like RiptOPL drive it per game. Licensed **AFL-3.0**; releases: <https://github.com/ps2max32/neutrino/releases>.
 - **[PSUManager](https://git.techwritescode.dev/techwritescode/PSUManager)** by **[techwritescode](https://github.com/techwritescode)** — the CC0 PS2 save-container implementation used by RiptOPL release tooling to independently validate `APP_RIPTOPL.psu` and `APP_RIPTOPL-RA.psu`. The exact upstream core and license used by CI are preserved in `third_party/PSUManager/`.

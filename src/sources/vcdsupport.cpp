@@ -1645,31 +1645,7 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
         close(sfd);
         return -3;
     }
-    const bool isMc = (dstPath[0] == 'm' || dstPath[0] == 'M') &&
-                      (dstPath[1] == 'c' || dstPath[1] == 'C') &&
-                      (dstPath[2] == '0' || dstPath[2] == '1') && dstPath[3] == ':';
-    char altPath[256];
-    const char *writePath = dstPath;
-    int dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (dfd < 0 && isMc) {
-        size_t len = strlen(dstPath);
-        if (dstPath[4] == '/' && dstPath[5] != '\0' && len < sizeof(altPath)) {
-            memcpy(altPath, dstPath, 4);
-            memcpy(altPath + 4, dstPath + 5, len - 4);
-            writePath = altPath;
-            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        } else if (dstPath[4] != '/' && dstPath[4] != '\0' && len + 2 <= sizeof(altPath)) {
-            memcpy(altPath, dstPath, 4);
-            altPath[4] = '/';
-            memcpy(altPath + 5, dstPath + 4, len - 3);
-            writePath = altPath;
-            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        }
-        if (dfd < 0) {
-            writePath = dstPath;
-            dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        }
-    }
+    int dfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (dfd < 0) {
         free(buf);
         close(sfd);
@@ -1698,8 +1674,49 @@ static int vcdSafeCopyFile(const char *srcPath, const char *dstPath)
     close(sfd);
     free(buf);
     if (rc != 0)
-        unlink(writePath); // never leave a truncated module/config behind
+        unlink(dstPath); // never leave a truncated module/config behind
     return rc;
+}
+
+// The size of a file on a SOURCE device: MMCE's newlib has no SEEK_END (see vcdSafeCopyFile), so there
+// the file is counted by reading it through. -1 if absent / unreadable.
+static int vcdSourceFileSize(const char *path)
+{
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return -1;
+    int sz = lseek(fd, 0, SEEK_END);
+    if (sz < 0) {
+        char *buf = (char *)malloc(VCD_COPY_CHUNK);
+        int r = -1;
+        sz = 0;
+        if (buf != NULL) {
+            while ((r = read(fd, buf, VCD_COPY_CHUNK)) > 0)
+                sz += r;
+            free(buf);
+        }
+        if (r < 0)
+            sz = -1;
+    }
+    close(fd);
+    return sz;
+}
+
+// A small source file in memory (malloc'd), NULL unless all of it was read.
+static char *vcdLoadSourceFile(const char *path, int *size)
+{
+    *size = vcdSourceFileSize(path);
+    char *data = *size > 0 ? (char *)malloc(*size) : NULL;
+    int fd = data != NULL ? open(path, O_RDONLY) : -1;
+    int got = 0, r;
+    while (fd >= 0 && got < *size && (r = read(fd, data + got, *size - got)) > 0)
+        got += r;
+    if (fd >= 0)
+        close(fd);
+    if (got == *size)
+        return data;
+    free(data);
+    return NULL;
 }
 
 // Write `len` bytes from `buf` to dstPath, gated by the same MC free-space check.
@@ -1714,47 +1731,16 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     const bool isMc = (dstPath[0] == 'm' || dstPath[0] == 'M') &&
                       (dstPath[1] == 'c' || dstPath[1] == 'C') &&
                       (dstPath[2] == '0' || dstPath[2] == '1') && dstPath[3] == ':';
-    char altPath[256];
-    const char *writePath = dstPath;
-    if (isMc) {
-        size_t dlen = strlen(dstPath);
-        if (dstPath[4] == '/' && dstPath[5] != '\0' && dlen < sizeof(altPath)) {
-            memcpy(altPath, dstPath, 4);
-            memcpy(altPath + 4, dstPath + 5, dlen - 4);
-        } else if (dstPath[4] != '/' && dstPath[4] != '\0' && dlen + 2 <= sizeof(altPath)) {
-            memcpy(altPath, dstPath, 4);
-            altPath[4] = '/';
-            memcpy(altPath + 5, dstPath + 4, dlen - 3);
-        } else {
-            altPath[0] = '\0';
-        }
-    } else {
-        altPath[0] = '\0';
-    }
 
     // Preserve an existing small MC file if overwriting fails midway.
     char *backup = NULL;
     int backupLen = 0;
     if (isMc) {
         int rfd = -1;
-        bool absent = false;
         for (int tries = 0; tries < 4; tries++) {
-            absent = true;
             errno = 0;
             rfd = open(dstPath, O_RDONLY);
-            if (rfd >= 0)
-                break;
-            if (errno != ENOENT)
-                absent = false;
-            if (altPath[0] != '\0') {
-                errno = 0;
-                rfd = open(altPath, O_RDONLY);
-                if (rfd >= 0)
-                    break;
-                if (errno != ENOENT)
-                    absent = false;
-            }
-            if (absent)
+            if (rfd >= 0 || errno == ENOENT)
                 break;
 #ifdef _EE
             if (tries + 1 < 4)
@@ -1762,7 +1748,7 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
 #endif
         }
         // Never truncate a card file unless we can restore it or confirmed it is absent.
-        if (rfd < 0 && !absent)
+        if (rfd < 0 && errno != ENOENT)
             return -3;
         if (rfd >= 0) {
             int sz = lseek(rfd, 0, SEEK_END);
@@ -1784,8 +1770,7 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
     int dfd = -1;
     const int openTries = isMc ? 4 : 1;
     for (int tries = 0; tries < openTries; tries++) {
-        writePath = ((tries & 1) && isMc && altPath[0] != '\0') ? altPath : dstPath;
-        dfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        dfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (dfd >= 0)
             break;
 #ifdef _EE
@@ -1811,7 +1796,7 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
         rc = -3;
     if (rc != 0) {
         if (backup != NULL) {
-            int rfd = open(writePath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            int rfd = open(dstPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (rfd >= 0) {
                 int roff = 0, rok = 1;
                 while (roff < backupLen) {
@@ -1823,12 +1808,12 @@ int vcdSafeWriteFile(const char *dstPath, const void *buf, int len)
                     roff += rw;
                 }
                 if (close(rfd) < 0 || !rok)
-                    unlink(writePath);
+                    unlink(dstPath);
             } else {
-                unlink(writePath);
+                unlink(dstPath);
             }
         } else {
-            unlink(writePath);
+            unlink(dstPath);
         }
     }
     free(backup);
@@ -1962,39 +1947,6 @@ static int vcdFindPopstarterMc(char *out, int outSize)
     return 0;
 }
 
-// The POPSTARTER folder for something that must WRITE there: the existing one, else a new one on the
-// first present card. A slot-2-only first-time setup must not silently select absent mc0:, and
-// mkdir/probe failure must reach the caller. Whoever writes into it also gives it its icons
-// (vcdStampPopstarterIcons), so the browser never shows it as Corrupted Data.
-static int vcdResolvePopstarterMc(char *out, int outSize)
-{
-    static const char *cards[2] = {"mc0:/POPSTARTER", "mc1:/POPSTARTER"};
-    static const char *roots[2] = {"mc0:/", "mc1:/"};
-
-    if (vcdFindPopstarterMc(out, outSize))
-        return 1;
-    if (out == NULL || outSize <= 0)
-        return 0;
-
-    for (int i = 0; i < 2; i++) {
-        DIR *root = opendir(roots[i]);
-        if (root == NULL)
-            continue;
-        closedir(root);
-
-        snprintf(out, outSize, "%s", cards[i]);
-        mkdir(out, 0777);
-        DIR *created = opendir(out);
-        if (created != NULL) {
-            closedir(created);
-            return 1;
-        }
-    }
-
-    out[0] = '\0';
-    return 0;
-}
-
 static int vcdBdmaCardPresence(int port)
 {
     int type = -1, command;
@@ -2023,6 +1975,16 @@ static int vcdBdmaDirExists(const char *path)
         return 0;
     closedir(dir);
     return 1;
+}
+
+// Make a card folder unless it is there. Whether it is there says opendir, never mkdir: for a folder that
+// already exists the memory card driver answers ENOENT, not EEXIST.
+static int vcdEnsureCardDir(const char *dir)
+{
+    if (vcdBdmaDirExists(dir))
+        return 1;
+    mkdir(dir, 0777);
+    return vcdBdmaDirExists(dir);
 }
 
 // Write the equipped-state marker mc?:/POPSTARTER/bdma_config.txt = the variant token.
@@ -2259,9 +2221,7 @@ int VcdSupport::equipBdma(int source, int mode, char *diag, int diagSize, const 
 
     // A pair to install: now the folder has to exist, made with its icons before anything else lands
     // in it -- POPStarter's own from the folder the pair came from, else RiptOPL's.
-    if (card == 1 && !haveDir)
-        mkdir(mcDir, 0777);
-    if (card <= 0 || (!haveDir && !vcdBdmaDirExists(mcDir))) {
+    if (card <= 0 || (!haveDir && !vcdEnsureCardDir(mcDir))) {
         if (diag != NULL && diagSize > 0) {
             if (card == 1)
                 snprintf(diag, diagSize, "Cannot write to %s.", mcDir);
@@ -2286,44 +2246,34 @@ int VcdSupport::equipBdma(int source, int mode, char *diag, int diagSize, const 
     snprintf(dst0, sizeof(dst0), "%s/%s", mcDir, vcdBdmaModule[0]);
     snprintf(dst1, sizeof(dst1), "%s/%s", mcDir, vcdBdmaModule[1]);
 
-    // Stage BOTH replacements before touching either live module. vcdSafeCopyFile removes a partial
-    // destination on failure, which is safe for these private staging names but not for a live driver.
-    // Staging guarantees both variant files were fully READ off the source device (the realistic torn-
-    // pair cause is a flaky USB/MMCE source dying between file 1 and file 2) before the live pair moves.
-    char tmp0[96], tmp1[96];
-    snprintf(tmp0, sizeof(tmp0), "%s/%s.new", mcDir, vcdBdmaModule[0]);
-    snprintf(tmp1, sizeof(tmp1), "%s/%s.new", mcDir, vcdBdmaModule[1]);
-    unlink(tmp0);
-    unlink(tmp1);
-
-    int r = vcdSafeCopyFile(src0, tmp0);
-    if (r == 0)
-        r = vcdSafeCopyFile(src1, tmp1);
-    if (r != 0) {
-        unlink(tmp0);
-        unlink(tmp1);
-        return r;
-    }
-
-    // Commit by COPY, not rename(): this dir is always on mc0:/mc1:, and the stock mcman.irx OPL embeds
-    // registers the legacy ioman 'mc' device with NO rename op -- iomanX returns -EUNSUP for every mc
-    // rename(), so a rename-based swap can never succeed here. If a commit write fails, the CARD is
-    // refusing IO: normalize to the consistent no-pair state (POPStarter falls back to its built-in
-    // FAT32 driver, same as the VCD_BDMA_FAT32 path) rather than leave a torn mixed-variant pair.
-    unlink(dst0); // free the old module's space first; tmp + old + new pairs may not fit a real MC
-    r = vcdSafeCopyFile(tmp0, dst0);
-    if (r == 0) {
+    // Both files are read whole before the live pair is touched: a source dying between them (a flaky USB
+    // or MMCE device) must not leave half of each. A write failing after that means the CARD refuses IO:
+    // drop to no pair at all, POPStarter's built-in FAT32 driver, rather than leave a mixed one.
+    int size0, size1, r;
+    char *mod0 = vcdLoadSourceFile(src0, &size0);
+    char *mod1 = vcdLoadSourceFile(src1, &size1);
+    if (mod0 == NULL || mod1 == NULL) {
+        if (diag != NULL && diagSize > 0)
+            snprintf(diag, diagSize, "Cannot read %s.", mod0 == NULL ? src0 : src1);
+        r = -4;
+    } else if (vcdMcHasSpace(mcDir, size0 + size1) == 0) {
+        r = -2;
+    } else {
+        unlink(dst0);
         unlink(dst1);
-        r = vcdSafeCopyFile(tmp1, dst1);
+        r = vcdSafeWriteFile(dst0, mod0, size0);
+        if (r == 0)
+            r = vcdSafeWriteFile(dst1, mod1, size1);
+        if (r != 0) {
+            unlink(dst0);
+            unlink(dst1);
+            vcdWriteBdmaMarker(mcDir, VCD_BDMA_FAT32);
+        }
     }
-    unlink(tmp0);
-    unlink(tmp1);
-    if (r != 0) {
-        unlink(dst0); // drop the half-installed pair; vcdSafeCopyFile already removed its partial write
-        unlink(dst1);
-        vcdWriteBdmaMarker(mcDir, VCD_BDMA_FAT32);
+    free(mod0);
+    free(mod1);
+    if (r != 0)
         return r;
-    }
 
     int mr = vcdWriteBdmaMarker(mcDir, mode);
     if (mr == 0 && mode == VCD_BDMA_UDPFS) {
@@ -2394,30 +2344,6 @@ static int vcdGetFileSize(const char *path)
     if (fd < 0)
         return -1;
     int sz = lseek(fd, 0, SEEK_END);
-    close(fd);
-    return sz;
-}
-
-// vcdGetFileSize for a SOURCE device: MMCE's newlib has no SEEK_END (see vcdSafeCopyFile), so there
-// the file is counted by reading it through. -1 if absent / unreadable.
-static int vcdSourceFileSize(const char *path)
-{
-    int fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return -1;
-    int sz = lseek(fd, 0, SEEK_END);
-    if (sz < 0) {
-        char *buf = (char *)malloc(VCD_COPY_CHUNK);
-        int r = -1;
-        sz = 0;
-        if (buf != NULL) {
-            while ((r = read(fd, buf, VCD_COPY_CHUNK)) > 0)
-                sz += r;
-            free(buf);
-        }
-        if (r < 0)
-            sz = -1;
-    }
     close(fd);
     return sz;
 }
@@ -2585,10 +2511,10 @@ void vcdApplyUsbModeForLaunch(int mode)
 }
 
 // ---- POPSTARTER memory-card externals -----------------------------------------------
-// POPSTARTER reads its external modules/icons from mc?:/POPSTARTER/ after its own IOP reset. Keep
-// the release copies directly beside the games in each device's POPS/ folder and install only files
-// missing from the card. Existing card files are user-managed and always win. Network configs and
-// RiptOPL's BDMA marker are deliberately excluded; their dedicated settings flows own those files.
+// For a game on SMB, POPSTARTER reads its network modules from mc?:/POPSTARTER/ after its own IOP reset.
+// An SMB start installs the ones missing from the card, from the share's POPS/ folder; no other start
+// needs them. Existing card files are user-managed and always win. Network configs and RiptOPL's BDMA
+// marker are deliberately excluded; their dedicated settings flows own those files.
 static const char *vcdPopstarterMcFile[9] = {
     "smbman.irx", "ps2ip.irx", "ps2smap.irx", "ps2dev9.irx", "SMSUTILS.irx", "poweroff.irx", "del.icn", "list.icn", "icon.sys"};
 static const char *vcdSmbModule[4] = {"smbman.irx", "ps2ip.irx", "ps2smap.irx", "ps2dev9.irx"};
@@ -2647,27 +2573,6 @@ static int vcdPopstarterModulesAt(const char *devPrefix)
         }
     }
     return 0;
-}
-
-int vcdInstallPopstarterMc(const char *devPrefix)
-{
-    char mcDir[64];
-    int result;
-
-    // A card that has the folder gets whatever it is missing. One without it only gets a folder when
-    // this device has POPStarter modules to put there: a POPS/ folder without them needs nothing on the
-    // card, and an empty folder draws in the browser as Corrupted Data.
-    if (!vcdFindPopstarterMc(mcDir, sizeof(mcDir))) {
-        if (!vcdPopstarterModulesAt(devPrefix))
-            return 0;
-        if (!vcdResolvePopstarterMc(mcDir, sizeof(mcDir)))
-            return -3;
-    }
-    result = vcdInstallPopstarterMcAt(devPrefix, mcDir);
-    // The install brings POPStarter's own icons when this device's POPS/ has them; when it did not, the
-    // folder still gets one (RiptOPL's, retitled) rather than drawing as Corrupted Data.
-    vcdStampPopstarterIcons(mcDir, NULL);
-    return result;
 }
 
 static int vcdSmbModulesPresentAt(const char *mcDir)
@@ -2855,7 +2760,11 @@ static int vcdPopsUdpfsConfigPath(const char *name, char *path, int pathSize)
 
 static int vcdWritePopsUdpfsFile(const char *path, const void *data, int size, bool installing = false)
 {
-    char verify[256];
+    char home[128], verify[256];
+    snprintf(home, sizeof(home), "%s", path);
+    *strrchr(home, '/') = '\0';
+    if (!vcdEnsureCardDir(home))
+        return -3;
     int result = vcdSafeWriteFile(path, data, size);
     if (result != 0)
         return result;
@@ -2876,7 +2785,7 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
     if (popsDir == NULL || popsDir[0] == '\0')
         return -1;
     for (int i = 0; i < 2; i++) {
-        char src[320], dst[128], home[128], data[121];
+        char src[320], dst[128], data[121];
         int present = vcdPopsUdpfsConfigPath(names[i], dst, sizeof(dst));
         if (present < 0)
             return present;
@@ -2896,17 +2805,6 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
         close(fd);
         if (got < 0 || size > 120)
             return -3;
-        snprintf(home, sizeof(home), "%s", dst);
-        *strrchr(home, '/') = '\0';
-        DIR *homeDir = opendir(home);
-        if (homeDir != NULL) {
-            closedir(homeDir);
-        } else if (mkdir(home, 0777) != 0 && errno != EEXIST) {
-            DIR *retryDir = opendir(home);
-            if (retryDir == NULL)
-                return -3;
-            closedir(retryDir);
-        }
         int result = vcdWritePopsUdpfsFile(dst, data, size, true);
         if (result != 0) {
             LOG("[POPSTARTER] could not install %s (%d)\n", dst, result);
@@ -2986,11 +2884,6 @@ int vcdWritePopsUdpfsNet(const vcd_pops_udpfs_t *cfg)
             return -3;
     }
     for (int i = 0; i < 2; i++) {
-        char home[128];
-        snprintf(home, sizeof(home), "%s", paths[i]);
-        *strrchr(home, '/') = '\0';
-        if (mkdir(home, 0777) != 0 && errno != EEXIST)
-            goto rollback;
         committed[i] = 1; // the failed write may already have removed a partial file
         int result = vcdWritePopsUdpfsFile(paths[i], buf[i], len[i]);
         if (result == -2)
@@ -3046,7 +2939,7 @@ static int vcdPopsUdpfsNetMismatch(const vcd_pops_udpfs_t *card, const int ip[4]
 int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4])
 {
     vcd_pops_udpfs_t card, fixed;
-    char text[512];
+    char text[640];
 
     if (vcdReadPopsUdpfsNet(&card) != 0) {
         diagLog("POPS UDPFS: the card's network files cannot be read");
@@ -3577,26 +3470,6 @@ static int vcdBuildSmbConfig(const vcd_popsnet_t *cfg, char *buf, int bufSize)
     return snprintf(buf, bufSize, "%s %s\n%s\n%s\n", host, cfg->smbShare, cfg->smbUser, cfg->smbPass);
 }
 
-static int vcdEnsurePopstarterNetDir(const char *dir)
-{
-    DIR *d;
-
-    if (dir == NULL || dir[0] == '\0')
-        return 0;
-    d = opendir(dir);
-    if (d != NULL) {
-        closedir(d);
-        return 1;
-    }
-    if (mkdir(dir, 0777) != 0 && errno != EEXIST)
-        return 0;
-    d = opendir(dir);
-    if (d == NULL)
-        return 0;
-    closedir(d);
-    return 1;
-}
-
 int vcdPopsNetValuesValid(const vcd_popsnet_t *cfg, int validateSmb, int validateIp)
 {
     if (cfg == NULL)
@@ -3625,7 +3498,7 @@ int vcdWritePopstarterNetFiles(const vcd_popsnet_t *cfg, int writeSmb, int write
         return -4;
 
     dir = cfg->home[0] != '\0' ? cfg->home : cfg->createDir;
-    if (dir[0] == '\0' || !vcdEnsurePopstarterNetDir(dir))
+    if (dir[0] == '\0' || !vcdEnsureCardDir(dir))
         return -3;
     vcdStampPopstarterIcons(dir, NULL); // a folder this save may just have made must draw in the browser
 
@@ -3718,7 +3591,7 @@ static vcd_popsnet_ensure_t vcdEnsurePopstarterSmbConfig(vcd_popsnet_t *cfg)
 
     if (!needIp && !needSmb)
         return VCD_POPSNET_READY;
-    if (!vcdEnsurePopstarterNetDir(cfg->home))
+    if (!vcdEnsureCardDir(cfg->home))
         return VCD_POPSNET_IO_ERROR;
 
     snprintf(ipPath, sizeof(ipPath), "%s/IPCONFIG.DAT", cfg->home);
@@ -3768,7 +3641,7 @@ vcd_popsnet_ensure_t vcdPreparePopstarterSmbLaunch(const char *smbPrefix)
         closedir(homeDir);
     else if (errno == ENOENT && !vcdPopstarterModulesAt(smbPrefix))
         return VCD_POPSNET_SMB_MISSING;
-    if (!vcdEnsurePopstarterNetDir(cfg.home))
+    if (!vcdEnsureCardDir(cfg.home))
         return VCD_POPSNET_IO_ERROR;
     if (smbPrefix != NULL && smbPrefix[0] != '\0')
         installRes = vcdInstallPopstarterMcAt(smbPrefix, cfg.home);

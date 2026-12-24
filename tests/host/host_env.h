@@ -46,6 +46,7 @@ struct NullUi final: UiServices
     void bootStatusSticky(const char *) override {}
     void bootStatusStickyCopy(const char *) override {}
     void renderTextScreen(const char *) override {}
+    bool progressId(int, unsigned int) override { return true; }
     void manageCheats(config_set_t *) override {}
     void ps1IdResolved(const char *, int, const char *) override {}
     int showVcdUsbMode() override { return 0; }

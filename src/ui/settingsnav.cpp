@@ -902,7 +902,7 @@ static int navChrome(int rowsFocus, int hintId, int editing)
     // What the row is for. A long one takes more lines, up from its usual top: the rows give way for as long as it shows.
     int aboutTop = navAboutTop(), rise = 0;
     const char *about = NULL;
-    char wrapped[640];
+    char wrapped[1024];
     if (hintId == -2) {
         about = navWhyNot != NULL ? navWhyNot : _l(_STR_SETNAV_NOTHING_HERE);
 #if LITE_SINGLE_DEVICE && LITE_HAS_UDPBD

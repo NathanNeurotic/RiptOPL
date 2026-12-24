@@ -24,6 +24,7 @@ pieces = '\n'.join(function(s) for s in (
     'static unsigned int vcdUdpfsAddress(', 'static int vcdUdpfsHost(',
     'int vcdPopsUdpfsNetValid(', 'static const char *vcdUdpfsConfigLine(',
     'static int vcdUdpfsParseQuad(', 'static int vcdPopsUdpfsConfigPath(',
+    'static int vcdBdmaDirExists(', 'static int vcdEnsureCardDir(',
     'static int vcdWritePopsUdpfsFile(', 'int vcdInstallPopsUdpfsNet(',
     'int vcdReadPopsUdpfsNet(', 'int vcdWritePopsUdpfsNet(',
     'static int vcdPopsUdpfsNetMismatch(', 'int vcdConfirmPopsUdpfsNet(',
@@ -73,6 +74,8 @@ static int hostOpen(const char *p,int f) {
 }
 static int hostMkdir(const char *p,int mode) {
  if(mkdirDeny){errno=EACCES;return -1;}
+ // The memory card driver answers ENOENT, not EEXIST, for a folder that is already there.
+ DIR *there=opendir(mapped(p));if(there){closedir(there);errno=ENOENT;return -1;}
 #ifdef _WIN32
  (void)mode; return mkdir(mapped(p));
 #else
@@ -286,7 +289,7 @@ start = udpfs.index('void UdpfsSource::launchVcd(')
 launch = udpfs[start:udpfs.index('\n}', start) + 2]
 assert launch.index('vcdInstallPopsUdpfsNet(') < launch.index('vcdEquipBdmaFromPops(') < launch.index('sysLaunchPopstarter(')
 assert launch.index('vcdEquipBdmaFromPops(') < launch.index('vcdConfirmPopsUdpfsNet(ps2_ip, ps2_netmask, ps2_gateway, server)') < launch.index('deinitEx(')
-assert 'vcdInstallPopstarterMc(udpfsPrefix)' in launch and 'vcdConfirmCleanLaunch(udpfsPrefix)' in launch
+assert 'vcdConfirmCleanLaunch(udpfsPrefix)' in launch
 assert 'VCD_BDMA_UDPFS' in launch and 'VCD_PREFIX_MASS' in launch
 assert 'vcdEnsureBdmaForLaunch(' not in launch and 'usbRoot' not in launch
 assert 'host::ui().msgBox(_l(_STR_POPS_UDPFS_DRIVER_NOT_READY)' in launch

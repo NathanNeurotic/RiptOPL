@@ -8,45 +8,45 @@ Settings row, the page it is on and the key it is saved under, see
 
 | Setting | Fresh default | Where to change it |
 | --- | --- | --- |
-| Menu aspect ratio | 4:3; Widescreen off | Settings → Interface |
-| Menu video mode | Auto | Settings → Interface |
-| Theme | Built-in `<OPL>` | Settings → Theme Settings → Theme |
-| Theme View | Default (List for `<OPL>`); Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2) are optional views | Settings → Theme Settings → Theme View, or hold L3 |
-| Library | Pages (All Games List off) | Settings → Interface → Library, or Game Sources → All Games List |
-| Alternate Background | Off (the theme's `default=` background) | Settings → Theme Settings → Alternate Background |
-| Boot Theme Wait | Off (0 s: the menu opens without waiting for the saved theme) | Settings → Theme Settings → Boot Theme Wait |
-| Ambient Effects | On (24-second crystal light loop and 0.7-second launch convergence) | Settings → Theme Settings → Ambient Effects |
-| Selection: Colored, Cursor, Highlight | All on (the original selected-row look) | Settings → Theme Settings |
-| Cover and disc artwork | On | Settings → Theme Settings |
-| Per-game background art | On | Settings → Theme Settings |
-| Notifications | On | Settings → Interface |
-| PS2 logo | On | Settings → Game Launching |
-| Sound effects, boot sound, background music | Off; stored volume 90 | Settings → Audio Settings |
-| Controller Vibration in Menus | Off | Settings → Controller Settings |
-| Remember last played | Off | Settings → General & System |
-| Exit To (main menu's Exit) | OSDSYS (With Update) (the console's own exit) | Settings → General & System |
-| Network Connectivity | Off (no network adapter or network games until you choose Manual or Auto) | Settings → Game Sources |
+| Menu aspect ratio | 4:3; Widescreen off | Settings → Display → Screen |
+| Menu video mode | Auto | Settings → Display → Screen |
+| Theme | Built-in `<OPL>` | Settings → Theme & Artwork → Theme → Theme |
+| Theme View | Default (List for `<OPL>`); Coverflow (3), Coverflow (5), PSBBN Flow, Grid and Grid (7x2) are optional views | Settings → Theme & Artwork → Theme → Theme View, or hold L3 |
+| Library | Pages (All Games List off) | Settings → Library → Lists → Library |
+| Alternate Background | Off (the theme's `default=` background) | Settings → Theme & Artwork → Background → Alternate Background |
+| Boot Theme Wait | Off (0 s: the menu opens without waiting for the saved theme) | Settings → Theme & Artwork → Theme → Boot Theme Wait |
+| Ambient Effects | On (24-second crystal light loop and 0.7-second launch convergence) | Settings → Theme & Artwork → Background → Ambient Effects |
+| Selection: Colored, Cursor, Highlight | All on (the original selected-row look) | Settings → Theme & Artwork → Theme |
+| Cover and disc artwork | On | Settings → Theme & Artwork → Artwork |
+| Per-game background art | On | Settings → Theme & Artwork → Artwork |
+| Notifications | On | Settings → Display → Text |
+| PS2 logo | On | Settings → PS2 Games → Starting |
+| Sound effects, boot sound, background music | Off; stored volume 90 | Settings → Sound |
+| Controller Vibration in Menus | Off | Settings → Controller |
+| Remember last played | Off | Settings → Library → Start-up |
+| Exit To (main menu's Exit) | OSDSYS (With Update) (the console's own exit) | Settings → System → General |
+| Network Connectivity | Off (no network adapter or network games until you choose Manual or Auto) | Settings → Devices → Start modes |
 | SMB Version | SMB2/3 (a settings file from before this row counts as SMBv1) | Settings → Network |
 | UDPFS server | 0.0.0.0 (the first server to answer) | Settings → Network, while Protocol is UDPFS |
 | NFS Export, NFS Writes | `/`, and Off (read only) | Settings → Network, while Protocol is NFS |
 | Ember Export | Empty (Ember games come from the NFS Export) | Settings → Network, while Protocol is NFS |
 | Ember Share | Empty (Ember games come from the Share) | Settings → Network, while Protocol is SMB |
-| Automatic VMC creation | Off | Settings → Game Launching |
-| All Games List | Off | Settings → Game Sources |
+| Create VMC on First Launch | Off | Settings → PS2 Games → Starting |
+| All Games List | Off | Settings → Library → Lists |
 | Show Hidden Games | Off | Settings → Library → Lists |
-| Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Interface |
-| Button Glyphs | White on a fresh install, so every screen's button pictures match. A saved choice, Theme included (the theme's own glyphs, or its `glyph_set` key), is kept | Settings → Theme Settings → Button Glyphs |
-| List Title and Description | Theme (as the theme shows them, or its `list_cfg_text` key) | Settings → Theme Settings → List Title and Description |
-| Clock | Off | Settings → Theme Settings → Clock |
-| Console Temperature | Off | Settings → Theme Settings → Console Temperature |
-| GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Interface |
+| Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Library → Lists |
+| Button Glyphs | White on a fresh install, so every screen's button pictures match. A saved choice, Theme included (the theme's own glyphs, or its `glyph_set` key), is kept | Settings → Theme & Artwork → Theme → Button Glyphs |
+| List Title and Description | Theme (as the theme shows them, or its `list_cfg_text` key) | Settings → Theme & Artwork → Theme → List Title and Description |
+| Clock | Off | Settings → Theme & Artwork → Theme → Clock |
+| Console Temperature | Off | Settings → Theme & Artwork → Theme → Console Temperature |
+| GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Display → Screen |
 
 Background music still needs a playable configured/default track. An enabled
 setting alone does not supply music. Storage discovery and saved configuration
 can affect the active presentation after initial defaults are applied.
 
-To use the widescreen/carousel presentation, select **Widescreen: On** under **Settings → Interface** and
-**Theme View: Coverflow (3)** or **Coverflow (5)** under **Settings → Theme Settings** (theme `<OPL>`), apply, and save.
+To use the widescreen/carousel presentation, select **Widescreen: On** under **Settings → Display → Screen** and
+**Theme View: Coverflow (3)** or **Coverflow (5)** under **Settings → Theme & Artwork → Theme** (theme `<OPL>`), apply, and save.
 Coverflow supports both 4:3 and 16:9; selecting it does not toggle widescreen.
 The 720p and 1080i video modes are always drawn as 16:9, whatever the Widescreen setting.
 The carousel starts with three covers, Large center scale (45), 200 ms animation and

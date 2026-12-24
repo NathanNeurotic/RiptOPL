@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Betöltő mag
   NEUTRINO_BAD_FORMAT: A Neutrino nem támogatja ezt a fájlformátumot, indítás <OPL> maggal
   NEUTRINO_NOT_FOUND: A Neutrino ELF nem található, indítás <OPL> maggal
-  UDPBD_NEEDS_STATIC_IP: Az UDPBD statikus PS2 IP-t igényel. Állítsd be a Beállítások > Hálózat menüben (a DHCP jelenleg be van kapcsolva).
+  UDPBD_NEEDS_STATIC_IP: "Az UDPFS/UDPBD a PS2 mentett statikus IP-címét használja, ez náluk kötelező; a DHCP választásod megmarad az SMB/HTTP számára."
   NEUTRINO_SETTING_NA: Ez a beállítás nem használható a Neutrino maggal.
   POPSTARTER_NOT_FOUND: Hiányzó POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: Hiányzó POPSTARTER SMB követelmények
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Nem sikerült a POPSTARTER hálózati konfigurációt a memóriakártyára írni.
   VCD: PS1
   VCD_ON: PS1 játékok megjelenítése
-  VCD_OFF: Lemezes játékok megjelenítése
+  VCD_OFF: "PS2 játékok láthatók"
   NEUTRINO_ARGS: Neutrino indítási argumentumok
-  HINT_NEUTRINO_ARGS: 'Extra Neutrino jelzők, szóközzel elválasztva (pl. -mt=dvd). A globális minden játékra vonatkozik; a játékonkénti hozzáadódik. Egy jelző elé írj $ jelet a letiltásához törlés nélkül.'
+  HINT_NEUTRINO_ARGS: "Haladó Neutrino beállítások. A globális minden játékra érvényes; a játéké hozzáadódik. Az Extra más támogatott kapcsolókat is elfogad. A kapcsoló elé írt $ kikapcsolja azt törlés nélkül."
   NEUTRINO_VIDEO: Neutrino videó
   HINT_NEUTRINO_VIDEO: A Neutrino GS kimeneti videómódjának kényszerítése (-gsm). Ki = a játék alapértelmezettje marad.
   NEUTRINO_PATH: Neutrino ELF elérési út
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Munkakönyvtár (-cwd)
   NARGS_CFG: Konfiguráció (-cfg)
   NARGS_ELF: Rendszertöltő ELF (-elf)
-  NARGS_ATA0: ATA0 kép (-ata0)
-  NARGS_ATA0ID: ATA0 azonosító (-ata0id)
-  NARGS_ATA1: ATA1 kép (-ata1)
+  NARGS_ATA0: "Virtuális HDD képe (-ata0)"
+  NARGS_ATA0ID: "Virtuális HDD azonosítója (-ata0id)"
+  NARGS_ATA1: "Virtuális HDD 2 képe (-ata1)"
   NARGS_EXTRA: Extra argumentumok
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: a játék eszköze és ISO-ja, a játék kompatibilitása és VMC-je, a választott videómód"
   ENABLE_ART_TAR: Borító .tar archívum
   DISABLE_ALL: Összes letiltása
   BOOT_LOADING_CONFIG: Beállítások betöltése...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: Már létezik POPSTARTER hálózati konfiguráció. Lecseréled ezekre a beállításokra?
   POPS_KEEP_EXISTING: Meglévő megtartása
   POPS_REPLACE: Csere
-  GSM_1080P_WARNING: FIGYELEM -- az 1080p kikényszerítése kísérleti és nem ellenőrzött. Előfordulhat, hogy nincs kép, vagy bizonyos hardvereken megterheli a konzolt. Saját felelősségre folytasd.
+  GSM_1080P_WARNING: "FIGYELEM -- a kényszerített progresszív 1080p nem szabványos GSM rasztert használ. Valódi hardveren működött, de lehet, hogy a képernyőd nem ad képet. Csak saját felelősségre."
   GSM_1080P_PROCEED: Kikényszeríted az 1080p-t ehhez a játékhoz?
-  GSM_1080P_SURE: Biztos vagy benne? A kísérleti 1080p mód lesz alkalmazva erre a játékra.
+  GSM_1080P_SURE: "Biztos vagy benne? Ez a játék kényszerített progresszív 1080p módban fut majd."
   CUSTOM_SETTINGS_PATH: Egyéni beállítási útvonal
   HINT_CUSTOM_SETTINGS_PATH: A beállításokat az általad választott mappába menti, pl. mass0:/OPL. Hagyd üresen, hogy az OPL indítási mappáját használja. Az eszköz igény szerint töltődik be, így gépeléskor nem kell csatolva lennie.
   PERGAME_MIXED_SETTINGS: Játékonként + globális
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: Nincs PS1 lemezkép ebben az Ember játékmappában.
   VIEW_APPS: Alkalmazások megjelenítve
   EMBER_DISPLAY: Ember képmód
-  HINT_EMBER_DISPLAY: Az a kimeneti mód, amelyet az Ember a PS1-játékokhoz használ. A 240p vagy 480p az indított eszköz EMBER mappájában lévő settings.txt fájlba íródik. Az Alapértelmezett eltávolítja ezt a beállítást, és a fájlt is, ha semmi más nem volt benne.
+  HINT_EMBER_DISPLAY: "Az Ember képmódja PS1 játékokhoz, a játék eszközén lévő EMBER mappa settings.txt fájljába írva. A 480p-hez komponens vagy HDMI kell. Az Alapértelmezett nem nyúl a kézzel írt beállításhoz; módosítás után választva újra eltávolítja azt."
   OK: OK
   BACKSPACE: Visszatörlés
   ENTER: Enter
@@ -334,7 +334,7 @@ translations:
   NEUTRINO_AUTO_ELF: Automatikus Boot ELF (-elf)
   HINT_NEUTRINO_PATH: 'Hol van a neutrino.elf? <nincs beállítva> = a játék eszköze -> mc0/mc1. A saját teljes útvonal kerül először kipróbálásra. Példák: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: PS2/PS1 játékok megjelenítése
-  HINT_GAME_VIEW_MODE: Az Összes együtt listázza a PS2 és PS1 játékokat, az L3 pedig vált az Összes, PS1, PS2 között. A PS2 vagy PS1 csak azt a típust mutatja, és kikapcsolja az L3-at. Az APPS és a Kedvenc játékok saját megjelenítési szabályokat használnak.
+  HINT_GAME_VIEW_MODE: "A Both külön PS2 és PS1 oldalt használ, az L3 vált köztük. A Mixed egybeveszi őket, az L3 a Mixed, PS2 és PS1 közt vált. A PS2 vagy PS1 rögzíti a szűrőt. Az L3 nyomva tartása továbbra is nézetet vált, ha a témában több van. Az Alkalmazásoknak és a Kedvenceknek saját szűrőjük van."
   VIEW_MIXED: PS2 + PS1 játékok láthatók
   VIEW_PS1_ELF: PS1 ELF alkalmazások láthatók
   APPS_DISPLAY: Alkalmazások megjelenítése
@@ -459,9 +459,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Állíts be szülői zár jelszót, különben ez a játék nem lesz zárolva.
   SAVE_ICONS: 3D mentésikonok
   HINT_SAVE_ICONS: A kiválasztott játék mentésikonját forogva mutatja ott, ahol a téma helyet ad neki. Előbb a játék saját VMC-jét olvassa, aztán a memóriakártyákat.
-  HINT_NET_PROTOCOL: 'Melyik hálózati szolgáltatást használja a RiptOPL: SMB megosztás, UDPFS, UDPBD vagy HTTP. Ugyanaz a beállítás, mint a Játékforrásokban. Egy már futóról váltáshoz újraindítás kell.'
+  HINT_NET_PROTOCOL: "Melyik hálózati szolgáltatást használja a RiptOPL: SMB megosztás, UDPFS, UDPBD, HTTP vagy NFS export. Egy már futó szolgáltatásról váltani csak újraindítással lehet."
   HINT_UDPFS_ACCESS: Csak UDPFS. A Fájlok a szerver játékmappájából olvas különálló ISO-kat; az IMG egy lemezképet meghajtóként olvas. Az SMB és a HTTP mindig Fájlokat, az UDPBD mindig IMG-t használ.
-  HINT_SMB_VERSION: Melyik SMB verzióval beszéljen a PC megosztásával.
+  HINT_SMB_VERSION: "SMB2: Windows, Samba, NAS vagy a PS2 Servers SMBv2/SMBv3 kártyái (SMB 3-ra vált, ha a szerver kéri). SMBv1: a PS2 Servers SMBv1 kártyája vagy egy régi szerver."
   HINT_NET_ADVANCED: Szerkeszthetővé teszi az Ethernet kapcsolati módot és az SMB portot.
   HINT_ETH_LINK_MODE: Kényszeríti a hálózati kapcsolat sebességét és duplex módját. Hagyd Automatikuson, hacsak a kapcsolat nem szakad meg folyton.
   HINT_IP_ADDR_TYPE: A Statikus az alábbi címet használja; a DHCP a routertől kér. Az UDPFS és az UDPBD mindig Statikust használ.
@@ -504,7 +504,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Mely képek töltődnek be: borítók, lemezképek, hátterek és mentésikonok.'
   HINT_COLORS_BUTTON: Szöveg, kiemelés, párbeszédablak és háttér színei.
   HINT_NOTIFICATIONS: Rövid értesítések beállítás-, téma- vagy nyelvfájl betöltésekor.
-  HINT_AUTOSORT: A játéklistákat A-tól Z-ig rendezi. Kikapcsolva megtartja a megtalálás sorrendjét.
+  HINT_AUTOSORT: "Az A-tól Z-ig cím szerint rendezi a listákat. Az Utoljára játszott az utolsó 10 játékot teszi előre, a legújabbat legfelülre, alá a többit A-tól Z-ig. A Ki a megtalálás sorrendjét tartja meg."
   HINT_AUTOREFRESH: Kézi frissítés nélkül hozzáadja az újonnan csatlakoztatott eszközök játékait.
   HINT_COVERART: Borítókat tölt be az ART mappából.
   HINT_DISCART: Lemezképet mutat (<ID>_ICO). Kikapcsolva elrejti a lemezt, de a borítókat és háttereket megtartja.
@@ -531,7 +531,7 @@ translations:
   HINT_BDMCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (16 = 32 KB). A belső HDD (exFAT), a PC CARD CF és az UDPFS is ezt használja. A 0 kikapcsolja. Hagyja 16 értéken, hacsak egy játék nem működik rosszul."
   HINT_HDDCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (8 = 16 KB). A 0 kikapcsolja. Hagyja 8 értéken, hacsak egy játék nem működik rosszul."
   HINT_SMBCACHE: "Csak játék futása közben számít, a játéklistákhoz nincs köze. A játék kis lemezolvasásai egy ennyi 2 KB-os blokkból álló pufferből jönnek (16 = 32 KB). A 0 kikapcsolja. Hagyja 16 értéken, hacsak egy játék nem működik rosszul."
-  HINT_CORE_LOADER: A játék magja ott, ahol mindkettő támogatott. Az SMB/HTTP csak <OPL>. Az alapértelmezett a Játékindítást követi. UDPFS/UDPBD esetén az alapértelmezett a Neutrino.
+  HINT_CORE_LOADER: "A játék magja, ahol mindkettő használható. A HTTP csak <OPL> maggal megy. Az Alapértelmezett a PS2 játékok közti Alapértelmezett betöltő magot követi. Az RA csomaggal UDPFS-en az Alapértelmezett a Neutrino."
   HINT_DMA_MODE: A belső HDD átviteli módja ehhez a játékhoz. Csökkentsd, ha a játék akad vagy lefagy.
   HINT_DNAS_GAMEID: Lemezazonosító DNAS online játékokhoz. A Betöltés lemezről az eredeti lemezről olvassa be.
   HINT_LOAD_FROM_DISC: A DNAS azonosítót a meghajtóban lévő eredeti lemezről olvassa be.
@@ -622,9 +622,9 @@ translations:
   HINT_NARGS_CWD: 'A mappa, amelyet a játék a sajátjának tekint. Üres: a Neutrino alapértéke.'
   HINT_NARGS_CFG: 'Saját Neutrino beállításfájl (-cfg). Üres: a Neutrinóé.'
   HINT_NARGS_ELF: 'Ezt az ELF-et indítja a lemez által megnevezett rendszerindító fájl helyett. Üres: a játék sajátja.'
-  HINT_NARGS_ATA0: Egy HDD-kép, amelyet a Neutrino a konzol belső HDD-jeként csatol, a HDD-t használó játékokhoz (-ata0).
-  HINT_NARGS_ATA0ID: Az ahhoz a HDD-képhez tartozó azonosítófájl (-ata0id).
-  HINT_NARGS_ATA1: Egy második HDD-kép (-ata1).
+  HINT_NARGS_ATA0: "Egy PS2-merevlemez képfájlja, az ilyet használó játékokhoz. Tartsd a játék saját eszközén, és az ottani elérési útját írd be, például HDD/hdd0.img. A belső HDD-n, SMB-n vagy NFS-en lévő játékoknál nem lehetséges."
+  HINT_NARGS_ATA0ID: "A virtuális HDD azonosítófájlja. A játékoknak nem kell, csak az eredeti meghajtót ellenőrző programoknak, mint a HDD-OSD."
+  HINT_NARGS_ATA1: "Egy második merevlemez képe. A Neutrino elfogadja, de egyelőre csak az elsőt használja."
   HINT_NARGS_EXTRA: További Neutrino kapcsolók szóközzel elválasztva, a fentiek után elküldve. A RiptOPL mindig hozzáadja a -bsd és -dvd kapcsolót a játék meghajtójához és ISO-jához, a -mc0 és -mc1 kapcsolót a VMC-ihez, a -gsm-et a videómódjához, valamint a játék saját kompatibilitási módjait. A fenti saját sorral rendelkező kapcsoló (például -logo) mentéskor abba a sorba kerül, és továbbra is elküldésre kerül.
   NETBOOT_RESTART_NOW: A hálózati protokoll újraindítás után változik. Mented a beállításokat, és most újraindítod az OPL-t?
   HINT_GSM_DEFAULTS_BUTTON: Videómód-javítások, amelyeket minden játék megkap, hacsak nincs saját GSM beállítása.
@@ -644,7 +644,7 @@ translations:
   HINT_OSD_VMODE: A játéknak átadott videómód.
   DNAS_ID: DNAS azonosító
   THEME_VIEW: "Téma nézete"
-  HINT_THEME_VIEW: "Hogyan jeleníti meg a téma a játékaidat: List, Coverflow, PSBBN Flow vagy Grid. Váltáshoz tartsd lenyomva az L3-at a főoldalon. Az ilyen nézet nélküli témák az alapértelmezett nézetüket használják."
+  HINT_THEME_VIEW: "Hogyan mutatja a téma a játékokat: List, Coverflow 3 vagy 5 borítóval, PSBBN Flow, Grid vagy Grid (7x2) oldalanként 14 borítóval. Váltáshoz tartsd lenyomva az L3-at a főoldalon. Ha egy témában nincs meg a nézet, az alapnézetét használja."
   BOTH: Mindkettő
   NET_READ_ONLY_VMC: "Ez az UDPBD/UDPFS szerver csak olvasható, ezért VMC nem használható rajta. A játék a valódi memóriakártyára ment."
   SETNAV_DEVICES: "Eszközök"
@@ -812,9 +812,9 @@ translations:
   IGR_MENU: Játékon belüli menü (béta)
   HINT_IGR_MENU: 'Az IGR kombináció szünetelteti a játékot egy menü alatt: Folytatás, Csalások, Kilépés, Kikapcsolás. Csak OPL mag játékok valódi PS2-n; ahol nem tud rajzolni, a kombináció a korábbiak szerint lép ki.'
   IGR_ALT_COMBO: IGR kombináció
-  HINT_IGR_ALT_COMBO: 'A gombok, amelyekkel kilépsz a játékból (OPL mag játékok). Nyomd meg a saját rögzítéséhez: tarts lenyomva legalább 3 gombot 3 másodpercig. Saját kombinációval a szokásosak a játéké maradnak, és csak az IGR kikapcsoló kombináció (ha be van állítva) vagy a bekapcsológomb kapcsol ki.'
+  HINT_IGR_ALT_COMBO: 'A gombok, amelyekkel kilépsz a játékból (OPL mag játékok + Neutrino RA). Nyomd meg a saját rögzítéséhez: tarts lenyomva legalább 3 gombot 3 másodpercig. Saját kombinációval a szokásosak a játéké maradnak, és csak az IGR kikapcsoló kombináció (ha be van állítva) vagy a bekapcsológomb kapcsol ki.'
   IGR_POWER_COMBO: IGR kikapcsoló kombináció
-  HINT_IGR_POWER_COMBO: 'Alapból ki. Nyomd meg a gombok rögzítéséhez, amelyek játékból kikapcsolják a konzolt (OPL mag játékok): tarts lenyomva legalább 3 gombot 3 másodpercig. Különböznie kell az IGR kombinációtól.'
+  HINT_IGR_POWER_COMBO: 'Alapból ki. Nyomd meg a gombok rögzítéséhez, amelyek játékból kikapcsolják a konzolt (OPL mag játékok + Neutrino RA): tarts lenyomva legalább 3 gombot 3 másodpercig. Különböznie kell az IGR kombinációtól.'
   IGR_POWER_COMBO_RECORD: Tartsd lenyomva a kikapcsoló kombináció gombjait (legalább 3) 3 másodpercig. A Háromszöget egyedül 5 másodpercig tartva kikapcsolod. A Kört egyedül 5 másodpercig tartva megszakítod.
   IGR_COMBO_TAKEN: Az IGR kombinációnak és az IGR kikapcsoló kombinációnak eltérő gombokat kell használnia. Semmi sem változott.
   IGR_COMBO_RECORD: Tartsd lenyomva az IGR kombináció gombjait (legalább 3) 3 másodpercig. A Háromszöget egyedül 5 másodpercig tartva visszaállsz a szokásosra (L1+L2+R1+R2+Start+Select). A Kört egyedül 5 másodpercig tartva megszakítod.
@@ -825,7 +825,7 @@ translations:
   GRID_COMPACT: Tömör
   LIBRARY: Könyvtár
   LIBRARY_PAGES: Oldalak
-  HINT_LIBRARY: Az Oldalak minden eszköznek saját fület ad. Az Összes játék listája minden elindított eszköz játékait (PS2, PS1, alkalmazások) egy oldalra teszi. Ugyanaz, mint az Összes játék listája a Játékforrásoknál.
+  HINT_LIBRARY: "Az Oldalak minden eszköznek saját fület ad. Az Összes játék listája minden elindított eszköz játékait (PS2, PS1, alkalmazások) egy oldalra teszi."
   VMC_EXPORT_PSU: Kimásolás PSU-ként
   HINT_VMC_EXPORT_PSU: A kiválasztott mentést egyetlen .psu fájlként másolja a mappába; ezt a mentésfájlt használja a uLaunchELF, az EMS és az Apollo. A kártya nem változik.
   VMC_SAVES_ERR_PSU: Ez a .psu fájl csonka, vagy nem PS2-mentés.
@@ -1041,3 +1041,107 @@ translations:
   COLOR_TEAL: "Kékeszöld"
   COLOR_PINK: "Rózsaszín"
   COLOR_GRAY: "Szürke"
+  UPDATE_LANGUAGES_ASK: "A nyelvi fájljaidat is frissíted ehhez a verzióhoz?"
+  UPDATE_LANGUAGES_FAILED: "A nyelvi fájlokat nem sikerült letölteni. Nem változtak."
+  UPDATE_LANGUAGES_PARTIAL: "%d / %d nyelvi fájl frissítve. A többit nem sikerült kiírni."
+  NEUTRINO_SMB_PORT_WARN: "A Neutrino csak a 445-ös porton éri el az SMB-t. A Neutrino így is elindul; ha nem éri el a megosztást, állítsd a játékot az OPL magra."
+  NEUTRINO_NET_VMC_WARN: "A Neutrino nem tud VMC-t írni a hálózati megosztásra. Indítsd a Neutrinót VMC nélkül? A mentések a memóriakártyára kerülnek."
+  UPDATE_LANGUAGES_NONE: "Ebben a verzióban nincs meg egyik nyelvi fájlod sem. Nem változtak."
+  NFS_EMBER_EXPORT: "Ember export"
+  HINT_NFS_EMBER_EXPORT: "Nem kötelező. Egy export az Ember PS1 játékainak EMBER mappájával és ART mappájával: /export ugyanazon a szerveren, vagy szerver:/export egy másikon (IP-cím vagy NetBIOS-név). Üres: az Ember játékok az NFS exportról jönnek."
+  NEUTRINO_FRAGMAP_FAILED: "Nem olvasható, hol vannak a játék fájljai a meghajtón (hiba: %d). Ellenőrizd a meghajtót a PC-n; indítás megszakítva."
+  DIAGNOSTICS_DEVICES: "Eszközök"
+  DIAGNOSTICS_HARDWARE: "Hardver"
+  DIAGNOSTICS_EMBER: "Ember alapértékek"
+  HINT_DIAGNOSTICS_SECTION: "Válaszd ki ezt a sort, majd balra vagy jobbra válts szakaszt. Válaszd ki újra, ha a többi sorhoz akarsz visszatérni."
+  SMB_EMBER_SHARE: "Ember megosztás"
+  HINT_SMB_EMBER_SHARE: "Nem kötelező. Egy második megosztás ugyanazon a szerveren, ugyanazzal a felhasználóval és jelszóval, benne az Ember PS1 játékainak EMBER mappája és ART mappája. Üres: az Ember játékok a megosztásról jönnek."
+  RA_PATCHES: "Játék javításai"
+  RA_PATCH_NONE: "A PC-s kliensnek nincs javítása a játék e verziójához."
+  RA_PATCH_LOOKUP_FAILED: "Nem sikerült javításokat keresni. Ellenőrizd a képfájlt és a xeRAbora kapcsolatot."
+  RA_PATCH_UNAVAILABLE: "A javításokhoz helyi PS2 képfájl és az OPL mag kell."
+  RA_PATCH_REMOVE: "A javítások katalógusa nem érhető el. Törlöd a mentett javításokat?"
+  RA_PATCH_SAVED: "Javítások mentve."
+  RA_PATCH_REMOVED: "Mentett javítások törölve."
+  RA_PATCH_SAVE_FAILED: "A mentett javításokat nem sikerült frissíteni."
+  RA_PATCH_IMAGE_CHANGED: "Mentett javítások kihagyva. Ellenőrizd a játék verzióját a Játék javításainál."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "A Neutrino nem tudja futtatni ezt a formátumot. Válaszd az <OPL> magot a játéknál, ha teljesítmények nélkül játszanál."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "A Neutrino ELF nem található. Telepítsd az RA csomag neutrino mappáját, vagy válaszd az <OPL> magot, ha teljesítmények nélkül játszanál."
+  ERR_FRAGMENTED_COUNT: "Túl töredezett az OPL maghoz (%d töredék, a határ %d) -- töredezettségmentesítsd a PC-n; indítás megszakítva."
+  ERR_GAME_FILE_EMPTY: "A játék fájlja üres a meghajtón. Másold át újra; indítás megszakítva."
+  MODE9: "9. mód"
+  HINT_MODE9: "Keresési késleltetés -- ugró olvasás előtt annyit vár, mint egy igazi lemez (kb. 60-400 ms, távolságtól függően), az olyan játékokhoz, amelyek gyors eszközről lefagynak vagy elvesztik a hangot. A Tales of the Abyss (USA) játéknál mindig be van kapcsolva"
+  UPDATE_ERR_ART_BUSY: "A borítók még töltődnek. Próbáld a frissítést, ha végeztek."
+  UPDATE_ERR_IO_QUEUE: "A frissítés nem indulhatott el, mert az I/O sor foglalt. Próbáld újra."
+  ENABLEPNACH: "PCSX2 .pnach javítások"
+  HINT_ENABLEPNACH: "A PATCHES/ mappa PCSX2 .pnach javításainak alkalmazása erre az ELF-re, mastercode nélkül."
+  NEUTRINO_SMB_PORT_CONFIRM: "A Neutrino a 445-ös porton csatlakozik, nem a beállított SMB porton. A szervernek ott megfelelő SMB-t kell kínálnia. Kipróbálod így is a Neutrinót?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Az SMB szerver egyetlen olyan SMB verziót sem fogad el, amelyet a RiptOPL ismer (2.0.2 - 3.0.2). A minimumát SMB2-re vagy SMB3_00-ra állítsd, ne SMB3-ra (csak 3.1.1)."
+  CRT_FILTER: "CRT szűrő"
+  HINT_CRT_FILTER: "Képsorokat rajzol a menü fölé, hogy lapos képernyőn is képcsöves hatása legyen. A játékok nem változnak."
+  CLOCK_SECONDS: "Be, másodpercekkel"
+  SHOW_TEMPERATURE: "Konzol hőmérséklete"
+  HINT_SHOW_TEMPERATURE: "A konzol hőmérsékletét mutatja (a CD/DVD vezérlő érzékelője) a Start menüben és ott, ahová a téma teszi. Egyes konzolok nem adják meg."
+  MODE10: "10. mód"
+  HINT_MODE10: "Csak Neutrino -- gyors lemezolvasás (-gc=0). Segíthet az akadozó vagy lassan töltő játékoknál"
+  SHOW_CLOCK_MENUS: "Óra"
+  HINT_SHOW_CLOCK_MENUS: "Az időt mutatja a Start menüben, a dátumot és az időt pedig a főmenüben, ahová a téma teszi (DateTimeText). A Dátum és idő időzónáját használja."
+  LANG_CACHE_ASK: "Megtartod ennek a nyelvnek egy helyi másolatát hálózat nélküli használatra?"
+  LANG_CACHE_FAILED: "A nyelv nem lett átmásolva. Ellenőrizd a szabad helyet, vagy másold a nyelvet az ELF mellé. A választásod megmarad."
+  LANG_CACHE_FONT_MISSING: "A nyelv mentve, de a betűtípusa nem. Hálózat nélkül karakterek hiányozhatnak. Másold a betűtípust a nyelvi fájl mellé."
+  LANG_CACHE_FONT_ASK: "A saját betűtípusát is átmásolod? A Nem helyet takarít meg; hálózat nélkül karakterek hiányozhatnak."
+  PANELCOLOR: "Menükeret"
+  HINT_PANELCOLOR: "A menük és listák mögötti dobozok színe. Amíg nem módosítod, a Háttérszínt követi. A Színek visszaállítása ezt állítja vissza."
+  PANEL_OPACITY: "Menükeret fedettsége"
+  HINT_PANEL_OPACITY: "Mennyire fednek a menük és listák mögötti dobozok. Kisebb értéknél átlátszik a háttér."
+  POPS_UDPFS_NET_ERR_IO: "Hiba a POPSTARTER UDPFS hálózati beállításainak memóriakártyára írásakor."
+  LAUNCH_NEUTRINO_DISC: "Lemez indítása Neutrinóval"
+  DISC_NEUTRINO_MISSING: "A Neutrino nem található. Telepítsd a teljes csomagot, vagy add meg a Neutrino ELF elérési utat."
+  DISC_ESR_RUNTIME: "Az ESR fájlok hiányosak. Telepítsd a teljes, friss Neutrino csomagot mindhárom ESR modullal."
+  DISC_NEUTRINO_ARGS: "A lemez indítási argumentumai nem illenek az optikai módhoz, vagy túl hosszúak. Ellenőrizd: Beállítások > PS2 játékok > Neutrino."
+  PS1_ART_NAMING: "PS1 képek neve"
+  HINT_PS1_ART_NAMING: "A Both (alap) azonnal mutatja a fájlnév szerinti képeket, és beolvassa a kijelölt játék lemezazonosítóját. A GameID csak lemezazonosítót használ. A File/Folder Name a fájl vagy mappa nevét használja."
+  PS1_ART_BOTH_CONFIRM: "A két elnevezés együtt több keresést igényelhet. Bekapcsolod a Both módot?"
+  RETROPLORE_SETTINGS: "retrOPLore beállítások"
+  HINT_RETROPLORE_SETTINGS: "A régi kompatibilitási módok és további argumentumok megadása ehhez a játékhoz."
+  RETROPLORE_SETTING_ARGS: "A -gsm= vagy -mc0=/-mc1= a további retrOPLore argumentumokba való."
+  RETROPLORE_SETTING_UNAVAILABLE: "Ez a beállítás az OPL és a Neutrino magnál érhető el."
+  RA_FLUSH: "RA: pontos memóriaolvasás"
+  HINT_RA_FLUSH: "Minden RA olvasás előtt a RAM-ba írja az adatgyorsítótárat; lassíthat"
+  RA_PATCH_HARDCORE: "Hardcore módban a javítások ki vannak kapcsolva. Kapcsold ki a hardcore módot a PC-s kliensben."
+  NET_UDPBD_OFF_HINT: "A hálózati blokkeszköz ki van kapcsolva -- előbb állítsd a Hálózati kapcsolatot Automatikus vagy Manuális értékre: Eszközök > Indítási módok."
+  MANAGE_HIDDEN_GAMES: "Rejtett játékok kezelése"
+  HIDDEN_MANAGER_EMPTY: "Ezen a forráson nincs elrejthető játék."
+  HIDDEN_MANAGER_SAVED: "Rejtett játékok frissítve (%d rejtett)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Mented a rejtett játékok módosításait?"
+  HIDDEN_MANAGER_TOGGLE: "Váltás"
+  HIDDEN_MANAGER_SAVE: "Mentés"
+  HIDDEN_MANAGER_COUNT: "%d / %d rejtett"
+  HIDDEN_LIST_READ_FAILED: "Egy eszköz rejtett listája nem olvasható, ezért a játékai hiányoznak. Próbáld újra, ha az eszköz válaszol."
+  HIDDEN_DEVICE_CHANGED: "Az eszköz megváltozott, amíg a lista nyitva volt, ezért semmi sem lett rá mentve."
+  HIDDEN_LIST_TOO_LONG: "Egy eszköz hidden.txt fájlja túl nagy: legfeljebb %d név, egyenként %d karakterig, összesen %d KB. A játékai hiányoznak. Kicsinyítsd a fájlt PC-n, majd nyisd meg újra a Rejtett játékok kezelését."
+  HIDDEN_LIST_UNREADABLE: "A játék eszközén lévő rejtett lista nem olvasható, ezért semmi sem változott. Próbáld újra, ha az eszköz válaszol."
+  HIDDEN_LIST_NO_MEMORY: "Nincs elég memória az összes játékhoz, ezért néhány hiányzik a listából. A mentés csak a látható játékokat módosítja."
+  DATE_TIME_AUTO: "Beállítás induláskor"
+  HINT_DATE_TIME_AUTO: "A RiptOPL minden indulásakor a háttérben beállítja a konzol óráját az internetről. UDPBD-vel és UDPFS-sel nem."
+  POPS_UDPFS_NET_MISMATCH: "A POPSTARTER UDPFS beállításai a memóriakártyán nem illenek ehhez a hálózathoz, ezért a játék nem találná meg a szervert. A kártya szerint a PS2 %d.%d.%d.%d, a RiptOPL ezt használja: %d.%d.%d.%d. A POPSTARTER is a RiptOPL címét használja? A Nem a kártya beállításaival indítja a játékot."
+  POPS_UDPFS_SERVER_MISMATCH: "A POPSTARTER UDPFS beállításai a memóriakártyán másik szervert adnak meg, ezért a játék talán nem lesz meg. A kártya szerint a szerver %d.%d.%d.%d, a RiptOPL ehhez csatlakozik: %d.%d.%d.%d. A POPSTARTER is a RiptOPL szerverét használja? A Nem a kártya beállításaival indítja a játékot."
+  RA_PCGAMES: "Játékok a PC-ről (kísérleti)"
+  HINT_RA_PCGAMES: "Játék indítása a xeRAbora PC-s kliensből a hálózaton át (UDPFS)"
+  RA_PC_STARTING: "Játék indítása a PC-ről"
+  RA_PC_START_FAILED: "A játék nem tudott elindulni"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "A GameID elérhetetlenné teheti a Neutrino fájljait ezen a memóriakártyán. Ha az indítás nem sikerül, tedd a Neutrinót másik eszközre, vagy kapcsold ki a GameID-t."
+  IGR_HDD_PATH_INVALID: "A belső HDD IGR útvonala nem megfelelő formátumú. APA-hoz ezt használd: hdd0:<partíció>:pfs:/útvonal.elf, exFAT HDD-hez ezt: ata0:/útvonal.elf. Az IGR a PS2 böngészőbe tér vissza."
+  IGR_HDD_DRIVERS_MISSING: "Ebben a verzióban nincsenek meg a belső HDD meghajtói ehhez az IGR útvonalhoz. Használj teljes RiptOPL-t, HDD-s RiptOPLite-ot, vagy mc0:/ ill. mass:/ útvonalat. Az IGR a PS2 böngészőbe tér vissza."
+  UDPFS_SERVER: "UDPFS szerver"
+  HINT_UDPFS_SERVER: "Az UDPFS szerver IP-címe, nem kötelező. Hagyd 0.0.0.0 értéken, ha magától keresse meg. A Neutrinós játékok mindig az elsőként válaszoló szervert használják."
+  UDPFS_SERVER_CHANGED: "A játék nem indult el: előkészítés közben másik UDPFS szerver válaszolt. Írd be a szervered címét UDPFS szerverként itt: Beállítások > Hálózat, majd próbáld újra."
+  MMCE_BOOTCARD: "MMCE BootCard betöltése"
+  MMCE_BOOTCARD_LOADED: "BootCard betöltve"
+  MMCE_BOOTCARD_NO_CARD: "Egy MMCE kártya sem válaszolt"
+  NEUTRINO_DRIVE_LEFT_OUT: "A játék a virtuális HDD e fájlja nélkül indul. Ugyanazon az eszközön kell lennie, mint a játéknak, ami nem lehet a belső HDD, SMB vagy NFS."
+  NEUTRINO_HDD: "Virtuális HDD"
+  HINT_NEUTRINO_HDD: "PS2-merevlemezt ad ennek a játéknak, ahhoz a néhány játékhoz, amely használja: a HDD/hdd0.img fájlt a játék saját eszközén. Ha hiányzik, a RiptOPL felajánlja a létrehozását (MMCE-n nem). A belső HDD-n, SMB-n vagy NFS-en nem lehetséges."
+  NEUTRINO_DRIVE_CREATE: "A játék virtuális HDD-jének fájlja még nem létezik. Létrehozzunk egy üres, 40 GB-os lemezt? Nélküle a játék merevlemez nélkül indul."
+  NEUTRINO_DRIVE_CREATING: "A virtuális HDD létrehozása..."
+  NEUTRINO_DRIVE_NOT_CREATED: "A virtuális HDD nem jött létre, ezért a játék nélküle indul. 40 GB szabad hely kell hozzá. USB-, SD- vagy iLink-meghajtón ennek egy darabban kell lennie, a meghajtónak pedig exFAT-nak."

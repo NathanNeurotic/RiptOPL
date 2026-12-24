@@ -904,7 +904,7 @@ static void suWait(void (*worker)(void), const char *message, bool download = fa
 
 static void suReport(void)
 {
-    char text[256];
+    char text[384];
 
     switch (suPhase == SuInstallPhase::Cancelled ? SU_ERR_WAIT : suResult) {
         case SU_ERR_ART_BUSY:

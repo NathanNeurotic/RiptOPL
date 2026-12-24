@@ -78,8 +78,8 @@ game folder through the menu's NFS connection, as over SMB. POPSTARTER resets th
 driver (on the network it reaches SMB, and UDPFS Files through UDPFS Assault), so `*.VCD` games are not listed
 over NFS; a POPSTARTER title reached there says to use Ember or SMB.
 While **NFS Writes** is Off, Ember cannot create or update `MC1.vmc`/`MC2.vmc` in the game folder: the
-PS1 row menu hides Ember Game Settings and Rename, and a warning says so before launch. Ember over NFS is
-NOT TESTED on hardware or in PCSX2, and whether Ember starts at all with NFS Writes Off is not known yet.
+PS1 row menu hides Ember Game Settings and Rename, and a warning says so before launch. Ember has run over NFS
+on a real PS2; there is no report yet of a start with NFS Writes Off.
 
 ### PS1 library listing limits
 
@@ -99,7 +99,7 @@ the full PS2/PS1/device comparison.
 
 ## 2. Choose Both, Mixed, PS2, or PS1
 
-The **PS2/PS1 Game Display** picker is on **Settings → Interface**:
+The **PS2/PS1 Game Display** picker is on **Settings → Library → Lists**:
 
 | Value | Behavior |
 | --- | --- |
@@ -158,10 +158,10 @@ Every local block-device VCD handoff, including iLink, uses POPSTARTER's normal 
 `mass:/POPS/XX.<name>.ELF`. OPL's live mount may be `massN:`, but POPSTARTER resets the IOP and
 re-registers the selected device driver as bare `mass:` before it resolves that `XX.` argument.
 
-> **Current iLink hardware status:** the selector and external equip are present, but revision 2692
-> still returned POPSTARTER to wLaunchELF on an SCPH-39001 in all four SDK flavours. Ember passed on
-> the same iLink disk. Treat iLink POPSTARTER as **wired but not hardware-confirmed** until a later
-> build passes; the statement above documents the argument contract, not a claimed successful boot.
+> **iLink on a real PS2:** POPSTARTER has started a game from an iLink drive, and Ember works from one. Not every
+> drive is found again after POPSTARTER's IOP reset
+> ([#86](https://github.com/NathanNeurotic/RiptOPL/issues/86)); Ember doesn't reset, so try it when a launch
+> ends in a black screen.
 >
 > **i.LINK after POPSTARTER's IOP reset.** POPSTARTER's i.LINK driver (`usbhdfsd.irx.ilink`)
 > never logs out of the drive, so after POPSTARTER resets the IOP the drive still holds the previous
@@ -189,9 +189,8 @@ re-registers the selected device driver as bare `mass:` before it resolves that 
 > leaves the card as it is, and the launch goes ahead with the card's current driver.
 > RiptOPL's embedded `iLinkman` and `IEEE1394_bd` modules, and the `iLinkman.irx` and `IEEE1394_bd_mini.irx`
 > that replace Neutrino's own in the release kits, are built from the same corrected sources in `modules/ilink/`.
-> Source- and host-tested only; not yet confirmed on hardware.
 
-Where `POPSTARTER.ELF` is loaded from is controlled by **PS Emulation Settings →
+Where `POPSTARTER.ELF` is loaded from is controlled by **Settings → PS1 Games → POPSTARTER →
 POPSTARTER.ELF Path**. The old device picker is gone. The path field displays **`<not set>`** until
 you enter a custom full path. When you upgrade, a device the old picker was set to becomes the matching
 path, for example `usb:/POPS/POPSTARTER.ELF` or `mmce:/POPS/POPSTARTER.ELF`, and an old Custom path is
@@ -288,7 +287,7 @@ Inside `EMBER/`:
 | --- | --- |
 | `ember.elf` | Ember itself, shipped in the release's `EMBER/` folder |
 | `bios.bin` | **your own** 512 KB PS1 BIOS; never shipped |
-| `settings.txt` | Ember's global settings; RiptOPL writes the PS Emulation Settings rows here |
+| `settings.txt` | Ember's global settings; RiptOPL writes the rows of Settings → PS1 Games → Ember here |
 | `games/<Game Name>/` | one folder per game holding its `*.cue`, `*.exe` or `*.bin` (one level only, no subfolders). The folder name is the title and the settings key; artwork tries the [disc ID](#retrogem--psbbn-disc-ids-for-artwork-and-titles) first, then the folder name |
 | `games/<Game Name>/discs.txt` | optional: the CUE files of a multi-disc game, in disc order |
 | `games/<Game Name>/settings.txt` | per-game Ember settings, written by **Ember Game Settings** |
@@ -336,7 +335,7 @@ the same physical `IMAGE0.VCD` filename, so config and art use the displayed `<n
 POPSTARTER reloads its mass-storage driver after resetting the IOP. USB FAT32 can use its built-in
 driver; USB exFAT and the MX4SIO, MMCE, ATA and iLink transports need matching external
 block-device modules (the BDMAssault / "BDMA" drivers). RiptOPL
-*equips* them for you from the BDMA rows on **Settings → PS Emulation Settings** — RiptOPL copies the selected
+*equips* them for you from the BDMA rows on **Settings → PS1 Games → Drivers** — RiptOPL copies the selected
 loose pair from a device's `POPS/` folder onto your memory card:
 
 RiptOPL uses `mc0:/POPSTARTER` for the BDMA files whenever Slot 1 has a card, even if
@@ -349,8 +348,7 @@ copy leaves the previous pair available.
   the card or the game drops to OSDSYS. When **On**, RiptOPL equips the variant matching the
   PS1 game you're launching (read from that game's own device) automatically, right before
   boot. Turn it **Off** to manage the driver yourself; that reveals the **BDMA Source** / **BDMA
-  Mode** pickers below. Automatic equip proves only that the right files were staged; it does not
-  turn the still-failing revision 2692 iLink POPSTARTER result into a pass.
+  Mode** pickers below.
 - **USB launches always ask** — the PS2 cannot detect whether a USB stick is fat32 or exFAT
   formatted, so every USB .VCD launch first shows a **"fat32 or exFAT USB Mode?"** dialog
   (fat32 is recommended for non-exFAT USB users). Picking **fat32** de-equips to POPSTARTER's
@@ -385,7 +383,7 @@ mode suffix and writes `mc?:/POPSTARTER/usbd.irx` + `mc?:/POPSTARTER/usbhdfsd.ir
 release `POPS/` folder on the relevant device so automatic launch preparation can find its pair.
 SMB is network-only, so the BDMA equip does not apply to it.
 
-The internal **exFAT HDD** (enable *BDM HDD* in **Game Sources**) mounts as a normal BDM
+The internal **exFAT HDD** (enable *Internal HDD (exFAT)* under **Settings → Devices → Start modes**) mounts as a normal BDM
 block device, so its PS1 games in `massN:/POPS/` list and launch through the same device page
 according to **PS2/PS1 Game Display** — there's no separate page. Equip the `HDD (exFAT)` BDMA mode
 so POPSTARTER itself can read them off the exFAT volume.
@@ -517,13 +515,13 @@ notices and verified hashes are in `POPS/UDPFS-NOTICES/`.
 
 POPSTARTER games on an SMB share need POPSTARTER's own network config (`IPCONFIG.DAT` +
 `SMBCONFIG.DAT`) on the memory card, plus its SMB modules. Edit those files from
-**POPSTARTER Network Settings**, on **Settings → PS Emulation Settings**.
+**POPSTARTER Network Settings**, on **Settings → PS1 Games → POPSTARTER**.
 The screen shows what the card's files already contain, can import both from the connected share's
 `POPS` folder, and on OK writes back only the values you changed. The exception is a first setup:
 with neither file on the card, saving the SMB values writes `IPCONFIG.DAT` too, as DHCP unless a
-complete static IP is entered. The SMB modules themselves ship in the release's `POPS/` folder
-(copy them to `mc?:/POPSTARTER/`); if they're missing, an SMB VCD launch warns rather than
-hanging.
+complete static IP is entered. The SMB modules themselves ship in the release's `POPS/` folder: an SMB
+launch copies the ones missing from `mc?:/POPSTARTER/` out of the share's `POPS` folder, and warns
+rather than hanging if they are in neither place. Launches from other devices leave them alone.
 
 POPSTARTER's SMB module speaks **SMBv1 only**, whatever RiptOPL's **SMB Version** row says (a new
 install browses with **SMB2/3**). This applies to POPSTARTER launches only: an Ember (`.cue`) launch

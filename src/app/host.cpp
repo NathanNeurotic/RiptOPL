@@ -33,7 +33,7 @@ public:
     int msgBox(const char *text, int addAccept, struct UIItem *ui) override { return guiMsgBox(text, addAccept, ui); }
     void missingFile(const char *message, const char *path) override
     {
-        char text[384];
+        char text[768];
         if (path == NULL || path[0] == '\0') {
             guiMsgBox(message, 0, NULL);
             return;
@@ -56,6 +56,19 @@ public:
     void bootStatusSticky(const char *label) override { guiSetBootStatusSticky(label); }
     void bootStatusStickyCopy(const char *label) override { guiSetBootStatusStickyCopy(label); }
     void renderTextScreen(const char *message) override { guiRenderTextScreen(message); }
+    bool progressId(int strId, unsigned int percent) override
+    {
+        static unsigned int shown;
+        const bool circleAccepts = gSelectButton == KEY_CIRCLE;
+        if (percent == 0 || percent != shown) {
+            char text[256];
+            snprintf(text, sizeof(text), "%s %u%%\n\n%s: %s", _l(strId), percent, _l(circleAccepts ? _STR_CROSS : _STR_CIRCLE), _l(_STR_CANCEL));
+            guiRenderTextScreen(text);
+            shown = percent;
+        }
+        readPads();
+        return !getKeyOn(circleAccepts ? KEY_CROSS : KEY_CIRCLE);
+    }
     void manageCheats(config_set_t *configSet) override { guiManageCheats(configSet); }
     void ps1IdResolved(const char *name, int kind, const char *id) override { menuPs1IdResolved(name, kind, id); }
     int showVcdUsbMode() override { return guiShowVcdUsbMode(); }
@@ -64,7 +77,7 @@ public:
     int active() override { return guiIsActive(); }
     int confirmId(int strId, const char *detail) override
     {
-        char text[480];
+        char text[640];
         if (detail == NULL)
             return guiMsgBox(_l(strId), 1, NULL);
         snprintf(text, sizeof(text), "%s\n\n%s", _l(strId), detail);
@@ -322,8 +335,8 @@ public:
         config->IgrAltCombo = guiIgrComboMask(gIgrAltCombo); // the user's own IGR combo, 0: the usual ones
         config->IgrPowerCombo = gIgrPowerCombo & 0xFFFF;     // the user's own power-off combo, 0: none
 #ifdef IGR_MENU
-        // The in-game menu (RIPPS2's, by akilluminati47; ee_core igrmenu.c). RetroAchievements editions and the IGS
-        // and freeze-report configurations build ee_core without it (no room), and leave these zero.
+        // The in-game menu (RIPPS2's, by akilluminati47; ee_core igrmenu.c). The IGS and freeze-report configurations
+        // build ee_core without it (no room), and leave these zero.
         config->IgrMenu = gIgrMenu;
         config->IgrConfirmCircle = gSelectButton == KEY_CIRCLE;
         if (igrCheats != NULL && config->gCheatList != NULL) {

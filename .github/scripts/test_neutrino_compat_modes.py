@@ -217,13 +217,13 @@ with tempfile.TemporaryDirectory() as tmp:
 table_match = re.search(r"sbTitleCompatDefaults\[\]\s*=\s*\{(.*?)\n\};", support, re.S)
 assert table_match is not None, "missing title compatibility defaults"
 table = table_match.group(1)
-for game_id in ("SLES_511.14", "SLUS_210.41", "SLUS_210.44", "SLUS_217.23"):
+for game_id in ("SLES_511.14", "SLUS_210.41", "SLUS_210.44"):
     entry = next((line for line in table.splitlines() if f'"{game_id}"' in line), "")
     assert "TITLE_CORE_OPL" in entry and "TITLE_CORE_ALL" not in entry, f"{game_id} has an OPL-only default"
 for line in table.splitlines():
     if "TITLE_CORE_ALL" in line:
         modes = [int(mode) for mode in re.findall(r"COMPAT_MODE_(\d+)", line)]
-        assert all(mode == 3 for mode in modes), f"only shared Mode 3 may be a cross-core default"
+        assert all(mode in (3, 6) for mode in modes), "only the shared Modes 3 and 6 may be cross-core defaults"
 
 assert '"SLUS_213.86"' in support, "keep the Tales of the Abyss OPL seek-delay default"
 assert "COMPAT_MODE_9" not in function, "RiptOPL Mode 9 must never become Neutrino MODE9"

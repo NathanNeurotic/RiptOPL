@@ -131,6 +131,11 @@ int libViewActive(int mode)
     }
 }
 
+bool libViewSorted(int mode)
+{
+    return gAutosort != AUTOSORT_OFF && !(mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT);
+}
+
 int libListViewActive(const item_list_t *itemList)
 {
     if (itemList == NULL)

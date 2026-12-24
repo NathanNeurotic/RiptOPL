@@ -283,6 +283,7 @@ void Gui::handleOp(struct gui_update_t *item)
             item->menu.menu->submenu = NULL;
             item->menu.menu->current = NULL;
             item->menu.menu->pagestart = NULL;
+            item->menu.menu->page_gen = 0;
             item->menu.menu->last = NULL; // coverflow wrap tail
             break;
 
@@ -291,6 +292,9 @@ void Gui::handleOp(struct gui_update_t *item)
             item_list_t *list = (item_list_t *)item->menu.menu->userdata;
             if (list != NULL)
                 mode = list->mode;
+            // A list opens at its top, whichever row came first. A user who has already moved stays where they are.
+            if (!item->menu.preserveSelection && !item->menu.menu->remindLast && item->menu.menu->current == item->menu.menu->submenu)
+                item->menu.menu->current = NULL;
             submenuSort(item->menu.subMenu, mode);
         }
             item->menu.menu->submenu = *item->menu.subMenu;
@@ -302,7 +306,7 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->last = tail;
             }
 
-            if ((!item->menu.preserveSelection && !item->menu.menu->remindLast) || item->menu.menu->current == NULL)
+            if (item->menu.menu->current == NULL)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;
@@ -559,6 +563,7 @@ void guiDrawToast(void) { gNotifications.drawToast(); }
 void guiDrawBGPlasma(bool animate) { gGui.drawBackground(animate); }
 void guiDrawAmbientEffects() { gGui.drawAmbientEffects(); }
 void guiPlayLaunchTransition() { gGui.playLaunchTransition(); }
+int guiDrawLaunchPage(int lines) { return gGui.drawLaunchPage(lines); }
 void guiFadeViewContent(int fadeOut) { gGui.fadeViewContent(fadeOut != 0); }
 void guiReloadScreenExtents() { gGui.reloadScreenExtents(); }
 void guiMainLoop(void) { gGui.mainLoop(); }

@@ -30,6 +30,9 @@ updater needs; `SHA256SUMS-ALL.txt` lists every file in the release.
 Settings for a feature a build leaves out are hidden and kept unchanged in the shared settings file,
 so the full loader still finds them. Device start modes keep the full loader's defaults (Off).
 
+A build without `M` cannot read or save settings on an MMCE card's own storage (`mmce0:`), so don't start one from
+there. The card's virtual memory card (`mc0:`) works like any other.
+
 ## Migrating legacy single-device installations
 
 New releases no longer offer single-device builds or their updater aliases. All retired single-device installations require a one-time manual upgrade. Back up the existing app folder and settings before installing the corresponding current modular build using its normal ELF, PSU or RA ZIP package.
@@ -45,7 +48,7 @@ For an RA installation, choose the RA build with the same code. Every single-dev
 and the MMCE tools, so nothing it had is lost, and N keeps Check for Updates working afterwards.
 
 The single-device Start Mode (`lite_start_mode`) is not used by modular builds: after the manual upgrade, turn
-your game source on once in Game Sources or Network. To move to a smaller build instead, pick one in the
+your game source on once under Settings → Devices or Network. To move to a smaller build instead, pick one in the
 [picker](https://nathanneurotic.github.io/RiptOPL/releases.html#riptoplite) and replace the ELF by hand;
 an offline modular build (no N) has no in-app updater.
 
@@ -82,7 +85,7 @@ changed or deleted. A RiptOPLite ELF that already lives in `APP_RIPTOPL` keeps w
 ## Settings
 
 Only game-source and network settings supported by the selected build are available. Enable the desired
-included sources in Game Sources or Network; their start modes default to Off.
+included sources under Settings → Devices or Network; their start modes default to Off.
 
 In its own folder, a lite loader keeps its own settings file, started from a copy of the full
 loader's (see Folders and PSUs). A lite ELF kept in the full loader's folder shares that file: it
