@@ -111,9 +111,10 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 (`mmce_gameid`), Wait cycles after /ACK low (`mmce_wait_cycles`), Use timeout alarms
 (`mmce_use_alarms`) and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
 Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
-**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game
-or an Ember game, including direct game launches from PSBBN. POPSTARTER games do not
-send it, because POPSTARTER loads its drivers from the memory card.
+**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game,
+including direct game launches from PSBBN. Ember games send it only with **Ember GameID to
+MMCE** on ([Ember](#ember)). POPSTARTER games do not send it, because POPSTARTER loads its
+drivers from the memory card.
 **IGR Bootcard Slot(s)** selects the cards to return to their boot card on an OPL-core
 reset. **Load MMCE BootCard** in the Start menu does that right away, for the same
 cards, or for both while **IGR Bootcard Slot(s)** is **Off**. A Neutrino software VMC reserves
@@ -315,6 +316,7 @@ protocol pick retain their previous SMB fallback.
 | Row | What it does | Key |
 | --- | --- | --- |
 | Ember Display Mode, Ember Timing, Ember Dithering, Ember Shading, Ember Controller | Global Ember defaults. A game's own Ember settings can override Timing, Dithering, Shading and Controller; Display Mode is global only. | `ember_display_mode`, `ember_timing`, `ember_dither`, `ember_shading`, `ember_controller` |
+| Ember GameID to MMCE | Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Not needed while Ember saves to its own card files. | `ember_mmce_gameid` |
 
 ### Drivers
 

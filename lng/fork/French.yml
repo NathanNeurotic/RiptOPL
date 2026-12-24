@@ -1134,3 +1134,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Le fichier du disque virtuel de ce jeu n'existe pas encore. Créer un disque vide de 40 Go ? Sans lui, le jeu démarre sans disque dur."
   NEUTRINO_DRIVE_CREATING: "Création du disque virtuel..."
   NEUTRINO_DRIVE_NOT_CREATED: "Le disque virtuel n'a pas été créé, le jeu démarre donc sans lui. Il faut 40 Go d'espace libre. Sur un lecteur USB, SD ou iLink, il doit être d'un seul tenant et le lecteur en exFAT."
+  EMBER_MMCE_GAMEID: "GameID d'Ember vers MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Les jeux Ember envoient aussi leur GameID aux cartes MMCE choisies dans Envoyer le GameID au lancement, qui passent alors à la carte mémoire de ce jeu. Inutile tant qu'Ember sauvegarde dans ses propres fichiers de carte."

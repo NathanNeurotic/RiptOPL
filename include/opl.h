@@ -315,6 +315,7 @@ extern int gEmberTiming;
 extern int gEmberDither;
 extern int gEmberShading;
 extern int gEmberController;
+extern int gEmberMmceGameID; // an Ember start sends the Game ID to the MMCE cards too (gMMCEEnableGameID); off by default
 // Retired POPSTARTER.ELF Device picker values. Older configs are migrated to full-path aliases;
 // current runtime policy is Custom Path -> Game Device -> mc0/mc1.
 enum { POPS_DEV_DEFAULT = 0, // legacy default value; current runtime ignores the picker

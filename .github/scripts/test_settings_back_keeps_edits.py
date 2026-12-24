@@ -427,6 +427,50 @@ int main(void)
 }
 '''
 
+# The list of unsaved changes: rows of two pages can have the same id, and are two changes all the same.
+NOTE_HARNESS = r'''
+#include <stdio.h>
+#include <string.h>
+@TYPES@
+struct NavTab { unsigned char page; };
+static NavTab tab;
+static const NavTab *navCurrentTab(void) { return &tab; }
+static struct { int savePending(void) { return 0; } } gSettingsShell;
+static struct UIItem *navShown;
+@FUNCTIONS@
+static int fails;
+static void change(int page, int from, int to, int want)
+{
+    struct UIItem ui[3] = {};
+    int shown;
+    ui[0].type = UI_INT;
+    ui[0].id = 155;
+    ui[0].intvalue.def = from;
+    ui[0].intvalue.current = to;
+    ui[1].type = UI_BREAK;
+    ui[2].type = UI_TERMINATOR;
+    tab.page = page;
+    navShown = ui;
+    navCountUnsaved(&shown);
+    navNoteChanges(ui);
+    if (navChangeCount != want || shown != want) {
+        printf("FAIL page %d, %d to %d: %d changes noted, %d shown, want %d\n", page, from, to, navChangeCount, shown, want);
+        fails++;
+    }
+}
+
+int main(void)
+{
+    change(1, 445, 139, 1);
+    change(2, 0, 1, 2);
+    change(1, 139, 445, 1); // back to what it was
+    change(2, 1, 0, 0);
+    if (!fails)
+        printf("settings back: rows of two pages that share an id are two changes\n");
+    return fails ? 1 : 0;
+}
+'''
+
 dia_h = read('include/dia.h')
 item_enum = re.search(r'^typedef enum \{.*?\} UIItemType;', dia_h, re.M | re.S)
 item_struct = re.search(r'^struct UIItem\s*\{.*?^\};', dia_h, re.M | re.S)
@@ -438,6 +482,9 @@ elif has_changes:
     types = ('typedef unsigned long long u64;\n' + item_enum.group(0) + '\n' +
              (string_store.group(0) if string_store else '') + '\n' + item_struct.group(0))
     compile_and_run('dia_has_changes', CHANGES_HARNESS.replace('@TYPES@', types).replace('@FUNCTIONS@', has_changes))
+    noted = nav_c[nav_c.index('constexpr int NAV_CHANGES'):nav_c.index('static const char *navChangeLabel(')]
+    noted += function_text(nav_c, 'src/ui/settingsnav.cpp', 'static int navCountUnsaved(')
+    compile_and_run('nav_note_changes', NOTE_HARNESS.replace('@TYPES@', types).replace('@FUNCTIONS@', noted), cpp=True)
 
 # --- Exit without saving: restore the source state captured at Settings entry --------------------
 

@@ -122,6 +122,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_MMCE_SLOT, &gMMCESlot, 2), // Default to first Auto slot
     intSetting(CONFIG_OPL_MMCEIGR_SLOT, &gMMCEIGRSlot, LITE_HAS_MMCE_TOOLS ? 3 : 0, /*loadPlain=*/false),
     intSetting(CONFIG_OPL_MMCE_GAMEID, &gMMCEEnableGameID, 0, /*loadPlain=*/false),
+    intSetting(CONFIG_OPL_EMBER_MMCE_GAMEID, &gEmberMmceGameID, 0), // off: Ember saves to its own card files (#874)
     intSetting(CONFIG_OPL_MMCE_WAIT_CYCLES, &gMMCEAckWaitCycles, 5),
     intSetting(CONFIG_OPL_MMCE_USE_ALARMS, &gMMCEUseAlarms, 1),
     intSetting(CONFIG_OPL_BDM_CACHE, &bdmCacheSize, 16),

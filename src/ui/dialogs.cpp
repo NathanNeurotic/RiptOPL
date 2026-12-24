@@ -722,6 +722,12 @@ struct UIItem diaVcdConfig[] = {
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_CONTROLLER, 1, 1, _STR_HINT_EMBER_CONTROLLER, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#if LITE_HAS_MMCE_TOOLS
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MMCE_GAMEID}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_EMBER_MMCE_GAMEID, 1, 1, _STR_HINT_EMBER_MMCE_GAMEID, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
 
 
     // Legacy sub-pages remain callable outside the Settings shell; the peer page skips this row
