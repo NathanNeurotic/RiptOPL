@@ -494,6 +494,7 @@ static void clearMenuGameList(opl_io_module_t *mdl)
         mdl->menuItem.submenu = NULL;
         mdl->menuItem.current = NULL;
         mdl->menuItem.pagestart = NULL;
+        mdl->menuItem.page_gen = 0;
         mdl->menuItem.last = NULL; // coverflow wrap tail (list clear/refresh must reset it)
         mdl->menuItem.remindLast = 0;
 

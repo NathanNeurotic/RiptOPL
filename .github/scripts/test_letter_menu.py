@@ -2,8 +2,8 @@
 
 Compiles the real menuLettersOpen, menuLettersInput and menuRenderMain's refresh of src/ui/menusys.cpp on the host.
 Letting go lands on the first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset
-by GUI_OP_SORT and GUI_OP_CLEAR_SUBMENU), the list stays where it is, because the row numbers kept for the letters are the
-old list's. A refresh comes after the page is drawn or, from the I/O thread, before.
+by GUI_OP_SORT and by both ways to clear a list), the list stays where it is, because the row numbers kept for the letters
+are the old list's. A refresh comes after the page is drawn or, from the I/O thread, before.
 """
 from pathlib import Path
 import subprocess
@@ -17,8 +17,10 @@ start = source.index('static struct\n{\n    char text[5];')
 span = source[start:source.index('static void menuDrawLetters(void)')]
 refresh = source[source.index('    if (menuViewSwitched || selected_item->item->page_gen != '):]
 refresh = refresh[:refresh.index('\n    }\n') + 7]
-clear = gui[gui.index('case GUI_OP_CLEAR_SUBMENU:'):]
-assert 'page_gen = 0;' in clear[:clear.index('break;')], 'an emptied list must close the letter menu too'
+app = (root / 'src/app/opl.cpp').read_text(encoding='utf-8')
+for text, first, last in (gui, 'case GUI_OP_CLEAR_SUBMENU:', 'break;'), (app, 'static void clearMenuGameList(opl_io_module_t *mdl)\n{', 'guiUnlock();'):
+    clear = text[text.index(first):]
+    assert 'page_gen = 0;' in clear[:clear.index(last)], 'an emptied list must close the letter menu too: ' + first
 
 HARNESS = r"""
 #include <assert.h>
