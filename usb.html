@@ -265,6 +265,11 @@ the drive root, which is the most common setup.</p>
 nested one such as <code>PS2/OPL</code>, and leaves the drive root alone. Leading and trailing slashes
 are ignored, and backslashes are read as forward slashes.</p>
 
+<p>A drive that has no PS2 game under the prefix but some at its root is used from its root, covers and
+per-game settings included. Settings that PS1 games got under the prefix are not read then: move them from
+its <code>CFG</code> folder to <code>CFG</code> at the root to keep them. With <b>Browse Folders in Game List</b> on, a subfolder under the prefix counts
+as a game. A changed prefix is read as soon as the settings are applied.</p>
+
 <h2 id="multiple-devices">Multiple devices at once</h2>
 <p>OPL can enumerate up to 8 BDM slots (<code>mass0:</code> through <code>mass7:</code>). Each connected
 device occupies one slot. If you have a USB drive in <code>mass0:</code> and an MX4SIO card in
@@ -280,8 +285,8 @@ slots.</p>
   <li>Check that <b>BDM Devices Start Mode</b> is not set to <b>Off</b>.</li>
   <li>Make sure the drive uses an <b>MBR</b> partition table (not GPT) and is formatted FAT32 or exFAT.</li>
   <li>Verify the folder structure — games must be in <code>DVD/</code> or <code>CD/</code> (case-sensitive).
-  If you set a BDM Prefix, games must be under that subfolder.</li>
-  <li>Try re-seating the drive or adapter, then return to the game list and press <b>Triangle → Refresh</b>.</li>
+  If you set a BDM Prefix, games at the root are listed only while that subfolder holds none.</li>
+  <li>Try re-seating the drive or adapter, then return to the game list and press <b>Select</b> (Refresh).</li>
 </ul>
 </details>
 
