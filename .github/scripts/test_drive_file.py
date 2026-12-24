@@ -28,7 +28,7 @@ typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int64_t s64;
 enum { KEY_CIRCLE, KEY_CROSS, _STR_NEUTRINO_DRIVE_CREATING, _STR_CIRCLE, _STR_CROSS, _STR_CANCEL };
-enum { NOTHING, OPEN, RESERVE, WRITE, CANCEL, CLOSE, RENAME, AT_ONCE }; // what goes wrong
+enum { NOTHING, OPEN, RESERVE, WRITE, CANCEL, CLOSE, RENAME, AT_ONCE, THEIRS }; // what goes wrong
 static int fails, looks, writes, cleared, gSelectButton = KEY_CROSS;
 static s64 end, widest;
 
@@ -42,9 +42,22 @@ static const char *host(const char *path) // mass0:/x -> mass0/x
     memmove(colon, colon + 1, strlen(colon));
     return name;
 }
-static int ps2Open(const char *path, int flags, int mode) // the UDPFS servers ignore O_EXCL
+static void theirs(const char *path) // somebody copies a file there
 {
-    return fails == OPEN ? -1 : open(host(path), (flags & ~(path[0] == 'u' ? O_EXCL : 0)) | O_LARGEFILE, mode);
+    FILE *f = fopen(host(path), "wb");
+    assert(f != NULL && fwrite("theirs", 6, 1, f) == 1 && fclose(f) == 0);
+}
+static int ps2Open(const char *path, int flags, int mode = 0)
+{
+    if (path[0] == 'u') { // the UDPFS servers ignore O_EXCL. They look for the file first and then open it as Python's "ab", "r+b" or "wb"
+        const bool found = access(host(path), F_OK) == 0;
+        if (fails == THEIRS && !found)
+            theirs(path); // in between
+        flags &= ~O_EXCL;
+        if ((flags & O_CREAT) && !(flags & O_APPEND) && !found)
+            flags |= O_TRUNC;
+    }
+    return fails == OPEN ? -1 : open(host(path), flags | O_LARGEFILE, mode);
 }
 static int ps2Mkdir(const char *path, int mode) { return mkdir(host(path), mode); }
 static int ps2Unlink(const char *path) { return unlink(host(path)); }
@@ -99,15 +112,17 @@ int main(void)
         fails = AT_ONCE; // stopped in the first moment: not even the folder is made
         looks = 0;
         assert(!driveFileCreate(file) && !there(usb ? "mass0:/HDD" : "udpfs:/HDD"));
-        fails = NOTHING; // a file that somebody copied there at the last moment stays as it is
         mkdir(host(usb ? "mass0:/HDD" : "udpfs:/HDD"), 0777);
-        int theirs = open(host(file), O_RDWR | O_CREAT, 0666);
-        char kept[8];
-        assert(write(theirs, "theirs", 6) == 6);
-        assert(!driveFileCreate(file) && there(file) && !there("mass0:/HDD/hdd0.img.new"));
-        assert(pread(theirs, kept, sizeof(kept), 0) == 6 && !memcmp(kept, "theirs", 6));
-        close(theirs);
-        unlink(host(file));
+        for (fails = usb ? NOTHING : THEIRS; fails >= NOTHING; fails -= THEIRS) { // a file that shows up at the last moment stays as it is
+            char kept[8];
+            if (fails == NOTHING)
+                theirs(file);
+            assert(!driveFileCreate(file) && !there("mass0:/HDD/hdd0.img.new"));
+            FILE *f = fopen(host(file), "rb");
+            assert(f != NULL && fread(kept, 1, sizeof(kept), f) == 6 && !memcmp(kept, "theirs", 6));
+            fclose(f);
+            unlink(host(file));
+        }
         for (fails = RENAME; fails >= NOTHING; fails--) {
             if (!usb && (fails == RESERVE || fails == RENAME))
                 continue;

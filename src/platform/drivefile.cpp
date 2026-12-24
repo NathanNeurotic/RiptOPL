@@ -96,8 +96,12 @@ bool driveFileCreate(const char *file)
 
     uLongf size = FORMATTED_BYTES;
     u8 *data = (u8 *)calloc(1, size); // zeros at first
-    int fd = data != NULL ? open(name, O_WRONLY | O_CREAT | (fat ? O_TRUNC : O_EXCL), 0666) : -1;
-    if (fd >= 0 && lseek64(fd, 0, SEEK_END) != 0) { // the UDPFS servers ignore O_EXCL: this one is not ours
+    int fd = data != NULL ? open(name, O_WRONLY | O_CREAT | (fat ? O_TRUNC : O_APPEND), 0666) : -1;
+    if (fd >= 0 && !fat) { // the UDPFS servers ignore O_EXCL, but to append they never empty a file
+        close(fd);
+        fd = open(name, O_WRONLY);
+    }
+    if (fd >= 0 && lseek64(fd, 0, SEEK_END) != 0) { // this one is not ours
         close(fd);
         fd = -1;
     }
