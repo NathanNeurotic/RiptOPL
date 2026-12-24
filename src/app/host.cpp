@@ -77,7 +77,7 @@ public:
     int active() override { return guiIsActive(); }
     int confirmId(int strId, const char *detail) override
     {
-        char text[480];
+        char text[640];
         if (detail == NULL)
             return guiMsgBox(_l(strId), 1, NULL);
         snprintf(text, sizeof(text), "%s\n\n%s", _l(strId), detail);

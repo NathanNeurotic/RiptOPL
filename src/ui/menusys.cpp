@@ -3794,23 +3794,27 @@ static bool menuLettersOpen(int key)
     item_list_t *list = static_cast<item_list_t *>(page->userdata);
     const submenu_list_t *row = libViewSorted(list->mode) ? page->submenu : NULL;
     const char *before = "";
+    char letter[sizeof(letters[0].text)];
     int count = 0, tagBefore = 0;
     letterSel = letterStart = 0;
-    for (int number = 0; row != NULL && count < (int)(sizeof(letters) / sizeof(letters[0])); row = row->next, number++) {
-        char *letter = letters[count].text;
+    for (int number = 0; row != NULL; row = row->next, number++) {
         const bool front = row->item.isFolder || row->item.lastPlayed;
         const char *title = front ? "" : submenuSortText(row, list);
         const int tag = titleLetter(title, letter);
         if (front)
             strcpy(letter, row->item.isFolder ? "/" : "*");
-        if (count == 0 || strcmp(letter, letters[count - 1].text) != 0 || tag != tagBefore || strncasecmp(title, before, tag) != 0)
+        if (count == 0 || strcmp(letter, letters[count - 1].text) != 0 || tag != tagBefore || strncasecmp(title, before, tag) != 0) {
+            if (count == (int)(sizeof(letters) / sizeof(letters[0])))
+                return false;
+            strcpy(letters[count].text, letter);
             letters[count++].row = number;
+        }
         if (row == page->current)
             letterSel = letterStart = count - 1;
         before = title;
         tagBefore = tag;
     }
-    if (count < 2 || row != NULL)
+    if (count < 2)
         return false;
     letterCount = count;
     letterKey = key;
@@ -3820,6 +3824,11 @@ static bool menuLettersOpen(int key)
 
 static void menuLettersInput(void)
 {
+    menu_item_t *page = selected_item->item;
+    if (page->page_gen != gTheme->artGeneration) { // a refresh since the last frame: the rows have other numbers now
+        letterCount = 0;
+        return;
+    }
     if (getKeyPressed(letterKey)) {
         const int back = getKey(KEY_LEFT), on = getKey(KEY_RIGHT);
         if (back || on)
@@ -3834,8 +3843,6 @@ static void menuLettersInput(void)
     letterCount = 0;
     if (letterSel == letterStart)
         return;
-    // Counted, not kept as a pointer: a list refresh may have put new rows here by now.
-    menu_item_t *page = selected_item->item;
     submenu_list_t *row = page->submenu;
     for (int n = letters[letterSel].row; n > 0 && row != NULL; n--)
         row = row->next;

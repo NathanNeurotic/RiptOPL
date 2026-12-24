@@ -1,0 +1,99 @@
+"""The letter menu (hold L1 / R1 in a sorted list): where letting go lands, and when it does not open.
+
+Compiles the real menuLettersOpen and menuLettersInput of src/ui/menusys.cpp on the host. Letting go lands on the
+first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset by GUI_OP_SORT and
+GUI_OP_CLEAR_SUBMENU), the list stays where it is, because the row numbers kept for the letters are the old list's.
+"""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+source = (root / 'src/ui/menusys.cpp').read_text(encoding='utf-8')
+gui = (root / 'src/ui/gui.cpp').read_text(encoding='utf-8')
+start = source.index('static struct\n{\n    char text[5];')
+span = source[start:source.index('static void menuDrawLetters(void)')]
+clear = gui[gui.index('case GUI_OP_CLEAR_SUBMENU:'):]
+assert 'page_gen = 0;' in clear[:clear.index('break;')], 'an emptied list must close the letter menu too'
+
+HARNESS = r"""
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+#include <string>
+#include <vector>
+#include "@ROOT@/include/letters.h"
+enum { KEY_LEFT, KEY_RIGHT, KEY_L1, KEY_R1, SFX_CURSOR };
+struct item_list_t { int mode; } list;
+struct submenu_list_t { struct { bool isFolder, lastPlayed; } item; std::string title; submenu_list_t *next; };
+struct menu_item_t { void *userdata; submenu_list_t *submenu, *current, *pagestart; unsigned int page_gen; } page;
+struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
+struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
+static bool held;
+static int pressed = -1;
+static bool libViewSorted(int) { return true; }
+static const char *submenuSortText(const submenu_list_t *row, item_list_t *) { return row->title.c_str(); }
+static int getKeyPressed(int) { return held; }
+static int getKey(int key) { return key == pressed; }
+static void sfxPlay(int) {}
+static void menuFillPage() {}
+static void thmTriggerCoverflowAnim(int) {}
+@SPAN@
+static std::vector<submenu_list_t> rows;
+static void show(const std::vector<std::string> &titles, int current)
+{
+    rows.assign(titles.size(), submenu_list_t());
+    for (size_t i = 0; i < titles.size(); i++) {
+        rows[i].title = titles[i];
+        rows[i].next = i + 1 < titles.size() ? &rows[i + 1] : NULL;
+    }
+    page = {&list, &rows[0], &rows[current], &rows[current], theme.artGeneration};
+}
+static void frame(int key) { pressed = key; menuLettersInput(); pressed = -1; }
+static void letGo() { held = false; menuLettersInput(); held = true; assert(letterCount == 0); }
+
+int main()
+{
+    held = true;
+    show({"Alpha", "Bravo", "Zebra", "Zelda"}, 0);
+    assert(menuLettersOpen(KEY_R1) && letterCount == 3);
+    frame(KEY_R1);
+    frame(KEY_R1);
+    letGo();
+    assert(page.current == &rows[2] && page.pagestart == &rows[2]); // the first title of Z
+
+    page.current = &rows[3];
+    assert(menuLettersOpen(KEY_L1));
+    letGo();
+    assert(page.current == &rows[3]); // nothing chosen, nothing moved
+
+    show({"Alpha", "Bravo", "Charlie"}, 0);
+    assert(menuLettersOpen(KEY_R1));
+    frame(KEY_RIGHT);
+    frame(KEY_RIGHT);
+    show({"Aardvark", "Alpha", "Bravo", "Charlie"}, 1);
+    page.page_gen = 0;
+    letGo();
+    assert(page.current == &rows[1]); // a refresh in between: the old number would be another title
+
+    std::vector<std::string> titles; // 256 letters: Cyrillic and what follows it, two bytes each
+    for (int i = 0; i < 256; i++)
+        titles.push_back({(char)(0xD0 + i / 64), (char)(0x80 + i % 64)});
+    titles.push_back(titles.back() + "2");
+    show(titles, 256);
+    assert(menuLettersOpen(KEY_L1) && letterCount == 256 && letterSel == 255);
+    letGo();
+    titles.push_back("\xD4\x80");
+    show(titles, 0);
+    assert(!menuLettersOpen(KEY_L1) && letterCount == 0); // one too many: L1 and R1 turn pages
+    puts("PASS: the letter menu lands on the first title of its letter, and nowhere after a refresh");
+}
+"""
+
+with tempfile.TemporaryDirectory() as directory:
+    work = Path(directory)
+    (work / 'harness.cpp').write_text(HARNESS.replace('@ROOT@', root.as_posix()).replace('@SPAN@', span), encoding='utf-8')
+    subprocess.run(['g++', '-std=c++17', '-Wall', '-Werror', '-fsanitize=address,undefined', str(work / 'harness.cpp'), '-o', str(work / 'harness')], check=True)
+    sys.exit(subprocess.run([str(work / 'harness')]).returncode)

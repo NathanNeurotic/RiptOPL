@@ -283,6 +283,7 @@ void Gui::handleOp(struct gui_update_t *item)
             item->menu.menu->submenu = NULL;
             item->menu.menu->current = NULL;
             item->menu.menu->pagestart = NULL;
+            item->menu.menu->page_gen = 0;
             item->menu.menu->last = NULL; // coverflow wrap tail
             break;
 
