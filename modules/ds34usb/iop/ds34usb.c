@@ -1411,13 +1411,15 @@ void ds34usb_init(u8 pads)
 // from a pad's next connection.
 void ds34usb_set_options(u8 options)
 {
-    int pad;
+    int pad, waiting, state;
 
     ds4_clone_init = options & 1;
     for (pad = 0; ds4_clone_init && pad < MAX_PADS; pad++) {
         void *arg = gip_callback_arg(pad); // taken first: the start-up stops by itself if the pad is released after this
-        // A clone that connected under the original start-up never streams: start it now.
-        if (ds34pad[pad].type == DS4 && ds4_init_stage[pad] == 0 && (ds34pad[pad].status & DS34USB_STATE_CONFIGURED))
+        CpuSuspendIntr(&state);            // one look: usb_config_set may start the same pad at any moment
+        waiting = ds34pad[pad].type == DS4 && ds4_init_stage[pad] == 0 && (ds34pad[pad].status & DS34USB_STATE_CONFIGURED);
+        CpuResumeIntr(state);
+        if (waiting) // a clone that connected under the original start-up never streams: start it now
             ds4_init_step(pad, arg);
     }
 }

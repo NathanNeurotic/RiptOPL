@@ -401,9 +401,18 @@ enum { MAX_PADS = 2, DS3 = 0, DS4 = 4, USB_RC_OK = 0, DS34USB_STATE_CONFIGURED =
 static struct { int type, status, controlEndp, outEndp; u8 oldled[4]; } ds34pad[MAX_PADS];
 static const u8 rgbled_patterns[MAX_PADS][2][3];
 #define mips_memset memset
-static void CpuSuspendIntr(int *state) { *state = 0; }
-static void CpuResumeIntr(int state) { assert(!state); }
+static void *gip_callback_arg(int pad);
 static void ds4_init_step(int pad, void *arg);
+static int meanwhile; // the look before which the USB thread gets to the end of pad 1's usb_config_set
+static void CpuSuspendIntr(int *state)
+{
+    *state = 0;
+    if (meanwhile && !--meanwhile) {
+        ds34pad[1].status = DS34USB_STATE_CONFIGURED;
+        ds4_init_step(1, gip_callback_arg(1));
+    }
+}
+static void CpuResumeIntr(int state) { assert(!state); }
 static int controls, reports;
 static void (*complete)(int, int, void *);
 static void *argument;
@@ -450,6 +459,11 @@ int main(void)
     ds34pad[1].status = 0;
     complete(USB_RC_OK, 0, argument);
     assert(controls == 6 && !ds34pad[1].status && ds34pad[0].status == DS34USB_STATE_CONFIGURED);
+
+    ds4_init_stage[1] = 0; // a new connection that starts itself while the driver looks for waiting pads
+    meanwhile = 2;
+    ds34usb_set_options(1);
+    assert(!meanwhile && controls == 7);
 }
 '''
         with tempfile.TemporaryDirectory(prefix="ds4-start-") as directory:
