@@ -7,8 +7,9 @@ preflight, Back on a preview -- leaves mcemu out, and that game runs without its
 leg also counted u32 words up to the image's BYTE size, reading up to four times past it.
 
 Compiles the real nativeVmcSlotWord (include/nativevmc.h) against a fake image and checks: each slot is
-found once while the image is pristine; the position survives the marker being written over; the
-search stays inside the image; an unknown slot is refused. Then checks that all four legs use it with
+found once while the image is pristine; the position survives the marker being written over; what is
+written to slot 1 is not taken for slot 2's marker; the search stays inside the image; an unknown slot
+is refused. Then checks that all four legs use it with
 their own image, size, cache and payload, that none still searches for the marker itself, and that the
 HDD leg writes a slot with no card as inactive. Ported from the original's test of the same name.
 """
@@ -61,6 +62,17 @@ int main(void)
     b = nativeVmcSlotWord(image, 16 * 4, 1, cache, 4);
     printf("after %d %d\n", a, b);
 
+    /* A card's settings can hold any number, slot 2's marker too: a piece of its file may start at that sector. */
+    int card[2] = {-2, -2};
+    memset(image, 0, sizeof(image));
+    image[5] = 0xC0DEFAC0;
+    image[9] = 0xC0DEFAC1;
+    a = nativeVmcSlotWord(image, 16 * 4, 0, card, 4);
+    image[5] = 1;
+    image[7] = 0xC0DEFAC1;
+    b = nativeVmcSlotWord(image, 16 * 4, 1, card, 4);
+    printf("card %d %d\n", a, b);
+
     /* A marker just past the image's end is not the image's: the search stops at size / 4 words. */
     int bounded[2] = {-2, -2};
     memset(image, 0, sizeof(image));
@@ -86,7 +98,7 @@ with tempfile.TemporaryDirectory() as tmp:
         sys.exit('harness did not compile:\n' + build.stderr)
     out = subprocess.run([str(exe)], capture_output=True, text=True, check=False).stdout.splitlines()
 
-want = ['first 5 9', 'after 5 9', 'bounded -1 -1', 'slot2 -1 slot-1 -1']
+want = ['first 5 9', 'after 5 9', 'card 5 9', 'bounded -1 -1', 'slot2 -1 slot-1 -1']
 if out != want:
     failures.append('nativeVmcSlotWord:\n  got  %r\n  want %r' % (out, want))
 

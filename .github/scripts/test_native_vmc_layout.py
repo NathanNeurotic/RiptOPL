@@ -180,6 +180,12 @@ int main(void) {
         reset(); frags[0]=n; run_bdm(); assert(finished && prompts==0 && bdm_slot(0).active && closes[0]==1 && (int)bdm_slot(0).map.count==n);
         assert(bdm_slot(0).map.frags[0].sector==100 && bdm_slot(0).map.frags[1].sector==100u+8*2048/n+1);
     }
+    /* The second piece starts at the number that marks slot 2 in the image: slot 2 must not be written over it. */
+    for(int second=0;second<2;second++) {
+        reset(); frags[0]=2; lbas[0]=0xC0DEFAC1u-(8*2048/2+1); if (second) strcpy(names[1],"card1");
+        run_bdm(); assert(finished && prompts==0 && bdm_slot(0).active && bdm_slot(1).active==second);
+        assert(bdm_slot(0).map.count==2 && bdm_slot(0).map.frags[1].sector==0xC0DEFAC1u && bdm_slot(0).map.frags[1].count==8*2048/2);
+    }
     reset(); frags[0]=65; run_bdm(); assert(finished && prompts==1 && !bdm_slot(0).active && closes[0]==1 && mcemu_size==0);
     assert(strstr(messages[0],"fragmented card0 in 65 fragments slot 1"));
     for(int bad=-2;bad<=0;bad++) { reset(); frags[0]=bad; run_bdm(); assert(!bdm_slot(0).active && prompts==1 && strstr(messages[0],"unknown") && closes[0]==1); }
