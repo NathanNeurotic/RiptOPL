@@ -24,6 +24,8 @@ against a simulated device and fails on the SDK original):
    would corrupt the filesystem. The slot is now invalidated before the refill and published only
    when all 8 sectors arrive; otherwise exactly the requested sectors are read directly and the
    driver's real result is returned. That fallback also serves blocks that run past the device end.
+   A read at the last 64-bit sector, which a damaged partition table can ask for, goes to the driver
+   as well: sector + count wraps to 0 there, and the lookup found it in any block.
 2. src/bdm.c bdm_try_mount: a device whose sectors are not 512 bytes is never offered to a driver.
    USB and iLink take the sector size from the drive; every consumer here (FatFs FF_MAX_SS 512, the
    MBR/GPT probes, the cache) reads into 512-byte buffers, so a 4K-native disk overflowed IOP memory

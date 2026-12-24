@@ -249,11 +249,12 @@ void bdmBuildGamePrefix(char *target, int targetLength, const char *deviceRoot)
         snprintf(target, targetLength, "%s", deviceRoot);
 }
 
-// A listDir callback: counts what can be a game. games.bin is the list RiptOPL keeps in a folder it has read.
+// A listDir callback: counts the games the scan would list, and folders, which can hold more (Folder Browsing).
 static int bdmCountGame(int index, const char *path, const char *separator, const char *name, unsigned char d_type)
 {
-    (void)path, (void)separator, (void)d_type;
-    return index + (name[0] != '.' && strcasecmp(name, "games.bin") != 0);
+    int length;
+    (void)path, (void)separator;
+    return index + (isValidIsoName(const_cast<char *>(name), &length) > 0 || (d_type != DT_REG && name[0] != '.'));
 }
 
 static int bdmHasGames(const char *prefix)
@@ -2233,6 +2234,13 @@ int BdmSource::update(item_list_t *itemList)
                          !pDeviceData->bdmMissCount && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
     if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && !reusePs2) {
         const char *sub = folderGetSub(itemList->mode);
+        // A failed read keeps the rows from before. Rows of another drive or folder must go first: deleting or
+        // renaming one of them would write this one's ul.cfg.
+        if (pDeviceData->ps2RowsGeneration == 0) {
+            free(pDeviceData->bdmGames);
+            pDeviceData->bdmGames = NULL;
+            pDeviceData->bdmGameCount = 0;
+        }
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         bdmScanStage(itemList->mode, 2);
         // On failure sbReadList returns the previous count but leaves the size untouched.
@@ -2257,7 +2265,7 @@ int BdmSource::update(item_list_t *itemList)
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += pDeviceData->bdmGameCount;
-    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
+    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: PS1 rows a
     // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
     //
     // Rows read while the slot's identity is unproven (Menu > Refresh reads without a probe) may be another

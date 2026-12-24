@@ -556,16 +556,23 @@ static void rowsStampFollowsPublishedRows(void)
     CHECK(dev.identityPending == 0 && scans == scansPending, "recovery rescanned or stayed pending");
     CHECK(dev.ps2RowsGeneration == BdmGeneration + 1, "recovered identity: stamp %u, want %u", dev.ps2RowsGeneration, BdmGeneration + 1);
 
-    /* A rescan after a device change that cannot read the folders keeps the old rows, undated. */
+    /* A refresh that cannot read the folders keeps the device's rows, and their date. */
+    dev.bdmGames = (base_game_info_t *)malloc(1);
+    dev.bdmGameCount = 3;
+    scanFails = 1;
+    dirty = 1;
+    pass();
+    CHECK(dev.bdmGames != NULL && dev.bdmGameCount == 3, "a failed refresh left %d rows, want 3", dev.bdmGameCount);
+
+    /* After a device change (or another BDM Prefix Path) they are not this one's: a delete among them would write
+     * its ul.cfg. A rescan that cannot read the folders must leave the list empty. */
     BdmGeneration++; /* the device event: the cache gate must not answer this pass */
     deviceResults[deviceCalls] = 1;
     deviceResultCount = deviceCalls + 1;
-    dev.bdmGameCount = 3; /* rows from before */
-    scanFails = 1;
     const int scansBefore = scans;
     pass();
     CHECK(scans == scansBefore + 1, "the device change did not rescan (%d scans, want %d)", scans, scansBefore + 1);
-    CHECK(dev.ps2RowsGeneration == 0, "rows kept by a failed rescan were dated %u", dev.ps2RowsGeneration);
+    CHECK(dev.bdmGames == NULL && dev.bdmGameCount == 0, "a failed rescan kept %d rows of the device before", dev.bdmGameCount);
     scanFails = 0;
     dirty = 1; /* SELECT: read again */
     pass();
@@ -580,8 +587,8 @@ static void rowsStampFollowsPublishedRows(void)
           "rows read across an event: stamp %u, want %u (generation now %u)", dev.ps2RowsGeneration, began + 1, BdmGeneration);
 }
 
-/* Rows a partial PS1 scan or a failed PS2 scan kept after a device change stay undated, and a PS1-only retry
- * that skips CD/DVD does not date the PS2 rows it never read. */
+/* Rows a partial PS1 scan kept after a device change stay undated, and a PS1-only retry that skips CD/DVD does
+ * not date the PS2 rows it never read. */
 static void keptRowsStayUndated(void)
 {
     reset();
@@ -595,21 +602,19 @@ static void keptRowsStayUndated(void)
     BdmGeneration++; /* another stick in the slot: rescanned */
     deviceResults[deviceCalls] = 1;
     deviceResultCount = deviceCalls + 1;
-    dev.bdmGameCount = 3;        /* the old stick's CD/DVD rows */
-    dev.bdmPs1GameCount = 2;     /* and its PS1 rows */
-    scanFails = 1;               /* CD/DVD unreadable: sbReadList keeps the 3 rows */
+    dev.bdmPs1GameCount = 2;     /* the old stick's PS1 rows */
     ps1Result = 2;               /* PS1 returns a count... */
     ps1Incomplete = 1;           /* ...but the scan is partial */
     pass();
-    CHECK(dev.ps2RowsGeneration == 0, "rows a failed PS2 scan kept were dated %u", dev.ps2RowsGeneration);
     CHECK(dev.ps1RowsGeneration == 0, "rows a partial PS1 scan kept were dated %u", dev.ps1RowsGeneration);
 
     ps1Incomplete = 0;           /* the PS1-only retry reads POPS whole */
+    dev.ps2RowsGeneration = 99;  /* whatever date the CD/DVD rows have */
     const int ps2Scans = scans;
     pass();
     CHECK(scans == ps2Scans, "the PS1 retry read CD/DVD");
     CHECK(dev.ps1RowsGeneration == BdmGeneration + 1, "PS1 retry: date %u, want %u", dev.ps1RowsGeneration, BdmGeneration + 1);
-    CHECK(dev.ps2RowsGeneration == 0, "the PS1 retry dated PS2 rows it never read (%u)", dev.ps2RowsGeneration);
+    CHECK(dev.ps2RowsGeneration == 99, "the PS1 retry dated PS2 rows it never read (%u)", dev.ps2RowsGeneration);
 }
 
 /* A page refreshed while its slot's identity is unproven shows whatever stick is in there. The one the slot was
