@@ -4255,8 +4255,13 @@ static void menuHandleViewHold(int viewPending)
 static void menuPageKey(int key)
 {
     const int dir = key == KEY_L1 ? -1 : 1;
-    if (!getKeyOn(key) && menuLettersOpen(key))
-        return;
+    if (!getKeyOn(key)) {
+        guiLock(); // the IO worker replaces a device's list and titles under this lock
+        const bool letters = menuLettersOpen(key);
+        guiUnlock();
+        if (letters)
+            return;
+    }
     if (menuPageIsGrid())
         menuGridPage(dir);
     else if (gTheme->coverflow)
@@ -4287,7 +4292,9 @@ void menuHandleInputMain()
     gGridSidebarOpen = 0;
 
     if (letterCount > 0) {
+        guiLock(); // as in menuPageKey
         menuLettersInput();
+        guiUnlock();
         return;
     }
 
