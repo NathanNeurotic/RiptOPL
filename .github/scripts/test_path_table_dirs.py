@@ -9,7 +9,7 @@ has \\BG as a second name of the root and DATA below \\BG, no directory record s
 Compiles the whole of modules/iopcore/cdvdman/searchfile.c and runs its searches on disc images built here. A
 directory the records do not have is looked up in the path table, where Sony's driver finds it: sector 257 of the
 layer on a DVD, the sector the volume descriptor names on a CD. Every other search reads the sectors it read
-before, and a sector that is not a path table is not taken for one. Also from #1815: looking for the ending of a
+before, a sector that is not a path table is not taken for one, and neither is other data for a directory. Also from #1815: looking for the ending of a
 video in a path shorter than the ending stays inside the path.
 """
 import re
@@ -254,6 +254,21 @@ class PathTableTests(unittest.TestCase):
             'records up to the last byte of the sector': full,
         }.items():
             self.assertEqual(self.search(dvd9(table), path, layer=1)[0], 'none', name)
+
+    def test_a_table_that_is_out_of_date(self):
+        # A rebuilt image can keep the table of the original, and have a video where a removed directory was.
+        # What stands there must not become a length: the game would wait for thousands of sectors to be read.
+        own = dir_record(b'\0', 299, 1 << 30, 2)
+        for name, data in {
+            'a video': bytes(range(1, 256)) * 8,
+            'nothing': b'',
+            'a record of something else': dir_record('F', 299, 1 << 30, 2) + own,
+            'the record of the directory above': dir_record(b'\1', 299, 1 << 30, 2) + own,
+        }.items():
+            image = dvd9()
+            image[257] += table_record('OLD', 299, 1)
+            image[299] = data
+            self.assertEqual(self.search(image, '\\OLD\\F007.DAT;1'), ('none', [261, 257, 299]), name)
 
     def test_read_errors_end_the_search(self):
         # A failed read leaves the sector before it in the buffer. The table's own bytes must not become the

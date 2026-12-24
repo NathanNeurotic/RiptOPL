@@ -57,6 +57,7 @@ static int cdvdman_readtoc(u32 lba)
 static char *cdvdman_finddir(char *path, u32 *tocLBA, int *tocLength, int layer)
 {
     struct pathTableEntry *entry;
+    struct dirTocEntry *own = (struct dirTocEntry *)cdvdman_buf;
     u32 layer1_start = 0, tableLBA = 257; // on a DVD the path table is always here, in each layer
     int on_dual, parent = 1, number, pos, len;
 
@@ -97,10 +98,11 @@ static char *cdvdman_finddir(char *path, u32 *tocLBA, int *tocLength, int layer)
         path += len;
     }
 
-    // The path table does not say how long the directory is. The first record of a directory, its own, does.
-    if (!cdvdman_readtoc(*tocLBA))
+    // The path table does not say how long the directory is. The first record of a directory, its own, does: its name is
+    // one 0. In a rebuilt image that still has its old path table, anything can be there by now.
+    if (!cdvdman_readtoc(*tocLBA) || own->filenameLength != 1 || own->filename[0] != 0)
         return NULL;
-    *tocLength = ((struct dirTocEntry *)cdvdman_buf)->fileSize;
+    *tocLength = own->fileSize;
 
     return path;
 }
