@@ -3273,3 +3273,8 @@ gui_strings:
   string: Fake DS4 Workaround
 - label: HINT_PADEMU_DS4_CLONE
   string: "Starts fake DS4s like a PC does. Set globally, it also applies to RiptOPL's menus."
+- comment: Ember settings row, On or Off.
+  label: EMBER_MMCE_GAMEID
+  string: Ember GameID to MMCE
+- label: HINT_EMBER_MMCE_GAMEID
+  string: "Ember games also send their GameID to the MMCE cards chosen under Send GameID on Launch, which then switch to that game's memory card. Not needed while Ember saves to its own card files."

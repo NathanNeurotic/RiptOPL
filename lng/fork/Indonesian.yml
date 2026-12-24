@@ -1188,3 +1188,5 @@ overrides:
   NEUTRINO_DRIVE_NOT_CREATED: "HDD virtual tidak dibuat, jadi game dimulai tanpanya. Perlu 40 GB ruang kosong. Di drive USB, SD atau iLink ruang itu harus satu bagian dan drive-nya exFAT."
   PADEMU_DS4_CLONE: "Solusi DS4 Palsu"
   HINT_PADEMU_DS4_CLONE: "Memulai DS4 palsu seperti yang dilakukan PC. Jika diatur Global, berlaku juga di menu RiptOPL."
+  EMBER_MMCE_GAMEID: "GameID Ember ke MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Game Ember juga mengirim GameID ke kartu MMCE yang dipilih di Kirim GameID saat peluncuran, lalu kartu itu berganti ke kartu memori game tersebut. Tidak perlu selama Ember menyimpan ke file kartunya sendiri."

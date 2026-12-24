@@ -400,14 +400,16 @@ This build layers several features on top of upstream OPL:
   supply your own, from hardware and media you lawfully own. Please report Ember problems to *us*
   first rather than to Gageformer: the launching is ours.
 
-  **Ember settings.** **Settings → PS1 Games → Ember** has five rows: *Ember Display Mode*
+  **Ember settings.** **Settings → PS1 Games → Ember** has five rows for Ember: *Ember Display Mode*
   (**Default** / **240p** / **480i** / **480p**), *Ember Timing* (**Default** / **Auto** / **NTSC** /
   **PAL**), *Ember Dithering* (**Default** / **On** / **Off**), *Ember Shading* (**Default** /
   **15-bit** / **24-bit (experimental)**) and *Ember Controller* (**Default** / **Auto** / **Analog** /
   **D2A**). At launch RiptOPL updates `<device>:/EMBER/settings.txt` on the game's device. **480p**
   needs component or HDMI (composite shows no picture), so picking it asks first. Global rows remain
   changed-only: a row never changed in RiptOPL leaves a hand-written key alone; changing it back to
-  **Default** removes that global key. Unknown lines and comments are preserved.
+  **Default** removes that global key. Unknown lines and comments are preserved. A sixth row is RiptOPL's
+  own: *Ember GameID to MMCE* (**Off** by default) makes an Ember start send the GameID to the MMCE cards
+  chosen under **Send GameID on Launch**. It isn't needed while Ember saves to its own card files.
 
   **Per game:** on an Ember title, **Triangle → Ember Game Settings** exposes *Timing*, *Dithering*,
   *Shading* and *Controller*. Ember reads those four keys from

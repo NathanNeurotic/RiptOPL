@@ -228,6 +228,7 @@ int gEmberTiming;
 int gEmberDither;
 int gEmberShading;
 int gEmberController;
+int gEmberMmceGameID;
 char gPopstarterPath[256];         // optional full path; runtime order: custom -> game device -> mc0/mc1
 int gPopstarterDevice;             // retired picker value retained in config for compatibility; runtime ignores it
 int gPopstarterRetroGemGameID = 1; // RetroGEM Game ID optical barcode for VCD launches (1=on, default)

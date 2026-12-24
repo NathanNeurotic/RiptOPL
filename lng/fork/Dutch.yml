@@ -1204,3 +1204,5 @@ translations:
   NEUTRINO_DRIVE_NOT_CREATED: "De virtuele HDD is niet gemaakt, dus de game start zonder. Er is 40 GB vrije ruimte nodig. Op een USB-, SD- of iLink-schijf moet die uit één stuk bestaan en moet de schijf exFAT zijn."
   PADEMU_DS4_CLONE: "Nep-DS4-oplossing"
   HINT_PADEMU_DS4_CLONE: "Start namaak-DS4's zoals een pc dat doet. Globaal ingesteld geldt het ook voor de menu's van RiptOPL."
+  EMBER_MMCE_GAMEID: "Ember-GameID naar MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Ook Ember-games sturen hun GameID naar de MMCE-kaarten die bij GameID sturen bij starten zijn gekozen, en die schakelen dan over naar de geheugenkaart van die game. Niet nodig zolang Ember in zijn eigen kaartbestanden opslaat."

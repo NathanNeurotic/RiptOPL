@@ -1137,3 +1137,5 @@ translations:
   NEUTRINO_DRIVE_NOT_CREATED: "仮想 HDD は作成されませんでした。40 GB の空き容量が必要です。USB、SD、iLink のドライブでは連続した空き容量が必要で、ドライブは exFAT でなければなりません。"
   PADEMU_DS4_CLONE: "偽のDS4の回避策"
   HINT_PADEMU_DS4_CLONE: "偽のDS4をPCと同じ手順で起動します。グローバルに設定すると、RiptOPLのメニューでも有効です。"
+  EMBER_MMCE_GAMEID: "Ember の GameID を MMCE に送信"
+  HINT_EMBER_MMCE_GAMEID: "Ember のゲームも、起動時にGameIDを送信 で選んだ MMCE カードに GameID を送り、カードはそのゲームのメモリーカードに切り替わります。Ember が自分のカードファイルに保存する間は必要ありません。"

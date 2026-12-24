@@ -149,6 +149,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_EMBER_DITHER               "ember_dither"       // EMBER_DITHER_*; absent = never changed here
 #define CONFIG_OPL_EMBER_SHADING              "ember_shading"      // EMBER_SHADING_*; absent = never changed here
 #define CONFIG_OPL_EMBER_CONTROLLER           "ember_controller"   // EMBER_CONTROLLER_*; absent = never changed here
+#define CONFIG_OPL_EMBER_MMCE_GAMEID          "ember_mmce_gameid"  // an Ember start sends the Game ID to the MMCE cards too; default off
 #define CONFIG_OPL_VMODE                      "vmode"
 #define CONFIG_OPL_XOFF                       "xoff"
 #define CONFIG_OPL_YOFF                       "yoff"

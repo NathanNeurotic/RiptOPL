@@ -1137,3 +1137,5 @@ translations:
   NEUTRINO_DRIVE_NOT_CREATED: "가상 HDD가 만들어지지 않아 게임은 HDD 없이 시작합니다. 40 GB의 여유 공간이 필요합니다. USB, SD, iLink 드라이브에서는 끊기지 않은 공간이어야 하고 드라이브는 exFAT이어야 합니다."
   PADEMU_DS4_CLONE: "가짜 DS4 해결 방법"
   HINT_PADEMU_DS4_CLONE: "가짜 DS4를 PC와 같은 방식으로 시작합니다. 글로벌로 설정하면 RiptOPL 메뉴에도 적용됩니다."
+  EMBER_MMCE_GAMEID: "Ember GameID를 MMCE로 전송"
+  HINT_EMBER_MMCE_GAMEID: "Ember 게임도 실행 시 GameID 전송에서 고른 MMCE 카드로 GameID를 보내고, 카드는 그 게임의 메모리 카드로 바뀝니다. Ember가 자체 카드 파일에 저장하는 동안에는 필요 없습니다."

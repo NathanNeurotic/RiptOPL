@@ -1142,3 +1142,5 @@ translations:
   NEUTRINO_DRIVE_NOT_CREATED: "O disco virtual não foi criado, por isso o jogo inicia sem ele. Precisa de 40 GB de espaço livre. Numa unidade USB, SD ou iLink tem de ser num só bloco e a unidade tem de ser exFAT."
   PADEMU_DS4_CLONE: "Solução alternativa para comandos DS4 falsos"
   HINT_PADEMU_DS4_CLONE: "Inicia os comandos DS4 falsos como um PC faz. Definida globalmente, também se aplica aos menus do RiptOPL."
+  EMBER_MMCE_GAMEID: "GameID do Ember para MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Os jogos do Ember também enviam o seu GameID aos cartões MMCE escolhidos em Enviar GameID ao Lançar, que mudam então para o cartão de memória desse jogo. Não é preciso enquanto o Ember guardar nos seus próprios ficheiros de cartão."
