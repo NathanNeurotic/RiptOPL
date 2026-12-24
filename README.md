@@ -314,8 +314,8 @@ This build layers several features on top of upstream OPL:
 - **Neutrino external core (per-game):** hand a game off to an external `neutrino.elf`
   instead of OPL's built-in core, chosen per title, with custom launch flags you can set
   globally and per-game. See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
-- **A virtual hard drive for games (Neutrino):** give Neutrino a hard drive image file, and games that can use the PS2's
-  hard drive find one, with no real drive in the console. See
+- **A virtual hard drive for games (Neutrino):** games that can use the PS2's hard drive find one, with no real drive in
+  the console. It is one file, and RiptOPL creates it for you. See
   [Virtual hard drive](docs/NEUTRINO.md#virtual-hard-drive).
 - **HTTP library:** point RiptOPL at a server meeting the [HTTP client response profile](docs/HTTP.md), and it reads a `games.csv` catalog and streams the ISOs straight off it
   through OPL’s own core. The PC side is **[Docmine17](https://github.com/Docmine17)’s**
@@ -523,7 +523,7 @@ MMCE Settings*) sends a switch-to-bootcard command as the reset happens.
 | Circle | Go up one folder level |
 | Triangle | Per-game settings |
 | Square | Game info page |
-| L1 / R1 | Back / on a whole page (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); stops on the first / last title, then wraps; when every game fits in one jump, one title, like the D-pad |
+| L1 / R1 | Back / on a whole page (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); stops on the first / last title, then wraps; when every game fits in one jump, one title, like the D-pad. Hold one to pick a letter |
 | L2 / R2 | First / last page |
 | L3 | Cycle the page's library view |
 | R3 | Star or un-star as a Favorite |

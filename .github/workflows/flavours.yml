@@ -110,6 +110,7 @@ jobs:
         run: |
           python3 .github/scripts/test_vmc_preserve_existing.py
           python3 .github/scripts/test_native_vmc_layout.py
+          python3 .github/scripts/test_drive_file.py
           python3 .github/scripts/test_mmce_sio2man_pack.py
           python3 .github/scripts/test_bdm_private_allocation.py
           python3 .github/scripts/test_ilink_readiness.py
@@ -130,6 +131,7 @@ jobs:
           python3 .github/scripts/test_launch_cover.py
           python3 .github/scripts/test_menu_allocation.py
           python3 .github/scripts/test_io_menu_lifetime.py
+          python3 .github/scripts/test_letter_menu.py
 
   apa-safety-host-tests:
     runs-on: ubuntu-24.04

@@ -23,7 +23,7 @@ Two settings change what you read below, so check them first if the tables do no
 | **Circle** | Go up one folder level *(or launch, if Circle is your select button)* |
 | **Triangle** | Per-game settings for the selected title |
 | **Square** | Game info page — cover, screenshots, size, disc type |
-| **L1 / R1** | Back / on a whole page of the list (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); a jump past the first / last title stops on it, and the next press wraps around. When every game fits in one jump, they move one title, like the D-pad |
+| **L1 / R1** | Back / on a whole page of the list (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); a jump past the first / last title stops on it, and the next press wraps around. When every game fits in one jump, they move one title, like the D-pad. Hold one for the [letter menu](#the-letter-menu) |
 | **L2** | Jump to the first page |
 | **R2** | Jump to the last page |
 | **L3** | **View/Filter**. Tap to cycle this page's library filters. Supported devices offer PS2, PS1 and Mixed. All Games offers All, PS2, PS1, Apps, Favourites and Recent. Hold for half a second to switch to the next [theme view](THEME_ENGINE.md#views-multi-view-themes--this-fork) when the theme offers more than one. In that case, a tap acts on release. The **Hold for Theme** and **Tap for Filter** tips show the L3 icon when the other action is available. |
@@ -56,6 +56,17 @@ Left on the first column stays there.
 Custom layouts that display only one title row also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
 
 Every other button is unchanged, including **R3 = toggle Favorite**. While the Grid's device sidebar is open, only Up/Down, Right, Cross, Circle, START and R3 work; go back to the covers for the rest. In the sidebar, Up/Down pick a device and Right (or the confirm button) opens it, so the D-pad alone moves between the covers and the devices; the other face button goes back without changing device. With Circle set as the confirm button in Controller settings, Circle opens and Cross goes back.
+
+### The letter menu
+
+Hold **L1** or **R1** in a list sorted by title and a row of letters comes up: only those your titles start with, **#** for
+digits and signs, **/** for folders and **\*** for the games played last. The selection runs back (L1) or on (R1) while you
+hold the button; **Left / Right** stops it and picks a letter. Let go, and the list jumps to the first title of that letter;
+on the letter it started from, it stays where it is. A tag in front, such as the `[APP]` of an app, does not count. The list
+is sorted by tag first, so the letters start again with each tag.
+
+It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, or with a single
+letter, a held L1 or R1 keeps turning pages.
 
 ### Notes on individual buttons
 

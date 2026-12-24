@@ -1156,7 +1156,7 @@ translations:
   MMCE_BOOTCARD_NO_CARD: "Tidak ada kartu MMCE yang menjawab"
   NEUTRINO_DRIVE_LEFT_OUT: "Game dimulai tanpa file HDD virtual ini. File itu harus berada di perangkat yang sama dengan game, dan perangkat itu tidak boleh HDD internal, SMB, atau NFS."
   NEUTRINO_HDD: "HDD Virtual"
-  HINT_NEUTRINO_HDD: "Memberi game ini hard drive PS2, untuk sedikit game yang memakainya. Taruh image drive yang sudah diformat di perangkat tempat game itu berada sebagai HDD/hdd0.img. Tidak bisa di HDD internal, SMB, atau NFS."
+  HINT_NEUTRINO_HDD: "Memberi game ini hard drive PS2, untuk sedikit game yang memakainya: file HDD/hdd0.img di perangkat tempat game itu berada. Jika tidak ada, RiptOPL menawarkan untuk membuatnya (tidak di MMCE). Tidak bisa di HDD internal, SMB, atau NFS."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:
@@ -1183,3 +1183,6 @@ overrides:
   ERR_FRAGMENTED: Error, game terfragmentasi
   ERR_FILE_INVALID: Error, tidak bisa menjalankan item
   HINT_GUEST: Kosongkan untuk Tamu
+  NEUTRINO_DRIVE_CREATE: "File HDD virtual game ini belum ada. Buat drive kosong 40 GB? Tanpa itu, game dimulai tanpa hard drive."
+  NEUTRINO_DRIVE_CREATING: "Membuat HDD virtual..."
+  NEUTRINO_DRIVE_NOT_CREATED: "HDD virtual tidak dibuat, jadi game dimulai tanpanya. Perlu 40 GB ruang kosong. Di drive USB, SD atau iLink ruang itu harus satu bagian dan drive-nya exFAT."

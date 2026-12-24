@@ -70,6 +70,11 @@ static inline void *AllocSysMemory(int mode, int size, void *ptr) { assert(intr_
 static inline int FreeSysMemory(void *ptr) { assert(intr_off); if (ptr) frees++; free(ptr); return 0; }
 '''
 
+STUB_THBASE = r'''
+#pragma once
+static inline int GetThreadId(void) { return 0; }
+'''
+
 STUB_INTRMAN = r'''
 #pragma once
 extern int intr_off;
@@ -86,6 +91,7 @@ HARNESS = r'''
 
 extern void part_init(void);
 extern struct block_device *bd_cache_create(struct block_device *bd);
+int bdm_thread_id = -1; /* bdm.c's */
 
 int allocs, frees, fail_alloc, intr_off;
 static struct block_device *connected[16];
@@ -343,6 +349,7 @@ def main():
         (stubs / 'bdm.h').write_text(STUB_BDM)
         (stubs / 'sysmem.h').write_text(STUB_SYSMEM)
         (stubs / 'intrman.h').write_text(STUB_INTRMAN)
+        (stubs / 'thbase.h').write_text(STUB_THBASE)
         harness = Path(tmp) / 'harness.c'
         harness.write_text(HARNESS)
         exe = Path(tmp) / 'partitions_test'

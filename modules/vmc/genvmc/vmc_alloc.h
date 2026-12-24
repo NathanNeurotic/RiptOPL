@@ -27,6 +27,10 @@
  * once that volume is no longer mounted: FatFs refuses the handle then, and a stick mounted in its place has another
  * mount ID. hidden.txt on BDM is written only through a handle on the volume its slot was identified as. */
 #define BDM_IOCTL_VOLID       0x52500005
+/* Gives an empty open file its whole size at once, u64 bytes in one free piece, without writing them (FatFs f_expand):
+ * an ioctl2 on the file's own handle. Answers its own code, or a negated FatFs error: FR_DENIED where no free piece is
+ * that long, and for 4 GB or more on FAT32. For the virtual hard drive file (src/platform/drivefile.cpp). */
+#define BDM_IOCTL_RESERVE     0x52500006
 /* The menu's cover index (src/gfx/artindex.cpp): an ioctl2 on an open folder, for its next entries, two u32 each: the
  * FNV-1a hash of the name in upper case, and what open() takes as its mode to find that file at once (BDM_OPEN_AT and
  * the place of its entry). Without it every open reads the folder from the top, which takes seconds in an ART folder of
