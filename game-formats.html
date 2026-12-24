@@ -215,6 +215,9 @@ PC before the next menu edit. The menu shows no message when any of this fails;
 the debug log does. A <code>ul.cfg.new</code> left at the root holds the newer list
 when <code>ul.cfg</code> is missing or short: rename it to <code>ul.cfg</code> on a PC before you
 delete or rename another UL game, because that rewrites <code>ul.cfg.new</code>.</p>
+<p>A <code>ul.cfg</code> that ends in the middle of an entry is not changed at all. Its whole
+entries are listed, but those games cannot be renamed or deleted until the file
+is repaired on a PC.</p>
 <h2 id="ps1-images-use-separate-cores">PS1 images use separate cores</h2>
 <p>POPSTARTER uses <code>.VCD</code> images. Ember uses game folders and CUE-based disc
 selection, with optional <code>discs.txt</code> for multiple discs. PS2 image compression
