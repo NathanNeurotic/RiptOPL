@@ -21,7 +21,7 @@ class InstallTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
-        for folder in ("tools", ".github", "bin", "public", "copy"):
+        for folder in ("tools", ".github", "bin"):
             (self.root / folder).mkdir()
         shutil.copy(ROOT / "tools/ps2build_sdk.sh", self.root / "tools")
         lines = ["# comment line"]
@@ -31,16 +31,17 @@ class InstallTests(unittest.TestCase):
                 with zipfile.ZipFile(data, "w") as archive:
                     archive.writestr(name.replace(".zip", "/file"), name)
                 content = data.getvalue()
-            for source in ("public", "copy"):
-                (self.root / source / name).write_bytes(content)
             component = {"tool": "ps2build", "clang.zip": "llvm-toolchain"}.get(name, "sdk-core")
+            for folder in (f"release/{component}/releases/download/v1", f"copy/rel-ps2build-{component}-v1"):
+                (self.root / folder).mkdir(parents=True, exist_ok=True)
+                (self.root / folder / name).write_bytes(content)
             lines.append(f"{hashlib.sha256(content).hexdigest()} {component} v1 {name}")
         (self.root / ".github/ps2build-sdk.txt").write_text("\n".join(lines) + "\n")
-        # curl ends with "-o OUT URL", gh with "-p NAME -O OUT"
-        for tool, source, name in (("curl", "public", '$(basename "$3")'), ("gh", "copy", "$1")):
+        # curl ends with "-o OUT URL"; gh gets "release download TAG -R REPOSITORY -p NAME -O OUT"
+        for tool, copy in (("curl", 'while [ $# -gt 3 ]; do shift; done\ncp "release/${3#https://github.com/ps2build/}" "$2"'),
+                           ("gh", 'test "$4 $5" = "-R NathanNeurotic/old-ps2build-mirror" && cp "copy/$3/$7" "$9"')):
             script = self.root / "bin" / tool
-            script.write_text(f'#!/bin/sh\nwhile [ $# -gt 3 ]; do shift; done\necho {tool} >> "{self.root}/log"\n'
-                              f'cp "{self.root}/{source}/{name}" "${2 if tool == "curl" else 3}"\n')
+            script.write_text(f'#!/bin/sh\ncd "{self.root}" && echo {tool} >> log\n{copy}\n')
             script.chmod(0o755)
 
     def install(self, *options, token=""):
@@ -62,17 +63,20 @@ class InstallTests(unittest.TestCase):
         self.assertTrue((self.root / "sdk/clang/file").exists())
         self.assertIn("    llvm-toolchain: v1\n", (self.root / "sdk/versions.yaml").read_text())
 
-    def test_other_content_is_refused(self):
-        for source, token in (("public", ""), ("copy", "token")):
-            with (self.root / source / "core-llvm.zip").open("ab") as package:
-                package.write(b"changed")
-            self.assertNotEqual(self.install(token=token).returncode, 0, source)
-            self.assertFalse((self.root / "sdk").exists(), source)
-
     def test_the_private_copy_comes_first(self):
-        (self.root / "copy/tool").unlink()
         self.assertEqual(self.install(token="token").returncode, 0)
-        self.assertEqual((self.root / "log").read_text().split(), ["gh", "curl", "gh", "gh"])
+        self.assertEqual((self.root / "log").read_text().split(), ["gh", "gh", "gh"])
+
+    def test_other_content_is_refused(self):
+        (self.root / "copy/rel-ps2build-ps2build-v1/tool").unlink()
+        (self.root / "copy/rel-ps2build-sdk-core-v1/core-llvm.zip").write_bytes(b"changed")
+        self.assertEqual(self.install(token="token").returncode, 0)
+        self.assertEqual((self.root / "log").read_text().split(), ["gh", "curl", "gh", "gh", "curl"])
+        shutil.rmtree(self.root / "sdk")
+        (self.root / "release/sdk-core/releases/download/v1/core-llvm.zip").write_bytes(b"changed")
+        for token in ("", "token"):
+            self.assertNotEqual(self.install(token=token).returncode, 0)
+            self.assertFalse((self.root / "sdk").exists())
 
 
 class ListTests(unittest.TestCase):
@@ -81,7 +85,7 @@ class ListTests(unittest.TestCase):
         packages = [line for line in lines if not line.startswith("# ")]
         self.assertTrue(packages)
         for line in packages:
-            self.assertRegex(line, re.compile(r"[0-9a-f]{64} [a-z0-9-]+ v[0-9][0-9.]* [A-Za-z0-9._-]+"))
+            self.assertTrue(re.fullmatch(r"[0-9a-f]{64} [a-z0-9-]+ v[0-9][0-9.]* [A-Za-z0-9._-]+", line), line)
 
 
 if __name__ == "__main__":
