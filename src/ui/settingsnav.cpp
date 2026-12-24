@@ -402,7 +402,7 @@ static const char *navTabName(const NavTab *tab)
 constexpr int NAV_CHANGES = 12;
 struct NavChange
 {
-    int id, was;
+    int page, id, was; // ids repeat from page to page (dialogs.h)
     int labelId;
     const char *label;
 };
@@ -476,14 +476,22 @@ static int navRowKey(const struct UIItem *row, int asOpened)
     return (int)h;
 }
 
+// The open page's row in the change list, navChangeCount when it is not there.
+static int navFindChange(int id)
+{
+    int i = 0;
+
+    while (i < navChangeCount && (navChanges[i].id != id || navChanges[i].page != navCurrentTab()->page))
+        i++;
+    return i;
+}
+
 static void navNoteRow(const struct UIItem *ui, const struct UIItem *row)
 {
     const struct UIItem *item = navRowControl(row);
-    int i;
+    const int i = navFindChange(item->id);
 
-    for (i = 0; i < navChangeCount; i++) {
-        if (navChanges[i].id != item->id)
-            continue;
+    if (i < navChangeCount) {
         if (navRowKey(row, 0) == navChanges[i].was)
             navChanges[i] = navChanges[--navChangeCount]; // back to what it was
         return;
@@ -503,6 +511,7 @@ static void navNoteRow(const struct UIItem *ui, const struct UIItem *row)
             label = it;
     }
     NavChange *c = &navChanges[navChangeCount++];
+    c->page = navCurrentTab()->page;
     c->id = item->id;
     c->was = navRowKey(row, 1);
     c->labelId = label != NULL ? label->label.stringId : -1;
@@ -548,15 +557,13 @@ static int navBegan;            // a page reached its dialog (SettingsShell::sho
 // Returns whether anything is unsaved at all.
 static int navCountUnsaved(int *count)
 {
-    int n = navChangeCount, any = gSettingsShell.savePending(), i; // live: an editor opened from a row sets it too
+    int n = navChangeCount, any = gSettingsShell.savePending(); // live: an editor opened from a row sets it too
 
     for (const struct UIItem *row = navShown; row != NULL && row->type != UI_TERMINATOR; row = navNextRow(row)) {
         if (!navRowChanged(row))
             continue;
         any = 1;
-        const int id = navRowControl(row)->id;
-        for (i = 0; i < navChangeCount && navChanges[i].id != id; i++)
-            ;
+        const int i = navFindChange(navRowControl(row)->id);
         if (i == navChangeCount)
             n++;
         else if (navRowKey(row, 0) == navChanges[i].was)

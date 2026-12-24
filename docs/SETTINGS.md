@@ -316,7 +316,7 @@ protocol pick retain their previous SMB fallback.
 | Row | What it does | Key |
 | --- | --- | --- |
 | Ember Display Mode, Ember Timing, Ember Dithering, Ember Shading, Ember Controller | Global Ember defaults. A game's own Ember settings can override Timing, Dithering, Shading and Controller; Display Mode is global only. | `ember_display_mode`, `ember_timing`, `ember_dither`, `ember_shading`, `ember_controller` |
-| Ember GameID to MMCE | Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. Not needed while Ember saves to its own card files. | `ember_mmce_gameid` |
+| Ember GameID to MMCE | Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Not needed while Ember saves to its own card files. | `ember_mmce_gameid` |
 
 ### Drivers
 
