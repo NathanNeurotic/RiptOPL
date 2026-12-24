@@ -55,7 +55,7 @@ def require_supported_sdk():
     version = subprocess.check_output(["ps2build", "--version"], text=True).strip()
     parsed = release_key(version)
     if parsed is None or parsed < (False, MINIMUM_VERSION):
-        raise RuntimeError(f"ps2build v2026.10.13 or newer is required (found {version}); run ps2build update")
+        raise RuntimeError(f"ps2build v2026.10.13 or newer is required (found {version}); see docs/PS2BUILD-MIGRATION.md")
     # A successful CLI update can leave older core packages behind after a download failure.
     sdk = sdk_root()
     try:
@@ -65,7 +65,7 @@ def require_supported_sdk():
     except (OSError, ValueError, TypeError, KeyError, yaml.YAMLError):
         parsed_core = None
     if parsed_core is None or parsed_core < (False, MINIMUM_VERSION):
-        raise RuntimeError("sdk-core v2026.10.13 or newer is required for native POSIX sockets; run ps2build update")
+        raise RuntimeError("sdk-core v2026.10.13 or newer is required for native POSIX sockets; see docs/PS2BUILD-MIGRATION.md")
 
 
 def route_iop_links(ninja_file):

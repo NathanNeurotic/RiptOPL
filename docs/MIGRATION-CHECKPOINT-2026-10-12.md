@@ -4,8 +4,8 @@
 
 #74 merged as `15c440a5` after exact `72118cb5` head passed 46 checks/statuses,
 the expected PR publication skip, completed CodeRabbit coverage and manual
-source review. No actionable inline comments or unresolved review threads;
-[techwritescode](https://github.com/techwritescode) reviewer request verified. This branch is based on that merge.
+source review. No actionable inline comments or unresolved review threads.
+This branch is based on that merge.
 
 Adapt original #1013 / `5aa7e0df` through C++ `HddSource::launch`: resolve an
 unnamed autolaunch row's data LBA through the existing read-only HDL listing
@@ -33,8 +33,8 @@ remain open, together with SDK MMCE EOF status and console issue #63.
 #72 is merged as `d50a9c24`; #73 as `2d097b91`. The latter exact head
 `374e2d72` had 48 successful checks/statuses and the expected publication skip.
 Manual review verified installer idempotency, Mode 6 exclusion, failure cleanup
-and missing-patch-only scanning. No unresolved review threads or objections;
-[techwritescode](https://github.com/techwritescode) was requested. CodeRabbit was rate-limited and did not review
+and missing-patch-only scanning. No unresolved review threads or objections.
+CodeRabbit was rate-limited and did not review
 #73. The repository has no required-review rule; the manual review and tests
 established readiness, correcting older comments that treated bot quota as a gate.
 
@@ -346,7 +346,7 @@ No SDK deficiency or physical-console/RE4 causal acceptance is claimed.
 Base: IGR lifetime PR #42 merged at `9dc339bdc62021c54dfa295c6783af8673cb5ecb`.
 Its candidate compiler/host/32 configurations/three kits pass and all 35
 candidate packages verify. CodeRabbit completed review with no actionable
-comments; [techwritescode](https://github.com/techwritescode) reviewer request was verified, no human approval claimed.
+comments; no human approval claimed.
 Merged-source CI/package evidence belongs in issue #20.
 
 Adapt merged original #952 (`0cf08cc1`) through C++ menu navigation: page keys
@@ -412,8 +412,8 @@ Original production refreshed to `c5800e4ff026018c6bd10cca64fc2720a0e9eaad`.
 New QA credits and preserved RE4/VMC/IGR diagnostic evidence remain to adapt,
 alongside merged freeze diagnostics/About changes. Full RA commands/browser/
 ORBIT/HTTPS, peer verification, overlay changes, cache recovery, CJK/type labels,
-distribution and console acceptance remain open. Tag [techwritescode](https://github.com/techwritescode) with
-versions/reproduction/logs whenever a confirmed ps2build deficiency is found.
+distribution and console acceptance remain open. Report a confirmed ps2build
+deficiency with versions, reproduction and logs.
 
 ## Historical continuation: RA watch-list transfer integrity
 
@@ -772,7 +772,7 @@ replacement. Partial writes, interrupted saves and device-specific recovery need
 a separate implementation and fault-injection/hardware checks. POPS UDPFS
 launch/config/driver work and full RA/ORBIT parity remain in issue #20.
 
-SDK feedback was sent to [@techwritescode on PR #22](https://github.com/NathanNeurotic/RiptOPL/pull/22#issuecomment-6135955069):
+SDK feedback, noted in [PR #22](https://github.com/NathanNeurotic/RiptOPL/pull/22#issuecomment-6135955069):
 LLVM project-header dependency tracking, the confirmed missing POSIX socket
 entrypoints in both installed cglue archives, and unavailable PPC TTY package
 discovery. Local asset regeneration is an application preparation issue, not an
@@ -893,7 +893,7 @@ now reports `visibility: public`. Earlier notes call it the private migration re
   [PR #18](https://github.com/NathanNeurotic/RiptOPL/pull/18), base
   `rebuild/main` after PR #18 merged as `7a760cf9c1d45cbca9c6cc9a7df86dced221ad41`.
   Refresh remote refs and actual reviews before updating or retargeting it.
-  `techwritescode` is the requested reviewer; no submitted reviews were present.
+  No submitted reviews were present.
 - Other local migration checkouts/worktrees contain unrelated uncommitted work.
   Preserve them, especially `.codex\worktrees\public-transition\RiptOPL`.
 
