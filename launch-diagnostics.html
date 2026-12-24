@@ -213,9 +213,9 @@ First reproduce with a known complete card and record firmware/device state. A r
 comparison is more useful than repeatedly recreating cards. For POPStarter and Ember, follow
 <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/VCD.md">PS1 core and device restrictions</a> rather than applying PS2-core options.</p>
 <h3 id="when-riptopl-waits-for-the-card">When RiptOPL waits for the card</h3>
-<p>RiptOPL sends the GameID and starts the game, on every device and for Ember games
-too. It does not wait for the card to switch, and apps start without asking the
-card at all.</p>
+<p>RiptOPL sends the GameID and starts the game, on every device (for Ember games only
+with <strong>Ember GameID to MMCE</strong> on). It does not wait for the card to switch, and apps
+start without asking the card at all.</p>
 <p>One kind of launch can still wait: a game on the MMCE card itself, with either core, if
 the card does not answer at that moment or a VMC set for the game cannot be opened.
 RiptOPL waits up to 7.5 seconds for a silent card and up to 180 seconds for one
