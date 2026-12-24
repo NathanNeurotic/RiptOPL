@@ -45,7 +45,7 @@ PROGRAM = r'''
 #define ISO_GAME_NAME_MAX 160
 enum { GAME_FORMAT_OLD_ISO = 1, GAME_FORMAT_ISO };
 struct USBExtreme_game_entry_t { char record[64]; };
-struct bdm_device_data_t { char bdmDeviceRoot[256], bdmPrefix[BDM_PREFIX_MAX]; };
+struct bdm_device_data_t { char bdmDeviceRoot[256], bdmPrefix[BDM_PREFIX_MAX], bdmPrefixSetting[32]; };
 static char gBDMPrefix[32];
 static int gEnableFolderNav;
 static int reads, failing; // the first reads get no answer

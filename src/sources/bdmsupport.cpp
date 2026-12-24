@@ -241,12 +241,12 @@ void bdmSetLaunchDeviceBinding(struct cdvdman_settings_bdm *settings, const char
         settings->bdDeviceDriver[0] = '\0';
 }
 
-void bdmBuildGamePrefix(char *target, int targetLength, const char *deviceRoot)
+// The setting is noted with the path that is made from it: the menu can change it at any time.
+void bdmBuildGamePrefix(bdm_device_data_t *device)
 {
-    if (gBDMPrefix[0] != '\0')
-        snprintf(target, targetLength, "%s%s/", deviceRoot, gBDMPrefix);
-    else
-        snprintf(target, targetLength, "%s", deviceRoot);
+    snprintf(device->bdmPrefixSetting, sizeof(device->bdmPrefixSetting), "%s", gBDMPrefix);
+    snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), device->bdmPrefixSetting[0] ? "%s%s/" : "%s%s",
+             device->bdmDeviceRoot, device->bdmPrefixSetting);
 }
 
 // A listDir callback: counts what the scan would list: games, and with Folder Browsing on also folders.
@@ -279,9 +279,9 @@ static int bdmHasGames(const char *prefix)
 // CD and DVD folders under it and read only those (#870). NHDDL knows no prefix and lists them.
 void bdmFindLibrary(bdm_device_data_t *device)
 {
-    bdmBuildGamePrefix(device->bdmPrefix, sizeof(device->bdmPrefix), device->bdmDeviceRoot);
+    bdmBuildGamePrefix(device);
     // The prefix is asked again after the root: a drive that did not answer yet at first does by then.
-    if (gBDMPrefix[0] != '\0' && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot) && !bdmHasGames(device->bdmPrefix))
+    if (device->bdmPrefixSetting[0] && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot) && !bdmHasGames(device->bdmPrefix))
         snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), "%s", device->bdmDeviceRoot);
 }
 

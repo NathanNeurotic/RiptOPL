@@ -87,7 +87,7 @@ For missing games, check the **exFAT BDM list**, its transport/start settings an
 Check the game list and path before changing the disk:
 
 1. Verify you are viewing the **BDM HDD (exFAT)** source, rather than the APA HDD source. Both use an HDD icon.
-2. Check BDM start mode, the internal-HDD transport toggle, and **BDM Prefix Path**. An old configuration can point at a subfolder even when your files are at the root: games at the root are listed only while the subfolder holds none. A changed prefix is read as soon as the settings are applied.
+2. Check BDM start mode, the internal-HDD transport toggle, and **BDM Prefix Path**. An old configuration can point at a subfolder even when your files are at the root: games at the root are listed only while the subfolder holds none. A changed prefix is read as soon as the settings are applied; themes and languages under it may need a restart.
 3. Check the actual `DVD/` and `CD/` contents, image names/extensions, and the selected PS2/PS1 view. A VCD in `POPS/` or an Ember game in `EMBER/games/` belongs in the PS1 view.
 4. Refresh the source after applying settings. If the disk does not mount at all, check its partition/filesystem and sector size separately from game enumeration.
 5. Record the exact build suffix, core, settings and unchanged disk layout when comparing builds. Back up your settings before trying a clean configuration; deleting all settings loses useful evidence and is not a required installation step.

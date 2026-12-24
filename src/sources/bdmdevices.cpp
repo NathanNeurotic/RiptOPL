@@ -440,8 +440,7 @@ int bdmUpdateDeviceData(item_list_t *itemList)
         }
 
         snprintf(pDeviceData->bdmDeviceRoot, sizeof(pDeviceData->bdmDeviceRoot), "mass%d:", itemList->mode);
-        bdmBuildGamePrefix(pDeviceData->bdmPrefix, sizeof(pDeviceData->bdmPrefix), pDeviceData->bdmDeviceRoot);
-        snprintf(pDeviceData->bdmPrefixSetting, sizeof(pDeviceData->bdmPrefixSetting), "%s", gBDMPrefix);
+        bdmBuildGamePrefix(pDeviceData);
         folderReset(itemList->mode); // not before: the rows on screen are the old subfolder's until now
         LOG("[BDM DIAG] event=folder-reset reason=connect generation=%u itemList=%p mode=%d old=%u new=0\n",
             BdmGeneration, itemList, itemList->mode, pDeviceData->FoldersCreated);

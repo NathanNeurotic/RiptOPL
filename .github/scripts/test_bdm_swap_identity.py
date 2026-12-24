@@ -58,6 +58,7 @@ def function_text(source, signature):
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
 withheld = function_text(SUPPORT, 'int bdmPageWithheld(int bdmDeviceType)')
+library = function_text(SUPPORT, 'void bdmBuildGamePrefix(') + function_text(SUPPORT, 'void bdmFindLibrary(')
 fold = function_text(DEVICES, 'static unsigned int bdmFoldVolumeId(const unsigned int o[4])')
 fingerprint = (fold + function_text(DEVICES, 'unsigned int bdmVolumeId(int mode)') +
                function_text(DEVICES, 'unsigned int bdmFileVolumeId(int fd)') +
@@ -142,7 +143,7 @@ static int fileXioIoctl2(int fd, int cmd, void *, unsigned int, void *out, unsig
 }
 static item_list_t bdmDeviceList[BDM_MODE_LAST - BDM_MODE + 1];
 static int bdmReadDriverName(int, char *name, int size) { return snprintf(name, size, "%s", driver); }
-static void bdmBuildGamePrefix(char *out, int size, const char *root) { snprintf(out, size, "%s/", root); }
+static int bdmHasGames(const char *) { return 1; }
 static int bdmDetermineDeviceType(const char *name) { return strcmp(name, "sdc") == 0 ? BDM_TYPE_SDC : BDM_TYPE_USB; }
 static int bdmEffectiveStartMode() { return START_MODE_AUTO; }
 static int bdmTransportEnabled(int type) { return type != BDM_TYPE_USB || usbEnabled; }
@@ -162,6 +163,7 @@ App &app() { return a; }
 Library &library() { return l; }
 }
 @WITHHELD@
+@LIBRARY@
 @FINGERPRINT@
 @UPDATE@
 static void stick(unsigned int serial, unsigned int clusters) { volume[0] = serial; volume[2] = clusters; }
@@ -300,6 +302,12 @@ int main() {
     gBDMPrefix[0] = '\0';
     driver = "usb";
     assert(bdmUpdateDeviceData(&list) == 0 && !data.identityPending);
+    // Changed while the page waited for its first list, which takes the setting of that moment, then changed back: the
+    // folder in use is the other one, so the slot starts over.
+    snprintf(gBDMPrefix, sizeof(gBDMPrefix), "OPL");
+    bdmFindLibrary(&data);
+    gBDMPrefix[0] = '\0';
+    assert(bdmUpdateDeviceData(&list) == 1 && !strcmp(data.bdmPrefix, "mass0:"));
 
     // What a hidden.txt write compares: the volume the slot was identified as, none while that is unproven, none for
     // a slot with no device and none for a mode that is not BDM's...
@@ -326,7 +334,7 @@ int main() {
 
 if not failures:
     program = (PROGRAM
-               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
+               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@LIBRARY@', library).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'swap.cpp'
         exe = Path(tmp) / 'swap'
