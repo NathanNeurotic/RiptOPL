@@ -379,9 +379,10 @@ such drive.
 Creating the drive needs 40 GB of free space. A USB, SD or iLink drive needs it in one piece and has to be exFAT, because a
 file on FAT32 ends at 4 GB. It takes seconds there: RiptOPL reserves the space and writes only what a format writes. The
 rest of the file still holds what deleted files left in that space, so don't pass it on. On UDPFS **Files** the PC makes the
-space: that took 50 seconds with an SSD and can take minutes with a hard disk. **Back** stops it, and the game starts
-without the drive. If the power or the network goes out meanwhile, delete the unfinished `hdd0.img` on the PC (UDPFS) or
-let a PC check the drive for errors, as after any copy that was cut off. Then start the game again.
+space: that took 50 seconds with an SSD and can take minutes with a hard disk. Until it is done, don't copy another
+`hdd0.img` to that place. **Back** stops it, and the game starts without the drive. If the power or the network goes out
+meanwhile, delete the unfinished `hdd0.img` on the PC (UDPFS) or let a PC check the drive for errors, as after any copy
+that was cut off. Then start the game again.
 
 RiptOPL can't create the drive on MMCE. Copy one there that it created on another device, or make the image on a PC:
 [PCSX2](https://pcsx2.net/) creates the file (its settings, *Network & HDD*), and wLaunchELF, started in PCSX2, formats it
