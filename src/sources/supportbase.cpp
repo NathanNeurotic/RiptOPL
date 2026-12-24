@@ -1314,9 +1314,9 @@ int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_commo
     return effective;
 }
 
-// Writes the USBLD games of list, except excludeID, to path. 0 only when every entry was written and the
-// file closed cleanly: a buffered write can first fail at fclose.
-static int sbWriteULCfg(const char *path, base_game_info_t **list, int gamecount, int excludeID)
+// Writes the USBLD games of list, except excludeID, to path, then the tail of the old file. 0 only when
+// everything was written and the file closed cleanly: a buffered write can first fail at fclose.
+static int sbWriteULCfg(const char *path, base_game_info_t **list, int gamecount, int excludeID, const char *tail, size_t tailSize)
 {
     USBExtreme_game_entry_t GameEntry;
     int i, ok = 1;
@@ -1342,6 +1342,8 @@ static int sbWriteULCfg(const char *path, base_game_info_t **list, int gamecount
             ok = fwrite(&GameEntry, sizeof(GameEntry), 1, file) == 1;
         }
     }
+    if (ok && tailSize > 0)
+        ok = fwrite(tail, tailSize, 1, file) == 1;
 
     if (fclose(file) != 0)
         ok = 0;
@@ -1357,11 +1359,26 @@ static int sbWriteULCfg(const char *path, base_game_info_t **list, int gamecount
 // delete or rename, which rewrites ul.cfg.new). The menu shows no error; failures are logged.
 static int sbRebuildULCfg(base_game_info_t **list, const char *prefix, int gamecount, int excludeID)
 {
-    char path[256], staged[264];
+    char path[256], staged[264], tail[sizeof(USBExtreme_game_entry_t)];
+    size_t tailSize = 0;
     snprintf(path, sizeof(path), "%sul.cfg", prefix);
     snprintf(staged, sizeof(staged), "%s.new", path);
 
-    if (sbWriteULCfg(staged, list, gamecount, excludeID) != 0) {
+    // The piece of a record that was cut off at the end is no game in the list, but it can help to repair
+    // the file, so it is kept.
+    FILE *file = fopen(path, "rb");
+    if (file != NULL) {
+        while ((tailSize = fread(tail, 1, sizeof(tail), file)) == sizeof(tail))
+            ;
+        const int unread = ferror(file);
+        fclose(file);
+        if (unread) {
+            LOG("sbRebuildULCfg: %s cannot be read; left as it was\n", path);
+            return -1;
+        }
+    }
+
+    if (sbWriteULCfg(staged, list, gamecount, excludeID, tail, tailSize) != 0) {
         unlink(staged);
         LOG("sbRebuildULCfg: writing %s failed; %s left as it was\n", staged, path);
         return -1;
@@ -1379,7 +1396,7 @@ static int sbRebuildULCfg(base_game_info_t **list, const char *prefix, int gamec
     }
     if (rename(staged, path) == 0)
         return 0;
-    if (sbWriteULCfg(path, list, gamecount, excludeID) == 0) {
+    if (sbWriteULCfg(path, list, gamecount, excludeID, tail, tailSize) == 0) {
         unlink(staged);
         return 0;
     }

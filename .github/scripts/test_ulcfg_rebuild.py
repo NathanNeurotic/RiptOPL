@@ -9,7 +9,9 @@ This compiles the real span of src/sources/supportbase.cpp (sbRebuildULCfg throu
 host over a temporary folder, with fwrite, fclose and rename failures injected, and checks:
 
 - a rebuild writes the list through ul.cfg.new and leaves no staged file behind;
-- a failed write or close leaves ul.cfg byte for byte as it was, and no ul.cfg.new;
+- a failed write or close leaves ul.cfg byte for byte as it was, and no ul.cfg.new; so does a ul.cfg
+  that cannot be read to its end;
+- the piece of an entry that was cut off at the end of ul.cfg is still there afterwards (#870);
 - a driver that refuses to rename onto an existing file still gets the new list; one whose renames
   all fail gets ul.cfg written directly, and only if that fails too do the parts keep the name
   ul.cfg.new lists; a ul.cfg that can be neither replaced nor removed keeps the old list;
@@ -45,8 +47,10 @@ static char sbBrowseSub[FOLDER_SUB_MAX + 1];
 static u32 USBA_crc32(const char *s) { u32 h = 0; while (*s) h = h * 31 + (u8)*s++; return h; }
 @TYPES@
 #define LOG(...) ((void)0)
-static int failWrite, failClose, refuseOverwrite, failUnlink, failRenameAt = -1, failRenameAlso = -1, renames;
+static int failRead, failWrite, failClose, refuseOverwrite, failUnlink, failRenameAt = -1, failRenameAlso = -1, renames;
 static size_t fakeFwrite(const void *p, size_t s, size_t n, FILE *f) { return failWrite && --failWrite == 0 ? 0 : fwrite(p, s, n, f); }
+static size_t fakeFread(void *p, size_t s, size_t n, FILE *f) { return failRead ? 0 : fread(p, s, n, f); }
+static int fakeFerror(FILE *f) { return failRead || ferror(f); }
 static int fakeFclose(FILE *f) { int r = fclose(f); return failClose ? -1 : r; }
 static int fakeRename(const char *a, const char *b)
 {
@@ -57,6 +61,9 @@ static int fakeRename(const char *a, const char *b)
     return rename(a, b);
 }
 static int fakeUnlink(const char *a) { size_t n = strlen(a); return failUnlink && n >= 6 && !strcmp(a + n - 6, "ul.cfg") ? -1 : unlink(a); }
+#undef ferror
+#define fread fakeFread
+#define ferror fakeFerror
 #define fwrite fakeFwrite
 #define fclose fakeFclose
 #define rename fakeRename
@@ -66,6 +73,8 @@ static int fakeUnlink(const char *a) { size_t n = strlen(a); return failUnlink &
 #undef rename
 #undef fclose
 #undef fwrite
+#undef ferror
+#undef fread
 static char dir[256];
 static int failures;
 #define CHECK(c, m) do { if (!(c)) { printf("FAIL: %s\n", m); failures++; } } while (0)
@@ -88,6 +97,22 @@ int main(int argc, char **argv)
     failClose = 0; refuseOverwrite = 1;
     CHECK(sbRebuildULCfg(&list, dir, 3, 1) == 0 && fileSize("ul.cfg") == 2 * entry && fileSize("ul.cfg.new") < 0, "no rename onto an existing file still replaces the list");
     refuseOverwrite = 0;
+    sbRebuildULCfg(&list, dir, 3, -1);
+
+    char cfg[sizeof(dir) + 8], piece[40] = "Lost game", kept[sizeof(piece)] = "";
+    snprintf(cfg, sizeof(cfg), "%sul.cfg", dir);
+    FILE *f = fopen(cfg, "ab");
+    fwrite(piece, sizeof(piece), 1, f);
+    fclose(f);
+    failRead = 1;
+    CHECK(sbRebuildULCfg(&list, dir, 3, 1) == -1 && fileSize("ul.cfg") == 3 * entry + 40 && fileSize("ul.cfg.new") < 0, "an unreadable ul.cfg is left as it was");
+    failRead = 0;
+    CHECK(sbRebuildULCfg(&list, dir, 3, 1) == 0 && fileSize("ul.cfg") == 2 * entry + 40, "a cut-off entry at the end is kept");
+    f = fopen(cfg, "rb");
+    fseek(f, 2 * entry, SEEK_SET);
+    CHECK(fread(kept, sizeof(kept), 1, f) == 1 && memcmp(kept, piece, sizeof(piece)) == 0, "the cut-off entry is kept as it was");
+    fclose(f);
+    unlink(cfg);
     sbRebuildULCfg(&list, dir, 3, -1);
 
     char path[256], other[256];
