@@ -28,7 +28,7 @@ typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int64_t s64;
 enum { KEY_CIRCLE, KEY_CROSS, _STR_NEUTRINO_DRIVE_CREATING, _STR_CIRCLE, _STR_CROSS, _STR_CANCEL };
-enum { NOTHING, OPEN, RESERVE, WRITE, CANCEL, CLOSE, RENAME, AT_ONCE, THEIRS }; // what goes wrong
+enum { NOTHING, OPEN, REOPEN, RESERVE, WRITE, CANCEL, CLOSE, RENAME, AT_ONCE, THEIRS }; // what goes wrong
 static int fails, looks, writes, cleared, gSelectButton = KEY_CROSS;
 static s64 end, widest;
 
@@ -57,7 +57,7 @@ static int ps2Open(const char *path, int flags, int mode = 0)
         if ((flags & O_CREAT) && !(flags & O_APPEND) && !found)
             flags |= O_TRUNC;
     }
-    return fails == OPEN ? -1 : open(host(path), flags | O_LARGEFILE, mode);
+    return fails == OPEN || (fails == REOPEN && !(flags & O_CREAT)) ? -1 : open(host(path), flags | O_LARGEFILE, mode);
 }
 static int ps2Mkdir(const char *path, int mode) { return mkdir(host(path), mode); }
 static int ps2Unlink(const char *path) { return unlink(host(path)); }
@@ -124,7 +124,7 @@ int main(void)
             unlink(host(file));
         }
         for (fails = RENAME; fails >= NOTHING; fails--) {
-            if (!usb && (fails == RESERVE || fails == RENAME))
+            if (usb ? fails == REOPEN : fails == RESERVE || fails == RENAME)
                 continue;
             if (usb && fails != OPEN && there("mass0:/HDD")) // a power cut left this one
                 close(open(host("mass0:/HDD/hdd0.img.new"), O_WRONLY | O_CREAT, 0666));

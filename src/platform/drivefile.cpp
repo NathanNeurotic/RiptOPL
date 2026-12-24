@@ -97,20 +97,18 @@ bool driveFileCreate(const char *file)
     uLongf size = FORMATTED_BYTES;
     u8 *data = (u8 *)calloc(1, size); // zeros at first
     int fd = data != NULL ? open(name, O_WRONLY | O_CREAT | (fat ? O_TRUNC : O_APPEND), 0666) : -1;
-    if (fd >= 0 && !fat) { // the UDPFS servers ignore O_EXCL, but to append they never empty a file
-        close(fd);
-        fd = open(name, O_WRONLY);
-    }
-    if (fd >= 0 && lseek64(fd, 0, SEEK_END) != 0) { // this one is not ours
-        close(fd);
-        fd = -1;
-    }
-    if (fd < 0) {
+    if (fd < 0 || lseek64(fd, 0, SEEK_END) != 0) { // not there, or not ours
+        if (fd >= 0)
+            close(fd);
         free(data);
         return false;
     }
+    if (!fat) { // the UDPFS servers ignore O_EXCL, but to append they never empty a file
+        close(fd);
+        fd = open(name, O_WRONLY);
+    }
 
-    bool ok = !fat || fileXioIoctl2(ps2sdk_get_iop_fd(fd), BDM_IOCTL_RESERVE, (void *)&bytes, sizeof(bytes), NULL, 0) == BDM_IOCTL_RESERVE;
+    bool ok = fd >= 0 && (!fat || fileXioIoctl2(ps2sdk_get_iop_fd(fd), BDM_IOCTL_RESERVE, (void *)&bytes, sizeof(bytes), NULL, 0) == BDM_IOCTL_RESERVE);
     for (u32 sector = CLEAR_FROM; ok && sector < DRIVE_SECTORS; sector += step)
         ok = host::ui().progressId(_STR_NEUTRINO_DRIVE_CREATING, sector / (DRIVE_SECTORS / 100)) && putSectors(fd, sector, data, 2);
     ok = ok && putSectors(fd, DRIVE_SECTORS - 1, data, 1) && uncompress(data, &size, formatted, sizeof(formatted)) == Z_OK;
