@@ -99,9 +99,12 @@ static char *cdvdman_finddir(char *path, u32 *tocLBA, int *tocLength, int layer)
     }
 
     // The path table does not say how long the directory is. The first record of a directory, its own, does: its name is
-    // one 0. In a rebuilt image that still has its old path table, anything can be there by now.
-    if (!cdvdman_readtoc(*tocLBA) || own->filenameLength != 1 || own->filename[0] != 0)
+    // one 0. In a rebuilt image that still has its old path table, anything can be there by now, and the search would go
+    // on for as many sectors as that says.
+    if (!cdvdman_readtoc(*tocLBA) || own->length < 34 || !(own->fileProperties & 2) || own->filenameLength != 1 || own->filename[0] != 0)
         return NULL;
+    if (mediaLsnCount && own->fileSize / 2048 > mediaLsnCount - *tocLBA)
+        return NULL; // longer than the rest of the disc
     *tocLength = own->fileSize;
 
     return path;

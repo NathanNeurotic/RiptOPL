@@ -106,6 +106,7 @@ def ingame_source():
 enum { SCECdErNO = 0, SCECdPS2CD = 0x12, SCECdPS2CDDA };
 static struct { struct { int flags, media; } common; } cdvdman_settings;
 static unsigned char cdvdman_buf[2048];
+static u32 mediaLsnCount = sizeof(disc) / 2048;
 static int read_error;
 static int sceCdRead(u32 lsn, u32 count, void *buffer, void *mode)
 {

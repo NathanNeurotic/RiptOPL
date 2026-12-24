@@ -258,17 +258,35 @@ class PathTableTests(unittest.TestCase):
     def test_a_table_that_is_out_of_date(self):
         # A rebuilt image can keep the table of the original, and have a video where a removed directory was.
         # What stands there must not become a length: the game would wait for thousands of sectors to be read.
-        own = dir_record(b'\0', 299, 1 << 30, 2)
+        size = 1000 * 2048  # there is room for that many sectors behind it
+        own = dir_record(b'\0', 299, size, 2)
         for name, data in {
             'a video': bytes(range(1, 256)) * 8,
             'nothing': b'',
-            'a record of something else': dir_record('F', 299, 1 << 30, 2) + own,
-            'the record of the directory above': dir_record(b'\1', 299, 1 << 30, 2) + own,
+            'a record of something else': dir_record('F', 299, size, 2) + own,
+            'the record of the directory above': dir_record(b'\1', 299, size, 2) + own,
+            'a record without a name': dir_record(b'', 299, size, 2) + own,
+            'a record without a length': b'\0' + own[1:],
+            'a record too short for its name': b'\x21' + own[1:],
+            'the record of a file': dir_record(b'\0', 299, size) + own,
+            'a directory longer than the disc': dir_record(b'\0', 299, 1 << 30, 2),
         }.items():
             image = dvd9()
             image[257] += table_record('OLD', 299, 1)
             image[299] = data
-            self.assertEqual(self.search(image, '\\OLD\\F007.DAT;1'), ('none', [261, 257, 299]), name)
+            with self.subTest(name):
+                self.assertEqual(self.search(image, '\\OLD\\F007.DAT;1'), ('none', [261, 257, 299]))
+
+    def test_a_directory_at_the_end_of_the_disc(self):
+        for size, found in ((2048, '300 7 F007.DAT;1'), (4096, 'none')):
+            image = {
+                16: descriptor(22, 18),  # says the disc has 800 sectors
+                18: table_record(b'\0', 22, 1) + table_record('OLD', 799, 1),
+                22: directory(22, 2048),
+                799: directory(799, size, dir_record('F007.DAT;1', 300, 7)),
+            }
+            with self.subTest(size=size):
+                self.assertEqual(self.search(image, '\\OLD\\F007.DAT;1', media=CD)[0], found)
 
     def test_read_errors_end_the_search(self):
         # A failed read leaves the sector before it in the buffer. The table's own bytes must not become the
