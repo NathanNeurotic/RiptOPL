@@ -245,10 +245,10 @@ Contributor:
   - Joivsami - the "Fake DS4 Workaround" option, which starts non-official DualShock 4 pads
     the way a PC does, in the OPL menu and in PADEMU.
 
-ps2build C++ edition:
+SDK and toolchain:
 
-  - This repository, built on ps2build in collaboration with techwritescode.
-    https://git.techwritescode.dev/techwritescode/PSUManager
+  - RiptOPL is built with the ps2build SDK and toolchain by techwritescode.
+    https://github.com/ps2build
 
 Special and sincere thanks to:
 

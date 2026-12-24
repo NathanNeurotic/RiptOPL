@@ -89,9 +89,7 @@ modules via #include), src/core/lang_internal.c (generated), src/platform/md5.c 
 carry extern "C": modules/isofs/zso.h, modules/ds34bt/ee/libds34bt.h, modules/ds34usb/ee/libds34usb.h,
 hddReadSectors in include/hdd.h. The Makefile can no longer build src/ (no .cpp rule).
 Original plan (written before ps2build was installed) follows. ps2build v2026.09.29 (sdk-core v2026.09.29.1,
-sdk-world v2026.09.30). Reference: `ps2build explain`. Install:
-`curl -sSfL https://git.techwritescode.dev/ps2/install/raw/branch/master/install.sh | sh`
-(glibc Linux only, no Alpine; installs to `~/.local/share/ps2build`, no other deps).
+sdk-world v2026.09.30; glibc Linux only, no Alpine). Reference: `ps2build explain`.
 
 ## ps2build model (from `ps2build explain`)
 - `ps2.yaml` (or `ps2workspace.yaml` with `members:` for several projects in one ninja graph).
