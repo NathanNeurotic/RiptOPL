@@ -53,6 +53,11 @@ static int part_read(struct block_device *bd, u64 sector, void *buffer, u16 coun
     if ((part == NULL) || (part->bd == NULL))
         return -1;
 
+    // RiptOPL: a damaged table can place a partition so far out that these sums wrap around to a sector
+    // at the start of the drive.
+    if (sector + bd->sectorOffset < sector || sector + bd->sectorOffset + count < count)
+        return -1;
+
 #ifdef DEBUG
     u64 finalSector = sector + bd->sectorOffset;
     DEBUG_U64_2XU32(finalSector);

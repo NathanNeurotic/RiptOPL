@@ -200,6 +200,12 @@ int main(void)
     assert(p->write(p, 36, buf, 4) == 4 && last_io_sector == 44);
     assert(p->write(p, 0xFFFFFFFFFFFFFFFFull, buf, 2) < 0); /* no wrap-around */
 
+    /* A damaged GPT inside a partition can ask for sectors so far out that adding the partition's start (8) or
+       the count wraps: the driver must not be asked for a sector at the start of the drive instead. */
+    assert(p->read(p, 0ull - 13, buf, 4) == -5 && last_io_sector == 0ull - 5); /* ends just below 2^64: the driver's */
+    assert(p->read(p, 0ull - 11, buf, 4) == -1 && last_io_sector == 0ull - 5);
+    assert(p->read(p, 0ull - 8, buf, 1) == -1 && last_io_sector == 0ull - 5);
+
     /* MBR on a drive past 2 TiB: the ATA driver reports 0xffffffff sectors there, and a maximum-size
        MBR partition (1 MiB to the 2 TiB mark) ends one sector beyond that. It must still mount; a
        "whole partition fits the device" check would hide the entire drive. */

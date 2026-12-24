@@ -37,7 +37,8 @@ against a simulated device and fails on the SDK original):
    divisor for a device reporting a sector size of 0 or above 1 MB before the refusal was reached.
 3. src/part_driver.c: part_write refuses I/O outside the partition (overflow-safe), so a filesystem
    claiming more sectors than its partition cannot write into the next one. Reads are the SDK's (#870:
-   refusing them hid the games past the partition's end). For the write bound,
+   refusing them hid the games past the partition's end), except where a damaged table makes the sum
+   with the partition's start wrap around to the start of the drive. For the write bound,
    src/part_driver_gpt.c now treats last_lba as inclusive (the SDK made every GPT partition one
    sector short, which that bound would otherwise turn into a last sector no one can write).
 4. src/part_driver_gpt.c (#653): an unused entry (all-zero type GUID) marks only itself, so the scan
