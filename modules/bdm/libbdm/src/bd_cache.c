@@ -106,8 +106,10 @@ static int _read(struct block_device *bd, u64 sector, void *buffer, u16 count)
     DEBUG_U64_2XU32(sector);
     M_DEBUG("%s(0x%08x%08x, %d)\n", __FUNCTION__, sector_u32[1], sector_u32[0], count);
 
-    if (count >= SECTORS_PER_BLOCK || GetThreadId() == bdm_thread_id || (c = _get_cache()) == NULL) {
+    if (count >= SECTORS_PER_BLOCK || sector + count < sector || GetThreadId() == bdm_thread_id || (c = _get_cache()) == NULL) {
         // Do a direct read
+        // RiptOPL: also at the last 64-bit sector, which a damaged partition table can ask for: the sum wraps to 0
+        // there, and _contains would find that in any block. The driver refuses the read.
         return d->bd->read(d->bd, sector, buffer, count);
     }
 

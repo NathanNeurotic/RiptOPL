@@ -292,6 +292,9 @@ void Gui::handleOp(struct gui_update_t *item)
             item_list_t *list = (item_list_t *)item->menu.menu->userdata;
             if (list != NULL)
                 mode = list->mode;
+            // A list opens at its top, whichever row came first. A user who has already moved stays where they are.
+            if (!item->menu.preserveSelection && !item->menu.menu->remindLast && item->menu.menu->current == item->menu.menu->submenu)
+                item->menu.menu->current = NULL;
             submenuSort(item->menu.subMenu, mode);
         }
             item->menu.menu->submenu = *item->menu.subMenu;
@@ -303,7 +306,7 @@ void Gui::handleOp(struct gui_update_t *item)
                 item->menu.menu->last = tail;
             }
 
-            if ((!item->menu.preserveSelection && !item->menu.menu->remindLast) || item->menu.menu->current == NULL)
+            if (item->menu.menu->current == NULL)
                 item->menu.menu->current = item->menu.menu->submenu;
 
             item->menu.menu->pagestart = item->menu.menu->current;

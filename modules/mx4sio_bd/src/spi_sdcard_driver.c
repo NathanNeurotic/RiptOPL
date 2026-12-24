@@ -588,9 +588,13 @@ int spisd_read(struct block_device *bd, uint64_t sector, void *buffer, uint16_t 
     uint16_t results = 0;
     uint16_t retries = 0;
 
+    /* The command has 32 bits, for sectors or on older cards for bytes. A damaged file system can ask for
+     * more: cut to them it is another sector. */
+    const uint64_t end = sdcard.card_type == CARD_TYPE_SDV2HC ? 0x100000000ULL : 0x800000;
+
     (void)bd;
 
-    if (count == 0)
+    if (count == 0 || sector >= end || count > end - sector)
         return 0;
 
     if ((uintptr_t)buffer & 3) {

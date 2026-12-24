@@ -129,7 +129,7 @@ even when **Send GameID on Launch** is **Off**.
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| BDM Prefix Path | A folder on BDM devices that holds the game folders. | `usb_prefix` |
+| BDM Prefix Path | A folder on BDM devices that holds the game folders. A device that has no game there but some at its root is used from its root. With Browse Folders in Game List on, a folder there counts as a game. | `usb_prefix` |
 | ETH Prefix Path | A folder on the SMB share or NFS export that holds the game folders. | `eth_prefix` |
 
 ### Drives

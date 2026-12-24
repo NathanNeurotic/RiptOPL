@@ -53,9 +53,9 @@ static int part_read(struct block_device *bd, u64 sector, void *buffer, u16 coun
     if ((part == NULL) || (part->bd == NULL))
         return -1;
 
-    // RiptOPL: stay inside the partition. A filesystem whose boot sector claims more sectors than
-    // its partition holds would otherwise read (and, below, write) into the partition after it.
-    if (sector > bd->sectorCount || count > bd->sectorCount - sector)
+    // RiptOPL: a damaged table can place a partition so far out that these sums wrap around to a sector
+    // at the start of the drive.
+    if (sector + bd->sectorOffset < sector || sector + bd->sectorOffset + count < count)
         return -1;
 
 #ifdef DEBUG
@@ -74,7 +74,8 @@ static int part_write(struct block_device *bd, u64 sector, const void *buffer, u
     if ((part == NULL) || (part->bd == NULL))
         return -1;
 
-    // RiptOPL: never write past the partition end into a neighbouring partition.
+    // RiptOPL: never write past the partition end into a neighbouring partition. Reads are not held to
+    // it: a partition table can give less than the file system in it uses, and a read harms nothing.
     if (sector > bd->sectorCount || count > bd->sectorCount - sector)
         return -1;
 

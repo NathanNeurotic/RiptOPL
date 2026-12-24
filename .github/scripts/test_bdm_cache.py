@@ -94,7 +94,7 @@ int thread = 1, bdm_thread_id = 2;
 static int dev_read(struct block_device *bd, u64 sector, void *buffer, u16 count)
 {
     device_reads++;
-    if (sector + count > DISK_SECTORS)
+    if (sector >= DISK_SECTORS || count > DISK_SECTORS - sector)
         return -5; /* past the end: the drivers return -EIO */
     for (u64 s = sector; s < sector + count; s++)
         if ((int)s >= fail_from && (int)s <= fail_to)
@@ -192,6 +192,11 @@ int main(void)
     /* The last sectors of the device: the 8-sector refill runs past the end, the read must not. */
     assert(bd->read(bd, DISK_SECTORS - 2, buf, 1) == 1 && is_sector(buf, DISK_SECTORS - 2));
     assert(bd->read(bd, DISK_SECTORS - 1, buf, 1) == 1 && is_sector(buf, DISK_SECTORS - 1));
+
+    /* The last 64-bit sector, from a damaged partition table: sector + 1 wraps to 0, which lies before the end of
+       every block. The device must answer, not a block of the cache. */
+    before = device_reads;
+    assert(bd->read(bd, 0xffffffffffffffffULL, buf, 1) == -5 && device_reads == before + 1);
 
     /* Writes still invalidate: after a write through the cache, a read sees the new bytes. */
     assert(bd->read(bd, 200, buf, 1) == 1);

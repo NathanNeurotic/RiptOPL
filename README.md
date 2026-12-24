@@ -982,7 +982,8 @@ If RiptOPL says *Could not open the CD or DVD folder in mass0: (error 5)*, neith
 the path it names (the device plus your BDM Prefix Path, if set). Error 5 is an I/O error (check the
 device on a PC), 2 means the folder is missing and couldn't be created, 13 is access denied. An empty
 folder never shows this: RiptOPL creates `CD` and `DVD` itself and simply lists nothing. It scans once
-and does not retry in the background; press **Select** on that page to scan again. Details:
+and does not retry in the background; press **Select** on that page to scan again. With a **BDM Prefix Path**
+set, games at the root of a device are listed only if there is none under that path. Details:
 [Troubleshooting](https://nathanneurotic.github.io/RiptOPL/troubleshooting.html#ps2-folders-unreadable).
 
 ### The menu works, but launching a game loses the picture
