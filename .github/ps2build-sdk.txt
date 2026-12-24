@@ -1,0 +1,14 @@
+# The ps2build SDK that RiptOPL builds with: SHA-256, component, version and file of every package.
+# tools/ps2build_sdk.sh installs these files and refuses any other content.
+# sdk-world must be v0.2.0 or newer: the first release with the ogg and vorbis packages RiptOPL links.
+cb349320503f7ea733974f061d030f99598df0d9601c3c20602ba0e6d753d73b ps2build v1.0.0 ps2build-v1.0.0-linux-amd64
+e9ac0eda3da26216b4f7c42ccaf55c1c63f41ff45d8e7e9ef64f9e2399b72d2d cmake v1.0.0 cmake-v1.0.0.zip
+bcd1ec76407b0e841d9f4c34abfd4349eea7e88479a2cb44ce09ac98311580a4 ninja v1.13.2 ninja-v1.13.2-linux-amd64.zip
+2d269602ceddd5c430e22f92350dbbab495a14cce3b4acbe04361f522a2d5b9c toolchain v2026.11.04 ps2-toolchain-2026.11.04-linux-amd64.zip
+f3aaa7ec62e1bbdc1b2d1f97c92cea9147cf099320051fea5e4665bd62ae2904 tools v2026.11.04 tools-v2026.11.04-linux-amd64.zip
+1fafb3b09d8e40bf6e4b4b1a406d640d3cc34f6b94214e7241f379dcfa601886 vcl v2026.11.04 vcl-v2026.11.04-linux-amd64.zip
+60160b642dd7f046eaf98389e49b169e1646f662bd3cbcee30652e9c4de34c44 sdk-core v0.1.0 sdk-core-v0.1.0-gcc.zip
+26ac807949483e39cd2726f14029e63fe631f28238c568c95930830bedf31b30 sdk-core v0.1.0 sdk-core-v0.1.0-llvm.zip
+4b6854e6e21b2a03d1bb7594d1682679b47b553267e5c8c10a8b1862e5b2300c sdk-world v0.2.0 sdk-world-v0.2.0-gcc.zip
+d43e1d5f4508cecf399c6e5b515e75d565fe4c7eba5f440e41356e72b94585da sdk-world v0.2.0 sdk-world-v0.2.0-llvm.zip
+6c751ad00512307c41f9823f39138f7c9098902b08bc17334fdd0d783508bcab llvm-toolchain v1.0.0 ps2-llvm-toolchain-1.0.0-linux-amd64.zip

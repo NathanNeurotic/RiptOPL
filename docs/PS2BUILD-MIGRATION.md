@@ -13,20 +13,19 @@ outputs and cannot be published as the three standard release kits.
 Status: MAIN FLAVOUR PORTED (GSM1080P + PADEMU, no debug/RA/IGS/RTL/DTL). Other flavours still
 need SDK definitions; the legacy Makefile cannot compile the converted C++ sources. Build:
 
-    sh tools/ps2build_sdk.sh ~/.local/share/ps2build    # the pinned ps2build SDK (--llvm adds LLVM)
+    sh tools/ps2build_sdk.sh ~/.local/share/ps2build    # the listed ps2build SDK, into a new folder (--llvm adds LLVM)
     tools/assets.py all            # translations, lwNBD, bin2c blobs, asm/opl_version.h
     python3 tools/build.py         # -> build/bin/riptopl-packed.elf
 
 ### GCC and LLVM setup (PR #18 and follow-up)
 
-The LLVM source compatibility changes are in PR #18. Use the releases pinned in
-`.github/ps2build-sdk.env` or newer. sdk-world must be `v0.2.0` or newer: the first
-release with the ogg and vorbis packages RiptOPL links.
-The default suite update does not install the optional LLVM compiler:
+The LLVM source compatibility changes are in PR #18. Use the versions listed in
+`.github/ps2build-sdk.txt`. sdk-world must be `v0.2.0` or newer: the first
+release with the ogg and vorbis packages RiptOPL links. `tools/ps2build_sdk.sh` installs them on
+Linux; elsewhere install each one by its version, llvm-toolchain only for the LLVM builds:
 
 ```sh
-ps2build update
-ps2build update llvm-toolchain
+ps2build update sdk-core --version v0.1.0    # and so on for the other packages
 python tools/assets.py all
 python tools/build.py --toolchain gcc --out-dir build/gcc
 python tools/build.py --toolchain llvm --out-dir build/llvm
@@ -69,27 +68,14 @@ Emulator-tested through the C++ conversion (builds up to IoQueue/ArtQueue confir
 Sources under src/ are now C++ (see CPP-CONVERSION-PLAN.md), so the Makefile can no longer build them.
 
 CI (GitHub Actions):
-- Every ps2build job builds with the SDK pinned in `.github/ps2build-sdk.env`: every component and llvm-toolchain
-  at an exact release, so `tools/ps2build_sdk.sh --resolve` makes no network call. (Until
-  November 2026 each job asked git.techwritescode.dev's release API for the newest version of 11 packages: about 70
-  jobs per push, 20k to 70k requests a day on tech's server.) The SDK cached under the pinned versions is restored; an
-  older cached SDK is updated in place (`ps2build update <component> --version <tag>` for what changed); with nothing
-  cached it is installed from the official GitHub releases ([github.com/ps2build](https://github.com/ps2build); the
-  old host git.techwritescode.dev is gone since November 2026). Only when they fail is the private
-  [NathanNeurotic/old-ps2build-mirror](https://github.com/NathanNeurotic/old-ps2build-mirror) release named by
-  `PS2BUILD_SDK_TAG` installed, checked against its `SHA256SUMS` (whose own hash is pinned too). With no mirror
-  release pinned, the newest one is taken; when it does not hold the pinned versions it gets a warning and is not
-  cached under them. `PS2BUILD_HOME` points at `$GITHUB_WORKSPACE/.ps2dev`.
-- `ps2build-sdk-watch.yml` is the only job that asks the release API: once a week (Mondays, 16:17 UTC), one request
-  per package. When something is newer it caches the new SDK on rebuild/main (one install per toolchain, so the ~70
-  build jobs restore it instead of downloading it), pushes the bumped pins with the matching mirror release to the
-  `ci/ps2build-sdk-watch` branch, opens a draft pull request and starts the four SDK workflows on that branch. It
-  never merges. To stay on a release after a broken upstream one, name the package in `PS2BUILD_SDK_HOLD`.
-  `.github/scripts/test_ps2build_sdk_watch.py` fails when a version in the pin file is left unpinned.
-- The mirror may be a private repository. The SDK step then reads it through the GitHub API with the
-  `PS2BUILD_MIRROR_TOKEN` repository secret (a fine-grained token with read-only Contents access to the mirror only),
-  passed as `PS2BUILD_SDK_MIRROR_TOKEN`. Without the secret (pull requests from forks never get it) it uses the public
-  download links, so a private mirror is then unreachable and only the official server is used.
+- Every ps2build job sets up its SDK with `.github/actions/ps2build-sdk`: the copy cached from rebuild/main, or on a
+  cache miss the packages listed in `.github/ps2build-sdk.txt`, installed by `tools/ps2build_sdk.sh`. The list names
+  each package's SHA-256 and the script refuses any other content. The packages come from the private
+  [NathanNeurotic/old-ps2build-mirror](https://github.com/NathanNeurotic/old-ps2build-mirror), read with the
+  `PS2BUILD_MIRROR_TOKEN` repository secret (a fine-grained token with read-only Contents access to the mirror only).
+  Pull requests from forks never get the secret; they use the cache or the ps2build releases.
+- To change a version, edit its lines in `.github/ps2build-sdk.txt`. The new package also has to be in the mirror, in
+  the release `rel-ps2build-<component>-<version>`.
 - `flavours.yml` builds the main flavour only; the PS2DEV/OFFICIAL x PINNED/ROLLING container matrix, DIAG and RA are gone until
   `ps2.yaml` can express them. A transient HTTP/2 stream error while downloading the toolchain was seen once (re-run fixed it).
 - `check-format.yml` (clang-format 12 on `.h`/`.c`): `tests/host` is ignored; headers must be formatted with clang-format 12.

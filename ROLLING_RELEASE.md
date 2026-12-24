@@ -32,7 +32,7 @@ testing the actual devices, launch cores, VMC and IGR paths on a PS2.
 
 ## Build and package
 
-Install/update the pinned SDK and assets, then build from the repository root:
+Install the SDK (into a folder that does not exist yet) and the assets, then build from the repository root:
 
 ```sh
 SDK="${PS2BUILD_HOME:-$HOME/.local/share/ps2build}"
