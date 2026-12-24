@@ -7,6 +7,7 @@
 #include "include/opl.h"
 #include "include/diaglog.h" // the hardware log, DIAG.TXT (RIPPS2 build 115)
 #include "include/pad.h"
+#include "include/config.h"
 #include "include/padmanager.h"
 #include "include/ioman.h"
 #include <libpad.h>
@@ -1341,4 +1342,33 @@ void padSetRemoteSource(unsigned int (*source)(void))
 void padRumbleFlush(void)
 {
     gPads.rumbleFlush();
+}
+
+// DS4 clone start-up (bit 27 of the PADEMU settings; in games it reaches the pademu module, see
+// modules/pademu). Here it is the OPL menu's own pad driver: the bit of the GLOBAL settings.
+void padApplyDs4CloneOption(int padEmuSettings)
+{
+#ifdef PADEMU
+    // Only the USB pad driver has this option; the Bluetooth and network sources ignore it.
+    const int usbMode = (padEmuSettings & 0xFF) == 0;
+    ds34usb_set_options((u8)(usbMode ? ((padEmuSettings >> 27) & 1) : 0));
+#else
+    (void)padEmuSettings;
+#endif
+}
+
+void padApplyDs4CloneFromConfig(void)
+{
+#ifdef PADEMU
+    int settings = 0;
+    int enabled = 0;
+    config_set_t *configGame = configGetByType(CONFIG_GAME);
+
+    if (configGame != NULL) {
+        configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &settings);
+        configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &enabled);
+    }
+    // Same rule as the dialog: the option only counts while Controller Emulation is on.
+    padApplyDs4CloneOption(enabled ? settings : 0);
+#endif
 }

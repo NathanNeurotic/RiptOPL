@@ -242,6 +242,9 @@ Contributor:
 
   - matcxz - the README navigation and collapsible sections contribution (PR #855).
 
+  - Joivsami - the "Fake DS4 Workaround" option, which starts non-official DualShock 4 pads
+    the way a PC does, in the OPL menu and in PADEMU.
+
 ps2build C++ edition:
 
   - This repository, built on ps2build in collaboration with techwritescode.
@@ -397,3 +400,4 @@ row has no confirmed public profile):
   Rmarinho01           https://github.com/Rmarinho01
   MrSlopster           https://github.com/MrSlopster
   matcxz               https://github.com/matcxz
+  Joivsami             https://github.com/Joivsami
