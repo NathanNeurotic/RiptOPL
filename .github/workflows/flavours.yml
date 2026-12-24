@@ -34,7 +34,7 @@ jobs:
           python3 .github/scripts/test_release_editions.py
           python3 .github/scripts/test_ps2build_configurations.py
           python3 .github/scripts/test_download.py
-          python3 .github/scripts/test_ps2build_sdk_watch.py
+          python3 .github/scripts/test_ps2build_sdk.py
           python3 .github/scripts/test_reset_failure_lifecycle.py
           python3 .github/scripts/test_iop_pad.py
           python3 .github/scripts/test_igr_pad_lifetime.py
@@ -493,53 +493,22 @@ jobs:
 
   build-flavour:
     # The Makefile can no longer build src/ (it is C++ now); ps2build is the build. It brings its own
-    # toolchain, so the PS2DEV/OFFICIAL x PINNED/ROLLING container matrix is gone: tools/ps2build_sdk.sh
-    # installs the newest SDK (.github/ps2build-sdk.env lists the components), and BUILD-MANIFEST.txt records
-    # what it installed.
+    # toolchain (.github/ps2build-sdk.txt lists its packages), so the PS2DEV/OFFICIAL x PINNED/ROLLING container
+    # matrix is gone, and BUILD-MANIFEST.txt records what was installed.
     # The RA and DIAG flavours return when ps2.yaml can express them.
     runs-on: ubuntu-24.04
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      # Experiment: the toolchain download dies with HTTP/2 "stream error ... INTERNAL_ERROR" / HTTP 521 from the
-      # Cloudflare-fronted host on GitHub runners only. Force ps2build (Go) onto HTTP/1.1 to see whether it is the
-      # h2 stream that gets reset.
-      GODEBUG: http2client=0
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # The ps2build SDK pinned in .github/ps2build-sdk.env (bumped by ps2build-sdk-watch.yml once a week):
-      # resolving it makes no network call. The SDK cached under those versions is restored, else an older
-      # cached SDK is updated in place, else it is installed: from the official GitHub releases, or when they fail
-      # from the pinned NathanNeurotic/old-ps2build-mirror release. Then it is cached. A mirror fallback that does
-      # not hold the pinned versions is never cached under them.
-      - name: Resolve the pinned ps2build SDK
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        id: sdk
-        run: sh tools/ps2build_sdk.sh --resolve "$RUNNER_TEMP/ps2build-sdk.env"
-      - name: Restore the ps2build SDK
-        id: sdk-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Set up the SDK
+        uses: ./.github/actions/ps2build-sdk
         with:
-          path: ${{ github.workspace }}/.ps2dev
-          key: ps2build-sdk-${{ runner.os }}-gcc-${{ steps.sdk.outputs.key }}
-          restore-keys: ps2build-sdk-${{ runner.os }}-gcc-
-      - name: Install the ps2build SDK
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        run: sh tools/ps2build_sdk.sh "$PS2BUILD_HOME"
-
-      - name: Cache the ps2build SDK
-        # Saved only from rebuild/main: a pull request that misses the cache must not add a second, different
-        # SDK under the same key, which later jobs of that pull request would restore instead.
-        if: ${{ github.ref == 'refs/heads/rebuild/main' && steps.sdk-cache.outputs.cache-hit != 'true' && env.PS2BUILD_SDK_STALE != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/.ps2dev
-          key: ps2build-sdk-${{ runner.os }}-gcc-${{ steps.sdk.outputs.key }}
+          token: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
 
       - name: Assets (translations, lwNBD, embedded blobs, version)
         run: tools/assets.py all
