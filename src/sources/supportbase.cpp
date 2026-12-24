@@ -1448,6 +1448,7 @@ void sbDelete(base_game_info_t **list, const char *prefix, const char *sep, int 
 
     if (!sbCanChange(game, prefix))
         return;
+    // The parts go before the entry in ul.cfg: on a full drive the new list needs the space they give back.
     for (part = 0; part < game->parts; part++) {
         sbCreatePath(game, path, prefix, sep, part);
         unlink(path);
