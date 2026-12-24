@@ -4,7 +4,7 @@ The extractor reads SYSTEM.CNF from the ISO9660 filesystem of a POPStarter VCD (
 2352-byte BIN, a cooked 2048-byte ISO and a CUE sheet's data-track FILE. It never invents an ID from a
 folder or file name. Ember's Game ID is disc 1's: the first discs.txt entry when the folder has one (not
 whichever CUE readdir lists first), else the image Ember itself would pick. It goes on screen as the barcode
-and to the MMCE cards, each only when its own setting is on.
+and to the MMCE cards, each only when its own setting is on. The cards need Ember GameID to MMCE as well (#874).
 """
 from pathlib import Path
 import re
@@ -51,7 +51,7 @@ constexpr int RETROGEM_GAMEID_MAX = 13;
 @CONSTANTS@
 @DISC_TYPE@
 @EXTS@
-static int gPopstarterRetroGemGameID = 1, gMMCEEnableGameID;
+static int gPopstarterRetroGemGameID = 1, gMMCEEnableGameID, gEmberMmceGameID;
 static char shown[32], sent[32];
 static int shownCount, sentCount;
 /* As the real one: nothing leaves with the setting off. */
@@ -142,17 +142,24 @@ int main(int argc, char **argv)
     cueSendGameID(prefix, "Single");
     assert(shownCount == 2 && !strcmp(shown, "SCUS_944.26") && sentCount == 0);
     gMMCEEnableGameID = 1;
+    cueSendGameID(prefix, "Single");              /* Ember GameID to MMCE off (the default): the barcode alone */
+    assert(shownCount == 3 && sentCount == 0);
+    gPopstarterRetroGemGameID = 0;
+    imageOpenCalls = 0;
+    cueSendGameID(prefix, "Single");              /* no barcode either: the disc image is not even opened */
+    assert(shownCount == 3 && sentCount == 0 && imageOpenCalls == 0);
+    gPopstarterRetroGemGameID = gEmberMmceGameID = 1;
     cueSendGameID(prefix, "Multi");               /* both on: the same ID to both */
-    assert(shownCount == 3 && sentCount == 1 && !strcmp(sent, "SCES_000.02") && !strcmp(sent, shown));
+    assert(shownCount == 4 && sentCount == 1 && !strcmp(sent, "SCES_000.02") && !strcmp(sent, shown));
     cueSendGameID(prefix, "Broken");              /* malformed discs.txt: nothing sent, no crash */
     cueSendGameID(prefix, "Absent");              /* unreadable folder: best-effort miss */
     gPopstarterRetroGemGameID = 0;
     cueSendGameID(prefix, "Single");              /* the card alone */
-    assert(shownCount == 3 && sentCount == 2 && !strcmp(sent, "SCUS_944.26"));
+    assert(shownCount == 4 && sentCount == 2 && !strcmp(sent, "SCUS_944.26"));
     gMMCEEnableGameID = 0;
     imageOpenCalls = 0;
-    cueSendGameID(prefix, "Single");              /* both off: the disc image is not even opened */
-    assert(shownCount == 3 && sentCount == 2 && imageOpenCalls == 0);
+    cueSendGameID(prefix, "Single");              /* no MMCE slot chosen: the same */
+    assert(shownCount == 4 && sentCount == 2 && imageOpenCalls == 0);
     assert(cueResolveGameImage(prefix, "Single", path, sizeof(path)) == 1 && strstr(path, "Disc.cue"));
     assert(cueResolveGameImage(prefix, "Absent", path, sizeof(path)) == -1);
     puts("PASS: VCD/BIN/ISO/CUE serials, no name fallback, normalization, Ember disc-1 Game ID");

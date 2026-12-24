@@ -722,6 +722,12 @@ struct UIItem diaVcdConfig[] = {
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_CONTROLLER, 1, 1, _STR_HINT_EMBER_CONTROLLER, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+#if LITE_HAS_MMCE_TOOLS
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MMCE_GAMEID}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_EMBER_MMCE_GAMEID, 1, 1, _STR_HINT_EMBER_MMCE_GAMEID, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+#endif
 
 
     // Legacy sub-pages remain callable outside the Settings shell; the peer page skips this row
@@ -2005,6 +2011,10 @@ struct UIItem diaPadEmuConfig[] = {
     {UI_SPACER},
     {UI_BOOL, PADCFG_PADEMU_VIB, 1, 1, _STR_HINT_PADEMU_VIB, 0, 0, {.intvalue = {1, 1}}},
     {UI_BREAK},
+    {UI_LABEL, PADCFG_PADEMU_DS4CLONE_STR, 1, 1, -1, -50, 0, {.label = {NULL, _STR_PADEMU_DS4_CLONE}}},
+    {UI_SPACER},
+    {UI_BOOL, PADCFG_PADEMU_DS4CLONE, 1, 1, _STR_HINT_PADEMU_DS4_CLONE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
 
     {UI_SPLITTER},
     {UI_BREAK},
@@ -2463,11 +2473,11 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Jay-Jay-OPL - jennyjan107-web - jimmikaelkael - jolek", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Jay-Jay-OPL - jennyjan107-web - jimmikaelkael - Joivsami", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Kev-J - kr_ps2 - KrahJohlito - krHACKen", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jolek - Kev-J - kr_ps2 - KrahJohlito - krHACKen", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},

@@ -52,6 +52,10 @@ int libViewRingSize(int mode);
 // Page-level active view.
 int libViewActive(int mode);
 
+// Whether a page's rows are put in title order (Sort Games), after the last played ones when those go first. The
+// Favourites Recent stop is already in play order; sorting it would undo the point.
+bool libViewSorted(int mode);
+
 // A Favourites source proxy can force a homogeneous source list without changing that source
 // page's retained state.
 int libListViewActive(const item_list_t *itemList);

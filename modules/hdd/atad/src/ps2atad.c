@@ -1055,42 +1055,31 @@ int sceAtaDmaTransfer(int device, void *buf, u32 lba, u32 nsectors, int dir)
     return ata_device_sector_io64(device, buf, (u64)lba, nsectors, dir);
 }
 
-/* FORK (RiptOPL): refuse a request the drive cannot address, instead of letting it land elsewhere.
-   The 28-bit taskfile keeps only LBA bits 0-27 (bits 24-27 ride in the select register), so on a
-   drive without LBA48 a sector at or above 2^28 silently wrapped to the start of the disk; nothing
-   checked capacity at all. Only corrupt metadata or a stray request can get here.
-   total_sectors_lba48 is a u32 that saturates at 0xffffffff on drives past 2 TiB, so it is trusted
-   only below that; larger drives are held to the 48-bit address width, keeping them fully usable. */
 /* FORK (RiptOPL): the drive's LOGICAL sector size, from IDENTIFY DEVICE. Word 106 is valid when bit
    14 is set and bit 15 clear; bit 12 then means logical sectors are not 512 bytes, and words 117-118
    hold their size in 16-bit words. Bit 13 and bits 3:0 describe PHYSICAL sectors only, so a 512e
-   drive (4K physical, 512 logical -- nearly every modern disk) reports 512 here and is unaffected. */
+   drive (4K physical, 512 logical -- nearly every modern disk) reports 512 here and is unaffected.
+   Only the one size such drives have counts: some SD card adapters overwrite parts of this data with
+   text (#870), and that must not refuse a good card. */
 static u32 ata_identify_logical_sector_size(const u16 *param)
 {
-    u32 words;
-
-    if ((param[106] & 0xC000) != 0x4000 || !(param[106] & 0x1000))
-        return 512;
-    words = ((u32)param[118] << 16) | param[117];
-    /* A garbage count must not wrap back to 512 when doubled (0x80000100 * 2 == 0x200). */
-    return words <= 0x7fffffff ? words * 2 : 0;
+    return ((param[106] & 0xD000) == 0x5000 && param[117] == 2048 && param[118] == 0) ? 4096 : 512;
 }
 
 /* Every consumer of this driver -- APA, PFS, the DMA transfer lengths, BDM's FatFs -- counts LBAs in
    512-byte sectors, so a 4Kn drive would be read and written eight times over per request. */
 static u32 ata_logical_sector_size[sizeof(atad_devinfo) / sizeof(atad_devinfo[0])] = {512, 512};
 
+/* FORK (RiptOPL): refuse a request the command cannot address, instead of letting it land elsewhere.
+   The 28-bit taskfile keeps only LBA bits 0-27 (bits 24-27 ride in the select register), so on a
+   drive without LBA48 a sector at or above 2^28 silently wrapped to the start of the disk.
+   The size the drive reports is no limit here: an adapter can report less than its card holds, and
+   then every game past that point was missing (#870). A drive refuses a sector it does not have itself. */
 static int ata_request_in_range(const ata_devinfo_t *info, u64 lba, u32 nsectors)
 {
-    u64 limit;
+    const u64 limit = info->lba48 ? 1ULL << 48 : 0x10000000;
 
-    if (nsectors == 0)
-        return 1;
-    if (info->lba48)
-        limit = (info->total_sectors_lba48 != 0 && info->total_sectors_lba48 != 0xffffffff) ? info->total_sectors_lba48 : (1ULL << 48);
-    else
-        limit = (info->total_sectors != 0 && info->total_sectors < 0x10000000) ? info->total_sectors : 0x10000000;
-    return lba < limit && nsectors <= limit - lba;
+    return nsectors == 0 || (lba < limit && nsectors <= limit - lba);
 }
 
 int ata_device_sector_io64(int device, void *buf, u64 lba, u32 nsectors, int dir)
@@ -1102,7 +1091,7 @@ int ata_device_sector_io64(int device, void *buf, u64 lba, u32 nsectors, int dir
 
     if (device < 0 || device >= (int)(sizeof(atad_devinfo) / sizeof(atad_devinfo[0])) ||
         !ata_request_in_range(&atad_devinfo[device], lba, nsectors)) {
-        M_PRINTF("refused %lu-sector request at LBA 0x%08lx%08lx: outside the drive's addressable range\n",
+        M_PRINTF("refused %lu-sector request at LBA 0x%08lx%08lx: outside the command's address range\n",
                  (unsigned long)nsectors, (unsigned long)(lba >> 32), (unsigned long)(lba & 0xffffffff));
         return ATA_RES_ERR_IO;
     }

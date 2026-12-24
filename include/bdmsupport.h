@@ -40,6 +40,7 @@ typedef struct
     int massDeviceIndex;                     // Underlying device index backing the block device. This is not the same as the typed-path unit.
     char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX]; // Device root used for filesystem access, currently the massN: compatibility root.
     char bdmPrefix[BDM_PREFIX_MAX];          // Full path to the folder where all the games are.
+    char bdmPrefixSetting[32];               // The BDM Prefix Path (gBDMPrefix) it was made from.
     int bdmULSizePrev;
     int bdmGameCount;
     base_game_info_t *bdmGames;
@@ -98,6 +99,8 @@ void bdmSetAutoLaunch(int enabled);
 void bdmEnumerateDevices(int boot);
 
 void bdmResolveLBA_UDMA(bdm_device_data_t *pDeviceData);
+// Sets bdmPrefix: the BDM Prefix Path, or the device's root when only that has games.
+void bdmFindLibrary(bdm_device_data_t *device);
 int bdmHDDIsPresent(u32 timeoutMs);
 // Find the first mounted BDM device whose driver matches bdmType (BDM_TYPE_*); write its massN:
 // filesystem root with a trailing slash (e.g. "mass0:/") to root. Returns 1 if found. Mount-readiness

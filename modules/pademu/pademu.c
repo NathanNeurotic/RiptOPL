@@ -120,6 +120,7 @@ int _start(int argc, char *argv[])
             u8 mtap_enabled : 1;
             u8 mtap_port    : 1;
             u8 pad_options  : 1;
+            u8 ds4_clone    : 1;
         };
         int raw;
     } PadEmuSettings_local;
@@ -143,6 +144,9 @@ int _start(int argc, char *argv[])
             pad_enable = 0x01;
 #endif
         pad_options = PadEmuSettings_local.pad_options; // enable workaround for fake ds3
+#ifdef USB
+        ds34usb_set_ds4_clone(PadEmuSettings_local.ds4_clone); // DS4 clone start-up (bit 27 of the EE word)
+#endif
         u32 macro_settings = 0xAB;
         mips_memcpy(&macro_settings, argv[1] + 4, 4);
         padMacroInit(macro_settings);

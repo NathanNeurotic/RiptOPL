@@ -942,6 +942,17 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
             ret = f_truncate(file);
             ret = (ret == FR_OK) ? BDM_IOCTL_TRUNCATE : -ret;
             break;
+        case BDM_IOCTL_RESERVE: // RiptOPL: the whole file in one free piece, nothing written (vmc_alloc.h)
+            if (data == NULL || datalen != sizeof(u64) || file->obj.fs == NULL) {
+                ret = -EINVAL;
+                break;
+            }
+            file->obj.fs->last_clst = 0; // look from the start: f_expand never finds a run across its starting point
+            ret = f_expand(file, *(u64 *)data, 1);
+            if (ret == FR_OK)
+                ret = f_sync(file);
+            ret = (ret == FR_OK) ? BDM_IOCTL_RESERVE : -ret;
+            break;
         case BDM_IOCTL_VOLID: { // RiptOPL: the volume this file was opened on (vmc_alloc.h)
             FATFS *vfs = file->obj.fs;
             // FatFs's validate(), static in ff.c: the mount the file was opened on still stands. A stick mounted in its

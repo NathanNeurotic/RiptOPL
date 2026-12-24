@@ -38,6 +38,8 @@ public:
     virtual void bootStatusSticky(const char *label) = 0;
     virtual void bootStatusStickyCopy(const char *label) = 0;
     virtual void renderTextScreen(const char *message) = 0;
+    // A long job's text with its percentage and the button that stops it. False once the player has pressed that.
+    virtual bool progressId(int strId, unsigned int percent) = 0;
     virtual void manageCheats(config_set_t *configSet) = 0;
     // A resolved PS1 serial may update the selected Info row; no device I/O in this notification.
     virtual void ps1IdResolved(const char *name, int kind, const char *id) = 0;

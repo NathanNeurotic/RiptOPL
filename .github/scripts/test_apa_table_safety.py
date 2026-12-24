@@ -578,24 +578,21 @@ int main(void)
 {
     ata_devinfo_t small = {1, 0, 0x0FFFFFFF, 0, 0, 0x0FFFFFFF};   /* 137 GB, no LBA48 */
     ata_devinfo_t tiny = {1, 0, 1000000, 0, 0, 1000000};           /* no LBA48, exact size known */
-    ata_devinfo_t big = {1, 0, 0x0FFFFFFF, 0, 1, 0x74706DB0};      /* 1 TB, LBA48 */
+    ata_devinfo_t low = {1, 0, 0x0FFFFFFF, 0, 1, 0x0FFFFFFF};      /* LBA48, but reports only 137 GB */
     ata_devinfo_t huge = {1, 0, 0x0FFFFFFF, 0, 1, 0xFFFFFFFF};     /* > 2 TiB: the u32 saturates */
 
-    /* Without LBA48, a request that would wrap past 2^28 (or past the end) is refused. */
+    /* Without LBA48, a request that would wrap past 2^28 is refused. */
     assert(ata_request_in_range(&small, 0, 8));
-    assert(ata_request_in_range(&small, 0x0FFFFFFE, 1));
-    assert(!ata_request_in_range(&small, 0x0FFFFFFF, 1));
+    assert(ata_request_in_range(&small, 0x0FFFFFFF, 1));
     assert(!ata_request_in_range(&small, 0x10000000, 1));
     assert(!ata_request_in_range(&small, 0x0FFFFF00, 0x200));
-    assert(ata_request_in_range(&tiny, 999999, 1));
-    assert(!ata_request_in_range(&tiny, 999999, 2));
 
-    /* With LBA48 and a real capacity, the capacity is the limit. */
-    assert(ata_request_in_range(&big, 0x74706DAF, 1));
-    assert(!ata_request_in_range(&big, 0x74706DB0, 1));
-    assert(!ata_request_in_range(&big, 0xFFFFFFFFFFFFull, 1));
+    /* The reported size is no limit: an SD card adapter that reports too little hid games (#870). */
+    assert(ata_request_in_range(&tiny, 999999, 2));
+    assert(ata_request_in_range(&low, 0x10000000, 8));
+    assert(ata_request_in_range(&low, 0x3B9E0000, 8));
 
-    /* Past 2 TiB the reported capacity is saturated: stay usable beyond it, but never past 2^48. */
+    /* Past 2 TiB the reported size saturates: usable beyond it, but never past 2^48. */
     assert(ata_request_in_range(&huge, 0x1FFFFFFFFull, 8));
     assert(ata_request_in_range(&huge, (1ull << 48) - 8, 8));
     assert(!ata_request_in_range(&huge, (1ull << 48) - 8, 9));
@@ -662,14 +659,11 @@ int main(void)
     id[118] = 0;
     assert(ata_identify_logical_sector_size(id) == 4096);
 
-    /* Bit 12 without a size is not 512 either. */
-    id[117] = 0;
-    assert(ata_identify_logical_sector_size(id) != 512);
-
-    /* A garbage word count that would wrap to 512 when doubled is still refused. */
-    id[117] = 0x0100;
-    id[118] = 0x8000;
-    assert(ata_identify_logical_sector_size(id) != 512);
+    /* Text over this data, as some SD card adapters leave it, is no sector size (#870). */
+    id[106] = 0x5341;
+    id[117] = 0x4D53;
+    id[118] = 0x4E55;
+    assert(ata_identify_logical_sector_size(id) == 512);
 
     /* Word 106 with bit 15 set is invalid and ignored. */
     id[106] = 0x8000 | 0x4000 | 0x1000;

@@ -111,9 +111,10 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 (`mmce_gameid`), Wait cycles after /ACK low (`mmce_wait_cycles`), Use timeout alarms
 (`mmce_use_alarms`) and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
 Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
-**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game
-or an Ember game, including direct game launches from PSBBN. POPSTARTER games do not
-send it, because POPSTARTER loads its drivers from the memory card.
+**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game,
+including direct game launches from PSBBN. Ember games send it only with **Ember GameID to
+MMCE** on ([Ember](#ember)). POPSTARTER games do not send it, because POPSTARTER loads its
+drivers from the memory card.
 **IGR Bootcard Slot(s)** selects the cards to return to their boot card on an OPL-core
 reset. **Load MMCE BootCard** in the Start menu does that right away, for the same
 cards, or for both while **IGR Bootcard Slot(s)** is **Off**. A Neutrino software VMC reserves
@@ -129,7 +130,7 @@ even when **Send GameID on Launch** is **Off**.
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| BDM Prefix Path | A folder on BDM devices that holds the game folders. | `usb_prefix` |
+| BDM Prefix Path | A folder on BDM devices that holds the game folders. A device that has no game there but some at its root is used from its root. With Browse Folders in Game List on, a folder there counts as a game. | `usb_prefix` |
 | ETH Prefix Path | A folder on the SMB share or NFS export that holds the game folders. | `eth_prefix` |
 
 ### Drives
@@ -291,7 +292,7 @@ protocol pick retain their previous SMB fallback.
 | --- | --- | --- |
 | RA Mode | The PC client: Xerabora (the default) or Caduceus. | `ra_mode` |
 | RA companion IP | Optional: the PC client's own address. 0.0.0.0 (the default) uses the SMB or HTTP server's address, or xeRAbora discovery. | `ra_host_ip` |
-| [RetroAchievements](https://retroachievements.org/) telemetry | The master switch, Off by default. Off launches games as a standard edition does; only the [in-game reset](IGR.md) in games on this kit's Neutrino stays. | `ra_telemetry` |
+| [RetroAchievements](https://retroachievements.org/) telemetry | The master switch, Off by default. Off launches games as a standard edition does, with two exceptions: the games in the UDPFS lists still default to Neutrino, and the [in-game reset](IGR.md) in games on this kit's Neutrino stays. | `ra_telemetry` |
 | [RetroAchievements](https://retroachievements.org/) badges | Marks games that have achievements in the list; nothing shows while telemetry is Off. | `ra_badges` |
 | RA mark in game list | Prefix puts "RA " before the name, Suffix puts " [RA]" after it. | `ra_badge_suffix` |
 | Experimental achievement cards | Off by default; needs telemetry. On: an unlock shows a small text card instead of the gold pulse. | `ra_experimental_cards` |
@@ -315,6 +316,7 @@ protocol pick retain their previous SMB fallback.
 | Row | What it does | Key |
 | --- | --- | --- |
 | Ember Display Mode, Ember Timing, Ember Dithering, Ember Shading, Ember Controller | Global Ember defaults. A game's own Ember settings can override Timing, Dithering, Shading and Controller; Display Mode is global only. | `ember_display_mode`, `ember_timing`, `ember_dither`, `ember_shading`, `ember_controller` |
+| Ember GameID to MMCE | Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Not needed while Ember saves to its own card files. | `ember_mmce_gameid` |
 
 ### Drivers
 

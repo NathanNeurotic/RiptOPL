@@ -21,7 +21,7 @@ static struct bdm_mounts g_mount[MAX_CONNECTIONS];
 static struct file_system *g_fs[MAX_CONNECTIONS];
 static bdm_cb g_cb = NULL;
 static int bdm_event = -1;
-static int bdm_thread_id = -1;
+int bdm_thread_id = -1; // RiptOPL: bd_cache.c lets this thread read past the cache
 
 /* Event flag bits */
 #define BDM_EVENT_CB_MOUNT  0x01

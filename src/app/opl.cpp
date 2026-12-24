@@ -228,6 +228,7 @@ int gEmberTiming;
 int gEmberDither;
 int gEmberShading;
 int gEmberController;
+int gEmberMmceGameID;
 char gPopstarterPath[256];         // optional full path; runtime order: custom -> game device -> mc0/mc1
 int gPopstarterDevice;             // retired picker value retained in config for compatibility; runtime ignores it
 int gPopstarterRetroGemGameID = 1; // RetroGEM Game ID optical barcode for VCD launches (1=on, default)
@@ -494,6 +495,7 @@ static void clearMenuGameList(opl_io_module_t *mdl)
         mdl->menuItem.submenu = NULL;
         mdl->menuItem.current = NULL;
         mdl->menuItem.pagestart = NULL;
+        mdl->menuItem.page_gen = 0;
         mdl->menuItem.last = NULL; // coverflow wrap tail (list clear/refresh must reset it)
         mdl->menuItem.remindLast = 0;
 
@@ -828,7 +830,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
-    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
+    cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -958,13 +960,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     if (generationChanged || reuseRevoked)
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
 
-    // The Favourites Recent stop is already in play order; sorting it would undo the point.
-    if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
+    if (libViewSorted(mdl->support->mode)) {
         gup = guiOpCreate(GUI_OP_SORT);
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = titlesPending;
             guiDeferUpdate(gup);
         }
     }
@@ -1901,6 +1901,7 @@ static void init(void)
         guiSetBootStatus(_l(_STR_BOOT_LOADING_CONFIG));
         guiRenderGreetingScreen();
         _loadConfig(); // only try to restore config if emergency key is not being pressed
+        padApplyDs4CloneFromConfig(); // DS4 clone start-up for the menu pad driver (global PADEMU settings)
 #ifdef __OPLDIAG
         // #545: which settings home this boot chose, and why, before the menu covers it. Untranslated
         // developer text, diagnostic builds only -- a tester's photo answers what a log cannot.

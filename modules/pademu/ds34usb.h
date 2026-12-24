@@ -82,6 +82,7 @@ enum eHID {
 };
 
 int ds34usb_init(u8 pads, u8 options);
+void ds34usb_set_ds4_clone(int enable);
 int ds34usb_get_status(int port);
 int ds34usb_get_model(int port);
 void ds34usb_reset();
