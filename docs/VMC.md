@@ -30,6 +30,8 @@ On FAT32 and exFAT the native core used to accept a card only when its file was 
 
 The memory-card emulator writes wherever that list says, so a launch checks it first. Each piece must hold sectors, lie where the core can reach, and share no sector with another piece, the other card or the game itself; together they must cover the whole card; and the file must be on the drive the game starts from. A card that fails is left out with one of the warnings above. In the game a page is looked up in the list, a write that crosses into the next piece is split there, and a page outside the card is refused. The same VMC chosen for both slots is used in slot 1 only.
 
+The check knows only the files of that launch. On a damaged file system two files can share sectors, and then a save on the card, whether in one piece or many, can overwrite part of a file the launch never looked at. If a drive was unplugged or lost power during a write, let a PC check and repair it before you use a VMC on it.
+
 The emulator takes about 1.8 KB more of the game's IOP memory than before whenever a BDM VMC is in use, fragmented or not.
 
 [`test_vmc_fragments.py`](../.github/scripts/test_vmc_fragments.py) runs the real launch check and emulator code. It lays cards in 1, 7 and 64 pieces on FAT32 and exFAT images, reads, writes and erases pages through the emulator and checks that no other sector of the image changes; a card in 65 pieces is refused. The author of the original reports it working on a PS2. **RiptOPL's version is NOT TESTED on PS2 hardware or in PCSX2.**

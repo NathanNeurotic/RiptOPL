@@ -95,7 +95,7 @@ its picture half as wide.
 
 | Row | Key | What it is |
 |---|---|---|
-| **Game Internal Width** | `$GSMWidth` | How many pixels wide the game draws, often 512 or 640. Changing it, or the video mode, fills in the three numbers below. |
+| **Game Internal Width** | `$GSMWidth` | How many pixels wide the game draws, often 512 or 640. Changing it, or the video mode, fills in the three numbers below. Cancel brings yours back. |
 | **VCK** | `$GSMVck` | Video clocks per pixel, 1 to 16. |
 | **DW** | `$GSMDw` | Width of the picture in clocks: width × VCK − 1, at most 4095. |
 | **DX** | `$GSMDx` | Where the picture starts, in clocks. A smaller number moves it to the left. |
