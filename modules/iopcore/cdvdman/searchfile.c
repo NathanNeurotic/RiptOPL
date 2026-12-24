@@ -103,8 +103,8 @@ static char *cdvdman_finddir(char *path, u32 *tocLBA, int *tocLength, int layer)
     // on for as many sectors as that says.
     if (!cdvdman_readtoc(*tocLBA) || own->length < 34 || !(own->fileProperties & 2) || own->filenameLength != 1 || own->filename[0] != 0)
         return NULL;
-    if (mediaLsnCount && own->fileSize / 2048 > mediaLsnCount - *tocLBA)
-        return NULL; // longer than the rest of the disc
+    if (mediaLsnCount && (own->fileSize - 1) / 2048 >= mediaLsnCount - *tocLBA)
+        return NULL; // its last sector would be past the end of the disc
     *tocLength = own->fileSize;
 
     return path;

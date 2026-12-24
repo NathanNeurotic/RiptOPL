@@ -278,7 +278,7 @@ class PathTableTests(unittest.TestCase):
                 self.assertEqual(self.search(image, '\\OLD\\F007.DAT;1'), ('none', [261, 257, 299]))
 
     def test_a_directory_at_the_end_of_the_disc(self):
-        for size, found in ((2048, '300 7 F007.DAT;1'), (4096, 'none')):
+        for size, found in ((2048, '300 7 F007.DAT;1'), (2049, 'none'), (4096, 'none')):
             image = {
                 16: descriptor(22, 18),  # says the disc has 800 sectors
                 18: table_record(b'\0', 22, 1) + table_record('OLD', 799, 1),
