@@ -262,8 +262,15 @@ directly at <code>mass0:/</code>.</p>
 the drive root, which is the most common setup.</p>
 
 <p>With a prefix set, RiptOPL creates its folders <b>inside the prefix</b>, including every level of a
-nested one such as <code>PS2/OPL</code>, and leaves the drive root alone. Leading and trailing slashes
-are ignored, and backslashes are read as forward slashes.</p>
+nested one such as <code>PS2/OPL</code>, and leaves the drive root alone, unless it uses the games there
+(below). Leading and trailing slashes are ignored, and backslashes are read as forward slashes.</p>
+
+<p>A drive that has no PS2 game under the prefix but some at its root is used from its root, covers and
+per-game settings included, and gets its missing folders there. Settings that PS1 games got under the prefix are not read then: copy them from
+its <code>CFG</code> folder to <code>CFG</code> at the root to use them there. What counts is a game in
+<code>CD</code>, <code>DVD</code> or <code>ul.cfg</code> under the prefix and, with <b>Browse Folders in Game List</b> on, any
+subfolder of those two folders. RiptOPL looks when it finds the drive and when the prefix was changed, as
+soon as the settings are applied; not after the last game under the prefix is deleted.</p>
 
 <h2 id="multiple-devices">Multiple devices at once</h2>
 <p>OPL can enumerate up to 8 BDM slots (<code>mass0:</code> through <code>mass7:</code>). Each connected
@@ -280,8 +287,8 @@ slots.</p>
   <li>Check that <b>BDM Devices Start Mode</b> is not set to <b>Off</b>.</li>
   <li>Make sure the drive uses an <b>MBR</b> partition table (not GPT) and is formatted FAT32 or exFAT.</li>
   <li>Verify the folder structure — games must be in <code>DVD/</code> or <code>CD/</code> (case-sensitive).
-  If you set a BDM Prefix, games must be under that subfolder.</li>
-  <li>Try re-seating the drive or adapter, then return to the game list and press <b>Triangle → Refresh</b>.</li>
+  If you set a <a href="#prefix">BDM Prefix</a>, PS2 games at the root are listed only while that subfolder holds none.</li>
+  <li>Try re-seating the drive or adapter, then return to the game list and press <b>Select</b> (Refresh).</li>
 </ul>
 </details>
 
