@@ -115,7 +115,8 @@ struct GsmScale_t GSMCalcFromWidth(int vmode, int width)
     const int vck = (int)((display >> 23) & 0xF) + 1;
     const int dw = width * vck - 1;
     const int excess = (int)((display >> 32) & 0xFFF) - dw;
-    const int dx = std::max((int)(display & 0xFFF) + GSM_PP_DX_SHIFT + excess / 2, 0);
+    // From about 950 pixels the middle is out of reach on the left. Not 0 then: that leaves the start to the engine.
+    const int dx = std::max((int)(display & 0xFFF) + GSM_PP_DX_SHIFT + excess / 2, 1);
 
     return {16, (u8)vck, 0, (u16)dw, (u16)dx};
 }

@@ -580,14 +580,14 @@ static void expectNumbers(const char *what, int width, int vck, int dw, int dx)
     if (got[0] != width || got[1] != vck || got[2] != dw || got[3] != dx)
         FAIL("%s: the page shows %d / %d / %d / %d, not %d / %d / %d / %d", what, got[0], got[1], got[2], got[3], width, vck, dw, dx);
 }
-static void expectGame(const char *what, int pixels, Picture want)
+static void expectGame(const char *what, int pixels, Picture want, int vck = 5)
 {
     launch();
     if (!launched.EnableGSMOp) {
         FAIL("%s: GSM is off", what);
         return;
     }
-    const Picture got = picture(display(request(pixels, 5)));
+    const Picture got = picture(display(request(pixels, vck)));
     if (!same(got, want))
         FAIL("%s: a %d-pixel game gets VCK %d DW %d DX %d, not VCK %d DW %d DX %d", what, pixels, got.vck, got.dw, got.dx, want.vck, want.dw, want.dx);
 }
@@ -650,9 +650,11 @@ static void menu(void)
     expectNumbers("448 pixels in PAL", 448, 4, 1791, 1028);
     expectGame("448 pixels in PAL", 448, {4, 1791, 1028});
     openGlobal({{"GSMCFG_GSMWIDTH", 1024}});
-    expectNumbers("1024 pixels: as wide as DW goes", 1024, 4, 4095, 0);
+    // Its middle is left of where a picture can start. 0 would leave the start to GSM, which puts it on the right.
+    expectNumbers("1024 pixels: as wide as DW goes", 1024, 4, 4095, 1);
+    expectGame("1024 pixels: as wide as DW goes", 1024, {4, 4095, 1}, 1);
     openGlobal({{"GSMCFG_GSMWIDTH", 0}});
-    expectNumbers("no width: the numbers stay", 0, 4, 4095, 0);
+    expectNumbers("no width: the numbers stay", 0, 4, 4095, 1);
     openGlobal({{"GSMCFG_GSMVCK", 16}, {"GSMCFG_GSMDW", 4095}, {"GSMCFG_GSMDX", 4095}});
     expectNumbers("each number as high as it goes", 0, 16, 4095, 4095);
 
