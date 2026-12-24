@@ -63,9 +63,9 @@ against a simulated device and fails on the SDK original):
    frozen SCPH-39001 (22 December 2026): BDM stood in AllocSysMemory, called by part_connect_*,
    which run again on every connect event for a partition without a known file system. Both tests
    check it. Worth offering upstream to ps2sdk.
-7. src/part_driver_mbr.c and src/part_driver_gpt.c give up when a table's sector was not read. The
+7. src/part_driver_mbr.c and src/part_driver_gpt.c stop when a table's sector was not read. The
    drivers return the number of sectors, so 0 is a failure too, and it left the sector before in the
-   buffer. Worth offering upstream to ps2sdk.
+   buffer. Partitions found before that sector stay. Worth offering upstream to ps2sdk.
 Changes 2-4 and 7 are pinned by .github/scripts/test_bdm_partitions.py.
 
 DELIBERATELY UNCHANGED: the MBR/GPT parsers are otherwise the SDK's (change 4 aside). In particular, never require an

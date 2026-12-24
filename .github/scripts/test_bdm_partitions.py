@@ -277,7 +277,8 @@ int main(void)
     assert(part_connect_gpt(&raw) == 0 && nconnected == 1 && connected[0]->sectorOffset == 10);
 
     /* Sectors the driver could not read: nothing is mounted from them, nor a second time from the sector before.
-       The parsers read into their stack, which still holds the same table from the pass before. */
+       The parsers read into their stack, which still holds the same table from the pass before. A partition found
+       before such a sector (3) stays, and the device counts as mounted: BDM would ask an unmounted one again. */
     for (unread = 0; unread < 4; unread++) {
         reset();
         mbr_entry(0, 0x07, 8, 40);
@@ -289,7 +290,8 @@ int main(void)
         unread = sector;
         nconnected = 0;
         assert(unread != 0 || (part_connect_mbr(&raw) < 0 && nconnected == 0));
-        assert(unread == 0 || (part_connect_gpt(&raw) < 0 && nconnected == (unread == 3)));
+        assert(unread == 0 || part_connect_gpt(&raw) == (unread == 3 ? 0 : -1));
+        assert(nconnected == (unread == 3));
     }
     unread = -1;
 

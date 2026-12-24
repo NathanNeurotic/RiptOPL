@@ -97,7 +97,7 @@ int part_connect_gpt(struct block_device *bd)
                 DEBUG_U64_2XU32(lba);
                 M_DEBUG("Failed to read next partition table entry sector lba=0x%08x%08x\n", lba_u32[1], lba_u32[0]);
 #endif
-                return -1;
+                break; // RiptOPL: what was found so far stays. A failure here would have BDM ask again and add it twice.
             }
 
             // Parse the two partition table entries in the structure.
