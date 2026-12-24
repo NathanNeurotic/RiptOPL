@@ -1142,3 +1142,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Plik wirtualnego HDD tej gry jeszcze nie istnieje. Utworzyć pusty dysk 40 GB? Bez niego gra uruchomi się bez dysku twardego."
   NEUTRINO_DRIVE_CREATING: "Tworzenie wirtualnego HDD..."
   NEUTRINO_DRIVE_NOT_CREATED: "Wirtualny HDD nie został utworzony, więc gra uruchomi się bez niego. Potrzeba 40 GB wolnego miejsca. Na dysku USB, SD lub iLink musi być w jednym kawałku, a dysk musi być exFAT."
+  PADEMU_DS4_CLONE: "Poprawka dla klonów DS4"
+  HINT_PADEMU_DS4_CLONE: "Uruchamia klony DS4 tak, jak robi to PC. Ustawiona globalnie działa też w menu RiptOPL."

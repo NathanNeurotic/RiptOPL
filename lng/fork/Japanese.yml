@@ -1135,3 +1135,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "このゲームの仮想 HDD ファイルはまだありません。空の 40 GB の HDD を作成しますか？ない場合、ゲームは HDD なしで起動します。"
   NEUTRINO_DRIVE_CREATING: "仮想 HDD を作成しています..."
   NEUTRINO_DRIVE_NOT_CREATED: "仮想 HDD は作成されませんでした。40 GB の空き容量が必要です。USB、SD、iLink のドライブでは連続した空き容量が必要で、ドライブは exFAT でなければなりません。"
+  PADEMU_DS4_CLONE: "偽のDS4の回避策"
+  HINT_PADEMU_DS4_CLONE: "偽のDS4をPCと同じ手順で起動します。グローバルに設定すると、RiptOPLのメニューでも有効です。"

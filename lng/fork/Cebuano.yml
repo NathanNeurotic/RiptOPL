@@ -1164,3 +1164,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Wala pa ang virtual HDD file niining dulaa. Maghimo ba og walay sulod nga drive nga 40 GB? Kon wala kini, magsugod ang dula nga walay hard drive."
   NEUTRINO_DRIVE_CREATING: "Gihimo ang virtual HDD..."
   NEUTRINO_DRIVE_NOT_CREATED: "Wala mahimo ang virtual HDD, busa magsugod ang dula nga wala kini. Nagkinahanglan kini og 40 GB nga bakanteng luna. Sa USB, SD o iLink drive kinahanglang usa kini ka piraso ug exFAT ang drive."
+  PADEMU_DS4_CLONE: "Solusyon sa Peke nga DS4"
+  HINT_PADEMU_DS4_CLONE: "Gisugdan ang mga peke nga DS4 sama sa ginabuhat sa PC. Kung Global ang pagbutang, mogana usab kini sa mga menu sa RiptOPL."

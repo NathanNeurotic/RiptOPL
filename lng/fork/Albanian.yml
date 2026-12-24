@@ -1158,3 +1158,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Skedari i HDD-së virtuale të kësaj loje nuk ekziston ende. Të krijohet një disk bosh 40 GB? Pa të loja niset pa HDD."
   NEUTRINO_DRIVE_CREATING: "Duke krijuar HDD-në virtuale..."
   NEUTRINO_DRIVE_NOT_CREATED: "HDD-ja virtuale nuk u krijua, prandaj loja niset pa të. Nevojiten 40 GB hapësirë e lirë. Në një disk USB, SD ose iLink duhet të jetë në një pjesë të vetme dhe disku të jetë exFAT."
+  PADEMU_DS4_CLONE: "Zgjidhje për DS4 fallco"
+  HINT_PADEMU_DS4_CLONE: "I nis DS4 fallco ashtu si një PC. I vendosur globalisht, vlen edhe për menytë e RiptOPL."

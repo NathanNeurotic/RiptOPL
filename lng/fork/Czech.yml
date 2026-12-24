@@ -1134,3 +1134,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Soubor virtuálního HDD této hry zatím neexistuje. Vytvořit prázdný disk 40 GB? Bez něj se hra spustí bez pevného disku."
   NEUTRINO_DRIVE_CREATING: "Vytváření virtuálního HDD..."
   NEUTRINO_DRIVE_NOT_CREATED: "Virtuální HDD nebyl vytvořen, hra se proto spustí bez něj. Potřebuje 40 GB volného místa. Na disku USB, SD nebo iLink musí být v jednom kuse a disk musí být exFAT."
+  PADEMU_DS4_CLONE: "Úprava pro falešné DS4"
+  HINT_PADEMU_DS4_CLONE: "Spouští falešné DS4 tak, jak to dělá PC. V obecném nastavení platí i pro nabídky RiptOPL."

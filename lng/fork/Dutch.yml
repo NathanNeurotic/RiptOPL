@@ -1202,3 +1202,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Het bestand van de virtuele HDD van deze game bestaat nog niet. Een lege schijf van 40 GB maken? Anders start de game zonder harde schijf."
   NEUTRINO_DRIVE_CREATING: "De virtuele HDD maken..."
   NEUTRINO_DRIVE_NOT_CREATED: "De virtuele HDD is niet gemaakt, dus de game start zonder. Er is 40 GB vrije ruimte nodig. Op een USB-, SD- of iLink-schijf moet die uit één stuk bestaan en moet de schijf exFAT zijn."
+  PADEMU_DS4_CLONE: "Nep-DS4-oplossing"
+  HINT_PADEMU_DS4_CLONE: "Start namaak-DS4's zoals een pc dat doet. Globaal ingesteld geldt het ook voor de menu's van RiptOPL."

@@ -1134,3 +1134,5 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Le fichier du disque virtuel de ce jeu n'existe pas encore. Créer un disque vide de 40 Go ? Sans lui, le jeu démarre sans disque dur."
   NEUTRINO_DRIVE_CREATING: "Création du disque virtuel..."
   NEUTRINO_DRIVE_NOT_CREATED: "Le disque virtuel n'a pas été créé, le jeu démarre donc sans lui. Il faut 40 Go d'espace libre. Sur un lecteur USB, SD ou iLink, il doit être d'un seul tenant et le lecteur en exFAT."
+  PADEMU_DS4_CLONE: "Contournement faux DS4"
+  HINT_PADEMU_DS4_CLONE: "Démarre les fausses DS4 comme le fait un PC. Dans les réglages généraux, cela vaut aussi pour les menus de RiptOPL."
