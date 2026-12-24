@@ -80,7 +80,8 @@ CASES = (
     (('DVD/a.iso', 'OPL/CD/.b.zso'), 'OPL', 'OPL/ read'),                                # the scan lists it, dot and all
     (('DVD/a.iso', 'OPL/DVD/RPGs/'), 'OPL+', 'OPL/ read'),                               # games in a folder of their own
     (('DVD/a.iso', 'OPL/DVD/RPGs/'), 'OPL', ' read'),                                    # which the scan does not list
-    (('DVD/a.iso', 'OPL/DVD/%s.iso' % ('b' * 161)), 'OPL', ' read'),                     # nor a name this long
+    (('DVD/a.iso', 'OPL/DVD/%s/' % ('b' * 161)), 'OPL+', ' read'),                       # nor one with a name this long
+    (('DVD/a.iso', 'OPL/DVD/%s.iso' % ('b' * 161)), 'OPL', ' read'),                     # nor such a game
     (('DVD/a.iso', 'OPL/DVD/%s.iso' % ('b' * 160)), 'OPL', 'OPL/ read'),
     (('DVD/a.iso', 'OPL/ul.cfg:64'), 'OPL', 'OPL/ read'),
     (('DVD/', 'OPL/DVD/'), 'OPL', 'OPL/ read'),                                          # a new drive: folders go there

@@ -191,7 +191,9 @@ int main() {
     // A is pulled and B pushed in before the next probe: no miss, but another volume.
     ++BdmUnmountSeq;
     stick(0xBBBB0002u, 500000);
+    subfolder = 1;
     assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending); // identified again: the caller rescans B
+    assert(!subfolder);                                               // from its top folder
     assert(data.identifiedUnmountSeq == BdmUnmountSeq && data.FoldersCreated == 0);
     assert(bdmUpdateDeviceData(&list) == 0);
     // The same serial on a volume of another size is another volume too.
@@ -276,16 +278,16 @@ int main() {
     assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
 
     // The BDM Prefix Path was changed or cleared: the slot starts over, once, also when its driver cannot answer
-    // right away.
+    // right away. Until then the old rows are shown, and deleting one of them needs the subfolder they came from.
     for (const char *prefix : {"OPL", ""}) {
         snprintf(gBDMPrefix, sizeof(gBDMPrefix), "%s", prefix);
         data.bdmULSizePrev = 0;
         data.FoldersCreated = 1;
         subfolder = 1;
         driver = "";
-        assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && !subfolder);
+        assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && subfolder);
         driver = "usb";
-        assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending && data.FoldersCreated == 0);
+        assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending && data.FoldersCreated == 0 && !subfolder);
         data.bdmULSizePrev = 0;
         subfolder = 1; // the same library: stays where the user went
         assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 1 && subfolder);

@@ -613,20 +613,27 @@ device. (Source.)
 **Still in master.**
 
 `part_connect_mbr()` returns without `FreeSysMemory(pMbrBlock)` when the read fails. BDM retries the mount
-on every mount event, so the 512-byte leak repeats. Our copy frees it. (Source.)
+on every mount event, so the 512-byte leak repeats. Our copy reads into the stack of BDM's thread, so there
+is nothing to free. The same goes for the GPT parser, where a failed allocation returns 0, which reads as
+success. (Source.)
+
+### A partition table sector that was not read
+
+**Still in master.**
+
+- `part_connect_mbr()` and `part_connect_gpt()` take only a negative result as a failed read. The drivers
+  return the number of sectors they read. After a 0 the buffer still holds the sector before, and its
+  entries count again.
+- `part_connect_gpt()` returns -1 when a later entry sector fails, although it has connected the partitions
+  before it. BDM asks again on every mount event and connects them once more.
+
+Our copy stops at such a sector and keeps what it found up to there. (Source for master;
+`test_bdm_partitions.py` for ours.)
 
 ### Our choice: report refused devices
 
 Our copy marks a refused device and fires the mount callback for it, so OPL can show code 500. That
 changes what the callback means, so it is not meant for ps2sdk.
-
-### Seen in BDM, not changed here
-
-- `part_connect_gpt()` returns -1 when a later entry sector cannot be read, after it has already
-  connected earlier partitions.
-- A failed allocation in the GPT parser returns 0, which reads as success.
-
-(Both source; the effects were not checked.)
 
 ## bdmfs_fatfs
 

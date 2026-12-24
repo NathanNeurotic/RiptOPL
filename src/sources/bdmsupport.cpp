@@ -255,7 +255,7 @@ static int bdmCountGame(int index, const char *path, const char *separator, cons
     int length;
     (void)path, (void)separator;
     return index + ((isValidIsoName(const_cast<char *>(name), &length) > 0 && length <= ISO_GAME_NAME_MAX) ||
-                    (gEnableFolderNav && d_type != DT_REG && name[0] != '.'));
+                    (gEnableFolderNav && d_type != DT_REG && name[0] != '.' && strlen(name) <= ISO_GAME_NAME_MAX));
 }
 
 static int bdmHasGames(const char *prefix)
