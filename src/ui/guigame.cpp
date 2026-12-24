@@ -967,7 +967,17 @@ static const struct
     {CONFIG_ITEM_GSMDW, GSMCFG_GSMDW, GSMCFG_LBL_GSMDW, GSM_PP_DW},
     {CONFIG_ITEM_GSMDX, GSMCFG_GSMDX, GSMCFG_LBL_GSMDX, GSM_PP_DX},
 };
-static int gsmNumbersWidth, gsmNumbersMode; // the width and the video mode that VCK, DW and DX on the page belong to
+// VCK, DW and DX, the width and the video mode the page shows with them, and the width and the mode they are for.
+// Those differ when the page shows no width or a mode without pixel perfect: then the three stay as they were.
+struct GsmNumbers
+{
+    int width, mode;
+    int forWidth, forMode;
+    int vck, dw, dx;
+};
+static struct GsmNumbers gsmPage;   // at the last look at the page
+static struct GsmNumbers gsmBefore; // when the row that has the focus took it
+static struct GsmNumbers gsmLoaded; // when the page was filled
 
 // The video mode a game gets with the page as it stands: "Default" is the global one.
 static int guiGameGetGSMMode(void)
@@ -982,6 +992,15 @@ static int guiGameGetGSMMode(void)
     return mode;
 }
 
+// An edit that comes to nothing goes back to the page as it is now.
+static void guiGameKeepGSMNumbers(void)
+{
+    gsmBefore = gsmPage;
+    diaGetInt(diaGSConfig, GSMCFG_GSMVCK, &gsmBefore.vck);
+    diaGetInt(diaGSConfig, GSMCFG_GSMDW, &gsmBefore.dw);
+    diaGetInt(diaGSConfig, GSMCFG_GSMDX, &gsmBefore.dx);
+}
+
 static void guiGameLoadGSMPixelPerfect(config_set_t *configSet, config_set_t *configGame)
 {
     for (const auto &pp : gsmPixelPerfect) {
@@ -992,8 +1011,12 @@ static void guiGameLoadGSMPixelPerfect(config_set_t *configSet, config_set_t *co
             configGetInt(configSet, pp.key, &value);
         diaSetInt(diaGSConfig, pp.row, value);
     }
-    diaGetInt(diaGSConfig, GSMCFG_GSMWIDTH, &gsmNumbersWidth);
-    gsmNumbersMode = guiGameGetGSMMode();
+    diaGetInt(diaGSConfig, GSMCFG_GSMWIDTH, &gsmPage.width);
+    gsmPage.mode = guiGameGetGSMMode();
+    gsmPage.forWidth = gsmPage.width;
+    gsmPage.forMode = gsmPage.mode;
+    guiGameKeepGSMNumbers();
+    gsmLoaded = gsmBefore;
 }
 
 // changedOnly: a row that says what a missing key means anyway leaves no key.
@@ -1042,14 +1065,23 @@ static void guiGameUpdateGSMRows(void)
     }
 
     diaGetInt(diaGSConfig, GSMCFG_GSMWIDTH, &width);
-    if (width <= 0 || !GSMIsPixelPerfectMode(mode) || (width == gsmNumbersWidth && mode == gsmNumbersMode))
+    // Cancel gives a row what the page was filled with, also when another value was accepted since.
+    if (getKeyOn(guiCancelKey()) && (width != gsmBefore.width || mode != gsmBefore.mode) && width == gsmLoaded.width && mode == gsmLoaded.mode)
+        gsmBefore = gsmLoaded;
+    else if (width == gsmPage.width && mode == gsmPage.mode)
         return; // the numbers stay, the ones typed by hand too
-    gsmNumbersWidth = width;
-    gsmNumbersMode = mode;
-    const struct GsmScale_t numbers = GSMCalcFromWidth(mode, width);
-    diaSetInt(diaGSConfig, GSMCFG_GSMVCK, numbers.vck);
-    diaSetInt(diaGSConfig, GSMCFG_GSMDW, numbers.dw);
-    diaSetInt(diaGSConfig, GSMCFG_GSMDX, numbers.dx);
+    // The numbers go by where the edit began and where it stands, not by the values it passed on the way.
+    if (width <= 0 || !GSMIsPixelPerfectMode(mode) || (width == gsmBefore.forWidth && mode == gsmBefore.forMode)) {
+        gsmPage = gsmBefore;
+        gsmPage.width = width;
+        gsmPage.mode = mode;
+    } else {
+        const struct GsmScale_t numbers = GSMCalcFromWidth(mode, width);
+        gsmPage = {width, mode, width, mode, numbers.vck, numbers.dw, numbers.dx};
+    }
+    diaSetInt(diaGSConfig, GSMCFG_GSMVCK, gsmPage.vck);
+    diaSetInt(diaGSConfig, GSMCFG_GSMDW, gsmPage.dw);
+    diaSetInt(diaGSConfig, GSMCFG_GSMDX, gsmPage.dx);
 }
 
 static void guiGameSetGSMSettingsState(void)
@@ -1092,6 +1124,9 @@ static int guiGameGSMUpdater(int modified)
     if (modified) {
         guiGameSetGSMSettingsState();
     }
+    // This key gives a row the focus, and accepts what was done in it.
+    if (getKeyOn(guiConfirmKey()))
+        guiGameKeepGSMNumbers();
 
     return 0;
 }

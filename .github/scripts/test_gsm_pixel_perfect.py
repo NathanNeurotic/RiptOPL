@@ -8,8 +8,9 @@ of gsm_engine.S, turned into C one instruction at a time.
 - Automatic: each game pixel gets the VCK of a 640-pixel game, the narrower picture is centred; a picture wider than
   the mode is left alone. Only in the NTSC and PAL modes.
 - Manual: the typed VCK, DW and DX, where 0 leaves a value to the engine. H-POS moves the picture in both.
-- The page: which rows show and can be used, when the width fills the numbers in, and what each settings source
-  stores and gives back.
+- The page: which rows show and can be used, when the width fills the numbers in, that an edit which comes to
+  nothing leaves them alone, and what each settings source stores and gives back. The player's keys go through the
+  dialog's own code (dia.cpp).
 """
 from pathlib import Path
 import re
@@ -159,7 +160,11 @@ item_types = re.search(r"^typedef enum \{.*?\} UIItemType;", dia_h, re.M | re.S)
 item = body(dia_h, "struct UIItem\n") + ";"
 items_cpp = read("src/ui/diaitems.cpp")
 accessors = "\n".join(body(items_cpp, name) for name in (
-    "struct UIItem *diaFindByID(", "void diaSetEnabled(", "void diaSetVisible(", "int diaGetInt(", "int diaSetInt("))
+    "struct UIItem *diaFindByID(", "void diaSetEnabled(", "void diaSetVisible(", "int diaGetInt(", "int diaSetInt(", "int diaSetEnum("))
+dia_cpp = read("src/ui/dia.cpp")
+row_input = "\n".join(body(dia_cpp, name) for name in ("static void diaResetValue(struct UIItem *item)\n", "static int diaHandleInput("))
+row_input = re.search(r"^#define UI_STRING_SIZE \d+$", dia_h, re.M).group(0) + "\n" + row_input
+pad_keys = "\n".join(re.findall(r"^(?:constexpr int KEY_\w+ = \d+;|#define KEY_\w+ +\d+)$", read("include/pad.h"), re.M))
 
 # gsm.cpp from its first static on; guigame.cpp's GSM parts, the save block without the rest of guiGameSaveConfig.
 gsm_cpp = gsm[gsm.index("static int gEnableGSM;"):]
@@ -269,10 +274,31 @@ enum { _STR_NONE = -1, @STRINGS@ _STR_COUNT };
 @ACCESSORS@
 static const char *_l(int) { return "x"; }
 static int guiMsgBox(const char *, int, struct UIItem *) { return 1; }
-static void diaSetEnum(struct UIItem *, int, const char **) {}
 
-struct Edit { const char *row; int value; };
-static std::vector<Edit> edits; // what the player does on the page, one row at a time
+// ---- the player's hands
+@PAD_KEYS@
+enum { SFX_CONFIRM, SFX_CURSOR };
+static int pressed; // the key that goes down in this frame
+static int typed;   // what the player enters on the number pad
+static int getKey(int id) { return pressed == id; }
+static int getKeyOn(int id) { return pressed == id; }
+static int guiConfirmKey(void) { return KEY_CROSS; }
+static int guiCancelKey(void) { return KEY_CIRCLE; }
+static void sfxPlay(int) {}
+static int diaShowKeyb(char *, int, int, int) { return 0; }
+static int diaShowColSel(unsigned char *, unsigned char *, unsigned char *) { return 0; }
+static int diaShowNumPad(char *text, int size, int, int)
+{
+    snprintf(text, size, "%d", typed);
+    pressed = guiConfirmKey(); // on its OK
+    return 1;
+}
+@ROW_INPUT@
+
+// What the player does on the page, one row at a time: the row ends up at this value. keys: how, after the press that
+// gives the row the focus (< and > step, X accepts, O cancels). Without them, the shortest way there.
+struct Edit { const char *row; int value; const char *keys = NULL; };
+static std::vector<Edit> edits;
 static int fails;
 #define FAIL(...) do { if (++fails <= 40) { printf("FAIL " __VA_ARGS__); printf("\n"); } } while (0)
 static int rowId(const char *name)
@@ -286,9 +312,23 @@ static struct UIItem *row(const char *name)
     struct UIItem *it = id < 0 ? NULL : diaFindByID(diaGSConfig, id);
     return it;
 }
+// One turn of the loop in the real diaExecuteDialog: a key, the row that has the focus, the updater.
+static int haveFocus;
+static std::vector<int> shownDX; // after each key of Edit::keys
+static void turn(struct UIItem *it, int key, int (*updater)(int modified))
+{
+    int modified = 0;
+    pressed = key;
+    if (haveFocus) {
+        modified = 1;
+        haveFocus = diaHandleInput(it, &modified);
+    } else if (getKeyOn(guiConfirmKey()))
+        haveFocus = 1;
+    updater(modified);
+}
 static int diaExecuteDialog(struct UIItem *ui, int, short, int (*updater)(int modified))
 {
-    updater(0);
+    turn(NULL, 0, updater);
     for (const Edit &e : edits) {
         struct UIItem *it = row(e.row);
         if (it == NULL) {
@@ -297,10 +337,31 @@ static int diaExecuteDialog(struct UIItem *ui, int, short, int (*updater)(int mo
         }
         if (!it->enabled || !it->visible)
             FAIL("the player cannot reach %s", e.row);
-        if (it->type == UI_INT && (e.value < it->intvalue.min || e.value > it->intvalue.max))
-            FAIL("%s does not take %d", e.row, e.value);
-        it->intvalue.current = e.value;
-        updater(1);
+        if (it->type == UI_BOOL && it->intvalue.current == e.value)
+            continue; // as it should be
+        turn(it, guiConfirmKey(), updater);
+        if (e.keys != NULL) {
+            shownDX.clear();
+            for (const char *key = e.keys; *key; key++) {
+                turn(it, *key == '<' ? KEY_LEFT : *key == '>' ? KEY_RIGHT : *key == 'X' ? guiConfirmKey() : guiCancelKey(), updater);
+                shownDX.push_back(row("GSMCFG_GSMDX")->intvalue.current);
+            }
+        } else if (it->type == UI_BOOL) {
+            turn(it, 0, updater);
+        } else if (it->type == UI_INT) {
+            typed = e.value;
+            turn(it, KEY_TRIANGLE, updater);
+        } else {
+            for (int steps = 0; it->intvalue.current != e.value && steps < 40; steps++)
+                turn(it, it->intvalue.current < e.value ? KEY_RIGHT : KEY_LEFT, updater);
+            turn(it, guiConfirmKey(), updater);
+        }
+        if (it->intvalue.current != e.value)
+            FAIL("%s is at %d, not at %d", e.row, it->intvalue.current, e.value);
+        if (haveFocus)
+            FAIL("%s keeps the focus", e.row);
+        haveFocus = 0;
+        turn(it, 0, updater);
     }
     (void)ui;
     return 1;
@@ -674,6 +735,56 @@ static void menu(void)
     expectNumbers("another width, then a typed DX", 640, 4, 2559, 600);
     openGlobal({{"GSMCFG_GSMVMODE", PAL}, {"GSMCFG_GSMDX", 610}, {"GSMCFG_GSMXOFFSET", 1}});
     expectNumbers("another mode, then a typed DX", 640, 4, 2559, 610);
+
+    // an edit of the width or the mode that comes to nothing leaves typed numbers alone, whatever it passed on the way
+    const Edit VCK = {"GSMCFG_GSMVCK", 5}, DX = {"GSMCFG_GSMDX", 850};
+    for (const Edit &undone : {Edit{"GSMCFG_GSMWIDTH", 512, ">O"}, {"GSMCFG_GSMWIDTH", 512, "<<<O"}, {"GSMCFG_GSMWIDTH", 512, "><X"},
+                               {"GSMCFG_GSMVMODE", NTSC, ">>O"}, {"GSMCFG_GSMVMODE", NTSC, ">><<X"}, {"GSMCFG_GSMVMODE", NTSC, ">>>>>>>>O"}}) {
+        clear();
+        openGlobal({ON, MANUAL, VCK, DX});
+        openGlobal({undone});
+        expectNumbers("an undone edit, numbers from the file", 512, 5, 2047, 850);
+        openGlobal({{"GSMCFG_GSMDW", 2000}, undone});
+        expectNumbers("an undone edit, a number typed just before", 512, 5, 2000, 850);
+        openGlobal({undone, {"GSMCFG_GSMDW", 2001}});
+        expectNumbers("an undone edit, a number typed right after", 512, 5, 2001, 850);
+    }
+    openGlobal({{"GSMCFG_GSMWIDTH", 512, ">>O"}});
+    if (shownDX != std::vector<int>{878, 876, 850})
+        FAIL("the numbers do not follow the width while it is stepped");
+    clear();
+    openGlobal({ON, MANUAL, {"GSMCFG_GSMWIDTH", 0}, VCK, DX});
+    for (const char *keys : {">O", "><X"}) {
+        openGlobal({{"GSMCFG_GSMWIDTH", 0, keys}});
+        expectNumbers("no width, an undone edit", 0, 5, 2047, 850);
+    }
+    clear();
+    openGlobal({ON, MANUAL, VCK, DX, {"GSMCFG_GSMVMODE", HD480}});
+    expectNumbers("a mode without pixel perfect", 512, 5, 2047, 850);
+    for (const char *keys : {"<<<O", "<<<>>>X"}) {
+        openGlobal({{"GSMCFG_GSMVMODE", HD480, keys}});
+        expectNumbers("a mode without pixel perfect, an undone edit", 512, 5, 2047, 850);
+    }
+    // Cancel takes a row back to what the page was loaded with, past an edit that was accepted (two steps up, here)
+    for (const Edit &accepted : {Edit{"GSMCFG_GSMWIDTH", 514}, {"GSMCFG_GSMVMODE", PAL}}) {
+        const int start = accepted.value == 514 ? 512 : NTSC;
+        for (const char *keys : {">O", "O", "<<O"}) {
+            clear();
+            openGlobal({ON, MANUAL, VCK, DX});
+            openGlobal({accepted, {accepted.row, start, keys}});
+            expectNumbers("cancelled past an accepted edit", 512, 5, 2047, 850);
+        }
+        // but two accepted edits, there and back, are the way to the calculated numbers
+        openGlobal({accepted, {accepted.row, start, "<<X"}});
+        expectNumbers("there and back", 512, 4, 2047, 880);
+    }
+    clear();
+    openGlobal({ON, MANUAL, {"GSMCFG_GSMWIDTH", 0}, VCK, DX});
+    openGlobal({{"GSMCFG_GSMWIDTH", 640}, {"GSMCFG_GSMWIDTH", 0, ">O"}});
+    expectNumbers("no width, cancelled past an accepted edit", 0, 5, 2047, 850);
+    openGlobal({{"GSMCFG_GSMWIDTH", 640}, {"GSMCFG_GSMWIDTH", 0}, {"GSMCFG_GSMVCK", 7}, {"GSMCFG_GSMXOFFSET", 0, ">O"}});
+    expectNumbers("no width, another row cancelled", 0, 7, 2559, 624);
+
     // whatever page was open before
     for (const Edit &before : {Edit{"GSMCFG_GSMWIDTH", 640}, Edit{"GSMCFG_GSMVMODE", PAL}}) {
         clear();
@@ -723,7 +834,7 @@ static void menu(void)
     // Per Game + Global: everything the page shows is pinned, and the mode may follow the global one
     clear();
     openGlobal({ON, AUTO});
-    openGame({MIXED, {"GSMCFG_GSMVMODE", FOLLOW}});
+    openGame({MIXED, ON, AUTO, {"GSMCFG_GSMVMODE", FOLLOW}}); // the list passes Per Game, where this game has nothing yet
     expectRows("mixed, following an NTSC global", 1, 0, 1, 0);
     expectGame("mixed, automatic", 512, {4, 2047, 880});
     openGlobal({{"GSMCFG_GSMPPAUTO", 0}});
@@ -781,7 +892,7 @@ for name, text in {
     "ITEM_TYPES": item_types, "ITEM": item, "ROWS": "enum { GSM_ROWS_START = 100, %s };" % ", ".join(rows), "TABLE": table,
     "ACCESSORS": accessors, "ROW_NAMES": "\n    ".join('if (!strcmp(name, "%s")) return %s;' % (r, r) for r in rows),
     "STATICS": statics, "PAGE": page, "CONFIRM": confirm, "LOAD": load, "SAVE": save, "REMOVE_GLOBAL": remove_global,
-    "REMOVE_GAME": remove_game, "COPY": copy, "CALL": call,
+    "REMOVE_GAME": remove_game, "COPY": copy, "CALL": call, "PAD_KEYS": pad_keys, "ROW_INPUT": row_input,
 }.items():
     program = program.replace("@%s@" % name, text)
 
