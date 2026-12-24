@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PADEMU — DualShock 3 and 4 emulation · RiptOPL Docs</title>
-<meta name="description" content="PADEMU: USB and Bluetooth DualShock 3/4 emulation, ports, vibration, multitap, the fake-DS3 workaround, and DualSense builds.">
+<meta name="description" content="PADEMU: USB and Bluetooth DualShock 3/4 emulation, ports, vibration, multitap, the workarounds for fake DS3 and DS4 controllers, and DualSense builds.">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <meta property="og:site_name" content="RiptOPL Docs">
 <meta property="og:type" content="website">
@@ -127,6 +127,7 @@ Controller Emulation</em>) and <b>Per Game</b>
 <tr><td><b>Multitap Emulation</b></td><td>Present a multitap to the game, for titles that support more than two players.</td></tr>
 <tr><td><b>Multitap Emulator On Port</b></td><td>Which pad port the emulated multitap occupies. Only available with Multitap Emulation on.</td></tr>
 <tr><td><b>Fake DS3 Workaround</b></td><td>A compatibility shim for counterfeit DualShock 3 units. <b>Only shown in Bluetooth mode.</b></td></tr>
+<tr><td><b>Fake DS4 Workaround</b></td><td>Starts a DualShock 4 the way a PC does, for counterfeit ones that stay silent otherwise. <b>Only shown in USB mode.</b></td></tr>
 </tbody>
 </table>
 
@@ -147,6 +148,15 @@ you cannot find the option, check the mode first.</p>
 <p>If a controller behaves erratically or will not connect at all, trying this toggle is cheap. It will not
 help a genuine DualShock 3, which does not need it.</p>
 
+<h3 id="fake-ds4">Fake DS4 controllers</h3>
+<p>Some counterfeit DualShock 4 units send nothing until they are started the way a PC starts them.
+<b>Fake DS4 Workaround</b> does that. It is off by default, appears <b>only when the mode is set to USB</b>,
+and a genuine DualShock 4 does not need it.</p>
+
+<p>Turned on under <b>Settings &rarr; Controller Settings &rarr; Controller Emulation</b> and saved, it also
+starts the pad for RiptOPL's own menus. If a game does not find the pad, plug it in again once the game runs:
+such a pad gives up about 8 seconds after it was plugged in if nothing has started it by then.</p>
+
 <h2 id="dualsense">DualSense (DualShock 5)</h2>
 <p>DS5 over USB is supported in the code and has been hardware-validated, but it is <b>off in the default
 build</b>. The entire DS5 path is compiled out, so a default build behaves identically to the build that is
@@ -166,7 +176,8 @@ to the OPL core, or accept that PADEMU is unavailable for that title.</p>
 
 <p><b>The controller does nothing in game.</b> Check three things in order: <b>Pad Emulator</b> is on;
 <b>Emulation</b> is on <em>for the port you plugged into</em>; and the <b>Mode</b> matches how you actually
-connected (USB vs BT).</p>
+connected (USB vs BT). A counterfeit DualShock 4 on USB may also need
+<a href="#fake-ds4">Fake DS4 Workaround</a>.</p>
 
 <p><b>No vibration.</b> Vibration is per port and only becomes available once that port's Emulation is on.
 Confirm the port is right, then that vibration is enabled on it. This is separate from the menu's own

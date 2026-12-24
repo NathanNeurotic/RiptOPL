@@ -249,7 +249,7 @@ Slot 1 (<code>mmce0:</code>) and <b>2</b> is Slot 2 (<code>mmce1:</code>).</p>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>IGR Bootcard Slot(s)</td><td>Off / 1 / 2 / Both</td><td>The cards sent the "switch to bootcard" command when you leave an OPL-core game with the reset combo. <b>Load MMCE BootCard</b> on the Start menu does the same right away, for both cards while this row is Off. See <a href="igr.html">In-Game Reset</a>.</td></tr>
-<tr><td>Send GameID on Launch</td><td>Off / 1 / 2 / Both</td><td>The cards that get the Game ID when a PS2 game or an Ember game starts, whatever device holds the game. POPSTARTER games do not send it, because POPSTARTER loads its drivers from the memory card. See <a href="mmce.html#gameid-wait">MMCE</a>.</td></tr>
+<tr><td>Send GameID on Launch</td><td>Off / 1 / 2 / Both</td><td>The cards that get the Game ID when a PS2 game starts, whatever device holds the game. Ember games send it only with <a href="#ps1-ember">Ember GameID to MMCE</a> on. POPSTARTER games do not send it, because POPSTARTER loads its drivers from the memory card. See <a href="mmce.html#gameid-wait">MMCE</a>.</td></tr>
 <tr><td>Wait cycles after /ACK low</td><td>0&ndash;5</td><td>Extra wait cycles after the /ACK signal goes low. Lower values may improve performance but can make some adapters unstable.</td></tr>
 <tr><td>Use timeout alarms</td><td>OFF / ON</td><td>MMCE timeout alarms. Off may help performance, but a timeout then freezes instead of failing cleanly.</td></tr>
 <tr><td>MMCE Prefix Path</td><td>text (path)</td><td>Subfolder on the MMCE card that holds the OPL folder tree, instead of the card root.</td></tr>
@@ -545,7 +545,8 @@ share, user and password.</li>
 <tr><td>Ember Timing</td><td>Default / Auto / NTSC / PAL</td><td>Ember's timing standard, written to the same <code>settings.txt</code>.</td></tr>
 <tr><td>Ember Dithering</td><td>Default / On / Off</td><td>Ember's dithering, written to the same <code>settings.txt</code>.</td></tr>
 <tr><td>Ember Shading</td><td>Default / 15-bit / 24-bit (experimental)</td><td>Ember's colour depth, written to the same <code>settings.txt</code>. 24-bit is experimental and can cause issues in some games.</td></tr>
-<tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td>Ember's controller mode, written to the same <code>settings.txt</code>. Usually best set per game with <b>Triangle &rarr; Ember Game Settings</b>, which overrides this row. For all five Ember rows, <em>Default</em> leaves a hand-written value alone, and changing a row back to <em>Default</em> removes it. See <a href="ps1-vcd.html#ember">Ember</a>.</td></tr>
+<tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td>Ember's controller mode, written to the same <code>settings.txt</code>. Usually best set per game with <b>Triangle &rarr; Ember Game Settings</b>, which overrides this row. For the five rows up to here, <em>Default</em> leaves a hand-written value alone, and changing a row back to <em>Default</em> removes it. See <a href="ps1-vcd.html#ember">Ember</a>.</td></tr>
+<tr><td>Ember GameID to MMCE</td><td>Off / On</td><td>Off by default. On, an Ember start also sends the Game ID to the MMCE cards chosen under <a href="#mmce-settings">Send GameID on Launch</a>, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Not needed while Ember saves to its own card files.</td></tr>
 </tbody>
 </table>
 
@@ -569,7 +570,7 @@ share, user and password.</li>
 <tr><td>Analog X-Axis Sensitivity</td><td>Off / Low / Medium / High</td><td>How readily the left stick moves the cursor horizontally. <em>Off</em> stops the stick navigating on that axis. Default Low.</td></tr>
 <tr><td>Analog Y-Axis Sensitivity</td><td>Off / Low / Medium / High</td><td>The same for the vertical axis.</td></tr>
 <tr><td>Controller Vibration in Menus</td><td>Off / On</td><td>A short vibration when moving the cursor, confirming or going back. Needs a DualShock in analog mode. Off by default.</td></tr>
-<tr><td>Controller Emulation</td><td>[sub-screen]</td><td>The global <b>Pad Emulator Settings</b>: DualShock 3/4 over USB or Bluetooth, multitap emulation, per-port emulation and vibration, pairing, and the Fake DS3 workaround. See <a href="pademu.html">PADEMU</a>.</td></tr>
+<tr><td>Controller Emulation</td><td>[sub-screen]</td><td>The global <b>Pad Emulator Settings</b>: DualShock 3/4 over USB or Bluetooth, multitap emulation, per-port emulation and vibration, pairing, and the workarounds for fake DS3 and DS4 controllers. See <a href="pademu.html">PADEMU</a>.</td></tr>
 <tr><td>Controller Macros</td><td>[sub-screen]</td><td>The global <b>Pad Macro Settings</b>: analog slow-down per stick, axis invert, and turbo button speed.</td></tr>
 </tbody>
 </table>
