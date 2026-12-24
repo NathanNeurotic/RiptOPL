@@ -1346,17 +1346,6 @@ void padRumbleFlush(void)
 
 // DS4 clone start-up (bit 27 of the PADEMU settings; in games it reaches the pademu module, see
 // modules/pademu). Here it is the OPL menu's own pad driver: the bit of the GLOBAL settings.
-void padApplyDs4CloneOption(int padEmuSettings)
-{
-#ifdef PADEMU
-    // Only the USB pad driver has this option; the Bluetooth and network sources ignore it.
-    const int usbMode = (padEmuSettings & 0xFF) == 0;
-    ds34usb_set_options((u8)(usbMode ? ((padEmuSettings >> 27) & 1) : 0));
-#else
-    (void)padEmuSettings;
-#endif
-}
-
 void padApplyDs4CloneFromConfig(void)
 {
 #ifdef PADEMU
@@ -1368,7 +1357,7 @@ void padApplyDs4CloneFromConfig(void)
         configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &settings);
         configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &enabled);
     }
-    // Same rule as the dialog: the option only counts while Controller Emulation is on.
-    padApplyDs4CloneOption(enabled ? settings : 0);
+    // Same rule as the dialog: the option only counts in USB mode and while Controller Emulation is on.
+    ds34usb_set_options(enabled && (settings & 0xFF) == 0 && (settings >> 27 & 1));
 #endif
 }

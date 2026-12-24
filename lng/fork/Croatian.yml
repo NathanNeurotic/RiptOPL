@@ -1156,5 +1156,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Datoteka virtualnog HDD-a ove igre još ne postoji. Stvoriti prazan disk od 40 GB? Bez njega igra počinje bez tvrdog diska."
   NEUTRINO_DRIVE_CREATING: "Stvaranje virtualnog HDD-a..."
   NEUTRINO_DRIVE_NOT_CREATED: "Virtualni HDD nije stvoren pa igra počinje bez njega. Treba 40 GB slobodnog prostora. Na USB, SD ili iLink disku mora biti u jednom komadu, a disk mora biti exFAT."
+  PADEMU_DS4_CLONE: "Zaobilazno rješenje za lažni DS4"
+  HINT_PADEMU_DS4_CLONE: "Pokreće lažne DS4 kao što to čini PC. Postavljeno globalno, vrijedi i za izbornike RiptOPL-a."
   EMBER_MMCE_GAMEID: "Ember GameID na MMCE"
   HINT_EMBER_MMCE_GAMEID: "I Ember igre šalju GameID MMCE karticama odabranima pod Pošalji GameID pri pokretanju, koje tada prelaze na memorijsku karticu te igre. Nije potrebno dok Ember sprema u vlastite datoteke kartica."

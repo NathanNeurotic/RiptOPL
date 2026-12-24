@@ -1145,5 +1145,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "A játék virtuális HDD-jének fájlja még nem létezik. Létrehozzunk egy üres, 40 GB-os lemezt? Nélküle a játék merevlemez nélkül indul."
   NEUTRINO_DRIVE_CREATING: "A virtuális HDD létrehozása..."
   NEUTRINO_DRIVE_NOT_CREATED: "A virtuális HDD nem jött létre, ezért a játék nélküle indul. 40 GB szabad hely kell hozzá. USB-, SD- vagy iLink-meghajtón ennek egy darabban kell lennie, a meghajtónak pedig exFAT-nak."
+  PADEMU_DS4_CLONE: "Hamis DS4 megoldás"
+  HINT_PADEMU_DS4_CLONE: "Úgy indítja az utángyártott DS4-eket, ahogy egy PC teszi. Globálisan beállítva a RiptOPL menüiben is érvényes."
   EMBER_MMCE_GAMEID: "Ember GameID az MMCE-nek"
   HINT_EMBER_MMCE_GAMEID: "Az Ember játékai is elküldik a GameID-jüket a GameID küldése indításkor alatt kiválasztott MMCE kártyáknak, amelyek ekkor átváltanak annak a játéknak a memóriakártyájára. Nem kell, amíg az Ember a saját kártyafájljaiba ment."

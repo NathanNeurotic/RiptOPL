@@ -1140,5 +1140,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Bu oyunun sanal HDD dosyası henüz yok. 40 GB'lık boş bir disk oluşturulsun mu? Olmazsa oyun sabit disksiz başlar."
   NEUTRINO_DRIVE_CREATING: "Sanal HDD oluşturuluyor..."
   NEUTRINO_DRIVE_NOT_CREATED: "Sanal HDD oluşturulmadı, bu yüzden oyun onsuz başlar. 40 GB boş alan gerekir. USB, SD veya iLink sürücüde bu alan tek parça, sürücü de exFAT olmalıdır."
+  PADEMU_DS4_CLONE: "Sahte DS4 Geçici Çözümü"
+  HINT_PADEMU_DS4_CLONE: "Sahte DS4'leri bir PC'nin yaptığı gibi başlatır. Genel ayarda RiptOPL menülerinde de geçerlidir."
   EMBER_MMCE_GAMEID: "Ember GameID'sini MMCE'ye gönder"
   HINT_EMBER_MMCE_GAMEID: "Ember oyunları da GameID'lerini Başlatırken GameID gönder altında seçilen MMCE kartlarına gönderir, kartlar da o oyunun hafıza kartına geçer. Ember kendi kart dosyalarına kaydettiği sürece gerekmez."

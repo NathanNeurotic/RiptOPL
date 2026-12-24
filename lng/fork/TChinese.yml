@@ -1145,5 +1145,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "此遊戲的虛擬硬碟檔案尚不存在。要建立一個 40 GB 的空硬碟嗎？沒有它，遊戲將在沒有硬碟的情況下啟動。"
   NEUTRINO_DRIVE_CREATING: "正在建立虛擬硬碟..."
   NEUTRINO_DRIVE_NOT_CREATED: "虛擬硬碟未建立，遊戲將在沒有它的情況下啟動。它需要 40 GB 可用空間。在 USB、SD 或 iLink 磁碟機上，空間必須連續，磁碟機必須為 exFAT。"
+  PADEMU_DS4_CLONE: "偽 DS4 相容處理"
+  HINT_PADEMU_DS4_CLONE: "按 PC 的方式啟動仿製 DS4。設為全局時，也適用於 RiptOPL 的選單。"
   EMBER_MMCE_GAMEID: "Ember 的 GameID 傳送到 MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember 遊戲也會把 GameID 傳送給在 啟動時傳送 GameID 中選擇的 MMCE 卡，卡片隨後切換到該遊戲的記憶卡。只要 Ember 儲存到自己的卡片檔案，就不需要開啟。"

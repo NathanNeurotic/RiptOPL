@@ -1174,5 +1174,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Wala pa ang virtual HDD file ng larong ito. Gumawa ng walang lamang 40 GB na drive? Kung wala nito, magsisimula ang laro nang walang hard drive."
   NEUTRINO_DRIVE_CREATING: "Ginagawa ang virtual HDD..."
   NEUTRINO_DRIVE_NOT_CREATED: "Hindi nagawa ang virtual HDD, kaya magsisimula ang laro nang wala ito. Kailangan nito ng 40 GB na bakanteng espasyo. Sa USB, SD o iLink drive, dapat itong magkakarugtong at exFAT ang drive."
+  PADEMU_DS4_CLONE: "Pagsasa-ayos ng Fake DS4"
+  HINT_PADEMU_DS4_CLONE: "Sinisimulan ang mga fake na DS4 gaya ng ginagawa ng PC. Kapag Global ang pagkakatakda, gumagana rin ito sa mga menu ng RiptOPL."
   EMBER_MMCE_GAMEID: "Ember GameID sa MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ipinapadala rin ng mga larong Ember ang GameID nila sa mga MMCE card na pinili sa Ipadala ang GameID sa paglunsad, at lilipat ang mga iyon sa memory card ng larong iyon. Hindi kailangan habang nagse-save ang Ember sa sarili nitong mga card file."

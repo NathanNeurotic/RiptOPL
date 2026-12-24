@@ -1144,5 +1144,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Il file dell'HDD virtuale di questo gioco non esiste ancora. Creare un disco vuoto da 40 GB? Senza, il gioco parte senza hard disk."
   NEUTRINO_DRIVE_CREATING: "Creazione dell'HDD virtuale..."
   NEUTRINO_DRIVE_NOT_CREATED: "L'HDD virtuale non è stato creato, quindi il gioco parte senza. Servono 40 GB di spazio libero. Su un'unità USB, SD o iLink devono essere in un unico pezzo e l'unità deve essere exFAT."
+  PADEMU_DS4_CLONE: "Workaround DS4 non originale"
+  HINT_PADEMU_DS4_CLONE: "Avvia i DS4 non originali come fa un PC. Nelle impostazioni globali vale anche per i menu di RiptOPL."
   EMBER_MMCE_GAMEID: "GameID di Ember a MMCE"
   HINT_EMBER_MMCE_GAMEID: "Anche i giochi Ember inviano il loro GameID alle schede MMCE scelte in Invia GameID all'avvio, che passano così alla memory card di quel gioco. Non serve finché Ember salva nei propri file di memory card."

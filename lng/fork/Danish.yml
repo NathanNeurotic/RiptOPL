@@ -1151,5 +1151,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Dette spils fil til den virtuelle HDD findes ikke endnu. Opret et tomt drev på 40 GB? Uden det starter spillet uden harddisk."
   NEUTRINO_DRIVE_CREATING: "Opretter den virtuelle HDD..."
   NEUTRINO_DRIVE_NOT_CREATED: "Den virtuelle HDD blev ikke oprettet, så spillet starter uden den. Den kræver 40 GB ledig plads. På et USB-, SD- eller iLink-drev skal den være i ét stykke, og drevet skal være exFAT."
+  PADEMU_DS4_CLONE: "Falsk DS4-løsning"
+  HINT_PADEMU_DS4_CLONE: "Starter falske DS4'er, som en pc gør. Sat globalt gælder det også i RiptOPL's menuer."
   EMBER_MMCE_GAMEID: "Ember-GameID til MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember-spil sender også deres GameID til de MMCE-kort, der er valgt under Send GameID ved start, og de skifter så til det spils memorykort. Ikke nødvendigt, så længe Ember gemmer i sine egne kortfiler."

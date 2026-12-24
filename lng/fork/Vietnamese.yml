@@ -1183,5 +1183,7 @@ translations:
   NEUTRINO_DRIVE_CREATE: "Tệp HDD ảo của trò chơi này chưa có. Tạo một ổ trống 40 GB? Không có nó, trò chơi khởi động mà không có ổ cứng."
   NEUTRINO_DRIVE_CREATING: "Đang tạo HDD ảo..."
   NEUTRINO_DRIVE_NOT_CREATED: "HDD ảo chưa được tạo nên trò chơi khởi động mà không có nó. Cần 40 GB trống. Trên ổ USB, SD hoặc iLink, phần trống đó phải liền một khối và ổ phải là exFAT."
+  PADEMU_DS4_CLONE: "Cách khắc phục DS4 giả"
+  HINT_PADEMU_DS4_CLONE: "Khởi động DS4 giả theo cách PC làm. Khi đặt Toàn cục, nó cũng áp dụng cho các menu của RiptOPL."
   EMBER_MMCE_GAMEID: "GameID của Ember tới MMCE"
   HINT_EMBER_MMCE_GAMEID: "Trò chơi Ember cũng gửi GameID tới các thẻ MMCE đã chọn trong Gửi GameID khi khởi chạy, rồi thẻ chuyển sang thẻ nhớ của trò chơi đó. Không cần khi Ember vẫn lưu vào tệp thẻ riêng của nó."
