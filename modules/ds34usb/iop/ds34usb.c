@@ -197,16 +197,9 @@ static void *gip_callback_arg(int pad);
 static u8 ds4_clone_init;
 static u8 ds4_hid_ifnum[MAX_PADS];
 static u8 ds4_init_buf[MAX_PADS][512] __attribute__((aligned(64)));
-static u8 ds4_init_stage[MAX_PADS];
-// Set once the start-up chain reached its output report; cleared when the pad is released.
-static u8 ds4_init_done[MAX_PADS];
+static u8 ds4_init_stage[MAX_PADS]; // 0 from the connection until the start-up begins
 // The start-up's own output report: it must not share usb_buf with the polling that stage 2 allows.
 static u8 ds4_init_out_buf[MAX_PADS][32] __attribute__((aligned(64)));
-
-void ds34usb_set_ds4_clone(int enable)
-{
-    ds4_clone_init = enable ? 1 : 0;
-}
 
 static void ds4_init_step(int pad, void *arg);
 
@@ -285,7 +278,6 @@ static void ds4_init_step(int pad, void *arg)
                 ds4_init_out_buf[pad][6] = rgbled_patterns[pad][1][0];
                 ds4_init_out_buf[pad][7] = rgbled_patterns[pad][1][1];
                 ds4_init_out_buf[pad][8] = rgbled_patterns[pad][1][2];
-                ds4_init_done[pad] = 1;
                 UsbInterruptTransfer(ds34pad[pad].outEndp, ds4_init_out_buf[pad], sizeof(ds4_init_out_buf[pad]),
                                      ds4_init_out_cb, arg);
                 return;
@@ -375,6 +367,7 @@ int usb_connect(int devId)
         ds34pad[pad].type = DS4;
         epCount = 20; // ds4 v2 returns interface->bNumEndpoints as 0
         ds4_hid_ifnum[pad] = ds4_find_hid_ifnum(devId, interface);
+        ds4_init_stage[pad] = 0;
     }
 
     // An interface that reports no endpoints would leave epCount at -1, and the walk below would
@@ -457,7 +450,6 @@ static void usb_release(int pad)
 
     // An already-queued completion must not publish into a later connection.
     gip_generation[pad] += MAX_PADS;
-    ds4_init_done[pad] = 0;
     ds34pad[pad].status = DS34USB_STATE_DISCONNECTED;
 
     if (ds34pad[pad].interruptEndp >= 0)
@@ -787,7 +779,6 @@ static void usb_config_set(int result, int count, void *arg)
     }
 
     if (ds34pad[pad].type == DS4 && ds4_clone_init) {
-        ds4_init_stage[pad] = 0;
         SignalSema(ds34pad[pad].sema);
         ds4_init_step(pad, gip_callback_arg(pad));
         return;
@@ -1419,30 +1410,14 @@ void ds34usb_init(u8 pads)
 // Options sent by the EE (ds34usb_set_options in libds34usb): bit 0 = DS4 clone start-up.
 void ds34usb_set_options(u8 options)
 {
-    const u8 clone = options & 1;
-    u8 restart[MAX_PADS];
-    int pad, state;
+    int pad;
 
-    CpuSuspendIntr(&state);
-    for (pad = 0; pad < MAX_PADS; pad++)
-        restart[pad] = 0;
-    if (clone && !ds4_clone_init) {
-        // A DS4 that connected under the original start-up never streams if it is a clone: start it again.
-        for (pad = 0; pad < MAX_PADS; pad++) {
-            if (ds34pad[pad].type == DS4 && !ds4_init_done[pad] && (ds34pad[pad].status & DS34USB_STATE_CONFIGURED) &&
-                ds34pad[pad].controlEndp >= 0 && ds34pad[pad].interruptEndp >= 0) {
-                restart[pad] = 1;
-                gip_generation[pad] += MAX_PADS; // queued callbacks of the earlier chain must not run
-                ds4_init_stage[pad] = 0;
-            }
-        }
-    }
-    ds4_clone_init = clone;
-    CpuResumeIntr(state);
-
-    for (pad = 0; pad < MAX_PADS; pad++) {
-        if (restart[pad])
-            ds4_init_step(pad, gip_callback_arg(pad));
+    ds4_clone_init = options & 1;
+    for (pad = 0; ds4_clone_init && pad < MAX_PADS; pad++) {
+        void *arg = gip_callback_arg(pad); // taken first: the start-up stops by itself if the pad is released after this
+        // A clone that connected under the original start-up never streams: start it now.
+        if (ds34pad[pad].type == DS4 && ds4_init_stage[pad] == 0 && (ds34pad[pad].status & DS34USB_STATE_CONFIGURED))
+            ds4_init_step(pad, arg);
     }
 }
 

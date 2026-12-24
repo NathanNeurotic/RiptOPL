@@ -1450,11 +1450,6 @@ void guiGameShowPadEmuConfig(int forceGlobal)
     if (forceGlobalPadEmu)
         guiGameLoadPadEmuConfig(NULL, configGetByType(CONFIG_GAME));
 
-    // What the menu pad driver is running with when the dialog opens. The dialog always reloads the saved
-    // values, so a change that was not saved yet shows as it was saved; leaving without touching the option
-    // must not push that older value back to the driver.
-    const int menuPadAtOpen = EnablePadEmu ? PadEmuSettings : 0;
-
     diaSetEnum(diaPadEmuConfig, PADCFG_PADEMU_SOURCE, settingsSource);
     diaSetEnum(diaPadEmuConfig, PADCFG_PADEMU_MODE, PadEmuModes);
 
@@ -1523,11 +1518,6 @@ void guiGameShowPadEmuConfig(int forceGlobal)
         if (result == UIID_BTN_OK)
             break;
     }
-
-    // The global value also drives the OPL menu's own pad driver: tell it only if this visit changed it.
-    const int menuPadNow = EnablePadEmu ? PadEmuSettings : 0;
-    if (forceGlobalPadEmu && ((menuPadNow ^ menuPadAtOpen) & ((1 << 27) | 0xFF)))
-        padApplyDs4CloneOption(menuPadNow);
 }
 
 static int guiGamePadMacroUpdater(int modified)
@@ -1642,6 +1632,7 @@ void guiGameSavePadEmuGlobalConfig(config_set_t *configGame)
     if (gPadEmuSource == SETTINGS_GLOBAL) {
         configSetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, EnablePadEmu);
         configSetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, PadEmuSettings);
+        padApplyDs4CloneFromConfig(); // the menu's own pad driver follows the saved settings
     }
 }
 
