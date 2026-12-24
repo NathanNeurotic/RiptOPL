@@ -267,9 +267,11 @@ static int bdmHasGames(const char *prefix)
     games += listDir(path, "/", 1, &bdmCountGame);
     snprintf(path, sizeof(path), "%sul.cfg", prefix);
     int ul = openFile(path, O_RDONLY);
-    if (ul >= 0)
+    if (ul >= 0) {
+        games += getFileSize(ul) / (int)sizeof(USBExtreme_game_entry_t); // it stays behind, empty, after its last game
         close(ul);
-    return games > 0 || ul >= 0;
+    }
+    return games > 0;
 }
 
 // A prefix from an old configuration or another drive hid every game at the root without a word: RiptOPL made empty

@@ -28,6 +28,7 @@ def function_text(source, signature):
 
 support, util, autolaunch = text('src/sources/bdmsupport.cpp'), text('src/platform/util.cpp'), text('src/app/autolaunch.cpp')
 functions = re.sub(r'#ifdef __OPLDIAG.*?#endif', '', function_text(util, 'int listDir(char *path'), flags=re.S)
+functions += function_text(util, 'int getFileSize(')
 functions += function_text(text('src/sources/supportbase.cpp'), 'int isValidIsoName(')
 functions += ''.join(function_text(support, name) for name in (
     'void bdmBuildGamePrefix(', 'static int bdmCountGame(', 'static int bdmHasGames(', 'void bdmFindLibrary('))
@@ -41,6 +42,7 @@ PROGRAM = r'''
 #include <unistd.h>
 #define BDM_PREFIX_MAX 512
 enum { GAME_FORMAT_OLD_ISO = 1, GAME_FORMAT_ISO };
+struct USBExtreme_game_entry_t { char record[64]; };
 struct bdm_device_data_t { char bdmDeviceRoot[256], bdmPrefix[BDM_PREFIX_MAX]; };
 static char gBDMPrefix[32];
 static int reads;
@@ -57,18 +59,19 @@ int main(int, char **argv) // <root> <prefix>
 }
 '''
 
-# What is on the drive, the prefix set, and the folder its games are taken from ('' = the root).
+# What is on the drive ("name:size", empty without one), the prefix set, and the folder its games are taken from ('' = the root).
 CASES = (
     (('DVD/a.iso',), '', ' unread'),
     (('DVD/a.iso', 'OPL/CD/', 'OPL/DVD/'), 'OPL', ' read'),                              # as in the report
     (('DVD/a.iso', 'OPL/CD/games.bin', 'OPL/DVD/.DS_Store'), 'OPL', ' read'),            # no games, as the scan sees it
     (('DVD/a.iso', 'OPL/DVD/readme.txt', 'OPL/DVD/.Trashes/'), 'OPL', ' read'),
     (('CD/a.iso',), 'OPL', ' read'),                                                     # no such folder at all
-    (('ul.cfg', 'OPL/DVD/'), 'OPL', ' read'),
+    (('ul.cfg:64', 'OPL/DVD/'), 'OPL', ' read'),
+    (('DVD/a.iso', 'OPL/ul.cfg', 'OPL/DVD/'), 'OPL', ' read'),                           # its last game was deleted
     (('DVD/a.iso', 'OPL/DVD/b.iso'), 'OPL', 'OPL/ read'),
     (('DVD/a.iso', 'OPL/CD/.b.zso'), 'OPL', 'OPL/ read'),                                # the scan lists it, dot and all
     (('DVD/a.iso', 'OPL/DVD/RPGs/'), 'OPL', 'OPL/ read'),                                # games in a folder of their own
-    (('DVD/a.iso', 'OPL/ul.cfg'), 'OPL', 'OPL/ read'),
+    (('DVD/a.iso', 'OPL/ul.cfg:64'), 'OPL', 'OPL/ read'),
     (('DVD/', 'OPL/DVD/'), 'OPL', 'OPL/ read'),                                          # a new drive: folders go there
 )
 
@@ -83,10 +86,11 @@ with tempfile.TemporaryDirectory() as tmp:
     for number, (content, prefix, wanted) in enumerate(CASES):
         drive = Path(tmp) / str(number)
         for name in content:
+            name, _, size = name.partition(':')
             path = drive / name
             (path if name.endswith('/') else path.parent).mkdir(parents=True, exist_ok=True)
             if not name.endswith('/'):
-                path.write_bytes(b'')
+                path.write_bytes(bytes(int(size or 0)))
         got = subprocess.run([str(exe), '%s/' % drive, prefix], capture_output=True, text=True, check=True, timeout=20).stdout
         if got != wanted:
             failures.append('%s with prefix "%s": "%s", want "%s"' % (' '.join(content), prefix, got, wanted))

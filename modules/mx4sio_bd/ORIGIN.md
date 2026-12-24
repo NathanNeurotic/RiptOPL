@@ -64,3 +64,6 @@ bit-reversed, like every other byte from the FIFO: a card that sent the next tok
 had it missed, and the wait then took the first 0xFE data byte for the token or timed out.
 Test: `.github/scripts/test_mx4sio_thread_waits.py` compiles the driver against a simulated IOP, SIO2
 and SD card, and removes each guard in turn.
+
+Sector numbers past 32 bits (local): a damaged file system can ask for one, and the read command cut it
+to 32 bits and returned another sector. Such a read is refused. Test: `.github/scripts/test_mx4sio_retry.py`.

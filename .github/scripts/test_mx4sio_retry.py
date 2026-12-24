@@ -151,9 +151,10 @@ int main(void) {
     }
     locked = attempt = sdcard.used = 0;
     assert(spisd_read(NULL,9,buffer,0) == 0);
+    assert(spisd_read(NULL,0x100000009ull,buffer,8) == 0); /* not sector 9 */
     assert(spisd_write(NULL,9,buffer,0) == 0);
     assert(!locked && !attempt && !sdcard.used);
-    puts("MX4SIO: 23 retry/error/zero-count/resync scenarios passed (host only)");
+    puts("MX4SIO: 24 retry/error/zero-count/resync scenarios passed (host only)");
 }
 """
 

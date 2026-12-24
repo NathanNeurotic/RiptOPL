@@ -590,7 +590,7 @@ int spisd_read(struct block_device *bd, uint64_t sector, void *buffer, uint16_t 
 
     (void)bd;
 
-    if (count == 0)
+    if (count == 0 || sector > 0xffffffff) /* damaged file system: the command has 32 bits, cut to them it is another sector */
         return 0;
 
     if ((uintptr_t)buffer & 3) {
