@@ -1277,8 +1277,9 @@ static void *initInitializeUserMemory(void *start)
          *  lui  $a0, 0x0008
          *  jal  InitializeUserMemory
          *  ori  $a0, $a0, 0x2000
+         * A loader that ran before may have left its own address there: anything from 0x80000 to 0xfffff will do.
          */
-        if (p[0] == 0x3c040008 && (p[1] & 0xfc000000) == 0x0c000000 && p[2] == 0x34842000) {
+        if ((p[0] & ~7u) == 0x3c040008 && (p[1] & 0xfc000000) == 0x0c000000 && p[2] >> 16 == 0x3484) {
             p[0] = 0x3c040000 | ((unsigned int)start >> 16);
             p[2] = 0x34840000 | ((unsigned int)start & 0xffff);
             result = (void *)p;
