@@ -39,7 +39,7 @@ SECTIONS {
 	PROVIDE(_etext = .);
 	PROVIDE(etext = .);
 
-	.reginfo : { *(.reginfo) } >ram84
+	/DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) }	/* nothing on the console reads them */
 
 	/* Global/static constructors and deconstructors. */
 	.ctors ALIGN(16): {
@@ -55,14 +55,18 @@ SECTIONS {
 		KEEP(*(.dtors))
 	} >ram84
 
+	/* Padding between sections comes off the stack (see the end of this file), so each one starts on the
+	   next 16 bytes, which is what crt0's sq and the SIF DMA need. .bss starts on a cache line of its own:
+	   the IOP writes into buffers there. An object that needs more still gets it. */
+
 	/* Static data.  */
-	.rodata ALIGN(128): {
+	.rodata : ALIGN(16) {
 		*(.rodata)
 		*(.rodata.*)
 		*(.gnu.linkonce.r*)
 	} >ram84
 
-	.data ALIGN(128): {
+	.data : ALIGN(16) {
 		_fdata = . ;
 		*(.data)
 		*(.data.*)
@@ -70,14 +74,14 @@ SECTIONS {
 		SORT(CONSTRUCTORS)
 	} >ram84
 
-	.rdata ALIGN(128): { *(.rdata) } >ram84
-	.gcc_except_table ALIGN(128): { *(.gcc_except_table) } >ram84
+	.rdata : ALIGN(16) { *(.rdata) } >ram84
+	.gcc_except_table : ALIGN(16) { *(.gcc_except_table) } >ram84
 
 	_gp = ALIGN(128) + 0x7ff0;
-	.lit4 ALIGN(128): { *(.lit4) } >ram84
-	.lit8 ALIGN(128): { *(.lit8) } >ram84
+	.lit4 : ALIGN(16) { *(.lit4) } >ram84
+	.lit8 : ALIGN(16) { *(.lit8) } >ram84
 
-	.sdata ALIGN(128): {
+	.sdata : ALIGN(16) {
 		*(.sdata)
 		*(.sdata.*)
 		*(.gnu.linkonce.s*)
@@ -87,7 +91,7 @@ SECTIONS {
 	PROVIDE(edata = .);
 
 	/* Uninitialized data.  */
-	.sbss ALIGN(128) : {
+	.sbss : ALIGN(16) {
 		_fbss = . ;
 		*(.sbss)
 		*(.sbss.*)
@@ -95,7 +99,7 @@ SECTIONS {
 		*(.scommon)
 	} >ram84
 
-	.bss ALIGN(128) : {
+	.bss : ALIGN(64) {
 		*(.bss)
 		*(.bss.*)
 		*(.gnu.linkonce.b*)
