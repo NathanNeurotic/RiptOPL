@@ -211,6 +211,10 @@ check(begin.index("heap_snapshot();") < begin.index("FreezeDiag_Screen(&report, 
       "the TV page shows the heap snapshot, taken first")
 screen = read("ee_core/src/freeze_diag_screen.c")
 check("Sif" not in screen, "the TV page asks nothing of the IOP")
+power = screen[screen.index("static int fds_power_pending(void)"):]
+for name, part, read_at in (("the heap scan", begin, "heap_snapshot();"), ("the power button", power, "*CDVD_R_NDIN")):
+    steps = [part.index(step) for step in ("int intr = DI();", "ee_kmode_enter();", read_at, "ee_kmode_exit();", " EI();")]
+    check(steps == sorted(steps), f"{name} is read in kernel mode, with interrupts off (a real EE stops otherwise)")
 pad = read("ee_core/src/padhook.c")
 thread = pad[pad.index("static void IGR_Thread(void *arg)"):]
 check(thread.index("FreezeDiag_Begin(") < thread.index("SifInitRpc(0);"), "the report (and its TV page) comes before the first SIF call")

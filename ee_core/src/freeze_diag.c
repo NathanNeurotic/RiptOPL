@@ -143,7 +143,13 @@ void FreezeDiag_Begin(unsigned int libpad, unsigned int pad_state, unsigned int 
         }
     }
 
+    // Only the kernel may read IOP RAM, and any interrupt would hand the EE back in user mode.
+    int intr = DI();
+    ee_kmode_enter();
     heap_snapshot();
+    ee_kmode_exit();
+    if (intr)
+        EI();
 
     report_armed = 1;
 

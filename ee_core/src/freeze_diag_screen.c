@@ -401,6 +401,7 @@ static void fds_draw(const fds_page_t *p, int from, int to)
 static int fds_power_pending(void)
 {
     int pending;
+    int intr = DI(); // any interrupt would hand the EE back in user mode
 
     ee_kmode_enter();
     pending = (*CDVD_R_NDIN & 0x20) && (*CDVD_R_POFF & 0x04);
@@ -409,6 +410,8 @@ static int fds_power_pending(void)
         *CDVD_R_SCMD = 0x1B; // cancel the power off: this press asks for the memory-card report
     }
     ee_kmode_exit();
+    if (intr)
+        EI();
     return pending;
 }
 
