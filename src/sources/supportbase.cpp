@@ -386,7 +386,8 @@ int sbGetReadListError(void)
 // folderlist (folder-browse only, else NULL) collects subdirectory rows in a list SEPARATE from
 // glist so they never reach the games.bin cache (updateISOGameList would otherwise cache them as
 // phantom entries and poison its change-detection). Folder rows are not counted in the return value.
-static int scanForISO(char *path, char type, struct game_list_t **glist, struct game_list_t **folderlist)
+// *cutShort becomes 1 when only a part of the folder could be read.
+static int scanForISO(char *path, char type, struct game_list_t **glist, struct game_list_t **folderlist, int *cutShort)
 {
     int count = 0;
     struct game_cache_list cache = {0, NULL};
@@ -397,6 +398,7 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
 
     int cacheLoaded = loadISOGameListCache(path, &cache) == 0;
     int cacheHint = -1; // index of the last cache hit (queryISOGameListCache)
+    int error;
 
     // Cache Game List: the saved rows, in the order a scan of the unchanged folder gives, without
     // reading the folder. games.bin never holds folder rows, so folder browsing always reads it.
@@ -427,7 +429,7 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         size_t base_path_len = (size_t)pathLen;
         fullpath[base_path_len] = '/';
 
-        while ((dirent = readdir(dir)) != NULL) {
+        while (errno = 0, (dirent = readdir(dir)) != NULL) {
             int NameLen;
             int format = isValidIsoName(dirent->d_name, &NameLen);
 
@@ -523,6 +525,8 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
 
             count++;
         }
+        // Out of memory, or the drive failed before the end of the folder.
+        error = dirent != NULL ? ENOMEM : errno;
         closedir(dir);
     } else {
         // opendir() failed: the directory could not be READ (device unreadable / bus wedged), which
@@ -537,12 +541,13 @@ static int scanForISO(char *path, char type, struct game_list_t **glist, struct 
         return -1;
     }
 
-    if (cacheLoaded) {
-        updateISOGameList(path, &cache, *glist, count);
+    if (error != 0) { // games.bin keeps the last whole list
+        sbReadListErrno = error;
+        *cutShort = 1;
+    } else
+        updateISOGameList(path, cacheLoaded ? &cache : NULL, *glist, count);
+    if (cacheLoaded)
         freeISOGameListCache(&cache);
-    } else {
-        updateISOGameList(path, NULL, *glist, count);
-    }
 
     return count;
 }
@@ -586,7 +591,7 @@ static int sbDedupFolderList(struct game_list_t **head)
 
 int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int *fsize, int *gamecount)
 {
-    int fd = -1, id = 0, ulError = 0;
+    int fd = -1, id = 0, ulError = 0, cutShort = 0;
     int count, cdRet, dvdRet;
     char path[256];
     const int atRoot = (sub == NULL || sub[0] == '\0');
@@ -621,7 +626,7 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         snprintf(path, sizeof(path), "%sCD", prefix);
     else
         snprintf(path, sizeof(path), "%sCD/%s", prefix, sub);
-    cdRet = scanForISO(path, SCECdPS2CD, &dlist_head, folderlist);
+    cdRet = scanForISO(path, SCECdPS2CD, &dlist_head, folderlist, &cutShort);
     count = cdRet;
 
     // count iso games in "dvd" directory
@@ -629,7 +634,7 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         snprintf(path, sizeof(path), "%sDVD", prefix);
     else
         snprintf(path, sizeof(path), "%sDVD/%s", prefix, sub);
-    dvdRet = scanForISO(path, SCECdPS2DVD, &dlist_head, folderlist);
+    dvdRet = scanForISO(path, SCECdPS2DVD, &dlist_head, folderlist, &cutShort);
     sbListCacheTrust = 0; // one list only; see sbListCacheFirstRead
     if (dvdRet >= 0) {
         count = count < 0 ? dvdRet : count + dvdRet;
@@ -725,11 +730,11 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         free(cur);
     }
 
-    // A total device-read failure, a failed output allocation or an unreadable ul.cfg must preserve the
-    // last-good list. Without one, a bad ul.cfg costs only its own rows: it used to hide every ISO game
-    // on the device (#870).
+    // A total device-read failure, a failed output allocation, a folder cut short or an unreadable ul.cfg
+    // must preserve the last-good list. Without one, the last two cost only the rows that could not be read:
+    // a bad ul.cfg used to hide every ISO game on the device (#870).
     // ISO-only callers need an explicit error so they retry instead of latching an empty library.
-    if ((ulError != 0 && (*gamecount > 0 || id == 0)) || (cdRet < 0 && dvdRet < 0 && fd < 0) || (total > 0 && newlist == NULL)) {
+    if (((ulError != 0 || cutShort) && (*gamecount > 0 || id == 0)) || (cdRet < 0 && dvdRet < 0 && fd < 0) || (total > 0 && newlist == NULL)) {
         if (ulError != 0)
             sbReadListErrno = ulError;
         free(newlist);

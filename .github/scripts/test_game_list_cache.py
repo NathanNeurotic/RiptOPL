@@ -11,7 +11,9 @@ scripted device and checks:
 - each page (mode) gets one cached list, even when two pages share a device bit;
 - folder browsing (a non-NULL sub with folder browsing on) always reads the folders;
 - a CD folder with no games.bin is read, while DVD still comes from its games.bin;
-- a folder read as empty deletes its games.bin, so an emptied folder never comes back from it.
+- a folder read as empty deletes its games.bin, so an emptied folder never comes back from it;
+- a drive that fails inside a folder changes neither the list on screen nor a games.bin, and with no list on
+  screen yet the games read so far are shown.
 """
 from pathlib import Path
 import re
@@ -101,6 +103,8 @@ static const char *cdNames[MAXF], *dvdNames[MAXF];
 static int cdCount, dvdCount, opens, dirPos;
 static const char **dirNames;
 static int dirCount;
+static const char **failNames; /* reading this folder fails after failPos entries */
+static int failPos;
 static base_game_info_t binCd[64], binDvd[64];
 static int binCdCount = -1, binDvdCount = -1; /* -1: no games.bin */
 static int removes;
@@ -126,12 +130,16 @@ static DIR *stub_opendir(const char *path)
 static struct dirent *stub_readdir(DIR *d)
 {
     (void)d;
+    if (dirNames == failNames && dirPos == failPos) {
+        errno = EIO;
+        return NULL;
+    }
     if (dirPos >= dirCount)
         return NULL;
     snprintf(fakeEnt.d_name, sizeof(fakeEnt.d_name), "%s", dirNames[dirPos++]);
     return &fakeEnt;
 }
-static int stub_closedir(DIR *d) { (void)d; return 0; }
+static int stub_closedir(DIR *d) { (void)d; errno = 0; return 0; }
 #define opendir stub_opendir
 #define readdir stub_readdir
 #define closedir stub_closedir
@@ -315,6 +323,27 @@ int main(void)
     sbReadList(&list, "mass5:", "", &fsize, &count);
     check(opens == 1 && sameRows(list, count, scanned, scannedCount), "no CD games.bin: only CD is read, the rows are unchanged");
 
+    /* The drive fails inside the CD folder, then inside the DVD folder: the list and both games.bin stay. */
+    for (int dvdFails = 0; dvdFails < 2; dvdFails++) {
+        for (failPos = 0; failPos < 2; failPos++) {
+            failNames = dvdFails ? dvdNames : cdNames;
+            removes = 0;
+            check(sbReadList(&list, "mass5:", "", &fsize, &count) == scannedCount, "a folder cut short: the count stays");
+            check(sameRows(list, count, scanned, scannedCount) && sbGetReadListError() == EIO, "a folder cut short: the list stays");
+            check(!removes && binCdCount == 2 && binDvdCount == 4, "a folder cut short: games.bin stays");
+            check(sbReadList(&list, "udpfs:/", "", NULL, &count) == -1, "a folder cut short: a page without ul.cfg hears of it");
+
+            /* Nothing on screen yet: what could be read is better than an empty page. */
+            base_game_info_t *first = NULL;
+            int firstCount = 0, firstSize = -2;
+            sbReadList(&first, "mass8:", "", &firstSize, &firstCount);
+            check(firstCount == failPos + (dvdFails ? 2 : 4) && !removes && binCdCount == 2 && binDvdCount == 4,
+                  "a folder cut short: the first list shows what could be read");
+            free(first);
+        }
+    }
+    failNames = NULL;
+
     /* Every CD game removed: the folder is read as empty and its games.bin is deleted. */
     cdCount = 1;
     cdNames[0] = "readme.txt";
@@ -326,7 +355,7 @@ int main(void)
     free(list);
     free(scanned);
     if (!failed)
-        printf("game list cache: cached first list matches the scan; later lists, folder browsing and empty folders read the device\n");
+        printf("game list cache: cached first list matches the scan; later lists, folder browsing and empty folders read the device; a folder cut short changes nothing\n");
     return failed;
 }
 '''
