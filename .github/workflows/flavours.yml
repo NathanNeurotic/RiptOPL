@@ -227,6 +227,8 @@ jobs:
         run: python3 .github/scripts/test_smb1_ember_handoff.py
       - name: Check the in-game SMB2 reader's hashes and NTLMv2 logon
         run: python3 .github/scripts/test_smb2_auth.py
+      - name: Check the SMB2/3 menu driver tells an empty folder from a failed read
+        run: python3 .github/scripts/test_smb2_folder_end.py
       - name: Check in-game SMB2 negotiate retry bounds and SMB 3.0/3.0.2 fallback
         run: python3 .github/scripts/test_smb2_negotiate_retry.py
       - name: Check the in-game SMB2 logon sends the menu's user, domain and NTLMv2 AV pairs, the server's target name included, and computes its proof from the same credentials (fake server)
@@ -366,6 +368,8 @@ jobs:
         run: python3 .github/scripts/test_bdm_cache.py
       - name: Check BDM partition I/O bounds and sector-size refusal
         run: python3 .github/scripts/test_bdm_partitions.py
+      - name: Check BDM file and directory errors never masquerade as EOF
+        run: python3 .github/scripts/test_bdmfs_read_errors.py
       - name: Check VMCs past 2 TiB are created and reach the right sector on the internal drive
         run: |
           python3 .github/scripts/test_vmc_contiguous_create.py
