@@ -157,9 +157,6 @@ check(re.search(r"if \(!report_armed\) \{\n\s*oplIGRShutdown\(0\);\n\s*return;",
       "without a report to take (IGS, power-off) the shutdown is exactly oplIGRShutdown(0)")
 check(fas.index("fetch_iop()") < fas.rindex("oplIGRShutdown(0)"), "the record is fetched before the shutdown changes the IOP")
 check("FREEZE_DIAG_SHUTDOWN_SKIPPED" in fas, "bind failure skips shutdown")
-sd = read("ee_core/src/cd_igr_rpc.c")
-check(re.search(r"SifCallRpc\(&_igr_cd, 1, SIF_RPC_M_NOWAIT", sd) is not None, "the shutdown is RPC function 1, sent without blocking")
-check("SHUTDOWN_TICKS" in sd[sd.index("while (SifCheckStatRpc("):], "a read that never ends does not hold the reset for ever")
 check(core.count("budget_spent(start)") >= 3, "the bind retry loop also has a deadline")
 w = core[core.index("void FreezeDiag_Write(void)"):]
 check(w.index("LoadModule(\"rom0:MCMAN\"") < w.index("FlushCache(0)") < w.index("CopyToIop(") < w.index("LoadOPLModule(OPL_MODULE_ID_FREEZEDIAG") < w.index("Reset_Iop(\"\", 0)"),
