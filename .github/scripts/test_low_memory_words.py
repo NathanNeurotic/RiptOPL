@@ -318,7 +318,7 @@ int main(void)
             rest[1] = step % 5 * 0x700;
             rest[2] = step % 6 * 0x500;
             rest[3] = step % 2 ? 0x7c0 : 0;
-            rest[5] = 0x1a540;
+            rest[5] = step / 2 % 2 ? 92224 : 111936; /* the smallest and the largest exit helper of the builds */
             strcpy(gExitPath, step % 8 < 4 ? "hdd0:__system:pfs:/launcher/RIPTOPL.ELF" : "Browser");
 
             for (const char *disc : discs)
