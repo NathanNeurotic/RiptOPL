@@ -115,6 +115,7 @@ jobs:
           python3 .github/scripts/test_native_vmc_layout.py
           python3 .github/scripts/test_drive_file.py
           python3 .github/scripts/test_mmce_sio2man_pack.py
+          python3 .github/scripts/test_mx4sio_multitap.py
           python3 .github/scripts/test_bdm_private_allocation.py
           python3 .github/scripts/test_ilink_readiness.py
           python3 .github/scripts/test_ps2_logo_validation.py

@@ -48,6 +48,7 @@ loadcore_IMPORTS_end
 sysclib_IMPORTS_start
 I_strcpy
 I_strlen
+I_strcmp
 I_strncmp
 I_strchr
 I_strrchr

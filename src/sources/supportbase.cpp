@@ -1203,6 +1203,10 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
         settings->flags |= IOPCORE_COMPAT_SEEK_DELAY;
     }
 
+    if (gEnableMX4SIO) {
+        settings->flags |= IOPCORE_COMPAT_MX4SIO;
+    }
+
     settings->mediaLsnCount = 0; // each device leg measures it after sbPrepare; 0 = trust the PVD
     settings->fakemodule_flags = 0;
     settings->fakemodule_flags |= FAKE_MODULE_FLAG_CDVDFSV;
