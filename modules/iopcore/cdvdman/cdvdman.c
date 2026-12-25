@@ -219,7 +219,7 @@ void oplRegisterShutdownCallback(oplShutdownCb_t cb)
 
 #define VMC_TICKS_PER_MS   36864 // GetSystemTime counts the 36.864 MHz IOP clock.
 #define VMC_DRAIN_QUIET_MS 100   // Gaps inside one MCMAN call are IOP work and SIO2 handoffs.
-#define VMC_DRAIN_CAP_MS   500   // ee_core's INGAMEDIAG flavour allows this whole RPC 2000 ms.
+#define VMC_DRAIN_CAP_MS   500   // ee_core allows this whole RPC 10 s.
 #define VMC_DRAIN_POLL_US  10000
 
 static int vmc_io_busy;             // VMC calls between begin and end, including any waiting for the device.
