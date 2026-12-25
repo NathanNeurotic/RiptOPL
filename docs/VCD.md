@@ -287,7 +287,7 @@ Inside `EMBER/`:
 | --- | --- |
 | `ember.elf` | Ember itself, shipped in the release's `EMBER/` folder |
 | `bios.bin` | **your own** 512 KB PS1 BIOS; never shipped |
-| `settings.txt` | Ember's global settings; RiptOPL writes the rows of Settings → PS1 Games → Ember here |
+| `settings.txt` | Ember's global settings; RiptOPL writes the first five rows of Settings → PS1 Games → Ember here |
 | `games/<Game Name>/` | one folder per game holding its `*.cue`, `*.exe` or `*.bin` (one level only, no subfolders). The folder name is the title and the settings key; artwork tries the [disc ID](#retrogem--psbbn-disc-ids-for-artwork-and-titles) first, then the folder name |
 | `games/<Game Name>/discs.txt` | optional: the CUE files of a multi-disc game, in disc order |
 | `games/<Game Name>/settings.txt` | per-game Ember settings, written by **Ember Game Settings** |

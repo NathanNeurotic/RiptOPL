@@ -60,6 +60,7 @@ CHECK(gMMCEStartMode == (START_MODE_DISABLED));
 CHECK(gMMCESlot == (2));
 CHECK(gMMCEIGRSlot == (3));
 CHECK(gMMCEEnableGameID == (0));
+CHECK(gEmberMmceGameID == (0));
 CHECK(gMMCEAckWaitCycles == (5));
 CHECK(gMMCEUseAlarms == (1));
 CHECK(bdmCacheSize == (16));

@@ -3663,6 +3663,7 @@ static int guiSettingsShowPopstarter(void)
     diaSetInt(ui, CFG_EMBER_SHADING, emberShadingShown);
     diaSetEnum(ui, CFG_EMBER_CONTROLLER, emberControllerStrs);
     diaSetInt(ui, CFG_EMBER_CONTROLLER, emberControllerShown);
+    diaSetInt(ui, CFG_EMBER_MMCE_GAMEID, gEmberMmceGameID);
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
     diaSetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
@@ -3707,6 +3708,7 @@ reshow_popstarter:
         gEmberDither = emberDither;
         gEmberShading = emberShading;
         gEmberController = emberController;
+        diaGetInt(ui, CFG_EMBER_MMCE_GAMEID, &gEmberMmceGameID);
         snprintf(gPopstarterPath, sizeof(gPopstarterPath), "%s", popstarterPathEdit);
         // Runtime ignores the retired picker, but keeping CUSTOM in the persisted compatibility
         // key means a downgrade still honours the full path the user entered here.

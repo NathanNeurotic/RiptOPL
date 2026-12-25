@@ -14,7 +14,8 @@ host over a temporary folder, with fwrite, fclose and rename failures injected, 
   all fail gets ul.cfg written directly, and only if that fails too do the parts keep the name
   ul.cfg.new lists; a ul.cfg that can be neither replaced nor removed keeps the old list;
 - a rename whose second part fails puts the first part back and keeps the old name and ul.cfg;
-- a rename whose ul.cfg rewrite fails puts every part back and keeps the old name.
+- a rename whose ul.cfg rewrite fails puts every part back and keeps the old name;
+- a ul.cfg that ends in the middle of an entry, or cannot be read, stays as it is, and its games too (#870).
 """
 from pathlib import Path
 import re
@@ -45,6 +46,7 @@ static char sbBrowseSub[FOLDER_SUB_MAX + 1];
 static u32 USBA_crc32(const char *s) { u32 h = 0; while (*s) h = h * 31 + (u8)*s++; return h; }
 @TYPES@
 #define LOG(...) ((void)0)
+static int sbULCfgSize(const char *prefix) { char p[512]; struct stat st; snprintf(p, sizeof(p), "%sul.cfg", prefix); return stat(p, &st) == 0 ? (int)st.st_size : -1; }
 static int failWrite, failClose, refuseOverwrite, failUnlink, failRenameAt = -1, failRenameAlso = -1, renames;
 static size_t fakeFwrite(const void *p, size_t s, size_t n, FILE *f) { return failWrite && --failWrite == 0 ? 0 : fwrite(p, s, n, f); }
 static int fakeFclose(FILE *f) { int r = fclose(f); return failClose ? -1 : r; }
@@ -92,6 +94,17 @@ int main(int argc, char **argv)
 
     char path[256], other[256];
     for (int part = 0; part < 2; part++) { partName(path, &games[0], "Alpha", part); touch(path); }
+    char cfg[sizeof(dir) + 8];
+    snprintf(cfg, sizeof(cfg), "%sul.cfg", dir);
+    for (int size = 3 * entry + 40; size >= -1; size -= 3 * entry + 41) { // with 40 bytes of a fourth game, then gone
+        if (size > 0 ? truncate(cfg, size) : unlink(cfg)) return 1;
+        sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
+        sbDelete(&list, dir, "/", 3, 0);
+        partName(path, &games[0], "Alpha", 1);
+        CHECK(strcmp(games[0].name, "Alpha") == 0 && fileSize(path) == 1 && fileSize("ul.cfg") == size && fileSize("ul.cfg.new") < 0,
+              "a ul.cfg that is not whole stays as it is, and its games too");
+    }
+    sbRebuildULCfg(&list, dir, 3, -1);
     renames = 0; failRenameAt = 1;
     sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
     CHECK(strcmp(games[0].name, "Alpha") == 0, "a failed part rename keeps the old name");

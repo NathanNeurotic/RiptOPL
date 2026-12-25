@@ -183,8 +183,9 @@ for signature in ('static int vcdSkipPopstarterPrefix(', 'int vcdExtractGameId('
     start = vcd.index(signature)
     harness += vcd[start:vcd.index('\n}', start) + 2] + '\n'
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")
-compare_at = menusys.index("static int submenuSortCompare(")
-compare = menusys[compare_at:menusys.index("\n}", compare_at) + 2]
+libview = (ROOT / "src/ui/libview.cpp").read_text(encoding="utf-8")
+compare_at = menusys.index("static const char *submenuSortText(")
+compare = menusys[compare_at:menusys.index("\n}", menusys.index("static int submenuSortCompare(")) + 2]
 source += r'''
 struct submenu_list_t { struct {int isFolder, id; char *text; int text_id, lastPlayed;} item; };
 enum { AUTOSORT_OFF, AUTOSORT_AZ, AUTOSORT_LAST_PLAYED };
@@ -207,6 +208,7 @@ static constexpr int IO_IDLE_TITLE = 3;
 static bool mounted = true;
 static constexpr int LIB_VIEW_RECENT = 42;
 static int libViewActive(int mode) { assert(mode == FAV_MODE); return LIB_VIEW_RECENT; }
+''' + libview[libview.index("bool libViewSorted("):libview.index("int libListViewActive(")] + r'''
 static const char *bdmModeMountedRoot(int mode) { assert(mode == BDM_MODE); return mounted ? "mass0:" : NULL; }
 static bool cacheHasPendingArt() { return artBusy; }
 static bool libViewPending(int mode) { assert(mode >= 0 && mode < MODE_COUNT); return viewPending; }
@@ -218,7 +220,7 @@ static int guiDeferUpdate(gui_update_t *op) {
     assert(op->menu.preserveSelection && op->menu.menu == &udpModule.menuItem);
     return sortEnqueueFails ? -1 : sorts++;
 }
-''' + menusys[menusys.index('static volatile int titleMode'):menusys.index('void menuRenderMain(void)')]
+''' + menusys[menusys.index('static volatile int titleMode'):menusys.index('// ---- The letter menu')]
 tests = r'''
 static void drain(CfgTitles &cache, item_list_t *list, int count) {
     rowCount = count;
@@ -975,14 +977,15 @@ prefill = update.index("cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfg
 assert update.index("cfgTitleForget(mdl->support);") < update.index("gsOf(mdl->support)->update(mdl->support)") < prefill
 late = update.index("cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration)")
 assert prefill < update.index("guiDeferUpdate(gup);") < update.index("libViewFinishPending(") < late < update.index("GUI_OP_SORT")
-assert "cfgTitleRefresh(" not in update and "gup->menu.preserveSelection = titlesPending;" in update
+assert "cfgTitleRefresh(" not in update
+# A new list opens at its top (or at the kept row): only the later title sort keeps the cursor where it is.
+assert "preserveSelection" not in update
 assert "cfgScanGeneration == cfgGeneration && viewTransition" in update
 assert "reuseCfgTitles && !libViewCanReusePending" in update
 assert "gup->submenu.text = mdl->support->mode == FAV_MODE ? const_cast<char *>(favGetItemDisplay(i)) : gsOf(mdl->support)->name(mdl->support, i);" in update  # identity unchanged
 menusys = (ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8")
-sort = menusys[menusys.index("static int submenuSortCompare("):]
-sort = sort[:sort.index("\n}\n")]
-assert "cfgTitleSortName(support, a->item.id, txt1)" in sort and "vcdDisplayNameForRow" not in sort
+sort = menusys[menusys.index("static const char *submenuSortText("):menusys.index("\n}\n", menusys.index("static int submenuSortCompare("))]
+assert "cfgTitleSortName(support, row->item.id, text)" in sort and "vcdDisplayNameForRow" not in sort
 themes = (ROOT / "src/gfx/themeelems.cpp").read_text(encoding="utf-8")
 assert "host::library().listDisplayName(list, ps->item.id, submenuItemGetText(&ps->item))" in themes
 assert 'include/cfgtitle.h' not in themes
@@ -1006,7 +1009,7 @@ assert base.index("- label: CFG_TITLES") > base.index("- label: AUTO_VMC_TIMEOUT
 frame = (ROOT / "src/ui/gui.cpp").read_text(encoding="utf-8")
 loop = frame[frame.index("void Gui::mainLoop()"):frame.index("/* Render ONE frame")]
 assert loop.index("show();") < loop.index("frameHook_();") < loop.index("menuQueueIdleTitle();")
-queue = menusys[menusys.index("void menuQueueIdleTitle()"):menusys.index("void menuRenderMain(void)")]
+queue = menusys[menusys.index("void menuQueueIdleTitle()"):menusys.index("// ---- The letter menu")]
 assert queue.index("ioHasPendingRequests()") < queue.index("&menuReadIdleTitle")
 assert "titleMode = list ? list->mode : -1;" in queue
 print("PASS: CFG titles preserve game identity and defer all sources behind artwork")

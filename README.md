@@ -74,6 +74,8 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 - **[#702](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/702)–[#705](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/705)** (`RetroAchievements`): the real-hardware RA stabilization pass. Fixed the ee_core stack squeeze, the MMCE DEV9 path, cold-launch networking and RA settings placement.
 - **[#789](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/789)** (`Font lock`): holds the font lock across draw, measure and load, ending the boot-freeze race on real hardware.
 - **[#795](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/795)** (`MMCE music`): reopens the background-music file when its descriptor dies mid-stream.
+### [@Joivsami](https://github.com/Joivsami)
+- **[#863](https://github.com/NathanNeurotic/RiptOPL/pull/863)** (`Controllers`): added the Fake DS4 Workaround, which starts non-official DualShock 4 pads the way a PC does, in the menu and in games.
 ### [@dnunezx](https://github.com/dnunezx) (darkladark) of [LUNA](https://github.com/dnunezx/LUNA)
 - **[#733](https://github.com/NathanNeurotic/Open-PS2-Loader/pull/733)** (`Cover art flow`): **PSBBN Flow** — Contributed [LUNA](https://github.com/dnunezx/LUNA)'s Collection display and its perspective cover animation (`src/opluna_collection.c`) to the legacy Open-PS2-Loader edition. RiptOPL's built-in PSBBN Flow theme (`src/gfx/psbbnflow.cpp`) is his work, ported from that PR; the regular Coverflow is [KrahJohlito](https://github.com/KrahJohlito)'s.
 
@@ -314,8 +316,8 @@ This build layers several features on top of upstream OPL:
 - **Neutrino external core (per-game):** hand a game off to an external `neutrino.elf`
   instead of OPL's built-in core, chosen per title, with custom launch flags you can set
   globally and per-game. See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
-- **A virtual hard drive for games (Neutrino):** give Neutrino a hard drive image file, and games that can use the PS2's
-  hard drive find one, with no real drive in the console. See
+- **A virtual hard drive for games (Neutrino):** games that can use the PS2's hard drive find one, with no real drive in
+  the console. It is one file, and RiptOPL creates it for you. See
   [Virtual hard drive](docs/NEUTRINO.md#virtual-hard-drive).
 - **HTTP library:** point RiptOPL at a server meeting the [HTTP client response profile](docs/HTTP.md), and it reads a `games.csv` catalog and streams the ISOs straight off it
   through OPL’s own core. The PC side is **[Docmine17](https://github.com/Docmine17)’s**
@@ -398,14 +400,16 @@ This build layers several features on top of upstream OPL:
   supply your own, from hardware and media you lawfully own. Please report Ember problems to *us*
   first rather than to Gageformer: the launching is ours.
 
-  **Ember settings.** **Settings → PS1 Games → Ember** has five rows: *Ember Display Mode*
+  **Ember settings.** **Settings → PS1 Games → Ember** has five rows for Ember: *Ember Display Mode*
   (**Default** / **240p** / **480i** / **480p**), *Ember Timing* (**Default** / **Auto** / **NTSC** /
   **PAL**), *Ember Dithering* (**Default** / **On** / **Off**), *Ember Shading* (**Default** /
   **15-bit** / **24-bit (experimental)**) and *Ember Controller* (**Default** / **Auto** / **Analog** /
   **D2A**). At launch RiptOPL updates `<device>:/EMBER/settings.txt` on the game's device. **480p**
   needs component or HDMI (composite shows no picture), so picking it asks first. Global rows remain
   changed-only: a row never changed in RiptOPL leaves a hand-written key alone; changing it back to
-  **Default** removes that global key. Unknown lines and comments are preserved.
+  **Default** removes that global key. Unknown lines and comments are preserved. A sixth row is RiptOPL's
+  own: *Ember GameID to MMCE* (**Off** by default) makes an Ember start send the GameID to the MMCE cards
+  chosen under **Send GameID on Launch**. It isn't needed while Ember saves to its own card files.
 
   **Per game:** on an Ember title, **Triangle → Ember Game Settings** exposes *Timing*, *Dithering*,
   *Shading* and *Controller*. Ember reads those four keys from
@@ -523,7 +527,7 @@ MMCE Settings*) sends a switch-to-bootcard command as the reset happens.
 | Circle | Go up one folder level |
 | Triangle | Per-game settings |
 | Square | Game info page |
-| L1 / R1 | Back / on a whole page (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); stops on the first / last title, then wraps; when every game fits in one jump, one title, like the D-pad |
+| L1 / R1 | Back / on a whole page (2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow); stops on the first / last title, then wraps; when every game fits in one jump, one title, like the D-pad. Hold one to pick a letter |
 | L2 / R2 | First / last page |
 | L3 | Cycle the page's library view |
 | R3 | Star or un-star as a Favorite |
@@ -982,7 +986,8 @@ If RiptOPL says *Could not open the CD or DVD folder in mass0: (error 5)*, neith
 the path it names (the device plus your BDM Prefix Path, if set). Error 5 is an I/O error (check the
 device on a PC), 2 means the folder is missing and couldn't be created, 13 is access denied. An empty
 folder never shows this: RiptOPL creates `CD` and `DVD` itself and simply lists nothing. It scans once
-and does not retry in the background; press **Select** on that page to scan again. Details:
+and does not retry in the background; press **Select** on that page to scan again. With a **BDM Prefix Path**
+set, games at the root of a device are listed only if there is none under that path. Details:
 [Troubleshooting](https://nathanneurotic.github.io/RiptOPL/troubleshooting.html#ps2-folders-unreadable).
 
 ### The menu works, but launching a game loses the picture

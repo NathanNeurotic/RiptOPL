@@ -56,6 +56,19 @@ public:
     void bootStatusSticky(const char *label) override { guiSetBootStatusSticky(label); }
     void bootStatusStickyCopy(const char *label) override { guiSetBootStatusStickyCopy(label); }
     void renderTextScreen(const char *message) override { guiRenderTextScreen(message); }
+    bool progressId(int strId, unsigned int percent) override
+    {
+        static unsigned int shown;
+        const bool circleAccepts = gSelectButton == KEY_CIRCLE;
+        if (percent == 0 || percent != shown) {
+            char text[256];
+            snprintf(text, sizeof(text), "%s %u%%\n\n%s: %s", _l(strId), percent, _l(circleAccepts ? _STR_CROSS : _STR_CIRCLE), _l(_STR_CANCEL));
+            guiRenderTextScreen(text);
+            shown = percent;
+        }
+        readPads();
+        return !getKeyOn(circleAccepts ? KEY_CROSS : KEY_CIRCLE);
+    }
     void manageCheats(config_set_t *configSet) override { guiManageCheats(configSet); }
     void ps1IdResolved(const char *name, int kind, const char *id) override { menuPs1IdResolved(name, kind, id); }
     int showVcdUsbMode() override { return guiShowVcdUsbMode(); }
@@ -64,7 +77,7 @@ public:
     int active() override { return guiIsActive(); }
     int confirmId(int strId, const char *detail) override
     {
-        char text[480];
+        char text[640];
         if (detail == NULL)
             return guiMsgBox(_l(strId), 1, NULL);
         snprintf(text, sizeof(text), "%s\n\n%s", _l(strId), detail);

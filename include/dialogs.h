@@ -404,6 +404,8 @@ enum UI_ITEMS {
     PADCFG_PADEMU_MTAP_PORT,
     PADCFG_PADEMU_WORKAROUND,
     PADCFG_PADEMU_WORKAROUND_STR,
+    PADCFG_PADEMU_DS4CLONE,
+    PADCFG_PADEMU_DS4CLONE_STR,
 
     PADMACRO_GLOBAL_BUTTON,
     PADMACRO_CFG_SOURCE,
@@ -444,14 +446,14 @@ enum UI_ITEMS {
     NETCFG_LBL_SMB_EMBER_SHARE,
     NETCFG_SMB_EMBER_SHARE,
     NETCFG_LBL_RECONNECT,
-    // Interface page. Here, past every other id, so they share none with a Network row (the
-    // settings change list keys rows by id).
+    // Interface page. Appended last so no earlier id moves.
     UICFG_SHOW_CLOCK,       // Clock on Main Menu and Start menu (themes' DateTimeText)
     UICFG_CRT_FILTER,       // CRT Filter (menu scanlines)
     UICFG_SHOW_TEMPERATURE, // Console Temperature (TemperatureText, Start menu)
     // Colors page: the boxes behind menus and lists. Appended last so no earlier id moves.
     UICFG_PANELCOL,
     UICFG_PANEL_OPACITY,
+    CFG_EMBER_MMCE_GAMEID, // PS1 Games page, Ember. Appended last so no earlier id moves.
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

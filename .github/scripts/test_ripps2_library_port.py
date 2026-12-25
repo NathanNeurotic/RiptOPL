@@ -150,5 +150,6 @@ assert 'if (!gFAVStartMode && !gAllGames && gAutosort != AUTOSORT_LAST_PLAYED)\n
 select = function(items, 'static void itemExecSelect(')
 assert select.index('itemRecordRecent(') == select.index('gsOf(support)->launch(') - len('itemRecordRecent(support, &curMenu->current->item);\n                ')
 opl = (root / 'src/app/opl.cpp').read_text()
-assert 'libViewActive(FAV_MODE) == LIB_VIEW_RECENT' in opl, 'the Recent stop must keep play order'
+assert 'if (libViewSorted(mdl->support->mode)) {' in opl
+assert '!(mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)' in libview, 'the Recent stop must keep play order'
 print('ok   launches record recents only when Favourites or Sort Games: Last played use them')

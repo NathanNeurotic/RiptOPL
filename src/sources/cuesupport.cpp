@@ -965,8 +965,9 @@ void cueSendGameID(const char *devPrefix, const char *name)
 {
     char imagePath[640];
     char gameID[RETROGEM_GAMEID_MAX];
+    const bool toCards = gEmberMmceGameID && gMMCEEnableGameID;
 
-    if ((!gPopstarterRetroGemGameID && !gMMCEEnableGameID) || devPrefix == NULL || name == NULL || name[0] == '\0')
+    if ((!gPopstarterRetroGemGameID && !toCards) || devPrefix == NULL || name == NULL || name[0] == '\0')
         return;
 
     // Best-effort launch metadata, never a gate. The art/CFG memo resolves the same image.
@@ -975,7 +976,8 @@ void cueSendGameID(const char *devPrefix, const char *name)
         return;
     if (gPopstarterRetroGemGameID)
         displayRetroGemGameID(gameID, 2);
-    mmceSendGameID(gameID, NULL, 0);
+    if (toCards)
+        mmceSendGameID(gameID, NULL, 0);
 }
 
 int cueGameHasImage(const char *devPrefix, const char *name)

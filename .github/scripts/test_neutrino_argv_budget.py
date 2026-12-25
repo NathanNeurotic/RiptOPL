@@ -5,7 +5,8 @@ the launch will pass -- including a per-game -logo -- and Back stays in the menu
 warning. Autolaunch (no GUI) and the real handoff never ask.
 
 And the virtual hard drive's files: a path without a device is the game's own, and a file Neutrino could not
-open is left out and named while the menu is still there. A game over the network gets Neutrino's setup that lets it
+open is left out and named while the menu is still there. A drive that is not there yet is offered, once, before the
+start, and made only after a yes. A game over the network gets Neutrino's setup that lets it
 see that drive; the plain ones hide the expansion bay.
 
 And the in-game reset: only the RA kit's Neutrino has one, Mode 6 turns it off, and it never costs a start.
@@ -56,6 +57,7 @@ assert re.search(r"if \(sysNeutrinoArgsPreflight\([^;]+?\) < 0\)\s*return abortL
     "BDM budget refusal must not fall back to the native core"
 
 harness = r'''
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,6 +71,8 @@ enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 #define _STR_NEUTRINO_ARGS_CONFIRM 8
 #define _STR_RA_NEUTRINO_UNTRACKED 9
 #define _STR_NEUTRINO_DRIVE_LEFT_OUT 10
+#define _STR_NEUTRINO_DRIVE_CREATE 11
+#define _STR_NEUTRINO_DRIVE_NOT_CREATED 12
 #define O_RDONLY 0
 #define NEUTRINO_VMC_SLOTS 2
 typedef struct { char arg[NEUTRINO_VMC_SLOTS][160]; } neutrino_vmc_args_t;
@@ -95,8 +99,14 @@ static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NE
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
 static char leftOut[192];
 static int leftOutCalls;
-static void guiMsgBoxMissing(const char *msg, const char *path) { (void)msg; snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
-static int open(const char *path, int flags) { (void)flags; return !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") || !strcmp(path, "udpfs:/HDD/hdd0.img") ? 3 : -1; }
+static void guiMsgBoxMissingId(int id, const char *path) { (void)_l(id); snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
+static int driveCanBeMade, driveWorks, driveMade, driveTries; /* drivefile.cpp, for mass0:/HDD/new.img */
+static int driveCopied, driveUnread;                          /* while the question is open: the player copies it there; the device stops answering */
+static int driveLeft;                                         /* a try that failed could not remove its file: the network was gone */
+static bool neutrinoNoDrive;
+static int driveFileMissing(const char *file) { return driveCanBeMade && !strcmp(file, "mass0:/HDD/new.img"); }
+static int driveFileCreate(const char *file) { (void)file; driveTries++; driveMade = driveWorks || driveLeft; return driveWorks; }
+static int open(const char *path, int flags) { (void)flags; return (driveMade && !strcmp(path, "mass0:/HDD/new.img")) || !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") || !strcmp(path, "udpfs:/HDD/hdd0.img") ? 3 : -1; }
 static void close(int fd) { (void)fd; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }
 static void launchDiagMark(int stage) { (void)stage; }
@@ -108,6 +118,8 @@ static int guiConfirmId(int strId, const char *detail) /* host.cpp: "<string>\n\
 {
     msgCalls++;
     snprintf(msgText, sizeof(msgText), "%s\n\n%s", _l(strId), detail);
+    driveMade |= driveCopied;
+    driveCanBeMade &= !driveUnread;
     return msgAnswer;
 }
 static char cleared[32]; /* the game whose low memory words were made ready (test_low_memory_words.py) */
@@ -161,6 +173,26 @@ static int drive(const char *driver, const char *path, const char *global, const
         return 0;
     printf("FAIL drive files '%s' '%s' on %s: got '%s', left out '%s' (%d)\n", global, game, path, got, leftOut, asked);
     return 1;
+}
+
+/* A drive that is not there yet: how often one launch asks, tries to make it, and says that it starts without. */
+static int offer(const char *name, const char *flag, int answer, int works, int asks, int tries, int says, int passed)
+{
+    char game[64], want[64];
+    snprintf(game, sizeof(game), "%sHDD/new.img", flag);
+    snprintf(want, sizeof(want), "%smass0:/HDD/new.img ", flag);
+    driveCanBeMade = 1;
+    driveMade = driveTries = msgCalls = 0;
+    msgAnswer = answer;
+    driveWorks = works;
+    int failed = drive("usb", "mass0:/DVD/Game.iso", "", game, passed ? want : "", says ? "mass0:/HDD/new.img" : "");
+    if (msgCalls != asks || driveTries != tries || (says && lastWarning != says)) {
+        printf("FAIL %s: asked %d times, tried %d times, message %d\n", name, msgCalls, driveTries, lastWarning);
+        failed = 1;
+    }
+    driveCanBeMade = driveMade = 0;
+    msgAnswer = 1;
+    return failed;
 }
 
 /* The storage setup one launch names, with every -bsd= and -bsdfs= it passes. */
@@ -222,6 +254,22 @@ int main(void)
     failures += drive("smb", "smb:DVD/Game.iso", "", "-ata0=HDD/hdd0.img", "", "smb:/HDD/hdd0.img");
     failures += drive("apa", "PP.SLUS-12345..GAME", "", "-ata0=HDD/hdd0.img", "", "/HDD/hdd0.img");
     failures += drive("usb", usb, "", "-ata0=HDD/hdd0.img --b -ata0=game", "-ata0=mass0:/HDD/hdd0.img --b -ata0=game ", "");
+    failures += offer("yes makes the drive", "-ata0=", 1, 1, 1, 1, 0, 1);
+    failures += offer("no starts without it", "-ata0=", 0, 1, 1, 0, 0, 0);
+    failures += offer("a drive that could not be made", "-ata0=", 1, 0, 1, 1, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveLeft = 1;
+    failures += offer("an unfinished drive left behind", "-ata0=", 1, 0, 1, 1, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveLeft = 0;
+    driveCopied = 1;
+    failures += offer("a drive copied there meanwhile", "-ata0=", 1, 1, 1, 0, 0, 1);
+    driveCopied = 0;
+    driveUnread = 1;
+    failures += offer("a drive that can't be looked for any more", "-ata0=", 1, 1, 1, 0, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveUnread = 0;
+    failures += offer("only the drive itself is offered", "-ata1=", 1, 1, 0, 0, _STR_NEUTRINO_DRIVE_LEFT_OUT, 0);
+    guiActive = 0; /* autolaunch: nobody can answer */
+    failures += offer("autolaunch", "-ata0=", 1, 1, 0, 0, _STR_NEUTRINO_DRIVE_LEFT_OUT, 0);
+    guiActive = 1;
     char many[160] = "";
     for (int i = 0; i < 18; i++) strcat(many, "-x ");
     char longArg[224];
@@ -540,6 +588,7 @@ int main(void)
     gIgrAltCombo = gIgrPowerCombo = 0;
     failures += reset("usb", 0, "-a -b -c -d", usual); /* 13 arguments: all of them fit */
     failures += reset("usb", 0, "-a -b -c -d -e", "");
+    failures += offer("asked once, also when the reset's arguments have to go", "-a -b -c -d -e -ata0=", 0, 1, 1, 0, 0, 0);
     /* The achievements come first when only one of the two fits. */
     snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mc0:/a.wl");
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");

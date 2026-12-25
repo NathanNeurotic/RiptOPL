@@ -118,7 +118,7 @@ class BuildDriverTests(unittest.TestCase):
     def test_old_or_unknown_sdk_fails_before_compiling(self):
         for version in ("ps2build v2026.10.12.2", "ps2build v2026.10.12.1", "ps2build v2026.10.12", "ps2build dev"):
             with patch.object(driver.subprocess, "check_output", return_value=version), patch.object(driver.subprocess, "call") as run:
-                with self.assertRaisesRegex(RuntimeError, "run ps2build update"):
+                with self.assertRaisesRegex(RuntimeError, "see docs/PS2BUILD-MIGRATION.md"):
                     driver.build("llvm", "build/llvm")
                 run.assert_not_called()
         with patch.object(driver.subprocess, "check_output", return_value="ps2build v2026.10.13"):
@@ -145,7 +145,7 @@ class BuildDriverTests(unittest.TestCase):
                     driver.build("gcc", "build/gcc")
                 compile_project.assert_not_called()
         metadata.unlink()
-        with self.assertRaisesRegex(RuntimeError, "run ps2build update"):
+        with self.assertRaisesRegex(RuntimeError, "see docs/PS2BUILD-MIGRATION.md"):
             driver.require_supported_sdk()
         metadata.write_text("components: {sdk-core: v2026.10.14}")
         driver.require_supported_sdk()
