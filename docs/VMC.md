@@ -34,7 +34,7 @@ The check knows only the files of that launch. On a damaged file system two file
 
 The emulator takes about 1.8 KB more of the game's IOP memory than before whenever a BDM VMC is in use, fragmented or not.
 
-[`test_vmc_fragments.py`](../.github/scripts/test_vmc_fragments.py) runs the real launch check and emulator code. It lays cards in 1, 7 and 64 pieces on FAT32 and exFAT images, reads, writes and erases pages through the emulator and checks that no other sector of the image changes; a card in 65 pieces is refused. The author of the original reports it working on a PS2. **RiptOPL's version is NOT TESTED on PS2 hardware or in PCSX2.**
+[`test_vmc_fragments.py`](../.github/scripts/test_vmc_fragments.py) runs the real launch check and emulator code. It lays cards in 1, 7 and 64 pieces on FAT32 and exFAT images, reads, writes and erases pages through the emulator and checks that no other sector of the image changes; a card in 65 pieces is refused. The author of the original reports it working on a PS2. RiptOPL's version was tried in PCSX2: a game saved to a card in 64 pieces, and the saves came out right, byte for byte ([PR #884](https://github.com/NathanNeurotic/RiptOPL/pull/884)). **It is NOT TESTED on PS2 hardware.**
 
 ## New native BDM cards: contiguous reservation
 
