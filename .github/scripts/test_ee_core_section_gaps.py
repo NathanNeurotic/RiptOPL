@@ -51,6 +51,7 @@ def link(directory, small_bss):
     source, obj, elf = (Path(directory) / name for name in ("core.s", "core.o", "core.elf"))
     source.write_text(OBJECT.format(small_bss=small_bss), encoding="utf-8")
     run("gcc", "-c", source, "-o", obj)
+    run("objcopy", "--remove-section=.note.gnu.property", obj)  # some x86 assemblers add one
     run("ld", "-static", "-T", SCRIPT, obj, "-o", elf)
     sections = []
     for line in run("readelf", "-SW", elf).splitlines():
@@ -74,11 +75,12 @@ for small_bss in (0, 5):  # none in any build today
         needs = CACHE_LINE if name == ".bss" else QUADWORD
         assert 0 <= start - end < needs, f"{case}: {start - end} bytes unused between {before} and {name}"
 
-    # crt0 clears whole quadwords from _fbss up to the top of the stack.
+    # crt0 clears whole quadwords from _fbss up to _end, the top of the stack.
     data_end = next(end for _, end, name in sections if name == ".data")
     cleared = next(start for start, _, name in sections if name in (".sbss", ".bss"))
     assert symbols["_fbss"] % QUADWORD == 0, (case, "crt0 would clear the end of .data")
     assert data_end <= symbols["_fbss"] <= cleared, (case, "crt0 would clear too much or too little")
+    assert symbols["_end"] >= sections[-1][1], (case, "crt0 would stop before the end of .bss")
 
     # The IOP writes whole cache lines behind the EE's back.
     assert symbols["dma_buffer"] % CACHE_LINE == 0 and symbols["dma_buffer"] >= data_end, case
