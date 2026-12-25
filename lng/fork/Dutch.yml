@@ -400,7 +400,7 @@ translations:
   VIEW_PS1: Favoriete PS1-games worden getoond
   VIEW_ELF: Favoriete ELF's worden getoond
   VIEW_ALL: Alle favoriete games worden getoond
-  VMC_FRAGMENTED_ON_CREATE: VMC gemaakt, maar hij is gefragmenteerd. Geheugenkaartemulatie heeft één ononderbroken bestand nodig, dus deze VMC wordt bij het starten overgeslagen en de echte kaart wordt gebruikt. Maak ruimte vrij en maak hem opnieuw, of kopieer er een van een ander apparaat.
+  VMC_FRAGMENTED_ON_CREATE: De VMC is gemaakt, maar het apparaat heeft hem in meer stukken opgeslagen dan de native core kan verwerken, dus hij wordt bij het starten overgeslagen en de echte kaart wordt gebruikt. Maak ruimte vrij en maak hem opnieuw, of kopieer er een van een ander apparaat.
   KEYB_MOVE_CURSOR: Cursor verplaatsen
   TITLECOLOR: Kleur gametitels
   RA_CHECK_GAME: RetroAchievements-ondersteuning controleren

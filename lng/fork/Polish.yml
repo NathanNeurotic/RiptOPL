@@ -343,7 +343,7 @@ translations:
   VIEW_PS1: Pokazywane ulubione gry PS1
   VIEW_ELF: Pokazywane ulubione ELF-y
   VIEW_ALL: Pokazywane wszystkie ulubione gry
-  VMC_FRAGMENTED_ON_CREATE: VMC utworzono, ale jest pofragmentowany. Emulacja karty pamięci potrzebuje jednego nieprzerwanego pliku, więc przy uruchomieniu ten VMC zostanie pominięty, a użyta zostanie prawdziwa karta. Zwolnij miejsce i utwórz go ponownie albo skopiuj z innego urządzenia.
+  VMC_FRAGMENTED_ON_CREATE: VMC utworzono, ale urządzenie zapisało ją w większej liczbie kawałków, niż natywny rdzeń potrafi odwzorować, więc przy uruchomieniu zostanie pominięta i użyta będzie prawdziwa karta. Zwolnij miejsce i utwórz ją ponownie albo skopiuj z innego urządzenia.
   KEYB_MOVE_CURSOR: Przesuń kursor
   TITLECOLOR: Kolor tytułów gier
   RA_CHECK_GAME: Sprawdź obsługę RetroAchievements

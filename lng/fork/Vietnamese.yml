@@ -379,7 +379,7 @@ translations:
   VIEW_PS1: Đang hiện trò chơi PS1 gắn sao
   VIEW_ELF: Đang hiện ELF gắn sao
   VIEW_ALL: Đang hiện tất cả trò chơi gắn sao
-  VMC_FRAGMENTED_ON_CREATE: Đã tạo VMC, nhưng nó bị phân mảnh. Giả lập thẻ nhớ cần một tệp liền mạch, nên VMC này sẽ bị bỏ qua khi chạy và thẻ thật được dùng thay. Hãy giải phóng dung lượng rồi tạo lại, hoặc chép một tệp từ thiết bị khác.
+  VMC_FRAGMENTED_ON_CREATE: Đã tạo VMC, nhưng thiết bị lưu nó thành nhiều mảnh hơn mức lõi gốc ánh xạ được, nên nó sẽ bị bỏ qua khi khởi chạy và thẻ thật sẽ được dùng. Hãy giải phóng dung lượng rồi tạo lại, hoặc chép một tệp từ thiết bị khác.
   KEYB_MOVE_CURSOR: Di chuyển con trỏ
   TITLECOLOR: Màu tiêu đề trò chơi
   RA_CHECK_GAME: Kiểm tra hỗ trợ RetroAchievements

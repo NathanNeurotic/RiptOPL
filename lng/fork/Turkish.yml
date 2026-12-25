@@ -341,7 +341,7 @@ translations:
   VIEW_PS1: Yıldızlı PS1 oyunları gösteriliyor
   VIEW_ELF: Yıldızlı ELF'ler gösteriliyor
   VIEW_ALL: Tüm yıldızlı oyunlar gösteriliyor
-  VMC_FRAGMENTED_ON_CREATE: VMC oluşturuldu, ama parçalı. Hafıza kartı öykünmesi kesintisiz tek bir dosya ister, bu yüzden bu VMC başlatmada atlanır ve yerine gerçek kart kullanılır. Yer açıp yeniden oluşturun ya da başka bir cihazdan kopyalayın.
+  VMC_FRAGMENTED_ON_CREATE: VMC oluşturuldu, ancak cihaz onu yerel çekirdeğin eşleyebileceğinden fazla parçada sakladı; bu yüzden başlatmada atlanacak ve gerçek kart kullanılacak. Yer açıp yeniden oluşturun ya da başka bir cihazdan kopyalayın.
   KEYB_MOVE_CURSOR: İmleci taşı
   TITLECOLOR: Oyun Başlığı Rengi
   RA_CHECK_GAME: RetroAchievements desteğini kontrol et

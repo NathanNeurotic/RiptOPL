@@ -552,7 +552,7 @@ The OPL core can also run games from the UDP block device, that is UDPBD and UDP
 (ported from [YAOPL](https://github.com/belomaxorka/yaopl)). UDPFS Image in RA editions uses Neutrino on
 **Default**. UDPBD and UDPFS Image in other editions follow the global **Loader Core**. A game can
 choose its own core. Too many fragments, or a fragment list the drive cannot report, returns to the
-menu with its message. The OPL core has the same 64-fragment limit for the image.
+menu with its message. The OPL core has room for 66 fragments, image and VMCs together.
 
 On the OPL core:
 
@@ -741,7 +741,7 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   is dropped and Neutrino boots cleanly. If declined, the launch aborts cleanly to the menu.
   If the ISO itself exceeds 64 extents, or the drive cannot report the fragment list, the launch
   returns to the menu with a message on every device. It does not switch to the OPL core, whose
-  table holds 64 fragments for the image as well, so that launch would only fail again.
+  table is hardly bigger (66 fragments), so that launch would most likely fail again.
 - **Upstream caveats** (Neutrino's `mc_emu`, as of mid-2026): only **port 1 (`-mc0`) is actually
   emulated** — `-mc1` is accepted and opened but the second port's emulation is left inactive —
   and the advertised card geometry is hardcoded (8192 pages ≈ first 4 MB of the image addressed)
