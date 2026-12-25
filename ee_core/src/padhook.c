@@ -725,14 +725,6 @@ static int IGR_Intc_Handler(int cause)
         // Call ResetEE(0x7F) from an interrupt handler.
         iResetEE(0x7F);
 
-        // Loop for each threads, skipping the idle & IGR threads.
-        for (i = 1; i < 256; i++) {
-            if (i != IGR_Thread_ID) {
-                // Suspend all threads
-                iSuspendThread(i);
-            }
-        }
-
         DPRINTF("IGR: trying to wake IGR thread...\n");
 #ifdef IGR_MENU
     wake:
@@ -740,6 +732,23 @@ static int IGR_Intc_Handler(int cause)
         iChangeThreadPriority(IGR_Thread_ID, 0);
         // WakeUp IGR thread
         iWakeupThread(IGR_Thread_ID);
+
+        // The kernel leaves a thread only for a better priority: a game that hangs in a loop at priority 0 would keep
+        // the EE. Lowered and raised again, its thread queues behind the IGR's and the kernel chooses anew.
+        ee_thread_status_t running;
+        iReferThreadStatus(TH_SELF, &running);
+        if (running.current_priority == 0) {
+            iChangeThreadPriority(TH_SELF, 127);
+            iChangeThreadPriority(TH_SELF, 0);
+        }
+
+        // Loop for each threads, skipping the idle & IGR threads. The menu (no combo_type left) pauses them itself.
+        for (i = 1; i < 256 && Pad_Data.combo_type != 0x00; i++) {
+            if (i != IGR_Thread_ID) {
+                // Suspend all threads
+                iSuspendThread(i);
+            }
+        }
     }
 
     ExitHandler();

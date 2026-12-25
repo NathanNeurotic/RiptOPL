@@ -318,7 +318,20 @@ static void ResetEE(u32 bits) { nResetEE++; lastResetEE = bits; }
 static void SuspendThread(int id) { (void)id; nSuspend++; }
 static void iResetEE(u32 bits) { (void)bits; nIResetEE++; }
 static void iSuspendThread(int id) { (void)id; nISuspend++; }
-static void iChangeThreadPriority(int id, int prio) { (void)id; (void)prio; nIPrio++; }
+/* The kernel leaves the interrupted thread only when a better priority becomes ready, or when that thread's own gets worse. */
+typedef struct { int current_priority; } ee_thread_status_t;
+static int runningPrio = 64, switches;
+static void iReferThreadStatus(int id, ee_thread_status_t *status) { status->current_priority = id == TH_SELF ? runningPrio : -1; }
+static void iChangeThreadPriority(int id, int prio)
+{
+    if (id == IGR_Thread_ID) {
+        nIPrio++;
+        switches += prio < runningPrio;
+    } else if (id == TH_SELF) {
+        switches += prio > runningPrio;
+        runningPrio = prio;
+    }
+}
 static int CreateThread(ee_thread_t *p)
 {
     nCreate++;
@@ -559,6 +572,15 @@ STANDARD_CHECKS = r'''
     IGR_Intc_Handler(0);
     CHECK(nIResetEE == 2 && nISuspend == 508 && nIPrio == 2 && nWake == 2 && lastWake == IGR_Thread_ID,
           "a request still latched next frame repeats the same interrupt-side handoff");
+
+    /* A game that hangs in a loop at priority 0: waking the worker at the same priority is not enough. */
+    switches = 0;
+    IGR_Intc_Handler(0);
+    CHECK(switches == 1 && runningPrio == 64, "a game thread below the worker's priority is left alone");
+    runningPrio = switches = 0;
+    IGR_Intc_Handler(0);
+    CHECK(switches == 1 && runningPrio == 0, "a game thread at the worker's priority makes room for it and keeps its own");
+    runningPrio = 64;
 
     /* The physical power button needs no controller hook. */
     Pad_Data.combo_type = 0;

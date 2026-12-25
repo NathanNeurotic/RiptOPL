@@ -113,8 +113,8 @@ handler = handler[:handler.index("\n}\n")]
 check("g_freeze_diag_polls++;" in handler[:handler.index("IGR_CheckInputs();")], "each VBLANK input sample is counted")
 # The in-game menu (IGR_MENU) wakes the worker first, from its own branch, without stopping anything: the worker
 # pauses the game itself and RESUME gives it back. The shutdown wake is the handler's last one.
-check(handler.index("iSuspendThread(i);") < handler.rindex("iWakeupThread(IGR_Thread_ID);"),
-      "the handler suspends the game's threads before waking the worker")
+check(handler.rindex("iChangeThreadPriority(TH_SELF,") < handler.index("iSuspendThread(i);"),
+      "the handler suspends the game's threads last: a new priority sets a suspended thread going again")
 check(handler.index("IGR_HoldInterrupts();") < handler.index("iWakeupThread(IGR_Thread_ID);"),
       "the menu's branch holds the game's interrupts before it wakes the worker")
 main_c = read("ee_core/src/main.c")
@@ -148,19 +148,18 @@ check(i_lmb < i_write < i_spu, "the report is written after the IGR IOP reboot, 
 core = read("ee_core/src/freeze_diag.c")
 check("SifBindRpc(&igr_cd, IGR_RPC_SERVER, SIF_RPC_M_NOWAIT)" in core, "the bind does not block on a stuck IOP")
 check(re.search(r"SifCallRpc\([^;]*SIF_RPC_M_NOWAIT", core) is not None, "the call does not block on a stuck IOP")
-for match in re.finditer(r"while \(SifCheckStatRpc\(&(?:igr_cd|shutdown_cd)\)\) \{(.*?)\n    \}", core, re.S):
+for match in re.finditer(r"while \(SifCheckStatRpc\(&igr_cd\)\) \{(.*?)\n    \}", core, re.S):
     check("budget_spent(start)" in match.group(1), "every RPC wait has a deadline")
-check(len(re.findall(r"while \(SifCheckStatRpc", core)) == 3, "three RPC waits (bind, record, shutdown), all bounded")
+check(len(re.findall(r"while \(SifCheckStatRpc", core)) == 2, "two RPC waits (bind, record), both bounded")
 fas = core[core.index("void FreezeDiag_FetchAndShutdown(void)"):]
 fas = fas[:fas.index("\n}\n")]
 check(re.search(r"if \(!report_armed\) \{\n\s*oplIGRShutdown\(0\);\n\s*return;", fas) is not None,
       "without a report to take (IGS, power-off) the shutdown is exactly oplIGRShutdown(0)")
-check(fas.index("fetch_iop()") < fas.index("shutdown_with_deadline()"), "the record is fetched before the shutdown changes the IOP")
+check(fas.index("fetch_iop()") < fas.rindex("oplIGRShutdown(0)"), "the record is fetched before the shutdown changes the IOP")
 check("FREEZE_DIAG_SHUTDOWN_SKIPPED" in fas, "bind failure skips shutdown")
-sd = core[core.index("static void shutdown_with_deadline(void)"):]
-sd = sd[:sd.index("\n}\n")]
-check(re.search(r"SifCallRpc\(&shutdown_cd, 1, SIF_RPC_M_NOWAIT", sd) is not None, "the shutdown is RPC function 1, sent without blocking")
-check("= 0; // 0 = shut down, do not power off" in sd, "the shutdown asks for the same thing as oplIGRShutdown(0)")
+sd = read("ee_core/src/cd_igr_rpc.c")
+check(re.search(r"SifCallRpc\(&_igr_cd, 1, SIF_RPC_M_NOWAIT", sd) is not None, "the shutdown is RPC function 1, sent without blocking")
+check("SHUTDOWN_TICKS" in sd[sd.index("while (SifCheckStatRpc("):], "a read that never ends does not hold the reset for ever")
 check(core.count("budget_spent(start)") >= 3, "the bind retry loop also has a deadline")
 w = core[core.index("void FreezeDiag_Write(void)"):]
 check(w.index("LoadModule(\"rom0:MCMAN\"") < w.index("FlushCache(0)") < w.index("CopyToIop(") < w.index("LoadOPLModule(OPL_MODULE_ID_FREEZEDIAG") < w.index("Reset_Iop(\"\", 0)"),
