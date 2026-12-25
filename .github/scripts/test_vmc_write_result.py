@@ -8,7 +8,8 @@ built the way ps2sdk's MCMAN reimplementation (mcsio2.c) builds them: a page wri
 0x22 + data + ECC, a page read is 0x23 + data + ECC + 0x81 and an erase is 0x21 + 0x82 in ONE SIO2
 transfer, so a trailing status command must not turn a failed access into a success. The
 simulated block device fails the way the shipped drivers do: -EIO (usbmass_bd, IEEE1394_bd, ATA)
-or a short sector count (mx4sio_bd). Also pins the oplutils export/import
+or a short sector count (mx4sio_bd). The BDM card lies on it in pieces, out of order, and a transfer
+that leaves a piece fails the test: it would hit another file. Also pins the oplutils export/import
 signatures (the two modules are linked by ordinal, so nothing else checks that they agree).
 Linux CI enables ASan/UBSan; this is a host regression, not console acceptance.
 """
@@ -78,6 +79,7 @@ def export_ordinals(table, define):
 
 cdvdman_bdm = read('modules/iopcore/cdvdman/device-bdm.c')
 cdvdman_mmce = read('modules/iopcore/cdvdman/device-mmce.c')
+defrag = read('modules/bdm/libbdm/src/bd_defrag.c')
 exports = read('modules/iopcore/cdvdman/exports.tab')
 utils = read('modules/mcemu/mcemu_utils.h')
 imports = read('modules/mcemu/imports.lst')
@@ -91,8 +93,8 @@ mcemu_io = read('modules/mcemu/mcemu_io.c')
 oplutils = block(exports, 'DECLARE_EXPORT_TABLE(oplutils, 1, 2)', 'END_EXPORT_TABLE')
 check('#define oplutils_IMPORTS_start DECLARE_IMPORT_TABLE(oplutils, 1, 2)' in utils, 'oplutils import table version 1.2')
 SIGNATURES = {
-    'bdm_readSector': ('BDM_DRIVER', cdvdman_bdm, 6, 'int bdm_readSector(u64 lba, unsigned short int nsectors, unsigned char *buffer)'),
-    'bdm_writeSector': ('BDM_DRIVER', cdvdman_bdm, 7, 'int bdm_writeSector(u64 lba, unsigned short int nsectors, const unsigned char *buffer)'),
+    'bdm_readSector': ('BDM_DRIVER', cdvdman_bdm, 6, 'int bdm_readSector(int slot, u32 sector, unsigned short int nsectors, unsigned char *buffer)'),
+    'bdm_writeSector': ('BDM_DRIVER', cdvdman_bdm, 7, 'int bdm_writeSector(int slot, u32 sector, unsigned short int nsectors, const unsigned char *buffer)'),
     'mmce_read_offset': ('MMCE_DRIVER', cdvdman_mmce, 6, 'int mmce_read_offset(int fd, unsigned int offset, unsigned int size, unsigned char *buffer)'),
     'mmce_write_offset': ('MMCE_DRIVER', cdvdman_mmce, 7, 'int mmce_write_offset(int fd, unsigned int offset, unsigned int size, const unsigned char *buffer)'),
 }
@@ -131,6 +133,8 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 #define DPRINTF(...) do { } while (0)
+#define M_PRINTF(...) do { } while (0)
+#define M_DEBUG(...) do { } while (0)
 '''
 
 MCEMU_SIDE = COMMON + r'''
@@ -260,7 +264,7 @@ int main(void)
             assert(memcmp(sim_page(p), ff, PAGE) == 0);
         assert(memcmp(sim_page(15), ff, PAGE) != 0 && memcmp(sim_page(32), ff, PAGE) != 0); /* only the block */
 #ifdef BDM_DRIVER
-        assert(sim_writes() - before == 4); /* 16 pages, 4 sectors per device write */
+        assert(sim_writes() - before == 5); /* 16 pages, 4 sectors per device write; a piece ends after page 17 */
         /* The embedded MX4SIO retry fix permits the same four-sector batches. */
         sim_driver("sdc");
         for (int p = 16; p < 32; p++) /* dirty the block again so a missed erase shows */
@@ -269,7 +273,7 @@ int main(void)
         assert(OK(erase_block(16)));
         for (int p = 16; p < 32; p++)
             assert(memcmp(sim_page(p), ff, PAGE) == 0);
-        assert(sim_writes() - before == 4);
+        assert(sim_writes() - before == 5);
         sim_driver("mass");
 #else
         assert(sim_writes() - before == 16); /* one write per page */
@@ -318,6 +322,7 @@ int main(void)
 
 BDM_SIM = COMMON + r'''
 #include "sim.h"
+#include "cdvd_config.h"
 struct block_device {
     int (*read)(struct block_device *bd, u64 sector, void *buffer, u16 count);
     int (*write)(struct block_device *bd, u64 sector, const void *buffer, u16 count);
@@ -332,54 +337,99 @@ static void __attribute__((unused)) cdvdman_vmc_io_begin(int w) { (void)w; }
 static void __attribute__((unused)) cdvdman_vmc_io_end(void) {}
 static int bdm_io_sema;
 static struct block_device *g_bd;
-#define BASE 1000u /* the VMC file's first sector */
-static u8 disk[SIM_PAGES][512];
+static struct cdvdman_settings_bdm cdvdman_settings;
+/* The table the launch fills: two pieces of the game, card 1 in three (one of them past 2 TiB), card 2 in two. */
+#define ISO_PIECES 2
+static const struct { int slot, page; bd_fragment_t at; } pieces[] = {
+    {0, 0, {9000, 18}}, {0, 18, {0x200000000ULL, 20}}, {0, 38, {1000, SIM_PAGES - 38}},
+    {1, 0, {1000 + SIM_PAGES - 38, 5}}, {1, 5, {8000, SIM_PAGES - 5}}};
+#define PIECES (sizeof(pieces) / sizeof(pieces[0]))
+static u8 disk[2][SIM_PAGES][512]; /* by card and page */
 static int fail_page = -1, fail_mode;
-/* mode 0: usbmass_bd/IEEE1394_bd/ATA return -EIO; mode 1: mx4sio_bd returns a short count */
-static int failed(u64 sector, u16 count)
+/* The page a transfer starts at. It must stay inside one piece of a card: every other sector is somebody else's. */
+static u8 *at(u64 sector, u16 count, int *failed)
 {
-    return fail_page >= 0 && sector <= BASE + (u64)fail_page && BASE + (u64)fail_page < sector + count;
+    for (unsigned int i = 0; i < PIECES; i++) {
+        if (sector >= pieces[i].at.sector && sector + count <= pieces[i].at.sector + pieces[i].at.count) {
+            int page = pieces[i].page + (int)(sector - pieces[i].at.sector);
+            /* mode 0: usbmass_bd/IEEE1394_bd/ATA return -EIO; mode 1: mx4sio_bd returns a short count */
+            *failed = pieces[i].slot == 0 && fail_page >= page && fail_page < page + count;
+            return disk[pieces[i].slot][page];
+        }
+    }
+    assert(!"a transfer outside the card's pieces");
+    return NULL;
 }
 static int sim_read(struct block_device *bd, u64 sector, void *buffer, u16 count)
 {
-    assert(bd == g_bd && depth == 1 && sector >= BASE && sector + count <= BASE + SIM_PAGES);
-    if (failed(sector, count))
+    int failed;
+    const u8 *data = at(sector, count, &failed);
+    assert(bd == g_bd && depth == 1);
+    if (failed)
         return fail_mode ? count - 1 : -5;
-    memcpy(buffer, disk[sector - BASE], count * 512u);
+    memcpy(buffer, data, count * 512u);
     return count;
 }
 static int writes;
 int sim_writes(void) { return writes; }
 static int sim_write(struct block_device *bd, u64 sector, const void *buffer, u16 count)
 {
-    assert(bd == g_bd && depth == 1 && sector >= BASE && sector + count <= BASE + SIM_PAGES);
+    int failed;
+    u8 *data = at(sector, count, &failed);
+    assert(bd == g_bd && depth == 1);
     writes++;
-    if (failed(sector, count))
+    if (failed)
         return fail_mode ? count - 1 : -5;
-    memcpy(disk[sector - BASE], buffer, count * 512u);
+    memcpy(data, buffer, count * 512u);
     return count;
 }
 static struct block_device device = {.read = sim_read, .write = sim_write, .name = "mass", .sectorSize = 512};
 @DRIVER@
-void sim_reset(void) { memset(disk, 0x5A, sizeof(disk)); fail_page = -1; g_bd = &device; device.name = "mass"; }
+void sim_reset(void)
+{
+    memset(disk, 0x5A, sizeof(disk));
+    fail_page = -1;
+    g_bd = &device;
+    device.name = "mass";
+    memset(&cdvdman_settings, 0, sizeof(cdvdman_settings));
+    cdvdman_settings.fragfile[0].frag_count = ISO_PIECES;
+    for (int i = 0; i < ISO_PIECES; i++)
+        cdvdman_settings.frags[i] = (bd_fragment_t){500000 + i * 1000, 1000};
+    for (unsigned int i = 0; i < PIECES; i++) {
+        struct cdvdman_fragfile *card = &cdvdman_settings.fragfile[1 + pieces[i].slot];
+        if (card->frag_count++ == 0)
+            card->frag_start = ISO_PIECES + i;
+        cdvdman_settings.frags[ISO_PIECES + i] = pieces[i].at;
+    }
+}
 void sim_driver(const char *name) { device.name = name; }
 void sim_fail(int page, int mode) { fail_page = page; fail_mode = mode; }
-const u8 *sim_page(int page) { return disk[page]; }
+const u8 *sim_page(int page) { return disk[0][page]; }
 int sim_balanced(void) { return depth == 0 && waits > 0; }
-u64 sim_base(void) { return BASE; }
 @DIRECT@
 '''
 
 BDM_DIRECT = r'''
 int sim_direct(void)
 {
-    static u8 buf[4 * 512];
+    static u8 buf[4 * 512], all[SIM_PAGES * 512], got[SIM_PAGES * 512];
     sim_reset();
-    assert(bdm_writeSector(BASE + 8, 4, buf) == 1 && bdm_readSector(BASE + 8, 4, buf) == 1);
+    assert(bdm_writeSector(0, 8, 4, buf) == 1 && bdm_readSector(0, 8, 4, buf) == 1);
     sim_fail(10, 1); /* mx4sio_bd writes 3 of 4: a short count is a failure */
-    assert(bdm_writeSector(BASE + 8, 4, buf) == 0 && bdm_readSector(BASE + 8, 4, buf) == 0);
+    assert(bdm_writeSector(0, 8, 4, buf) == 0 && bdm_readSector(0, 8, 4, buf) == 0);
     sim_fail(10, 0);
-    assert(bdm_writeSector(BASE + 8, 4, buf) == 0 && bdm_readSector(BASE + 8, 4, buf) == 0);
+    assert(bdm_writeSector(0, 8, 4, buf) == 0 && bdm_readSector(0, 8, 4, buf) == 0);
+    /* Both cards whole, in one transfer each: every page goes to its own piece and comes back in order. */
+    sim_reset();
+    for (int slot = 0; slot < 2; slot++) {
+        for (unsigned int i = 0; i < sizeof(all); i++)
+            all[i] = (u8)(i / 512 * 3 + i + slot);
+        assert(bdm_writeSector(slot, 0, SIM_PAGES, all) == 1 && memcmp(disk[slot], all, sizeof(all)) == 0);
+        assert(bdm_readSector(slot, 0, SIM_PAGES, got) == 1 && memcmp(got, all, sizeof(all)) == 0);
+    }
+    assert(disk[0][0][0] == 0 && disk[1][0][0] == 1); /* card 2 left card 1 alone */
+    /* Past the card's end there is nothing to read or write. */
+    assert(bdm_readSector(0, SIM_PAGES, 1, buf) == 0 && bdm_writeSector(0, SIM_PAGES - 1, 2, buf) == 0);
     return depth == 0;
 }
 '''
@@ -464,8 +514,9 @@ mmce_fps = '\n'.join(re.search(r'^int \(\*fp_mmcedrv_' + name + r'\)\([^;]*\);$'
                      for name in ('read', 'write', 'lseek'))
 VARIANTS = [
     ('BDM', 'BDM_DRIVER', 'modules/mcemu/device-bdm.c', 2,
-     'vmcSpec[0].stsec = sim_base();', 'u64 sim_base(void);',
-     BDM_SIM.replace('@DRIVER@', definition(cdvdman_bdm, 'bdm_readSector') + '\n' + definition(cdvdman_bdm, 'bdm_writeSector'))
+     '', '',
+     BDM_SIM.replace('@DRIVER@', '\n'.join([definition(defrag, 'bd_defrag_read'), definition(defrag, 'bd_defrag_write'),
+                                           definition(cdvdman_bdm, 'bdm_readSector'), definition(cdvdman_bdm, 'bdm_writeSector')]))
             .replace('@DIRECT@', BDM_DIRECT if bdm_returns_int else 'int sim_direct(void) { return 0; }')),
     ('MMCE', 'MMCE_DRIVER', 'modules/mcemu/device-mmce.c', 3,
      'vmcSpec[0].fd = sim_fd();', 'int sim_fd(void);',
@@ -475,6 +526,9 @@ VARIANTS = [
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     (directory / 'sim.h').write_text(SIM_H, encoding='utf-8')
+    (directory / 'tamtypes.h').write_text('/* the types are in COMMON */\n', encoding='utf-8')
+    (directory / 'usbhdfsd-common.h').write_text(
+        'typedef struct bd_fragment { u64 sector; u32 count; } __attribute__((packed)) bd_fragment_t;\n', encoding='utf-8')
     for name, define, device, modes, setup, setup_decl, sim in VARIANTS:
         imported = '\n'.join(prototype(utils, fn) + ';' for fn, spec in SIGNATURES.items() if spec[0] == define)
         side = (MCEMU_SIDE.replace('@TYPES@', TYPES).replace('@IMPORTS@', imported)
@@ -491,7 +545,7 @@ with tempfile.TemporaryDirectory() as directory:
         cdvdman_c.write_text(sim, encoding='utf-8')
         binary = directory / (name + '.exe')
         flags = ['-std=gnu99', '-Wall', '-Wextra', '-Werror', '-Wno-sign-compare', '-Wno-unused-function',
-                 '-D' + define, '-I' + str(directory)]
+                 '-D' + define, '-I' + str(directory), '-I' + str(ROOT / 'modules/iopcore/common')]
         if os.name != 'nt':
             flags += ['-fsanitize=address,undefined', '-fno-sanitize-recover=undefined', '-fno-omit-frame-pointer']
         built = subprocess.run([os.environ.get('CC', 'gcc'), *flags, str(mcemu_c), str(cdvdman_c), '-o', str(binary)],

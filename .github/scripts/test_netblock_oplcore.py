@@ -151,7 +151,7 @@ teardown = launch.find('host::app().deinit(NO_EXCEPTION, itemList->mode);', read
 check(read_at >= 0 and teardown > read_at,
       'bdmLaunchGame (bdmlaunch.cpp): the resident protocol is read before the teardown')
 native = function(launch, 'void BdmLauncher::launch(', 'src/sources/bdmlaunch.cpp')
-steps = ['bdmGetLoadedUdpfsServerIp(udpfsServerIp)', 'bdmCheckNativeVmcLayout(', 'USBMASS_IOCTL_GET_FRAGLIST',
+steps = ['bdmGetLoadedUdpfsServerIp(udpfsServerIp)', 'USBMASS_IOCTL_GET_FRAGLIST', 'bdmCheckNativeVmcLayout(',
          'sbCheatsMissingContinue(', 'sbLoadPnachPatches(', 'bdmGetLoadedUdpfsServerIp(now)', 'if (gRememberLastPlayed)',
          'host::app().deinit(']
 at = [native.find(s) for s in steps]

@@ -104,10 +104,6 @@ typedef struct _McImageSpec
 {
     int active; /* Activation flag */
 
-#ifdef BDM_DRIVER
-    u64 stsec; /* Vmc file start sector */
-#endif
-
 #ifdef HDD_DRIVER
     apa_parts parts[5];    /* Vmc file Apa partitions */
     pfs_blocks blocks[10]; /* Vmc file Pfs inode blocks */

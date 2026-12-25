@@ -14,7 +14,7 @@ helper = bdm[start:bdm.index('\n}\n', start) + 3]
 start = bdm.index('static u64 bdmNativeVmcLimit(')
 limit = bdm[start:bdm.index('\n}\n', start) + 3]
 start = bdm.index('    char vmc_name[32], vmc_path[256];', bdm.index('void bdmLaunchGame('))
-bdm_slots = bdm[start:bdm.index('    void *irx = NULL;', start)]
+bdm_slots = bdm[start:bdm.index('    // Initialize layer 1 information.', start)]
 start = hdd.index('    if (part_valid) {', hdd.index('void HddSource::launch('))
 hdd_slots = hdd[start:hdd.index('    if (gRememberLastPlayed)', start)]
 start = hdd.index('static int hddClassifyVMCMap(')
@@ -27,13 +27,10 @@ program = r'''
 #include <stdio.h>
 #include <string.h>
 
-typedef unsigned int u32;
-typedef unsigned long long u64;
 #include "nativevmc.h"
-typedef struct { u64 sector; u32 count; } bd_fragment_t;
+#include "cdvd_config.h"
 #define O_RDONLY 0
 #define BDM_TYPE_PCCF 9
-#define USBMASS_IOCTL_GET_LBA 1
 #define USBMASS_IOCTL_GET_FRAGLIST 2
 #define LOG(...) ((void)0)
 #define diagLog(...) ((void)0)
@@ -45,7 +42,7 @@ enum { _STR_ERR_VMC_CONTINUE, _STR_ERR_VMC_FRAGMENTED_CONTINUE,
        _STR_ERR_VMC_LBA_RANGE_CONTINUE, _STR_ERR_VMC_LAYOUT_CONTINUE, _STR_ERR_VMC_PFS_LIMIT_CONTINUE, _STR_ERR_VMC_FRAGMENTS_CONTINUE, _STR_VMC_DEFRAGMENT_HINT };
 typedef struct { int page_size, block_size, card_size; } specs_t;
 typedef struct { int number, subpart, count; } pfs_blockinfo_t;
-typedef struct { int active, flags; specs_t specs; u64 start_sector; } bdm_vmc_infos_t;
+typedef struct { int active, flags; specs_t specs; } bdm_vmc_infos_t;
 typedef struct { int active, flags; specs_t specs; pfs_blockinfo_t blocks[11]; } hdd_vmc_infos_t;
 typedef struct { int mc_flag, page_size, pages_per_block, pages_per_cluster, clusters_per_card; } vmc_superblock_t;
 typedef struct { int unused; } config_set_t;
@@ -62,29 +59,23 @@ static int size_bdm_mcemu_irx = sizeof(bdm_mcemu_irx), size_hdd_mcemu_irx = size
 static const char *gHDDPrefix = "pfs0:/";
 static void *gAutoLaunchBDMGame, *gAutoLaunchGame;
 static char names[2][32], messages[4][256];
-static int sizes[2], opens[2], closes[2], open_result[2], lba_result[2], write_lba[2], frags[2], maps[2];
-static u64 lbas[2];
-static int write_extent[2], short_extent[2], wrong_extent[2];
-static int finished, prompts, accept, synced_ok, syncs;
+static int sizes[2], opens[2], closes[2], open_result[2], frags[2], maps[2];
+static bd_fragment_t pieces[2][BDM_MAX_FRAGS+2];
+static struct cdvdman_settings_bdm settings_block;
+static u8 game_pieces; /* what the game's own files take of the table */
+static int finished, prompts, accept, synced_ok, syncs, unprepares, used;
+static void sbUnprepare(void *common) { assert(common==&settings_block.common); unprepares++; }
 static int slot(const char *name) { return strstr(name, "card1") != NULL; }
 static int open(const char *name, int flags) { (void)flags; int i=slot(name); opens[i]++; return open_result[i]; }
 static int close(int fd) { assert(fd>=10 && fd<=11); closes[fd-10]++; return 0; }
 static int ps2sdk_get_iop_fd(int fd) { return fd; }
 static int fileXioIoctl2(int fd, int command, void *arg, int arglen, void *out, int outlen) {
-    int i=fd-10; assert(i>=0 && i<2 && arg==NULL && arglen==0);
-    if (command == USBMASS_IOCTL_GET_LBA) {
-        assert(out && outlen==sizeof(u64) && *(u64 *)out==(u64)-1);
-        if (write_lba[i]) *(u64 *)out=lbas[i];
-        return lba_result[i];
-    }
-    assert(command==USBMASS_IOCTL_GET_FRAGLIST && out && outlen==sizeof(bd_fragment_t));
-    bd_fragment_t *extent=static_cast<bd_fragment_t *>(out);
-    assert(extent->sector==(u64)-1 && extent->count==0);
-    if (write_extent[i]) {
-        extent->sector=lbas[i]+wrong_extent[i];
-        extent->count=short_extent[i] ? 1 : 8*2048;
-    }
-    return frags[i];
+    int i=fd-10, room=outlen/(int)sizeof(bd_fragment_t);
+    bd_fragment_t *list=static_cast<bd_fragment_t *>(out);
+    assert(i>=0 && i<2 && arg==NULL && arglen==0 && command==USBMASS_IOCTL_GET_FRAGLIST);
+    assert(list+room==settings_block.frags+BDM_MAX_FRAGS); /* what is left of the table, no more */
+    for(int p=0;p<room && p<frags[i];p++) list[p]=pieces[i][p];
+    return frags[i]; /* the file's total, also when the room is too small */
 }
 static int sysCheckVMC(const char *prefix, const char *sep, const char *name, int size, vmc_superblock_t *sb) {
     (void)prefix; (void)sep; assert(size==0); memset(sb,0,sizeof(*sb)); return sizes[slot(name)];
@@ -118,8 +109,10 @@ static void run_bdm(void) {
     device_t *pDeviceData=&device;
     config_set_t *configSet=&config;
     item_list_t *itemList=&bdmList;
+    struct cdvdman_settings_bdm *settings=&settings_block;
+    u8 iTotalFragCount=game_pieces;
     @BDM_SLOTS@
-    (void)size_mcemu_irx; finished=1;
+    (void)size_mcemu_irx; used=iTotalFragCount; finished=1;
 }
 static void run_hdd(void) {
     int part_valid=1, nparts, i, size_mcemu_irx=0, parts[65]={0};
@@ -130,58 +123,92 @@ static void run_hdd(void) {
 }
 static bdm_vmc_infos_t bdm_slot(int i) { bdm_vmc_infos_t v; memcpy(&v,bdm_mcemu_irx+i*64,sizeof(v)); return v; }
 static hdd_vmc_infos_t hdd_slot(int i) { hdd_vmc_infos_t v; memcpy(&v,hdd_mcemu_irx+i*64,sizeof(v)); return v; }
+/* The 8 MB card in n pieces, the first at `sector` and each million sectors after the one before. */
+static void lay(int i, int n, u64 sector) {
+    u32 left=8*2048;
+    frags[i]=n;
+    for(int p=0;p<n;p++) {
+        pieces[i][p].sector=sector+p*1000000ULL;
+        pieces[i][p].count=p==n-1 ? left : 8*2048/n;
+        left-=pieces[i][p].count;
+    }
+}
+/* The game sees card i: its slot is on and its place in the table holds the card's own pieces, in order. */
+static int mapped(int i) {
+    const struct cdvdman_fragfile *card=&settings_block.fragfile[1+i];
+    return bdm_slot(i).active && card->frag_count==frags[i] && card->frag_start+card->frag_count<=BDM_MAX_FRAGS &&
+           !memcmp(&settings_block.frags[card->frag_start],pieces[i],frags[i]*sizeof(bd_fragment_t));
+}
 static void reset(void) {
     memset(names,0,sizeof(names)); strcpy(names[0],"card0");
     memset(bdm_mcemu_irx,0,sizeof(bdm_mcemu_irx)); memset(hdd_mcemu_irx,0,sizeof(hdd_mcemu_irx));
     for(int i=0;i<2;i++) { bdmMcemuSlots[i]=hddMcemuSlots[i]=-2; bdm_mcemu_irx[i*64]=hdd_mcemu_irx[i*64]=0xC0DEFAC0u+i; }
     memset(opens,0,sizeof(opens)); memset(closes,0,sizeof(closes)); memset(messages,0,sizeof(messages));
-    for(int i=0;i<2;i++) { sizes[i]=8; open_result[i]=10+i; lba_result[i]=0; write_lba[i]=write_extent[i]=1; short_extent[i]=wrong_extent[i]=0; frags[i]=1; lbas[i]=100; maps[i]=2; }
-    finished=prompts=syncs=0; accept=synced_ok=1; gAutoLaunchGame=gAutoLaunchBDMGame=NULL;
+    for(int i=0;i<2;i++) { sizes[i]=8; open_result[i]=10+i; lay(i,1,100+i*50000000); maps[i]=2; }
+    memset(&settings_block,0,sizeof(settings_block)); game_pieces=0;
+    for(int p=0;p<BDM_MAX_FRAGS;p++) settings_block.frags[p].sector=settings_block.frags[p].count=7;
+    finished=prompts=syncs=unprepares=used=0; accept=synced_ok=1; gAutoLaunchGame=gAutoLaunchBDMGame=NULL;
     device.bdmDriver="usb"; device.bdmHddIsLBA48=device.ataHighestUDMAMode=-1; resolves=0; lba48_answer=1;
 }
 int main(void) {
-    reset(); run_bdm(); assert(finished && prompts==0 && bdm_slot(0).active && !bdm_slot(1).active);
-    assert(bdm_slot(0).start_sector==100 && opens[0]==1 && closes[0]==1);
+    reset(); run_bdm(); assert(finished && prompts==0 && mapped(0) && !bdm_slot(1).active && used==1);
+    assert(opens[0]==1 && closes[0]==1);
     reset(); bdmList.flags=MODE_FLAG_READ_ONLY; run_bdm(); bdmList.flags=0;
     assert(finished && prompts==0 && opens[0]==0 && !bdm_slot(0).active); /* read-only server: no VMC, no question */
-    reset(); frags[0]=2; run_bdm(); assert(finished && prompts==1 && !bdm_slot(0).active && closes[0]==1);
-    assert(strstr(messages[0],"fragmented card0 in 2 fragments slot 1"));
+    /* cards in pieces: one table for the game's pieces, then card 1's, then card 2's */
+    reset(); game_pieces=10; lay(0,3,100); strcpy(names[1],"card1"); lay(1,5,90000000); run_bdm();
+    assert(finished && prompts==0 && mapped(0) && mapped(1) && used==18);
+    assert(settings_block.fragfile[1].frag_start==10 && settings_block.fragfile[2].frag_start==13);
+    for(int p=0;p<10;p++) assert(settings_block.frags[p].sector==7 && settings_block.frags[p].count==7); /* the game's own */
+    /* a game in 64 pieces keeps both cards, when each is in one piece */
+    reset(); game_pieces=64; strcpy(names[1],"card1"); run_bdm(); assert(finished && prompts==0 && mapped(0) && mapped(1));
+    /* the last free entry is used; with none left the game gets the real memory card */
+    reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-1,100); strcpy(names[1],"card1"); run_bdm();
+    assert(finished && prompts==1 && mapped(0) && !bdm_slot(1).active && closes[1]==1 && strstr(messages[0],"fragmented card1 slot 2"));
+    /* a card that does not fit leaves the free entries to the next one */
+    reset(); game_pieces=BDM_MAX_FRAGS-6; lay(0,7,100); strcpy(names[1],"card1"); lay(1,6,90000000); run_bdm();
+    assert(finished && prompts==1 && !bdm_slot(0).active && closes[0]==1 && mapped(1));
+    assert(strstr(messages[0],"fragmented card0 in 7 fragments slot 1"));
     for(int bad=-2;bad<=0;bad++) { reset(); frags[0]=bad; run_bdm(); assert(!bdm_slot(0).active && prompts==1 && strstr(messages[0],"unknown") && closes[0]==1); }
-    reset(); write_lba[0]=0; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown"));
-    reset(); lba_result[0]=-1; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown"));
-    reset(); write_extent[0]=0; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown"));
-    reset(); short_extent[0]=1; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown"));
-    reset(); wrong_extent[0]=1; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown"));
+    /* together the pieces must hold the whole card; the last cluster may reach past its end */
+    reset(); lay(0,3,100); pieces[0][2].count--; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown") && used==0);
+    reset(); lay(0,3,100); pieces[0][2].count+=100; run_bdm(); assert(mapped(0) && prompts==0);
     /* past 2 TiB: mcemu and the in-game drivers take 64-bit sectors; nothing asked of a non-ATA drive */
-    reset(); lbas[0]=0x100000000ULL-8*2048+1; run_bdm(); assert(bdm_slot(0).active && prompts==0 && resolves==0);
-    reset(); lbas[0]=1ULL<<44; run_bdm(); assert(bdm_slot(0).active && bdm_slot(0).start_sector==1ULL<<44 && prompts==0);
-    reset(); lbas[0]=(u64)-2; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"range")); /* no wrap */
-    reset(); sizes[0]=INT_MAX; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown")); /* extent too short */
+    reset(); lay(0,1,0x100000000ULL-8*2048+1); run_bdm(); assert(mapped(0) && prompts==0 && resolves==0);
+    reset(); lay(0,1,1ULL<<44); run_bdm(); assert(mapped(0) && prompts==0);
+    reset(); lay(0,1,(u64)-2); run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"range")); /* no wrap */
+    reset(); sizes[0]=INT_MAX; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"unknown")); /* piece too short */
     /* internal drive: 48-bit confirmed (asked once), or 28-bit commands that wrap past 128 GiB */
-    reset(); device.bdmDriver="ata"; lbas[0]=1ULL<<40; run_bdm(); assert(bdm_slot(0).active && resolves==1 && prompts==0);
-    reset(); device.bdmDriver="ata"; device.bdmHddIsLBA48=1; device.ataHighestUDMAMode=4; lbas[0]=1ULL<<40; run_bdm();
-    assert(bdm_slot(0).active && resolves==0);
-    reset(); device.bdmDriver="ata"; lba48_answer=0; lbas[0]=(1ULL<<28)-8*2048; run_bdm(); assert(bdm_slot(0).active && resolves==1);
-    reset(); device.bdmDriver="ata"; lba48_answer=0; lbas[0]=(1ULL<<28)-8*2048+1; run_bdm();
+    reset(); device.bdmDriver="ata"; lay(0,1,1ULL<<40); run_bdm(); assert(mapped(0) && resolves==1 && prompts==0);
+    reset(); device.bdmDriver="ata"; device.bdmHddIsLBA48=1; device.ataHighestUDMAMode=4; lay(0,1,1ULL<<40); run_bdm();
+    assert(mapped(0) && resolves==0);
+    reset(); device.bdmDriver="ata"; lba48_answer=0; lay(0,1,(1ULL<<28)-8*2048); run_bdm(); assert(mapped(0) && resolves==1);
+    reset(); device.bdmDriver="ata"; lba48_answer=0; lay(0,1,(1ULL<<28)-8*2048+1); run_bdm();
     assert(!bdm_slot(0).active && strstr(messages[0],"range"));
-    reset(); device.bdmDriver="ata"; lba48_answer=0; lbas[0]=1ULL<<28; run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"range"));
+    reset(); device.bdmDriver="ata"; lba48_answer=0; lay(0,1,1ULL<<28); run_bdm(); assert(!bdm_slot(0).active && strstr(messages[0],"range"));
+    /* every piece counts, but only as far as the card goes */
+    reset(); device.bdmDriver="ata"; lba48_answer=0; lay(0,2,100); pieces[0][1].sector=(1ULL<<28)-8*1024+1; run_bdm();
+    assert(!bdm_slot(0).active && strstr(messages[0],"range"));
+    reset(); device.bdmDriver="ata"; lba48_answer=0; lay(0,2,100); pieces[0][1].sector=(1ULL<<28)-8*1024; pieces[0][1].count+=100; run_bdm();
+    assert(mapped(0) && prompts==0);
     reset(); sizes[0]=0; run_bdm(); assert(!bdm_slot(0).active && opens[0]==0 && strstr(messages[0],"invalid"));
     reset(); open_result[0]=-1; run_bdm(); assert(!bdm_slot(0).active && closes[0]==0);
-    reset(); frags[0]=2; accept=0; run_bdm(); assert(!finished && prompts==2 && closes[0]==1 && strstr(messages[1],"never delete your only copy"));
-    reset(); frags[0]=2; strcpy(names[1],"card1"); run_bdm(); assert(prompts==1 && !bdm_slot(0).active && bdm_slot(1).active && closes[1]==1);
+    /* cancelled: the patch zone goes back, or the next launch does not find it */
+    reset(); lay(0,BDM_MAX_FRAGS+1,100); accept=0; run_bdm();
+    assert(!finished && prompts==2 && closes[0]==1 && unprepares==1 && strstr(messages[1],"never delete your only copy"));
+    reset(); lay(0,BDM_MAX_FRAGS+1,100); strcpy(names[1],"card1"); run_bdm();
+    assert(prompts==1 && !bdm_slot(0).active && mapped(1) && closes[1]==1 && unprepares==0);
     names[0][0]=names[1][0]=0; run_bdm(); assert(!bdm_slot(0).active && !bdm_slot(1).active);
-    reset(); frags[0]=2; gAutoLaunchBDMGame=&config; run_bdm(); assert(finished && prompts==0 && !bdm_slot(0).active);
-    reset(); frags[0]=5; device.bdmDriver="ata"; lba48_answer=0; lbas[0]=1ULL<<28; accept=0; run_bdm();
-    assert(!finished && prompts==1 && strstr(messages[0],"range")); // range wins over fragmentation; no defrag hint
+    reset(); lay(0,BDM_MAX_FRAGS+1,100); gAutoLaunchBDMGame=&config; run_bdm(); assert(finished && prompts==0 && !bdm_slot(0).active);
+    reset(); device.bdmDriver="ata"; lba48_answer=0; lay(0,5,1ULL<<28); accept=0; run_bdm();
+    assert(!finished && prompts==1 && unprepares==1 && strstr(messages[0],"range")); // out of reach: no defrag hint
     reset(); frags[0]=INT_MAX; run_bdm();
     assert(finished && !bdm_slot(0).active && prompts==1 && strstr(messages[0],"2147483647 fragments slot 1"));
-    reset(); frags[0]=2; strcpy(names[1],"card1"); frags[1]=7; run_bdm();
-    assert(finished && prompts==2 && strstr(messages[0],"2 fragments slot 1") && strstr(messages[1],"7 fragments slot 2"));
+    reset(); lay(0,BDM_MAX_FRAGS+1,100); strcpy(names[1],"card1"); lay(1,BDM_MAX_FRAGS+2,100); run_bdm();
+    assert(finished && prompts==2 && strstr(messages[0],"67 fragments slot 1") && strstr(messages[1],"68 fragments slot 2"));
     assert(!bdm_slot(0).active && !bdm_slot(1).active);
-    reset(); strcpy(names[1],"card1"); frags[1]=3; run_bdm();
-    assert(finished && prompts==1 && strstr(messages[0],"card1 in 3 fragments slot 2") && bdm_slot(0).active && !bdm_slot(1).active);
     reset(); sizes[0]=0; strcpy(names[1],"card1"); run_bdm();
-    assert(finished && prompts==1 && strstr(messages[0],"invalid") && bdm_slot(1).active);
+    assert(finished && prompts==1 && strstr(messages[0],"invalid") && mapped(1));
     reset(); run_hdd(); assert(finished && hdd_slot(0).active && !hdd_slot(1).active && prompts==0);
     reset(); maps[0]=-ENOMEM; run_hdd(); assert(!hdd_slot(0).active && strstr(messages[0],"maplimit"));
     reset(); maps[0]=-EIO; run_hdd(); assert(!hdd_slot(0).active && strstr(messages[0],"unknown"));
@@ -222,7 +249,10 @@ with tempfile.TemporaryDirectory() as temp:
     source = path / 'native_vmc.c'
     exe = path / 'native_vmc.exe'
     source.write_text(program, encoding='utf-8')
+    (path / 'tamtypes.h').write_text('typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long long u64;\n')
+    (path / 'usbhdfsd-common.h').write_text('typedef struct { u64 sector; u32 count; } __attribute__((packed)) bd_fragment_t;\n')
     subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
                     *(['-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if os.name != 'nt' else []),
-                    '-I', str(root / 'include'), str(source), '-o', str(exe)], check=True, timeout=30)
+                    '-I', str(path), '-I', str(root / 'include'), '-I', str(root / 'modules/iopcore/common'),
+                    str(source), '-o', str(exe)], check=True, timeout=30)
     subprocess.run([str(exe)], check=True, timeout=15)

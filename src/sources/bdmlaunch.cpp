@@ -276,7 +276,7 @@ void bdmLaunchVcd(item_list_t *itemList, const char *vcdName, config_set_t *conf
 // Every device this helper can see is bdmfs_fatfs-backed (mmce/udpfs launches live in their own
 // support files), including both udp block transports (udpbd + udpfsbd depend on i_bdm), so the
 // ioctl is always valid here. The budget itself is NeutrinoLauncher::kMaxFrags
-// (include/neutrinolauncher.h): NOT OPL's BDM_MAX_FRAGS -- same value today, different owner.
+// (include/neutrinolauncher.h): NOT OPL's BDM_MAX_FRAGS, which is the OPL core's own.
 static int neutrinoCountFileFragments(const char *path)
 {
     int fd = open(path, O_RDONLY);
@@ -289,7 +289,7 @@ static int neutrinoCountFileFragments(const char *path)
 }
 
 // Failure stops the launch in the menu. The native core also reads this fragment list and
-// has the same 64-entry limit for the ISO.
+// has room for hardly more (BDM_MAX_FRAGS).
 int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs)
 {
     char msg[384]; // headroom for the lng/fork overlay's longer translations
@@ -643,34 +643,29 @@ static u64 bdmNativeVmcLimit(bdm_device_data_t *pDeviceData)
     return pDeviceData->bdmHddIsLBA48 ? (u64)-1 : 1ULL << 28;
 }
 
-int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, int *fragments)
+int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, bd_fragment_t *frags, int max_frags, int *fragments)
 {
-    *start_lba = (u64)-1;
     *fragments = -1;
     if (size_mb <= 0)
         return NATIVE_VMC_INVALID;
 
-    // Some unsupported ioctl implementations return success without writing output.
-    if (fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_LBA, NULL, 0, start_lba, sizeof(*start_lba)) != 0 ||
-        *start_lba == (u64)-1)
-        return NATIVE_VMC_LAYOUT_UNKNOWN;
-
-    // Require the returned single extent to cover the whole card. A FAT read error
-    // in an older driver can otherwise look like a prematurely terminated chain.
-    bd_fragment_t extent = {.sector = (u64)-1, .count = 0};
-    *fragments = fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, &extent, sizeof(extent));
+    *fragments = fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, frags, sizeof(*frags) * max_frags);
     if (*fragments <= 0)
         return NATIVE_VMC_LAYOUT_UNKNOWN;
+    if (*fragments > max_frags)
+        return NATIVE_VMC_FRAGMENTED;
 
     // The whole card below the first sector the core cannot reach, checked without wrapping.
-    u64 sectors = (u64)size_mb * ((1024 * 1024) / 512);
-    if (*start_lba >= limit || sectors > limit - *start_lba)
-        return NATIVE_VMC_LBA_RANGE;
+    u64 left = (u64)size_mb * ((1024 * 1024) / 512);
+    for (int i = 0; i < *fragments && left > 0; i++) {
+        u64 used = frags[i].count < left ? frags[i].count : left;
+        if (frags[i].sector >= limit || used > limit - frags[i].sector)
+            return NATIVE_VMC_LBA_RANGE;
+        left -= used;
+    }
 
-    if (*fragments == 1 && (extent.sector != *start_lba || extent.count < sectors))
-        return NATIVE_VMC_LAYOUT_UNKNOWN;
-
-    return *fragments == 1 ? NATIVE_VMC_OK : NATIVE_VMC_FRAGMENTED;
+    // A FAT read error in an older driver can otherwise look like a prematurely terminated chain.
+    return left == 0 ? NATIVE_VMC_OK : NATIVE_VMC_LAYOUT_UNKNOWN;
 }
 
 // The OPL core's answer to one part's fragment list, which BdmLauncher::launch() refuses unless it fits
@@ -806,84 +801,6 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
         return;
     }
 
-    char vmc_name[32], vmc_path[256];
-    int vmc_id, have_error, vmc_fragments, size_mcemu_irx = 0;
-    bdm_vmc_infos_t bdm_vmc_infos;
-    vmc_superblock_t vmc_superblock;
-
-    for (vmc_id = 0; vmc_id < 2 && pDeviceData->bdmDeviceType != BDM_TYPE_PCCF; vmc_id++) {
-        have_error = NATIVE_VMC_OK;
-        vmc_fragments = 0;
-        memset(&bdm_vmc_infos, 0, sizeof(bdm_vmc_infos_t));
-        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
-        // A read-only server would drop the saves written to the VMC: the game uses the real memory card, and
-        // the setting stays in the config (belomaxorka / YAOPL 7c375a09).
-        if (vmc_name[0] && itemList != NULL && (itemList->flags & MODE_FLAG_READ_ONLY)) {
-            LOG("BDMSUPPORT VMC %s not used: the device is read-only\n", vmc_name);
-            vmc_name[0] = '\0';
-        }
-        if (vmc_name[0]) {
-            have_error = NATIVE_VMC_INVALID;
-            int vmcSizeInMb = sysCheckVMC(pDeviceData->bdmPrefix, "/", vmc_name, 0, &vmc_superblock);
-            if (vmcSizeInMb > 0) {
-                bdm_vmc_infos.flags = vmc_superblock.mc_flag & 0xFF;
-                bdm_vmc_infos.flags |= 0x100;
-                bdm_vmc_infos.specs.page_size = vmc_superblock.page_size;
-                bdm_vmc_infos.specs.block_size = vmc_superblock.pages_per_block;
-                bdm_vmc_infos.specs.card_size = vmc_superblock.pages_per_cluster * vmc_superblock.clusters_per_card;
-
-                snprintf(vmc_path, sizeof(vmc_path), "%sVMC/%s.bin", pDeviceData->bdmPrefix, vmc_name);
-
-                fd = open(vmc_path, O_RDONLY);
-                if (fd >= 0) {
-                    iop_fd = ps2sdk_get_iop_fd(fd);
-                    u64 startingLBA;
-                    have_error = bdmCheckNativeVmcLayout(iop_fd, vmcSizeInMb, bdmNativeVmcLimit(pDeviceData), &startingLBA, &vmc_fragments);
-                    LOG("BDMSUPPORT VMC slot %d layout: reason=%d fragments=%d start=0x%08x%08x\n",
-                        vmc_id, have_error, vmc_fragments, (u32)(startingLBA >> 32), (u32)startingLBA);
-                    if (have_error == NATIVE_VMC_OK) {
-                        bdm_vmc_infos.active = 1;
-                        bdm_vmc_infos.start_sector = startingLBA;
-                    }
-
-                    close(fd);
-                }
-            }
-        }
-
-        if (gAutoLaunchBDMGame == NULL) {
-            if (have_error) {
-                char error[256];
-                // Diagnostic-only port: belomaxorka/YAOPL c19eed08. Reuse the
-                // verified layout count; fragmented native VMCs stay inactive.
-                if (have_error == NATIVE_VMC_FRAGMENTED && vmc_fragments > 1)
-                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_FRAGMENTS_CONTINUE), vmc_name, vmc_fragments, (vmc_id + 1));
-                else if (have_error == NATIVE_VMC_FRAGMENTED)
-                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_FRAGMENTED_CONTINUE), vmc_name, (vmc_id + 1));
-                else if (have_error == NATIVE_VMC_LBA_RANGE)
-                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_LBA_RANGE_CONTINUE), vmc_name, (vmc_id + 1));
-                else if (have_error == NATIVE_VMC_LAYOUT_UNKNOWN)
-                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_LAYOUT_CONTINUE), vmc_name, (vmc_id + 1));
-                else
-                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_CONTINUE), vmc_name, (vmc_id + 1));
-                if (!host::ui().msgBox(error, 1, NULL)) {
-                    if (have_error == NATIVE_VMC_FRAGMENTED && vmc_fragments > 1)
-                        host::ui().msgBox(_l(_STR_VMC_DEFRAGMENT_HINT), 0, NULL);
-                    return;
-                }
-            }
-        } else
-            LOG("VMC error\n");
-
-        // This write covers the slot's marker, so its position is found once and reused with a full-payload bound.
-        int slotWord = nativeVmcSlotWord(&bdm_mcemu_irx, size_bdm_mcemu_irx, vmc_id, bdmMcemuSlots, sizeof(bdm_vmc_infos_t));
-        if (slotWord >= 0) {
-            if (bdm_vmc_infos.active)
-                size_mcemu_irx = size_bdm_mcemu_irx;
-            memcpy(&((u32 *)&bdm_mcemu_irx)[slotWord], &bdm_vmc_infos, sizeof(bdm_vmc_infos_t));
-        }
-    }
-
     void *irx = NULL;
     int irx_size = 0;
     if (pDeviceData->bdmDeviceType == BDM_TYPE_PCCF) {
@@ -971,6 +888,88 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
             EnablePS2Logo = CheckPS2Logo(fd, 0);
 
         close(fd);
+    }
+
+    // Add the VMCs as fragfile[1] and [2]: they get what the game's files leave of the fragment list.
+    char vmc_name[32], vmc_path[256];
+    int vmc_id, have_error, vmc_fragments, size_mcemu_irx = 0;
+    bdm_vmc_infos_t bdm_vmc_infos;
+    vmc_superblock_t vmc_superblock;
+
+    for (vmc_id = 0; vmc_id < 2 && pDeviceData->bdmDeviceType != BDM_TYPE_PCCF; vmc_id++) {
+        have_error = NATIVE_VMC_OK;
+        vmc_fragments = 0;
+        memset(&bdm_vmc_infos, 0, sizeof(bdm_vmc_infos_t));
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        // A read-only server would drop the saves written to the VMC: the game uses the real memory card, and
+        // the setting stays in the config (belomaxorka / YAOPL 7c375a09).
+        if (vmc_name[0] && itemList != NULL && (itemList->flags & MODE_FLAG_READ_ONLY)) {
+            LOG("BDMSUPPORT VMC %s not used: the device is read-only\n", vmc_name);
+            vmc_name[0] = '\0';
+        }
+        if (vmc_name[0]) {
+            have_error = NATIVE_VMC_INVALID;
+            int vmcSizeInMb = sysCheckVMC(pDeviceData->bdmPrefix, "/", vmc_name, 0, &vmc_superblock);
+            if (vmcSizeInMb > 0) {
+                bdm_vmc_infos.flags = vmc_superblock.mc_flag & 0xFF;
+                bdm_vmc_infos.flags |= 0x100;
+                bdm_vmc_infos.specs.page_size = vmc_superblock.page_size;
+                bdm_vmc_infos.specs.block_size = vmc_superblock.pages_per_block;
+                bdm_vmc_infos.specs.card_size = vmc_superblock.pages_per_cluster * vmc_superblock.clusters_per_card;
+
+                snprintf(vmc_path, sizeof(vmc_path), "%sVMC/%s.bin", pDeviceData->bdmPrefix, vmc_name);
+
+                fd = open(vmc_path, O_RDONLY);
+                if (fd >= 0) {
+                    iop_fd = ps2sdk_get_iop_fd(fd);
+                    have_error = bdmCheckNativeVmcLayout(iop_fd, vmcSizeInMb, bdmNativeVmcLimit(pDeviceData), &settings->frags[iTotalFragCount],
+                                                         BDM_MAX_FRAGS - iTotalFragCount, &vmc_fragments);
+                    LOG("BDMSUPPORT VMC slot %d layout: reason=%d fragments=%d (%d of %d slots already used)\n",
+                        vmc_id, have_error, vmc_fragments, iTotalFragCount, BDM_MAX_FRAGS);
+                    bdm_vmc_infos.active = have_error == NATIVE_VMC_OK;
+
+                    close(fd);
+                }
+            }
+        }
+
+        if (gAutoLaunchBDMGame == NULL) {
+            if (have_error) {
+                char error[256];
+                // Diagnostic-only port: belomaxorka/YAOPL c19eed08. Reuse the verified layout
+                // count; a VMC with more fragments than the table has room for stays inactive.
+                if (have_error == NATIVE_VMC_FRAGMENTED && vmc_fragments > 1)
+                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_FRAGMENTS_CONTINUE), vmc_name, vmc_fragments, (vmc_id + 1));
+                else if (have_error == NATIVE_VMC_FRAGMENTED)
+                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_FRAGMENTED_CONTINUE), vmc_name, (vmc_id + 1));
+                else if (have_error == NATIVE_VMC_LBA_RANGE)
+                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_LBA_RANGE_CONTINUE), vmc_name, (vmc_id + 1));
+                else if (have_error == NATIVE_VMC_LAYOUT_UNKNOWN)
+                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_LAYOUT_CONTINUE), vmc_name, (vmc_id + 1));
+                else
+                    snprintf(error, sizeof(error), _l(_STR_ERR_VMC_CONTINUE), vmc_name, (vmc_id + 1));
+                if (!host::ui().msgBox(error, 1, NULL)) {
+                    if (have_error == NATIVE_VMC_FRAGMENTED && vmc_fragments > 1)
+                        host::ui().msgBox(_l(_STR_VMC_DEFRAGMENT_HINT), 0, NULL);
+                    sbUnprepare(&settings->common);
+                    return;
+                }
+            }
+        } else
+            LOG("VMC error\n");
+
+        struct cdvdman_fragfile *vmc_frag = &settings->fragfile[1 + vmc_id];
+        vmc_frag->frag_start = iTotalFragCount;
+        vmc_frag->frag_count = bdm_vmc_infos.active ? vmc_fragments : 0;
+        iTotalFragCount += vmc_frag->frag_count;
+
+        // This write covers the slot's marker, so its position is found once and reused with a full-payload bound.
+        int slotWord = nativeVmcSlotWord(&bdm_mcemu_irx, size_bdm_mcemu_irx, vmc_id, bdmMcemuSlots, sizeof(bdm_vmc_infos_t));
+        if (slotWord >= 0) {
+            if (bdm_vmc_infos.active)
+                size_mcemu_irx = size_bdm_mcemu_irx;
+            memcpy(&((u32 *)&bdm_mcemu_irx)[slotWord], &bdm_vmc_infos, sizeof(bdm_vmc_infos_t));
+        }
     }
 
     // Initialize layer 1 information.
