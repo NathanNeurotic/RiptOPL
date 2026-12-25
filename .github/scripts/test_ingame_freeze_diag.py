@@ -2,7 +2,7 @@
 """In-game freeze report (INGAMEDIAG, the ingamediag configuration) structural checks.
 
 The report must not exist in any other build, must not be able to hang IGR on a stuck IOP, and
-must capture thread waits and priorities after the handler suspends the game. The text formatter is
+must capture thread waits and priorities after the worker suspends the game. The text formatter is
 covered by ee_core/tests/test_freeze_diag_format.c, which this compiles and runs.
 
 Ported from the original's test of the same name. RiptOPL has no Makefiles: the build checks read
@@ -113,8 +113,7 @@ handler = handler[:handler.index("\n}\n")]
 check("g_freeze_diag_polls++;" in handler[:handler.index("IGR_CheckInputs();")], "each VBLANK input sample is counted")
 # The in-game menu (IGR_MENU) wakes the worker first, from its own branch, without stopping anything: the worker
 # pauses the game itself and RESUME gives it back. The shutdown wake is the handler's last one.
-check(handler.rindex("iChangeThreadPriority(TH_SELF,") < handler.index("iSuspendThread(i);"),
-      "the handler suspends the game's threads last: a new priority sets a suspended thread going again")
+check("SuspendThread(" not in handler, "the handler suspends no thread: the kernel marks the interrupted one READY again")
 check(handler.index("IGR_HoldInterrupts();") < handler.index("iWakeupThread(IGR_Thread_ID);"),
       "the menu's branch holds the game's interrupts before it wakes the worker")
 main_c = read("ee_core/src/main.c")
@@ -129,8 +128,7 @@ i_fetch = worker.index("FreezeDiag_FetchAndShutdown();")
 check(i_wait < i_begin < i_fetch, "threads are captured once the worker wakes, before the IOP shutdown")
 check("if (Pad_Data.combo_type == IGR_COMBO_START_SELECT) {" in worker[i_wait:i_begin],
       "only the reset combo arms a report (not IGS or power-off)")
-check("SuspendThread(i);" not in worker[:i_fetch],
-      "the worker does not repeat suspension; reports include the handler's suspension")
+check(i_wait < worker.index("IGR_PauseThreads();") < i_begin, "the worker suspends the game's threads before the report records them")
 
 thread = pad[pad.index("static void IGR_Thread(void *arg)"):]
 gate = re.search(

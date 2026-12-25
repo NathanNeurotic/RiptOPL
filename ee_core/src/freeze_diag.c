@@ -121,7 +121,7 @@ void FreezeDiag_Begin(unsigned int libpad, unsigned int pad_state, unsigned int 
     report.pad_frame = pad_frame;
     report.iop_status = FREEZE_DIAG_IOP_NO_BIND;
 
-    // The sampler suspended game threads before waking us, including priority-0
+    // The worker has suspended the game's threads, including priority-0
     // competitors. Their status includes that suspension when this walks the table.
     report.thread_count = 0;
     report.threads_total = 0;

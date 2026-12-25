@@ -110,6 +110,8 @@ extern void *_gp;
 extern void *_end;
 extern u8 _igr_fallback_end[];
 
+static u32 IGR_PausedThreads[8];
+
 #ifdef IGR_MENU
 /*
   The in-game menu (igrmenu.c, RIPPS2's, by akilluminati47). The pause is ORBIT's (danielnuld/ps2-launcher,
@@ -128,7 +130,7 @@ static volatile int IGR_MenuOpen = 0;
 // VBLANK without a request, the first of which comes long before a pad is read
 #define IGR_MENU_ARMED 121
 static int IGR_MenuRearm;
-static u32 IGR_PausedThreads[8], IGR_HeldIntc, IGR_HeldDmac;
+static u32 IGR_HeldIntc, IGR_HeldDmac;
 
 // libpad's buttons, 1 = held (its buffer is active-low), or 0 while the pad is not stable
 static u16 IGR_PadButtons(void)
@@ -177,8 +179,12 @@ static void IGR_HoldInterrupts(void)
     IGR_Each(IGR_HeldDmac, iDisableDmac);
 }
 
-// From the IGR thread at priority 0, while no game thread runs. Suspending the interrupted thread from
-// the handler left it READY but never scheduled again after ResumeThread (ORBIT): so here, not there
+#endif
+
+// From the IGR thread at priority 0, while no game thread runs: so here, not in the handler. The kernel marks the thread
+// it interrupted READY on its way out, also when the handler has just suspended it and taken it off the ready list. The
+// menu could not resume it then (ORBIT), and a reset, which ends it, took it off a second time: another thread of the
+// game could come back onto the list and run in the next program (The Simpsons: Hit & Run)
 static void IGR_PauseThreads(void)
 {
     int i;
@@ -191,6 +197,7 @@ static void IGR_PauseThreads(void)
     }
 }
 
+#ifdef IGR_MENU
 static void IGR_ResumeGame(void) // the pause, undone in reverse
 {
     int i;
@@ -449,19 +456,18 @@ static void IGR_Thread(void *arg)
     int choice = 0; // what the menu answered: kept for the blink of a menu that could not open, further down
 #endif
 
-    // Wait for the VBLANK_END handler, which latches the request, stops DMA/GS, suspends every
-    // other thread and raises this one to priority 0 before waking it. Recheck the latch so a stray
-    // wakeup cannot start a shutdown nobody asked for.
+    // Wait for the VBLANK_END handler, which latches the request, stops DMA/GS and wakes this thread
+    // ahead of all others. Recheck the latch so a stray wakeup cannot start a shutdown nobody asked for.
 #ifdef IGR_MENU
     // With In-Game Menu on the handler wakes this thread for the menu too (IGR_MenuOpen), with the game's
     // interrupts held but nothing stopped; RESUME sends it back to sleep. Any other way out goes on below.
     for (;;) {
         while (Pad_Data.combo_type == 0x00 && !IGR_MenuOpen)
             SleepThread();
-        if (!IGR_MenuOpen)
-            break; // the power button, or the plain combo: the handler stopped DMA/GS and the game
-
         IGR_PauseThreads();
+        if (!IGR_MenuOpen)
+            break; // the power button, or the plain combo: the handler stopped DMA/GS
+
         choice = IGR_MenuRun(IGR_PadButtons);
         if (choice == IGR_MENU_RESUME) {
             // IGR_MenuOpen stays set until the game has its interrupts back: the VBLANK that came up while it was
@@ -484,6 +490,7 @@ static void IGR_Thread(void *arg)
 #else
     while (Pad_Data.combo_type == 0x00)
         SleepThread();
+    IGR_PauseThreads();
 #endif
 #ifdef IGR_OVERLAY
     // The combo with In-Game Menu on, in a launch that had no room for the menu (coreconfig.h IgrMenuNoRoom): the
@@ -496,7 +503,7 @@ static void IGR_Thread(void *arg)
     DPRINTF("IGR thread woken up!\n");
 
 #ifdef INGAMEDIAG
-    // Freeze report: the handler has suspended the game's threads, so this records their state.
+    // Freeze report: the game's threads are suspended, so this records their state.
     if (Pad_Data.combo_type == IGR_COMBO_START_SELECT) {
         unsigned int pad_state = 0, pad_frame = 0;
 
@@ -716,8 +723,7 @@ static int IGR_Intc_Handler(int cause)
 
     // If power button or combo is press
     // Disable all interrupts & reset some peripherals.
-    // Suspend and Change priority of all threads other then our IGR thread
-    // Wakeup and Change priority of our IGR thread
+    // Wakeup and Change priority of our IGR thread, which suspends all others
     if (Pad_Data.combo_type != 0x00) {
         IGR_StopDmaAndGs();
 
@@ -734,19 +740,12 @@ static int IGR_Intc_Handler(int cause)
         iWakeupThread(IGR_Thread_ID);
 
         // The kernel leaves a thread only for a better priority: a game that hangs in a loop at priority 0 would keep
-        // the EE. Lowered and raised again, its thread queues behind the IGR's and the kernel chooses anew.
-        ee_thread_status_t running;
-        iReferThreadStatus(TH_SELF, &running);
-        if (running.current_priority == 0) {
-            iChangeThreadPriority(TH_SELF, 127);
-            iChangeThreadPriority(TH_SELF, 0);
-        }
-
-        // Loop for each threads, skipping the idle & IGR threads. The menu (no combo_type left) pauses them itself.
-        for (i = 1; i < 256 && Pad_Data.combo_type != 0x00; i++) {
+        // the EE. Lowered and raised again, the game's threads queue behind the IGR's and the kernel chooses anew.
+        for (i = 1; i < 256; i++) {
             if (i != IGR_Thread_ID) {
-                // Suspend all threads
-                iSuspendThread(i);
+                int priority = iChangeThreadPriority(i, 127);
+                if (priority >= 0)
+                    iChangeThreadPriority(i, priority);
             }
         }
     }

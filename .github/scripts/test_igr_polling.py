@@ -3,12 +3,13 @@
 Two alarm-based replacements failed on real hardware: a priority-127 polling thread (busy games
 never let it run) and sampling in the EE alarm callback (controller and power button both dead in
 game). Standard and RetroAchievements builds therefore share OPL's original handler: it samples the
-pad and power button each frame, and on a request stops DMA/GS, suspends every game thread and
-wakes the worker at priority 0, all from interrupt context. Mode 6 keeps a snapshot-only RA handler.
+pad and power button each frame, and on a request stops DMA/GS and wakes the worker at priority 0, all
+from interrupt context. The worker suspends every game thread. Mode 6 keeps a snapshot-only RA handler.
 
 This compiles the real padhook.c functions twice -- standard and RA -- against kernel stubs and
 checks: worker/handler installation and retry, pad/power detection, IOP-reset pad invalidation,
 interrupt-side shutdown handoff, the production worker with early and spurious wakes,
+no thread of the game left on the kernel's ready list for the next program,
 actual reset-caller reinstallation after ExecPS2, and that no EE alarm sampler comes back.
 Ported from the original's test of the same name; IGR_RequestReset arrives with RA client mode.
 """
@@ -64,7 +65,7 @@ if 'GetCop0(' in function_text('static void IGR_StopDmaAndGs('):
 if 'asm volatile("mfc0 %0, $25' not in function_text('static void IGR_StopDmaAndGs('):
     failures.append('padhook.c: IGR_StopDmaAndGs must read the performance counter in place')
 reset = function_text('void Reset_Padhook(')
-handler = function_text('static int IGR_Intc_Handler(')
+handler = function_text('static void IGR_PauseThreads(') + function_text('static int IGR_Intc_Handler(')
 worker = function_text('static void IGR_Thread(')
 install = function_text('void Install_IGR(')
 mode6 = ''.join(function_text(sig) for sig in (
@@ -252,13 +253,14 @@ static paddata_t Pad_Data;
 static powerbuttondata_t Power_Button;
 static int IGR_Thread_ID = -1;
 static int IGR_Intc_ID = -1;
+static u32 IGR_PausedThreads[8];
 static u8 IGR_Stack[IGR_STACK_SIZE];
 #define EECORE_IGR_STACK_BYTES IGR_STACK_SIZE
 static void *_gp;
 
 /* Kernel stubs: every call is counted so the test can say exactly what ran. */
 static int nAlarm, nSleep, nWake, lastWake, nPrio, lastPrioThread = -1, lastPrio = -1;
-static int nResetEE, lastResetEE, nSuspend, nISuspend, nIResetEE, nIPrio, nIWake, nCreate, nStart, nDelete;
+static int nResetEE, lastResetEE, nSuspend, nIResetEE, nIPrio, nCreate, nStart, nDelete;
 static int createFailures, startFailures;
 static ee_thread_t lastCreatedThread;
 static int nAddIntc, lastIntcCause = -1, nEnableIntc, nRA;
@@ -271,6 +273,49 @@ static s32 SetAlarm(u16 time, void (*cb)(s32, u16, void *), void *common)
     nAlarm++;
     return -1;
 }
+/* The kernel's ready list, as read in a console's own code: a ring for each priority, the running thread among them. A
+   thread that leaves its ring keeps its links, and one that an interrupt takes the EE from is marked READY, whatever the
+   handler did with it. */
+enum { RUN = 1, READY = 2, WAIT = 4, SUSPEND = 8 };
+typedef struct thread { struct thread *prev, *next; int state, prio; } thread;
+static thread th[256], ring[129];
+static int running, best = 128, leave;
+static void unlist(thread *t)
+{
+    if (t->state == RUN || t->state == READY) {
+        t->next->prev = t->prev;
+        t->prev->next = t->next;
+    }
+}
+static void enlist(thread *t)
+{
+    thread *r = &ring[t->prio];
+    t->state = READY;
+    t->next = r;
+    t->prev = r->prev;
+    r->prev = r->prev->next = t;
+    if (t->prio < best)
+        best = t->prio;
+}
+static void choose(void)
+{
+    while (best < 128 && ring[best].prev == &ring[best] && ring[best].next == &ring[best])
+        best++;
+    running = best < 128 ? ring[best].next - th : 0; /* 0: the idle thread */
+    if (running)
+        th[running].state = RUN;
+}
+static int SuspendThread(int id)
+{
+    int state = th[id].state;
+    nSuspend++;
+    if (!state || state & SUSPEND)
+        return -1;
+    unlist(&th[id]);
+    th[id].state = state == WAIT ? WAIT | SUSPEND : SUSPEND;
+    return id;
+}
+static int iSuspendThread(int id) { return SuspendThread(id); } /* not used any more: the old code must fail for the right reason */
 static int IGR_Intc_Handler(int cause);
 static void IGR_Thread(void *arg);
 static void (*beforeSleep)(void);
@@ -306,6 +351,11 @@ static void iWakeupThread(int id)
 {
     nWake++;
     lastWake = id;
+    if (th[id].state == WAIT) {
+        int before = best;
+        enlist(&th[id]);
+        leave |= best < before;
+    }
     if (dropRunningWake && !workerWaiting) {
         lostRunningWakes++;
         return;
@@ -315,22 +365,23 @@ static void iWakeupThread(int id)
 static void WakeupThread(int id) { nWake++; lastWake = id; }
 static void ChangeThreadPriority(int id, int prio) { nPrio++; lastPrioThread = id; lastPrio = prio; }
 static void ResetEE(u32 bits) { nResetEE++; lastResetEE = bits; }
-static void SuspendThread(int id) { (void)id; nSuspend++; }
 static void iResetEE(u32 bits) { (void)bits; nIResetEE++; }
-static void iSuspendThread(int id) { (void)id; nISuspend++; }
-/* The kernel leaves the interrupted thread only when a better priority becomes ready, or when that thread's own gets worse. */
-typedef struct { int current_priority; } ee_thread_status_t;
-static int runningPrio = 64, switches;
-static void iReferThreadStatus(int id, ee_thread_status_t *status) { status->current_priority = id == TH_SELF ? runningPrio : -1; }
-static void iChangeThreadPriority(int id, int prio)
+static int iChangeThreadPriority(int id, int prio)
 {
-    if (id == IGR_Thread_ID) {
-        nIPrio++;
-        switches += prio < runningPrio;
-    } else if (id == TH_SELF) {
-        switches += prio > runningPrio;
-        runningPrio = prio;
+    thread *t = &th[id ? id : running];
+    int before = t->prio;
+    nIPrio += id == IGR_Thread_ID;
+    if (!t->state || prio < 0)
+        return -1;
+    if (t - th != running && t->state != READY) {
+        t->prio = prio;
+        return before;
     }
+    leave |= t - th == running ? best < prio : prio < best;
+    unlist(t);
+    t->prio = prio;
+    enlist(t);
+    return before;
 }
 static int CreateThread(ee_thread_t *p)
 {
@@ -417,7 +468,7 @@ static void prepareWorker(void)
     Power_Button.press = Power_Button.vb_count = Power_Button.latched = 0;
     ndin = poff = scmd = 0;
     pendingWake = workerWaiting = dropRunningWake = lostRunningWakes = consumedWakes = strayWakeups = 0;
-    nSleep = nWake = nIResetEE = nISuspend = nIPrio = 0;
+    nSleep = nWake = nIResetEE = nSuspend = nIPrio = 0;
     workerShutdowns = workerExitCalls = workerRpcCalls = prematureShutdown = 0;
     beforeSleep = NULL;
 }
@@ -428,6 +479,47 @@ static void requestAtSleep(void)
     padBuf[3] = IGR_COMBO_R1_L1_R2_L2;
     padBuf[2] = IGR_COMBO_START_SELECT;
     IGR_Intc_Handler(0);
+}
+
+/* The reset combo while two threads of a game can run: must reach the worker, and leave none of them to run when the
+   next program's main thread first waits. */
+static void resetWith(int first, int firstPrio, int second, int secondPrio, const char *reaches, const char *leaves)
+{
+    int i;
+    prepareWorker();
+    memset(th, 0, sizeof(th));
+    for (i = 0; i < 129; i++)
+        ring[i].prev = ring[i].next = &ring[i];
+    best = 128;
+    th[IGR_Thread_ID].state = WAIT;
+    th[IGR_Thread_ID].prio = 127;
+    th[first].prio = firstPrio;
+    enlist(&th[first]);
+    th[second].prio = secondPrio;
+    enlist(&th[second]);
+    choose();
+
+    leave = 0;
+    requestAtSleep();
+    CHECK(th[first].prio == firstPrio && th[second].prio == secondPrio, "the handler leaves the game's priorities as they were");
+    if (leave) {
+        th[running].state = READY;
+        choose();
+    }
+    CHECK(running == IGR_Thread_ID, reaches);
+    running = IGR_Thread_ID;
+    IGR_Thread(NULL);
+    for (i = 1; i < 256; i++) /* ExecPS2 and LoadExecPS2 end every thread but the one that calls them */
+        if (i != running) {
+            unlist(&th[i]);
+            th[i].state = 0;
+        }
+    unlist(&th[running]);
+    th[running].state = WAIT;
+    choose();
+    CHECK(running == 0, leaves);
+    memset(th, 0, sizeof(th));
+    running = 0;
 }
 
 int main(void)
@@ -558,29 +650,20 @@ STANDARD_CHECKS = r'''
     padBuf[112] = IGR_PAD_STABLE_V1;
     padBuf[3] = padBuf[2] = 0;
     IGR_Intc_Handler(0);
-    CHECK(Pad_Data.combo_type == 0 && nISuspend == 0 && nWake == 0 && nIResetEE == 0,
+    CHECK(Pad_Data.combo_type == 0 && nSuspend == 0 && nWake == 0 && nIResetEE == 0,
           "an idle frame neither stops the game nor wakes the worker");
     padBuf[3] = IGR_COMBO_R1_L1_R2_L2;
     padBuf[2] = IGR_COMBO_START_SELECT;
     IGR_Intc_Handler(0);
     CHECK(Pad_Data.combo_type == IGR_COMBO_START_SELECT, "the handler latches the reset combo");
-    CHECK(nIResetEE == 1 && nISuspend == 254 && nIPrio == 1 && nWake == 1 && lastWake == IGR_Thread_ID,
-          "interrupt-context shutdown: reset the EE, suspend every game thread, then wake the worker");
+    CHECK(nIResetEE == 1 && nIPrio == 1 && nWake == 1 && lastWake == IGR_Thread_ID,
+          "interrupt-context shutdown: reset the EE, then wake the worker");
     CHECK(nResetEE == 0 && nSuspend == 0 && nRA == 0, "no thread-only calls and no RA work from the handler");
     /* Until the worker leaves for the exit ELF, a latched request repeats the handoff every frame,
        exactly as OPL's original handler did: the game stays stopped and the worker stays woken. */
     IGR_Intc_Handler(0);
-    CHECK(nIResetEE == 2 && nISuspend == 508 && nIPrio == 2 && nWake == 2 && lastWake == IGR_Thread_ID,
+    CHECK(nIResetEE == 2 && nSuspend == 0 && nIPrio == 2 && nWake == 2 && lastWake == IGR_Thread_ID,
           "a request still latched next frame repeats the same interrupt-side handoff");
-
-    /* A game that hangs in a loop at priority 0: waking the worker at the same priority is not enough. */
-    switches = 0;
-    IGR_Intc_Handler(0);
-    CHECK(switches == 1 && runningPrio == 64, "a game thread below the worker's priority is left alone");
-    runningPrio = switches = 0;
-    IGR_Intc_Handler(0);
-    CHECK(switches == 1 && runningPrio == 0, "a game thread at the worker's priority makes room for it and keeps its own");
-    runningPrio = 64;
 
     /* The physical power button needs no controller hook. */
     Pad_Data.combo_type = 0;
@@ -588,10 +671,10 @@ STANDARD_CHECKS = r'''
     Power_Button.press = Power_Button.vb_count = Power_Button.latched = 0;
     ndin = 0x20; poff = 0x04; scmd = 0;
     {
-        int before = nISuspend, k;
+        int before = nWake, k;
         for (k = 0; k < 60 && !Pad_Data.combo_type; k++)
             IGR_Intc_Handler(0);
-        CHECK(Pad_Data.combo_type == IGR_COMBO_R3_L3 && Power_Button.press == 1 && nISuspend == before + 254,
+        CHECK(Pad_Data.combo_type == IGR_COMBO_R3_L3 && Power_Button.press == 1 && nWake == before + 1,
               "one physical press powers off through the handler with no pad buffer");
     }
     ndin = poff = scmd = 0;
@@ -616,7 +699,7 @@ WORKER_CHECKS = r'''
     beforeSleep = requestAtSleep;
     IGR_Thread(NULL);
     CHECK(nSleep == 1 && consumedWakes == 1 && pendingWake == 0 && lostRunningWakes == 0 &&
-          nIResetEE == 1 && nISuspend == 254 && workerShutdowns == 1 && workerExitCalls == 1,
+          nIResetEE == 1 && nSuspend == 254 && workerShutdowns == 1 && workerExitCalls == 1,
           "request at the production check/sleep boundary consumes its pending wake and exits");
 
     prepareWorker();
@@ -632,8 +715,15 @@ WORKER_CHECKS = r'''
     beforeSleep = requestAtSleep;
     IGR_Thread(NULL);
     CHECK(nSleep == 1 && lostRunningWakes == 1 && consumedWakes == 1 && pendingWake == 0 &&
-          nIResetEE == 2 && nISuspend == 508 && workerShutdowns == 1 && workerExitCalls == 1,
+          nIResetEE == 2 && nSuspend == 254 && workerShutdowns == 1 && workerExitCalls == 1,
           "repeated VBLANK handoff recovers even when a raw kernel drops the early wake");
+
+    resetWith(1, 31, 9, 31, "a game below the worker's priority makes room for it",
+              "two threads ready at the same priority: neither may run in the next program (The Simpsons: Hit & Run)");
+    resetWith(9, 31, 1, 31, "the same with the threads the other way round", "the same with the threads the other way round");
+    resetWith(1, 0, 9, 0, "a game that hangs in a loop at the worker's priority makes room for it",
+              "a game that hangs leaves nothing behind either");
+    resetWith(1, 0, 9, 64, "a hanging thread at the worker's priority makes room for it", "nor with a second thread below it");
 '''
 
 RA_CHECKS = r'''
@@ -648,7 +738,7 @@ RA_CHECKS = r'''
     IGR_Intc_Handler(0);
     CHECK(nRA == 1, "the handler still calls RA_OnVblank");
     CHECK(Pad_Data.combo_type == IGR_COMBO_START_SELECT, "the handler sees the same combo");
-    CHECK(nIResetEE == 1 && nISuspend == 254 && nIPrio == 1 && nIWake == 0 + nWake, "interrupt-context shutdown, then wake the thread");
+    CHECK(nIResetEE == 1 && nIPrio == 1 && nWake == 1, "interrupt-context shutdown, then wake the thread");
     CHECK(nResetEE == 0 && nSuspend == 0, "no thread-only calls from the handler");
 
     /* Disc mode has no OPL shutdown RPC: R3+L3 is ignored there. */
@@ -742,10 +832,8 @@ if not failures:
     reset_code = RESET_STUBS + '#ifdef RETROACHIEVEMENTS\n' + ra_start + '\n#endif\n' + reset_hook
     build_and_run('standard', '', common + handler + worker + install + reset + reset_code,
                   STANDARD_CHECKS + RESET_CHECKS + WORKER_CHECKS)
-    # nWake counts iWakeupThread for the RA handler too (the stub is shared), so the check compares it.
-    ra_checks = RA_CHECKS.replace('nIWake == 0 + nWake', 'nWake == 1')
     build_and_run('retroachievements', '#define RETROACHIEVEMENTS\n',
-                  common + handler + worker + install + reset + reset_code, ra_checks + RESET_CHECKS + WORKER_CHECKS)
+                  common + handler + worker + install + reset + reset_code, RA_CHECKS + RESET_CHECKS + WORKER_CHECKS)
     build_and_run('ra_mode6', '#define RETROACHIEVEMENTS\n', mode6, MODE6_CHECKS, MODE6_HARNESS)
 
 if failures:
