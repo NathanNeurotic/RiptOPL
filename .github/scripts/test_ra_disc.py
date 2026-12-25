@@ -495,8 +495,12 @@ static void discCorePrepare() { assert(mmceCalls == 0); igrDrivers++; }
 static void sysAddHistoryRecord(const char *id) { assert(strcmp(id, "SLUS_201.74") == 0 && mmceCalls == 0); }
 static void mmceSendGameID(const char *id, void *, int) { assert(strcmp(id, "SLUS_201.74") == 0); mmceCalls++; }
 static void deinit(int, int) { deinitCalls++; mmceCalls = 0; }
-static void LoadExecPS2(const char *elf, int argc, char **argv)
+// Two discs expect empty memory (test_low_memory_words.py).
+static int cleared;
+static void sysClearLowWords(const char *id) { assert(strcmp(id, "SLUS_201.74") == 0); cleared++; }
+static void sysLoadExecPS2(const char *elf, int argc, char **argv)
 {
+    assert(cleared == original + 1);
     assert(strcmp(elf, "rom0:PS2LOGO") == 0 && argc == 1 && strcmp(argv[0], boot) == 0);
     original++;
 }
@@ -608,7 +612,7 @@ enum { DISC_MODE=30,HDD_MODE,ETH_MODE,BDM_MODE,ALL_MODE,COMPAT_MODE_4=1 };
 static struct { int GameMode; char GameID[16]; } cfg;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(cfg) *config=&cfg
 static int g_compat_mask;
-typedef struct { const char *game; int mode; struct { uintptr_t addr,check,val; } patch; } patchlist_t;
+typedef struct { char game[11] __attribute__((nonstring)); signed char mode; struct { uintptr_t addr,check,val; } patch; } patchlist_t;
 '''
 prefix+='enum { '+', '.join(c for c,f in cases)+' };\n'
 prefix+='static int hits[16];\n'
@@ -617,7 +621,7 @@ for c,f in cases:
 prefix+='static const patchlist_t patch_list[]={\n'
 for c,_ in cases:
     prefix+='{"TEST_000.00",ALL_MODE,{'+c+',0,0}},\n'
-prefix+='{NULL,0,{0,0,0}}};\n'
+prefix+='{"",0,{0,0,0}}};\n'
 run('patch_selection',prefix+s+r'''
 int main(void) {
     strcpy(cfg.GameID,"TEST_000.00");cfg.GameMode=DISC_MODE;

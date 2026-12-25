@@ -285,7 +285,9 @@ Special and sincere thanks to:
     VCD driver based on israpps' BDM Assault (https://github.com/Okeanos86/BDMAssault/releases).
     The unchanged driver pair, archive hash and complete upstream license/credit
     notices are preserved under ship/POPS/UDPFS-NOTICES/.
-  - pcm720 - for udpfsd and nhddl, key foundations for modern PS2 streaming.
+  - pcm720 - for udpfsd and nhddl, key foundations for modern PS2 streaming, and for
+    finding why two Capcom collections stop at a black screen after an in-game reset
+    or behind another loader (ps2max32/neutrino issue #192; fixed first in OSDMenu).
   - Daniel (danielnuld) - creator of NULD (https://github.com/danielnuld/nuld).
     The hold-L3 layout switch is modelled on NULD's view switch.
   - Ronnie Sahlberg (sahlberg) - for usmb2, the base of the fork's SMB2
@@ -301,7 +303,7 @@ Special and sincere thanks to:
 Testing, bug reports and real-hardware feedback:
 by eliminator1403, lucaslmgv, AndrewBento, AcidReach, bodvenomz, nuno6573, Blade1984,
 zackcage6, Vapor, V3ditata, Aislinn🏳️‍⚧️, Aerosol, FifthFox, jennyjan107-web, Ethyls,
-Davood TiTaN, Volventura, Windows10User2 and Rmarinho01
+Davood TiTaN, Volventura, Windows10User2, Rmarinho01 and Immersion95
 
 Windows10User2 - extensive real-hardware testing, regression reports and follow-up
 verification of network loaders, language updates, settings and device discovery.
@@ -398,6 +400,7 @@ row has no confirmed public profile):
   Pentaa555            https://github.com/Pentaa555
   Windows10User2       https://github.com/Windows10User2
   Rmarinho01           https://github.com/Rmarinho01
+  Immersion95          https://github.com/Immersion95
   MrSlopster           https://github.com/MrSlopster
   matcxz               https://github.com/matcxz
   Joivsami             https://github.com/Joivsami

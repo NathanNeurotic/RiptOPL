@@ -61,6 +61,11 @@ The ELF can live **on a memory card** (`mc0:` or `mc1:`), on a **FAT32 USB drive
 
 For internal HDD IGR paths, RiptOPL packs a compressed exit helper into core module storage only when `IGR Path` starts with `hdd0:` or `ata0:`. No extra IOP drivers are loaded while the game runs, and non-HDD IGR paths pay zero memory overhead. If a specific launch does not have enough free core storage below `0xD0000` (or below the In-Game Menu overlay in RetroAchievements editions), or if a RiptOPLite build omits the required internal HDD drivers, RiptOPL skips the helper and IGR falls back cleanly to the PS2 browser / HDDOSD. Compatibility Mode 6 disables IGR entirely; RiptOPL does not install IGR in that mode, so the reset combination does not start the IGR exit path.
 
+Two Capcom collections go to the PS2 browser with every internal HDD path: **Street Fighter Alpha Anthology**
+(*Street Fighter Zero: Fighters' Generation* in Japan) and **Vampire: Darkstalkers Collection**. They hang
+unless a certain place in memory stays empty, and the exit helper would lie on it. A path on a memory card or a
+USB drive works with them.
+
 For **USB** (`mass:/…`), after a reset the console can only reach USB through `USBD.IRX` and `USBHDFSD.IRX` in the memory
 card's `SYS-CONF` folder, the files FMCB installs; without them the reset drops to the PS2 browser
 instead. If they are missing, RiptOPL offers to copy its own there the first time you launch a game on
@@ -248,8 +253,16 @@ hook is fine and the problem is in the pad half.
 left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that
 lands in the PS2 browser anyway is missing its memory-card drivers, and an internal HDD path (`hdd0:` or
 `ata0:`) that lands in the PS2 browser / HDDOSD either has a typo, lacks core storage room on that heavy
-launch, or is running on a RiptOPLite build that omits the required internal HDD drivers; see
-[Where a reset takes you](#where-a-reset-takes-you).
+launch, is running on a RiptOPLite build that omits the required internal HDD drivers, or belongs to one of
+two Capcom collections that cannot use it; see [Where a reset takes you](#where-a-reset-takes-you).
+
+**A game works after power-on, but stays black when I start it again after a reset.** *Vampire: Darkstalkers
+Collection* did this ([#434](https://github.com/NathanNeurotic/RiptOPL/issues/434)). The reset used to start the
+next program in a thread of its own, and every program after it got the same thread until the console was
+switched off. Some games only run when their main thread is the console's first one. RiptOPL now uses that thread
+for whatever starts after a reset, and for the games and apps you start from the menu. If the console does not give
+it out, the next program still starts, in the thread it got before. If a game still stays black, switch the console
+off and on, and report the game's ID, its Loader Core and your IGR Path.
 
 **The game resets on its own during play.** A game that uses all four shoulders plus Start or Select
 in normal play can trigger IGR by accident. Set **Mode 6 — Disable IGR** for that title.
@@ -294,6 +307,7 @@ edition with **Debug Colors** off, had no room for the menu.
 |---|---|
 | `ee_core/src/padhook.c` | The hook itself: pad pattern matching, the VBLANK interrupt handler, combo dispatch, the IGR thread |
 | `ee_core/include/padhook.h` | The combo constants (`IGR_COMBO_R1_L1_R2_L2`, `IGR_COMBO_START_SELECT`, `IGR_COMBO_R3_L3`, `IGR_COMBO_UP`) |
+| `ee_core/include/thread1.h` | Starts the next program in the console's first thread. The menu does it through `include/sysexec.h` |
 | `ee_core/src/cd_igr_rpc.c` | IOP-side reset RPC |
 | `ee_core/src/igs_api.c` | Screenshot capture and BMP writing |
 | `ee_core/src/igrmenu.c` | The in-game menu: finding the shown frame, drawing the panel, the pages, the pad loop |
