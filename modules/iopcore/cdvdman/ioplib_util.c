@@ -390,3 +390,29 @@ void hookAllocSysMemory(void)
     // The modules already loaded (THREADMAN's thread stacks among them) take the pad too, as in neutrino.
     relinkExports(&info);
 }
+
+//--------------------------------------------------------------
+/* THREADMAN calls all timers that are due in one go and notes the next one before each call. A game's read callback
+   runs in such a call here (the real CDVDMAN calls it from the drive's interrupt) and may cancel that next timer, as
+   iReleaseWaitThread() on a thread in DelayThread() does. THREADMAN then goes on in its list of free timers and never
+   comes out, with interrupts off. Let it take the first timer of the list after each call instead: the ones it has
+   called are no longer there. The code is the same in ROM 1.60 and in the IOPRP images from 2.2.1 to 3.1.0. */
+void fixDueTimers(void)
+{
+    modinfo_t info;
+    u32 *p, *setAlarm;
+
+    if (!getModInfo("thbase\0\0", &info))
+        return;
+
+    setAlarm = info.exports[35];
+    for (p = setAlarm - 256; p < setAlarm; p++) {
+        // lw a0, 28(s0); lw v0, 24(s0): the timer's argument and function. At the end of the loop: move s0, s1
+        if (p[0] == 0x8e04001c && p[1] == 0x8e020018 && p[35] == 0x02208021) {
+            p[35] = 0x8e700000; // lw s0, 0(s3)
+            FlushDcache();
+            FlushIcache();
+            return;
+        }
+    }
+}
