@@ -308,12 +308,11 @@ static void cdvdman_vmc_drain(void)
 #define OHCI_HcCommandStatus    (*(volatile u32 *)0xBF801608)
 #define OHCI_HcInterruptDisable (*(volatile u32 *)0xBF801614)
 
-// An IOP reset does not touch the USB host controller. If USBD left it running (a PADEMU pad, a USB
-// device), it keeps walking its lists and writing back into memory the rebooted IOP uses for other
-// modules, and IGR hangs before the next program comes up. Stop it the way USBD resets it.
-// Ported from belomaxorka/YAOPL e72c9f48. The network block devices also call it at start
-// (YAOPL 15eee615): see their DeviceInit.
-void cdvdman_usb_host_stop(void)
+// An IOP reset does not touch the USB host controller. If the game's USBD left it running, it keeps
+// walking its lists and writing back into memory the rebooted IOP uses for other modules: the game hangs
+// at its next screen, or IGR before the next program comes up. Stop it the way USBD resets it.
+// Ported from belomaxorka/YAOPL e72c9f48 and 15eee615.
+static void cdvdman_usb_host_stop(void)
 {
     if ((OHCI_HcControl & 0xC0) == 0x80) { // HCFS = UsbOperational
         int i;
@@ -1249,6 +1248,9 @@ int _start(int argc, char **argv)
     RegisterLibraryEntries(&_exp_dev9);
     dev9d_init();
 #endif
+
+    // Before the modules that load after this one. A game or PADEMU that loads USBD later sets it up again.
+    cdvdman_usb_host_stop();
 
     DeviceInit();
 

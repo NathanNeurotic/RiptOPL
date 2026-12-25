@@ -3,7 +3,9 @@
 DECLARE_EXPORT_TABLE(usbd, 1, 1)
 	DECLARE_EXPORT(_start)
 	DECLARE_EXPORT(_retonly)
-	DECLARE_EXPORT(_retonly)
+/* MODLOAD calls entry 2 when the IOP restarts. That leaves the host controller running: it would go on reading
+   its lists, and writing to them, in memory the next modules use. Reset it, as the driver does at its start. */
+	DECLARE_EXPORT(initHardware)
 	DECLARE_EXPORT(_retonly)
 	DECLARE_EXPORT(sceUsbdRegisterLdd)
 /*05*/	DECLARE_EXPORT(sceUsbdUnregisterLdd)
