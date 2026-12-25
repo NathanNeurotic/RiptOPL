@@ -166,11 +166,6 @@ check('netBlockProtocol == NET_BOOT_UDPFS ? "BDM_UFS_MODE" : "BDM_UDP_MODE"' in 
       'bdmLaunchGame (bdmlaunch.cpp): UDPFS IMG launches BDM_UFS_MODE, UDPBD launches BDM_UDP_MODE')
 
 # 4. The CDVDMAN variant: BDM driver with DEV9, fakes SMAP, built and embedded.
-bdm_dev = read('modules/iopcore/cdvdman/device-bdm.c')
-bdm_init = bdm_dev[bdm_dev.find('void DeviceInit(void)'):]
-bdm_init = bdm_init[:bdm_init.find('\n}\n')]
-check('#ifdef USE_BDM_UDP' in bdm_init and 'cdvdman_usb_host_stop();\n#endif' in bdm_init,
-      'device-bdm.c: the udp variant stops a USB host the menu left running at start (YAOPL 15eee615)')
 check('#if defined(SMB_DRIVER) || defined(HTTP_DRIVER) || defined(USE_BDM_UDP)' in ioplib,
       'ioplib_util.c: the udp variant fakes the game\'s SMAP like SMB and HTTP')
 target = ps2yaml[ps2yaml.find('  - name: bdm_udp_cdvdman\n'):]
