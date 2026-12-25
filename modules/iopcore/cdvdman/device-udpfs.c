@@ -105,29 +105,6 @@ void DeviceStop(void)
     DPRINTF("%s\n", __func__);
 }
 
-// Shared by disc reads and VMC pages; only used with udpfs_io_sema held.
-static u8 bounce[2048] __attribute__((aligned(64)));
-
-// One attempt at a run of disc sectors, through a bounce buffer when the caller's is not word
-// aligned (the ZSO reader can pass one; the network receive path writes words).
-static int udpfs_read_once(u32 lsn, void *buffer, unsigned int sectors)
-{
-    u8 *p = buffer;
-
-    if (((u32)buffer & 3) == 0)
-        return fp_udpfs_fhi_read(cdvdman_settings.iso_handle, buffer, lsn * 4, sectors * 4) == (int)(sectors * 4);
-
-    while (sectors > 0) {
-        if (fp_udpfs_fhi_read(cdvdman_settings.iso_handle, bounce, lsn * 4, 4) != 4)
-            return 0;
-        memcpy(p, bounce, 2048);
-        p += 2048;
-        lsn++;
-        sectors--;
-    }
-    return 1;
-}
-
 int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
 {
     int rv = SCECdErNO;
@@ -151,7 +128,7 @@ int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
     // A dropped session is re-discovered by udpfs_fhi's watchdog; wait for it once per attempt rather
     // than failing the game's read on the first blip. The server kept our handle, so the read resumes.
     for (attempt = 0; attempt < 3; attempt++) {
-        if (udpfs_read_once((u32)lsn, buffer, sectors))
+        if (fp_udpfs_fhi_read(cdvdman_settings.iso_handle, buffer, (u32)lsn * 4, sectors * 4) == (int)(sectors * 4))
             break;
         // No wait after the last attempt: it would only delay the error.
         if (attempt < 2 && !udpfs_wait_connected())
@@ -167,9 +144,11 @@ int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
 }
 
 // One attempt at a run of VMC pages (512-byte sectors of the VMC's handle), bounced when the caller's
-// buffer is not word aligned.
+// buffer is not word aligned. Only used with udpfs_io_sema held.
 static int udpfs_vmc_once(int handle, u32 sector, u32 count, u8 *buffer, int is_write)
 {
+    static u8 bounce[512] __attribute__((aligned(64)));
+
     if (((u32)buffer & 3) == 0) {
         if (is_write)
             return fp_udpfs_fhi_write(handle, buffer, sector, count) == (int)count;

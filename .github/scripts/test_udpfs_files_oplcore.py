@@ -462,7 +462,7 @@ int getModInfo(char *modname, modinfo_t *info)
 }
 int main(void)
 {
-    static unsigned char out[4 * 2048 + 1] __attribute__((aligned(64)));
+    static unsigned char out[4 * 2048] __attribute__((aligned(64)));
     for (unsigned i = 0; i < sizeof(disc); i++) disc[i] = (unsigned char)(i * 7 + i / 2048);
     cdvdman_settings.iso_handle = 42;
     /* The launcher stores the address as in a sockaddr; the transport compares a.b.c.d with a on top. */
@@ -482,11 +482,6 @@ int main(void)
     connected = 1;
     assert(DeviceReadSectors(3, out, 2) == SCECdErNO);  /* a late server recovers on the next read */
     assert(last_handle == 42 && last_sector == 12 && last_count == 8 && !memcmp(out, disc + 3 * 2048, 2 * 2048));
-
-    /* An unaligned buffer goes sector by sector through the bounce buffer. */
-    calls = 0;
-    assert(DeviceReadSectors(5, out + 1, 3) == SCECdErNO);
-    assert(calls == 3 && last_sector == 7 * 4 && last_count == 4 && !memcmp(out + 1, disc + 5 * 2048, 3 * 2048));
 
     /* A session that drops mid-read is waited for and the read resumes on the kept handle. */
     calls = 0; delays = 0; fail_next = 1; connect_after = 5;

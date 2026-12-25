@@ -494,8 +494,19 @@ int read_raw_data(u8 *addr, u32 size, u32 offset, u32 shift)
         n_blocks++;
     if (n_blocks > 1) {
         int r = 2048 * (n_blocks - 1);
-        if (ReadSectors(lba, addr, n_blocks - 1) != SCECdErNO)
+        // Devices DMA into the buffer, and DMA takes a word-aligned address (upstream OPL #1783, gravenuance: ISO
+        // worked on MX4SIO, ZSO black-screened): read up to 3 bytes lower, then move the data up. Those bytes
+        // belong to the caller's buffer too, which is word aligned itself.
+        u32 low = (u32)addr & 3;
+        u8 kept[3];
+
+        memcpy(kept, addr - low, low);
+        if (ReadSectors(lba, addr - low, n_blocks - 1) != SCECdErNO)
             return -1;
+        if (low) {
+            memmove(addr, addr - low, r);
+            memcpy(addr - low, kept, low);
+        }
         size -= r;
         addr += r;
         lba += n_blocks - 1;

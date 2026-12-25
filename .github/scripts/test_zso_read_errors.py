@@ -1,4 +1,4 @@
-"""A failed device read in the ZSO reader is reported as a read error, never decoded as data.
+"""The ZSO reader gives devices word-aligned buffers only, and reports a failed device read as a read error.
 
 The in-game sector cache (DeviceReadSectorsCached in cdvdman.c) ignored a failed window fill,
 returned success, and kept serving that window on later hits. The cache is on by default for USB,
@@ -11,14 +11,19 @@ of the file, and smb_ReadFile reported that as a failed read, so once failed win
 longer ignored the end of a ZSO image could not be read over SMB. smb_ReadFile now returns the
 short count and the SMB sector reader pads that last sector with zeros, as a block device does.
 
+Compressed blocks have any length, so the reader's whole-sector reads can land on any address, but devices
+DMA into the buffer and DMA takes a word-aligned address. BDM and UDPFS bounced such reads; an MMCE card
+and the internal hard drive were given the address as it was.
+
 Compiles the real ziso_init/ziso_read_sector, the real LZ4 decoder, and either the in-game reader
 (DeviceReadSectorsCached, read_raw_data, DeviceReadSectorsCompressed from cdvdman.c) or the menu
 reader (ReadHDDSectors, longLseek, read_raw_data from src/platform/zso.c) against an in-memory ZSO image
 with injected device failures. The in-game reader runs over two devices: a block device that reads
-whole sectors (like BDM), and SMB, built from the real smb_ReadFile/smb_ReadCD (smb.c) and
+whole sectors to a word address, as DMA does, and SMB, built from the real smb_ReadFile/smb_ReadCD (smb.c) and
 DeviceReadSectors (device-smb.c) over a server that sends what the file holds and zero bytes at its
-end. Checks: persistent and one-shot failures are errors, through the sector cache too; a later
-read after a failure returns the right data (no poisoned index or sector cache is kept, including
+end. Checks: blocks of any length decode, with nothing written outside the buffer; persistent and
+one-shot failures are errors, through the sector cache too; a later read after a failure returns the
+right data (no poisoned index or sector cache is kept, including
 an older valid window); a cache window that runs past the end of the image still serves the
 sectors inside it; the last, partial sector of an SMB file reads; a split SMB image reads up to
 and across a part boundary; an index read too short for the request is a failed read; a tiny
@@ -83,10 +88,41 @@ static u32 imageSize;
 static int failures;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s\n", msg); failures++; } } while (0)
 
-static u8 expected(u32 block, u32 byte, int zeros) { return zeros ? 0 : (u8)(block * 31 + byte * 7 + 1); }
+enum { RAW, ZEROS, MIXED };
+/* MIXED: every fifth block is stored raw, the others compress to a length that differs from block to block. */
+static u32 literals(u32 block) { return block % 5 ? 300 + block * 41 : 2048; }
+static u8 expected(u32 block, u32 byte, int kind)
+{
+    if (kind == MIXED && byte >= literals(block) && byte < 2043)
+        byte = literals(block) - 1;
+    return kind == ZEROS ? 0 : (u8)(block * 31 + byte * 7 + 1);
+}
 
-/* blocks: raw (top bit set) patterned blocks, or LZ4-compressed all-zero blocks (18 bytes each). */
-static void buildImage(u32 blocks, int compressed)
+/* An LZ4 block: n literals, the last of them repeated, 5 more literals. */
+static u32 pack(u8 *out, u32 block, u32 n)
+{
+    u8 *p = out;
+    u32 left;
+
+    *p++ = 0xFF;
+    for (left = n - 15; left >= 255; left -= 255)
+        *p++ = 255;
+    *p++ = left;
+    for (u32 i = 0; i < n; i++)
+        *p++ = expected(block, i, MIXED);
+    *p++ = 1; /* from 1 byte back */
+    *p++ = 0;
+    for (left = 2043 - n - 4 - 15; left >= 255; left -= 255)
+        *p++ = 255;
+    *p++ = left;
+    *p++ = 0x50;
+    for (u32 i = 2043; i < 2048; i++)
+        *p++ = expected(block, i, MIXED);
+    return p - out;
+}
+
+/* RAW: raw (top bit set) patterned blocks. ZEROS: LZ4-compressed all-zero blocks (18 bytes each). */
+static void buildImage(u32 blocks, int kind)
 {
     static const u8 zeroBlock[18] = {0x1f, 0x00, 0x01, 0x00, 255, 255, 255, 255, 255, 255, 255, 238, 0x50, 0, 0, 0, 0, 0};
     ZISO_header h = {ZSO_MAGIC, sizeof(ZISO_header), (u64)blocks * 2048, 2048, 1, 0, {0, 0}};
@@ -96,10 +132,13 @@ static void buildImage(u32 blocks, int compressed)
     memset(image, 0, sizeof(image));
     memcpy(image, &h, sizeof(h));
     for (u32 b = 0; b < blocks; b++) {
-        if (compressed) {
+        if (kind == ZEROS) {
             index[b] = pos;
             memcpy(image + pos, zeroBlock, sizeof(zeroBlock));
             pos += sizeof(zeroBlock);
+        } else if (kind == MIXED && b % 5) {
+            index[b] = pos;
+            pos += pack(image + pos, b, literals(b));
         } else {
             index[b] = pos | 0x80000000;
             for (u32 i = 0; i < 2048; i++)
@@ -112,24 +151,25 @@ static void buildImage(u32 blocks, int compressed)
     ziso_init((ZISO_header *)image, index[0]);
 }
 
-static int matches(const u8 *buf, u32 first, u32 count, int zeros)
+static int matches(const u8 *buf, u32 first, u32 count, int kind)
 {
     for (u32 b = 0; b < count; b++)
         for (u32 i = 0; i < 2048; i++)
-            if (buf[b * 2048 + i] != expected(first + b, i, zeros))
+            if (buf[b * 2048 + i] != expected(first + b, i, kind))
                 return 0;
     return 1;
 }
 '''
 
 BLOCK_DEVICE = r'''
-/* A block device: whole 2048-byte sectors of the image file. Like bd_defrag, a read that runs past
-   the file's last sector fills what it can and then fails. inject > 0 fails (and poisons) that many calls. */
+/* A block device: whole 2048-byte sectors of the image file, to the word that holds the address given.
+   Like bd_defrag, a read that runs past the file's last sector fills what it can and then fails.
+   inject > 0 fails (and poisons) that many calls. */
 static int inject;
 int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
 {
     u32 physical = (imageSize + 2047) / 2048;
-    u8 *out = buffer;
+    u8 *out = (u8 *)buffer - ((u32)buffer & 3);
 
     if (inject > 0) {
         inject--;
@@ -208,7 +248,8 @@ INGAME_MAIN = r'''
 
 @FUNCTIONS@
 
-static u8 buf[16 * 2048];
+static struct { u8 before[2048], bytes[16 * 2048], after[2048]; } guarded __attribute__((aligned(64)));
+#define buf guarded.bytes
 static void cacheOn(u8 size)
 {
     static u8 *window;
@@ -222,7 +263,24 @@ static void cacheOn(u8 size)
 int main(void)
 {
     const u32 blocks = 40;
-    buildImage(blocks, 0);
+
+    /* Every start and length: whole-sector reads that land on all four addresses within a word. */
+    buildImage(blocks, MIXED);
+    for (int cached = 0; cached < 2; cached++) {
+        int ok = 1;
+        cacheOn(cached ? 8 : 0);
+        ziso_idx_start_block = -1;
+        for (u32 lsn = 0; lsn < blocks; lsn++)
+            for (u32 n = 1; n <= 16 && lsn + n <= blocks; n++) {
+                memset(&guarded, 0xCC, sizeof(guarded));
+                ok &= DeviceReadSectorsCompressed(lsn, buf, n) == SCECdErNO && matches(buf, lsn, n, MIXED);
+                for (u32 i = 0; i < 2048; i++)
+                    ok &= guarded.before[i] == 0xCC && ((u8 *)&guarded)[2048 + n * 2048 + i] == 0xCC;
+            }
+        CHECK(ok, cached ? "cached: blocks of any length decode" : "uncached: blocks of any length decode");
+    }
+
+    buildImage(blocks, RAW);
     assert(imageSize % 2048); /* the image ends inside its last sector, as most ZSO files do */
 
     for (int cached = 0; cached < 2; cached++) {
