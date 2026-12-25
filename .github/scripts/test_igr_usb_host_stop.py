@@ -54,9 +54,10 @@ if exports[2] != 'initHardware':
 hcd = (USBD / 'hcd.c').read_text(encoding='utf-8').replace('\r\n', '\n')
 init = hcd[hcd.index('int initHardware(void)\n{'):]
 init = init[:init.index('\n}\n')]
-for line in ('memPool.ohciRegs = (volatile OhciRegs *)OHCI_REG_BASE;', 'HcInterruptDisable = ~0;', 'HcCommandStatus    = OHCI_COM_HCR;', 'HcControl          = 0;'):
-    if line not in init:
-        sys.exit('USBD: initHardware() no longer resets the controller by itself: %s' % line)
+at = [init.find(line) for line in ('memPool.ohciRegs = (volatile OhciRegs *)OHCI_REG_BASE;', 'HcInterruptDisable = ~0;',
+                                   'HcCommandStatus    = OHCI_COM_HCR;', 'HcControl          = 0;')]
+if at[0] < 0 or at != sorted(at):
+    sys.exit('USBD: initHardware() must set the register address and then reset the controller')
 
 harness = r'''
 #include <assert.h>
