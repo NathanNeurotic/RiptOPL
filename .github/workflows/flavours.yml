@@ -86,6 +86,8 @@ jobs:
           python3 .github/scripts/test_igr_stack_placement.py
           python3 .github/scripts/test_ra_mode6.py
           python3 .github/scripts/test_igr_no_stack.py
+      - name: Check that a start finds its places in the kernel, also after another loader
+        run: python3 .github/scripts/test_kernel_patch_sites.py
       - name: Check UDP NIC reservation, DEV9 failure/retry and queued IP conflict notice
         run: python3 .github/scripts/test_network_parity_922.py
       - name: Check the USB storage driver with two drives at once, an offline drive and a read cut short
