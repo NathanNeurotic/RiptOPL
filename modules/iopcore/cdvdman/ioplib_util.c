@@ -427,7 +427,7 @@ static int Hook_sio2_transfer(sio2_transfer_data_t *td)
     int result = sio2_transfer_org(td);
 
     // 21 12 and 21 13 ask how many controllers and memory cards it takes
-    if (td->out_size > 3 && td->in[0] == 0x21 && (td->in[1] == 0x12 || td->in[1] == 0x13) && td->out[3] > 4)
+    if (td->in_size > 1 && td->out_size > 3 && td->in[0] == 0x21 && (td->in[1] == 0x12 || td->in[1] == 0x13) && td->out[3] > 4)
         td->stat6c = 0x1d100;
 
     return result;

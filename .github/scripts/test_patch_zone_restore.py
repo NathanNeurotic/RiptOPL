@@ -78,6 +78,7 @@ static int configGetStr(config_set_t *c,const char *k,const char **out){(void)c;
 typedef struct { u8 parts, media; } base_game_info_t;
 struct UIItem;
 static int gOSDLanguageSource, gOSDLanguageEnable, gOSDLanguageValue, gOSDTVAspectRatio, gOSDVideOutput;
+static int gEnableMX4SIO;
 static void *gAutoLaunchGame, *gAutoLaunchBDMGame;
 static int answer;
 static int sbGetCompatModes(config_set_t *c, int neutrino) { (void)c; (void)neutrino; return COMPAT_MODE_1; }
@@ -135,7 +136,7 @@ int main(void)
     index = -7;
     r = sbPrepare(&game, NULL, size, (void **)image, &index, 1);
     printf("prepare after back: %d at %d\n", r, index);
-    /* The real launch parser patches the ID, and the next game never inherits it. */
+    /* The real launch parser patches the ID, and the next game never inherits it or the MX4SIO flag. */
     const char *ids[] = {"0123456789abcdef", NULL, "0000000000000000", "", "0123456789ABCDEG"};
     const u8 enabled[8] = {1, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
     const u8 disabled[8] = {0};
@@ -143,10 +144,12 @@ int main(void)
         sbUnprepare(image + 64);
         assert(!memcmp(image, pristine, sizeof(image)));
         ilink_text = ids[game_no];
+        gEnableMX4SIO = game_no & 1;
         index = -7;
         assert(sbPrepare(&game, NULL, sizeof(image), (void **)image, &index, 1) == 1 && index == 64);
         const struct cdvdman_settings_common *patched = (const struct cdvdman_settings_common *)(image + index);
         assert(!memcmp(patched->ilink_id, game_no == 0 ? enabled : disabled, 8));
+        assert(!!(patched->flags & IOPCORE_COMPAT_MX4SIO) == gEnableMX4SIO);
         assert(id_diagnostics == (game_no == 4 ? 1 : 0));
         assert(id_warnings == id_diagnostics);
     }

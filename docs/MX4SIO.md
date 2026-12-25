@@ -57,14 +57,15 @@ confirms every byte, so an idle SD card answers `FF`: a multitap with 255 contro
 that loops over them reads past its own table. *The Simpsons: Hit & Run* (SLUS_206.24) crashed
 that way about 30 seconds after the start.
 
-With MX4SIO on in the menu the launch sets `IOPCORE_COMPAT_MX4SIO`. CDVDMAN then changes the
-status of such a reply to "nobody there" when it claims more than four controllers, the most a
-multitap can have (`hookSio2man` in `modules/iopcore/cdvdman/ioplib_util.c`). Every other
-transfer passes unchanged. A game started from the SD card itself does not need this: its
-`mx4sio_bd` already keeps the game away from slot 2.
+With MX4SIO on in the menu a launch on RiptOPL's own core sets `IOPCORE_COMPAT_MX4SIO`.
+CDVDMAN then changes the status of such a reply to "nobody there" when it claims more than
+four controllers, the most a multitap can have (`hookSio2man` in
+`modules/iopcore/cdvdman/ioplib_util.c`). Every other transfer passes unchanged. A game started
+from the SD card itself does not need this: its `mx4sio_bd` already keeps the game away from
+slot 2.
 
 The hook sits in `sio2man`. A game whose controller driver works the SIO2 by itself (`sio2d`,
-`dbcman`) goes past it.
+`dbcman`) goes past it, and a game started with Neutrino runs without it.
 
 ## Verification boundary
 

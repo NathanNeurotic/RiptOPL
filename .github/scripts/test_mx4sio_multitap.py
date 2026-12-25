@@ -5,7 +5,8 @@ bits of the SD card for the answer: 255 in The Simpsons: Hit & Run, which crashe
 
 Compiles the real hooks from modules/iopcore/cdvdman/ioplib_util.c against a fake SIO2MAN and LOADCORE. The question must
 fail as in an empty slot when the answer is more than the four of a multitap, and nothing else may change. Then checks
-that the flag has a bit of its own, that CDVDMAN installs the hook only with it, and that sbPrepare sets it with MX4SIO on.
+that the flag has a bit of its own and that CDVDMAN installs the hook only with it (test_patch_zone_restore.py checks when
+sbPrepare sets it).
 """
 from pathlib import Path
 import re
@@ -31,7 +32,6 @@ def function(src, signature, name):
 util = read('modules/iopcore/cdvdman/ioplib_util.c')
 config = read('modules/iopcore/common/cdvd_config.h')
 cdvdman = read('modules/iopcore/cdvdman/cdvdman.c')
-support = read('src/sources/supportbase.cpp')
 
 HARNESS = r'''
 #include <stdio.h>
@@ -76,7 +76,7 @@ static int fakeRegister(iop_library_t *lib)
     (void)lib;
     return registered;
 }
-static iop_library_t loadcore = {.name = "loadcore"};
+static iop_library_t loadcore;
 static int getModInfo(char *modname, modinfo_t *info)
 {
     if (strncmp(modname, "loadcore", 8))
@@ -180,7 +180,8 @@ int main(void)
     said = (const u8 *)"\0\0\0\0\0\0\0"; // the adapter without its card
     ASK(0x21, 0x12, 0, 0, 0, 0);
 
-    sio2_transfer_data_t dma = {.in = NULL, .out = NULL}; // a transfer that is all DMA has no buffers
+    sio2_transfer_data_t dma = {.in = NULL, .out = got, .out_size = sizeof(got)}; // all input by DMA: no bytes at `in`
+    answer = (const u8 *)"\xff\xff\xff\xff\xff\xff\xff";
     ((int (*)(sio2_transfer_data_t *))sio2man.exports[51])(&dma);
     printf("%%x\n", dma.stat6c);
 
@@ -236,9 +237,6 @@ for name, value in flags.items():
         failures.append('cdvd_config.h: %s shares a bit with %s' % (FLAG, name))
 if not re.search(r'if \(cdvdman_settings\.common\.flags & %s\)\s*\n\s*hookSio2man\(\);' % FLAG, cdvdman):
     failures.append('cdvdman.c: hookSio2man() is not installed under %s' % FLAG)
-prepare = function(support, r'^int sbPrepare\(', 'supportbase.cpp')
-if not re.search(r'if \(gEnableMX4SIO\) \{\s*settings->flags \|= %s;' % FLAG, prepare):
-    failures.append('supportbase.cpp: sbPrepare does not set %s when MX4SIO is on' % FLAG)
 
 if failures:
     sys.exit('test_mx4sio_multitap:\n  ' + '\n  '.join(failures))
