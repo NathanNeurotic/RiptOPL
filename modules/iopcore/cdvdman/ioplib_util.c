@@ -28,6 +28,7 @@ typedef struct ModuleStatus
 } ModuleStatus_t;
 
 // MODLOAD's exports pointers
+static int (*LoadModule)(char *modpath);
 static int (*LoadStartModule)(char *modpath, int arg_len, char *args, int *modres);
 static int (*StartModule)(int id, char *modname, int arg_len, char *args, int *modres);
 static int (*LoadModuleBuffer)(void *ptr);
@@ -141,6 +142,23 @@ static const struct FakeModule *checkFakemodById(int id, const struct FakeModule
 }
 
 //--------------------------------------------------------------
+/* Battlefield 2: Modern Combat's SPU_IOP.IRX keeps the ID of its thread in its .sdata, at gp - 0x3ffc, but its header
+   gives a gp that is 0x3ff0 too high. Its start overwrites a word 16 KB further on, whatever that is: from an MMCE
+   card it was a jump table of the game's DBCMAN, and the IOP crashed. */
+static int loadStartSpuIop(char *modpath, int arg_len, char *args, int *modres)
+{
+    int id = LoadModule(modpath);
+    ModuleInfo_t *mod;
+
+    for (mod = GetLoadcoreInternalData()->image_info; mod != NULL; mod = mod->next) {
+        if (mod->id == id && mod->gp - mod->text_start == 0x835c)
+            mod->gp -= 0x3ff0;
+    }
+
+    return id < 0 ? id : StartModule(id, modpath, arg_len, args, modres);
+}
+
+//--------------------------------------------------------------
 static int Hook_LoadStartModule(char *modpath, int arg_len, char *args, int *modres)
 {
     const struct FakeModule *mod;
@@ -152,6 +170,9 @@ static int Hook_LoadStartModule(char *modpath, int arg_len, char *args, int *mod
         *modres = mod->returnValue;
         return mod->id;
     }
+
+    if (strstr(modpath, "SPU_IOP.IRX"))
+        return loadStartSpuIop(modpath, arg_len, args, modres);
 
     return LoadStartModule(modpath, arg_len, args, modres);
 }
@@ -280,6 +301,8 @@ void hookMODLOAD(void)
     // get modload export table
     modinfo_t info;
     getModInfo("modload\0", &info);
+
+    LoadModule = (void *)info.exports[6];
 
     // hook modload's LoadStartModule function
     LoadStartModule = (void *)info.exports[7];
