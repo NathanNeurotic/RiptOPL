@@ -227,8 +227,11 @@ Master fixed it in the rewrite; our copy now does the same in its own place.
 - **Evidence:** PCSX2, The Simpsons: Hit & Run: the menu's controller still ran after the game's own IOP
   restart, with its list pointers overwritten by the value the restart fills free memory with (0x400D). With
   the change it is off from the first restart on, until the game loads its own driver. belomaxorka/YAOPL saw
-  UDPBD games hang at their first screen with a USB stick plugged in. `.github/scripts/test_igr_usb_host_stop.py`
+  UDPBD games hang at their first screen with a USB stick plugged in. On a PS2 the same game from an MMCE card
+  stayed black 3 of 3 times without the change and ran 3 of 3 times with it. `.github/scripts/test_igr_usb_host_stop.py`
   checks both places.
+- **Open:** how much the controller still writes on a console. The restart also clears bit 27 of DPCR2
+  (0xBF801570), which lets the controller reach the IOP's memory; PCSX2 ignores that bit.
 
 ### A game run from USB loses its controller and sound at its first IOP reboot
 
