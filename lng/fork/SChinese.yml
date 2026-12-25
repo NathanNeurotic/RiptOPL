@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: 核心加载器
   NEUTRINO_BAD_FORMAT: Neutrino 不支持此文件格式，将使用 <OPL> 核心启动
   NEUTRINO_NOT_FOUND: 未找到 Neutrino ELF，将使用 <OPL> 核心启动
-  UDPBD_NEEDS_STATIC_IP: UDPBD 需要静态 PS2 IP。请在 设置 > 网络 中设置（当前已启用 DHCP）。
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD 使用已保存的 PS2 静态 IP，这是必需的；您的 DHCP 选择仍保留给 SMB/HTTP。"
   NEUTRINO_SETTING_NA: 此设置不适用于 Neutrino 核心。
   POPSTARTER_NOT_FOUND: 缺少 POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: 缺少 POPSTARTER SMB 所需文件
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: 无法将 POPSTARTER 网络配置写入存储卡。
   VCD: PS1
   VCD_ON: 正在显示 PS1 游戏
-  VCD_OFF: 正在显示光盘游戏
+  VCD_OFF: "正在显示 PS2 游戏"
   NEUTRINO_ARGS: Neutrino 启动参数
-  HINT_NEUTRINO_ARGS: 额外的 Neutrino 标志，以空格分隔（如 -mt=dvd）。全局参数适用于所有游戏；单游戏参数在此基础上追加。在标志前加 $ 可禁用而不删除。
+  HINT_NEUTRINO_ARGS: "Neutrino 高级选项。全局选项适用于所有游戏；单个游戏的选项会附加在后。Extra 可填写其他受支持的选项。在选项前加 $ 可将其关闭而不删除。"
   NEUTRINO_VIDEO: Neutrino 视频
   HINT_NEUTRINO_VIDEO: 强制设置 Neutrino 的 GS 输出视频模式 (-gsm)。关闭则保留游戏默认值。
   NEUTRINO_PATH: Neutrino ELF 路径
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: 工作目录 (-cwd)
   NARGS_CFG: 配置文件 (-cfg)
   NARGS_ELF: 启动 ELF (-elf)
-  NARGS_ATA0: ATA0 镜像 (-ata0)
-  NARGS_ATA0ID: ATA0 ID (-ata0id)
-  NARGS_ATA1: ATA1 镜像 (-ata1)
+  NARGS_ATA0: "虚拟硬盘镜像 (-ata0)"
+  NARGS_ATA0ID: "虚拟硬盘 ID (-ata0id)"
+  NARGS_ATA1: "虚拟硬盘 2 镜像 (-ata1)"
   NARGS_EXTRA: 额外参数
-  NARGS_AUTO_NOTE: 'Auto: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto：游戏的设备和 ISO、游戏的兼容性和 VMC、所选的视频模式"
   ENABLE_ART_TAR: 封面图 .tar 归档
   DISABLE_ALL: 全部禁用
   BOOT_LOADING_CONFIG: 正在加载设置...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: POPSTARTER 网络配置已存在。要用这些设置替换它吗？
   POPS_KEEP_EXISTING: 保留现有
   POPS_REPLACE: 替换
-  GSM_1080P_WARNING: 警告 -- 强制 1080p 属于实验性功能且未经验证。可能没有画面，在某些硬件上还会给主机带来负担。请自行承担风险。
+  GSM_1080P_WARNING: "警告 -- 强制逐行 1080p 使用非标准的 GSM 光栅。它在真机上可用，但您的屏幕可能没有画面。请自行承担风险。"
   GSM_1080P_PROCEED: 要为这个游戏强制 1080p 吗？
-  GSM_1080P_SURE: 确定吗？将对这个游戏应用实验性的 1080p 模式。
+  GSM_1080P_SURE: "确定吗？此游戏将以强制逐行 1080p 运行。"
   CUSTOM_SETTINGS_PATH: 自定义设置路径
   HINT_CUSTOM_SETTINGS_PATH: 把设置保存到你指定的目录，例如 mass0:/OPL。留空则使用 OPL 启动所在的目录。设备会按需加载，因此输入时不必已经挂载。
   PERGAME_MIXED_SETTINGS: 单个游戏 + 全局
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: 这个 Ember 游戏文件夹中没有 PS1 光盘镜像。
   VIEW_APPS: 正在显示应用
   EMBER_DISPLAY: Ember 显示模式
-  HINT_EMBER_DISPLAY: Ember 用于 PS1 游戏的输出模式。选择 240p 或 480p 会写入所启动设备 EMBER 目录下的 settings.txt。默认会再次移除该设置；若文件中没有其他内容，文件也会一并删除。
+  HINT_EMBER_DISPLAY: "Ember 用于 PS1 游戏的输出模式，写入游戏所在设备 EMBER 文件夹中的 settings.txt。480p 需要色差或 HDMI。默认不会改动手写的设置；更改后再选择默认会将其移除。"
   LOGOART: "游戏徽标"
   HINT_LOGOART: "显示主题使用的游戏徽标 (<ID>_LGO)。关闭后也会隐藏默认图片，不影响封面、光盘图或背景。"
   MTAP_ENABLE: 多分插模拟
@@ -327,7 +327,7 @@ translations:
   NEUTRINO_AUTO_ELF: 自动 Boot ELF（-elf）
   HINT_NEUTRINO_PATH: neutrino.elf 在哪里？<未设置> = 游戏所在设备 -> mc0/mc1。会优先尝试自定义完整路径。示例：mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf
   GAME_VIEW_MODE: PS2/PS1 游戏显示
-  HINT_GAME_VIEW_MODE: “全部”把 PS2 和 PS1 游戏列在一起，L3 在全部、PS1、PS2 之间切换。PS2 或 PS1 只显示该类型并禁用 L3。APPS 和收藏游戏有各自的规则。
+  HINT_GAME_VIEW_MODE: "Both 为 PS2 和 PS1 使用单独的页面，用 L3 切换。Mixed 将它们合并，L3 在 Mixed、PS2、PS1 之间循环。PS2 或 PS1 会锁定筛选。如果主题有多个视图，长按 L3 仍可切换视图。应用程序和收藏有各自的筛选。"
   VIEW_MIXED: 显示 PS2 + PS1 游戏
   VIEW_PS1_ELF: 显示 PS1 ELF 应用
   APPS_DISPLAY: 应用程序显示
@@ -450,9 +450,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: 请设置家长锁密码，否则这个游戏不会被锁定。
   SAVE_ICONS: 3D 存档图标
   HINT_SAVE_ICONS: 在主题留有位置的地方显示所选游戏的旋转存档图标。先读取游戏的 VMC，再读取记忆卡。
-  HINT_NET_PROTOCOL: RiptOPL 使用哪种网络服务：SMB 共享、UDPFS、UDPBD 或 HTTP。与“游戏来源”中的设置相同。从已在运行的服务切换走需要重启。
+  HINT_NET_PROTOCOL: "RiptOPL 使用哪种网络服务：SMB 共享、UDPFS、UDPBD、HTTP 或 NFS 导出。从已在运行的服务切换走需要重启。"
   HINT_UDPFS_ACCESS: 仅 UDPFS。“文件”从服务器的游戏文件夹读取单独的 ISO；IMG 把磁盘镜像当作驱动器读取。SMB 和 HTTP 始终使用“文件”，UDPBD 始终使用 IMG。
-  HINT_SMB_VERSION: 与电脑共享通信时使用的 SMB 版本。
+  HINT_SMB_VERSION: "SMB2 适用于 Windows、Samba、NAS 或 PS2 Servers 中的 SMBv2/SMBv3 卡片（服务器要求时会升到 SMB 3）。SMBv1 适用于 PS2 Servers 中的 SMBv1 卡片或旧服务器。"
   HINT_NET_ADVANCED: 解锁以太网连接模式和 SMB 端口的编辑。
   HINT_ETH_LINK_MODE: 强制网络连接的速度和双工模式。除非连接经常断开，否则请保持自动。
   HINT_IP_ADDR_TYPE: 静态使用下面的地址；DHCP 向你的路由器获取。UDPFS 和 UDPBD 始终使用静态。
@@ -495,7 +495,7 @@ translations:
   HINT_ARTWORK_BUTTON: 加载哪些图片：封面、光盘图、背景和存档图标。
   HINT_COLORS_BUTTON: 文字、高亮、对话框和背景的颜色。
   HINT_NOTIFICATIONS: 加载配置、主题或语言文件时的简短通知。
-  HINT_AUTOSORT: 按 A 到 Z 排序游戏列表。关闭则保持找到时的顺序。
+  HINT_AUTOSORT: "“A 到 Z”按标题排序。“最近游玩”把最近的 10 个游戏放在最前面，最新的在最上方，其余按 A 到 Z 排在后面。“关闭”保持找到时的顺序。"
   HINT_AUTOREFRESH: 无需手动刷新即可加入新连接设备上的游戏。
   HINT_COVERART: 从 ART 文件夹加载封面。
   HINT_DISCART: 显示光盘图（<ID>_ICO）。关闭会隐藏光盘，但保留封面和背景。
@@ -522,7 +522,7 @@ translations:
   HINT_BDMCACHE: "只在游戏运行时起作用，与游戏列表无关。游戏的小块光盘读取来自这么多个 2 KB 块的缓冲区 (16 = 32 KB)。也用于内置硬盘 (exFAT)、PC CARD CF 和 UDPFS。0 为关闭。除非游戏出现异常，否则请保持 16。"
   HINT_HDDCACHE: "只在游戏运行时起作用，与游戏列表无关。游戏的小块光盘读取来自这么多个 2 KB 块的缓冲区 (8 = 16 KB)。0 为关闭。除非游戏出现异常，否则请保持 8。"
   HINT_SMBCACHE: "只在游戏运行时起作用，与游戏列表无关。游戏的小块光盘读取来自这么多个 2 KB 块的缓冲区 (16 = 32 KB)。0 为关闭。除非游戏出现异常，否则请保持 16。"
-  HINT_CORE_LOADER: 两者都支持时此游戏使用的核心。SMB/HTTP 仅限 <OPL>。默认跟随“游戏启动”。UDPFS/UDPBD 上默认为 Neutrino。
+  HINT_CORE_LOADER: "两者都可用时此游戏使用的核心。HTTP 仅限 <OPL>。默认跟随 PS2 游戏 中的 默认加载器核心。使用 RA 套件时，UDPFS 上的 默认 为 Neutrino。"
   HINT_DMA_MODE: 此游戏的内置硬盘传输模式。游戏卡顿或卡死时调低。
   HINT_DNAS_GAMEID: DNAS 联网游戏的光盘 ID。“从光盘加载”会从原版光盘读取。
   HINT_LOAD_FROM_DISC: 从光驱中的原版光盘读取 DNAS ID。
@@ -613,9 +613,9 @@ translations:
   HINT_NARGS_CWD: 游戏视为自己目录的文件夹。留空：Neutrino 的默认值。
   HINT_NARGS_CFG: 你自己的 Neutrino 配置文件（-cfg）。留空：Neutrino 自带的。
   HINT_NARGS_ELF: 启动这个 ELF，而不是光盘指定的启动文件。留空：游戏自己的。
-  HINT_NARGS_ATA0: Neutrino 挂载为主机内置硬盘的硬盘镜像，用于使用硬盘的游戏（-ata0）。
-  HINT_NARGS_ATA0ID: 与该硬盘镜像配套的 ID 文件（-ata0id）。
-  HINT_NARGS_ATA1: 第二个硬盘镜像（-ata1）。
+  HINT_NARGS_ATA0: "PS2 硬盘的镜像文件，用于使用硬盘的游戏。请放在游戏所在的设备上，并填写其在该设备上的路径，例如 HDD/hdd0.img。内置硬盘、SMB 或 NFS 上的游戏无法使用。"
+  HINT_NARGS_ATA0ID: "虚拟硬盘的 ID 文件。游戏不需要它，只有 HDD-OSD 这类检查原装硬盘的软件才需要。"
+  HINT_NARGS_ATA1: "第二个硬盘的镜像。Neutrino 会接受它，但目前只运行第一个。"
   HINT_NARGS_EXTRA: 其他 Neutrino 参数，以空格分隔，在上面所有参数之后发送。RiptOPL 总会为游戏的驱动器和 ISO 加上 -bsd 和 -dvd，为其 VMC 加上 -mc0 和 -mc1，为其视频模式加上 -gsm，以及游戏自己的兼容模式。在上面有专属行的参数（例如 -logo）保存时会移到那一行，并且照常发送。
   NETBOOT_RESTART_NOW: 网络协议会在重启后更改。现在保存设置并重启 OPL 吗？
   HINT_GSM_DEFAULTS_BUTTON: 每个游戏都会获得的视频模式修正，除非它有自己的 GSM 设置。
@@ -635,7 +635,7 @@ translations:
   HINT_OSD_VMODE: 传给游戏的视频模式。
   DNAS_ID: DNAS ID
   THEME_VIEW: "主题视图"
-  HINT_THEME_VIEW: "主题显示游戏的方式：List, Coverflow, PSBBN Flow 或 Grid。在主页面长按 L3 切换。没有该视图的主题使用其默认视图。"
+  HINT_THEME_VIEW: "主题显示游戏的方式：List、3 或 5 张封面的 Coverflow、PSBBN Flow、Grid，或每页 14 张封面的 Grid (7x2)。在主页面长按 L3 切换。没有该视图的主题使用其默认视图。"
   BOTH: 两者
   NET_READ_ONLY_VMC: "此 UDPBD/UDPFS 服务器为只读，因此无法在其上使用 VMC。游戏会存档到真实的记忆卡。"
   SETNAV_DEVICES: "设备"
@@ -803,9 +803,9 @@ translations:
   IGR_MENU: 游戏内菜单（测试版）
   HINT_IGR_MENU: IGR 组合键会暂停游戏并显示菜单：继续、金手指、退出游戏、关机。仅限实机 PS2 上的 OPL 核心游戏；无法绘制时，组合键照旧退出游戏。
   IGR_ALT_COMBO: IGR 组合键
-  HINT_IGR_ALT_COMBO: 退出游戏的按键（OPL 核心游戏）。按下以录制自己的组合：按住至少 3 个键 3 秒。使用自定义组合时，常用组合键留给游戏，只有 IGR 关机组合键（若已设置）或电源键能关机。
+  HINT_IGR_ALT_COMBO: 退出游戏的按键（OPL 核心游戏 + Neutrino RA）。按下以录制自己的组合：按住至少 3 个键 3 秒。使用自定义组合时，常用组合键留给游戏，只有 IGR 关机组合键（若已设置）或电源键能关机。
   IGR_POWER_COMBO: IGR 关机组合键
-  HINT_IGR_POWER_COMBO: 默认关闭。按下以录制在游戏中关闭主机的按键（OPL 核心游戏）：按住至少 3 个键 3 秒。必须与 IGR 组合键不同。
+  HINT_IGR_POWER_COMBO: 默认关闭。按下以录制在游戏中关闭主机的按键（OPL 核心游戏 + Neutrino RA）：按住至少 3 个键 3 秒。必须与 IGR 组合键不同。
   IGR_POWER_COMBO_RECORD: 按住关机组合的按键（至少 3 个）3 秒。单独按住三角键 5 秒可关闭它。单独按住圆圈键 5 秒取消。
   IGR_COMBO_TAKEN: IGR 组合键和 IGR 关机组合键必须使用不同的按键。未做任何更改。
   IGR_COMBO_RECORD: 按住 IGR 组合的按键（至少 3 个）3 秒。单独按住三角键 5 秒恢复常用组合（L1+L2+R1+R2+Start+Select）。单独按住圆圈键 5 秒取消。
@@ -816,7 +816,7 @@ translations:
   GRID_COMPACT: 紧凑
   LIBRARY: 游戏库
   LIBRARY_PAGES: 分页
-  HINT_LIBRARY: 分页为每个设备提供独立标签。全部游戏列表把所有已启动设备的游戏（PS2、PS1 和应用）放在一页。与游戏来源中的全部游戏列表是同一设置。
+  HINT_LIBRARY: "分页为每个设备提供独立标签。全部游戏列表把所有已启动设备的游戏（PS2、PS1 和应用）放在一页。"
   VMC_EXPORT_PSU: 以 PSU 复制出
   HINT_VMC_EXPORT_PSU: 将所选存档以单个 .psu 文件复制到文件夹，即 uLaunchELF、EMS 和 Apollo 使用的存档文件。记忆卡不变。
   VMC_SAVES_ERR_PSU: 此 .psu 文件不完整或不是 PS2 存档。
@@ -1032,3 +1032,111 @@ translations:
   COLOR_TEAL: "青色"
   COLOR_PINK: "粉色"
   COLOR_GRAY: "灰色"
+  UPDATE_LANGUAGES_ASK: "是否也更新语言文件以匹配此版本？"
+  UPDATE_LANGUAGES_FAILED: "无法下载语言文件。文件未被更改。"
+  UPDATE_LANGUAGES_PARTIAL: "已更新 %d / %d 个语言文件。其余文件无法写入。"
+  NEUTRINO_SMB_PORT_WARN: "Neutrino 只能通过端口 445 访问 SMB。仍将启动 Neutrino；如果无法访问共享，请将游戏设为 OPL 核心。"
+  NEUTRINO_NET_VMC_WARN: "Neutrino 无法写入网络共享上的 VMC。是否不使用 VMC 启动 Neutrino？存档将写入记忆卡。"
+  UPDATE_LANGUAGES_NONE: "此版本中没有您的语言文件。文件未被更改。"
+  NFS_EMBER_EXPORT: "Ember 导出"
+  HINT_NFS_EMBER_EXPORT: "可选。包含 Ember PS1 游戏的 EMBER 文件夹及其 ART 文件夹的导出：同一服务器用 /export，其他服务器用 服务器:/export（IP 地址或 NetBIOS 名称）。留空：从 NFS 导出读取 Ember 游戏。"
+  NEUTRINO_FRAGMAP_FAILED: "无法读取此游戏的文件在磁盘上的位置（错误 %d）。请在电脑上检查磁盘；已中止启动。"
+  DIAGNOSTICS_DEVICES: "设备"
+  DIAGNOSTICS_HARDWARE: "硬件"
+  DIAGNOSTICS_EMBER: "Ember 默认值"
+  HINT_DIAGNOSTICS_SECTION: "选中此行后，用左右键切换分类。再次选中即可返回其他行。"
+  SMB_EMBER_SHARE: "Ember 共享"
+  HINT_SMB_EMBER_SHARE: "可选。同一服务器上的第二个共享，使用相同的用户名和密码，其中包含 Ember PS1 游戏的 EMBER 文件夹及其 ART 文件夹。留空：从主共享读取 Ember 游戏。"
+  RA_PATCHES: "游戏补丁"
+  RA_PATCH_NONE: "电脑客户端没有适用于此游戏版本的补丁。"
+  RA_PATCH_LOOKUP_FAILED: "无法查找补丁。请检查镜像和 xeRAbora 连接。"
+  RA_PATCH_UNAVAILABLE: "游戏补丁需要本地 PS2 镜像和 OPL 核心。"
+  RA_PATCH_REMOVE: "补丁目录不可用。是否移除已保存的补丁？"
+  RA_PATCH_SAVED: "补丁已保存。"
+  RA_PATCH_REMOVED: "已移除保存的补丁。"
+  RA_PATCH_SAVE_FAILED: "无法更新已保存的补丁。"
+  RA_PATCH_IMAGE_CHANGED: "已跳过保存的补丁。请在 游戏补丁 中检查游戏版本。"
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino 无法运行此格式。请在游戏的核心加载器中选择 <OPL>，以不带成就的方式游玩。"
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "未找到 Neutrino ELF。请安装 RA 套件中的 neutrino 文件夹，或选择 <OPL> 以不带成就的方式游玩。"
+  ERR_FRAGMENTED_COUNT: "对 OPL 核心来说碎片过多（%d 个，上限 %d）-- 请在电脑上整理碎片；已中止启动。"
+  ERR_GAME_FILE_EMPTY: "磁盘上的游戏文件是空的。请重新复制；已中止启动。"
+  MODE9: "模式 9"
+  HINT_MODE9: "寻道延迟 -- 在跳跃读取之前等待与真实光盘相同的时间（按距离约 60-400 毫秒），适用于在高速设备上崩溃或丢失声音的游戏。Tales of the Abyss (USA) 始终启用"
+  UPDATE_ERR_ART_BUSY: "封面仍在加载。请在加载完成后重试更新。"
+  UPDATE_ERR_IO_QUEUE: "I/O 队列正忙，无法开始更新。请重试。"
+  ENABLEPNACH: "PCSX2 .pnach 补丁"
+  HINT_ENABLEPNACH: "对此 ELF 应用 PATCHES/ 中的 PCSX2 .pnach 补丁，无需主代码。"
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino 使用端口 445 连接，而不是设置的 SMB 端口。服务器必须在该端口提供兼容的 SMB。仍要尝试 Neutrino 吗？"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d：SMB 服务器不接受 RiptOPL 支持的任何 SMB 版本（2.0.2 至 3.0.2）。请将其最低版本设为 SMB2 或 SMB3_00，而不是 SMB3（仅 3.1.1）。"
+  CRT_FILTER: "CRT 滤镜"
+  HINT_CRT_FILTER: "在菜单上绘制扫描线，让平面屏幕呈现 CRT 效果。不影响游戏。"
+  CLOCK_SECONDS: "开启，显示秒数"
+  SHOW_TEMPERATURE: "主机温度"
+  HINT_SHOW_TEMPERATURE: "在 Start 菜单以及主题指定的位置显示主机温度（CD/DVD 控制器的传感器）。有些主机不提供该数值。"
+  MODE10: "模式 10"
+  HINT_MODE10: "仅限 Neutrino -- 快速读盘（-gc=0）。可能对卡顿或加载缓慢的游戏有帮助"
+  SHOW_CLOCK_MENUS: "时钟"
+  HINT_SHOW_CLOCK_MENUS: "在 Start 菜单显示时间，并在主菜单中主题指定的位置（DateTimeText）显示日期和时间。使用 日期和时间 中的时区。"
+  LANG_CACHE_ASK: "是否保留此语言的本地副本以便离线使用？"
+  LANG_CACHE_FAILED: "语言未复制。请检查可用空间，或将语言文件复制到 ELF 旁边。您的选择保持不变。"
+  LANG_CACHE_FONT_MISSING: "语言已保存，但其字体未能保存。离线时部分字符可能无法显示。请将字体复制到语言文件旁边。"
+  LANG_CACHE_FONT_ASK: "是否也复制其专用字体？选择“否”可节省空间；离线时部分字符可能无法显示。"
+  PANELCOLOR: "菜单框"
+  HINT_PANELCOLOR: "菜单和列表背后方框的颜色。在您更改之前，它跟随背景颜色。“重置颜色”会恢复这一状态。"
+  PANEL_OPACITY: "菜单框不透明度"
+  HINT_PANEL_OPACITY: "菜单和列表背后方框的不透明程度。数值越低，背景越清晰可见。"
+  POPS_UDPFS_NET_ERR_IO: "将 POPSTARTER 的 UDPFS 网络配置写入记忆卡时出错。"
+  LAUNCH_NEUTRINO_DISC: "用 Neutrino 启动光盘"
+  DISC_NEUTRINO_MISSING: "未找到 Neutrino。请安装完整的软件包或设置 Neutrino ELF 路径。"
+  DISC_ESR_RUNTIME: "ESR 文件不完整。请安装完整的最新 Neutrino 软件包，其中包含全部三个 ESR 模块。"
+  DISC_NEUTRINO_ARGS: "光盘启动参数与光盘模式冲突或过长。请检查 设置 > PS2 游戏 > Neutrino。"
+  PS1_ART_NAMING: "PS1 图片命名"
+  HINT_PS1_ART_NAMING: "Both（默认）立即显示按文件名命名的图片，并读取所选游戏的光盘 ID。GameID 只使用光盘 ID。File/Folder Name 使用文件名或文件夹名。"
+  PS1_ART_BOTH_CONFIRM: "同时使用两种命名方式可能会增加查找次数。是否启用 Both？"
+  RETROPLORE_SETTINGS: "retrOPLore 设置"
+  HINT_RETROPLORE_SETTINGS: "为此游戏设置旧版兼容模式和附加参数。"
+  RETROPLORE_SETTING_ARGS: "请在 retrOPLore 附加参数中设置 -gsm= 或 -mc0=/-mc1=。"
+  RETROPLORE_SETTING_UNAVAILABLE: "此设置适用于 OPL 和 Neutrino 核心。"
+  RA_FLUSH: "RA：精确内存读取"
+  HINT_RA_FLUSH: "每次 RA 读取前将数据缓存写入内存；可能降低速度"
+  RA_PATCH_HARDCORE: "硬核模式下补丁已关闭。请在电脑客户端中关闭硬核模式。"
+  NET_UDPBD_OFF_HINT: "网络块设备已关闭 -- 请先在 设备 > 启动模式 中将 网络连接 设为自动或手动。"
+  MANAGE_HIDDEN_GAMES: "管理隐藏的游戏"
+  HIDDEN_MANAGER_EMPTY: "此来源没有可隐藏的游戏。"
+  HIDDEN_MANAGER_SAVED: "已更新隐藏的游戏（隐藏 %d 个）"
+  HIDDEN_MANAGER_SAVE_PROMPT: "是否保存对隐藏游戏的更改？"
+  HIDDEN_MANAGER_TOGGLE: "切换"
+  HIDDEN_MANAGER_SAVE: "保存"
+  HIDDEN_MANAGER_COUNT: "已隐藏 %d / %d"
+  HIDDEN_LIST_READ_FAILED: "无法读取某个设备的隐藏列表，因此未列出其游戏。请在设备响应后重试。"
+  HIDDEN_DEVICE_CHANGED: "列表打开期间设备发生了变化，因此未向其保存任何内容。"
+  HIDDEN_LIST_TOO_LONG: "某个设备的 hidden.txt 过大：最多 %d 个名称，每个最多 %d 个字符，总计 %d KB。因此未列出其游戏。请在电脑上缩小该文件，然后重新打开 管理隐藏的游戏。"
+  HIDDEN_LIST_UNREADABLE: "无法读取游戏所在设备的隐藏列表，因此未作任何更改。请在设备响应后重试。"
+  HIDDEN_LIST_NO_MEMORY: "内存不足以列出所有游戏，因此列表中缺少一部分。保存只会更改已显示的游戏。"
+  DATE_TIME_AUTO: "启动时校准"
+  HINT_DATE_TIME_AUTO: "每次启动 RiptOPL 时，在后台通过互联网校准主机时钟。使用 UDPBD 或 UDPFS 时不可用。"
+  POPS_UDPFS_NET_MISMATCH: "记忆卡上 POPSTARTER 的 UDPFS 设置与此网络不符，游戏将找不到服务器。卡上的 PS2 地址为 %d.%d.%d.%d，RiptOPL 使用 %d.%d.%d.%d。是否让 POPSTARTER 也使用 RiptOPL 的地址？选择“否”将以卡上的设置启动游戏。"
+  POPS_UDPFS_SERVER_MISMATCH: "记忆卡上 POPSTARTER 的 UDPFS 设置指向另一台服务器，可能找不到游戏。卡上的服务器为 %d.%d.%d.%d，RiptOPL 已连接到 %d.%d.%d.%d。是否让 POPSTARTER 也使用 RiptOPL 的服务器？选择“否”将以卡上的设置启动游戏。"
+  RA_PCGAMES: "来自电脑的游戏（实验性）"
+  HINT_RA_PCGAMES: "通过网络（UDPFS）从电脑客户端 xeRAbora 启动游戏"
+  RA_PC_STARTING: "正在启动电脑上的游戏"
+  RA_PC_START_FAILED: "无法启动游戏"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID 可能导致无法访问此记忆卡上的 Neutrino 文件。如果启动失败，请将 Neutrino 移到其他设备或关闭 GameID。"
+  IGR_HDD_PATH_INVALID: "内置硬盘的 IGR 路径格式无效。APA 请使用 hdd0:<分区>:pfs:/path.elf，exFAT 硬盘请使用 ata0:/path.elf。IGR 将返回 PS2 浏览器。"
+  IGR_HDD_DRIVERS_MISSING: "此版本不包含该 IGR 路径所需的内置硬盘驱动。请使用完整版 RiptOPL、支持硬盘的 RiptOPLite，或 mc0:/ 或 mass:/ 路径。IGR 将返回 PS2 浏览器。"
+  UDPFS_SERVER: "UDPFS 服务器"
+  HINT_UDPFS_SERVER: "UDPFS 服务器的 IP 地址（可选）。保留 0.0.0.0 即可自动查找。Neutrino 游戏始终使用最先响应的服务器。"
+  UDPFS_SERVER_CHANGED: "游戏未启动：准备期间有另一台 UDPFS 服务器响应。请在 设置 > 网络 的 UDPFS 服务器 中输入您的服务器地址，然后重试。"
+  MMCE_BOOTCARD: "加载 MMCE BootCard"
+  MMCE_BOOTCARD_LOADED: "BootCard 已加载"
+  MMCE_BOOTCARD_NO_CARD: "没有 MMCE 卡响应"
+  NEUTRINO_DRIVE_LEFT_OUT: "游戏将在没有此虚拟硬盘文件的情况下启动。该文件必须与游戏在同一设备上，且不能是内置硬盘、SMB 或 NFS。"
+  NEUTRINO_HDD: "虚拟硬盘"
+  HINT_NEUTRINO_HDD: "为此游戏提供 PS2 硬盘，用于少数使用硬盘的游戏：游戏所在设备上的 HDD/hdd0.img 文件。如果没有该文件，RiptOPL 会询问是否创建（MMCE 除外）。内置硬盘、SMB 或 NFS 上无法使用。"
+  NEUTRINO_DRIVE_CREATE: "此游戏的虚拟硬盘文件尚不存在。要创建一个 40 GB 的空硬盘吗？没有它，游戏将在没有硬盘的情况下启动。"
+  NEUTRINO_DRIVE_CREATING: "正在创建虚拟硬盘..."
+  NEUTRINO_DRIVE_NOT_CREATED: "虚拟硬盘未创建，游戏将在没有它的情况下启动。它需要 40 GB 可用空间。在 USB、SD 或 iLink 驱动器上，空间必须连续，驱动器必须为 exFAT。"
+  PADEMU_DS4_CLONE: "伪 DS4 兼容处理"
+  HINT_PADEMU_DS4_CLONE: "按 PC 的方式启动仿制 DS4。设为全局时，也适用于 RiptOPL 的菜单。"
+  EMBER_MMCE_GAMEID: "Ember 的 GameID 发送到 MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Ember 游戏也会把 GameID 发送给在 启动时发送 GameID 中选择的 MMCE 卡，卡随后切换到该游戏的记忆卡。只要 Ember 保存到自己的卡文件，就不需要开启。"

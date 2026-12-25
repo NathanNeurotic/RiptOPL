@@ -7,6 +7,7 @@
 #include "include/opl.h"
 #include "include/diaglog.h" // the hardware log, DIAG.TXT (RIPPS2 build 115)
 #include "include/pad.h"
+#include "include/config.h"
 #include "include/padmanager.h"
 #include "include/ioman.h"
 #include <libpad.h>
@@ -500,12 +501,8 @@ int PadManager::readOne(struct pad_data_t *pad, int *pollClean)
             emptyRun_ = 0;
     }
     if (padsRead > 0) {
-        if (newpdata != 0x0) // something
-            rcode = 1;
-        else
-            rcode = 0;
-
-        newpdata |= readLeftJoy(pad, newpdata);
+        newpdata |= readLeftJoy(pad, newpdata); // before the answer: scrolling with the stick is not idle
+        rcode = newpdata != 0;
 
         pad->oldpaddata = pad->paddata;
         pad->paddata = newpdata;
@@ -1345,4 +1342,22 @@ void padSetRemoteSource(unsigned int (*source)(void))
 void padRumbleFlush(void)
 {
     gPads.rumbleFlush();
+}
+
+// DS4 clone start-up (bit 27 of the PADEMU settings; in games it reaches the pademu module, see
+// modules/pademu). Here it is the OPL menu's own pad driver: the bit of the GLOBAL settings.
+void padApplyDs4CloneFromConfig(void)
+{
+#ifdef PADEMU
+    int settings = 0;
+    int enabled = 0;
+    config_set_t *configGame = configGetByType(CONFIG_GAME);
+
+    if (configGame != NULL) {
+        configGetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, &settings);
+        configGetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, &enabled);
+    }
+    // Same rule as the dialog: the option only counts in USB mode and while Controller Emulation is on.
+    ds34usb_set_options(enabled && (settings & 0xFF) == 0 && (settings >> 27 & 1));
+#endif
 }

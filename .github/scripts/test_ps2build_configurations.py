@@ -247,23 +247,27 @@ class LanguagePackTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "no lng/lang_"):
                     package_edition.language_pack(root / "none.zip", "1.0")
                 (root / "lng").mkdir()
-                for name in ("French", "Serbian", "Greek", "Japanese"):
+                for name in ("French", "Serbian", "Greek", "Japanese", "Arabic"):
                     (root / "lng" / f"lang_{name}.lng").write_text(name)
                 (root / "lng_src/thirdparty/font_French.otf").write_text("otf")
                 (root / "lng_src/thirdparty/font_Croatian.ttf").write_text("croatian")
                 (root / "lng_src/thirdparty/font_Japanese.otf").write_text("menu-only subset")
+                (root / "lng_src/thirdparty/font_Arabic.ttf").write_text("no joined letters")
                 (root / "third_party/fonts").mkdir(parents=True)
                 (root / "third_party/fonts/MPLUS1p-Regular-JIS.ttf").write_text("jis")
                 (root / "third_party/fonts/MPLUS1P-OFL.txt").write_text("ofl")
+                (root / "third_party/fonts/DejaVuSans-Arabic.ttf").write_text("joined letters")
                 package_edition.language_pack(root / "langs.zip", "1.0")
             with zipfile.ZipFile(root / "langs.zip") as pack:
                 self.assertEqual(sorted(pack.namelist()), [
+                    "Arabic-1.0/font_Arabic.ttf", "Arabic-1.0/lang_Arabic.lng",
                     "French-1.0/font_French.otf", "French-1.0/lang_French.lng", "Greek-1.0/lang_Greek.lng",
                     "Japanese-1.0/LICENSE-font_Japanese.txt", "Japanese-1.0/font_Japanese.ttf",
                     "Japanese-1.0/lang_Japanese.lng",
                     "README.txt", "Serbian-1.0/font_Serbian.ttf", "Serbian-1.0/lang_Serbian.lng"])
                 self.assertEqual(pack.read("Serbian-1.0/font_Serbian.ttf"), b"croatian")
                 self.assertEqual(pack.read("Japanese-1.0/font_Japanese.ttf"), b"jis")
+                self.assertEqual(pack.read("Arabic-1.0/font_Arabic.ttf"), b"joined letters")
                 self.assertEqual(pack.read("Japanese-1.0/LICENSE-font_Japanese.txt"), b"ofl")
 
 
@@ -292,7 +296,7 @@ class PublisherTests(unittest.TestCase):
             manifest = {"repository": "NathanNeurotic/RiptOPL", "source_commit": source or self.sha,
                         "dirty": dirty, "edition": edition, "compiler": options["compiler"], "sdk": "ps2build",
                         "ra": options["ra"], "configuration": configuration,
-                        "ps2build_version": "test", "components": {}, "ports": {},
+                        "ps2build_version": "test", "components": {},
                         "version": f'#define OPL_VERSION "v1.2.0-Beta-4030-abcdef0-PS2BUILD-{edition}-LLVM"',
                         "elf_sha256": hashlib.sha256(payload).hexdigest(),
                         "neutrino_archive": {"filename": ra_neutrino if options["ra"] else "neutrino_v1.8.0.7z",
@@ -327,7 +331,7 @@ class PublisherTests(unittest.TestCase):
                 stage.mkdir()
                 payload = b"\x7fELF" + configuration.encode()
                 manifest = {"source_commit": self.sha, "dirty": False, "edition": edition, "compiler": options["compiler"],
-                            "configuration": configuration, "ps2build_version": "test", "components": {}, "ports": {},
+                            "configuration": configuration, "ps2build_version": "test", "components": {},
                             "elf_sha256": hashlib.sha256(payload).hexdigest(), **changes.get(configuration, {})}
                 (stage / "RIPTOPL.ELF").write_bytes(payload)
                 if configuration in publish_editions.UPDATABLE[edition]:

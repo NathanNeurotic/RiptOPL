@@ -1844,7 +1844,9 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
     diaSetString(diaNeutrinoArgs, NARGS_ATA1, na.ata1);
     diaSetString(diaNeutrinoArgs, NARGS_EXTRA, na.extra);
 
-    while (diaExecuteDialog(diaNeutrinoArgs, -1, 1, NULL)) {
+    // Back keeps what was changed, as OK does and as the other Modify pages do: the page before this one asks about saving.
+    for (;;) {
+        const int accepted = diaExecuteDialog(diaNeutrinoArgs, -1, 1, NULL);
         char after[256];
         na = neutrinoArgsEdit;
         diaGetInt(diaNeutrinoArgs, NARGS_QB, &na.qb);
@@ -1853,13 +1855,14 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
         int afterSize = bufSize < (int)sizeof(after) ? bufSize : (int)sizeof(after);
         if (!neutrinoArgsAssemble(&na, after, afterSize)) {
             guiMsgBox(_l(_STR_NEUTRINO_ARGS_TOO_LONG), 0, NULL);
-            continue;
+            if (accepted)
+                continue;
+            return 0;
         }
         int changed = strcmp(argsBuf, after) != 0;
         snprintf(argsBuf, bufSize, "%s", after);
         return changed;
     }
-    return 0;
 }
 
 
@@ -3367,8 +3370,10 @@ static int guiSettingsShowTheme(void)
             saveIconReset();
         const int previousArtTar = gEnableArtTar;
         diaGetInt(ui, UICFG_ENABLE_ART_TAR, &gEnableArtTar);
-        if (gEnableArtTar != previousArtTar)
+        if (gEnableArtTar != previousArtTar) {
             tarInvalidate(TAR_KIND_ART); // let the next art request probe again
+            cacheInvalidateFailMemo();   // and ask again for the covers that were missing
+        }
         int artDelayIdx = displayedArtDelay;
         diaGetInt(ui, UICFG_ART_DELAY, &artDelayIdx);
         if (artDelayIdx != displayedArtDelay && artDelayIdx >= 0 && artDelayIdx < (int)(sizeof(artDelayValues) / sizeof(artDelayValues[0]))) {
@@ -3658,6 +3663,7 @@ static int guiSettingsShowPopstarter(void)
     diaSetInt(ui, CFG_EMBER_SHADING, emberShadingShown);
     diaSetEnum(ui, CFG_EMBER_CONTROLLER, emberControllerStrs);
     diaSetInt(ui, CFG_EMBER_CONTROLLER, emberControllerShown);
+    diaSetInt(ui, CFG_EMBER_MMCE_GAMEID, gEmberMmceGameID);
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
     diaSetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, gPopstarterRetroGemGameID);
@@ -3702,6 +3708,7 @@ reshow_popstarter:
         gEmberDither = emberDither;
         gEmberShading = emberShading;
         gEmberController = emberController;
+        diaGetInt(ui, CFG_EMBER_MMCE_GAMEID, &gEmberMmceGameID);
         snprintf(gPopstarterPath, sizeof(gPopstarterPath), "%s", popstarterPathEdit);
         // Runtime ignores the retired picker, but keeping CUSTOM in the persisted compatibility
         // key means a downgrade still honours the full path the user entered here.

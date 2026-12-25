@@ -2289,7 +2289,6 @@ static int hddResolveHddPopstarter(char *elfOut, int elfLen)
 {
     fileXioUmount(hddPrefix);
     if (fileXioMount(hddPrefix, "hdd0:__common", FIO_MT_RDONLY) == 0) {
-        (void)vcdInstallPopstarterMc("pfs0:/");
         int fd = open("pfs0:/POPS/POPSTARTER.ELF", O_RDONLY);
         if (fd >= 0) {
             close(fd);
@@ -2305,12 +2304,6 @@ static int hddResolveHddPopstarter(char *elfOut, int elfLen)
     return 0;
 }
 
-// A custom POPSTARTER.ELF may live somewhere other than the HDD game device, but moving the
-// executable must not bypass the established POPSTARTER dependency install. Borrow the dedicated
-// pfs1: scratch slot to copy any missing mc?:/POPSTARTER externals from __common/POPS without
-// disturbing pfs0: (which may itself hold the custom ELF or the normal OPL data home).
-// Best-effort, matching hddResolveHddPopstarter(): existing card files always win and a missing
-// __common payload never turns an otherwise-valid custom ELF into a launch failure.
 // RIPPS2 build 89 (RIPPOPS, akilluminati47): __common/POPS/ is where an HDD user's own POPS files are, and
 // a PS1 game on USB or MMCE can take them from there. Same mounts as the BDMA equip below.
 int hddVisitCommonPops(int (*visit)(const char *folder, void *arg), void *arg)
@@ -2341,23 +2334,6 @@ int hddEquipPopstarterBdmaFromCommon(int mode, char *diag, int diagSize)
     int result = vcdEquipBdmaFromPops("pfs1:/POPS/", mode, diag, diagSize);
     fileXioUmount("pfs1:");
     return result;
-}
-
-static void hddInstallPopstarterMcFromCommon(void)
-{
-    // The APA driver will not open a partition that is already open (getFileSlot -> -EBUSY), so when
-    // the live data home IS __common -- the default -- a pfs1: mount of it always fails. Read the
-    // payload through the pfs0: mount that already holds it; nothing is remounted either way.
-    if (gHDDPrefix != NULL && gHddSupport.getLiveOplHomeSelection() == HDD_OPL_HOME_COMMON) {
-        (void)vcdInstallPopstarterMc("pfs0:/");
-        return;
-    }
-
-    fileXioUmount("pfs1:");
-    if (fileXioMount("pfs1:", "hdd0:__common", FIO_MT_RDONLY) == 0) {
-        (void)vcdInstallPopstarterMc("pfs1:/");
-        fileXioUmount("pfs1:");
-    }
 }
 
 // Hand an APA/PFS Ember title off with pfs0: STILL MOUNTED on the partition that holds it.
@@ -2461,7 +2437,7 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
 
     // Launch metadata, not Ember identity: resolve the GameID from the real image while the device
     // and the GUI are still live. A miss never blocks the launch.
-    cuePrepareRetroGemBarcode("pfs0:/", name);
+    cueSendGameID("pfs0:/", name);
 
     // Past this point pfs0: stays where it is and IO stays blocked; deinit re-blocks anyway.
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
@@ -2492,13 +2468,9 @@ static void hddDoLaunchVcd(item_list_t *itemList, const char *name, const char *
         customResolved = sbResolveCustomLoaderPath(gPopstarterPath, vcdElf, sizeof(vcdElf));
 
     if (customResolved) {
-        // Serialize against the HDD VCD/settings users of pfs1: before borrowing that scratch mount
-        // to preserve the normal mc?:/POPSTARTER dependency staging. If the requested ELF itself is
-        // already on pfs1:, never remount it out from under the pending keep-IOP load.
+        // The requested ELF can be on pfs1:, which the HDD VCD/settings work remounts: hold that work off.
         if (!hddBlockIo())
             return;
-        if (strncasecmp(vcdElf, "pfs1:", 5) != 0)
-            hddInstallPopstarterMcFromCommon();
         // Success intentionally leaves IO blocked. deinitEx re-blocks and tears the menu down next.
     } else {
         // Tier 2: the HDD game's canonical POPSTARTER home. Resolve + keep pfs0: on __common/POPS.

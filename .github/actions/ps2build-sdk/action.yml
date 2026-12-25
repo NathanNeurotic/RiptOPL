@@ -1,0 +1,34 @@
+name: ps2build SDK
+description: Install the SDK listed in .github/ps2build-sdk.txt into PS2BUILD_HOME and put it on PATH
+inputs:
+  toolchain:
+    description: gcc, or llvm for both compilers
+    default: gcc
+  token:
+    description: Reads the private copy of the packages (empty in pull requests from forks)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Restore the SDK
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.PS2BUILD_HOME }}
+        key: ps2build-sdk-${{ runner.os }}-${{ inputs.toolchain }}-${{ hashFiles('.github/ps2build-sdk.txt', 'tools/ps2build_sdk.sh') }}
+    - name: Install the SDK
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: sh
+      env:
+        PS2BUILD_SDK_TOKEN: ${{ inputs.token }}
+      run: sh tools/ps2build_sdk.sh ${{ inputs.toolchain == 'llvm' && '--llvm' || '' }} "$PS2BUILD_HOME"
+    - name: Cache the SDK
+      # Only rebuild/main saves it: every pull request can restore that copy.
+      if: github.ref == 'refs/heads/rebuild/main' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.PS2BUILD_HOME }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+    - name: Put the SDK on PATH
+      shell: sh
+      run: echo "$PS2BUILD_HOME" >> "$GITHUB_PATH"

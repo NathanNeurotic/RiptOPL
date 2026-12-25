@@ -68,6 +68,7 @@ static u32 s_count[TAR_KIND_MAX] = {};
 static u32 s_cap[TAR_KIND_MAX] = {};
 static const TarDevice *s_dev[TAR_KIND_MAX] = {};
 static int s_inactive[TAR_KIND_MAX] = {};
+static volatile int s_invalidate[TAR_KIND_MAX] = {};
 static char s_exactPath[TAR_KIND_MAX][256] = {};
 static int s_isExact[TAR_KIND_MAX] = {};
 
@@ -629,8 +630,15 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize)
 
 void tarInvalidate(TarKind kind)
 {
-    tarCloseInternal(kind);
-    s_inactive[kind] = 0;
+    s_invalidate[kind] = 1;
+}
+
+void tarApplyInvalidate(TarKind kind)
+{
+    if (s_invalidate[kind]) {
+        s_invalidate[kind] = 0;
+        tarClose(kind);
+    }
 }
 
 const char *tarGetDevicePrefix(TarKind kind)

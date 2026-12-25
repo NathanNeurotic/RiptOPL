@@ -241,12 +241,48 @@ void bdmSetLaunchDeviceBinding(struct cdvdman_settings_bdm *settings, const char
         settings->bdDeviceDriver[0] = '\0';
 }
 
-void bdmBuildGamePrefix(char *target, int targetLength, const char *deviceRoot)
+// The setting is noted with the path that is made from it: the menu can change it at any time.
+void bdmBuildGamePrefix(bdm_device_data_t *device)
 {
-    if (gBDMPrefix[0] != '\0')
-        snprintf(target, targetLength, "%s%s/", deviceRoot, gBDMPrefix);
-    else
-        snprintf(target, targetLength, "%s", deviceRoot);
+    snprintf(device->bdmPrefixSetting, sizeof(device->bdmPrefixSetting), "%s", gBDMPrefix);
+    snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), device->bdmPrefixSetting[0] ? "%s%s/" : "%s%s",
+             device->bdmDeviceRoot, device->bdmPrefixSetting);
+}
+
+// A listDir callback: counts what the scan would list: games, and with Folder Browsing on also folders.
+static int bdmCountGame(int index, const char *path, const char *separator, const char *name, unsigned char d_type)
+{
+    int length;
+    (void)path, (void)separator;
+    return index + ((isValidIsoName(const_cast<char *>(name), &length) > 0 && length <= ISO_GAME_NAME_MAX) ||
+                    (gEnableFolderNav && d_type != DT_REG && name[0] != '.' && strlen(name) <= ISO_GAME_NAME_MAX));
+}
+
+static int bdmHasGames(const char *prefix)
+{
+    char path[BDM_PREFIX_MAX + 8];
+
+    snprintf(path, sizeof(path), "%sCD", prefix);
+    int games = listDir(path, "/", 1, &bdmCountGame);
+    snprintf(path, sizeof(path), "%sDVD", prefix);
+    games += listDir(path, "/", 1, &bdmCountGame);
+    snprintf(path, sizeof(path), "%sul.cfg", prefix);
+    int ul = openFile(path, O_RDONLY);
+    if (ul >= 0) {
+        games += getFileSize(ul) / (int)sizeof(USBExtreme_game_entry_t); // it stays behind, empty, after its last game
+        close(ul);
+    }
+    return games > 0;
+}
+
+// A prefix from an old configuration or another drive hid every game at the root without a word: RiptOPL made empty
+// CD and DVD folders under it and read only those (#870). NHDDL knows no prefix and lists them.
+void bdmFindLibrary(bdm_device_data_t *device)
+{
+    bdmBuildGamePrefix(device);
+    // The prefix is asked again after the root: a drive that did not answer yet at first does by then.
+    if (device->bdmPrefixSetting[0] && !bdmHasGames(device->bdmPrefix) && bdmHasGames(device->bdmDeviceRoot) && !bdmHasGames(device->bdmPrefix))
+        snprintf(device->bdmPrefix, sizeof(device->bdmPrefix), "%s", device->bdmDeviceRoot);
 }
 
 // The VCD (PS1/POPSTARTER) view is anchored to the DEVICE ROOT ("mass<N>:/"), never to the gBDMPrefix
@@ -1281,14 +1317,6 @@ int bdmSlotEverConnected(int mode)
 
 // Is this slot the MX4SIO card -- i.e. does its IO ride SIO2, the CONTROLLER'S OWN BUS?
 //
-// This is the one device where reading cover art actively costs the user input. mx4sio_bd shares
-// SIO2 with freepad; under that traffic the pad drops to a reconnect state and initializePad() then
-// runs six bounded waitPadReady calls ON THE GUI THREAD (src/pad.c:108-125). Hardware-confirmed
-// 2026-08-12: with MX4SIO enabled the debug HUD showed a 4966 ms frame and a 43-poll run where the
-// pad could not be read at all; with it disabled, clean. That is inherent to putting an SD driver on
-// the pad's bus and is NOT a defect we can fix -- so the art path treats it as a device to be
-// gentle with, rather than one to go faster on.
-//
 // Deliberately identity-based (bdmDeviceType), not slot-index based: which massN: slot MX4SIO lands
 // on depends on attach order and changes between boots.
 int bdmModeIsSIO2(int mode)
@@ -1909,6 +1937,7 @@ static int bdmPrepareLibrary(item_list_t *itemList, bdm_device_data_t *device)
     if (!device->bdmPrefix[0])
         return 0;
     if (!device->FoldersCreated) {
+        bdmFindLibrary(device);
         if (!(itemList->flags & MODE_FLAG_READ_ONLY))
             sbCreateFolders(device->bdmPrefix, 1);
         device->FoldersCreated = 1;
@@ -2209,6 +2238,13 @@ int BdmSource::update(item_list_t *itemList)
                          !pDeviceData->bdmMissCount && (unsigned int)pDeviceData->bdmDeviceTick == BdmGeneration;
     if ((view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) && !pDeviceData->ps1RetryPass && !reusePs2) {
         const char *sub = folderGetSub(itemList->mode);
+        // A failed read keeps the rows from before. Rows of another drive or folder must go first: deleting or
+        // renaming one of them would write this one's ul.cfg.
+        if (pDeviceData->ps2RowsGeneration == 0) {
+            free(pDeviceData->bdmGames);
+            pDeviceData->bdmGames = NULL;
+            pDeviceData->bdmGameCount = 0;
+        }
         sbListCacheFirstRead(itemList->mode, pDeviceData->bdmDeviceType);
         bdmScanStage(itemList->mode, 2);
         // On failure sbReadList returns the previous count but leaves the size untouched.
@@ -2233,7 +2269,7 @@ int BdmSource::update(item_list_t *itemList)
     }
     if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED)
         result += pDeviceData->bdmGameCount;
-    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: rows a
+    // A list this pass did not read (a PS1-only retry skips CD/DVD; a reused list) keeps its own date: PS1 rows a
     // failed read kept stay undated after a device change, so a later pass cannot vouch for them.
     //
     // Rows read while the slot's identity is unproven (Menu > Refresh reads without a probe) may be another

@@ -178,6 +178,135 @@ int usb_probe(int devId)
     return 0;
 }
 
+// ---- DS4 clone start-up, in the order Linux uses (usbmon capture of the pad on a PC) ----------------
+// SET_IDLE(0) -> GET_DESCRIPTOR(HID report) -> interrupt-IN polling may start -> feature reports
+// 0x12/0xA3/0x02 -> output report 0x05. Off unless the PADEMU option is set: official pads start as before.
+// Every step is chained from the USBD completion callback (nothing blocks inside a callback).
+#ifndef USB_REQ_SET_IDLE
+#define USB_REQ_SET_IDLE 0x0A
+#endif
+#ifndef USB_CLASS_HID
+#define USB_CLASS_HID 0x03
+#endif
+#define DS4_HID_REPORT_DESC_LEN 507
+
+// Defined further down; the start-up below checks its completion tokens with them.
+static int gip_callback_pad(void *arg);
+static void *gip_callback_arg(int pad);
+
+static u8 ds4_clone_init;
+static u8 ds4_hid_ifnum[MAX_PADS];
+static u8 ds4_init_buf[MAX_PADS][512] __attribute__((aligned(64)));
+static u8 ds4_init_stage[MAX_PADS]; // 0 from the connection until the start-up begins
+// The start-up's own output report: it must not share usb_buf with the polling that stage 2 allows.
+static u8 ds4_init_out_buf[MAX_PADS][32] __attribute__((aligned(64)));
+
+static void ds4_init_step(int pad, void *arg);
+
+static void ds4_init_cb(int resultCode, int bytes, void *arg)
+{
+    int pad = gip_callback_pad(arg);
+    (void)resultCode;
+    (void)bytes;
+
+    if (pad < 0) // the pad was released or replaced since this transfer was queued
+        return;
+
+    ds4_init_step(pad, arg);
+}
+
+static void ds4_init_out_cb(int resultCode, int bytes, void *arg)
+{
+    (void)resultCode;
+    (void)bytes;
+    (void)arg;
+}
+
+static void ds4_init_step(int pad, void *arg)
+{
+    const int ifnum = ds4_hid_ifnum[pad];
+    int state;
+
+    for (;;) {
+        int ret = -1;
+        const unsigned int stage = ds4_init_stage[pad]++;
+
+        switch (stage) {
+            case 0: // SET_IDLE with duration 0 (indefinite), as the Linux HID driver sends it
+                ret = UsbControlTransfer(ds34pad[pad].controlEndp, REQ_USB_OUT, USB_REQ_SET_IDLE,
+                                         0x0000, ifnum, 0, NULL, ds4_init_cb, arg);
+                break;
+            case 1: // GET_DESCRIPTOR(HID report): 0x81 / 6 / 0x2200 / interface / 507
+                ret = UsbControlTransfer(ds34pad[pad].controlEndp, 0x81, 0x06, 0x2200, ifnum,
+                                         DS4_HID_REPORT_DESC_LEN, ds4_init_buf[pad], ds4_init_cb, arg);
+                break;
+            case 2: // the PC starts polling interrupt-IN here: let the game poll the pad
+                // Token check and RUNNING store in one masked section: a release in between must not
+                // leave a pad that is already gone marked RUNNING.
+                CpuSuspendIntr(&state);
+                if (gip_callback_pad(arg) != pad) {
+                    CpuResumeIntr(state);
+                    return;
+                }
+                // Any rumble update that runs before stage 6 must keep the lightbar on.
+                ds34pad[pad].oldled[0] = rgbled_patterns[pad][1][0];
+                ds34pad[pad].oldled[1] = rgbled_patterns[pad][1][1];
+                ds34pad[pad].oldled[2] = rgbled_patterns[pad][1][2];
+                ds34pad[pad].oldled[3] = 0;
+                ds34pad[pad].status |= DS34USB_STATE_RUNNING;
+                CpuResumeIntr(state);
+                continue;
+            case 3: // feature 0x12 (pairing info), 16 bytes
+                ret = UsbControlTransfer(ds34pad[pad].controlEndp, REQ_USB_IN, USB_REQ_GET_REPORT,
+                                         (HID_USB_GET_REPORT_FEATURE << 8) | 0x12, ifnum, 16,
+                                         ds4_init_buf[pad], ds4_init_cb, arg);
+                break;
+            case 4: // feature 0xA3 (firmware info), 49 bytes
+                ret = UsbControlTransfer(ds34pad[pad].controlEndp, REQ_USB_IN, USB_REQ_GET_REPORT,
+                                         (HID_USB_GET_REPORT_FEATURE << 8) | 0xA3, ifnum, 49,
+                                         ds4_init_buf[pad], ds4_init_cb, arg);
+                break;
+            case 5: // feature 0x02 (calibration), 37 bytes
+                ret = UsbControlTransfer(ds34pad[pad].controlEndp, REQ_USB_IN, USB_REQ_GET_REPORT,
+                                         (HID_USB_GET_REPORT_FEATURE << 8) | 0x02, ifnum, 37,
+                                         ds4_init_buf[pad], ds4_init_cb, arg);
+                break;
+            case 6: // lightbar output report: own buffer, polling may already be using usb_buf
+                mips_memset(ds4_init_out_buf[pad], 0, sizeof(ds4_init_out_buf[pad]));
+                ds4_init_out_buf[pad][0] = 0x05;
+                ds4_init_out_buf[pad][1] = 0x03; // rumble + lightbar, motors off
+                ds4_init_out_buf[pad][6] = rgbled_patterns[pad][1][0];
+                ds4_init_out_buf[pad][7] = rgbled_patterns[pad][1][1];
+                ds4_init_out_buf[pad][8] = rgbled_patterns[pad][1][2];
+                UsbInterruptTransfer(ds34pad[pad].outEndp, ds4_init_out_buf[pad], sizeof(ds4_init_out_buf[pad]),
+                                     ds4_init_out_cb, arg);
+                return;
+            default:
+                return;
+        }
+
+        if (ret == USB_RC_OK)
+            return; // the next stage runs from the completion callback
+
+        // Not even submitted: carry on, the start-up is best effort.
+    }
+}
+
+// The DS4 lists its audio interfaces first; SET_IDLE and the feature reports address the HID one.
+static u8 ds4_find_hid_ifnum(int devId, UsbInterfaceDescriptor *interface)
+{
+    while (interface != NULL) {
+        UsbInterfaceDescriptor *next;
+        if (interface->bInterfaceClass == USB_CLASS_HID)
+            return interface->bInterfaceNumber;
+        next = (UsbInterfaceDescriptor *)UsbGetDeviceStaticDescriptor(devId, interface, USB_DT_INTERFACE);
+        if (next == NULL || next <= interface)
+            break;
+        interface = next;
+    }
+    return 0;
+}
+
 int usb_connect(int devId)
 {
     int pad, epCount;
@@ -237,6 +366,8 @@ int usb_connect(int devId)
     } else {
         ds34pad[pad].type = DS4;
         epCount = 20; // ds4 v2 returns interface->bNumEndpoints as 0
+        ds4_hid_ifnum[pad] = ds4_find_hid_ifnum(devId, interface);
+        ds4_init_stage[pad] = 0;
     }
 
     // An interface that reports no endpoints would leave epCount at -1, and the walk below would
@@ -647,6 +778,12 @@ static void usb_config_set(int result, int count, void *arg)
         return;
     }
 
+    if (ds34pad[pad].type == DS4 && ds4_clone_init) {
+        SignalSema(ds34pad[pad].sema);
+        ds4_init_step(pad, gip_callback_arg(pad));
+        return;
+    }
+
     if (ds34pad[pad].type == DS3) {
         DS3USB_init(pad);
         DelayThread(10000);
@@ -962,7 +1099,8 @@ static int LEDRumble(u8 *led, u8 lrum, u8 rrum, int pad)
         ret = UsbControlTransfer(ds34pad[pad].controlEndp, REQ_USB_OUT, USB_REQ_SET_REPORT, (HID_USB_SET_REPORT_OUTPUT << 8) | 0x01, 0, sizeof(output_01_report), usb_buf, usb_cmd_cb, (void *)pad);
     } else if (ds34pad[pad].type == DS4) {
         usb_buf[0] = 0x05;
-        usb_buf[1] = 0xFF;
+        // Linux sends 0x03 (rumble + lightbar); blink (0x04) only while charging. Original start-up: 0xFF.
+        usb_buf[1] = ds4_clone_init ? (led[3] ? 0x07 : 0x03) : 0xFF;
 
         usb_buf[4] = rrum; // ds4 has full control
         usb_buf[5] = lrum;
@@ -1269,6 +1407,23 @@ void ds34usb_init(u8 pads)
     }
 }
 
+// Options sent by the EE (ds34usb_set_options in libds34usb): bit 0 = DS4 clone start-up. Switched off, it counts
+// from a pad's next connection.
+void ds34usb_set_options(u8 options)
+{
+    int pad, waiting, state;
+
+    ds4_clone_init = options & 1;
+    for (pad = 0; ds4_clone_init && pad < MAX_PADS; pad++) {
+        void *arg = gip_callback_arg(pad); // taken first: the start-up stops by itself if the pad is released after this
+        CpuSuspendIntr(&state);            // one look: usb_config_set may start the same pad at any moment
+        waiting = ds34pad[pad].type == DS4 && ds4_init_stage[pad] == 0 && (ds34pad[pad].status & DS34USB_STATE_CONFIGURED);
+        CpuResumeIntr(state);
+        if (waiting) // a clone that connected under the original start-up never streams: start it now
+            ds4_init_step(pad, arg);
+    }
+}
+
 static void rpc_thread(void *data);
 static void *rpc_sf(int cmd, void *data, int size);
 
@@ -1285,6 +1440,7 @@ static int rpc_buf[64] __attribute((aligned(16)));
 #define DS34USB_SET_LED    6
 #define DS34USB_GET_DATA   7
 #define DS34USB_RESET      8
+#define DS34USB_OPTIONS    9
 
 #define DS34USB_BIND_RPC_ID 0x18E3878E
 
@@ -1319,6 +1475,9 @@ void *rpc_sf(int cmd, void *data, int size)
             break;
         case DS34USB_GET_DATA:
             ds34usb_get_data((char *)data, 18, *(u8 *)data);
+            break;
+        case DS34USB_OPTIONS:
+            ds34usb_set_options(*(u8 *)data);
             break;
         case DS34USB_RESET:
             ds34usb_reset();

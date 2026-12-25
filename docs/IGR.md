@@ -12,7 +12,9 @@ button combination. When it sees one, it tears the game down and either leaves f
 ## The button combinations
 
 Every combination starts the same way: **hold all four shoulder buttons — L1 + L2 + R1 + R2 —** and
-then, while still holding them, press the second half.
+then, while still holding them, press the second half. For a reset a short press is enough: it comes at once,
+and holding the buttons for long can keep it from working. Only with the [in-game menu](#the-in-game-menu-beta) on,
+hold them until the menu shows.
 
 | Hold | Then press | Result |
 |---|---|---|
@@ -42,14 +44,14 @@ This is the fallback worth remembering when a game has stopped responding to the
 
 ## Where a reset takes you
 
-With the **IGR Path** setting (*Settings → General & System*) left blank, a reset exits to the **PS2
+With the **IGR Path** setting (*Settings → System → General*) left blank, a reset exits to the **PS2
 browser**, the same place the menu's own **Exit** goes. It does not come back to RiptOPL by itself.
 
 Point IGR Path at an ELF and that ELF is booted on reset instead: another launcher, a homebrew menu,
 or RiptOPL itself. To come straight back to RiptOPL, give it RiptOPL's own ELF —
 `mc0:/APP_RIPTOPL/RIPTOPL.ELF` if you imported `APP_RIPTOPL.psu` to the first memory card. RiptOPL
 then starts fresh. It does not restore what you had selected: **Remember Last Played Game**
-(*Settings → General & System*) is a separate setting, off by default, and it is what re-selects the
+(*Settings → Library → Start-up*) is a separate setting, off by default, and it is what re-selects the
 last game you ran.
 
 The ELF can live **on a memory card** (`mc0:` or `mc1:`), on a **FAT32 USB drive** (`mass:/…`), or on an **internal HDD**:
@@ -62,14 +64,15 @@ For internal HDD IGR paths, RiptOPL packs a compressed exit helper into core mod
 For **USB** (`mass:/…`), after a reset the console can only reach USB through `USBD.IRX` and `USBHDFSD.IRX` in the memory
 card's `SYS-CONF` folder, the files FMCB installs; without them the reset drops to the PS2 browser
 instead. If they are missing, RiptOPL offers to copy its own there the first time you launch a game on
-the OPL core with a USB IGR Path (Neutrino has no IGR, so its launches never ask). It never replaces
+the OPL core with a USB IGR Path (a Neutrino launch never uses IGR Path, so it never asks). It never replaces
 files that are already there. Games started by **Auto Loading** skip the offer, because nobody is at
 the menu to answer it: launch a game on the OPL core from the menu once, or copy the two files
 yourself, before relying on a USB IGR Path there.
 
-If you use MMCE cards, **IGR Bootcard Slot(s)** (*Settings → Game Sources → MMCE Settings*) additionally sends a
+If you use MMCE cards, **IGR Bootcard Slot(s)** (*Settings → Devices → Start modes → MMCE Settings*) additionally sends a
 "switch to bootcard" command to Slot 1, Slot 2, both, or neither as the reset happens, so the card is
-already back on its boot image by the time the next thing loads.
+already back on its boot image by the time the next thing loads. **Load MMCE BootCard** in the Start menu does it
+without a reset.
 
 ---
 
@@ -89,13 +92,20 @@ way that started when you launched it through RiptOPL, this is the mode to try �
 losing IGR for that game.
 
 Fatal Fury: Battle Archives Volume 2 (USA, `SLUS_217.23`) black-screens with the hook installed
-(upstream OPL #1762), so it starts with Mode 6 already set. Clearing the mode in its settings and
-saving brings IGR back for that game.
+(upstream OPL #1762), so it starts with Mode 6 already set, and so does Jak and Daxter. Clearing the mode in
+the game's settings and saving brings IGR back for that game.
 
-**Under the Neutrino core.** Neutrino has no IGR at all. This is not a RiptOPL limitation but a
-property of that loader, and it is why Mode 6 is greyed out whenever the Loader Core is set to
-Neutrino — there is no hook there to disable. To leave a Neutrino-launched game, use the console's
-power or reset button.
+**Under the Neutrino core.** Official Neutrino, the one in the standard kits, has no IGR: Mode 6 is greyed out,
+and the console's power or reset button is the way out of a game. The Neutrino in the RetroAchievements kit
+([NULD](https://github.com/danielnuld/nuld)'s, by danielnuld) has one, and RetroAchievements editions switch it on
+for every start with it. The reset and power-off combinations are the ones above or your own, and the console's
+power button works as above. It restarts the console at once; **IGR Path**, the screenshot and **In-Game Menu (Beta)**
+are not available, and an MMCE card stays on the game's card (**IGR Bootcard Slot(s)** is for the OPL core). Mode 6
+switches it off for a game, and an `-igr=` typed in the launch arguments replaces RiptOPL's. It is left out for
+physical discs, and when the start has no room left for its arguments.
+
+That Neutrino also has a small menu of its own (`-igrmenu=`). RiptOPL doesn't use it: games that switch to progressive
+scan are reported to turn black with it ([NULD #85](https://github.com/danielnuld/nuld/issues/85)).
 
 PS1 titles are a separate case again: they run under POPSTARTER or Ember, each of which has its own
 independent IGR behaviour built into that binary. RiptOPL's hook is not involved. See
@@ -113,24 +123,22 @@ Two conditions gate it, and both catch people out:
 
 1. **GSM must be enabled** for the running game. The capture is gated on the game's GSM setting, so
    with GSM off the combination does nothing at all.
-2. **The build must include IGS.** The `Makefile` defaults `EXTRA_FEATURES` to `0` and `IGS`
-   follows it, and the **main release loader is built with that default** — so the loader most
-   people run has no IGS and the Up combination is simply inert.
+2. **The build must include IGS.** The main release loader, the one most people run, does not have it, and
+   the Up combination does nothing there.
 
-You do not have to build it yourself. The rolling release also publishes an IGS-enabled loader:
-inside `RIPTOPL-VARIANTS-*.zip`, the variants named `-extra1` are built with `EXTRA_FEATURES=1`,
-which turns IGS on. They come in `pademu0`/`pademu1` and optional `-ds5` flavours. Building from
-source with `make IGS=1` (or `EXTRA_FEATURES=1`) works too.
+You do not have to build it yourself. `RIPTOPL-VARIANTS-<version>.zip` on the release page has two loaders with
+IGS: `APP_RIPTOPL-EXTRAS/RIPTOPL-EXTRAS.ELF`, and `APP_RIPTOPL-EXTRAS-DS5/RIPTOPL-EXTRAS-DS5.ELF` with DualSense
+support as well. From source: `python3 tools/build_edition.py riptopl --configuration extras`.
 
 One combination is not available: the **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** loader (`RIPTOPL-RetroAchievements-*.zip`) is
-deliberately built without `EXTRA_FEATURES`, because GSM 1080p plus IGS and RA cannot both fit in
+deliberately built without it, because GSM 1080p plus IGS and RA cannot both fit in
 the `ram84` region — you can have achievements or in-game screenshots, not both.
 
 ---
 
 ## The in-game menu (beta)
 
-**Settings → Game Launching → In-Game Menu (Beta)**, off by default. With it on, **L1 + L2 + R1 + R2 +
+**Settings → PS2 Games → In-game reset → In-Game Menu (Beta)**, off by default. With it on, **L1 + L2 + R1 + R2 +
 Start + Select** no longer leaves the game at once: it **pauses** the game under a small panel.
 
 | Item | What it does |
@@ -181,7 +189,7 @@ itself stay as launched (switching modes live needs a new timing setup and can l
 editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
 **Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
-UDPBD/UDPFS). Neutrino has no IGR at all, and PS1 games use POPStarter's or Ember's own. The menu draws
+UDPBD/UDPFS). PS1 games use POPStarter's or Ember's own. The menu draws
 into the picture the game is showing, which it finds through the same GS write breakpoint GSM uses:
 
 * When the breakpoint saw no picture (a game that flips its buffers from an interrupt handler, or one that
@@ -216,27 +224,27 @@ into the picture the game is showing, which it finds through the same GS write b
   (0xCC000 to 0xD0000) only for a launch with *In-Game Menu* on. A game whose modules are moved elsewhere
   (`mod_storage_location_list`), or whose launch data runs past 0xCC000, gets the plain combo in those
   editions. With **Debug Colors** on, the combo blinks grey first.
-* Not in the IGS (`-extra1`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
+* Not in the IGS (`EXTRAS`), freeze-report and EE SIO debug builds: `ee_core` has no room for both. Those
   keep the plain combo and have no *In-Game Menu* row.
 * The CHEATS page needs a game whose modules sit at the usual address. The games moved elsewhere
   (`mod_storage_location_list`) get the menu without this page in editions that embed it in the EE core.
   Their cheats run as ticked before launch.
 
-Credit for the menu, silent pause, framebuffer restore (implemented here as its own module instead of inside CDVDMAN) and Achievements with Left To Hunt belongs to **[akilluminati47](https://gitlab.com/akilluminati247)**, building on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu (danielnuld/ps2-launcher, AFL-3.0); the Cheats page is new here. **NOT TESTED on hardware** yet: please report games where pausing misbehaves.
+Credit for the menu, silent pause, framebuffer restore (implemented here as its own module instead of inside CDVDMAN) and Achievements with Left To Hunt belongs to **[akilluminati47](https://gitlab.com/akilluminati247)**, building on ORBIT's [Neutrino](https://github.com/ps2max32/neutrino) in-game menu (danielnuld/ps2-launcher, AFL-3.0); the Cheats page is new here. Please report games where pausing misbehaves.
 
 ---
 
 ## Troubleshooting
 
 **Nothing happens when I press the combination.** Check, in order: the game has actually started
-(past the early boot logos); the Loader Core is OPL rather than Neutrino; Mode 6 is not set for this
+(past the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in an RA edition; Mode 6 is not set for this
 game; and — for the power-off combination specifically — the controller is in analog mode, since L3
 and R3 are the stick clicks. The screenshot combination uses **Up**, so it needs no analog mode.
 
 Try the console power button as a cross-check: if that resets and the pad combination does not, the
 hook is fine and the problem is in the pad half.
 
-**Reset takes me somewhere unexpected.** Check **IGR Path** in *Settings → General & System*. A stale path
+**Reset takes me somewhere unexpected.** Check **IGR Path** in *Settings → System → General*. A stale path
 left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that
 lands in the PS2 browser anyway is missing its memory-card drivers, and an internal HDD path (`hdd0:` or
 `ata0:`) that lands in the PS2 browser / HDDOSD either has a typo, lacks core storage room on that heavy
@@ -313,5 +321,5 @@ original `dc04f59c`; migration console verification remains separate.
 ## See also
 
 * [CONTROLS.md](CONTROLS.md) — the full button reference
-* [NEUTRINO.md](NEUTRINO.md) — the alternative core, which has no IGR
+* [NEUTRINO.md](NEUTRINO.md) — the alternative core
 * [VCD.md](VCD.md) — PS1 titles and their own IGR behaviour

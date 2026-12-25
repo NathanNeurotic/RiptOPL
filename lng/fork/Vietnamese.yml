@@ -35,7 +35,7 @@ translations:
   CORE_LOADER: Loader Core
   NEUTRINO_BAD_FORMAT: Neutrino không hỗ trợ định dạng này, khởi động bằng lõi <OPL>
   NEUTRINO_NOT_FOUND: Không tìm thấy Neutrino ELF, khởi động bằng lõi <OPL>
-  UDPBD_NEEDS_STATIC_IP: UDPBD cần IP tĩnh cho PS2. Đặt trong Cài đặt > Mạng (DHCP đang bật).
+  UDPBD_NEEDS_STATIC_IP: "UDPFS/UDPBD dùng IP tĩnh đã lưu của PS2, bắt buộc với chúng; lựa chọn DHCP của bạn vẫn giữ cho SMB/HTTP."
   NEUTRINO_SETTING_NA: Cài đặt này không dùng với lõi Neutrino.
   POPSTARTER_NOT_FOUND: Thiếu POPSTARTER.ELF
   POPSTARTER_SMB_MISSING: Thiếu yêu cầu SMB cho POPSTARTER
@@ -44,9 +44,9 @@ translations:
   POPSTARTER_NET_ERR: Không thể ghi cấu hình mạng POPSTARTER vào thẻ nhớ.
   VCD: PS1
   VCD_ON: Đang hiển thị game PS1
-  VCD_OFF: Đang hiển thị game đĩa
+  VCD_OFF: "Đang hiện game PS2"
   NEUTRINO_ARGS: Tham số khởi động Neutrino
-  HINT_NEUTRINO_ARGS: Cờ Neutrino bổ sung, cách nhau bằng dấu cách (vd. -mt=dvd). Toàn cục áp dụng cho tất cả game; riêng game cộng thêm. Thêm $ trước cờ để tắt mà không xóa.
+  HINT_NEUTRINO_ARGS: "Tùy chọn nâng cao của Neutrino. Phần chung áp dụng cho mọi game; phần của game được thêm vào. Extra nhận các tùy chọn được hỗ trợ khác. Dấu $ trước một tùy chọn sẽ tắt nó mà không xóa."
   NEUTRINO_VIDEO: Video Neutrino
   HINT_NEUTRINO_VIDEO: Buộc chế độ video GS của Neutrino (-gsm). Tắt giữ mặc định của game.
   NEUTRINO_PATH: Đường dẫn Neutrino ELF
@@ -87,11 +87,11 @@ translations:
   NARGS_CWD: Thư mục làm việc (-cwd)
   NARGS_CFG: Cấu hình (-cfg)
   NARGS_ELF: ELF khởi động (-elf)
-  NARGS_ATA0: Ảnh ATA0 (-ata0)
-  NARGS_ATA0ID: ID ATA0 (-ata0id)
-  NARGS_ATA1: Ảnh ATA1 (-ata1)
+  NARGS_ATA0: "Ảnh HDD ảo (-ata0)"
+  NARGS_ATA0ID: "ID HDD ảo (-ata0id)"
+  NARGS_ATA1: "Ảnh HDD ảo 2 (-ata1)"
   NARGS_EXTRA: Tham số bổ sung
-  NARGS_AUTO_NOTE: 'Tự động: -bsd -dvd -gc -gsm -mc -dbc -logo'
+  NARGS_AUTO_NOTE: "Auto: thiết bị và ISO của game, tương thích và VMC của game, chế độ video đã chọn"
   ENABLE_ART_TAR: Kho .tar ảnh bìa
   DISABLE_ALL: Tắt tất cả
   BOOT_LOADING_CONFIG: Đang tải cài đặt...
@@ -277,9 +277,9 @@ translations:
   POPS_OVERWRITE_MSG: Đã có cấu hình mạng POPSTARTER. Thay thế bằng các cài đặt này?
   POPS_KEEP_EXISTING: Giữ cấu hình hiện có
   POPS_REPLACE: Thay thế
-  GSM_1080P_WARNING: CẢNH BÁO -- ép 1080p là tính năng thử nghiệm và chưa được kiểm chứng. Có thể không có hình, hoặc trên một số phần cứng sẽ gây tải cho máy. Bạn tự chịu rủi ro khi tiếp tục.
+  GSM_1080P_WARNING: "CẢNH BÁO -- ép 1080p progressive dùng raster GSM ngoài chuẩn. Đã chạy trên máy thật, nhưng màn hình của bạn có thể không hiện hình. Bạn tự chịu rủi ro."
   GSM_1080P_PROCEED: Ép 1080p cho trò chơi này?
-  GSM_1080P_SURE: Bạn chắc chứ? Chế độ 1080p thử nghiệm sẽ được áp dụng cho trò chơi này.
+  GSM_1080P_SURE: "Bạn chắc chứ? Game này sẽ chạy ở 1080p progressive bị ép."
   CUSTOM_SETTINGS_PATH: Đường dẫn cài đặt tùy chỉnh
   HINT_CUSTOM_SETTINGS_PATH: Lưu cài đặt vào thư mục bạn chọn, ví dụ mass0:/OPL. Để trống để dùng thư mục mà OPL đã khởi động từ đó. Thiết bị được nạp khi cần, nên không bắt buộc phải gắn kết lúc bạn gõ.
   PERGAME_MIXED_SETTINGS: Theo trò chơi + toàn cục
@@ -315,7 +315,7 @@ translations:
   EMBER_NO_DISC: Không có ảnh đĩa PS1 trong thư mục trò chơi Ember này.
   VIEW_APPS: Đang hiển thị ứng dụng
   EMBER_DISPLAY: Chế độ hiển thị của Ember
-  HINT_EMBER_DISPLAY: Chế độ xuất hình mà Ember dùng cho trò chơi PS1. 240p hoặc 480p sẽ được ghi vào settings.txt trong thư mục EMBER của thiết bị được khởi chạy. Mặc định sẽ xóa lại cài đặt đó, và xóa luôn tập tin nếu nó không còn nội dung nào khác.
+  HINT_EMBER_DISPLAY: "Chế độ xuất hình của Ember cho game PS1, ghi vào settings.txt trong thư mục EMBER trên thiết bị của game. 480p cần component hoặc HDMI. Mặc định không đụng tới cài đặt viết tay; chọn lại sau khi đổi sẽ xóa nó đi."
   NETCONFIG: Cài đặt mạng
   SETTINGS_SAVED: Đã lưu cài đặt vào %s
   OK: OK
@@ -369,7 +369,7 @@ translations:
   NEUTRINO_AUTO_ELF: Boot ELF tự động (-elf)
   HINT_NEUTRINO_PATH: 'neutrino.elf nằm ở đâu? <chưa đặt> = Thiết bị của trò chơi -> mc0/mc1. Đường dẫn đầy đủ tự đặt được thử trước. Ví dụ: mass0:/neutrino/neutrino.elf | ata:/neutrino/neutrino.elf | mmce0:/neutrino/neutrino.elf | mc0:/neutrino/neutrino.elf | pfs0:/neutrino/neutrino.elf'
   GAME_VIEW_MODE: Hiển thị trò chơi PS2/PS1
-  HINT_GAME_VIEW_MODE: Tất cả liệt kê trò chơi PS2 và PS1 cùng nhau và L3 chuyển giữa Tất cả, PS1, PS2. PS2 hoặc PS1 chỉ hiện loại đó và tắt L3. APPS và Trò chơi gắn sao dùng quy tắc hiển thị riêng.
+  HINT_GAME_VIEW_MODE: "Both dùng trang riêng cho PS2 và PS1, L3 chuyển qua lại. Mixed gộp chung, L3 luân phiên Mixed, PS2 và PS1. PS2 hoặc PS1 khóa bộ lọc. Giữ L3 vẫn đổi kiểu xem nếu chủ đề có nhiều kiểu. Ứng dụng và Yêu thích có bộ lọc riêng."
   VIEW_MIXED: Đang hiện trò chơi PS2 + PS1
   VIEW_PS1_ELF: Đang hiện ứng dụng ELF PS1
   APPS_DISPLAY: Hiển thị ứng dụng
@@ -494,9 +494,9 @@ translations:
   PARENLOCK_GAME_NO_PASSWORD: Hãy đặt mật khẩu khóa phụ huynh, nếu không trò chơi này sẽ không bị khóa.
   SAVE_ICONS: Biểu tượng bản lưu 3D
   HINT_SAVE_ICONS: Hiện biểu tượng bản lưu của trò chơi đang chọn, xoay tròn, ở chỗ chủ đề dành cho nó. Đọc VMC riêng của trò chơi trước, rồi tới thẻ nhớ.
-  HINT_NET_PROTOCOL: 'Dịch vụ mạng mà RiptOPL dùng: thư mục chia sẻ SMB, UDPFS, UDPBD hoặc HTTP. Cùng cài đặt với ở Nguồn trò chơi. Đổi khỏi dịch vụ đang chạy cần khởi động lại.'
+  HINT_NET_PROTOCOL: "RiptOPL dùng dịch vụ mạng nào: thư mục chia sẻ SMB, UDPFS, UDPBD, HTTP hoặc export NFS. Đổi khỏi dịch vụ đang chạy cần khởi động lại."
   HINT_UDPFS_ACCESS: Chỉ UDPFS. Tệp đọc từng ISO rời từ thư mục trò chơi của máy chủ; IMG đọc một ảnh đĩa như một ổ. SMB và HTTP luôn dùng Tệp, UDPBD luôn dùng IMG.
-  HINT_SMB_VERSION: Phiên bản SMB dùng để nói chuyện với thư mục chia sẻ trên PC.
+  HINT_SMB_VERSION: "SMB2 cho Windows, Samba, NAS hoặc các thẻ SMBv2/SMBv3 trong PS2 Servers (lên SMB 3 khi máy chủ yêu cầu). SMBv1 cho thẻ SMBv1 trong PS2 Servers hoặc máy chủ cũ."
   HINT_NET_ADVANCED: Mở khóa Chế độ liên kết Ethernet và Cổng SMB để sửa.
   HINT_ETH_LINK_MODE: Ép tốc độ và chế độ song công của liên kết mạng. Hãy để Tự động trừ khi liên kết hay rớt.
   HINT_IP_ADDR_TYPE: Tĩnh dùng địa chỉ bên dưới; DHCP hỏi bộ định tuyến của bạn. UDPFS và UDPBD luôn dùng Tĩnh.
@@ -539,7 +539,7 @@ translations:
   HINT_ARTWORK_BUTTON: 'Những ảnh được nạp: ảnh bìa, ảnh đĩa, ảnh nền và biểu tượng bản lưu.'
   HINT_COLORS_BUTTON: Màu chữ, tô sáng, hộp thoại và nền.
   HINT_NOTIFICATIONS: Thông báo ngắn khi nạp tệp cấu hình, chủ đề hoặc ngôn ngữ.
-  HINT_AUTOSORT: Sắp xếp danh sách trò chơi từ A đến Z. Tắt thì giữ thứ tự lúc tìm thấy.
+  HINT_AUTOSORT: "A đến Z xếp danh sách theo tên. Chơi gần nhất đưa 10 game chơi gần đây lên đầu, mới nhất trên cùng, rồi đến các game còn lại từ A đến Z. Tắt giữ thứ tự khi tìm thấy."
   HINT_AUTOREFRESH: Thêm trò chơi từ thiết bị mới nối mà không cần làm mới thủ công.
   HINT_COVERART: Nạp ảnh bìa từ thư mục ART.
   HINT_DISCART: Hiện ảnh đĩa (<ID>_ICO). Tắt thì ẩn đĩa nhưng giữ ảnh bìa và ảnh nền.
@@ -566,7 +566,7 @@ translations:
   HINT_BDMCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (16 = 32 KB). Cũng dùng cho ổ cứng trong (exFAT), PC CARD CF và UDPFS. 0 là tắt. Hãy để 16 trừ khi game chạy không ổn."
   HINT_HDDCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (8 = 16 KB). 0 là tắt. Hãy để 8 trừ khi game chạy không ổn."
   HINT_SMBCACHE: "Chỉ có tác dụng khi game đang chạy và không liên quan đến danh sách game. Các lần đọc đĩa nhỏ của game lấy từ bộ đệm gồm từng này khối 2 KB (16 = 32 KB). 0 là tắt. Hãy để 16 trừ khi game chạy không ổn."
-  HINT_CORE_LOADER: Lõi cho trò chơi này khi cả hai đều được hỗ trợ. SMB/HTTP chỉ dùng <OPL>. Mặc định theo Chạy trò chơi. Trên UDPFS/UDPBD, Mặc định là Neutrino.
+  HINT_CORE_LOADER: "Lõi cho game này khi dùng được cả hai. HTTP chỉ chạy với <OPL>. Mặc định theo Lõi tải mặc định trong Game PS2. Với bộ RA, Mặc định trên UDPFS là Neutrino."
   HINT_DMA_MODE: Chế độ truyền của HDD trong cho trò chơi này. Hạ xuống nếu trò chơi giật hoặc treo.
   HINT_DNAS_GAMEID: ID đĩa cho trò chơi trực tuyến DNAS. Nạp từ đĩa sẽ đọc nó từ đĩa gốc.
   HINT_LOAD_FROM_DISC: Đọc ID DNAS từ đĩa gốc trong ổ.
@@ -657,9 +657,9 @@ translations:
   HINT_NARGS_CWD: 'Thư mục mà trò chơi coi là của nó. Để trống: mặc định của Neutrino.'
   HINT_NARGS_CFG: 'Tệp cấu hình Neutrino của riêng bạn (-cfg). Để trống: của Neutrino.'
   HINT_NARGS_ELF: 'Chạy ELF này thay cho tệp khởi động mà đĩa chỉ định. Để trống: của chính trò chơi.'
-  HINT_NARGS_ATA0: Ảnh HDD mà Neutrino gắn làm HDD trong của máy, cho trò chơi dùng HDD (-ata0).
-  HINT_NARGS_ATA0ID: Tệp ID đi kèm ảnh HDD đó (-ata0id).
-  HINT_NARGS_ATA1: Ảnh HDD thứ hai (-ata1).
+  HINT_NARGS_ATA0: "Tệp ảnh của một ổ cứng PS2, cho trò chơi dùng ổ cứng. Đặt tệp trên chính thiết bị của trò chơi và nhập đường dẫn ở đó, ví dụ HDD/hdd0.img. Không dùng được cho trò chơi trên HDD trong, SMB hoặc NFS."
+  HINT_NARGS_ATA0ID: "Tệp ID của HDD ảo. Trò chơi không cần, chỉ phần mềm kiểm tra ổ chính hãng mới cần, như HDD-OSD."
+  HINT_NARGS_ATA1: "Ảnh của ổ cứng thứ hai. Neutrino chấp nhận nhưng hiện chỉ chạy ổ đầu tiên."
   HINT_NARGS_EXTRA: Các cờ Neutrino khác, cách nhau bằng dấu cách, gửi sau mọi thứ ở trên. RiptOPL luôn thêm -bsd và -dvd cho ổ và ISO của trò chơi, -mc0 và -mc1 cho VMC, -gsm cho chế độ video, và các chế độ tương thích riêng của trò chơi. Cờ có dòng riêng ở trên (như -logo) sẽ chuyển vào dòng đó khi lưu, và vẫn được gửi.
   NETBOOT_RESTART_NOW: Giao thức mạng sẽ đổi sau khi khởi động lại. Lưu cài đặt và khởi động lại OPL ngay?
   HINT_GSM_DEFAULTS_BUTTON: Các bản sửa chế độ video mọi trò chơi đều nhận, trừ khi nó có cài đặt GSM riêng.
@@ -682,7 +682,7 @@ translations:
   'YES': Có
   'NO': Không
   THEME_VIEW: "Chế độ xem chủ đề"
-  HINT_THEME_VIEW: "Cách chủ đề hiển thị trò chơi: List, Coverflow, PSBBN Flow hoặc Grid. Giữ L3 ở trang chính để chuyển. Chủ đề không có kiểu xem đó sẽ dùng kiểu mặc định."
+  HINT_THEME_VIEW: "Cách chủ đề hiện game của bạn: List, Coverflow với 3 hoặc 5 bìa, PSBBN Flow, Grid hoặc Grid (7x2) với 14 bìa mỗi trang. Giữ L3 ở trang chính để đổi. Chủ đề không có kiểu xem đó sẽ dùng kiểu mặc định của nó."
   BOTH: Cả hai
   NET_READ_ONLY_VMC: "Máy chủ UDPBD/UDPFS này chỉ đọc, nên không thể dùng VMC trên đó. Trò chơi lưu vào thẻ nhớ thật."
   SETNAV_DEVICES: "Thiết bị"
@@ -850,9 +850,9 @@ translations:
   IGR_MENU: Menu trong game (Beta)
   HINT_IGR_MENU: 'Tổ hợp IGR tạm dừng game dưới một menu: Tiếp tục, Gian lận, Thoát game, Tắt máy. Chỉ game lõi OPL trên PS2 thật; nơi không vẽ được, tổ hợp thoát game như trước.'
   IGR_ALT_COMBO: Tổ hợp IGR
-  HINT_IGR_ALT_COMBO: 'Các nút để thoát game (game lõi OPL). Nhấn để ghi tổ hợp riêng: giữ ít nhất 3 nút trong 3 giây. Với tổ hợp riêng, các tổ hợp thường được để cho game, và chỉ Tổ hợp tắt máy IGR (nếu đặt) hoặc nút nguồn mới tắt máy.'
+  HINT_IGR_ALT_COMBO: 'Các nút để thoát game (game lõi OPL + Neutrino RA). Nhấn để ghi tổ hợp riêng: giữ ít nhất 3 nút trong 3 giây. Với tổ hợp riêng, các tổ hợp thường được để cho game, và chỉ Tổ hợp tắt máy IGR (nếu đặt) hoặc nút nguồn mới tắt máy.'
   IGR_POWER_COMBO: Tổ hợp tắt máy IGR
-  HINT_IGR_POWER_COMBO: 'Mặc định tắt. Nhấn để ghi các nút tắt máy từ trong game (game lõi OPL): giữ ít nhất 3 nút trong 3 giây. Phải khác Tổ hợp IGR.'
+  HINT_IGR_POWER_COMBO: 'Mặc định tắt. Nhấn để ghi các nút tắt máy từ trong game (game lõi OPL + Neutrino RA): giữ ít nhất 3 nút trong 3 giây. Phải khác Tổ hợp IGR.'
   IGR_POWER_COMBO_RECORD: Giữ các nút của tổ hợp tắt máy (ít nhất 3) trong 3 giây. Chỉ giữ Tam giác 5 giây để tắt nó. Chỉ giữ Tròn 5 giây để hủy.
   IGR_COMBO_TAKEN: Tổ hợp IGR và Tổ hợp tắt máy IGR phải dùng nút khác nhau. Không có gì thay đổi.
   IGR_COMBO_RECORD: Giữ các nút của tổ hợp IGR (ít nhất 3) trong 3 giây. Chỉ giữ Tam giác 5 giây để về tổ hợp thường (L1+L2+R1+R2+Start+Select). Chỉ giữ Tròn 5 giây để hủy.
@@ -863,7 +863,7 @@ translations:
   GRID_COMPACT: Gọn
   LIBRARY: Thư viện
   LIBRARY_PAGES: Trang
-  HINT_LIBRARY: Trang cho mỗi thiết bị một thẻ riêng. Danh sách tất cả game đặt game của mọi thiết bị đã khởi động, PS2, PS1 và ứng dụng, vào một trang. Giống cài đặt Danh sách tất cả game trong Nguồn game.
+  HINT_LIBRARY: "Trang cho mỗi thiết bị một thẻ riêng. Danh sách tất cả game đặt game của mọi thiết bị đã khởi động, PS2, PS1 và ứng dụng, vào một trang."
   VMC_EXPORT_PSU: Chép ra dạng PSU
   HINT_VMC_EXPORT_PSU: Chép bản lưu đã chọn vào thư mục thành một tệp .psu, dạng tệp lưu mà uLaunchELF, EMS và Apollo dùng. Thẻ không thay đổi.
   VMC_SAVES_ERR_PSU: Tệp .psu này bị cụt hoặc không phải bản lưu PS2.
@@ -1079,3 +1079,111 @@ translations:
   COLOR_TEAL: "Xanh mòng két"
   COLOR_PINK: "Hồng"
   COLOR_GRAY: "Xám"
+  UPDATE_LANGUAGES_ASK: "Cập nhật cả các tệp ngôn ngữ của bạn cho khớp với phiên bản này?"
+  UPDATE_LANGUAGES_FAILED: "Không tải được các tệp ngôn ngữ. Chúng không bị thay đổi."
+  UPDATE_LANGUAGES_PARTIAL: "Đã cập nhật %d trong %d tệp ngôn ngữ. Các tệp còn lại không ghi được."
+  NEUTRINO_SMB_PORT_WARN: "Neutrino chỉ dùng SMB qua cổng 445. Vẫn khởi chạy Neutrino; nếu không tới được thư mục chia sẻ, hãy đặt game sang lõi OPL."
+  NEUTRINO_NET_VMC_WARN: "Neutrino không ghi được VMC trên thư mục mạng. Chạy Neutrino mà không có VMC? Bản lưu sẽ vào thẻ nhớ."
+  UPDATE_LANGUAGES_NONE: "Bản phát hành này không có tệp ngôn ngữ nào của bạn. Chúng không bị thay đổi."
+  NFS_EMBER_EXPORT: "Export Ember"
+  HINT_NFS_EMBER_EXPORT: "Tùy chọn. Một export chứa thư mục EMBER cho game PS1 của Ember và thư mục ART của chúng: /export trên cùng máy chủ, hoặc máy chủ:/export trên máy khác (địa chỉ IP hoặc tên NetBIOS). Để trống: game Ember được đọc từ Export NFS."
+  NEUTRINO_FRAGMAP_FAILED: "Không đọc được vị trí các tệp của game này trên ổ đĩa (lỗi %d). Hãy kiểm tra ổ trên PC; đã hủy khởi chạy."
+  DIAGNOSTICS_DEVICES: "Thiết bị"
+  DIAGNOSTICS_HARDWARE: "Phần cứng"
+  DIAGNOSTICS_EMBER: "Mặc định của Ember"
+  HINT_DIAGNOSTICS_SECTION: "Chọn dòng này, rồi dùng Trái hoặc Phải để đổi phần. Chọn lại để quay về các dòng khác."
+  SMB_EMBER_SHARE: "Thư mục chia sẻ Ember"
+  HINT_SMB_EMBER_SHARE: "Tùy chọn. Thư mục chia sẻ thứ hai trên cùng máy chủ, cùng người dùng và mật khẩu, chứa thư mục EMBER cho game PS1 của Ember và thư mục ART của chúng. Để trống: game Ember được đọc từ thư mục chia sẻ chính."
+  RA_PATCHES: "Bản vá game"
+  RA_PATCH_NONE: "Ứng dụng PC không có bản vá cho phiên bản game này."
+  RA_PATCH_LOOKUP_FAILED: "Không tìm được bản vá. Hãy kiểm tra tệp ảnh đĩa và kết nối xeRAbora."
+  RA_PATCH_UNAVAILABLE: "Bản vá cần tệp ảnh đĩa PS2 cục bộ và lõi OPL."
+  RA_PATCH_REMOVE: "Không truy cập được danh mục bản vá. Xóa các bản vá đã lưu?"
+  RA_PATCH_SAVED: "Đã lưu bản vá."
+  RA_PATCH_REMOVED: "Đã xóa các bản vá đã lưu."
+  RA_PATCH_SAVE_FAILED: "Không cập nhật được các bản vá đã lưu."
+  RA_PATCH_IMAGE_CHANGED: "Đã bỏ qua các bản vá đã lưu. Hãy kiểm tra phiên bản game trong Bản vá game."
+  RA_UDPFS_NEUTRINO_BAD_FORMAT: "Neutrino không chạy được định dạng này. Chọn <OPL> ở Loader Core của game để chơi không có thành tích."
+  RA_UDPFS_NEUTRINO_NOT_FOUND: "Không tìm thấy ELF của Neutrino. Hãy cài thư mục neutrino trong bộ RA hoặc chọn <OPL> để chơi không có thành tích."
+  ERR_FRAGMENTED_COUNT: "Quá phân mảnh cho lõi OPL (%d mảnh, giới hạn %d) -- hãy chống phân mảnh trên PC; đã hủy khởi chạy."
+  ERR_GAME_FILE_EMPTY: "Tệp game trên ổ đĩa trống. Hãy chép lại; đã hủy khởi chạy."
+  MODE9: "Chế độ 9"
+  HINT_MODE9: "Trễ tìm kiếm -- chờ lâu bằng đĩa thật (khoảng 60-400 ms, theo khoảng cách) trước lần đọc nhảy vị trí, cho game bị treo hoặc mất tiếng trên thiết bị nhanh. Luôn bật cho Tales of the Abyss (USA)"
+  UPDATE_ERR_ART_BUSY: "Ảnh bìa vẫn đang tải. Hãy thử cập nhật lại khi tải xong."
+  UPDATE_ERR_IO_QUEUE: "Không bắt đầu cập nhật được vì hàng đợi I/O đang bận. Hãy thử lại."
+  ENABLEPNACH: "Bản vá PCSX2 .pnach"
+  HINT_ENABLEPNACH: "Áp dụng cho ELF này các bản vá PCSX2 .pnach trong PATCHES/, không cần mastercode."
+  NEUTRINO_SMB_PORT_CONFIRM: "Neutrino kết nối qua cổng 445, không phải cổng SMB đã đặt. Máy chủ phải có SMB phù hợp ở đó. Vẫn thử Neutrino?"
+  NETWORK_STARTUP_ERROR_DIALECT: "%d: Máy chủ SMB không nhận phiên bản SMB nào mà RiptOPL dùng (2.0.2 đến 3.0.2). Đặt mức tối thiểu của nó thành SMB2 hoặc SMB3_00, không phải SMB3 (chỉ 3.1.1)."
+  CRT_FILTER: "Bộ lọc CRT"
+  HINT_CRT_FILTER: "Vẽ các dòng quét lên menu để màn hình phẳng trông như CRT. Game không bị thay đổi."
+  CLOCK_SECONDS: "Bật, kèm giây"
+  SHOW_TEMPERATURE: "Nhiệt độ máy"
+  HINT_SHOW_TEMPERATURE: "Hiện nhiệt độ của máy (cảm biến của bộ điều khiển CD/DVD) trong menu Start và ở nơi chủ đề đặt. Một số máy không báo số này."
+  MODE10: "Chế độ 10"
+  HINT_MODE10: "Chỉ Neutrino -- đọc đĩa nhanh (-gc=0). Có thể giúp game bị giật hoặc tải chậm"
+  SHOW_CLOCK_MENUS: "Đồng hồ"
+  HINT_SHOW_CLOCK_MENUS: "Hiện giờ trong menu Start, và ngày giờ trên menu chính ở nơi chủ đề đặt (DateTimeText). Dùng múi giờ trong Ngày và giờ."
+  LANG_CACHE_ASK: "Giữ một bản sao của ngôn ngữ này để dùng khi không có mạng?"
+  LANG_CACHE_FAILED: "Chưa sao chép được ngôn ngữ. Hãy kiểm tra dung lượng trống hoặc chép ngôn ngữ vào cạnh ELF. Lựa chọn của bạn vẫn giữ nguyên."
+  LANG_CACHE_FONT_MISSING: "Đã lưu ngôn ngữ, nhưng chưa lưu được phông chữ của nó. Khi không có mạng có thể thiếu ký tự. Hãy chép phông chữ vào cạnh tệp ngôn ngữ."
+  LANG_CACHE_FONT_ASK: "Sao chép cả phông chữ riêng của nó? Chọn Không để tiết kiệm chỗ; khi không có mạng có thể thiếu ký tự."
+  PANELCOLOR: "Khung menu"
+  HINT_PANELCOLOR: "Màu của các khung phía sau menu và danh sách. Khi bạn chưa đổi, nó theo Màu nền. Đặt lại màu sẽ trả về như vậy."
+  PANEL_OPACITY: "Độ đậm khung menu"
+  HINT_PANEL_OPACITY: "Khung phía sau menu và danh sách đậm đến mức nào. Thấp hơn thì thấy nền phía sau."
+  POPS_UDPFS_NET_ERR_IO: "Lỗi khi ghi cài đặt mạng UDPFS của POPSTARTER vào thẻ nhớ."
+  LAUNCH_NEUTRINO_DISC: "Chạy đĩa bằng Neutrino"
+  DISC_NEUTRINO_MISSING: "Không tìm thấy Neutrino. Hãy cài gói đầy đủ hoặc đặt Đường dẫn Neutrino ELF."
+  DISC_ESR_RUNTIME: "Các tệp ESR không đủ. Hãy cài gói Neutrino mới đầy đủ, gồm cả ba module ESR."
+  DISC_NEUTRINO_ARGS: "Tham số của đĩa không hợp với chế độ quang học hoặc quá dài. Hãy kiểm tra Cài đặt > Game PS2 > Neutrino."
+  PS1_ART_NAMING: "Cách đặt tên ảnh PS1"
+  HINT_PS1_ART_NAMING: "Both (mặc định) hiện ngay ảnh theo tên tệp và đọc ID đĩa của game đang chọn. GameID chỉ dùng ID đĩa. File/Folder Name dùng tên tệp hoặc thư mục."
+  PS1_ART_BOTH_CONFIRM: "Dùng cả hai cách đặt tên có thể phải tìm nhiều hơn. Bật Both?"
+  RETROPLORE_SETTINGS: "Cài đặt retrOPLore"
+  HINT_RETROPLORE_SETTINGS: "Đặt các chế độ tương thích cũ và tham số bổ sung cho game này."
+  RETROPLORE_SETTING_ARGS: "Đặt -gsm= hoặc -mc0=/-mc1= trong tham số bổ sung của retrOPLore."
+  RETROPLORE_SETTING_UNAVAILABLE: "Cài đặt này dành cho lõi OPL và Neutrino."
+  RA_FLUSH: "RA: đọc bộ nhớ chính xác"
+  HINT_RA_FLUSH: "Ghi bộ đệm dữ liệu vào RAM trước mỗi lần đọc RA; có thể làm chậm"
+  RA_PATCH_HARDCORE: "Bản vá bị tắt trong chế độ hardcore. Hãy tắt hardcore trong ứng dụng PC."
+  NET_UDPBD_OFF_HINT: "Thiết bị khối mạng đang tắt -- trước hết đặt Kết nối mạng thành Tự động hoặc Thủ công trong Thiết bị > Chế độ khởi động."
+  MANAGE_HIDDEN_GAMES: "Quản lý game đã ẩn"
+  HIDDEN_MANAGER_EMPTY: "Nguồn này không có game nào để ẩn."
+  HIDDEN_MANAGER_SAVED: "Đã cập nhật game đã ẩn (%d game ẩn)"
+  HIDDEN_MANAGER_SAVE_PROMPT: "Lưu thay đổi đối với game đã ẩn?"
+  HIDDEN_MANAGER_TOGGLE: "Đổi"
+  HIDDEN_MANAGER_SAVE: "Lưu"
+  HIDDEN_MANAGER_COUNT: "Đã ẩn %d / %d"
+  HIDDEN_LIST_READ_FAILED: "Không đọc được danh sách ẩn của một thiết bị, nên game của nó không có ở đây. Hãy thử lại khi thiết bị phản hồi."
+  HIDDEN_DEVICE_CHANGED: "Thiết bị đã thay đổi khi danh sách đang mở, nên không lưu gì vào đó."
+  HIDDEN_LIST_TOO_LONG: "Tệp hidden.txt của một thiết bị quá lớn: tối đa %d tên, mỗi tên tối đa %d ký tự, tổng cộng %d KB. Game của nó không có ở đây. Hãy thu nhỏ tệp trên PC rồi mở lại Quản lý game đã ẩn."
+  HIDDEN_LIST_UNREADABLE: "Không đọc được danh sách ẩn trên thiết bị của game, nên không có gì thay đổi. Hãy thử lại khi thiết bị phản hồi."
+  HIDDEN_LIST_NO_MEMORY: "Không đủ bộ nhớ cho mọi game, nên danh sách thiếu một số game. Lưu chỉ thay đổi những game được hiện."
+  DATE_TIME_AUTO: "Đặt khi khởi động"
+  HINT_DATE_TIME_AUTO: "Chỉnh đồng hồ của máy từ Internet mỗi khi RiptOPL khởi động, chạy ngầm. Không dùng được với UDPBD hoặc UDPFS."
+  POPS_UDPFS_NET_MISMATCH: "Cài đặt UDPFS của POPSTARTER trên thẻ nhớ không hợp với mạng này, nên game sẽ không tìm thấy máy chủ. Thẻ ghi PS2 %d.%d.%d.%d, RiptOPL dùng %d.%d.%d.%d. Dùng địa chỉ của RiptOPL cho cả POPSTARTER? Nếu chọn Không, game chạy với cài đặt trên thẻ."
+  POPS_UDPFS_SERVER_MISMATCH: "Cài đặt UDPFS của POPSTARTER trên thẻ nhớ trỏ tới máy chủ khác, nên có thể không tìm thấy game. Thẻ ghi máy chủ %d.%d.%d.%d, RiptOPL đang kết nối với %d.%d.%d.%d. Dùng máy chủ của RiptOPL cho cả POPSTARTER? Nếu chọn Không, game chạy với cài đặt trên thẻ."
+  RA_PCGAMES: "Game từ PC (thử nghiệm)"
+  HINT_RA_PCGAMES: "Chạy game từ ứng dụng PC xeRAbora qua mạng (UDPFS)"
+  RA_PC_STARTING: "Đang chạy game từ PC"
+  RA_PC_START_FAILED: "Không chạy được game"
+  MMCE_GAMEID_NEUTRINO_CARD_WARNING: "GameID có thể khiến không truy cập được các tệp Neutrino trên thẻ nhớ này. Nếu khởi chạy thất bại, hãy chuyển Neutrino sang thiết bị khác hoặc tắt GameID."
+  IGR_HDD_PATH_INVALID: "Đường dẫn IGR của HDD trong không đúng định dạng. Dùng hdd0:<phân vùng>:pfs:/path.elf cho APA hoặc ata0:/path.elf cho HDD exFAT. IGR sẽ quay về trình duyệt PS2."
+  IGR_HDD_DRIVERS_MISSING: "Bản này không có trình điều khiển HDD trong cho đường dẫn IGR đó. Hãy dùng RiptOPL đầy đủ, RiptOPLite có HDD, hoặc đường dẫn mc0:/ hay mass:/. IGR sẽ quay về trình duyệt PS2."
+  UDPFS_SERVER: "Máy chủ UDPFS"
+  HINT_UDPFS_SERVER: "Địa chỉ IP của máy chủ UDPFS, không bắt buộc. Để 0.0.0.0 để tự tìm. Game chạy bằng Neutrino luôn dùng máy chủ trả lời đầu tiên."
+  UDPFS_SERVER_CHANGED: "Game chưa được chạy: một máy chủ UDPFS khác đã trả lời trong lúc chuẩn bị. Hãy nhập địa chỉ máy chủ của bạn vào mục Máy chủ UDPFS trong Cài đặt > Mạng rồi thử lại."
+  MMCE_BOOTCARD: "Nạp BootCard MMCE"
+  MMCE_BOOTCARD_LOADED: "Đã nạp BootCard"
+  MMCE_BOOTCARD_NO_CARD: "Không có thẻ MMCE nào trả lời"
+  NEUTRINO_DRIVE_LEFT_OUT: "Trò chơi khởi động mà không có tệp HDD ảo này. Tệp phải nằm trên cùng thiết bị với trò chơi, và thiết bị đó không thể là HDD trong, SMB hoặc NFS."
+  NEUTRINO_HDD: "HDD ảo"
+  HINT_NEUTRINO_HDD: "Cho trò chơi này một ổ cứng PS2, dành cho số ít trò chơi dùng ổ cứng: tệp HDD/hdd0.img trên chính thiết bị của trò chơi. Nếu thiếu, RiptOPL đề nghị tạo tệp (không có trên MMCE). Không dùng được trên HDD trong, SMB hoặc NFS."
+  NEUTRINO_DRIVE_CREATE: "Tệp HDD ảo của trò chơi này chưa có. Tạo một ổ trống 40 GB? Không có nó, trò chơi khởi động mà không có ổ cứng."
+  NEUTRINO_DRIVE_CREATING: "Đang tạo HDD ảo..."
+  NEUTRINO_DRIVE_NOT_CREATED: "HDD ảo chưa được tạo nên trò chơi khởi động mà không có nó. Cần 40 GB trống. Trên ổ USB, SD hoặc iLink, phần trống đó phải liền một khối và ổ phải là exFAT."
+  PADEMU_DS4_CLONE: "Cách khắc phục DS4 giả"
+  HINT_PADEMU_DS4_CLONE: "Khởi động DS4 giả theo cách PC làm. Khi đặt Toàn cục, nó cũng áp dụng cho các menu của RiptOPL."
+  EMBER_MMCE_GAMEID: "GameID của Ember tới MMCE"
+  HINT_EMBER_MMCE_GAMEID: "Trò chơi Ember cũng gửi GameID tới các thẻ MMCE đã chọn trong Gửi GameID khi khởi chạy, rồi thẻ chuyển sang thẻ nhớ của trò chơi đó. Không cần khi Ember vẫn lưu vào tệp thẻ riêng của nó."

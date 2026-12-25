@@ -318,14 +318,6 @@ void itemExecToggleView(struct menu_item *curMenu)
     // libViewStageAdvance already marks this page dirty, including at the device root.
     // Do not mark it as an explicit refresh: a completed source may reuse its PS1 rows.
 
-    // Every cover already queued belongs to the view being discarded, and none of them will be
-    // cancelled on their own: the loader's per-row cancellation keys on a row having scrolled away,
-    // and here nothing scrolls -- the old rows keep being drawn until the rebuild below lands, so
-    // their stamps stay fresh. They are FIFO ahead of that rebuild and art shares the single ioman
-    // worker with it, so without this the device has to serve every cover of the OLD list before the
-    // NEW one can even be built. That is why the page took so long to become correct.
-    cacheDropQueuedArt();
-
     sfxPlay(SFX_CONFIRM);
 
     // Favorites has five stops (PS2 -> PS1 -> ELF -> All -> Recent), so the toast names the
@@ -388,8 +380,6 @@ void itemExecSquare(struct menu_item *curMenu)
     if (curMenu->current && curMenu->current->item.isFolder)
         return;
     if (curMenu->current && gTheme->infoElems.first) {
-        // Drop any stale in-flight cover from an earlier selection before Info artwork queues.
-        cacheAbortStaleFocusArt();
         // #Size is skipped while scrolling so the badges paint instantly; resolve it now (async).
         // menuRequestInfoSize decides which rows need it (and is re-run on every info-page move).
         // PS1 rows are measured under their PS1 root and cached, so a revisit costs no IO.

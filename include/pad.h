@@ -72,4 +72,7 @@ void padGetActuatorDiag(int *act0, int *aligned0, int *act1, int *aligned1);
  * knows nothing of the network. */
 void padSetRemoteSource(unsigned int (*source)(void));
 
+/** DS4 clone start-up for the menu pad driver, from the saved global PADEMU settings. */
+void padApplyDs4CloneFromConfig(void);
+
 #endif

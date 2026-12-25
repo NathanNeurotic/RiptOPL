@@ -43,7 +43,7 @@ private:
     int terminate_ = 0;
     int lines_ = 0;
     // Wrapped once up front, not per frame: the result depends only on the text and the screen width.
-    char wrapped_[512];
+    char wrapped_[1024];
 };
 
 // "REBOOT IOP?": 1 = yes, 0 = no, -1 = cancel.

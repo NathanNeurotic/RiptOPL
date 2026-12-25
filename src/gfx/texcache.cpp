@@ -12,15 +12,12 @@
 #include "include/renderman.h"
 #include "include/tar.h"
 #include "include/gamesource.h"
-#include "include/pad.h"        // getKeyPressed -- the SIO2 nav gate, GUI thread only
-#include "include/sound.h"      // BGM low-water admission: don't start art while audio reserve is critical
 #include "include/bdmsupport.h" // bdmModeIsSIO2 -- is this cover on the pad's bus?
 #include "include/appsupport.h" // appGetArtMode -- APP rows are proxies for another device
 #include "include/favsupport.h" // favGetArtMode -- so are FAV rows
 #include "include/hddsupport.h" // hddGetArtArchivePath -- exact HDD tar home
 #include <stdint.h> // uintptr_t
-#include <kernel.h>
-#include <delaythread.h> // DelayThread -- must be included explicitly, it is not pulled in by kernel.h
+#include <delaythread.h>
 
 void cacheClearItem(cache_entry_t *item, int freeTxt)
 {
@@ -245,8 +242,7 @@ void cacheDestroyCache(image_cache_t *cache)
     free(cache);
 }
 
-// Does this cover ride SIO2 -- the CONTROLLER'S OWN BUS? MX4SIO today; MMCE joins it the moment
-// checklist item 1 lands, which is why MMCE_MODE is already tested here.
+// Does this cover ride SIO2 -- the CONTROLLER'S OWN BUS?
 //
 // Resolved on the GUI THREAD at enqueue, never on the worker: answering it reaches into the
 // support's private device data, and a background rescan rewrites that underneath. One byte copied
@@ -274,10 +270,7 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
             mode = src;
     }
 
-    if (isMmceMode(mode))
-        return 1;
-
-    return bdmModeIsSIO2(mode);
+    return isMmceMode(mode) ? ART_BUS_MMCE : bdmModeIsSIO2(mode) ? ART_BUS_MX4SIO : ART_BUS_OTHER;
 }
 
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same
@@ -326,28 +319,9 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
     return 0;
 }
 
-// Abort every background still queued or loading for a game other than `value`. Scans EVERY slot:
-// initMutableImage floors each per-game art cache at 2, so the `cache->count_ == 1` guard this used to
-// sit behind made it dead code, and an abandoned background kept its decode running in front of the
-// next cover (#772). Marking it aborted rather than dropping it keeps one owner for the request: the
-// worker releases it on its own terms, whether it is still queued or already inside the read.
-void cacheAbortOtherBackgrounds(image_cache_t *cache, const char *value)
+void cacheUpdateSelectedFocus(item_list_t *list, const char *name)
 {
-    int i;
-
-    DIntr();
-    for (i = 0; i < cache->count_; i++) {
-        cache_entry_t *entry = &cache->content_[i];
-        if (entry->qr != NULL && entry->key[0] != '\0' && strcmp(entry->key, value) != 0)
-            ((load_image_request_t *)entry->qr)->abortRequested = 1;
-    }
-    EIntr();
-}
-
-void cacheUpdateSelectedFocus(item_list_t *list, const char *name, int isPriority)
-{
-    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
-        gArtW.updateFocus(list, name);
+    gArtW.updateFocus(list, name);
 }
 
 unsigned int cacheArtFocusEpoch(void)
@@ -373,20 +347,20 @@ bool ImageCache::isKnownAbsent(int cacheId, int uid) const
     return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 && entry->failEpoch == gArtW.failEpoch;
 }
 
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int isPriority, bool updateFocus, bool keepMissKey)
+// This frame wants the slot's picture, loaded or still loading. Its first word on how soon counts; drawing the same
+// picture again can only make it sooner.
+static void cacheWanted(cache_entry_t *entry, int rank)
 {
-    int i, rtime;
+    if (entry->lastUsed != guiFrameId || rank < entry->rank)
+        entry->rank = rank;
+    entry->lastUsed = guiFrameId;
+}
+
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey)
+{
+    int i;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
         return NULL;
-
-    // A priority request is the highlighted cover. Move the global focus before ANY cache fast-path
-    // return so even a cover that is already resident immediately invalidates queued lookahead from
-    // the selection we just left.
-    const bool lookahead = isPriority == ART_REQUEST_LOOKAHEAD;
-    if (lookahead)
-        isPriority = 0;
-    if (isPriority && updateFocus)
-        gArtW.updateFocus(list, value);
 
     // NO memo lookup here. This function runs for EVERY art element on screen EVERY frame --
     // including covers that are already loaded and rendering -- and the memo check costs a
@@ -415,20 +389,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             cache_entry_t *entry = &cache->content_[*cacheId];
             if (entry->sourceMode == list->mode && entry->UID == *UID) {
                 if (entry->qr) {
-                    // Still loading -- but mark it as still WANTED. This stamp is the only evidence
-                    // the worker has that anyone is still looking at this row (see cacheLoadImage).
-                    entry->lastUsed = guiFrameId;
-                    load_image_request_t *req = (load_image_request_t *)entry->qr;
-                    if (req != NULL) {
-                        // Any pending cover touched by THIS frame is still useful to the new
-                        // selection neighborhood. Adopt it into the current generation even when
-                        // it is merely a neighbour; only the highlighted cover gets queue promotion.
-                        // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
-                        // the OLD generation and the worker discarded work the new frame still wanted.
-                        req->focusEpoch = gArtW.focusEpoch;
-                        if (isPriority && !(req->sio2 && gArtQ.navActive()))
-                            gArtQ.promote(req);
-                    }
+                    cacheWanted(entry, rank);
                     return NULL;
                 } else if (entry->lastUsed == 0) {
                     // A request started before cacheInvalidateFailMemo() can finish after it, parking
@@ -442,7 +403,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                         return NULL;
                     }
                 } else {
-                    entry->lastUsed = guiFrameId;
+                    cacheWanted(entry, rank);
                     return &entry->texture;
                 }
             }
@@ -474,18 +435,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                 if (entry->qr) { // already being loaded FOR US -- adopt it, do not queue a duplicate
                     *cacheId = i;
                     *UID = entry->UID;
-                    entry->lastUsed = guiFrameId;
-                    load_image_request_t *req = (load_image_request_t *)entry->qr;
-                    if (req != NULL) {
-                        // Any pending cover touched by THIS frame is still useful to the new
-                        // selection neighborhood. Adopt it into the current generation even when
-                        // it is merely a neighbour; only the highlighted cover gets queue promotion.
-                        // Without this, overlapping lookahead (+2 becomes +1 after one step) kept
-                        // the OLD generation and the worker discarded work the new frame still wanted.
-                        req->focusEpoch = gArtW.focusEpoch;
-                        if (isPriority && !(req->sio2 && gArtQ.navActive()))
-                            gArtQ.promote(req);
-                    }
+                    cacheWanted(entry, rank);
                     return NULL;
                 }
 
@@ -501,7 +451,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                 if (entry->texture.Mem != NULL) {
                     *cacheId = i;
                     *UID = entry->UID;
-                    entry->lastUsed = guiFrameId;
+                    cacheWanted(entry, rank);
                     return &entry->texture;
                 }
 
@@ -517,73 +467,34 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
     // on the GUI thread -- see cacheRequestIsSIO2 for why it cannot be done on the worker.
     int isSio2 = cacheRequestIsSIO2(list, value);
 
-    // THE IDLE GATE IS FOR SIO2 ONLY (MMCE and MX4SIO). master gates exactly the same way, on
-    // MMCE_MODE alone; the rebuild applied it to every device, and that is most of the "pop-in"
-    // feel -- on USB, HDD and the network transports nothing was even ASKED FOR until the user had
-    // been still for several frames, so art could not start arriving until after they stopped.
-    //
-    // The floor's original justification is gone, and it went with rebuild-152. It read: "the IO
-    // worker is priority 30 and the GUI/pad thread is 31, so the worker PREEMPTS rendering and
-    // input; the PNG decode is tens of ms of pure CPU and during it the menu stops sampling the
-    // pad." True while art rode the IO worker. Art now has its own thread at priority 64 -- BELOW
-    // the GUI -- so a decode cannot preempt rendering or input by construction. The lurch that
-    // motivated the floor is not reachable from this path any more.
-    //
-    // What remains true is bus contention, which priority does not fix: an MX4SIO cover and the pad
-    // share SIO2, and an MMCE cover shares the card bus. Those keep the gate, and artPop keeps
-    // refusing to START one while a direction is held.
-    if (isSio2) {
-        int artDelay = list->delay;
-        if (artDelay < ART_MIN_SETTLE_FRAMES)
-            artDelay = ART_MIN_SETTLE_FRAMES;
-        if (guiInactiveFrames < artDelay)
-            return NULL;
-    } else if (list->delay > 0 && guiInactiveFrames < list->delay) {
+    // A cover is asked for at once, scrolling or not, unless the user set a delay. Only MMCE always waits for a quiet pad.
+    int artDelay = list->delay;
+    if (isSio2 == ART_BUS_MMCE && artDelay < ART_MIN_SETTLE_FRAMES)
+        artDelay = ART_MIN_SETTLE_FRAMES;
+    if (guiInactiveFrames < artDelay)
         return NULL;
-    }
 
-    // LATEST SELECTION WINS on the background cache. A background queued or loading for a selection
-    // the user has already left holds its slot until it finishes, so the cover for where they ARE
-    // waits behind somebody else's scenery -- seconds, on the evidence above. The stale-stamp
-    // cancellation in cacheLoadImage cannot help, because the row it belongs to may still be on
-    // screen and still stamping.
-    if (!lookahead && cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
-        cacheAbortOtherBackgrounds(cache, value);
-
-    cache_entry_t *currEntry, *oldestEntry = NULL;
-    rtime = guiFrameId;
-
-    // WHILE A DIRECTION IS HELD, CLAIM ONLY SLOTS THAT COST NOTHING TO TAKE -- free ones and ones
-    // parked as absent. Never evict a decoded texture mid-scroll on SIO2/MMCE where bus contention
-    // with pad polling exists. USB, HDD, and SMB stream-evict smoothly without holding.
-    int navHoldsCache = isSio2 && gArtQ.navActive();
-
+    // The picture nobody needed for the longest time makes room; of those the last frame used, the one it needed least.
+    cache_entry_t *oldestEntry = NULL;
+    int taken = 0; // slots that cannot: still loading, or wanted by this frame already
     for (i = 0; i < cache->count_; i++) {
-        currEntry = &cache->content_[i];
-        if (currEntry->qr && lookahead)
-            return NULL;
-        if (currEntry->qr)
-            continue;
-        if (navHoldsCache && currEntry->lastUsed > 0)
-            continue; // holds a decoded image; leave it alone until the scroll stops
-        if (currEntry->lastUsed < rtime) {
-            oldestEntry = currEntry;
-            rtime = currEntry->lastUsed;
+        cache_entry_t *entry = &cache->content_[i];
+        if (entry->qr != NULL || entry->lastUsed == guiFrameId) {
+            taken++;
+        } else if (oldestEntry == NULL || entry->lastUsed < oldestEntry->lastUsed ||
+                   (entry->lastUsed == oldestEntry->lastUsed && entry->rank > oldestEntry->rank)) {
+            oldestEntry = entry;
             *cacheId = i;
         }
     }
 
-    // BACKPRESSURE, lock-free (see gArtQ.queued() above). Art is the one request type that is
-    // free to drop: the slot is never claimed, and the next frame simply asks again. Refusing to
-    // deepen an already-deep queue keeps the config save, the deferred menu rebuild and device
-    // init from starving behind hundreds of queued art reads on a slow device.
-    // NO QUEUE-DEPTH CAP, and no in-flight gate. uOPL and rebuild-66 -- the two builds hardware
-    // agrees are fast -- both enqueue every visible miss unconditionally, with no throttle of any
-    // kind, and this fork's art was the only one that was slow. The cap was added to stop art
-    // burying a config save; that is now handled where it belongs (the visible cover is a priority
-    // request that runs next, and background device rescans yield to pending art), so the throttle
-    // was pure latency. Refusing a request also cost more than it saved: a refusal resets the row's
-    // cacheId and the whole claim is redone next frame.
+    // Covers ahead of the screen leave two slots free, for what comes on screen next.
+    if (rank >= ART_RANK_AHEAD && rank < ART_RANK_LAST && taken >= cache->count_ - 2) {
+        *cacheId = -1;
+        return NULL;
+    }
+
+    // Every slot in use: nothing is claimed, and the next frame simply asks again.
     // gArtW.running is part of the gate: if the worker never started, nothing would ever clear qr and
     // the slot would be dead for the session. Better to draw no art than to poison the cache.
     if (oldestEntry && gArtW.running) {
@@ -621,26 +532,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         } else {
             req->artArchivePath = NULL;
         }
-        req->cacheUID = cache->nextUID_;
-        req->epoch = gArtW.epoch;           // the view this cover belongs to; see cacheDropQueuedArt()
-        req->failEpoch = gArtW.failEpoch;   // the generation an "absent" answer would belong to
-        req->focusEpoch = gArtW.focusEpoch; // selected-game neighborhood this speculative read serves
+        req->failEpoch = gArtW.failEpoch; // the generation an "absent" answer would belong to
         req->abortRequested = 0;
-        req->next = NULL;
-        req->prev = NULL;
-        req->queueEpoch = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread
         req->psbbn = 0;
-        if (isPriority)
-            req->tier = ART_TIER_PRIORITY;
-        else if (lookahead)
-            req->tier = ART_TIER_LOOKAHEAD;
-        else if (cache->suffix_ != NULL && strcmp(cache->suffix_, "COV") == 0)
-            req->tier = ART_TIER_VISIBLE;
-        else if (cache->suffix_ != NULL && strcmp(cache->suffix_, "BG") == 0)
-            req->tier = ART_TIER_BACKGROUND;
-        else
-            req->tier = ART_TIER_SECONDARY;
 
         cacheClearItem(oldestEntry, 1);
         oldestEntry->sourceMode = list->mode;
@@ -658,38 +553,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                 gArtW.keyTooLong++; // HUD: rows getting none of the reunion. See cache_entry_t.key.
         }
 
-        // BORN WANTED. cacheClearItem one line above just wrote the module's "this slot is free"
-        // sentinel -- lastUsed = -1 -- and the cancellation in cacheLoadImage reads that SAME field
-        // as an AGE: (u32)(guiFrameId - lastUsed). For -1 that evaluates to guiFrameId + 1, so from
-        // frame 20 of every session onward a request reached the worker already counting as "20+
-        // frames since anyone looked at this row" and was thrown away BEFORE it touched the device.
-        // One field carrying two meanings; the cancellation added the reader and there had never
-        // been a writer here to match it.
-        //
-        // It only bites when the queue is EMPTY, which is why it read as an idle-only fault. The IO
-        // worker is priority 32 and the GUI 31, so it cannot preempt -- it runs in the vsync gap
-        // inside the frame that queued the request, before the requester gets another draw pass to
-        // refresh the stamp at the entry->qr branch in cacheGetTexture. Anything the worker was
-        // already busy with pushes the request past that frame boundary, the requester re-stamps it,
-        // and it survives. That is the whole reason art appeared during boot and device rescans and
-        // then stopped the moment the menu settled.
-        //
-        // HARDWARE, debug HUD, sitting IDLE on a coverflow list with covers visibly on screen: 25
-        // video frames apart the art total went 22269 -> 22293 -- one request per frame, forever --
-        // while D stayed 59 and A stayed 0. The drop sits above both the active count and
-        // gArtW.done++, so nothing counted and no device read was ever issued: 22269 requests, zero
-        // loads. Coverflow's covers survived only because the draw path touches each key more than
-        // once per frame; the perpetual loser was the per-game Background, which asks ONLY when
-        // !cacheHasPendingArt() and therefore asks only in the exact state that guarantees a
-        // same-frame drain -- and could not even park itself as "absent", because parking requires a
-        // load that actually ran.
-        //
-        // Stamping here makes the test measure what its own comment says it measures: frames since
-        // the row was last DRAWN. A row that scrolls away still stops stamping and its request still
-        // dies at 20 frames, so the cancellation keeps doing its job -- it just stops shooting every
-        // request the instant it is made. guiFrameId is >= 1 inside any drawn frame (guiStartFrame
-        // increments before anything draws), so this can never write the 0 that means "load failed".
-        oldestEntry->lastUsed = guiFrameId;
+        cacheWanted(oldestEntry, rank);
 
         *UID = cache->nextUID_++;
 
@@ -698,13 +562,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         // switch would otherwise do.
         cache->activeRequests_++;
 
-        // artPush takes its own DIntr bracket and does the the queued count inside it. It cannot
-        // fail: no allocation, no queue cap. Priority requests push to the head of the FIFO unless
-        // an SIO2 request is being made while a direction is held (which falls back to tail to protect #340).
-        if (isPriority && !(req->sio2 && gArtQ.navActive()))
-            gArtQ.pushFront(req);
-        else
-            gArtQ.push(req);
+        gArtQ.push(req);
         cacheWakeArtWorker();
     }
 
@@ -713,13 +571,8 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 
 // The id-keyed probe with the name-keyed fallback (PS1 rows: RetroGEM disc id first, row name second).
 // The row has one (cacheId, UID) pair for both values.
-GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *cacheUid, char *id, char *name, int isPriority)
+GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *cacheUid, char *id, char *name, int rank)
 {
-    // The serial and filename are alternative artwork keys for ONE selected game.
-    // Changing focus between them cancels useful requests without any cursor movement.
-    if (isPriority && isPriority != ART_REQUEST_LOOKAHEAD)
-        gArtW.updateFocus(list, name);
-
     // Both values asked and parked absent in this fail generation: nothing to ask, no slot held.
     // The memo also names the id that was asked. When disc verification replaces that id, ask
     // for the new one; the name's absence alone must not answer for it.
@@ -739,7 +592,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // cover when it failed, over and over. Once the slot is evicted the row asks for the id again,
     // which is when id art added since shows up.
     if (cache->holdsFallback(*cacheId, *cacheUid, name)) {
-        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+        GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, rank);
         if (*cacheId == -2) {
             *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
             *cacheUid = cacheBothAbsentUid(id);
@@ -762,11 +615,10 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
                 else
                     *cacheUid = cacheBothAbsentUid(id);
             }
-            // Adopted pending work needs the same current focus generation and promotion
-            // as a normal cache hit. Otherwise the worker may cancel it before reading.
+            // Adopted pending work is asked for again like any other, or it would be dropped.
             if (*cacheId != -1) {
                 if (adopted == NULL && *cacheId >= 0)
-                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+                    return cacheGetTextureEx(cache, list, cacheId, cacheUid, name, rank);
                 return adopted;
             }
         }
@@ -776,7 +628,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // parked with no value attached), let reunion-by-value find the id's own slot.
     if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, id))
         *cacheId = -1;
-    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, isPriority, false);
+    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank);
     if (idTex != NULL)
         return idTex;
     if (*cacheId != -2) {
@@ -790,7 +642,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     // the slot untouched (a loading or resident name entry owns the slot).
     int parkId = *cacheId, parkUid = *cacheUid;
     *cacheId = -1;
-    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, isPriority, false);
+    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, rank);
     if (*cacheId == -1) {
         *cacheId = parkId;
         *cacheUid = parkUid;
@@ -835,5 +687,5 @@ int cacheRowPairsReady(int **ids, int **uids, int *capacity, unsigned int *rowGe
 
 GSTEXTURE *cacheGetTexture(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value)
 {
-    return cacheGetTextureEx(cache, list, cacheId, UID, value, 0);
+    return cacheGetTextureEx(cache, list, cacheId, UID, value, ART_RANK_ICON);
 }

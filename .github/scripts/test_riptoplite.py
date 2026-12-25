@@ -36,11 +36,7 @@ class DefinitionTests(unittest.TestCase):
                     for feature, (define, modules) in lite.MODULAR_FEATURES.items():
                         enabled = code != "CORE" and feature in code
                         self.assertEqual(enabled, define in main["defines"])
-                        # The menu MMCE driver is shared by X and M for SIO2 protection.
-                        # All other feature modules must still follow their own feature.
-                        self.assertEqual((modules - {"mmceman_fork"}) if enabled else set(),
-                                         (modules - {"mmceman_fork"}) & names)
-                    self.assertEqual("X" in code or "M" in code, "mmceman_fork" in names)
+                        self.assertEqual(modules if enabled else set(), modules & names)
                     self.assertEqual(lite.DVR if "H" in code and "S" in code else set(), lite.DVR & names)
                     self.assertEqual(network, "RIPTOPL_UPDATER" in main["defines"])
                     self.assertEqual(network, "mbedtls" in main["libs"])
@@ -119,7 +115,7 @@ def write_manifest(path, **fields):
 
 class ChannelTests(unittest.TestCase):
     VERSION = '#define OPL_VERSION "v1.2.0-Beta-4000-abcdef0-PS2BUILD-Korium-GCC"\n'
-    SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}, "ports": {"libogg": "def"}}
+    SUITE = {"ps2build_version": "ps2build 1", "components": {"ps2sdk": "abc"}}
 
     def make_root(self, root, sha, tamper=None, modular=None, missing_kit_file=None):
         kit = {**self.SUITE, "version": self.VERSION}
@@ -153,8 +149,8 @@ class ChannelTests(unittest.TestCase):
                         "version": self.VERSION.replace("Korium-GCC", f"{options['title']}-{lite.device_title(device)}-GCC")}
             if tamper == (edition, device):
                 manifest["source_commit"] = "b" * 40
-            elif tamper == ("ports", edition, device):
-                manifest["ports"] = {"libogg": "cached"}
+            elif tamper == ("components", edition, device):
+                manifest["components"] = {"ps2sdk": "cached"}
             elif tamper == ("version", edition, device):
                 manifest["version"] = manifest["version"].replace("4000", "4001")
             write_manifest(stage, **manifest)
@@ -277,7 +273,7 @@ class ChannelTests(unittest.TestCase):
     def test_a_build_with_another_sdk_suite_is_refused(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            self.make_root(root, "a" * 40, tamper=("ports", "lite", "usb"))
+            self.make_root(root, "a" * 40, tamper=("components", "lite", "usb"))
             with self.assertRaisesRegex(ValueError, "invalid lite build: lite/usb"):
                 publish_lite.assemble(root, "a" * 40)
 

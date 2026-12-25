@@ -240,10 +240,15 @@ Contributor:
     Launchstation's Crystal theme (`src/dash_bg.c`, BSD Zero Clause License). The
     seamless timing and launch convergence are implemented for RiptOPL's renderer.
 
-ps2build C++ edition:
+  - matcxz - the README navigation and collapsible sections contribution (PR #855).
 
-  - This repository, built on ps2build in collaboration with techwritescode.
-    https://git.techwritescode.dev/techwritescode/PSUManager
+  - Joivsami - the "Fake DS4 Workaround" option, which starts non-official DualShock 4 pads
+    the way a PC does, in the OPL menu and in PADEMU.
+
+SDK and toolchain:
+
+  - RiptOPL is built with the ps2build SDK and toolchain by techwritescode.
+    https://github.com/ps2build
 
 Special and sincere thanks to:
 
@@ -394,3 +399,5 @@ row has no confirmed public profile):
   Windows10User2       https://github.com/Windows10User2
   Rmarinho01           https://github.com/Rmarinho01
   MrSlopster           https://github.com/MrSlopster
+  matcxz               https://github.com/matcxz
+  Joivsami             https://github.com/Joivsami

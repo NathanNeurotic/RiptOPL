@@ -18,7 +18,7 @@ constexpr int ATLAS_MAX = 4;
 constexpr int ATLAS_WIDTH = 256;
 /// Atlas height in pixels
 constexpr int ATLAS_HEIGHT = 256;
-constexpr int FNT_MAX_COUNT = (16);
+constexpr int FNT_MAX_COUNT = 17; // 16 as in OPL, and the built-in face, which stays loaded
 constexpr int GLYPH_CACHE_PAGE_SIZE = 256;
 
 class FontSystem
@@ -123,7 +123,7 @@ private:
     FT_Library library_ = NULL;
     GSCLUT clut_ = {};
     font_t fonts_[FNT_MAX_COUNT] = {};
-    int fallbackFontId_ = FNT_ERROR;
+    int fallbackFontId_ = FNT_ERROR, builtinFontId_ = FNT_ERROR;
     // ONE LOCK FOR ALL FONT STATE (see the long note on lock() in fntsys.cpp).
     s32 semaId_ = 0;
 };

@@ -12,16 +12,6 @@ def read(rel):
     return (root / rel).read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
-# 1. Chunked staged fast-path read in textures.cpp checks texLoadAbortRequested() between chunks.
-tex = read("src/gfx/textures.cpp")
-stage_fn = tex[tex.index("static int texStageExternalFileIntoMemory("):]
-stage_fn = stage_fn[:stage_fn.index("\n}\n") + 3]
-fast_path = stage_fn[:stage_fn.index("capacity = TEX_MMCE_STAGE_READ_SIZE;")]
-if "while (staged < size)" not in fast_path or "texLoadAbortRequested()" not in fast_path:
-    failures.append("textures.cpp: SEEK_END fast path must read in chunks and poll texLoadAbortRequested()")
-if "if (want > TEX_MMCE_STAGE_READ_SIZE)" not in fast_path:
-    failures.append("textures.cpp: SEEK_END fast path must cap each read() RPC to TEX_MMCE_STAGE_READ_SIZE")
-
 # 2. The OSD history write goes through libmc, never the fileXio channel an art read can hold, so it no
 #    longer depends on the art worker; rom0:PS2LOGO (fileXio) still skips while the worker is abandoned.
 sys_cpp = read("src/platform/system.cpp")
@@ -31,7 +21,7 @@ if "if (strcmp(sysHistoryRecorded, filename) != 0)" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must write the late history record regardless of the art worker")
 if "if (EnablePS2Logo && !gArtAbandoned)" not in launch_fn:
     failures.append("system.cpp: sysLaunchLoaderElf must skip open(\"rom0:PS2LOGO\") when gArtAbandoned != 0")
-hist_fn = sys_cpp[sys_cpp.index("int sysAddHistoryRecord("):]
+hist_fn = sys_cpp[sys_cpp.index("void sysAddHistoryRecord("):]
 hist_fn = hist_fn[:hist_fn.index("\n}\n") + 3]
 if "gArtAbandoned" in hist_fn or "gArtWorkerBusy" in hist_fn:
     failures.append("system.cpp: sysAddHistoryRecord must not skip the history write for the art worker")
@@ -66,23 +56,16 @@ for needle in (
     if needle not in render_fn:
         failures.append(f"menusys.cpp menuRenderElements missing: {needle}")
 
-# 5. Stale slow COV abort + immediate stale abort on Info screen switch.
+# 5. The pictures a frame did not ask for are dropped, the one being read included, right after that frame was drawn:
+#    before the art worker, which only runs while the menu thread sleeps, can start another one of them.
 artload = read("src/gfx/artload.cpp")
-if "ART_STALE_COV_ABORT_US" not in artload or "void cacheAbortStaleFocusArt(void)" not in artload:
-    failures.append("artload.cpp: missing ART_STALE_COV_ABORT_US or cacheAbortStaleFocusArt")
 tick_fn = artload[artload.index("void cacheTickArt(void)"):]
 tick_fn = tick_fn[:tick_fn.index("\n}\n") + 3]
-if "artAbortStaleInFlight(gArtW.focusEpoch, 0, 1);" not in tick_fn:
-    failures.append("artload.cpp: cacheTickArt must abort stale covers that cross ART_STALE_COV_ABORT_US")
-prune_fn = artload[artload.index("void cachePruneStaleFocusArt("):]
-prune_fn = prune_fn[:prune_fn.index("\n}\n") + 3]
-if "artAbortStaleInFlight(keepFocusEpoch, 0, 0);" not in prune_fn:
-    failures.append("artload.cpp: cachePruneStaleFocusArt must defer timed COV abort until after adoption")
-menuitems = read("src/ui/menuitems.cpp")
-sq_fn = menuitems[menuitems.index("void itemExecSquare("):]
-sq_fn = sq_fn[:sq_fn.index("\n}\n") + 3]
-if "cacheAbortStaleFocusArt();" not in sq_fn:
-    failures.append("menuitems.cpp: itemExecSquare must call cacheAbortStaleFocusArt() before switching to Info")
+if "artDrop(artUnwanted);" not in tick_fn or "return req->entry->lastUsed != guiFrameId;" not in artload:
+    failures.append("artload.cpp: cacheTickArt must drop every request the frame just drawn did not ask for")
+gui = read("src/ui/gui.cpp")
+if not re.search(r"\n        show\(\);\n        cacheTickArt\(\);", gui[gui.index("void Gui::mainLoop("):]):
+    failures.append("gui.cpp: cacheTickArt() must follow the drawing of the screen at once")
 
 # 6. BGM refill yields between prio-31 chunks once safe cushion is buffered; gBgmInRead wraps real file I/O.
 bgm = read("src/core/bgm.cpp")
@@ -139,18 +122,13 @@ if "libsd_irx" not in launch_fn or launch_fn.index("libsd_irx") > launch_fn.inde
     failures.append("system.cpp: sysLaunchLoaderElf must ensure libsd_irx is loaded before cleareffects_irx")
 
 # 10. File Manager / Apps ELF handoff: skip fileXio probe when gArtAbandoned != 0, mark debug stages,
-#     settle MMCE filesystem after reset, and never return into destroyed UI after deinit().
+#     and never return into destroyed UI after deinit().
 elfldr = read("src/platform/elfldr_noreset.cpp")
 if "if (!gArtAbandoned && probeTarget(filename, diag) < 0)" not in elfldr:
     failures.append("elfldr_noreset.cpp: sysLoadELFCommon must skip probeTarget when gArtAbandoned != 0")
 for mark in ("LAUNCH_MARK_LOADER", "LAUNCH_MARK_EECORE_COPY", "LAUNCH_MARK_RPC_EXIT", "LAUNCH_MARK_EXEC"):
     if f"sysLaunchMark({mark});" not in elfldr:
         failures.append(f"elfldr_noreset.cpp: sysLoadELFCommon must emit {mark}")
-mmce = read("src/sources/mmcesupport.cpp")
-reset_fn = mmce[mmce.index("int MmceSupport::resetCards("):]
-reset_fn = reset_fn[:reset_fn.index("\n}\n") + 3]
-if "settleDeviceFs(dev);" not in reset_fn:
-    failures.append("mmcesupport.cpp: resetCards must settle MMCE filesystem after reset (0x9)")
 apps = read("src/sources/appsupport.cpp")
 fm_fn = apps[apps.index("void appLaunchElfPath("):]
 fm_fn = fm_fn[:fm_fn.index("\n}\n") + 3]

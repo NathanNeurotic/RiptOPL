@@ -16,7 +16,7 @@ extra detail.
 GSM lives in two places:
 
 * **Per game** — Triangle on a title → **Configure GSM**.
-* **Globally** — **GSM Defaults (All Games)** on *Settings → Game Launching*. This is what every
+* **Globally** — **GSM Defaults (All Games)** on *Settings → PS2 Games → Starting*. This is what every
   game with no GSM settings of its own inherits.
 
 The per-game page's first row, **Settings Mode** (stored as `$GSMSource`), decides which of those wins:
@@ -160,7 +160,7 @@ undo it**. Which setting to undo depends on where you set it.
 all lose the picture at once. That is the wider blast radius the 1080p confirmation warns about:
 
 1. Return to the browser.
-2. *Settings → Game Launching → **GSM Defaults (All Games)***.
+2. *Settings → PS2 Games → Starting → **GSM Defaults (All Games)***.
 3. Turn **GSM Selector** off there, or pick a conservative mode, and save.
 
 A game whose Settings Mode is **Per Game** keeps its own settings and is unaffected by the global one,
@@ -200,20 +200,17 @@ games. See [VCD.md](VCD.md).
 
 Two settings are easy to mistake for GSM options:
 
-* **Overscan** (*Settings → Interface*) trims the edges of the **RiptOPL menu**, not of games. It is a
+* **Overscan** (*Settings → Display → Screen*) trims the edges of the **RiptOPL menu**, not of games. It is a
   UI setting and is unrelated to the GSM H-POS/V-POS offsets.
-* **Video Mode** (*Settings → Interface*) sets the mode the **menu** runs in. GSM never affects it.
+* **Video Mode** (*Settings → Display → Screen*) sets the mode the **menu** runs in. GSM never affects it.
 
 ---
 
 ## Notes for builders
 
-Two names are involved, and they are not the same thing. **`GSM1080P` is the Makefile variable**; it
-defaults to `1`, and when set the `Makefile` adds **`-DGSM_1080P`** — the preprocessor macro the code
-actually tests — to the EE build, and forwards `GSM1080P=1` on to `ee_core/Makefile`.
-
-So every shipped build has modes 29 and 30, and the list is a consistent 31 entries across published flavours.
-Building with `GSM1080P=0` drops both 1080p rows and shortens the list to 29 entries.
+`ps2.yaml` defines **`GSM_1080P`** for the menu (`riptopl`) and for the in-game core (`eecore`). Every shipped
+build has it, so modes 29 and 30 are always there and the list has 31 entries. Taking the define out of both
+targets drops the two 1080p rows and leaves 29.
 
 `In-game screenshots (IGS) require GSM to be enabled` — see [IGR.md](IGR.md#in-game-screenshots-igs).
 

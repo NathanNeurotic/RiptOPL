@@ -6,6 +6,7 @@
 #include "include/themes.h"
 #include "include/themeint.h"
 
+#include <algorithm>
 #include <string.h>
 #include <time.h>
 
@@ -23,8 +24,50 @@ static GSTEXTURE *ambientBackdropTexture()
     return NULL;
 }
 
+static bool launchPlayed;
+static int launchFrame;
+
+// A message during the start stands below the cover. The cover moves up for it (launchLift, 0 to 1) until the title
+// ends at launchTitleEnd, and back when the start goes on.
+static const int LIFT_FRAMES = 8;
+static float launchLift;
+static int launchTitleEnd;
+
+void Gui::drawLaunchPicture()
+{
+    const int rest = gGuiScreenHeight * 7 / 10; // no higher than this, the cover stays where it is
+    rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, 0x80));
+    menuRenderLaunchCover(1.0f, rest - (int)((rest - launchTitleEnd) * plasma_.ease(launchLift)));
+}
+
+int Gui::drawLaunchPage(int lines)
+{
+    const int hints = 410;
+    launchTitleEnd = std::min(gGuiScreenHeight * 7 / 10, hints - 12 - lines * MENU_ITEM_HEIGHT);
+    // The whole move comes before the message: one that is drawn once, with work behind it, gets no second frame.
+    while (launchLift < 1.0f) {
+        launchLift = std::min(launchLift + 1.0f / LIFT_FRAMES, 1.0f);
+        drawLaunchPicture();
+        endFrame();
+        startFrame();
+    }
+    drawLaunchPicture();
+    return (launchTitleEnd + hints) / 2;
+}
+
 void Gui::playLaunchTransition()
 {
+    if (launchPlayed) { // the picture is up; put the cover back in both buffers when a message took its place
+        for (int still = guiLaunchFrameHeld() ? 2 : 0; still < 2;) {
+            still += launchLift == 0.0f;
+            launchLift = std::max(launchLift - 1.0f / LIFT_FRAMES, 0.0f);
+            startFrame();
+            drawLaunchPicture();
+            endFrame();
+        }
+        launchFrame = guiFrameId;
+        return;
+    }
     lock();
     const bool converge = gEnableAmbientEffects && ambientBackdropTexture() != NULL;
     unlock();
@@ -61,18 +104,16 @@ void Gui::playLaunchCover()
             gScreens.holdContentFade(0x80);
         }
         rmDrawRect(0, 0, gGuiScreenWidth, gGuiScreenHeight, GS_SETREG_RGBA(0, 0, 0, (int)(in * 0x80)));
-        menuRenderLaunchCover(in);
+        menuRenderLaunchCover(in, gGuiScreenHeight);
         endFrame();
     }
 }
-
-static bool launchPlayed;
-static int launchFrame;
 
 void guiMarkLaunchTransitionPlayed(int played)
 {
     launchPlayed = played != 0;
     launchFrame = guiFrameId;
+    launchLift = 0.0f;
 }
 
 bool guiLaunchTransitionPlayed()

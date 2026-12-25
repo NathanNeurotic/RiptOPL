@@ -41,6 +41,9 @@
 
 #define CMD_WAIT_RESP_TIMEOUT (100U)
 #define WAIT_IDLE_TIMEOUT     (50U)
+/* The search for a card comes back every second. Without a card each reset waits its full time, and the controllers
+ * share this bus: 50 of them kept it for a fifth of every second, and quick presses were lost. */
+#define SEARCH_IDLE_TIMEOUT   (5U)
 #define MAX_RETRIES            4
 
 #define CMD_CRC_OFFSET        5
@@ -154,7 +157,7 @@ uint16_t spisd_read_status_register()
 
 int spisd_init_card()
 {
-    uint16_t timeout = WAIT_IDLE_TIMEOUT;
+    uint16_t timeout = sdcard.initialized ? WAIT_IDLE_TIMEOUT : SEARCH_IDLE_TIMEOUT;
     uint8_t response = 0;
     uint8_t buffer[6];
 
@@ -174,8 +177,7 @@ int spisd_init_card()
 
     do {
         response = spisd_send_cmd(CMD0, 0);
-        timeout--;
-    } while ((response != SPISD_R1_IDLE_FLAG) && timeout > 0);
+    } while (response != SPISD_R1_IDLE_FLAG && --timeout > 0);
 
     if (!timeout) {
         M_DEBUG("ERROR: CMD0 returned 0x%x, exp: 0x1\n", response);
@@ -586,9 +588,13 @@ int spisd_read(struct block_device *bd, uint64_t sector, void *buffer, uint16_t 
     uint16_t results = 0;
     uint16_t retries = 0;
 
+    /* The command has 32 bits, for sectors or on older cards for bytes. A damaged file system can ask for
+     * more: cut to them it is another sector. */
+    const uint64_t end = sdcard.card_type == CARD_TYPE_SDV2HC ? 0x100000000ULL : 0x800000;
+
     (void)bd;
 
-    if (count == 0)
+    if (count == 0 || sector >= end || count > end - sector)
         return 0;
 
     if ((uintptr_t)buffer & 3) {

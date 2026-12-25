@@ -21,9 +21,9 @@ You should change this into:
 
 If you want to test your changes:
 
-- run `make download_lng`
-- make your changes int `lng_src/*.yml`
-- run `make languages`
+- run `python3 tools/assets.py fetch`
+- make your changes in `lng_src/*.yml`
+- run `python3 tools/assets.py lang`
 - test generated file from `lng/lang_*.lng`.
 
 ## For developers
@@ -41,7 +41,7 @@ then you should update the base file like:
   string: '%d: Network startup error.'
 ```
 
-After running `make languages` propose your changes into [the language repo](https://github.com/ps2homebrew/Open-PS2-Loader-lang).\\
+After running `python3 tools/assets.py lang` propose your changes into [the language repo](https://github.com/ps2homebrew/Open-PS2-Loader-lang).\\
 Folder `lng_src` will contain updated files.
 
 It is not recommended to rename or remove already existing strings.\\
@@ -66,7 +66,7 @@ translations:
   NEUTRINO_PATH: Chemin ELF Neutrino
 ```
 
-During `make languages`, after each upstream `lng_src/<Language>.yml` is merged against
+During `python3 tools/assets.py lang`, after each upstream `lng_src/<Language>.yml` is merged against
 `lng/tmpl/_base.yml`, `tools/lang_compiler.py --overlay_translation_yml` applies the matching
 `lng/fork/<Language>.yml`:
 
@@ -90,5 +90,5 @@ very welcome. To fix or add one:
 
 1. Edit `lng/fork/<Language>.yml` (use the English values in `lng/tmpl/_base.yml` as the source).
    Keep technical terms / acronyms / file paths / flags and `%s` `%d` `%i` format specifiers verbatim.
-2. Run `make languages`.
+2. Run `python3 tools/assets.py lang`.
 3. Check the result in `lng/lang_<Language>.lng`.

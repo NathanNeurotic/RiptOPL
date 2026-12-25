@@ -20,8 +20,8 @@ Use a disk exposing **512-byte logical sectors**. A 512e disk has 4 KiB physical
 
 1. Create an MBR or GPT partition table and an exFAT volume on your PC. Use the formatter's **Default** allocation-unit size.
 2. Create `DVD` and `CD` at the volume root. Put DVD game images in `DVD/` and CD game images in `CD/`. For example, `DVD/SLUS_203.12.Game Name.iso` follows the established OPL naming format. Keep the complete image rather than splitting it for FAT32's file-size limit.
-3. In **Settings → Game Sources**, enable **BDM Devices Start Mode** and **Internal HDD (exFAT)**. The separate **HDD (APA) Start Mode** controls APA game partitions; it is not required to enumerate a plain exFAT disk.
-4. Leave **BDM Prefix Path** empty when `CD/` and `DVD/` are at the root. A prefix of `OPL` instead searches `OPL/CD/` and `OPL/DVD/`. The prefix applies to PS2 game scans on BDM sources, so check its effect on other attached devices too. PS1 VCD scans ignore this prefix: keep VCDs in the device-root `POPS/` directory, not `OPL/POPS/`.
+3. In **Settings → Devices → Start modes**, enable **BDM Devices Start Mode** and **Internal HDD (exFAT)**. The separate **HDD (APA) Start Mode** controls APA game partitions; it is not required to enumerate a plain exFAT disk.
+4. Leave **BDM Prefix Path** empty when `CD/` and `DVD/` are at the root. A prefix of `OPL` instead searches `OPL/CD/` and `OPL/DVD/`. A drive that has no game there but some at its root is used from its root, covers and per-game settings included. Settings that PS1 games got in `OPL/CFG/` are not read then: copy them to `CFG/` at the root to use them there. The two copies are separate from then on: a setting changed in one folder is not changed in the other, and `OPL/` is used again once a PS2 game is there. With **Browse Folders in Game List** on, a folder inside `OPL/CD/` or `OPL/DVD/` counts as a game. The prefix applies to PS2 game scans on BDM sources, so check its effect on other attached devices too. PS1 VCD scans ignore this prefix: keep VCDs in the device-root `POPS/` directory, not `OPL/POPS/`.
 5. Open the HDD (exFAT) BDM game list. The default startup page only chooses which list opens first; it does not move games between the APA and BDM lists. Save settings when the setup is correct.
 
 The internal exFAT HDD mounts into the shared `massN:` namespace. `mass0:` does **not** always mean USB: numbers depend on mount order. For a Neutrino custom path, the typed `ata:/neutrino/neutrino.elf` alias identifies internal ATA storage more reliably than a fixed slot number.
@@ -87,7 +87,7 @@ For missing games, check the **exFAT BDM list**, its transport/start settings an
 Check the game list and path before changing the disk:
 
 1. Verify you are viewing the **BDM HDD (exFAT)** source, rather than the APA HDD source. Both use an HDD icon.
-2. Check BDM start mode, the internal-HDD transport toggle, and **BDM Prefix Path**. An old configuration can point at a subfolder even when your files are at the root.
+2. Check BDM start mode, the internal-HDD transport toggle, and **BDM Prefix Path**. An old configuration can point at a subfolder even when your files are at the root: games at the root are listed only while the subfolder holds none. A changed prefix is read as soon as the settings are applied; themes and languages under it may need a restart.
 3. Check the actual `DVD/` and `CD/` contents, image names/extensions, and the selected PS2/PS1 view. A VCD in `POPS/` or an Ember game in `EMBER/games/` belongs in the PS1 view.
 4. Refresh the source after applying settings. If the disk does not mount at all, check its partition/filesystem and sector size separately from game enumeration.
 5. Record the exact build suffix, core, settings and unchanged disk layout when comparing builds. Back up your settings before trying a clean configuration; deleting all settings loses useful evidence and is not a required installation step.

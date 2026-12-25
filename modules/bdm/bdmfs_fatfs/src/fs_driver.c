@@ -347,8 +347,6 @@ static int fs_open(iop_file_t *fd, const char *name, int flags, int mode)
     BYTE f_mode = FA_OPEN_EXISTING;
     FATFS_FS_DRIVER_NAME_ALLOC_ON_STACK_DEFINITIONS(name);
 
-    (void)mode;
-
     vol = fs_driver_resolve_volume(fd->device->name, fd->unit);
     if (vol < 0)
         return -ENXIO;
@@ -379,7 +377,15 @@ static int fs_open(iop_file_t *fd, const char *name, int flags, int mode)
     if ((flags & (O_CREAT | FIO_O_EXCL)) == (O_CREAT | FIO_O_EXCL))
         f_mode = (f_mode & (FA_READ | FA_WRITE)) | FA_CREATE_NEW;
 
+    // RiptOPL: the menu may know where the file is in its folder (BDM_IOCTL_LIST). Not found from there on, it is
+    // looked for from the top: the folder has changed since.
+    ff_find_from = (f_mode == FA_READ && (mode & BDM_OPEN_AT_MASK) == BDM_OPEN_AT) ? mode & ~BDM_OPEN_AT_MASK : 0;
     ret = f_open(fd->privdata, modified_name, f_mode);
+    if (ret != FR_OK && ff_find_from != 0) {
+        ff_find_from = 0;
+        ret = f_open(fd->privdata, modified_name, f_mode);
+    }
+    ff_find_from = 0;
 
     if (ret != FR_OK) {
         fd->privdata = NULL;
@@ -580,6 +586,7 @@ static int fs_dclose(iop_file_t *fd)
 
     if (fd->privdata) {
         ret = f_closedir(fd->privdata);
+        ((DIR *)fd->privdata)->obj.fs = NULL; // RiptOPL: FatFs keeps it if the drive is gone, and the structure stays taken
         fd->privdata = NULL;
     }
 
@@ -937,6 +944,17 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
             ret = f_truncate(file);
             ret = (ret == FR_OK) ? BDM_IOCTL_TRUNCATE : -ret;
             break;
+        case BDM_IOCTL_RESERVE: // RiptOPL: the whole file in one free piece, nothing written (vmc_alloc.h)
+            if (data == NULL || datalen != sizeof(u64) || file->obj.fs == NULL) {
+                ret = -EINVAL;
+                break;
+            }
+            file->obj.fs->last_clst = 0; // look from the start: f_expand never finds a run across its starting point
+            ret = f_expand(file, *(u64 *)data, 1);
+            if (ret == FR_OK)
+                ret = f_sync(file);
+            ret = (ret == FR_OK) ? BDM_IOCTL_RESERVE : -ret;
+            break;
         case BDM_IOCTL_VOLID: { // RiptOPL: the volume this file was opened on (vmc_alloc.h)
             FATFS *vfs = file->obj.fs;
             // FatFs's validate(), static in ff.c: the mount the file was opened on still stands. A stick mounted in its
@@ -948,6 +966,29 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
             ret = fs_volume_id(vfs, rdata, rdatalen);
             if (ret == 0)
                 ret = BDM_IOCTL_VOLID;
+            break;
+        }
+        case BDM_IOCTL_LIST: { // RiptOPL: an open folder's next entries (vmc_alloc.h)
+            static FILINFO fno;
+            DIR *dir = (DIR *)file;
+            u32 *out = rdata;
+            unsigned int n;
+            if (!(fd->mode & FIO_O_DIROPEN)) {
+                ret = -EINVAL;
+                break;
+            }
+            for (n = 0; (n + 1) * 8 <= rdatalen; n++) {
+                u32 hash = 2166136261u;
+                const char *s;
+                out[n * 2 + 1] = BDM_OPEN_AT | dir->dptr;
+                ret = f_readdir(dir, &fno);
+                if (ret != FR_OK || fno.fname[0] == '\0')
+                    break;
+                for (s = fno.fname; *s; s++)
+                    hash = (hash ^ (u8)(*s >= 'a' && *s <= 'z' ? *s - 32 : *s)) * 16777619u;
+                out[n * 2] = hash;
+            }
+            ret = (ret == FR_OK) ? (int)(BDM_IOCTL_LIST + n) : -ret;
             break;
         }
         case USBMASS_IOCTL_RENAME:

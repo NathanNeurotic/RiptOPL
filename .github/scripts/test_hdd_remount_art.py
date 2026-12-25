@@ -110,6 +110,8 @@ with tempfile.TemporaryDirectory(prefix='hdd-remount-art-') as temp:
         shutil.copy(ROOT / 'include' / name, t / 'include' / name)
     (t / 'include/opl.h').write_text('')
     (t / 'include/ioman.h').write_text('#define LOG(...) ((void)0)\n')
+    (t / 'fileXio_rpc.h').write_text(''.join(f'static inline int fileXio{name} {{ return -1; }}\n' for name in (
+        'Dopen(const char *)', 'Dclose(int)', 'Ioctl2(int, int, void *, unsigned, void *, unsigned)')))  # mass* only
     (t / 'kernel.h').write_text(r'''
 #include <dirent.h>
 #include <string.h>
@@ -123,7 +125,7 @@ static inline DIR *pfsOpendir(const char *path) { return opendir(strncmp(path, "
     (t / 'ART/SLUS_999.99_COV.png').write_text('x')
     (t / 'main.cpp').write_text(program, encoding='utf-8')
     exe = t / 'remount'
-    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-variable', '-I', str(t), str(t / 'main.cpp'),
+    subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-variable', '-I', str(t), '-I', str(ROOT), str(t / 'main.cpp'),
                     str(ROOT / 'src/gfx/artindex.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], cwd=temp, check=True)
 print('ok   hddMountSupportHome: a remount drops the pfs listings before covers are asked for again; a live mount keeps them')

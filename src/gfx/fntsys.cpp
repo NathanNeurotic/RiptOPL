@@ -451,6 +451,7 @@ void FontSystem::init()
     fallbackFontId_ = FNT_ERROR;
 
     loadDefault(NULL);
+    builtinFontId_ = loadFile(NULL, FNTSYS_DEFAULT_SIZE); // stays when a translation's font replaces the default one
 }
 
 // Keep this font independent of language and theme switching. Missing optional
@@ -534,7 +535,7 @@ void FontSystem::end()
     lock();
     for (id = 0; id < FNT_MAX_COUNT; ++id)
         deleteSlot(&fonts_[id]);
-    fallbackFontId_ = FNT_ERROR;
+    fallbackFontId_ = builtinFontId_ = FNT_ERROR;
     unlock();
 
     // deinit freetype system
@@ -596,25 +597,28 @@ int FontSystem::glyphAtlasPlace(font_t *font, fnt_glyph_cache_entry_t *glyph)
 /** Internal method. Makes sure the bitmap data for particular character are pre-rendered to the glyph cache */
 fnt_glyph_cache_entry_t *FontSystem::cacheGlyph(font_t *font, uint32_t gid)
 {
-    // Select a second face only for characters missing from the active font.
-    // The font mutex is held by every caller, including measurement. No I/O
-    // and no font switching occurs on the frame-rendering path.
-    if (gid >= 0x80 && fallbackFontId_ > FNT_DEFAULT &&
-        fallbackFontId_ < FNT_MAX_COUNT && font != &fonts_[fallbackFontId_] &&
-        fonts_[fallbackFontId_].isValid && fonts_[fallbackFontId_].face != NULL &&
-        font->face != NULL && FT_Get_Char_Index(font->face, gid) == 0 &&
-        FT_Get_Char_Index(fonts_[fallbackFontId_].face, gid) != 0)
-        font = &fonts_[fallbackFontId_];
-    // Then the menu font, which a translation replaces with its own: theme fonts (the built-in theme
-    // draws the title bar and tabs in Roboto) have no Japanese, so a Japanese UI showed boxes there.
-    else if (gid >= 0x80 && font != &fonts_[FNT_DEFAULT] && fonts_[FNT_DEFAULT].isValid &&
-             fonts_[FNT_DEFAULT].face != NULL && font->face != NULL && FT_Get_Char_Index(font->face, gid) == 0 &&
-             FT_Get_Char_Index(fonts_[FNT_DEFAULT].face, gid) != 0)
-        font = &fonts_[FNT_DEFAULT];
-
     // calc page id and in-page index from glyph id
     int pageid = gid / GLYPH_CACHE_PAGE_SIZE;
     int idx = gid % GLYPH_CACHE_PAGE_SIZE;
+
+    // Most characters end here. Loading any font empties every cache, so this never keeps a box a new font could draw.
+    if (glyphPageOk(font, pageid) && font->glyphCache[pageid][idx].isValid)
+        return &font->glyphCache[pageid][idx];
+
+    // Select a second face only for characters missing from the active font.
+    // The font mutex is held by every caller, including measurement. No I/O
+    // and no font switching occurs on the frame-rendering path.
+    if (gid >= 0x80 && font->face != NULL && FT_Get_Char_Index(font->face, gid) == 0) {
+        // In this order: the optional CJK font; the menu font, which a translation replaces with its own (theme fonts,
+        // such as the built-in theme's Roboto title bar, have no Japanese); the built-in font (Russian's has no « »).
+        const int slots[] = {fallbackFontId_, FNT_DEFAULT, builtinFontId_};
+        for (int slot : slots) {
+            if (slot >= 0 && fonts_[slot].isValid && fonts_[slot].face != NULL && FT_Get_Char_Index(fonts_[slot].face, gid) != 0) {
+                font = &fonts_[slot];
+                break;
+            }
+        }
+    }
 
     // do not call on every char of every font rendering call
     if (!glyphPageOk(font, pageid))
@@ -1102,6 +1106,8 @@ static int fntWrapPut(char *out, int outSize, int *wlen, const char *src, int n)
 
 int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
 {
+    // Widths add up in the font's own pixels: unscaled word by word, a line lost up to a pixel at every word and
+    // came out wider than innerW, so the drawing cut its last letters.
     int wlen = 0, lineW = 0, lines = 1;
     int spaceW;
     const char *p = text;
@@ -1111,7 +1117,7 @@ int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
     out[0] = '\0';
     if (text == NULL)
         return 0;
-    spaceW = rmUnScaleX(fntCalcDimensions(id, " "));
+    spaceW = fntCalcDimensions(id, " ");
 
     while (*p) {
         if (*p == '\n') { // an explicit newline in the source string is a hard break
@@ -1136,9 +1142,9 @@ int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
             char buf[256];
             memcpy(buf, word, len);
             buf[len] = '\0';
-            int wordW = rmUnScaleX(fntCalcDimensions(id, buf)); // the whole word, so kerning stays exact
-            if (wordW <= innerW) {
-                if (lineW > 0 && lineW + spaceW + wordW > innerW) {
+            int wordW = fntCalcDimensions(id, buf); // the whole word, so kerning stays exact
+            if (rmUnScaleX(wordW) <= innerW) {
+                if (lineW > 0 && rmUnScaleX(lineW + spaceW + wordW) > innerW) {
                     fntWrapPut(out, outSize, &wlen, "\n", 1);
                     lines++;
                     lineW = 0;
@@ -1171,8 +1177,8 @@ int fntWrapText(int id, const char *text, int innerW, char *out, int outSize)
                 n = 1;
             memcpy(glyph, q, n);
             glyph[n] = '\0';
-            int glyphW = rmUnScaleX(fntCalcDimensions(id, glyph));
-            if (lineW > 0 && lineW + glyphW > innerW && (!noSpaces || q == word || txtBreakAt(word, q))) {
+            int glyphW = fntCalcDimensions(id, glyph);
+            if (lineW > 0 && rmUnScaleX(lineW + glyphW) > innerW && (!noSpaces || q == word || txtBreakAt(word, q))) {
                 fntWrapPut(out, outSize, &wlen, "\n", 1);
                 lines++;
                 lineW = 0;

@@ -126,7 +126,7 @@ static void resetRefreshFrames()
 static clock_t lastBgRescan[MODE_COUNT];
 static unsigned int lastSeenBdmGeneration;
 
-static char errorMessage[256];
+static char errorMessage[512];
 static int errorMessageStringId = -1;
 static volatile unsigned int errorMessageGeneration = 0;
 // A message appended below the pending one (appendErrorMessageWithCode), kept so that clearing
@@ -228,6 +228,7 @@ int gEmberTiming;
 int gEmberDither;
 int gEmberShading;
 int gEmberController;
+int gEmberMmceGameID;
 char gPopstarterPath[256];         // optional full path; runtime order: custom -> game device -> mc0/mc1
 int gPopstarterDevice;             // retired picker value retained in config for compatibility; runtime ignores it
 int gPopstarterRetroGemGameID = 1; // RetroGEM Game ID optical barcode for VCD launches (1=on, default)
@@ -494,6 +495,7 @@ static void clearMenuGameList(opl_io_module_t *mdl)
         mdl->menuItem.submenu = NULL;
         mdl->menuItem.current = NULL;
         mdl->menuItem.pagestart = NULL;
+        mdl->menuItem.page_gen = 0;
         mdl->menuItem.last = NULL; // coverflow wrap tail (list clear/refresh must reset it)
         mdl->menuItem.remindLast = 0;
 
@@ -632,8 +634,7 @@ void initAllSupport(int force_reinit)
         diagLog("boot: MMCE start stage done (enabled drivers may still be loading in the background)");
 
 #endif
-    // MX4SIO needs the shared-SIO2 guard even when explicit GameID is off.
-    if ((gMMCEEnableGameID || gEnableMX4SIO) && !gBootInProgress)
+    if (gMMCEEnableGameID && !gBootInProgress)
         mmceArmGameIDTransport();
 
 #ifdef RETROACHIEVEMENTS
@@ -829,7 +830,7 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     const unsigned int cfgGeneration = bdmGetGeneration();
     const bool reuseCfgTitles = cfgScanGeneration == cfgGeneration && viewTransition &&
                                 mdl->support->mode != FAV_MODE && libViewCanReusePending(mdl->support->mode);
-    const bool titlesPending = cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration) > 0;
+    cfgTitlePrefill(mdl->support, count, reuseCfgTitles, cfgGeneration);
 
     // Folder browsing: while inside a subfolder, show the breadcrumb ("Device: RPGs/SNES") as the page
     // title. folderGetSub() points at persistent static state, so the char* stays valid. At the device
@@ -959,13 +960,11 @@ static void updateMenuFromGameList(opl_io_module_t *mdl)
     if (generationChanged || reuseRevoked)
         cfgTitlePrefill(mdl->support, count, false, lateCfgGeneration);
 
-    // The Favourites Recent stop is already in play order; sorting it would undo the point.
-    if (gAutosort && !(mdl->support->mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
+    if (libViewSorted(mdl->support->mode)) {
         gup = guiOpCreate(GUI_OP_SORT);
         if (gup) { // OOM: an unsorted list beats dereferencing NULL, same as the append loop above
             gup->menu.menu = &mdl->menuItem;
             gup->menu.subMenu = &mdl->subMenu;
-            gup->menu.preserveSelection = titlesPending;
             guiDeferUpdate(gup);
         }
     }
@@ -1134,9 +1133,9 @@ void menuUpdateHook()
             invalidatedGeneration = gen;
             cacheInvalidateFailMemo();
             // The listing is only as current as the device it was read from. A hardware event describes
-            // massN: only (see below), so it drops only the BDM listings, an exFAT HDD's among them. An APA
-            // HDD's ART folder (pfs0:) is still what it was, and listing it again costs a whole directory
-            // sweep on the art worker.
+            // massN: only (see below), so only BDM listings are in question, and those of drives that are still
+            // mounted stay. An APA HDD's ART folder (pfs0:) is still what it was, and listing it again costs a
+            // whole directory sweep on the art worker.
             if (forced)
                 artIndexInvalidate();
             else
@@ -1373,6 +1372,7 @@ void reset(void)
     bdmIopWasReset();
     hddIopWasReset();
     mmceIopWasReset();
+    artIndexIopWasReset();
     udpfsIopWasReset();
 
     bootTrace("memory card library");
@@ -1439,13 +1439,10 @@ void deinitEx(int exception, int modeSelected, int modeSelected2)
     // A menu launch already owns the displayed frame. Other entries and
     // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const bool played = guiLaunchTransitionPlayed();
-    if (policy.launchTransition) {
-        if (!played)
-            guiPlayLaunchTransition();
-    } else if (!played) {
+    if (policy.launchTransition)
+        guiPlayLaunchTransition();
+    else if (!guiLaunchTransitionPlayed())
         guiFadeCurrentScreenToBlack();
-    }
     guiRenderHandoffStep(1, 1);
     menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)
@@ -1534,13 +1531,10 @@ static void deinitWithTransition(int exception, int modeSelected, int terminal)
     // A menu launch already owns the displayed frame. Other entries and
     // terminal exits use the stepped spinner during the bounded I/O drain.
     cacheHoldArtStarts();
-    const bool played = guiLaunchTransitionPlayed();
-    if (policy.launchTransition) {
-        if (!played)
-            guiPlayLaunchTransition();
-    } else if (!played) {
+    if (policy.launchTransition)
+        guiPlayLaunchTransition();
+    else if (!guiLaunchTransitionPlayed())
         guiFadeCurrentScreenToBlack();
-    }
     guiRenderHandoffStep(1, 1);
     menuWatchHandoff(); // teardown holds the launch frame and can exceed the 8 s menu stall window
     if (gLaunchDiag)
@@ -1907,6 +1901,7 @@ static void init(void)
         guiSetBootStatus(_l(_STR_BOOT_LOADING_CONFIG));
         guiRenderGreetingScreen();
         _loadConfig(); // only try to restore config if emergency key is not being pressed
+        padApplyDs4CloneFromConfig(); // DS4 clone start-up for the menu pad driver (global PADEMU settings)
 #ifdef __OPLDIAG
         // #545: which settings home this boot chose, and why, before the menu covers it. Untranslated
         // developer text, diagnostic builds only -- a tester's photo answers what a log cannot.
@@ -1945,7 +1940,7 @@ static void deferredInit(void)
     if (id)
         guiDeferUpdate(id);
 
-    if (gMMCEEnableGameID || gEnableMX4SIO)
+    if (gMMCEEnableGameID)
         ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&mmceArmGameIDTransport));
     // _loadConfig may move the settings home away from the boot folder: resolve the optional title
     // font asynchronously from the final settings owner after GUI_INIT_DONE so boot does not block
@@ -2195,9 +2190,6 @@ void miniInit(int mode, int ataOnly)
                 configGetInt(configOPL, CONFIG_OPL_HDD_CACHE, &hddCacheSize);
         }
     }
-    // Also cover history-triggered switching in MX4SIO argv launches without saved settings.
-    if (mode == BDM_MODE && gEnableMX4SIO)
-        mmceLoadModules();
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.

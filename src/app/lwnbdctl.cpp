@@ -16,7 +16,6 @@
 #include "include/lang.h"
 #include "include/themes.h"
 #include "include/textures.h"
-#include "include/artindex.h"
 #include "include/pad.h"
 #include "include/texcache.h"
 #include "include/dia.h"
@@ -214,7 +213,6 @@ static void unloadLwnbdSvr(void)
     unloadPads();
 
     reset();
-    artIndexInvalidate();
     cacheInvalidateFailMemo();
 
     LOG_INIT();
@@ -309,7 +307,6 @@ int oplSwapNicForUpdate(int take, bool restoreSettingsOnly)
         shutdownLwnbdNetwork(); // the updater's stack, released before the reset (#307)
     unloadPads();
     reset();
-    artIndexInvalidate();
     cacheInvalidateFailMemo();
     if (take) {
         nicSwapProtocol = gNetworkProtocol;

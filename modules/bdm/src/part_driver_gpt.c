@@ -2,7 +2,6 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <sysmem.h>
 
 #include <bdm.h>
 #include "gpt_types.h"
@@ -23,7 +22,7 @@ void GetGPTPartitionNameAscii(gpt_partition_table_entry *pPartition, char *pAsci
 int part_connect_gpt(struct block_device *bd)
 {
     int ret;
-    void *buffer = NULL;
+    u8 buffer[512 * 2] __attribute__((aligned(8))); // RiptOPL: on the stack, as in part_connect_mbr
     gpt_partition_table_header *pGptHeader;
     gpt_partition_table_entry *pGptPartitionEntry;
     int entriesPerSector;
@@ -34,22 +33,14 @@ int part_connect_gpt(struct block_device *bd)
 
     M_DEBUG("%s\n", __func__);
 
-    // Allocate scratch memory for parsing the partition table.
-    buffer = AllocSysMemory(ALLOC_FIRST, 512 * 2, NULL);
-    if (buffer == NULL) {
-        M_DEBUG("Failed to allocate memory\n");
-        return 0;
-    }
-
     pGptHeader = (gpt_partition_table_header *)buffer;
-    pGptPartitionEntry = (gpt_partition_table_entry *)((u8 *)buffer + 512);
+    pGptPartitionEntry = (gpt_partition_table_entry *)(buffer + 512);
 
     // Read the GPT partition table header from the block device.
     ret = bd->read(bd, 1, pGptHeader, 1);
-    if (ret < 0) {
+    if (ret != 1) {
         // Failed to read gpt partition table header.
         M_DEBUG("Failed to read GPT partition table header %d\n", ret);
-        FreeSysMemory(buffer);
         return -1;
     }
 
@@ -57,7 +48,6 @@ int part_connect_gpt(struct block_device *bd)
     if (memcmp(pGptHeader->signature, EFI_PARTITION_SIGNATURE, sizeof(EFI_PARTITION_SIGNATURE)) != 0) {
         // GPT partition table header signature is invalid.
         M_DEBUG("GPT partition table header signature is invalid: %s\n", pGptHeader->signature);
-        FreeSysMemory(buffer);
         return -1;
     }
 
@@ -69,7 +59,6 @@ int part_connect_gpt(struct block_device *bd)
     if (entriesPerSector <= 0) {
         // A sector smaller than one entry (or a 0 sectorSize) would divide by zero below.
         M_DEBUG("GPT: unusable sector size %u\n", (unsigned int)bd->sectorSize);
-        FreeSysMemory(buffer);
         return -1;
     }
 
@@ -101,15 +90,14 @@ int part_connect_gpt(struct block_device *bd)
         if (i % entriesPerSector == 0) {
             // Read the next sector from the block device.
             ret = bd->read(bd, pGptHeader->partition_table_lba + (i / entriesPerSector), pGptPartitionEntry, 1);
-            if (ret < 0) {
+            if (ret != 1) {
                 // Failed to read the next sector from the drive.
 #ifdef DEBUG
                 u64 lba = pGptHeader->partition_table_lba + (i / entriesPerSector);
                 DEBUG_U64_2XU32(lba);
                 M_DEBUG("Failed to read next partition table entry sector lba=0x%08x%08x\n", lba_u32[1], lba_u32[0]);
 #endif
-                FreeSysMemory(buffer);
-                return -1;
+                break; // RiptOPL: what was found so far stays. A failure here would have BDM ask again and add it twice.
             }
 
             // Parse the two partition table entries in the structure.
@@ -170,8 +158,8 @@ int part_connect_gpt(struct block_device *bd)
                 g_part_bd[partIndex].parId = 0;
                 g_part_bd[partIndex].sectorSize = bd->sectorSize;
                 g_part_bd[partIndex].sectorOffset = bd->sectorOffset + pGptPartitionEntry[x].first_lba;
-                // RiptOPL: last_lba is inclusive. part_read/part_write bound I/O by this count, so the SDK's
-                // one-short length would make the last sector of every GPT partition unreachable.
+                // RiptOPL: last_lba is inclusive. part_write is held to this count, so with the SDK's one-short
+                // length the last sector of every GPT partition could not be written.
                 g_part_bd[partIndex].sectorCount = pGptPartitionEntry[x].last_lba - pGptPartitionEntry[x].first_lba + 1;
                 bdm_connect_bd(&g_part_bd[partIndex]);
                 mountCount++;
@@ -179,7 +167,5 @@ int part_connect_gpt(struct block_device *bd)
         }
     }
 
-    // Free our scratch buffer.
-    FreeSysMemory(buffer);
     return mountCount > 0 ? 0 : -1;
 }

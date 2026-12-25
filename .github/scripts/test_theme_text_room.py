@@ -212,8 +212,8 @@ for family in ('mainElems', 'infoElems', 'appsMainElems', 'appsInfoElems', 'favs
     if validate and 'thmComputeTextRooms(&theme->%s);' % family not in validate:
         failures.append('validateGUIElems: %s gets no text rooms' % family)
 items = function_text(themes, 'void drawItemsList(', 'src/gfx/themes.cpp')
-if items and items.count('textRoom, dispText, color, ps == item);') != 2:
-    failures.append('drawItemsList: the highlighted row (and only it) must scroll inside the room, with and without a decorator')
+if items and items.count('textRoom, dispText, color, ps == item);') != 1:
+    failures.append('drawItemsList: the highlighted row (and only it) must scroll inside the room')
 if 'fntRenderStringFit(' not in function_text(dia, 'static int diaRenderValue(', 'src/ui/dia.cpp'):
     failures.append('dia.c: settings values no longer use the shared scroller')
 if 'diaTextWidth' in dia or 'DIA_MARQUEE' in dia:

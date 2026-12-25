@@ -8,9 +8,8 @@
 #include "include/renderman.h"
 #include <errno.h>         // errno/ENOENT in the staging-arm open classifier (transitively via opl.h, but be explicit)
 #include <kernel.h>
-#include <png.h>
 #include <math.h>
-#include <setjmp.h>
+#include <zlib.h>
 #include <strings.h> // strcasecmp, strncasecmp
 
 extern void *load0_png;
@@ -137,18 +136,12 @@ extern void *ra_mark_png;
 
 // Not related to screen size, just to limit at some point
 static int maxSize = 720 * 512 * 4;
-// Per-read() chunk for staging an MMCE or BDM-mass cover into RAM. Each MMCE read() is one
-// COMPLETE mmceman FS RPC
-// over the shared SIO2 channel (command handshake + bulk DMA + trailer + a card-side seek/read-ahead
-// prime), and mmceman has NO read-size cap (its length field is a full 32 bits), so a big chunk is
-// served in fewer RPCs. Use 64 KB to halve per-RPC overhead on large 640x480 backgrounds while keeping
-// abort checkpoints comfortably inside MMCE launch/theme drain budgets.
-constexpr int TEX_MMCE_STAGE_READ_SIZE = 65536;
+// What one read() fetches of a picture file. On MMCE each is a command to the card with a seek of its own, so larger pieces
+// mean fewer of them; at 64 KB a cancel or an exit still waits only briefly.
+constexpr int TEX_READ_SIZE = 64 * 1024;
 
-// Hard cap on the staged payload. Legitimate art is <= a few MB even at 1080p; anything bigger is
-// corrupt or misplaced content, and letting the doubling buffer chase it would eat the 32 MB EE
-// RAM before malloc can fail (CodeRabbit review of #306 -- vetted, accepted).
-constexpr int TEX_STAGE_MAX_SIZE = (8 * 1024 * 1024);
+// A larger file is no art, and would eat the 32 MB of memory before malloc() fails.
+constexpr u32 TEX_FILE_MAX = 3 * 1024 * 1024;
 
 typedef struct
 {
@@ -157,26 +150,8 @@ typedef struct
     void **texture;
 } texture_t;
 
-typedef struct
-{
-    u8 red;
-    u8 green;
-    u8 blue;
-    u8 alpha;
-} png_clut_t;
-
-typedef struct
-{
-    png_colorp palette;
-    int numPalette;
-    int numTrans;
-    png_bytep trans;
-} png_texture_t;
-
 static volatile int *gTexAbortFlag;
 static int gTexAbortThreadId = -1;
-static bool gTexBackground;
-static int gTexBgThreadId = -1;
 
 constexpr int TEX_BG_MAX_W = 720, TEX_BG_MAX_H = 512;
 
@@ -366,54 +341,55 @@ static void texPrepare(GSTEXTURE *texture)
     texture->Delayed = 1;
 }
 
+// A picture the size of a cover gets a block that never goes back to the common heap, only to the next such picture. In
+// the heap, the small blocks of the game lists settle in the gaps the covers leave, and after a minute and a half of
+// browsing no gap fits a cover any more, with 7 MB free. The largest covers in use are 512x725 with a palette; there are
+// 20 of them, the info page's pictures, the file being read, and what the screen has not let go of yet. A block is only
+// made when all the others are in use, and what does not find one comes from the heap.
+constexpr u32 TEX_BLOCK_SIZE = 364 * 1024;
+static struct
+{
+    void *mem;
+    bool taken;
+} gTexBlocks[32];
+
+void *texAlloc(u32 size)
+{
+    if (size > TEX_BLOCK_SIZE / 4 && size <= TEX_BLOCK_SIZE) {
+        for (auto &block : gTexBlocks) {
+            DIntr(); // the GUI thread and the art thread both come here
+            const bool mine = !block.taken;
+            block.taken = true;
+            EIntr();
+            if (!mine)
+                continue;
+            if (block.mem == NULL)
+                block.mem = memalign(128, TEX_BLOCK_SIZE);
+            if (block.mem != NULL)
+                return block.mem;
+            block.taken = false;
+            break;
+        }
+    }
+    return memalign(128, size);
+}
+
+void texRelease(void *mem)
+{
+    for (auto &block : gTexBlocks) {
+        if (mem != NULL && block.mem == mem) {
+            block.taken = false;
+            return;
+        }
+    }
+    free(mem);
+}
+
 void texFree(GSTEXTURE *texture)
 {
-    if (texture->Mem) {
-        free(texture->Mem);
-        texture->Mem = NULL;
-    }
-    if (texture->Clut) {
-        free(texture->Clut);
-        texture->Clut = NULL;
-    }
-}
-
-typedef struct
-{
-    int fd;
-    int position;
-    int length;
-    int capacity;
-    unsigned char *data;
-    alignas(64) unsigned char buffer[4096]; // avoid unaligned fileXio head/tail transfers
-} tex_file_reader_t;
-
-// UDPFS shares the RPC channel with the list worker. Refill a fileXio block
-// at a time while keeping cancellation between reads. texEnd owns the optional
-// allocation on every exit, including a libpng error or cancelled decode.
-static void *texInitFileReader(tex_file_reader_t *reader, int fd, const char *path)
-{
-    constexpr int udpfsBlock = 16 * 1024;
-    void *block = !strncmp(path, "udpfs:", 6) ? memalign(64, udpfsBlock) : NULL;
-    reader->fd = fd;
-    reader->position = reader->length = 0;
-    reader->data = block ? static_cast<unsigned char *>(block) : reader->buffer;
-    reader->capacity = block ? udpfsBlock : sizeof(reader->buffer);
-    return block;
-}
-
-static int texEnd(png_structp pngPtr, png_infop infoPtr, void *pFileBuffer, int fd, int status)
-{
-    if (pFileBuffer != NULL)
-        free(pFileBuffer);
-
-    if (infoPtr != NULL)
-        png_destroy_read_struct(&pngPtr, &infoPtr, (png_infopp)NULL);
-
-    if (fd >= 0)
-        close(fd);
-
-    return status;
+    texRelease(texture->Mem);
+    free(texture->Clut);
+    texture->Mem = texture->Clut = NULL;
 }
 
 static int texLoadAbortRequested(void)
@@ -421,79 +397,10 @@ static int texLoadAbortRequested(void)
     return gTexAbortFlag != NULL && gTexAbortThreadId == GetThreadId() && *gTexAbortFlag != 0;
 }
 
-static bool texLoadIsBackground(void)
-{
-    return gTexBackground && gTexBgThreadId == GetThreadId();
-}
-
 void texSetLoadAbortFlag(volatile int *abortRequested)
 {
     gTexAbortFlag = abortRequested;
     gTexAbortThreadId = abortRequested != NULL ? GetThreadId() : -1;
-}
-
-void texSetLoadBackground(bool background)
-{
-    gTexBackground = background;
-    gTexBgThreadId = background ? GetThreadId() : -1;
-}
-
-static void texReadMemFunction(png_structp pngPtr, png_bytep data, png_size_t length)
-{
-    void **PngBufferPtr = static_cast<void **>(png_get_io_ptr(pngPtr));
-
-    memcpy(data, *PngBufferPtr, length);
-    *PngBufferPtr = (u8 *)(*PngBufferPtr) + length;
-}
-
-// Bounded variant for decoding a PNG out of a fixed-size RAM buffer (e.g. a .tar art entry, which is
-// user-supplied and may be truncated/corrupt). Unlike texReadMemFunction it refuses to read past the
-// buffer: an over-read png_errors -> longjmp into texLoadAll's setjmp cleanup, which frees the texture.
-typedef struct
-{
-    const u8 *ptr;
-    u32 remaining;
-} tex_mem_bounded_t;
-
-static void texReadMemBoundedFunction(png_structp pngPtr, png_bytep data, png_size_t length)
-{
-    tex_mem_bounded_t *r = static_cast<tex_mem_bounded_t *>(png_get_io_ptr(pngPtr));
-
-    if (length > r->remaining)
-        png_error(pngPtr, "png read past buffer");
-
-    memcpy(data, r->ptr, length);
-    r->ptr += length;
-    r->remaining -= (u32)length;
-}
-
-static void texReadFileFunction(png_structp pngPtr, png_bytep data, png_size_t length)
-{
-    tex_file_reader_t *reader = static_cast<tex_file_reader_t *>(png_get_io_ptr(pngPtr));
-
-    while (length > 0) {
-        int available;
-        int chunk;
-
-        if (texLoadAbortRequested())
-            png_error(pngPtr, "png read aborted");
-
-        if (reader->position >= reader->length) {
-            reader->length = read(reader->fd, reader->data, reader->capacity);
-            reader->position = 0;
-
-            if (reader->length <= 0)
-                png_error(pngPtr, "png read failed");
-        }
-
-        available = reader->length - reader->position;
-        chunk = available < (int)length ? available : (int)length;
-        memcpy(data, &reader->data[reader->position], chunk);
-
-        data += chunk;
-        length -= chunk;
-        reader->position += chunk;
-    }
 }
 
 // Does a failed staged open mean "the art is not there" (stop asking) or "this attempt failed"
@@ -611,622 +518,291 @@ static int texStagedOpenIsAbsence(const char *filePath, int err)
     return isAbsence;
 }
 
-static int texShouldUseMemoryReader(const char *filePath)
+// The whole file, 64 KB at a time: many small reads cost several times as much, and a cancel or an exit waits for one piece
+// at most. It does not ask for the size first, memory cards and mmceman cannot seek to the end. texRelease(*file) is up to
+// the caller, whatever comes back.
+static int texReadFile(int fd, bool shortReadIsEnd, u8 **file, u32 *size)
 {
-    // #296 baseline restore: stage BDM USB/MX4SIO art ("massN:" and the bare "mass:") whole-file
-    // into RAM too, not just MMCE. uOPL/official read each cover in ONE transfer; our streaming
-    // reader pays one read() RPC per small chunk DURING decode (texReadFileFunction), so USB
-    // covers decode at chunk granularity. One staged read per cover is uOPL's single biggest USB
-    // win. HDD (pfs:) and ETH (smb:) keep the streaming reader: different perf profiles, no
-    // evidence staging helps there.
-    return filePath != NULL && (!strncmp(filePath, "mmce0:", 6) || !strncmp(filePath, "mmce1:", 6) || !strncmp(filePath, "mass", 4));
-}
+    u32 room = 0;
 
-static int texStageExternalFileIntoMemory(int fd, void **buffer, u32 *stagedSize, int shortReadIsEof)
-{
-    int bytesRead = 0;
-    int capacity;
-    unsigned char *fileBuffer;
-
-    if (buffer == NULL || stagedSize == NULL)
-        return ERR_FILE_IO;
-
-    // FAST PATH -- if the device reports a plausible size, allocate the exact buffer once (avoiding
-    // realloc-and-copy growth) and read in 64 KB aligned chunks so texLoadAbortRequested() can cancel
-    // large or slow USB transfers between chunks instead of pinning fileXio through a whole-file RPC.
-    // Standard covers <= 64 KB still finish in one read(). shortReadIsEof marks the MMCE arm, whose
-    // driver does not support SEEK_END (returning <= 0) -- it keeps the growing loop below.
-    if (!shortReadIsEof) {
-        int size = lseek(fd, 0, SEEK_END);
-        if (lseek(fd, 0, SEEK_SET) == 0 && size > 0 && size <= TEX_STAGE_MAX_SIZE) {
-            fileBuffer = static_cast<unsigned char *>(memalign(64, size));
-            if (fileBuffer != NULL) {
-                int staged = 0;
-                int failed = 0;
-                while (staged < size) {
-                    if (texLoadAbortRequested()) {
-                        free(fileBuffer);
-                        return ERR_LOAD_ABORTED;
-                    }
-                    int want = size - staged;
-                    if (want > TEX_MMCE_STAGE_READ_SIZE)
-                        want = TEX_MMCE_STAGE_READ_SIZE;
-                    int got = read(fd, fileBuffer + staged, want);
-                    if (got <= 0) {
-                        failed = 1;
-                        break;
-                    }
-                    staged += got;
-                }
-                if (!failed && staged == size) {
-                    if (texLoadAbortRequested()) {
-                        free(fileBuffer);
-                        return ERR_LOAD_ABORTED;
-                    }
-                    *buffer = fileBuffer;
-                    *stagedSize = (u32)size;
-                    return 0;
-                }
-                // Short or failed read: fall back to the loop rather than guess. Rewind first, or
-                // the retry would resume mid-file and stage a truncated PNG.
-                free(fileBuffer);
-                if (lseek(fd, 0, SEEK_SET) != 0)
-                    return ERR_FILE_IO;
-            }
-        } else if (lseek(fd, 0, SEEK_SET) != 0) {
-            return ERR_FILE_IO; // could not get back to the start; the loop below would read garbage
-        }
-    }
-
-    // Do NOT size the file with lseek(SEEK_END) first on MMCE: mmceman does not support SEEK_END
-    // (every MMCE cover failed with ERR_BAD_FILE when it did). Grow a 64-byte aligned buffer (clean
-    // fileXio DMA, no unaligned head/tail transfer) as we read sequentially and stop at EOF.
-    capacity = TEX_MMCE_STAGE_READ_SIZE; // 64 KB covers/icons fit in one aligned read(); doubles on demand
-    fileBuffer = static_cast<unsigned char *>(memalign(64, capacity));
-    if (fileBuffer == NULL)
-        return ERR_FILE_IO;
-
+    *file = NULL;
+    *size = 0;
     for (;;) {
-        int result;
-
-        if (texLoadAbortRequested()) {
-            free(fileBuffer);
-            return ERR_LOAD_ABORTED;
-        }
-
-        if (capacity - bytesRead < TEX_MMCE_STAGE_READ_SIZE) {
-            unsigned char *grown;
-
-            if (capacity >= TEX_STAGE_MAX_SIZE) {
-                // Over the staged-payload cap: not art anyone ships, and not transient.
-                LOG("texStage: refusing oversized art file (> %d bytes staged)\n", TEX_STAGE_MAX_SIZE);
-                free(fileBuffer);
+        if (room - *size < TEX_READ_SIZE) { // the first block does for nearly every picture
+            room = room == 0 ? TEX_BLOCK_SIZE : room * 2;
+            if (room > TEX_FILE_MAX)
                 return ERR_BAD_FILE;
-            }
-
-            grown = static_cast<unsigned char *>(memalign(64, capacity * 2));
-            if (grown == NULL) {
-                free(fileBuffer);
+            u8 *larger = static_cast<u8 *>(texAlloc(room));
+            if (larger == NULL)
                 return ERR_FILE_IO;
-            }
-            memcpy(grown, fileBuffer, bytesRead);
-            free(fileBuffer);
-            fileBuffer = grown;
-            capacity *= 2;
+            if (*file != NULL)
+                memcpy(larger, *file, *size);
+            texRelease(*file);
+            *file = larger;
         }
-
-        result = read(fd, fileBuffer + bytesRead, TEX_MMCE_STAGE_READ_SIZE);
-        if (result < 0) {
-            free(fileBuffer);
-            return ERR_FILE_IO; // read() error (e.g. contended-bus EIO) -- the file EXISTS, retry later
-        }
-        bytesRead += result;
-
-        if (result == 0)
-            break; // real EOF, every device
-
-        // For MMCE a SHORT read also means EOF -- break without the extra read()==0 RPC. This is safe
-        // ONLY because of how mmceman serves an FS read (ps2-mmce/mmceman mmce_fs_read +
-        // mmce_sio2_rx_mixed @ db3e93f0): the card transfers the FULL requested size on the wire and
-        // reports the valid byte count separately, and a mid-transfer stall returns -1 (handled above),
-        // never a partial positive count. BDM mass makes no such guarantee through fileXio, so it keeps
-        // the SEEK_END-sized single read above and otherwise reads until the result==0 EOF.
-        if (shortReadIsEof && result < TEX_MMCE_STAGE_READ_SIZE)
-            break;
-    }
-
-    if (bytesRead == 0) {
-        free(fileBuffer);
-        return ERR_FILE_IO; // empty file -> present but not a valid PNG (don't memoize as absent)
-    }
-
-    *buffer = fileBuffer;
-    *stagedSize = (u32)bytesRead;
-    return 0;
-}
-
-// The palette state is per load: the GUI thread and the art/IO worker decode PNGs at the same time, and a
-// shared static could hand one load the other's palette (YAOPL 2380267, Roman Kelesidis).
-static void texPrepareClut(GSTEXTURE *texture, const png_texture_t *pngTexture, int clutEntries)
-{
-    png_clut_t *clut = (png_clut_t *)texture->Clut;
-    int paletteEntries = pngTexture->numPalette < clutEntries ? pngTexture->numPalette : clutEntries;
-
-    memset(&clut[paletteEntries], 0, (clutEntries - paletteEntries) * sizeof(clut[0]));
-
-    for (int i = 0; i < paletteEntries; i++) {
-        clut[i].red = pngTexture->palette[i].red;
-        clut[i].green = pngTexture->palette[i].green;
-        clut[i].blue = pngTexture->palette[i].blue;
-        clut[i].alpha = (i < pngTexture->numTrans) ? (pngTexture->trans[i] >> 1) : 0x80;
-    }
-
-    if (clutEntries == 256) {
-        for (int i = 0; i < paletteEntries; i++) {
-            if ((i & 0x18) == 8) {
-                png_clut_t tmp = clut[i];
-                clut[i] = clut[i + 8];
-                clut[i + 8] = tmp;
-            }
-        }
-    }
-}
-
-static void texReadPixels4Row(GSTEXTURE *texture, png_bytep rowData, int row)
-{
-    int rowBytes = texture->Width / 2;
-    unsigned char *pixel = (unsigned char *)texture->Mem + (row * rowBytes);
-
-    memcpy(pixel, rowData, rowBytes);
-
-    for (int i = 0; i < rowBytes; i++)
-        pixel[i] = (pixel[i] << 4) | (pixel[i] >> 4);
-}
-
-static void texReadPixels8Row(GSTEXTURE *texture, png_bytep rowData, int row)
-{
-    unsigned char *pixel = (unsigned char *)texture->Mem + (row * texture->Width);
-    memcpy(pixel, rowData, texture->Width);
-}
-
-static void texReadPixels24Row(GSTEXTURE *texture, png_bytep rowData, int row)
-{
-    const size_t stride = (size_t)texture->Width * 3;
-    memcpy(reinterpret_cast<u8 *>(texture->Mem) + (size_t)row * stride, rowData, stride);
-}
-
-static void texDitherRowTo16(GSTEXTURE *texture, png_bytep rowData, int row, bool ct24)
-{
-    static const s8 ditherMatrix[2][16] = {
-        {-4, 2, -3, 3, -2, 1, -1, -3, 3, -4, 2, 1, -1, 2, -2, 3},
-        {-4, 2, -3, 3, 0, -2, 1, -1, -3, 3, -4, 2, 1, -1, 0, -2},
-    };
-    const int width = (int)texture->Width;
-    const int channels = ct24 ? 3 : 4;
-    const s8 *ditherRow = &ditherMatrix[ct24 ? 1 : 0][(row & 3) * 4];
-    const u8 *src = rowData;
-    u16 *dst = reinterpret_cast<u16 *>(texture->Mem) + (size_t)row * width;
-
-    for (int x = 0; x < width; x++) {
-        const s8 dither = ditherRow[x & 3];
-        auto to5 = [dither](int value) -> u16 {
-            value += dither;
-            if (value > 255)
-                return 31;
-            if (value < 0)
-                return 0;
-            return static_cast<u16>(value >> 3);
-        };
-        // Raw PNG alpha (0-255). The CT32 path halves it first and texPrepareArtForDisplay tests >= 0x40
-        // on that, so the same cut-off here is >= 0x80.
-        const u16 alpha = (ct24 || src[3] >= 0x80) ? 0x8000 : 0;
-        dst[x] = alpha | (to5(src[2]) << 10) | (to5(src[1]) << 5) | to5(src[0]);
-        src += channels;
-    }
-}
-
-static void texReadPixels24To16Row(GSTEXTURE *texture, png_bytep rowData, int row)
-{
-    texDitherRowTo16(texture, rowData, row, true);
-}
-
-static void texReadPixels32To16Row(GSTEXTURE *texture, png_bytep rowData, int row)
-{
-    texDitherRowTo16(texture, rowData, row, false);
-}
-
-static void texReadPixels32Row(GSTEXTURE *texture, png_bytep rowData, int row)
-{
-    const int width = (int)texture->Width;
-    if ((((uintptr_t)rowData) & 3) == 0) {
-        u32 *dst = reinterpret_cast<u32 *>(texture->Mem) + (size_t)row * width;
-        const u32 *src = reinterpret_cast<const u32 *>(rowData);
-        for (int i = 0; i < width; i++) {
-            const u32 px = src[i];
-            dst[i] = (px & 0x00FFFFFFu) | (((px >> 25) & 0x7Fu) << 24);
-        }
-        return;
-    }
-
-    u8 *dst = reinterpret_cast<u8 *>(texture->Mem) + (size_t)row * width * 4;
-    const u8 *src = rowData;
-    for (int i = 0; i < width; i++) {
-        dst[0] = src[0];
-        dst[1] = src[1];
-        dst[2] = src[2];
-        dst[3] = src[3] >> 1;
-        dst += 4;
-        src += 4;
-    }
-}
-
-static int texReadData(GSTEXTURE *texture, png_structp pngPtr, png_infop infoPtr, int passes,
-                       png_bytep volatile *bufSlot,
-                       void (*texPngReadRow)(GSTEXTURE *texture, png_bytep rowData, int row))
-{
-    int rowBytes = png_get_rowbytes(pngPtr, infoPtr);
-    size_t size = gsKit_texture_size_ee(texture->Width, texture->Height, texture->PSM);
-    png_bytep rowBuffer;
-
-    texture->Mem = static_cast<u32 *>(memalign(128, size));
-
-    if (!texture->Mem) {
-        texFree(texture); // free the already-allocated paletted-PNG Clut before bailing (Gemini review);
-                          // matches the rowBuffer-OOM path just below
-        LOG("TEXTURES PngReadData: Failed to allocate %d bytes\n", size);
-        return ERR_FILE_IO; // OOM mid-decode: the file EXISTS, this is transient -- don't memoize as absent
-    }
-
-    // Every decode buffer is mirrored into *bufSlot (the caller's setjmp-frame slot) so a
-    // png_read_row longjmp on corrupt data cannot leak it, and cleared again before local frees.
-    if (passes > 1) {
-        // Adam7-interlaced: libpng's pass merge ("sparkle" mode) revisits every row on each of the 7
-        // passes, so all rows must stay resident -- buffer the whole raw image, let libpng merge into
-        // it, then convert row-by-row. Transient rowBytes*Height (~188 KB for a 184x256 cover), freed
-        // before return; the common non-interlaced case keeps the single-row streaming loop below.
-        png_bytep raw = static_cast<png_bytep>(malloc((size_t)rowBytes * texture->Height));
-        if (!raw) {
-            texFree(texture);
-            LOG("TEXTURES PngReadData: Failed to allocate interlaced buffer (%d x %d)\n", rowBytes, texture->Height);
-            return ERR_FILE_IO; // OOM mid-decode (see above)
-        }
-        *bufSlot = raw;
-        for (int pass = 0; pass < passes; pass++) {
-            for (int row = 0; row < texture->Height; row++) {
-                if (texLoadAbortRequested()) {
-                    *bufSlot = NULL;
-                    free(raw);
-                    texFree(texture);
-                    return ERR_LOAD_ABORTED;
-                }
-                png_read_row(pngPtr, raw + (size_t)row * rowBytes, NULL);
-            }
-        }
-        for (int row = 0; row < texture->Height; row++)
-            texPngReadRow(texture, raw + (size_t)row * rowBytes, row);
-        *bufSlot = NULL;
-        free(raw);
-        png_read_end(pngPtr, NULL);
-        return 0;
-    }
-
-    const size_t directStride = (texPngReadRow == &texReadPixels24Row) ? (size_t)texture->Width * 3 :
-                                (texPngReadRow == &texReadPixels8Row)  ? (size_t)texture->Width :
-                                                                         0;
-    if (directStride != 0 && (size_t)rowBytes == directStride) {
-        u8 *dst = reinterpret_cast<u8 *>(texture->Mem);
-        for (int row = 0; row < texture->Height; row++) {
-            if (texLoadAbortRequested()) {
-                texFree(texture);
-                return ERR_LOAD_ABORTED;
-            }
-            png_read_row(pngPtr, dst + (size_t)row * directStride, NULL);
-        }
-        png_read_end(pngPtr, NULL);
-        return 0;
-    }
-
-    rowBuffer = static_cast<png_bytep>(malloc(rowBytes));
-    if (!rowBuffer) {
-        texFree(texture);
-        LOG("TEXTURES PngReadData: Failed to allocate memory for PNG row\n");
-        return ERR_FILE_IO; // OOM mid-decode (see above)
-    }
-    *bufSlot = rowBuffer;
-
-    for (int row = 0; row < texture->Height; row++) {
-        if (texLoadAbortRequested()) {
-            *bufSlot = NULL;
-            free(rowBuffer);
-            texFree(texture);
-            return ERR_LOAD_ABORTED;
-        }
-
-        png_read_row(pngPtr, rowBuffer, NULL);
-        texPngReadRow(texture, rowBuffer, row);
-    }
-
-    *bufSlot = NULL;
-    free(rowBuffer);
-    png_read_end(pngPtr, NULL);
-
-    return 0;
-}
-
-static int texLoadAll(GSTEXTURE *texture, const char *filePath, int texId, const void *memBuf, u32 memSize)
-{
-    png_texture_t pngTexture = {NULL, 0, 0, NULL}; // this load's palette, see texPrepareClut
-    int fd = -1;
-    int bitDepth, colorType, interlaceType;
-    int result;
-    png_structp pngPtr = NULL;
-    png_infop infoPtr = NULL;
-    png_voidp readData = NULL;
-    png_rw_ptr readFunction = NULL;
-    png_uint_32 pngWidth, pngHeight;
-    tex_file_reader_t fileReader;
-    tex_mem_bounded_t memReader;
-    void *PngFileBufferPtr;
-    void *pFileBuffer = NULL;
-    void (*texPngReadRow)(GSTEXTURE * texture, png_bytep rowData, int row);
-    // The decode buffer texReadData allocates (streaming rowBuffer OR the Adam7 whole-image buffer).
-    // Owned by THIS frame so the setjmp handler can free it: png_read_row longjmps here on corrupt
-    // data, which would otherwise skip texReadData's local free and leak the buffer -- up to
-    // rowBytes*Height for an interlaced file, one leak per corrupt PNG (CodeRabbit review of #247;
-    // the streaming rowBuffer had the same pre-existing leak). volatile: written between setjmp and
-    // longjmp, read after.
-    png_bytep volatile decodeBuf = NULL;
-
-    texPrepare(texture);
-
-    if (memBuf) {
-        // Decode straight from a RAM buffer (e.g. a .tar art entry) via the bounded memory reader.
-        memReader.ptr = (const u8 *)memBuf;
-        memReader.remaining = memSize;
-        readData = &memReader;
-        readFunction = &texReadMemBoundedFunction;
-    } else if (filePath) {
-        // DO NOT START ONE. The abort flag has real teeth only in the CHUNKED staging loop and the
-        // streaming PNG reader; the staged fast path below is one lseek and one read() of the whole
-        // file, a single un-interruptible IOP RPC, so once it is entered nothing can shorten it --
-        // and on a slow device that read has been measured at several seconds. That is what blows
-        // cacheEnd()'s join budget at teardown and leaves a thread inside a device the exit path is
-        // about to unmount.
-        //
-        // Checking here does not shorten a read already running, but it stops the NEXT one being
-        // issued the moment a cancel or a shutdown is latched -- which is the difference between a
-        // queue that stops instantly and one that keeps starting fresh multi-second reads while
-        // something waits for it to finish.
         if (texLoadAbortRequested())
             return ERR_LOAD_ABORTED;
+        const int got = read(fd, *file + *size, TEX_READ_SIZE);
+        if (got < 0)
+            return ERR_FILE_IO; // the file is there, the bus was busy: worth another try
+        *size += got;
+        // A short read is the end only on MMCE: the card sends the full size with the count of valid bytes, and a stall
+        // comes back as an error. The others are read until nothing comes.
+        if (got == 0 || (shortReadIsEnd && got < TEX_READ_SIZE))
+            return *size > 0 ? 0 : ERR_FILE_IO;
+    }
+}
 
-        if (texShouldUseMemoryReader(filePath)) {
-            errno = 0;
-            // Sampled HERE, not when the HUD is drawn: this is the co-factor that makes the timing
-            // below mean something. See the worst-open latch above.
-            int pendAtOpen = ioGetPending(IO_CUSTOM_SIMPLEACTION);
-            int menuAtOpen = ioGetPending(IO_MENU_UPDATE_DEFFERED);
-            int bgmAtOpen = gBgmInRead;
-            clock_t openStart = clock();
-            fd = open(filePath, O_RDONLY, 0);
-            gTexLastOpenMs = (int)((clock() - openStart) / 1000);
-            if (gTexLastOpenMs > gTexWorstOpenMs) {
-                gTexWorstOpenMs = gTexLastOpenMs;
-                gTexWorstOpenPending = pendAtOpen;
-                gTexWorstOpenMenu = menuAtOpen;
-                gTexWorstOpenBgm = bgmAtOpen;
-                gTexWorstOpenWasMiss = (fd < 0);
-            }
-            if (fd < 0) {
-                gTexLastMissOpenMs = gTexLastOpenMs;
-                // Memoize as PERMANENTLY absent (ERR_BAD_FILE -> the fail-epoch memo) only on a real
-                // ENOENT. This is the MMCE/USB staging arm, and mmceman used to return ONE bare -1
-                // for six different open failures -- fd-pool exhausted, three packet timeouts, a
-                // garbled reply, AND the card's genuine not-found -- so a rapid-nav contention storm
-                // branded every browsed game's art "nonexistent" for the whole session (HW batch S3:
-                // art dies, never recovers). The paired mmceman patch makes the driver return
-                // -ENOENT only for the card's explicit not-found reply; every other failure lands in
-                // the transient lane (ERR_FILE_IO, retried after a short delay) so
-                // art self-heals when the bus quiets. The same self-heal applies to BDM USB (#296):
-                // a contended-bus open failure there must not brand the cover absent either. If the
-                // newlib glue ever maps errno unfaithfully, the degradation is a delayed
-                // re-probe -- never a permanent failure. The generic loose-file
-                // branch below keeps its unconditional ERR_BAD_FILE (HDD/ETH semantics unchanged).
-                LOG("texLoadAll: staged art open failed: %s (errno %d)\n", filePath, errno);
-                return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
-            }
+// A PNG's numbers have their high byte first.
+static u32 texPngU32(const u8 *p)
+{
+    return (u32)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3];
+}
 
-            // mmceman's short-read==EOF guarantee (see the staging function) is MMCE-only; BDM
-            // mass must stage until a real result==0 EOF.
-            u32 stagedSize = 0;
-            cacheDebugArtPhase("read");
-            result = texStageExternalFileIntoMemory(fd, &pFileBuffer, &stagedSize, !strncmp(filePath, "mmce", 4));
+// Undo the filter of a row, named by the byte before it: its bytes were stored as the difference from the pixel on the
+// left (1), the one above (2), the mean of both (3), or whichever of left, above and above left comes closest (4).
+static bool texUnfilterRow(u8 *row, const u8 *up, int rowBytes, int pixelBytes)
+{
+    int i;
 
-            close(fd);
-            fd = -1;
-            if (result < 0) {
-                LOG("texLoadAll: failed to stage file %s\n", filePath);
-                return result;
+    switch (row[-1]) {
+        case 0:
+            return true;
+        case 1:
+            for (i = pixelBytes; i < rowBytes; i++)
+                row[i] += row[i - pixelBytes];
+            return true;
+        case 2:
+            for (i = 0; i < rowBytes; i++)
+                row[i] += up[i];
+            return true;
+        case 3:
+            for (i = 0; i < rowBytes; i++)
+                row[i] += ((i < pixelBytes ? 0 : row[i - pixelBytes]) + up[i]) >> 1;
+            return true;
+        case 4:
+            for (i = 0; i < rowBytes; i++) {
+                const int a = i < pixelBytes ? 0 : row[i - pixelBytes], b = up[i], c = i < pixelBytes ? 0 : up[i - pixelBytes];
+                const int da = abs(b - c), db = abs(a - c), dc = abs(a + b - 2 * c);
+                row[i] += da <= db && da <= dc ? a : db <= dc ? b : c;
             }
-            // Decode through the BOUNDED memory reader, not texReadMemFunction's raw memcpy: the
-            // staged buffer is user-supplied media and may be truncated/corrupt, and libpng keeps
-            // requesting bytes until it has a full stream -- an unbounded reader would walk past
-            // the staged allocation (CodeRabbit review of #306; pre-existing on the MMCE arm since
-            // the staging path landed, this PR only widened the exposure to USB). Over-read here
-            // png_errors -> the setjmp cleanup below frees the texture, same as the tar arm.
-            memReader.ptr = (const u8 *)pFileBuffer;
-            memReader.remaining = stagedSize;
-            readData = &memReader;
-            readFunction = &texReadMemBoundedFunction;
-        } else {
-            errno = 0;
-            fd = open(filePath, O_RDONLY, 0);
-            if (fd < 0) {
-                // Diagnostic (debug builds only): make a stale/mis-keyed ART folder self-evident.
-                // The "no art on HDD" report is usually content -- grep this path to compare the active
-                // PS2 startup or VCD filename/ID key with the files on the current OPL data mount.
-                LOG("texLoadAll: art file not found: %s (errno %d)\n", filePath, errno);
-                // SAME RULE AS THE STAGED ARM, and THIS is the arm that matters for issue #388:
-                // texShouldUseMemoryReader only claims mmce*/mass*, so every SMB, ETH and pfs cover
-                // comes through here. The unconditional ERR_BAD_FILE that used to be on this line is
-                // what let one network blip brand a cover permanently absent -- survivable until
-                // rebuild-155 made that verdict outlive a list rebuild, after which it never came
-                // back. Only a real ENOENT is absence; anything else is transient and re-probes.
-                return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
-            }
+            return true;
+    }
+    return false;
+}
 
-            pFileBuffer = texInitFileReader(&fileReader, fd, filePath);
-            readData = &fileReader;
-            readFunction = &texReadFileFunction;
+// Put a row of pixels into every dx-th pixel of line y, from x0 on. The row may lie further back in the same memory: it is
+// read from the front, ahead of what is written.
+static void texStoreRow(GSTEXTURE *texture, const u8 *row, int y, int x0, int dx, int depth, int channels)
+{
+    const int width = texture->Width, size = texture->PSM == GS_PSM_CT32 ? 4 : channels;
+    const bool half = texture->PSM == GS_PSM_T4;
+    u8 *out = reinterpret_cast<u8 *>(texture->Mem) + (half ? y * width / 2 : (y * width + x0) * size);
+    int i = 0;
+
+    if (half) { // the GS has the left one of two pixels in the low half
+        for (; i < width / 2; i++)
+            out[i] = row[i] << 4 | row[i] >> 4;
+    } else if (dx == 1 && depth == 8 && size == channels && size < 4) {
+        // by hand: memmove() goes byte by byte unless both sides are aligned alike, and rows of odd length never are
+        for (u64 eight; i + 8 <= width * size; i += 8) {
+            __builtin_memcpy(&eight, row + i, 8);
+            __builtin_memcpy(out + i, &eight, 8);
         }
+        for (; i < width * size; i++)
+            out[i] = row[i];
+    } else if (size == 1) {
+        for (int x = x0; x < width; x += dx, i += depth, out += dx)
+            *out = row[i / 8] >> (8 - depth - i % 8) & ((1 << depth) - 1);
     } else {
-        if (texId == -1 || !internalDefault[texId].texture)
-            return ERR_BAD_FILE;
-
-        PngFileBufferPtr = internalDefault[texId].texture;
-        readData = &PngFileBufferPtr;
-        readFunction = &texReadMemFunction;
+        for (int x = x0; x < width; x += dx, row += channels, out += dx * size) {
+            out[0] = row[0];
+            out[1] = row[channels == 2 ? 0 : 1];
+            out[2] = row[channels == 2 ? 0 : 2];
+            if (size == 4)
+                out[3] = row[channels - 1] >> 1; // 0x80 is opaque to the GS
+        }
     }
+}
 
-    if (filePath != NULL)
-        cacheDebugArtPhase("dec"); // a streamed file (HDD, SMB) reads while it decodes
-    pngPtr = png_create_read_struct(PNG_LIBPNG_VER_STRING, (png_voidp)NULL, NULL, NULL);
-    if (!pngPtr)
-        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_READ_STRUCT);
+// Unpack a PNG. zlib gets the whole picture's room at once: row by row, as libpng asks for it, it takes twice as long, and
+// a held direction needs ten covers a second. The rows come out in the picture's own memory, at its end, and move to their
+// places from the top down, so a cover needs no second block; only an interlaced picture does, its rows go everywhere.
+static int texDecode(GSTEXTURE *texture, const u8 *png, u32 size)
+{
+    static const u8 head[16] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R'};
+    static const u8 channelsOf[7] = {1, 0, 3, 1, 2, 0, 4}; // gray, -, RGB, palette, gray and alpha, -, RGB and alpha
+    // The first pixel, right and down, and the steps from one to the next: the seven rounds of an interlaced picture, then
+    // the only one of any other.
+    static const u8 rounds[8][4] = {{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4}, {0, 2, 2, 4}, {1, 0, 2, 2}, {0, 1, 1, 2}, {0, 0, 1, 1}};
+    static u8 nothing[1024 * 4]; // above the first row
 
-    infoPtr = png_create_info_struct(pngPtr);
-    if (!infoPtr)
-        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_INFO_STRUCT);
+    if (size < 33 || memcmp(png, head, sizeof(head)) != 0)
+        return ERR_BAD_DATA;
+    const int width = texPngU32(png + 16), height = texPngU32(png + 20), depth = png[24], color = png[25];
+    const int channels = color < 7 ? channelsOf[color] : 0;
+    const bool interlaced = png[28] != 0;
+    if (channels == 0 || (depth != 8 && (channels != 1 || (depth != 1 && depth != 2 && depth != 4))))
+        return ERR_BAD_DEPTH;
+    if (width < 1 || height < 1)
+        return ERR_BAD_DIMENSION;
+    texture->Width = width;
+    texture->Height = height;
+    texture->PSM = channels == 3 ? GS_PSM_CT24 : channels != 1 ? GS_PSM_CT32 : depth == 4 && width % 2 == 0 && !interlaced ? GS_PSM_T4 : GS_PSM_T8;
+    texture->ClutPSM = GS_PSM_CT32;
+    if (texSizeValidate(width, height, texture->PSM) < 0)
+        return ERR_BAD_DIMENSION;
 
-    if (setjmp(png_jmpbuf(pngPtr))) {
-        /* Always free texture->Mem / texture->Clut on any longjmp (decode error or abort).
-           Capture the abort flag once to avoid a TOCTOU between the texFree and the return. */
-        int aborted = texLoadAbortRequested();
-        if (decodeBuf != NULL)
-            free((void *)decodeBuf); // texReadData's in-flight decode buffer (see declaration above)
+    // zlib's output: every row, and the byte with its filter before it. Interlaced, there are up to twice as many.
+    const int rowBytes = (width * depth * channels + 7) / 8, colors = texture->PSM == GS_PSM_T4 ? 16 : 256;
+    const u32 room = (rowBytes + (interlaced ? 4 : 1)) * height + (interlaced ? 16 : 0);
+    const u32 pixels = gsKit_texture_size_ee(width, height, texture->PSM);
+    u8 *apart = interlaced ? static_cast<u8 *>(texAlloc(room)) : NULL;
+    texture->Mem = static_cast<u32 *>(texAlloc(pixels > room ? pixels : room));
+    if (channels == 1)
+        texture->Clut = static_cast<u32 *>(memalign(128, colors * 4));
+    z_stream zip = {};
+    if (texture->Mem == NULL || (interlaced && apart == NULL) || (channels == 1 && texture->Clut == NULL) || inflateInit(&zip) != Z_OK) {
+        texRelease(apart);
         texFree(texture);
-        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, aborted ? ERR_LOAD_ABORTED : ERR_SET_JMP);
+        return ERR_FILE_IO; // no memory now: worth another try
+    }
+    u8 *raw = interlaced ? apart : reinterpret_cast<u8 *>(texture->Mem) + (pixels > room ? pixels - room : 0);
+    zip.next_out = raw;
+    zip.avail_out = room;
+
+    const u8 *palette = NULL, *alpha = NULL;
+    int result = 0, paletteSize = color == 0 ? 1 << depth : 0, alphaSize = 0;
+    for (u32 at = 33, length; result == 0 && at + 12 <= size && memcmp(png + at + 4, "IEND", 4) != 0; at += length + 12) {
+        const u8 *type = png + at + 4, *data = png + at + 8;
+        length = texPngU32(png + at);
+        if (length > size - at - 12)
+            break; // cut off: a picture that has all its rows is shown all the same
+        if (!memcmp(type, "PLTE", 4) && color == 3) {
+            palette = data;
+            paletteSize = length / 3;
+        } else if (!memcmp(type, "tRNS", 4)) {
+            alpha = data;
+            alphaSize = length;
+        } else if (!memcmp(type, "IDAT", 4)) {
+            zip.next_in = const_cast<u8 *>(data);
+            zip.avail_in = length;
+            const int status = inflate(&zip, Z_FINISH);
+            if (status < 0 && status != Z_BUF_ERROR) // that one only wants the next piece
+                result = ERR_BAD_DATA;
+            else if (texLoadAbortRequested())
+                result = ERR_LOAD_ABORTED;
+        }
+    }
+    inflateEnd(&zip);
+
+    if (color == 3 && palette == NULL && result == 0)
+        result = ERR_BAD_DATA;
+    if (channels == 1 && result == 0) {
+        u8 *clut = reinterpret_cast<u8 *>(texture->Clut);
+        memset(clut, 0, colors * 4);
+        for (int i = 0; i < paletteSize && i < colors; i++) {
+            // in a palette of 256, the GS has the entries 8-15 and 16-23 of every 32 swapped
+            u8 *entry = clut + 4 * (colors == 256 ? (i & ~0x18) | (i & 8) << 1 | (i & 16) >> 1 : i);
+            for (int c = 0; c < 3; c++)
+                entry[c] = color == 3 ? palette[i * 3 + c] : i * 255 / (paletteSize - 1);
+            entry[3] = color == 3 ? (i < alphaSize ? alpha[i] >> 1 : 0x80) : alphaSize == 2 && alpha[1] == i ? 0 : 0x80;
+        }
     }
 
-    // Let libpng refuse images larger than texSizeValidate() accepts when it reads the header, before it
-    // allocates rows for them (YAOPL 07c868d).
-    png_set_user_limits(pngPtr, 1024, 1024);
-    png_set_read_fn(pngPtr, readData, readFunction);
-    png_set_sig_bytes(pngPtr, 0);
-    png_read_info(pngPtr, infoPtr);
-
-    png_get_IHDR(pngPtr, infoPtr, &pngWidth, &pngHeight, &bitDepth, &colorType, &interlaceType, NULL, NULL);
-    if (bitDepth > 8)
-        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_DEPTH);
-
-    texture->Width = pngWidth;
-    texture->Height = pngHeight;
-
-    if (colorType == PNG_COLOR_TYPE_GRAY || colorType == PNG_COLOR_TYPE_GRAY_ALPHA || bitDepth < 4) {
-        png_set_expand(pngPtr);
-        if (png_get_valid(pngPtr, infoPtr, PNG_INFO_tRNS))
-            png_set_tRNS_to_alpha(pngPtr);
+    for (int r = interlaced ? 0 : 7; result == 0 && r < (interlaced ? 7 : 8); r++) {
+        const int x0 = rounds[r][0], y0 = rounds[r][1], dx = rounds[r][2], dy = rounds[r][3];
+        const int bytes = ((width - x0 + dx - 1) / dx * depth * channels + 7) / 8, stride = bytes + 1;
+        const int rows = bytes > 0 ? (height - y0 + dy - 1) / dy : 0;
+        if (raw + rows * stride > zip.next_out)
+            result = ERR_BAD_DATA;
+        for (int i = 0; result == 0 && i < rows; i++)
+            if (!texUnfilterRow(raw + i * stride + 1, i > 0 ? raw + (i - 1) * stride + 1 : nothing, bytes, depth < 8 ? 1 : channels))
+                result = ERR_BAD_DATA;
+        for (int i = 0; result == 0 && i < rows; i++)
+            texStoreRow(texture, raw + i * stride + 1, y0 + i * dy, x0, dx, depth, channels);
+        raw += rows * stride;
     }
-
-    // Grayscale (1ch) and gray+alpha (2ch) PNGs must be promoted to RGB/RGBA: png_set_expand does NOT
-    // change the color type for non-tRNS gray, so without this they fall through the color-type switch
-    // below to ERR_BAD_DEPTH and fail to load (port of wOPL 8a1a583 / issue #225).
-    if (colorType == PNG_COLOR_TYPE_GRAY || colorType == PNG_COLOR_TYPE_GRAY_ALPHA)
-        png_set_gray_to_rgb(pngPtr);
-
-    // Adam7-interlaced PNGs: libpng must be told to MERGE the seven progressive passes, and that merge
-    // needs every row resident across passes -- the single-row streaming loop in texReadData cannot do
-    // it. Register the handling here (libpng requires it BEFORE png_read_update_info) and hand the pass
-    // count to texReadData, which buffers the whole image when passes > 1. Without this the seven
-    // passes decode as sequential rows: the cover renders as a stack of smaller-to-bigger copies of
-    // itself (maintainer HW report, 2026-07-21) -- a regression vs upstream's whole-image
-    // png_read_image, introduced with the streamed row decode.
-    int pngPasses = png_set_interlace_handling(pngPtr);
-
-    png_read_update_info(pngPtr, infoPtr);
-
-    const bool directBg16 = texLoadIsBackground() && rmUse16BitArt() &&
-                            texture->Width <= TEX_BG_MAX_W && texture->Height <= TEX_BG_MAX_H;
-    switch (png_get_color_type(pngPtr, infoPtr)) {
-        case PNG_COLOR_TYPE_RGB_ALPHA:
-            if (directBg16) {
-                texture->PSM = GS_PSM_CT16S;
-                texPngReadRow = &texReadPixels32To16Row;
-            } else {
-                texture->PSM = GS_PSM_CT32;
-                texPngReadRow = &texReadPixels32Row;
-            }
-            break;
-        case PNG_COLOR_TYPE_RGB:
-            if (directBg16) {
-                texture->PSM = GS_PSM_CT16S;
-                texPngReadRow = &texReadPixels24To16Row;
-            } else {
-                texture->PSM = GS_PSM_CT24;
-                texPngReadRow = &texReadPixels24Row;
-            }
-            break;
-        case PNG_COLOR_TYPE_PALETTE:
-            png_get_PLTE(pngPtr, infoPtr, &pngTexture.palette, &pngTexture.numPalette);
-            png_get_tRNS(pngPtr, infoPtr, &pngTexture.trans, &pngTexture.numTrans, NULL);
-            texture->ClutPSM = GS_PSM_CT32;
-
-            if (bitDepth == 4) {
-                texture->PSM = GS_PSM_T4;
-                texture->Clut = static_cast<u32 *>(memalign(128, gsKit_texture_size_ee(8, 2, GS_PSM_CT32)));
-                if (texture->Clut == NULL)
-                    return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_FILE_IO); // Clut OOM: file present -> transient, not absent
-                memset(texture->Clut, 0, gsKit_texture_size_ee(8, 2, GS_PSM_CT32));
-                texPrepareClut(texture, &pngTexture, 16);
-                texPngReadRow = &texReadPixels4Row;
-            } else if (bitDepth == 8) {
-                texture->PSM = GS_PSM_T8;
-                texture->Clut = static_cast<u32 *>(memalign(128, gsKit_texture_size_ee(16, 16, GS_PSM_CT32)));
-                if (texture->Clut == NULL)
-                    return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_FILE_IO); // Clut OOM: file present -> transient, not absent
-                memset(texture->Clut, 0, gsKit_texture_size_ee(16, 16, GS_PSM_CT32));
-                texPrepareClut(texture, &pngTexture, 256);
-                texPngReadRow = &texReadPixels8Row;
-            } else
-                return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_DEPTH);
-            break;
-        default:
-            return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_DEPTH);
-    }
-
-    if (texSizeValidate(texture->Width, texture->Height, texture->PSM) < 0) {
+    texRelease(apart);
+    if (result != 0)
         texFree(texture);
-        return texEnd(pngPtr, infoPtr, pFileBuffer, fd, ERR_BAD_DIMENSION);
-    }
+    return result;
+}
 
-    result = texReadData(texture, pngPtr, infoPtr, pngPasses, &decodeBuf, texPngReadRow);
-    return texEnd(pngPtr, infoPtr, pFileBuffer, fd, result);
+// openMode: open()'s mode for filePath, which may say where the file is in its folder (artIndexMayExist).
+static int texLoadFile(GSTEXTURE *texture, const char *filePath, int openMode)
+{
+    u8 *file;
+    u32 size;
+
+    texPrepare(texture);
+    // DO NOT START ONE. A read already running cannot be stopped, but the next one is not started once a cancel or a
+    // shutdown is latched: a queue that stops at once, instead of fresh reads on a slow device that an exit waits for.
+    if (texLoadAbortRequested())
+        return ERR_LOAD_ABORTED;
+
+    errno = 0;
+    // Sampled HERE, not when the HUD is drawn: this is the co-factor that makes the timing
+    // below mean something. See the worst-open latch above.
+    int pendAtOpen = ioGetPending(IO_CUSTOM_SIMPLEACTION);
+    int menuAtOpen = ioGetPending(IO_MENU_UPDATE_DEFFERED);
+    int bgmAtOpen = gBgmInRead;
+    clock_t openStart = clock();
+    int fd = open(filePath, O_RDONLY, openMode);
+    gTexLastOpenMs = (int)((clock() - openStart) / 1000);
+    if (gTexLastOpenMs > gTexWorstOpenMs) {
+        gTexWorstOpenMs = gTexLastOpenMs;
+        gTexWorstOpenPending = pendAtOpen;
+        gTexWorstOpenMenu = menuAtOpen;
+        gTexWorstOpenBgm = bgmAtOpen;
+        gTexWorstOpenWasMiss = (fd < 0);
+    }
+    if (fd < 0) {
+        gTexLastMissOpenMs = gTexLastOpenMs;
+        // Only a real "no such file" is remembered as absent. Taking every failure for one branded the art of a card
+        // under load, or of a share after one blip in the network (#388), as missing until the next restart. Anything
+        // else is tried again after a short pause, so a wrong guess costs a delay, never the picture.
+        LOG("texLoadFile: open failed: %s (errno %d)\n", filePath, errno);
+        return texStagedOpenIsAbsence(filePath, errno) ? ERR_BAD_FILE : ERR_FILE_IO;
+    }
+    cacheDebugArtPhase("read");
+    int result = texReadFile(fd, !strncmp(filePath, "mmce", 4), &file, &size);
+    close(fd);
+    if (result == 0) {
+        cacheDebugArtPhase("dec");
+        result = texDecode(texture, file, size);
+    }
+    texRelease(file);
+    if (result < 0)
+        LOG("texLoadFile: %s failed (%d)\n", filePath, result);
+    return result;
 }
 
 // A picture of a theme packed as one .tar comes from the archive (tar.h tarThemeRead), never the device path.
-static int texLoad(GSTEXTURE *texture, const char *filePath)
+static int texLoad(GSTEXTURE *texture, const char *filePath, int openMode)
 {
     void *buf;
     int size, result;
     int inTar = tarThemeRead(filePath, &buf, &size);
 
     if (inTar == 0)
-        return texLoadAll(texture, filePath, -1, NULL, 0);
-    result = inTar > 0 ? texLoadAll(texture, NULL, -1, buf, size) : ERR_BAD_FILE;
+        return texLoadFile(texture, filePath, openMode);
+    result = inTar > 0 ? texLoadFromMemory(texture, buf, size) : ERR_BAD_FILE;
     free(buf);
     return result;
 }
 
 int texLoadInternal(GSTEXTURE *texture, int texId)
 {
-    return texLoadAll(texture, NULL, texId, NULL, 0);
+    return texLoadFromMemory(texture, texId != -1 ? internalDefault[texId].texture : NULL, ~0u); // it ends with its last chunk
 }
 
 // Decode a PNG already resident in a RAM buffer (e.g. a .tar art entry read with tarRead). The buffer
 // stays owned by the caller (free it after this returns); the decoded pixels are copied into texture.
 int texLoadFromMemory(GSTEXTURE *texture, const void *buf, u32 size)
 {
-    return texLoadAll(texture, NULL, -1, buf, size);
+    texPrepare(texture);
+    return buf != NULL ? texDecode(texture, static_cast<const u8 *>(buf), size) : ERR_BAD_FILE;
 }
 
 void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
@@ -1251,7 +827,7 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
 
     if (outW != srcW || outH != srcH) {
         int channels = texture->PSM == GS_PSM_CT32 ? 4 : 3;
-        u32 *pixels = static_cast<u32 *>(memalign(128, gsKit_texture_size_ee(outW, outH, texture->PSM)));
+        u32 *pixels = static_cast<u32 *>(texAlloc(gsKit_texture_size_ee(outW, outH, texture->PSM)));
         if (pixels == NULL)
             return;
         const u8 *src = reinterpret_cast<const u8 *>(texture->Mem);
@@ -1290,7 +866,7 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
                 }
             }
         }
-        free(texture->Mem);
+        texRelease(texture->Mem);
         texture->Mem = pixels;
         texture->Width = outW;
         texture->Height = outH;
@@ -1301,7 +877,7 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
         {-4, 2, -3, 3, -2, 1, -1, -3, 3, -4, 2, 1, -1, 2, -2, 3},
         {-4, 2, -3, 3, 0, -2, 1, -1, -3, 3, -4, 2, 1, -1, 0, -2},
     };
-    u32 *pixels = static_cast<u32 *>(memalign(128, gsKit_texture_size_ee(outW, outH, GS_PSM_CT16S)));
+    u32 *pixels = static_cast<u32 *>(texAlloc(gsKit_texture_size_ee(outW, outH, GS_PSM_CT16S)));
     if (pixels == NULL)
         return;
     const u8 *src = reinterpret_cast<const u8 *>(texture->Mem);
@@ -1322,7 +898,7 @@ void texPrepareArtForDisplay(GSTEXTURE *texture, int background)
             dst[i] = alpha | (to5(src[i * channels + 2]) << 10) | (to5(src[i * channels + 1]) << 5) | to5(src[i * channels]);
         }
     }
-    free(texture->Mem);
+    texRelease(texture->Mem);
     texture->Mem = pixels;
     texture->PSM = GS_PSM_CT16S;
 }
@@ -1336,25 +912,20 @@ static int texFindArt(GSTEXTURE *texture, const char *stem, bool caseInsensitive
     if (found == 0)
         return ERR_BAD_FILE;
     if (found == 1)
-        return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath);
+        return texLoadAbortRequested() ? ERR_LOAD_ABORTED : texLoad(texture, filePath, 0);
 
     if (snprintf(filePath, sizeof(filePath), "%s.png", stem) >= (int)sizeof(filePath))
         return ERR_BAD_FILE;
-    // Cold case-insensitive opens (mass*, mmce*) must not block on a full ART/ directory walk before
-    // opening a picture that exists: check only a completed index first, and build the index on the
-    // first miss so later misses answer from RAM.
-    if (!(caseInsensitive ? artIndexMayExistCached(filePath) : artIndexMayExist(filePath)))
+    // On mass* the first picture of a folder waits for its listing, which costs about what opening ONE file without it
+    // does. Every one after it is found at once.
+    const int openMode = artIndexMayExist(filePath);
+    if (openMode == 0)
         return ERR_BAD_FILE;
     if (texLoadAbortRequested())
         return ERR_LOAD_ABORTED;
-    const int result = texLoad(texture, filePath);
-    if (result == ERR_BAD_FILE) {
+    const int result = texLoad(texture, filePath, openMode);
+    if (result == ERR_BAD_FILE)
         artIndexNoteAbsent(filePath);
-        // This miss walked the whole folder, and so would every later one. Listing it now costs about one more walk
-        // and answers all of those from RAM. (On MMCE, which is never listed, this asks nothing.)
-        if (caseInsensitive)
-            artIndexMayExist(filePath);
-    }
     return result;
 }
 
@@ -1439,11 +1010,12 @@ int texDiscoverLoad(GSTEXTURE *texture, const char *path, int texId)
     //
     // Only ever skips work: artIndexMayExist returns 1 for anything it is not certain about, so the
     // worst case is exactly the behaviour that was here before.
-    if (!artIndexMayExist(filePath)) {
+    const int openMode = artIndexMayExist(filePath);
+    if (openMode == 0) {
         LOG("texDiscoverLoad: '%s' absent per directory index (no device access)\n", filePath);
         return ERR_BAD_FILE;
     }
 
-    result = texLoad(texture, filePath);
+    result = texLoad(texture, filePath, openMode);
     return (result >= 0) ? 0 : result;
 }

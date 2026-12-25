@@ -40,6 +40,7 @@
 #endif
 #include "include/texcache.h"
 #include "include/ioman.h"
+#include "include/mmcesupport.h"
 #include "include/sound.h"
 #include "include/gamesource.h"
 #include "include/favsupport.h"   // gFAVStartMode -- the Favourites tab counts as "something to show"
@@ -47,12 +48,14 @@
 #include "include/grid.h"         // gridRowStep, gridPageStep, gridAtRowStart -- the Grid view's keys
 #include "include/folderbrowse.h" // menuFolderResetLeaving -- leave a device page at its folder root
 #include "include/vcdsupport.h"   // VCD launches never use Neutrino
+#include "include/letters.h"      // titleLetter -- the letter menu
 #include "include/libview.h"      // libViewActive / libListViewActive -- which list this page shows
 #include "include/bdmsupport.h"   // bdmModeIsPCCF() and the other BDM device checks
 #include "include/hddsupport.h"   // hdl_game_info_t -- the RA check hashes an HDLoader install
 #ifdef RIPTOPL_UPDATER
 #include "include/selfupdate.h" // selfUpdateMenu -- Check for Updates
 #endif
+#include <algorithm>
 #include <assert.h>
 #include <delaythread.h>
 #include <time.h> // clock() -- Random Game seed
@@ -318,7 +321,7 @@ static void menuRenameGame(submenu_list_t **submenu)
         return;
     }
     if (row.favourited) {
-        char text[128];
+        char text[256];
         snprintf(text, sizeof(text), _l(_STR_FAV_PERSISTENCE_MSG), _l(_STR_RENAME));
         guiMsgBox(text, 0, NULL);
         return;
@@ -758,7 +761,7 @@ static void menuDeleteGame(submenu_list_t **submenu)
         return;
     }
     if (row.favourited) {
-        char text[128];
+        char text[256];
         snprintf(text, sizeof(text), _l(_STR_FAV_PERSISTENCE_MSG), _l(_STR_DELETE));
         guiMsgBox(text, 0, NULL);
         return;
@@ -1128,7 +1131,7 @@ static void menuQueueInfoSize(const char *resolvedName, int resolvedKind, const 
         const char *name = gsOf(list)->startup(list, configId);
         if (name != NULL && name[0] != '\0') {
             char serial[VCD_ID_MAX];
-            cacheUpdateSelectedFocus(list, name, 1);
+            cacheUpdateSelectedFocus(list, name);
             gsOf(list)->ps1ArtId(list, configId, name, serial, sizeof(serial), true, true, true);
         }
     }
@@ -1756,6 +1759,8 @@ static void menuInitMainMenu(void)
     }
     if (hasWritableGames)
         submenuAppendItem(&mainMenu, -1, NULL, MENU_HIDE_GAMES, _STR_MANAGE_HIDDEN_GAMES);
+    if (gMMCEStartMode || gMMCEEnableGameID)
+        submenuAppendItem(&mainMenu, -1, NULL, MENU_MMCE, _STR_MMCE_BOOTCARD);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_FILE_MANAGER, _STR_FILE_MANAGER);
 #ifdef RIPTOPL_UPDATER
     submenuAppendItem(&mainMenu, -1, NULL, MENU_UPDATE, _STR_UPDATE_CHECK);
@@ -2268,11 +2273,16 @@ char *submenuItemGetText(submenu_item_t *it)
         return it->text;
 }
 
+// The source text, never the RA mark: badged and plain rows sort by the same clean title.
+static const char *submenuSortText(const submenu_list_t *row, item_list_t *support)
+{
+    const char *text = row->item.text_id >= 0 ? _l(row->item.text_id) : row->item.text;
+    return row->item.isFolder ? text : cfgTitleSortName(support, row->item.id, text);
+}
+
 // Folder browsing: folders group ahead of games; within each group sort by the on-screen title.
 static int submenuSortCompare(submenu_list_t *a, submenu_list_t *b, item_list_t *support)
 {
-    const char *txt1, *txt2;
-
     if (a->item.isFolder != b->item.isFolder)
         return a->item.isFolder ? -1 : 1;
 
@@ -2283,14 +2293,7 @@ static int submenuSortCompare(submenu_list_t *a, submenu_list_t *b, item_list_t 
         return a->item.lastPlayed - b->item.lastPlayed;
     }
 
-    // The source text, never the RA mark: badged and plain rows sort by the same clean title.
-    txt1 = a->item.text_id >= 0 ? _l(a->item.text_id) : a->item.text;
-    txt2 = b->item.text_id >= 0 ? _l(b->item.text_id) : b->item.text;
-    if (!a->item.isFolder) {
-        txt1 = cfgTitleSortName(support, a->item.id, txt1);
-        txt2 = cfgTitleSortName(support, b->item.id, txt2);
-    }
-    return strcasecmp(txt1, txt2);
+    return strcasecmp(submenuSortText(a, support), submenuSortText(b, support));
 }
 
 /* Sorts the given submenu by comparing the on-screen titles.
@@ -3446,6 +3449,8 @@ void menuHandleInputMenu()
 #endif
         } else if (id == MENU_DRIVE_STATUS) {
             guiShowDriveStatus();
+        } else if (id == MENU_MMCE) {
+            mmceLoadBootCard();
         } else if (id == MENU_FILE_MANAGER) {
             if (menuCheckParentalLock() == 0) // it can delete and run anything
                 guiShowFileManager();
@@ -3575,7 +3580,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
         const char *name = gsOf(list)->startup(list, id);
         if (name != NULL && name[0] != '\0') {
             char serial[VCD_ID_MAX];
-            cacheUpdateSelectedFocus(list, name, 1);
+            cacheUpdateSelectedFocus(list, name);
             gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
         }
     }
@@ -3583,14 +3588,15 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
     // Deep VCD ID inspection is cosmetic and must be explicit-theme-demand only. ItemText is
     // the sole render element that consumes the caption id, so a family without ItemText does
     // zero .VCD opens/seeks here. The resolver itself is opportunistic and yields to art/BGM.
+    const int ps1CaptionDelay = list != NULL && list->delay > 2 ? list->delay : 2;
     if (elems->needsVcdDisplayId && list != NULL && menuSelectedRowView(list) == LIB_VIEW_PS1 &&
-        selected_item->item->current != NULL) {
+        selected_item->item->current != NULL && guiInactiveFrames >= ps1CaptionDelay) {
         const int id = selected_item->item->current->item.id;
         const char *name = gsOf(list)->startup(list, id);
         if (name != NULL) {
             if (list->mode != FAV_MODE) {
                 char serial[VCD_ID_MAX];
-                cacheUpdateSelectedFocus(list, name, 1);
+                cacheUpdateSelectedFocus(list, name);
                 gsOf(list)->ps1ArtId(list, id, name, serial, sizeof(serial), true, true, true);
             } else {
                 int ember = 0;
@@ -3611,8 +3617,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
     submenu_list_t *row = selected_item->item->current;
     config_set_t *rowConfig = menuConfigForRow(list, row);
-    if (info)
-        (void)thmPrepareInfoArtwork(elems, selected_item, row);
 
     while (elem) {
         if (backdrop && !thmIsBackdropElem(elems, elem)) {
@@ -3623,12 +3627,6 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
             elem->drawElem(selected_item, row, rowConfig, elem);
 
         elem = elem->next;
-    }
-    static unsigned int lastPrunedFocusEpoch;
-    const unsigned int curFocusEpoch = cacheArtFocusEpoch();
-    if (curFocusEpoch != lastPrunedFocusEpoch) {
-        lastPrunedFocusEpoch = curFocusEpoch;
-        cachePruneStaleVisibleArt();
     }
     if (fade < 0x80)
         rmSetFade(0x80, 0.0f);
@@ -3753,7 +3751,7 @@ static void menuReadIdleTitle()
     lastTitleFrame = guiFrameId;
     if (!gCfgTitles.resolveNext(mod->support))
         return;
-    if (gAutosort && !(mode == FAV_MODE && libViewActive(FAV_MODE) == LIB_VIEW_RECENT)) {
+    if (libViewSorted(mode)) {
         gui_update_t *sort = guiOpCreate(GUI_OP_SORT);
         if (sort == NULL)
             return;
@@ -3773,6 +3771,102 @@ void menuQueueIdleTitle()
     titleMode = list ? list->mode : -1;
     if (menuCanReadIdleTitle(titleMode) && !ioHasPendingRequests())
         ioPutRequest(IO_IDLE_TITLE, reinterpret_cast<void *>(&menuReadIdleTitle));
+}
+
+// ---- The letter menu: hold L1 / R1 in a list sorted by title ---------------------------------------------------
+// The held button's own repeat opens it and then runs through the letters; Left / Right takes over. Letting go lands
+// on the first title of the letter, so nothing loads for the letters in between.
+static struct
+{
+    char text[5];
+    int row; // the number of its first title
+} letters[256];                                 // the list's letters, in its order
+static int letterCount, letterSel, letterStart; // letterCount is 0 while the menu is closed
+static int letterKey;
+static bool letterRuns;
+
+// Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
+// the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted
+// by tag first, so there the letters start again with each tag.
+static bool menuLettersOpen(int key)
+{
+    const menu_item_t *page = selected_item->item;
+    item_list_t *list = static_cast<item_list_t *>(page->userdata);
+    const submenu_list_t *row = libViewSorted(list->mode) ? page->submenu : NULL;
+    const char *before = "";
+    char letter[sizeof(letters[0].text)];
+    int count = 0, tagBefore = 0;
+    letterSel = letterStart = 0;
+    for (int number = 0; row != NULL; row = row->next, number++) {
+        const bool front = row->item.isFolder || row->item.lastPlayed;
+        const char *title = front ? "" : submenuSortText(row, list);
+        const int tag = titleLetter(title, letter);
+        if (front)
+            strcpy(letter, row->item.isFolder ? "/" : "*");
+        if (count == 0 || strcmp(letter, letters[count - 1].text) != 0 || tag != tagBefore || strncasecmp(title, before, tag) != 0) {
+            if (count == (int)(sizeof(letters) / sizeof(letters[0])))
+                return false;
+            strcpy(letters[count].text, letter);
+            letters[count++].row = number;
+        }
+        if (row == page->current)
+            letterSel = letterStart = count - 1;
+        before = title;
+        tagBefore = tag;
+    }
+    if (count < 2)
+        return false;
+    letterCount = count;
+    letterKey = key;
+    letterRuns = true;
+    return true;
+}
+
+static void menuLettersInput(void)
+{
+    menu_item_t *page = selected_item->item;
+    if (page->page_gen != gTheme->artGeneration) { // a refresh since the page was drawn (menuRenderMain sees the others)
+        letterCount = 0;
+        return;
+    }
+    if (getKeyPressed(letterKey)) {
+        const int back = getKey(KEY_LEFT), on = getKey(KEY_RIGHT);
+        if (back || on)
+            letterRuns = false;
+        const int dir = back ? -1 : on ? 1 : letterRuns && getKey(letterKey) ? (letterKey == KEY_L1 ? -1 : 1) : 0;
+        if (dir != 0 && letterSel + dir >= 0 && letterSel + dir < letterCount) {
+            letterSel += dir;
+            sfxPlay(SFX_CURSOR);
+        }
+        return;
+    }
+    letterCount = 0;
+    if (letterSel == letterStart)
+        return;
+    submenu_list_t *row = page->submenu;
+    for (int n = letters[letterSel].row; n > 0 && row != NULL; n--)
+        row = row->next;
+    if (row == NULL)
+        return;
+    page->current = page->pagestart = row;
+    menuFillPage();
+    if (gTheme->coverflow)
+        thmTriggerCoverflowAnim(letterSel > letterStart ? 1 : -1);
+}
+
+static void menuDrawLetters(void)
+{
+    if (letterCount == 0)
+        return;
+    const int font = gTheme->fonts[0], cell = rmUnScaleX(fntCalcDimensions(font, "W")) + 8, h = 32;
+    const int shown = std::min(letterCount, (gGuiScreenWidth - 60) / cell);
+    const int first = std::max(0, std::min(letterSel - shown / 2, letterCount - shown));
+    const int x = (gGuiScreenWidth - shown * cell) / 2, y = (gTheme->usedHeight - h) / 2;
+    setuiBox(x - 8, y, shown * cell + 16, h, setuiPanel(0x7A), setuiInk(0x30));
+    setuiBox(x + (letterSel - first) * cell, y + 4, cell, h - 8, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
+    for (int i = 0; i < shown; i++)
+        fntRenderString(font, x + i * cell + cell / 2, y + h / 2, ALIGN_CENTER, 0, 0, letters[first + i].text,
+                        first + i == letterSel ? setuiLit() : setuiText());
 }
 
 void menuRenderMain(void)
@@ -3807,12 +3901,14 @@ void menuRenderMain(void)
     if (menuViewSwitched || selected_item->item->page_gen != gTheme->artGeneration) {
         menuViewSwitched = 0;
         selected_item->item->page_gen = gTheme->artGeneration;
+        letterCount = 0; // its rows have other numbers now
         menuFillPage();
     }
     menuRenderElements(kindElems);
+    menuDrawLetters();
 }
 
-int menuRenderLaunchCover(float in)
+int menuRenderLaunchCover(float in, int end)
 {
     int drawn = 0;
     WaitSema(menuSemaId);
@@ -3821,11 +3917,12 @@ int menuRenderLaunchCover(float in)
         GSTEXTURE *cover = thmResidentCover(menuGetMainElems(static_cast<item_list_t *>(selected_item->item->userdata)), selected_item,
                                             selected_item->item->current);
         const int x = gGuiScreenWidth / 2;
-        int titleY = gGuiScreenHeight / 2;
+        int titleY = std::min(gGuiScreenHeight / 2, end - MENU_ITEM_HEIGHT);
         rmSetFade((u8)(in * 0x80), 0.0f);
-        if (cover != NULL && cover->Height > 0) {
+        const int bottom = end - MENU_ITEM_HEIGHT - 8, top = 24;
+        if (cover != NULL && cover->Height > 0 && bottom > 2 * top) {
             // 45% of the screen's height when in, growing from nine tenths of that.
-            int h = (int)(gGuiScreenHeight * 0.45f * (0.9f + 0.1f * in)), w = h * (int)cover->Width / (int)cover->Height;
+            int h = std::min((int)(gGuiScreenHeight * 0.45f * (0.9f + 0.1f * in)), bottom - top), w = h * (int)cover->Width / (int)cover->Height;
             // Cover Shape: the art cropped as the page draws it, in the built-in theme's PS2 case (184 by 256) or square.
             float uv[4] = {0.0f, 0.0f, (float)cover->Width, (float)cover->Height};
             int ps2Box = gCoverShape == COVER_SHAPE_PS2 || gCoverArt == COVER_ART_CROP;
@@ -3837,7 +3934,7 @@ int menuRenderLaunchCover(float in)
                 w = gGuiScreenWidth - 80;
             }
             // Leave black space around the optional GameID scan lines.
-            const int y = gGuiScreenHeight * (gApplyGameID ? 35 : 42) / 100;
+            const int y = std::min(gGuiScreenHeight * (gApplyGameID ? 35 : 42) / 100, bottom - h / 2);
             rmDrawPixmap(cover, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, gDefaultCol, 0);
             thmCoverCropEnd();
             titleY = y + h / 2 + 8;
@@ -4154,6 +4251,25 @@ static void menuHandleViewHold(int viewPending)
     }
 }
 
+// L1 / R1: a page back or on at the press. Held, they open the letter menu, or go on turning pages without one.
+static void menuPageKey(int key)
+{
+    const int dir = key == KEY_L1 ? -1 : 1;
+    if (!getKeyOn(key)) {
+        guiLock(); // the IO worker replaces a device's list and titles under this lock
+        const bool letters = menuLettersOpen(key);
+        guiUnlock();
+        if (letters)
+            return;
+    }
+    if (menuPageIsGrid())
+        menuGridPage(dir);
+    else if (gTheme->coverflow)
+        menuCarouselPage(dir);
+    else
+        menuListPage(dir);
+}
+
 void menuHandleInputMain()
 {
     // A device tab steps aside once All Games holds its games; never leave the user on it. Turning
@@ -4174,6 +4290,13 @@ void menuHandleInputMain()
         return;
     }
     gGridSidebarOpen = 0;
+
+    if (letterCount > 0) {
+        guiLock(); // as in menuPageKey
+        menuLettersInput();
+        guiUnlock();
+        return;
+    }
 
     if (getKey(KEY_LEFT)) {
         menuNavigateLeft();
@@ -4203,19 +4326,9 @@ void menuHandleInputMain()
         if (!viewPending)
             selected_item->item->refresh(selected_item->item);
     } else if (getKey(KEY_L1)) {
-        if (menuPageIsGrid())
-            menuGridPage(-1);
-        else if (gTheme->coverflow)
-            menuCarouselPage(-1);
-        else
-            menuListPage(-1);
+        menuPageKey(KEY_L1);
     } else if (getKey(KEY_R1)) {
-        if (menuPageIsGrid())
-            menuGridPage(1);
-        else if (gTheme->coverflow)
-            menuCarouselPage(1);
-        else
-            menuListPage(1);
+        menuPageKey(KEY_R1);
     } else if (getKeyOn(KEY_L2)) { // home
         menuFirstPage();
     } else if (getKeyOn(KEY_R2)) { // end

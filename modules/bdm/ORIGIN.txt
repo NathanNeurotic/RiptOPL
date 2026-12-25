@@ -24,6 +24,8 @@ against a simulated device and fails on the SDK original):
    would corrupt the filesystem. The slot is now invalidated before the refill and published only
    when all 8 sectors arrive; otherwise exactly the requested sectors are read directly and the
    driver's real result is returned. That fallback also serves blocks that run past the device end.
+   A read at the last 64-bit sector, which a damaged partition table can ask for, goes to the driver
+   as well: sector + count wraps to 0 there, and the lookup found it in any block.
 2. src/bdm.c bdm_try_mount: a device whose sectors are not 512 bytes is never offered to a driver.
    USB and iLink take the sector size from the drive; every consumer here (FatFs FF_MAX_SS 512, the
    MBR/GPT probes, the cache) reads into 512-byte buffers, so a 4K-native disk overflowed IOP memory
@@ -33,10 +35,12 @@ against a simulated device and fails on the SDK original):
    refused devices and the loader can show code 500 instead of a drive that silently never appears.
    bdm_connect_bd's size log no longer divides by (1000000 / sectorSize), which trapped on a zero
    divisor for a device reporting a sector size of 0 or above 1 MB before the refusal was reached.
-3. src/part_driver.c: part_read/part_write refuse I/O outside the partition (overflow-safe), so a
-   filesystem claiming more sectors than its partition cannot write into the next one. For that,
+3. src/part_driver.c: part_write refuses I/O outside the partition (overflow-safe), so a filesystem
+   claiming more sectors than its partition cannot write into the next one. Reads are the SDK's (#870:
+   refusing them hid the games past the partition's end), except where a damaged table makes the sum
+   with the partition's start wrap around to the start of the drive. For the write bound,
    src/part_driver_gpt.c now treats last_lba as inclusive (the SDK made every GPT partition one
-   sector short, which these bounds would otherwise turn into an unreachable last sector).
+   sector short, which that bound would otherwise turn into a last sector no one can write).
 4. src/part_driver_gpt.c (#653): an unused entry (all-zero type GUID) marks only itself, so the scan
    continues past it; the SDK stopped at the first one, hiding every partition listed after a gap in
    the entry array (for example after deleting the first partition on a PC). The scan is bounded by
@@ -45,15 +49,29 @@ against a simulated device and fails on the SDK original):
    the conventional start of partition data), with the count clamped to that extent, so a corrupt
    header cannot read more than 2048 sectors at mount. Any other header keeps the SDK's
    stop-at-first-unused scan. Worth offering upstream to ps2sdk.
-5. libbdm/src/bd_cache.c: at most CACHED_DEVICES_MAX (2) physical devices get the 128 KiB block
-   cache; further devices mount uncached (the allocation-failure path of change 2) and a disconnect
-   frees the slot. The caches are created before the network drivers load, and on a console with an
-   HDD, an MX4SIO card and two USB sticks the four caches left a 274 KB largest free IOP block, too
-   small for the SMB2 driver (163 KB staged + 149 KB resident), which failed with -400 and left the
-   menu on SMBv1. The slot is taken and released with interrupts off (intrman, a new import of
-   bdm_drv) because the USB, MX4SIO, iLink and ATA drivers call bdm_connect_bd from their own
-   threads and bdm has no lock of its own. Pinned by .github/scripts/test_bdm_cache.py.
-Changes 2-4 are pinned by .github/scripts/test_bdm_partitions.py.
+5. libbdm/src/bd_cache.c: all devices share one 128 KiB block cache; the SDK gives each its own. On a
+   console with an HDD, an MX4SIO card and two USB sticks the four caches left a 274 KB largest free
+   IOP block, too small for the SMB2 driver (163 KB staged + 149 KB resident), which failed with -400
+   and left the menu on SMBv1. With two caches, SMB2 and every page but iLink on, Ember could not load
+   rom0:PADMAN and ran without a controller (23 December 2026, emulator: 131 KB free, 213 KB with one
+   cache). A block is stored under its device's connection number and sector number, so no device gets
+   another one's data. There is no lock: FatFs reads under its own, and BDM's thread (partition
+   probes, mounts) reads straight from the device, for which bdm_thread_id is no longer static. The
+   cache is allocated when FatFs first reads, so an APA drive takes none. The small part each device
+   still has is allocated with interrupts off (intrman, a new import of bdm_drv, as is GetThreadId),
+   because the USB, MX4SIO, iLink and ATA drivers call bdm_connect_bd from their own threads and bdm
+   has no lock of its own. Pinned by .github/scripts/test_bdm_cache.py.
+6. AllocSysMemory and FreeSysMemory are only called with interrupts off, and src/part_driver_mbr.c
+   and src/part_driver_gpt.c read their sectors into the stack of BDM's thread instead. While
+   AllocSysMemory moves the entries of the console's memory list, one entry points to itself; a
+   thread that comes in just then and walks the list never comes back. Seen in a memory dump of a
+   frozen SCPH-39001 (22 December 2026): BDM stood in AllocSysMemory, called by part_connect_*,
+   which run again on every connect event for a partition without a known file system. Both tests
+   check it. Worth offering upstream to ps2sdk.
+7. src/part_driver_mbr.c and src/part_driver_gpt.c stop when a table's sector was not read. The
+   drivers return the number of sectors, so 0 is a failure too, and it left the sector before in the
+   buffer. Partitions found before that sector stay. Worth offering upstream to ps2sdk.
+Changes 2-4 and 7 are pinned by .github/scripts/test_bdm_partitions.py.
 
 DELIBERATELY UNCHANGED: the MBR/GPT parsers are otherwise the SDK's (change 4 aside). In particular, never require an
 MBR partition to fit inside bd->sectorCount: the ATA driver reports 0xffffffff sectors on drives

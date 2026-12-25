@@ -172,7 +172,7 @@ static void diaDrawHint(int text_id, int selBottom)
     // (only an explicit '\n' starts a new line). So pre-wrap here -- greedily pack words up to innerW,
     // inserting '\n' between lines. Without this a long hint (e.g. the Neutrino args hint) rendered as
     // a single clipped, unreadable line that ran off the box -- the remaining #48 hint complaint.
-    char wrapped[384];
+    char wrapped[1024];
     int lines = fntWrapText(gTheme->fonts[0], text, innerW, wrapped, sizeof(wrapped));
 
     int boxH = lines * MENU_ITEM_HEIGHT + 10;

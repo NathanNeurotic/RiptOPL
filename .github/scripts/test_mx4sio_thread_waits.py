@@ -221,6 +221,7 @@ static struct {
     uint64_t busy_until, nac, program, stop;
     long stall_before_sector, reject_sector;
     int fast_token;
+    int deaf; /* so many commands the card does not hear */
     int owed, done; /* sectors finished: read, once the token after it is out; written, once no longer busy */
 } card;
 
@@ -300,6 +301,10 @@ static uint8_t card_output(uint64_t t)
 
 static void card_command(uint64_t t)
 {
+    if (card.deaf > 0) {
+        card.deaf--;
+        return;
+    }
     uint8_t c = card.cmd[0] & 0x3F, r[32];
     uint32_t arg = ((uint32_t)card.cmd[1] << 24) | ((uint32_t)card.cmd[2] << 16) | ((uint32_t)card.cmd[3] << 8) | card.cmd[4];
     int acmd = card.acmd, n = 0;
@@ -986,7 +991,9 @@ static int bring_up(const char *name)
 {
     begin();
     mx_sio2_lock(INTR_NONE);
+    sdcard.initialized = 0;
     int up = spisd_init_card() == SPISD_RESULT_OK && spisd_get_card_info() == SPISD_RESULT_OK;
+    sdcard.initialized = up;
     mx_sio2_unlock(INTR_NONE);
     end(name);
     return up;
@@ -1000,6 +1007,12 @@ int main(void)
             disk[s][i] = (uint8_t)(s * 31 + i * 7 + 1);
     expect(mx4sio_irx_start(0, NULL, NULL, NULL) == MODULE_RESIDENT_END, "start", "the module did not start");
 
+    /* No card: the search comes back every second, and the controllers wait for the bus meanwhile. */
+    card.deaf = 1000;
+    expect(!bring_up("no card"), "no card", "a card came up that is not there");
+    expect(now - t0 < US(25000), "no card", "the search kept the controllers' bus too long");
+    /* A card that hears only the last of a search's five resets is found by it. */
+    card.deaf = 4;
     expect(bring_up("init"), "init", "the card did not come up");
     expect(sdcard.card_type == CARD_TYPE_SDV2HC, "init", "the card type is wrong");
 

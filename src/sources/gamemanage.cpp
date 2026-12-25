@@ -152,7 +152,7 @@ static bool hiddenOpenFailureIsAbsent(const char *path, int err)
 // or a read that does not add up to the file's size. The size comes from SEEK_END where the device has it:
 // BDM's FAT driver reports some f_read errors as 0 bytes, which a read loop alone takes for the end of
 // the file. mmceman has no SEEK_END; there a short read is the end of the file (its guarantee, see
-// texStageExternalFileIntoMemory).
+// texReadFile).
 static int hiddenReadFile(const char *path, char **buf, int *len)
 {
     *buf = NULL;

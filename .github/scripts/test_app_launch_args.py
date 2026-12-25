@@ -132,7 +132,6 @@ static int bdmBuildTypedHandoffPath(const char *path, char *out, int outLen)
     return 1;
 }
 static int guiPromptRebootIop(void) { return prompt_reboot; }
-static void mmceReset(void) {}
 static int appIsEmberElf(const char *path) { (void)path; return 0; }
 static int cueNameLaunchable(const char *name) { (void)name; return 1; }
 static void sysLaunchEmber(const char *path, const char *game) { (void)path; (void)game; }

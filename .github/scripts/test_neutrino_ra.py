@@ -223,6 +223,10 @@ int main(void) {
     /* The user's own -bsd= comes after ours and wins, so its DEV9 stays. */
     prepare("ata", "-bsd=ata");assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame && strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));
     snprintf(gNeutrinoArgs,sizeof(gNeutrinoArgs),"-bsd=ata");prepare("ata", "");assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame);gNeutrinoArgs[0]=0;
+    /* A virtual hard drive: the game may see the DEV9 it needs for it. Not when it runs from the real drive. */
+    prepare("usb", "-ata0=HDD/hdd0.img");assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame && strstr(cfg,"depends = [\"i_dev9_ns\"]") && strstr(cfg,"file = \"ENT_SMAP.IRX\""));
+    prepare("usb", "-ata0=no");assert(strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));
+    noAtaNet=1;prepare("ata", "-ata0=HDD/hdd0.img");assert(strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));noAtaNet=0;
     /* Every other device keeps the hidden DEV9, as before. */
     prepare("usb", "");assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame && strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));
     puts("ORBIT handoff: device paths, network ownership, config/cheats, watch limits and failures passed");

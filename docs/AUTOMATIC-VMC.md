@@ -1,6 +1,6 @@
 # Automatic VMC creation
 
-In **Settings → Game Launching**, enable **Create VMC on First Launch** to create
+In **Settings → PS2 Games → Starting**, enable **Create VMC on First Launch** to create
 and assign an 8 MB card when a PS2 game's slot 1 has no card assigned. The option
 defaults off and is saved as `auto_create_vmc`. It applies to menu launches,
 including PS2 Favorites, on all three ps2build editions. It does not change
@@ -17,8 +17,7 @@ slots remain unchanged. Slot 2 is untouched.
 Apps and PS1 rows are skipped. HTTP has no writable VMC backend, and internal
 APA HDD games under Neutrino have no supported VMC path, so those are skipped
 too. Favorites resolve the owning source before applying this policy.
-UDPFS (Files and IMG) and UDPBD use
-Neutrino unless the game's own Loader Core is `<OPL>`, and SMB uses the native core. The same effective-loader rules govern VMC checks and warnings.
+The core that runs the game (its own Loader Core, or the default for its source) also governs VMC checks and warnings.
 The VMC configuration dialogs resolve the effective launch core for the selected
 title, ensuring games launching through Neutrino suppress native mcemu single-extent
 fragmentation warnings on card creation.

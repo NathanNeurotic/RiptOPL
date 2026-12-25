@@ -47,13 +47,14 @@ comparison is more useful than repeatedly recreating cards. For POPStarter and E
 
 ### When RiptOPL waits for the card
 
-A game and Neutrino both on the internal exFAT drive can start immediately after
-the GameID command. If Neutrino loads from the targeted card's own filesystem
-(`mmce0:` or `mmce1:`), RiptOPL watches for the switch for up to 3.5 seconds.
-It can then wait up to 180 seconds for a busy card and check that the filesystem
-is accessible again. An MX4SIO game has a separate settle check of about five
-seconds because it shares the bus with the card. **START** can shorten the
-interactive card wait. Direct game launches run without a controller prompt.
+RiptOPL sends the GameID and starts the game, on every device (for Ember games only
+with **Ember GameID to MMCE** on). It does not wait for the card to switch, and apps
+start without asking the card at all.
+
+One kind of launch can still wait: a game on the MMCE card itself, with either core, if
+the card does not answer at that moment or a VMC set for the game cannot be opened.
+RiptOPL waits up to 7.5 seconds for a silent card and up to 180 seconds for one
+that says it is busy. The wait is shown on screen, and **START** ends it.
 
 [akilluminati47](https://gitlab.com/akilluminati247) added the busy wait after a
 Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
@@ -93,10 +94,10 @@ there yet, so its README asks the tester to say if it does not start. Copy it ne
 - the folder settings are read from and saved to.
 
 RiptOPL keeps a 16 KB log in RAM of pad reads long enough to swallow a press, the MMCE Game ID
-switch and its wait, each launch, the boot, and failed settings saves. **Save Diagnostics** on the
+and any wait for the card, each launch, the boot, and failed settings saves. **Save Diagnostics** on the
 Drive Status page writes it to `DIAG.TXT` in the settings folder. Attach that file to a bug report
 with the steps above. With **Debug** on, an MMCE launch saves `DIAG.TXT` before the game starts
-and again after the Game ID wait. An internal exFAT HDD game launched from the
+and again after the Game ID is sent. An internal exFAT HDD game launched from the
 RiptOPL menu with Neutrino and **Debug** on also saves the log after the GameID
 attempt. Look for the history path and result (0 means success), the MMCE target
 and any driver, ping, VMC or send messages. A sent command does not confirm a
@@ -110,8 +111,8 @@ A missing master means defaults were used. "Hybrid not detected" can also mean
 the probe failed. These lines survive log rollover and require no extra disk probe.
 Check paths for personal information before sharing a log.
 
-Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). NOT TESTED
-on hardware.
+Drive Status and the log are credited to [akilluminati47](https://gitlab.com/akilluminati247). Drive Status was
+checked on a PS2; the log was not.
 
 ## A useful controlled comparison
 

@@ -208,7 +208,7 @@ extern int gDefaultCoreLoader;
 extern int gAutoCreateVmc;
 extern int gIgrPowerCombo; // the user's own power-off combo (PAD_* bits), 0: none (default)
 extern int gIgrAltCombo;   // the user's own IGR combo: 0 the usual combos (default), 1 the old L3 + R3 toggle, else PAD_* bits
-extern int gIgrMenu;       // the in-game menu (ee_core igrmenu.c), off by default; not in RetroAchievements editions
+extern int gIgrMenu;       // the in-game menu (ee_core igrmenu.c), off by default
 extern int gNeutrinoVideoDefault;
 extern int gNeutrinoGsmCompDefault;
 extern int gNeutrinoElfArg;
@@ -315,6 +315,7 @@ extern int gEmberTiming;
 extern int gEmberDither;
 extern int gEmberShading;
 extern int gEmberController;
+extern int gEmberMmceGameID; // an Ember start sends the Game ID to the MMCE cards too (gMMCEEnableGameID); off by default
 // Retired POPSTARTER.ELF Device picker values. Older configs are migrated to full-path aliases;
 // current runtime policy is Custom Path -> Game Device -> mc0/mc1.
 enum { POPS_DEV_DEFAULT = 0, // legacy default value; current runtime ignores the picker

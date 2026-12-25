@@ -5,6 +5,8 @@ Two misses hide a page, so a swap whose unmount and mount both land before the n
 miss: the slot still opens, and bdmUpdateDeviceData used to answer "nothing changed". The page then went
 on showing, launching and saving (hidden.txt, CFG) for the old stick.
 
+A changed BDM Prefix Path takes the same way: the same stick, but its games are in another folder now (#870).
+
 BDM's callback does not say which device went away, so the EE counts removals (BdmUnmountSeq, bumped by
 BdmSupport::handleEvent on an unmount event) and, after one, a slot that already has an identity asks the FAT
 driver which volume it holds (bdmVolumeId: BDM_DEVCTL_VOLID, the boot sector's serial number). Same volume:
@@ -56,6 +58,7 @@ def function_text(source, signature):
 update = function_text(DEVICES, 'int bdmUpdateDeviceData(item_list_t *itemList)')
 update = re.sub(r'#ifdef __DEBUG.*?#endif', '', update, flags=re.S)
 withheld = function_text(SUPPORT, 'int bdmPageWithheld(int bdmDeviceType)')
+library = function_text(SUPPORT, 'void bdmBuildGamePrefix(') + function_text(SUPPORT, 'void bdmFindLibrary(')
 fold = function_text(DEVICES, 'static unsigned int bdmFoldVolumeId(const unsigned int o[4])')
 fingerprint = (fold + function_text(DEVICES, 'unsigned int bdmVolumeId(int mode)') +
                function_text(DEVICES, 'unsigned int bdmFileVolumeId(int fd)') +
@@ -97,13 +100,14 @@ struct item_list_t { int mode; int flags; void *owner; void *priv; };
 struct bdm_device_data_t {
     int bdmMissCount, bdmSeenMounted, bdmDeviceType, bdmULSizePrev, massDeviceIndex, bdmHddIsLBA48, ataHighestUDMAMode;
     unsigned int FoldersCreated;
-    char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX], bdmDriver[32], bdmPrefix[64];
+    char bdmDeviceRoot[BDM_DEVICE_ROOT_MAX], bdmDriver[32], bdmPrefix[64], bdmPrefixSetting[32];
     unsigned int identifiedUnmountSeq, volumeId;
     int identityPending;
 };
 static unsigned int BdmGeneration;
 static volatile unsigned int BdmUnmountSeq;
 static int gAllGames, gBDMStartMode = START_MODE_AUTO, gEnablePCCF;
+static char gBDMPrefix[32];
 
 // The scripted unit mass0:: whether it opens, and which volume (serial, type, clusters, first sector) it holds.
 static bool mounted = true;
@@ -139,12 +143,14 @@ static int fileXioIoctl2(int fd, int cmd, void *, unsigned int, void *out, unsig
 }
 static item_list_t bdmDeviceList[BDM_MODE_LAST - BDM_MODE + 1];
 static int bdmReadDriverName(int, char *name, int size) { return snprintf(name, size, "%s", driver); }
-static void bdmBuildGamePrefix(char *out, int size, const char *root) { snprintf(out, size, "%s/", root); }
+static int bdmHasGames(const char *) { return 1; }
 static int bdmDetermineDeviceType(const char *name) { return strcmp(name, "sdc") == 0 ? BDM_TYPE_SDC : BDM_TYPE_USB; }
 static int bdmEffectiveStartMode() { return START_MODE_AUTO; }
 static int bdmTransportEnabled(int type) { return type != BDM_TYPE_USB || usbEnabled; }
 static int bdmCheckWritable(int) { return 1; }
 static void loadFavourites() {}
+static int subfolder; // Folder Browsing: the page is in a folder
+static void folderReset(int) { subfolder = 0; }
 static void bdmLogIdentityDiagnosticLive(const char *, item_list_t *, void *) {}
 static int bdmSlotIdentified(const bdm_device_data_t *d) {
     return d->bdmDeviceRoot[0] && d->bdmDriver[0] && d->bdmDeviceType != BDM_TYPE_UNKNOWN && d->bdmULSizePrev != -2;
@@ -157,6 +163,7 @@ App &app() { return a; }
 Library &library() { return l; }
 }
 @WITHHELD@
+@LIBRARY@
 @FINGERPRINT@
 @UPDATE@
 static void stick(unsigned int serial, unsigned int clusters) { volume[0] = serial; volume[2] = clusters; }
@@ -186,7 +193,9 @@ int main() {
     // A is pulled and B pushed in before the next probe: no miss, but another volume.
     ++BdmUnmountSeq;
     stick(0xBBBB0002u, 500000);
+    subfolder = 1;
     assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending); // identified again: the caller rescans B
+    assert(!subfolder);                                               // from its top folder
     assert(data.identifiedUnmountSeq == BdmUnmountSeq && data.FoldersCreated == 0);
     assert(bdmUpdateDeviceData(&list) == 0);
     // The same serial on a volume of another size is another volume too.
@@ -244,6 +253,7 @@ int main() {
     assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 0);
     const int later = bdmUpdateDeviceData(&list);
     assert(later == 0 && owner.menuItem.visible == 0); // nor on any later probe
+    assert(data.identityPending);                      // and the card's rows are not confirmed for the stick
     usbEnabled = true;
     assert(bdmUpdateDeviceData(&list) == 1 && owner.menuItem.visible == 1); // published now: the caller reads its list
     assert(!data.identityPending); // ...and may save to it again
@@ -270,6 +280,35 @@ int main() {
     volIdFails = false;
     assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending);
 
+    // The BDM Prefix Path was changed or cleared: the slot starts over, once, also when its driver cannot answer
+    // right away. Until then the old rows are shown, and deleting one of them needs the subfolder they came from.
+    for (const char *prefix : {"OPL", ""}) {
+        snprintf(gBDMPrefix, sizeof(gBDMPrefix), "%s", prefix);
+        data.bdmULSizePrev = 0;
+        data.FoldersCreated = 1;
+        subfolder = 1;
+        driver = "";
+        assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending && subfolder);
+        driver = "usb";
+        assert(bdmUpdateDeviceData(&list) == 1 && !data.identityPending && data.FoldersCreated == 0 && !subfolder);
+        data.bdmULSizePrev = 0;
+        subfolder = 1; // the same library: stays where the user went
+        assert(bdmUpdateDeviceData(&list) == 0 && owner.menuItem.visible == 1 && subfolder);
+    }
+    // Changed and changed back before the driver answered: the rows on screen are the right ones, and are confirmed.
+    snprintf(gBDMPrefix, sizeof(gBDMPrefix), "OPL");
+    driver = "";
+    assert(bdmUpdateDeviceData(&list) == 0 && data.identityPending);
+    gBDMPrefix[0] = '\0';
+    driver = "usb";
+    assert(bdmUpdateDeviceData(&list) == 0 && !data.identityPending);
+    // Changed while the page waited for its first list, which takes the setting of that moment, then changed back: the
+    // folder in use is the other one, so the slot starts over.
+    snprintf(gBDMPrefix, sizeof(gBDMPrefix), "OPL");
+    bdmFindLibrary(&data);
+    gBDMPrefix[0] = '\0';
+    assert(bdmUpdateDeviceData(&list) == 1 && !strcmp(data.bdmPrefix, "mass0:"));
+
     // What a hidden.txt write compares: the volume the slot was identified as, none while that is unproven, none for
     // a slot with no device and none for a mode that is not BDM's...
     bdmDeviceList[0].priv = &data;
@@ -295,7 +334,7 @@ int main() {
 
 if not failures:
     program = (PROGRAM
-               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
+               .replace('@CODES@', codes).replace('@WITHHELD@', withheld).replace('@LIBRARY@', library).replace('@FINGERPRINT@', fingerprint).replace('@UPDATE@', update))
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / 'swap.cpp'
         exe = Path(tmp) / 'swap'
@@ -313,4 +352,4 @@ if not failures:
 if failures:
     print('\n'.join(failures))
     sys.exit(1)
-print('bdm swap identity: a swapped stick is identified again; the same stick and unreadable roots are not')
+print('bdm swap identity: a swapped stick and a changed prefix are identified again; the same stick and unreadable roots are not')

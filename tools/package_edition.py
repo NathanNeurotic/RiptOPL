@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import zipfile
 
 from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive_name, update_channel
-from install_ports import download
+from download import download
 import cheat_pack
 from neutrino_archive import archive_version
 
@@ -205,6 +205,8 @@ def language_pack(destination, version):
     fonts = ROOT / "lng_src/thirdparty"
     # Upstream's Japanese font holds only the menu's 325 characters; game titles need the rest of JIS.
     japanese = ROOT / "third_party/fonts/MPLUS1p-Regular-JIS.ttf"
+    # Upstream's Arabic font lacks the joined letter shapes the menu draws (src/gfx/textshape.cpp).
+    arabic = ROOT / "third_party/fonts/DejaVuSans-Arabic.ttf"
     languages = sorted((ROOT / "lng").glob("lang_*.lng"))
     if not languages:
         raise ValueError("no lng/lang_*.lng; run tools/assets.py fetch and lang first")
@@ -214,7 +216,7 @@ def language_pack(destination, version):
             folder = f"{name}-{version}/"
             pack.write(lng, folder + lng.name)
             # No Serbian font upstream, and Serbian Latin uses exactly Croatian's letters.
-            for font in (japanese if name == "Japanese" else None,
+            for font in (japanese if name == "Japanese" else arabic if name == "Arabic" else None,
                          fonts / f"font_{name}.ttf", fonts / f"font_{name}.otf",
                          fonts / "font_Croatian.ttf" if name == "Serbian" else None):
                 if font is not None and font.is_file():

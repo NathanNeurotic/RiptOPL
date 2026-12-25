@@ -267,7 +267,7 @@ static config_set_t *configAlloc(int, void *, void *) { return new config_set_t{
 static void configFree(config_set_t *c) { delete c; }
 static void sbSetConfigStatSize(int enabled) { statEnabled = enabled; }
 static int focusRequests, serialRequests;
-static void cacheUpdateSelectedFocus(item_list_t *, const char *, int) { ++focusRequests; }
+static void cacheUpdateSelectedFocus(item_list_t *, const char *) { ++focusRequests; }
 struct Source {
     const char *startup(item_list_t *, int) { return row.name; }
     int ps1ArtId(item_list_t *, int, const char *, char *, int, bool request, bool idOnly, bool selected) {

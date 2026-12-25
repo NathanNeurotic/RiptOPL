@@ -204,6 +204,8 @@ static char ra_game_hash[RA_HASH_LEN + 1] = {0};
    (RA_HASH_LEN) behind the hash; empty in a build without a key. */
 static char ra_game_proof[RA_ARG_PROOF_LEN + 1] = {0};
 static const char ra_version[] = RA_AGENT_VERSION;
+/* The start marks as ee_core wrote them, hex; empty without them. */
+static char ra_start_marks[RA_MARKS_LEN + 1] = {0};
 
 #ifdef RA_MINISTACK
 static udp_socket_t *ra_ms_sock = NULL;
@@ -1592,6 +1594,27 @@ static void ra_identify(void)
     ra_ctl_send(msg, n);
 }
 
+/* Every second beside RAI1: "RAT1 <marks>", the EE Count register at each RA_MARK_* step of the
+   game's start (xeRAbora 2.8.0). The client logs it once a start; an older one ignores it. The
+   Caduceus bridge has no such message. */
+static void ra_send_marks(void)
+{
+    char msg[5 + RA_MARKS_LEN];
+    int n = 0, i;
+
+    if (ra_caduceus || ra_start_marks[0] == '\0')
+        return;
+
+    msg[n++] = 'R';
+    msg[n++] = 'A';
+    msg[n++] = 'T';
+    msg[n++] = '1';
+    msg[n++] = ' ';
+    for (i = 0; i < RA_MARKS_LEN; i++)
+        msg[n++] = ra_start_marks[i];
+    ra_ctl_send(msg, n);
+}
+
 /* ---- Thread and module entry ------------------------------------------- */
 
 static void ra_thread(void *arg)
@@ -1656,8 +1679,10 @@ static void ra_thread(void *arg)
                 ra_pad_seq = 0;
             CpuResumeIntr(intr_state);
         }
-        if (iter % RA_KEEPALIVE_TICKS == 0)
+        if (iter % RA_KEEPALIVE_TICKS == 0) {
             ra_identify();
+            ra_send_marks();
+        }
         if (++iter % RA_HEARTBEAT_TICKS == 0)
             ra_heartbeat();
         DelayThread(RA_POLL_US);
@@ -1750,6 +1775,14 @@ int _start(int argc, char *argv[])
             for (i = 0; i < RA_ARG_ID_MAX && argv[1][RA_ARG_ID + i] != '\0' && argv[1][RA_ARG_ID + i] != ' '; i++)
                 ra_game_id[i] = argv[1][RA_ARG_ID + i];
             ra_game_id[i] = '\0';
+        }
+        if (len >= RA_ARG_MARKS + RA_MARKS_LEN &&
+            ra_hex_run(&argv[1][RA_ARG_MARKS], RA_MARKS_LEN) == RA_MARKS_LEN) {
+            int i;
+
+            for (i = 0; i < RA_MARKS_LEN; i++)
+                ra_start_marks[i] = argv[1][RA_ARG_MARKS + i];
+            ra_start_marks[i] = '\0';
         }
         if (len > RA_ARG_HOST && argv[1][RA_ARG_HOST - 1] == ',')
             ra_parse_host(&argv[1][RA_ARG_HOST]);

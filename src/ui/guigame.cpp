@@ -1249,7 +1249,7 @@ static int oldPadEmuMode = -1;
 
 static int guiGamePadEmuUpdater(int modified)
 {
-    int PadEmuMode, PadPort, PadEmuVib, PadEmuPort, PadEmuMtap, PadEmuMtapPort, PadEmuWorkaround;
+    int PadEmuMode, PadPort, PadEmuVib, PadEmuPort, PadEmuMtap, PadEmuMtapPort, PadEmuWorkaround, PadEmuDs4Clone;
     static int oldPadPort;
     int previousSource = gPadEmuSource;
 
@@ -1275,6 +1275,7 @@ static int guiGamePadEmuUpdater(int modified)
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP, &PadEmuMtap);
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, &PadEmuMtapPort);
     diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, &PadEmuWorkaround);
+    diaGetInt(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE, &PadEmuDs4Clone);
 
     int isNetPad = 0;
 #ifdef RETROACHIEVEMENTS
@@ -1305,6 +1306,10 @@ static int guiGamePadEmuUpdater(int modified)
     diaSetVisible(diaPadEmuConfig, PADCFG_BTINFO, (PadEmuMode == 1) & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, (PadEmuMode == 1) & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, (PadEmuMode == 1) & EnablePadEmu);
+    // USB mode only, and usable only while Controller Emulation is on (set globally it also covers the OPL menu).
+    diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE, PadEmuMode == 0);
+    diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE_STR, PadEmuMode == 0);
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE, EnablePadEmu);
 
     if (modified) {
         if (activeMtap) {
@@ -1330,8 +1335,8 @@ static int guiGamePadEmuUpdater(int modified)
     }
 
     PadEmuSettings &= ~0xFF; // the source is a value, not bits: Bluetooth (1) then network (2) must not make 3
-    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (activeMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26);
-    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!activeMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26));
+    PadEmuSettings |= PadEmuMode | (PadEmuPort << (8 + PadPort)) | (PadEmuVib << (16 + PadPort)) | (activeMtap << 24) | ((PadEmuMtapPort - 1) << 25) | (PadEmuWorkaround << 26) | (PadEmuDs4Clone << 27);
+    PadEmuSettings &= (~(PadEmuMode ? 0 : 1) & ~(!PadEmuPort << (8 + PadPort)) & ~(!PadEmuVib << (16 + PadPort)) & ~(!activeMtap << 24) & ~(!(PadEmuMtapPort - 1) << 25) & ~(!PadEmuWorkaround << 26) & ~(!PadEmuDs4Clone << 27));
     if (isNetPad)
         PadEmuSettings &= 0xFFFF03FF;
 
@@ -1468,6 +1473,9 @@ void guiGameShowPadEmuConfig(int forceGlobal)
     diaSetVisible(diaPadEmuConfig, PADCFG_BTINFO, PadEmuSettings & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, PadEmuSettings & EnablePadEmu);
     diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND_STR, PadEmuSettings & EnablePadEmu);
+    diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE, (PadEmuSettings & 0xFF) == 0);
+    diaSetVisible(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE_STR, (PadEmuSettings & 0xFF) == 0);
+    diaSetEnabled(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE, EnablePadEmu);
 
     if (PadEmuMtap && !isNetPad) {
         diaSetEnum(diaPadEmuConfig, PADCFG_PADPORT, PadEmuPorts_enums[PadEmuMtapPort]);
@@ -1624,6 +1632,7 @@ void guiGameSavePadEmuGlobalConfig(config_set_t *configGame)
     if (gPadEmuSource == SETTINGS_GLOBAL) {
         configSetInt(configGame, CONFIG_ITEM_ENABLEPADEMU, EnablePadEmu);
         configSetInt(configGame, CONFIG_ITEM_PADEMUSETTINGS, PadEmuSettings);
+        padApplyDs4CloneFromConfig(); // the menu's own pad driver follows the saved settings
     }
 }
 
@@ -1817,6 +1826,35 @@ static bool guiGameInheritsCompatModes(int modes)
     return !compatModesExplicit && compatEditedModes == 0 && modes == compatTitleDefaults[compatShownNeutrino];
 }
 
+// Virtual Hard Drive is a switch for the -ata0= argument: the game's own or, where it has none, the one for every game.
+static bool neutrinoDriveSet(const char *args, bool otherwise)
+{
+    neutrino_args_t na;
+    neutrinoArgsParse(args, &na);
+    return na.ata0[0] ? strcmp(na.ata0, "no") != 0 : otherwise;
+}
+
+static void guiGameShowNeutrinoDrive(void)
+{
+    diaSetInt(diaCompatConfig, COMPAT_NEUTRINO_HDD, neutrinoDriveSet(neutrinoArgs, neutrinoDriveSet(gNeutrinoArgs, false)));
+}
+
+static void guiGameApplyNeutrinoDrive(void)
+{
+    const bool everyGame = neutrinoDriveSet(gNeutrinoArgs, false);
+    int on = 0;
+    diaGetInt(diaCompatConfig, COMPAT_NEUTRINO_HDD, &on);
+    if ((on != 0) == neutrinoDriveSet(neutrinoArgs, everyGame))
+        return;
+    neutrino_args_t na;
+    char args[sizeof(neutrinoArgs)];
+    neutrinoArgsParse(neutrinoArgs, &na);
+    snprintf(na.ata0, sizeof(na.ata0), "%s", (on != 0) == everyGame ? "" : on ? "HDD/hdd0.img" : "no");
+    if (neutrinoArgsAssemble(&na, args, sizeof(args)))
+        snprintf(neutrinoArgs, sizeof(neutrinoArgs), "%s", args);
+    guiGameShowNeutrinoDrive(); // still off when the arguments have no room for it
+}
+
 static void guiGameSetCoreAwareState(void)
 {
     const int neutrino = guiGameDialogCoreIsNeutrino(coreNeverNeutrino, compatDefaultCore);
@@ -1841,13 +1879,16 @@ static void guiGameSetCoreAwareState(void)
     // -bsdfs override: Neutrino-only AND block-backed-device-only (mmce/udpfs have no fs layer;
     // APA is always hdl). The launch side guards independently -- this grey is just honest UI.
     diaSetEnabled(diaCompatConfig, COMPAT_NEUTRINO_BSDFS, neutrino && bsdfsDeviceCapable);
+    diaSetEnabled(diaCompatConfig, COMPAT_NEUTRINO_HDD, neutrino);
     for (int i = 0; i < 10; ++i)
         diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + i, 1);
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 0, !neutrino); // Mode 1 Accurate Reads: Neutrino MODE1 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 1, !neutrino); // Mode 2 Synchronous Reads: Neutrino MODE2 is NOP
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 3, !neutrino); // Mode 4 Skip Videos: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 4, !neutrino); // Mode 5 DVD-DL: Neutrino MODE5 is NOP
-    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 5, !neutrino); // Mode 6 Disable IGR: OPL core only
+#ifndef RETROACHIEVEMENTS
+    diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 5, !neutrino); // Mode 6 Disable IGR: only the RA kit's Neutrino has one
+#endif
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 6, neutrino);  // Mode 7 -gc=7 fix buffer overrun: Neutrino only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 7, !neutrino); // Mode 8 Slow Reads: OPL core only
     diaSetEnabled(diaCompatConfig, COMPAT_MODE_BASE + 8, !neutrino); // Mode 9 Seek Delay: OPL core only
@@ -1860,8 +1901,10 @@ static void guiGameSetCoreAwareState(void)
 
 static int guiGameCompatUpdater(int modified)
 {
-    if (modified)
+    if (modified) {
+        guiGameApplyNeutrinoDrive();
         guiGameSetCoreAwareState();
+    }
     return 0;
 }
 
@@ -1955,6 +1998,7 @@ reshow_compat:
         // the "Neutrino Launch Args" button -> open the structured args sub-screen on the per-game
         // args buffer, then re-enter the Compatibility dialog (mirrors guiSettingsShowLaunch for the global).
         guiShowNeutrinoArgsConfig(neutrinoArgs, sizeof(neutrinoArgs));
+        guiGameShowNeutrinoDrive();
         goto reshow_compat;
     }
     if (result == COMPAT_RETROPLORE_SETTINGS) {
@@ -2286,6 +2330,7 @@ void guiGameRemoveGlobalSettings(config_set_t *configGame)
         configRemoveKey(configGame, CONFIG_ITEM_ENABLEPADEMU);
         configRemoveKey(configGame, CONFIG_ITEM_PADEMUSETTINGS);
         configRemoveKey(configGame, CONFIG_ITEM_PADMACROSETTINGS);
+        padApplyDs4CloneFromConfig();
 #endif
         saveConfig(CONFIG_GAME, 0);
     }
@@ -2559,6 +2604,7 @@ static void guiGameLoadPadEmuConfig(config_set_t *configSet, config_set_t *confi
     diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP, PadEmuMtap);
     diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_MTAP_PORT, PadEmuMtapPort);
     diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_WORKAROUND, ((PadEmuSettings >> 26) & 1));
+    diaSetInt(diaPadEmuConfig, PADCFG_PADEMU_DS4CLONE, ((PadEmuSettings >> 27) & 1));
 }
 
 static void guiGameLoadPadMacroConfig(config_set_t *configSet, config_set_t *configGame)
@@ -2819,6 +2865,7 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     // there is nothing to diaSetString here -- loading the buffer is all that's needed.
     neutrinoArgs[0] = '\0';
     configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoArgs, sizeof(neutrinoArgs));
+    guiGameShowNeutrinoDrive();
 
     int neutrinoVideo;
     if (!configGetInt(configSet, CONFIG_ITEM_NEUTRINO_VIDEO, &neutrinoVideo))

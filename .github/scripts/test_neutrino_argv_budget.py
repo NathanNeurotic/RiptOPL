@@ -3,6 +3,13 @@
 Also covers Show Launch Arguments (original): with the toggle on, the preflight shows the exact argv
 the launch will pass -- including a per-game -logo -- and Back stays in the menu without the overflow
 warning. Autolaunch (no GUI) and the real handoff never ask.
+
+And the virtual hard drive's files: a path without a device is the game's own, and a file Neutrino could not
+open is left out and named while the menu is still there. A drive that is not there yet is offered, once, before the
+start, and made only after a yes. A game over the network gets Neutrino's setup that lets it
+see that drive; the plain ones hide the expansion bay.
+
+And the in-game reset: only the RA kit's Neutrino has one, Mode 6 turns it off, and it never costs a start.
 """
 from pathlib import Path
 import re
@@ -27,6 +34,8 @@ functions = "\n\n".join(function(sig) for sig in (
     "static int appendArgTokens(",
     "static int sysStartupShapeOk(",
     "static int neutrinoArgHasActiveFlag(",
+    "static int neutrinoArgActiveValue(",
+    "static int neutrinoAppendDrive(",
     "static int neutrinoEffectiveBsdfs(",
     "static const char *sysLastPathSeparator(",
     "static void sysFormatNeutrinoArgv(",
@@ -48,18 +57,23 @@ assert re.search(r"if \(sysNeutrinoArgsPreflight\([^;]+?\) < 0\)\s*return abortL
     "BDM budget refusal must not fall back to the native core"
 
 harness = r'''
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "include/elfldr_args.h"
 
 #define LOG(...) ((void)0)
-#define NET_BOOT_UDPFS 2
+enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 #define LAUNCHDIAG_REFUSE_ARGS 1
 #define LAUNCHDIAG_REFUSE_CORE_ARGV 2
 #define _STR_NEUTRINO_LAUNCH_ARGS_OVERFLOW 7
 #define _STR_NEUTRINO_ARGS_CONFIRM 8
 #define _STR_RA_NEUTRINO_UNTRACKED 9
+#define _STR_NEUTRINO_DRIVE_LEFT_OUT 10
+#define _STR_NEUTRINO_DRIVE_CREATE 11
+#define _STR_NEUTRINO_DRIVE_NOT_CREATED 12
+#define O_RDONLY 0
 #define NEUTRINO_VMC_SLOTS 2
 typedef struct { char arg[NEUTRINO_VMC_SLOTS][160]; } neutrino_vmc_args_t;
 
@@ -71,12 +85,29 @@ static char sysNeutrinoRAArg[336], sysNeutrinoRAStartup[32]; /* set by sysNeutri
 static int sysNeutrinoRANetworkGame, sysNeutrinoRAHddGame;
 static void (*sysNeutrinoRANetDown)(void); /* the RA-only pre-handoff network release (unset here) */
 static int sysNeutrinoRADirOnNetwork(const char *p, const char *a) { (void)p; (void)a; return 0; }
+#define COMPAT_MODE_6 0x20
+#define IGR_COMBO_DEFAULT_MASK 0x0F09
+static int gIgrAltCombo, gIgrPowerCombo, sysNeutrinoIgr, raKit; /* raKit: this Neutrino is the RA kit's */
+static int sysNeutrinoRARuntime(const char *p, const char *a) { (void)p; (void)a; return raKit; }
 #endif
 static char lastArgs[14][256];
-static int bdmGetLoadedNetProtocol(void) { return 0; }
+static int netProtocol, hddSetups = 1; /* this Neutrino has the bsd-*-hdd.toml files */
+static int bdmGetLoadedNetProtocol(void) { return netProtocol; }
+static int sysSyncNeutrinoUdpfsToml(const char *, const char *name) { return hddSetups && strstr(name, "-hdd") ? 0 : -1; }
 static int convertCompatmaskToModes(int mask, char *out, int size) { return mask > 0 ? snprintf(out, size, "%d", mask) : (out[0] = 0); }
 static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NEUTRINO_UNTRACKED; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
+static char leftOut[192];
+static int leftOutCalls;
+static void guiMsgBoxMissingId(int id, const char *path) { (void)_l(id); snprintf(leftOut, sizeof(leftOut), "%s", path); leftOutCalls++; }
+static int driveCanBeMade, driveWorks, driveMade, driveTries; /* drivefile.cpp, for mass0:/HDD/new.img */
+static int driveCopied, driveUnread;                          /* while the question is open: the player copies it there; the device stops answering */
+static int driveLeft;                                         /* a try that failed could not remove its file: the network was gone */
+static bool neutrinoNoDrive;
+static int driveFileMissing(const char *file) { return driveCanBeMade && !strcmp(file, "mass0:/HDD/new.img"); }
+static int driveFileCreate(const char *file) { (void)file; driveTries++; driveMade = driveWorks || driveLeft; return driveWorks; }
+static int open(const char *path, int flags) { (void)flags; return (driveMade && !strcmp(path, "mass0:/HDD/new.img")) || !strcmp(path, "mass0:/HDD/hdd0.img") || !strcmp(path, "mass0:/HDD/two.img") || !strcmp(path, "mass1:/HDD/hdd0.img") || !strcmp(path, "udpfs:/HDD/hdd0.img") ? 3 : -1; }
+static void close(int fd) { (void)fd; }
 static void launchDiagRefuse(int reason) { (void)reason; refuses++; }
 static void launchDiagMark(int stage) { (void)stage; }
 static char sysNeutrinoCheatArg[24], sysNeutrinoCheatStartup[32]; /* set by sysNeutrinoHandCheats */
@@ -87,6 +118,8 @@ static int guiConfirmId(int strId, const char *detail) /* host.cpp: "<string>\n\
 {
     msgCalls++;
     snprintf(msgText, sizeof(msgText), "%s\n\n%s", _l(strId), detail);
+    driveMade |= driveCopied;
+    driveCanBeMade &= !driveUnread;
     return msgAnswer;
 }
 static int sysLoadELFKeepIOP(const char *path, const char *args, int argc, char **argv)
@@ -115,9 +148,121 @@ static int check(const char *name, const char *global, const char *game, const n
     return 0;
 }
 
+/* The virtual hard drive's arguments of one launch: the preflight, then the real handoff. */
+static int drive(const char *driver, const char *path, const char *global, const char *game, const char *want, const char *wantLeftOut)
+{
+    char got[sizeof(lastArgs)] = "";
+    snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", global);
+    leftOut[0] = '\0';
+    int calls = leftOutCalls;
+    int result = sysNeutrinoArgsPreflight(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL);
+    int asked = leftOutCalls - calls;
+    sysRunNeutrinoLaunch(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    for (int i = 0; i < lastArgc; i++)
+        if (!strncmp(lastArgs[i], "-ata", 4) || !strcmp(lastArgs[i], "--b"))
+            snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
+    gNeutrinoArgs[0] = '\0';
+    if (result == 0 && !strcmp(got, want) && !strcmp(leftOut, wantLeftOut) && asked == (wantLeftOut[0] != '\0') && leftOutCalls == calls + asked)
+        return 0;
+    printf("FAIL drive files '%s' '%s' on %s: got '%s', left out '%s' (%d)\n", global, game, path, got, leftOut, asked);
+    return 1;
+}
+
+/* A drive that is not there yet: how often one launch asks, tries to make it, and says that it starts without. */
+static int offer(const char *name, const char *flag, int answer, int works, int asks, int tries, int says, int passed)
+{
+    char game[64], want[64];
+    snprintf(game, sizeof(game), "%sHDD/new.img", flag);
+    snprintf(want, sizeof(want), "%smass0:/HDD/new.img ", flag);
+    driveCanBeMade = 1;
+    driveMade = driveTries = msgCalls = 0;
+    msgAnswer = answer;
+    driveWorks = works;
+    int failed = drive("usb", "mass0:/DVD/Game.iso", "", game, passed ? want : "", says ? "mass0:/HDD/new.img" : "");
+    if (msgCalls != asks || driveTries != tries || (says && lastWarning != says)) {
+        printf("FAIL %s: asked %d times, tried %d times, message %d\n", name, msgCalls, driveTries, lastWarning);
+        failed = 1;
+    }
+    driveCanBeMade = driveMade = 0;
+    msgAnswer = 1;
+    return failed;
+}
+
+/* The storage setup one launch names, with every -bsd= and -bsdfs= it passes. */
+static int setup(const char *driver, const char *path, const char *game, const char *want)
+{
+    char got[sizeof(lastArgs)] = "";
+    sysRunNeutrinoLaunch(driver, path, "SLUS_123.45", 0, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    for (int i = 0; i < lastArgc; i++)
+        if (!strncmp(lastArgs[i], "-bsd", 4))
+            snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
+    if (!strcmp(got, want))
+        return 0;
+    printf("FAIL setup for '%s' on %s: got '%s', want '%s'\n", game, driver, got, want);
+    return 1;
+}
+
+#ifdef RETROACHIEVEMENTS
+/* The in-game reset's arguments of one launch, typed ones included: the preflight, then the real handoff. */
+static int reset(const char *driver, int modes, const char *game, const char *want)
+{
+    char got[sizeof(lastArgs)] = "";
+    int result = sysNeutrinoArgsPreflight(driver, "mass0:/DVD/Game.iso", "SLUS_123.45", modes, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL);
+    sysRunNeutrinoLaunch(driver, "mass0:/DVD/Game.iso", "SLUS_123.45", modes, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    for (int i = 0; i < lastArgc; i++)
+        if (!strncmp(lastArgs[i], "-igr", 4) || !strncmp(lastArgs[i], "-ra=", 4))
+            snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
+    if (result == 0 && !strcmp(got, want))
+        return 0;
+    printf("FAIL reset for '%s' on %s (modes %d): %d, got '%s', want '%s'\n", game, driver, modes, result, got, want);
+    return 1;
+}
+#endif
+
 int main(void)
 {
     int failures = 0;
+    const char *usb = "mass0:/DVD/Game.iso", *udpfs = "udpfs:/DVD/Game.iso";
+    failures += drive("udpfs", udpfs, "", "-ata0=HDD/hdd0.img", "-ata0=udpfs:/HDD/hdd0.img ", "");
+    failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img", "-bsd=udpfs-hdd -bsdfs=no ");
+    failures += setup("udpfs", udpfs, "", "-bsd=udpfs ");
+    failures += setup("udpfs", udpfs, "-ata0=HDD/gone.img", "-bsd=udpfs ");
+    failures += setup("udp", usb, "-ata0=HDD/hdd0.img", "-bsd=udpbd-hdd ");
+    failures += setup("usb", usb, "-ata0=HDD/hdd0.img", "-bsd=usb ");
+    hddSetups = 0;
+    failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img", "-bsd=udpfs ");
+    hddSetups = 1;
+    netProtocol = NET_BOOT_UDPFS;
+    failures += drive("udp", usb, "", "-ata0=HDD/hdd0.img", "", "mass0:/HDD/hdd0.img"); /* image mode: no such setup */
+    failures += setup("udp", usb, "-ata0=HDD/hdd0.img", "-bsd=udpfsbd ");
+    netProtocol = NET_BOOT_UDPBD;
+    failures += drive("usb", usb, "-ata0=HDD/hdd0.img", "", "-ata0=mass0:/HDD/hdd0.img ", "");
+    failures += drive("usb", usb, "-ata0=/HDD/hdd0.img", "", "-ata0=mass0:/HDD/hdd0.img ", "");
+    failures += drive("usb", usb, "-ata0=HDD/gone.img", "-ata0=mass0:/HDD/two.img", "-ata0=mass0:/HDD/two.img ", ""); /* the game's own wins */
+    failures += drive("usb", usb, "-ata0=HDD/hdd0.img", "-ata0=no", "", "");                                          /* ...or none */
+    failures += drive("usb", usb, "$-ata0=HDD/hdd0.img", "", "", "");
+    failures += drive("usb", usb, "", "-ata0=HDD/gone.img", "", "mass0:/HDD/gone.img");
+    failures += drive("usb", usb, "", "-ata0=mass1:/HDD/hdd0.img", "", "mass1:/HDD/hdd0.img"); /* there, but not on the game's device */
+    failures += drive("ata", usb, "", "-ata0=HDD/hdd0.img", "", "mass0:/HDD/hdd0.img");        /* the internal drive itself */
+    failures += drive("smb", "smb:DVD/Game.iso", "", "-ata0=HDD/hdd0.img", "", "smb:/HDD/hdd0.img");
+    failures += drive("apa", "PP.SLUS-12345..GAME", "", "-ata0=HDD/hdd0.img", "", "/HDD/hdd0.img");
+    failures += drive("usb", usb, "", "-ata0=HDD/hdd0.img --b -ata0=game", "-ata0=mass0:/HDD/hdd0.img --b -ata0=game ", "");
+    failures += offer("yes makes the drive", "-ata0=", 1, 1, 1, 1, 0, 1);
+    failures += offer("no starts without it", "-ata0=", 0, 1, 1, 0, 0, 0);
+    failures += offer("a drive that could not be made", "-ata0=", 1, 0, 1, 1, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveLeft = 1;
+    failures += offer("an unfinished drive left behind", "-ata0=", 1, 0, 1, 1, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveLeft = 0;
+    driveCopied = 1;
+    failures += offer("a drive copied there meanwhile", "-ata0=", 1, 1, 1, 0, 0, 1);
+    driveCopied = 0;
+    driveUnread = 1;
+    failures += offer("a drive that can't be looked for any more", "-ata0=", 1, 1, 1, 0, _STR_NEUTRINO_DRIVE_NOT_CREATED, 0);
+    driveUnread = 0;
+    failures += offer("only the drive itself is offered", "-ata1=", 1, 1, 0, 0, _STR_NEUTRINO_DRIVE_LEFT_OUT, 0);
+    guiActive = 0; /* autolaunch: nobody can answer */
+    failures += offer("autolaunch", "-ata0=", 1, 1, 0, 0, _STR_NEUTRINO_DRIVE_LEFT_OUT, 0);
+    guiActive = 1;
     char many[160] = "";
     for (int i = 0; i < 18; i++) strcat(many, "-x ");
     char longArg[224];
@@ -415,6 +560,29 @@ int main(void)
         failures++;
     }
     gNeutrinoArgs[0] = '\0';
+
+    const char *usual = "-igr=3849 -igrexit=rom0:OSDSYS -igroff=3846 ";
+    sysNeutrinoRAArg[0] = '\0';
+    failures += reset("usb", 0, "", ""); /* a stock Neutrino stops at an option it does not know */
+    raKit = 1;
+    failures += reset("usb", 0, "", usual);
+    failures += reset("usb", 0x20, "", "");
+    failures += reset("disc", 0, "", "");
+    failures += reset("usb", 0, "-igr=0", "-igr=3849 -igrexit=rom0:OSDSYS -igroff=3846 -igr=0 "); /* the last one counts */
+    gIgrAltCombo = 1; /* the old L3 + R3 setting */
+    failures += reset("usb", 0, "", "-igr=3846 -igrexit=rom0:OSDSYS -igroff=0 ");
+    gIgrAltCombo = 0x0305;
+    gIgrPowerCombo = 0x0306;
+    failures += reset("usb", 0, "", "-igr=773 -igrexit=rom0:OSDSYS -igroff=774 ");
+    gIgrAltCombo = gIgrPowerCombo = 0;
+    failures += reset("usb", 0, "-a -b -c -d", usual); /* 13 arguments: all of them fit */
+    failures += reset("usb", 0, "-a -b -c -d -e", "");
+    failures += offer("asked once, also when the reset's arguments have to go", "-a -b -c -d -e -ata0=", 0, 1, 1, 0, 0, 0);
+    /* The achievements come first when only one of the two fits. */
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mc0:/a.wl");
+    snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");
+    raWarnings = 0;
+    failures += reset("usb", 0, "-a -b -c", "-ra=mc0:/a.wl ") + (raWarnings != 0);
 #endif
     return failures ? 1 : 0;
 }
@@ -432,13 +600,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert result.returncode == 0, result.stdout + result.stderr
 
 
-# The disc handoff only needs the MMCE settle gate when its resolved Neutrino
-# runtime is on MX4SIO, which shares SIO2 with MMCE. Keep the notification and
-# any required settle ahead of the one-way menu teardown.
+# The disc handoff tells the MMCE card ahead of the one-way menu teardown.
 support = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8")
 disc_launch = support[support.index("int sbLaunchDiscNeutrino("):]
-assert "const int mx4sioRuntime = mode >= BDM_MODE && mode <= BDM_MODE_LAST && sbNeutrinoRuntimeUsesMx4sio(elf);" in disc_launch
-assert disc_launch.index("sbNeutrinoAddHistory(") < disc_launch.index("mmceSendGameID(") < disc_launch.index("if (mx4sioRuntime && mmceGameIdSettle(5000, historyWritten) < 0)") < disc_launch.index("deinitEx(")
+assert disc_launch.index("sbNeutrinoAddHistory(") < disc_launch.index("mmceSendGameID(") < disc_launch.index("deinitEx(")
 
 menu = (root / "src/ui/menusys.cpp").read_text(encoding="utf-8")
 native = menu.split("if (id == MENU_LAUNCH_PS2_DISC) {", 1)[1].split("} else if (id == MENU_LAUNCH_NEUTRINO_DISC)", 1)[0]

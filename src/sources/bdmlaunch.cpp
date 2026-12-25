@@ -117,7 +117,7 @@ void BdmLauncher::launchCue(item_list_t *itemList, const char *cueName, config_s
 
     // Launch metadata, not Ember identity: resolve the GameID from the real image while the device
     // and the GUI are still live. A miss never blocks the launch.
-    cuePrepareRetroGemBarcode(ps1Prefix, cueName);
+    cueSendGameID(ps1Prefix, cueName);
 
     // UNMOUNT_EXCEPTION is load-bearing here, not defensive: Ember starts on the IOP we leave it
     // (it does not reset it when it starts), so the device it reads its game from must still be
@@ -173,11 +173,6 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     // fat32/exFAT decision comes before every visible and every expensive step, and the RetroGEM
     // barcode is the very last thing that happens before the handoff.
     //
-    // It used to sit after vcdInstallPopstarterMc, which populates mc?:/POPSTARTER and is the
-    // "Preparing PS1 driver on memory card..." step -- many seconds of card writes on hardware. So
-    // pressing Back at the dialog meant OPL had already spent all of that on a launch the user then
-    // cancelled, and the question arrived after the wait rather than before it.
-    //
     // USB is special: the PS2 cannot detect whether the stick is fat32 or exFAT formatted, so the
     // POPSTARTER USB driver has to be CHOSEN rather than detected. fat32 = POPSTARTER's built-in USB
     // stack (recommended for non-exFAT users); exFAT = the BDMAssault usbexfat pair.
@@ -217,10 +212,6 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
             return;
         }
     }
-
-    // Populate mc?:/POPSTARTER from this game's own direct POPS/ folder. Best effort: local VCD
-    // launches keep their existing handoff behavior when optional files are absent or the card is full.
-    (void)vcdInstallPopstarterMc(vcdPrefix);
 
     // Best-effort card prep: POPSTARTER reloads its block-device driver pair from the MC after its OWN
     // IOP reset, so equip the device-matching BDMAssault variant. NEVER a launch gate -- the handoff
@@ -301,7 +292,7 @@ static int neutrinoCountFileFragments(const char *path)
 // has the same 64-entry limit for the ISO.
 int NeutrinoLauncher::fragBudgetOk(const char *isoPath, neutrino_vmc_args_t *vmcArgs)
 {
-    char msg[256]; // headroom for the lng/fork overlay's longer translations
+    char msg[384]; // headroom for the lng/fork overlay's longer translations
     int vmcFrags[NEUTRINO_VMC_SLOTS] = {0};
     const char *vmcPaths[NEUTRINO_VMC_SLOTS] = {NULL};
 
@@ -554,12 +545,10 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
-    const bool historyWritten = sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
-    // MMCE cross-device GameID; only MX4SIO needs the shared-SIO2 settle gate.
+    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    // MMCE cross-device GameID
     mmceSendGameID(game->startup, neutrinoPath,
                    (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
-    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
-        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
     if (gEnableDebug && !gAutoLaunchBDMGame && bdmDriverIsATA(bdmCurrentDriver)) {
         diagLog("ATA Neutrino %s: %s", game->startup, neutrinoPath);
         diagSaveBeforeLaunch();
@@ -1106,11 +1095,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     //
     // Write OSD play history while the boot card is still mounted and before deinit tears down pads/mounts.
     // Running it in sysLaunchLoaderElf after mmceSendGameID hits an MMCE card mid-swap and can hang on teal.
-    const bool historyWritten = sysAddHistoryRecord(filename);
+    sysAddHistoryRecord(filename);
 
     mmceSendGameID(game->startup, NULL, 0);
-    if (bdmDriverIsMx4sio(bdmCurrentDriver) && mmceGameIdSettle(5000, historyWritten) < 0 && !gAutoLaunchBDMGame)
-        host::ui().warning(_l(_STR_MMCE_GAMEID_UNSETTLED), 6);
 
     if (gAutoLaunchBDMGame == NULL) {
         host::app().deinit(NO_EXCEPTION, itemList->mode); // CAREFUL: deinit will call bdmCleanUp, so bdmGames/game will be freed

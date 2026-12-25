@@ -102,6 +102,10 @@ the debug log does. A `ul.cfg.new` left at the root holds the newer list
 when `ul.cfg` is missing or short: rename it to `ul.cfg` on a PC before you
 delete or rename another UL game, because that rewrites `ul.cfg.new`.
 
+A `ul.cfg` that ends in the middle of an entry is not changed at all. Its whole
+entries are listed, but those games cannot be renamed or deleted until the file
+is repaired on a PC.
+
 ## PS1 images use separate cores
 
 POPSTARTER uses `.VCD` images. Ember uses game folders and CUE-based disc

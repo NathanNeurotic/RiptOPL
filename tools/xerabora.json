@@ -1,6 +1,7 @@
 {
-  "supported": "v2.7.0",
+  "supported": "v2.8.0",
   "also_works": [
+    "v2.7.0",
     "v2.6.0",
     "v2.5.0",
     "v2.4.0"

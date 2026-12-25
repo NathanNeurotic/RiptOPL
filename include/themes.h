@@ -102,8 +102,8 @@ typedef struct
     const char *decorator;
     mutable_image_t *decoratorImage;
     // Non-owning link to the family's COV game-image element, set at theme validation for
-    // Lists WITHOUT a decorator: lets drawItemsList warm the visible page's covers through
-    // the normal cache path instead of loading them one highlight at a time (#296).
+    // Lists WITHOUT a decorator: drawItemsList reads the covers next to the selected one
+    // ahead for it, instead of loading them one highlight at a time (#296).
     struct theme_element *coverElem;
 } items_list_t;
 
@@ -411,7 +411,6 @@ int thmCanCycleView(void);
 // app or PS1 row on a mixed page looks in its own kind's cover cache. Never asks for a load: the game launch
 // animation draws it while the art worker is held.
 GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
-bool thmPrepareInfoArtwork(const theme_elems_t *family, struct menu_list *menu, struct submenu_list *row);
 /* Cover Shape: crops a row's cover art (art, not a placeholder) to the box it is drawn in, aspect its width / height
    (thmCoverAspect of the element drawing it), until thmCoverCropEnd. Under Mixed it crops only PSBBN art (square). */
 float thmCoverAspect(const theme_element_t *coverElem);

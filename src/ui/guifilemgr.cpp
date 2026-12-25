@@ -313,7 +313,7 @@ static void fmUp(void)
 
 static void fmFill(void)
 {
-    char size[24], clip[64], marked[32];
+    char size[24], clip[96], marked[32];
     int r, i, marks = 0;
 
     if (fmPage >= fmPages())
