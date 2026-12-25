@@ -39,6 +39,7 @@
 * Neutrino Advanced Arguments: going back with Back keeps what you typed, as OK does and as the other Modify pages do. It was thrown away without a word.
 * Settings: the list of unsaved changes could leave one out when settings on two pages were changed, for example the SMB share name and Show CFG Titles.
 * Launching: a question or message that comes up during a start, such as Show Launch Arguments or REBOOT IOP?, is shown under the cover on the start picture instead of on a page of its own.
+* Start screen: "Loading USB storage driver..." stayed up while the drivers for i.LINK, MX4SIO, the hard drive and the network loaded, so a start that stopped in one of those looked like a USB fault. It says "Loading storage drivers..." for them now.
 * Languages: all texts added since 1.0.7 are translated in 32 languages; until now they showed in English everywhere.
 * Arabic: the letters show again. Since 1.0.0 every one was an empty square, because the language pack's font has no joined letters. The pack now brings one that does (DejaVu Sans): copy the new font_Arabic.ttf over the old one.
 * Fonts: a character the language's own font does not have is drawn from the built-in font instead of leaving a gap (reported by CosmicScale: « » — and … were missing in Russian). This also helps Arabic, Bulgarian, Danish, Filipino, Hungarian, Indonesian, Korean and Persian.
