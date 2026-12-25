@@ -139,7 +139,7 @@ one-off test from the 2026-10-27 review that is not in the repository.</li>
 <td><a href="#usbd-usbd_mini">usbd (usbd_mini)</a></td>
 <td><code>iop/usb/usbd</code></td>
 <td><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/modules/usb/usbd-ra"><code>modules/usb/usbd-ra</code></a></td>
-<td>2</td>
+<td>3</td>
 <td>1</td>
 <td>0</td>
 </tr>
@@ -330,8 +330,8 @@ dead code in practice, because iomanX returns <code>-EBADF</code> before calling
 <h2 id="usbd-usbd_mini">usbd (usbd_mini)</h2>
 <p>Our copy is ps2sdk's <code>iop/usb/usbd</code> at
 <a href="https://github.com/ps2dev/ps2sdk/commit/314d87e71e298b06b7ec459a97dd0b54a3e0cb5c"><code>314d87e7</code></a>
-(2024-04-01), built as usbd_mini with byte-identical sources except one block in <code>usbd.c</code>'s <code>_start</code>
-(below). That is FreeUsbd 0.1.2, the driver before
+(2024-04-01), built as usbd_mini with byte-identical sources except one block in <code>usbd.c</code>'s <code>_start</code>,
+library entry 2 in <code>exports.tab</code> and one moved line in <code>hcd.c</code> (all below). That is FreeUsbd 0.1.2, the driver before
 the rewrite <a href="https://github.com/ps2dev/ps2sdk/commit/b1f7ff96647e8929acc9643d9b27af3af32c4ad5"><code>b1f7ff96</code></a>
 ("USBD feature update", authored 2024-09-04, merged on 2024-09-24). The rewrite's real parent is
 <code>2dc6b32f</code>; our copy lacks three small header changes made in between. Every edition embeds it, and the
@@ -358,6 +358,26 @@ load it that way. ee_core always passes <code>thpri=2,3</code> in game, so a gam
 <code>.github/scripts/test_usbd_root_port_reset.py</code> checks those three facts.</li>
 <li><strong>Evidence:</strong> source comparison with ps2sdk master, and a PS2 tester report (FifthFox, 2026-11-24:
 "I have to remove and reinsert to get it to show up"). Not tested on hardware or in PCSX2.</li>
+</ul>
+<h3 id="the-host-controller-runs-on-across-an-iop-reboot">The host controller runs on across an IOP reboot</h3>
+<p><strong>Still in master.</strong></p>
+<ul>
+<li><strong>Where:</strong> <code>iop/usb/usbd/src</code>. Nothing stops the OHCI controller when the IOP restarts. Master's
+<code>usbdReboot</code> (library entry 2, called by MODLOAD) resets the two root ports only.</li>
+<li><strong>What goes wrong:</strong> the controller stays operational with its communication area in memory that belongs to
+someone else by then. It writes the frame number there every millisecond and takes whatever lies there for
+its lists. An endpoint or transfer found that way is worked on and written back.</li>
+<li><strong>Who hits it:</strong> every program that loads usbd and then starts something that restarts the IOP, unless the
+next program loads a USB driver of its own. OPL's menu always loads usbd.</li>
+<li><strong>Our change:</strong> library entry 2 is <code>initHardware()</code>, the controller reset the driver starts with. It sets
+the register address itself now, because the driver stays loaded even if <code>hcdInit()</code> fails. A game's
+own USB driver resets the two ports only, like master, so cdvdman also stops a running controller at its
+start and for the in-game reset (from belomaxorka/YAOPL e72c9f48 and 15eee615).</li>
+<li><strong>Evidence:</strong> PCSX2, The Simpsons: Hit &amp; Run: the menu's controller still ran after the game's own IOP
+restart, with its list pointers overwritten by the value the restart fills free memory with (0x400D). With
+the change it is off from the first restart on, until the game loads its own driver. belomaxorka/YAOPL saw
+UDPBD games hang at their first screen with a USB stick plugged in. <code>.github/scripts/test_igr_usb_host_stop.py</code>
+checks both places.</li>
 </ul>
 <h3 id="a-game-run-from-usb-loses-its-controller-and-sound-at-its-first-iop-reboot">A game run from USB loses its controller and sound at its first IOP reboot</h3>
 <p><strong>Still in master:</strong> master's usbd is still the rewrite.</p>
