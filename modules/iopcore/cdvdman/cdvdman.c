@@ -1269,6 +1269,7 @@ int _start(int argc, char **argv)
 
     // hook MODLOAD's exports
     hookMODLOAD();
+    fixDueTimers();
 
     // Per-game fix for games that overrun the IOP buffers they allocate (sbPrepare sets it).
     if (cdvdman_settings.common.flags & IOPCORE_COMPAT_IOP_PAD)
