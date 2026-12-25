@@ -177,8 +177,8 @@ hardware.
 
 Our copy is ps2sdk's `iop/usb/usbd` at
 [`314d87e7`](https://github.com/ps2dev/ps2sdk/commit/314d87e71e298b06b7ec459a97dd0b54a3e0cb5c)
-(2024-04-01), built as usbd_mini with byte-identical sources except one block in `usbd.c`'s `_start`
-and library entry 2 in `exports.tab` (both below). That is FreeUsbd 0.1.2, the driver before
+(2024-04-01), built as usbd_mini with byte-identical sources except one block in `usbd.c`'s `_start`,
+library entry 2 in `exports.tab` and one moved line in `hcd.c` (all below). That is FreeUsbd 0.1.2, the driver before
 the rewrite [`b1f7ff96`](https://github.com/ps2dev/ps2sdk/commit/b1f7ff96647e8929acc9643d9b27af3af32c4ad5)
 ("USBD feature update", authored 2024-09-04, merged on 2024-09-24). The rewrite's real parent is
 `2dc6b32f`; our copy lacks three small header changes made in between. Every edition embeds it, and the
@@ -220,7 +220,8 @@ Master fixed it in the rewrite; our copy now does the same in its own place.
   its lists. An endpoint or transfer found that way is worked on and written back.
 - **Who hits it:** every program that loads usbd and then starts something that restarts the IOP, unless the
   next program loads a USB driver of its own. OPL's menu always loads usbd.
-- **Our change:** library entry 2 is `initHardware()`, the controller reset the driver starts with. A game's
+- **Our change:** library entry 2 is `initHardware()`, the controller reset the driver starts with. It sets
+  the register address itself now, because the driver stays loaded even if `hcdInit()` fails. A game's
   own USB driver resets the two ports only, like master, so cdvdman also stops a running controller at its
   start and for the in-game reset (from belomaxorka/YAOPL e72c9f48 and 15eee615).
 - **Evidence:** PCSX2, The Simpsons: Hit & Run: the menu's controller still ran after the game's own IOP

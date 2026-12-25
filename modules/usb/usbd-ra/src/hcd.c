@@ -334,6 +334,8 @@ int initHardware(void)
 {
     unsigned int i;
 
+    memPool.ohciRegs = (volatile OhciRegs *)OHCI_REG_BASE; // here: MODLOAD calls this even if hcdInit() failed
+
     dbg_printf("Host Controller...\n");
     memPool.ohciRegs->HcInterruptDisable = ~0;
     memPool.ohciRegs->HcCommandStatus    = OHCI_COM_HCR;
@@ -356,7 +358,6 @@ int initHcdStructs(void)
 {
     int i;
     HcCA *hcCommArea;
-    memPool.ohciRegs = (volatile OhciRegs *)OHCI_REG_BASE;
 
     initHardware();
 
