@@ -100,13 +100,24 @@ static int cdEmuRead(u32 lsn, unsigned int count, void *buffer) { memcpy(buffer,
 
 def ingame_source():
     text = SEARCHFILE.read_text()
-    return COMMON + dir_struct(INTERNAL.read_text()) + r'''
+    table_struct = re.search(r'struct pathTableEntry\n\{.*?\} __attribute__\(\(packed\)\);', INTERNAL.read_text(), re.S)
+    return COMMON + 'typedef uint16_t u16;\n' + dir_struct(INTERNAL.read_text()) + table_struct.group(0) + r'''
 #define IOPCORE_COMPAT_EMU_DVDDL 0x10
-static struct { struct { int flags; } common; } cdvdman_settings;
+enum { SCECdErNO = 0, SCECdPS2CD = 0x12, SCECdPS2CDDA };
+static struct { struct { int flags, media; } common; } cdvdman_settings;
 static unsigned char cdvdman_buf[2048];
-static int sceCdRead(u32 lsn, u32 count, void *buffer, void *mode) { memcpy(buffer, disc[lsn], 2048); return 1; }
+static u32 mediaLsnCount = sizeof(disc) / 2048;
+static int read_error;
+static int sceCdRead(u32 lsn, u32 count, void *buffer, void *mode)
+{
+    read_error = lsn >= sizeof(disc) / 2048; // this disc ends before the path table of a DVD
+    if (!read_error)
+        memcpy(buffer, disc[lsn], 2048);
+    return 1;
+}
 static int sceCdSync(int mode) { return 0; }
-''' + function(text, 'cdvdman_locatefile') + MAIN % {'root': ROOT_LBA}
+static int sceCdGetError(void) { return read_error; }
+''' + ''.join(function(text, name) for name in ('cdvdman_readtoc', 'cdvdman_finddir', 'cdvdman_locatefile')) + MAIN % {'root': ROOT_LBA}
 
 
 @unittest.skipUnless(CC, 'no host C compiler')

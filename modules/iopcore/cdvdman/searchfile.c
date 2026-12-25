@@ -40,6 +40,77 @@ static void cdvdman_trimspaces(char *str)
 }
 
 //-------------------------------------------------------------------------
+static int cdvdman_readtoc(u32 lba)
+{
+    if (sceCdRead(lba, 1, cdvdman_buf, NULL) == 0)
+        return 0;
+    sceCdSync(0);
+
+    return sceCdGetError() == SCECdErNO; // a failed read leaves the last sector in the buffer
+}
+
+/* Finds the directory of a path as Sony's CDVDMAN does: in the path table, which names every directory of the layer
+   with the number of its parent. The search below walks the directory records instead, and on nearly every disc they
+   say the same. But layer 1 of Champions of Norrath PAL (SLES_523.25) has \BG in the path table only, as a second
+   name of the root, and the game opens \BG\DATA there (upstream OPL #1815).
+   Returns the file name in path, and the directory in tocLBA and tocLength. NULL if the path table has no such directory. */
+static char *cdvdman_finddir(char *path, u32 *tocLBA, int *tocLength, int layer)
+{
+    struct pathTableEntry *entry;
+    struct dirTocEntry *own = (struct dirTocEntry *)cdvdman_buf;
+    u32 layer1_start = 0, tableLBA = 257; // on a DVD the path table is always here, in each layer
+    int on_dual, parent = 1, number, pos, len;
+
+    if (layer)
+        sceCdReadDvdDualInfo(&on_dual, (unsigned int *)&layer1_start);
+
+    if (cdvdman_settings.common.media == SCECdPS2CD || cdvdman_settings.common.media == SCECdPS2CDDA) {
+        if (!cdvdman_readtoc(16))
+            return NULL;
+        tableLBA = *(u32 *)&cdvdman_buf[0x8c]; // PVD Type L Path Table field
+    }
+
+    // The table starts with the root, its own parent. A rebuilt image can have anything in this sector.
+    entry = (struct pathTableEntry *)cdvdman_buf;
+    if (!cdvdman_readtoc(layer1_start + tableLBA) || entry->nameLength != 1 || entry->parent != 1 || entry->name[0] != 0)
+        return NULL;
+
+    for (;;) {
+        while (*path == '/' || *path == '\\')
+            path++;
+        for (len = 0; path[len] != '\0' && path[len] != '/' && path[len] != '\\'; len++)
+            ;
+        if (path[len] == '\0')
+            break; // the file name
+
+        for (pos = 0, number = 1;; number++) {
+            entry = (struct pathTableEntry *)&cdvdman_buf[pos];
+            if (pos >= 2048 || entry->nameLength == 0 || pos + 8 + entry->nameLength > 2048)
+                return NULL;
+            if (entry->parent == parent && entry->nameLength == len && !strncmp(entry->name, path, len))
+                break;
+            pos += 8 + entry->nameLength + (entry->nameLength & 1);
+        }
+
+        DPRINTF("cdvdman_finddir directory %d LBA=%d\n", number, (int)entry->dirLBA);
+        *tocLBA = layer1_start + entry->dirLBA;
+        parent = number;
+        path += len;
+    }
+
+    // The path table does not say how long the directory is. The first record of a directory, its own, does: its name is
+    // one 0. In a rebuilt image that still has its old path table, anything can be there by now, and the search would go
+    // on for as many sectors as that says.
+    if (!cdvdman_readtoc(*tocLBA) || own->length < 34 || !(own->fileProperties & 2) || own->filenameLength != 1 || own->filename[0] != 0)
+        return NULL;
+    if (mediaLsnCount && (own->fileSize - 1) / 2048 >= mediaLsnCount - *tocLBA)
+        return NULL; // its last sector would be past the end of the disc
+    *tocLength = own->fileSize;
+
+    return path;
+}
+
+//-------------------------------------------------------------------------
 static struct dirTocEntry *cdvdman_locatefile(char *name, u32 tocLBA, int tocLength, int layer)
 {
     char cdvdman_dirname[32]; /* Like below, but follow the original SCE limitation of 32-characters.
@@ -164,6 +235,13 @@ lbl_startlocate:
         } while (tocPos < 2016);
     }
 
+    // No record names this directory.
+    if (slash != NULL) {
+        p = cdvdman_finddir(name, &tocLBA, &tocLength, layer);
+        if (p != NULL)
+            goto lbl_startlocate; // only the file is left
+    }
+
     DPRINTF("cdvdman_locatefile file not found!!!\n");
 
     return NULL;
@@ -213,7 +291,7 @@ static int cdvdman_findfile(sceCdlFILE *pcdfile, const char *name, int layer)
 
     pcdfile->lsn = lsn;
     // Skip Videos: Apply 0 (zero) filesize to PSS videos
-    if ((cdvdman_settings.common.flags & IOPCORE_COMPAT_0_SKIP_VIDEOS) &&
+    if ((cdvdman_settings.common.flags & IOPCORE_COMPAT_0_SKIP_VIDEOS) && strlen(cdvdman_filepath) >= 6 &&
         ((!strncmp(&cdvdman_filepath[strlen(cdvdman_filepath) - 6], ".PSS", 4)) ||
          (!strncmp(&cdvdman_filepath[strlen(cdvdman_filepath) - 6], ".pss", 4))))
         pcdfile->size = 0;
