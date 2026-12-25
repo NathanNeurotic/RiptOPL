@@ -249,6 +249,10 @@ and R3 are the stick clicks. The screenshot combination uses **Up**, so it needs
 Try the console power button as a cross-check: if that resets and the pad combination does not, the
 hook is fine and the problem is in the pad half.
 
+**The game has frozen.** Try the combination or the power button all the same, and give the reset 10 seconds: when the
+game is stuck in a read from its device, the reset waits that long before it goes on without it. If nothing has
+happened by then, the console's own reset button is the way out.
+
 **Reset takes me somewhere unexpected.** Check **IGR Path** in *Settings → System → General*. A stale path
 left over from an earlier setup will boot that ELF instead of exiting to the PS2 browser. A USB path that
 lands in the PS2 browser anyway is missing its memory-card drivers, and an internal HDD path (`hdd0:` or
