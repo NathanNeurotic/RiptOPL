@@ -748,7 +748,7 @@ int sbReadList(base_game_info_t **list, const char *prefix, const char *sub, int
         *fsize = newfsize;
     *gamecount = id;
 
-    return id;
+    return cutShort && fsize == NULL ? -1 : id; // the rows read so far are shown, but ISO-only callers must retry
 }
 
 extern int probed_fd;

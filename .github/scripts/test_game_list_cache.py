@@ -340,6 +340,11 @@ int main(void)
             check(firstCount == failPos + (dvdFails ? 2 : 4) && !removes && binCdCount == 2 && binDvdCount == 4,
                   "a folder cut short: the first list shows what could be read");
             free(first);
+            first = NULL;
+            firstCount = 0;
+            check(sbReadList(&first, "udpfs:/", "", NULL, &firstCount) == -1 && firstCount == failPos + (dvdFails ? 2 : 4),
+                  "a folder cut short: UDPFS shows its first list, but knows that it is not complete");
+            free(first);
         }
     }
     failNames = NULL;

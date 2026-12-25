@@ -1352,7 +1352,8 @@ static int smb2man_querydir(struct smb2man_dir *d)
     p[32] = '*';
 
     status = usmb2_build_request(smb2, CMD_QUERYDIR, 40, 8, NULL, 0, d->data, SMB2MAN_DIRBUF);
-    if (status == STATUS_NO_MORE_FILES && smb2->fd >= 0) {
+    // The folder is open, so NO_SUCH_FILE can only mean that there is nothing in it, as on SMB1.
+    if ((status == STATUS_NO_MORE_FILES || status == STATUS_NO_SUCH_FILE) && smb2->fd >= 0) {
         d->eof = 1;
         return 0;
     }
