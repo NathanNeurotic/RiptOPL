@@ -262,7 +262,7 @@ def changes(sha, tag, base):
     for record in (history.splitlines() if previous else history.splitlines()[:40]):
         commit, title = record.split("\x00", 1)
         title = re.sub(r"([\\`*_[\]<>])", r"\\\1", title)
-        lines.append(f"- {title} ([{commit[:8]}]({base}/commit/{commit}))")
+        lines.append(f"- {title} ([{commit[:8]}]({base}/commit/{commit[:12]}))")
     if not lines:
         raise ValueError("Release commit has no changelog entries")
     if previous:
