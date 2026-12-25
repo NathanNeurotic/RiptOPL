@@ -5,6 +5,7 @@
 */
 
 #include <loadcore.h>
+#include <sio2man.h>
 #include <stdio.h>
 #include <sysclib.h>
 
@@ -412,6 +413,52 @@ void hookAllocSysMemory(void)
 
     // The modules already loaded (THREADMAN's thread stacks among them) take the pad too, as in neutrino.
     relinkExports(&info);
+}
+
+//--------------------------------------------------------------
+/* An MX4SIO adapter in slot 2 confirms every byte the PS2 sends there. A game that asks that slot for a multitap then
+   takes the SD card's idle line for the answer: 255 controllers. The Simpsons: Hit & Run read past its own table for
+   them and crashed. A multitap has four, so with more than that the answer becomes the one of an empty slot. */
+static int (*RegisterLibraryEntries_org)(iop_library_t *lib);
+static int (*sio2_transfer_org)(sio2_transfer_data_t *td);
+
+static int Hook_sio2_transfer(sio2_transfer_data_t *td)
+{
+    int result = sio2_transfer_org(td);
+
+    // 21 12 and 21 13 ask how many controllers and memory cards it takes
+    if (td->out_size > 3 && td->in[0] == 0x21 && (td->in[1] == 0x12 || td->in[1] == 0x13) && td->out[3] > 4)
+        td->stat6c = 0x1d100;
+
+    return result;
+}
+
+static int Hook_RegisterLibraryEntries(iop_library_t *lib)
+{
+    int result = RegisterLibraryEntries_org(lib);
+    int i;
+
+    // MCEMU and PADEMU register SIO2MAN a second time with their own hook in it, which calls this one.
+    if (result == 0 && !strcmp(lib->name, "sio2man") && (sio2_transfer_org == NULL || lib->exports[25] == sio2_transfer_org)) {
+        sio2_transfer_org = lib->exports[25];
+        for (i = 25; lib->exports[i] != NULL; i++) {
+            if (lib->exports[i] == sio2_transfer_org)
+                lib->exports[i] = Hook_sio2_transfer;
+        }
+    }
+
+    return result;
+}
+
+void hookSio2man(void)
+{
+    modinfo_t info;
+
+    if (!getModInfo("loadcore", &info))
+        return;
+
+    RegisterLibraryEntries_org = info.exports[6];
+    info.exports[6] = Hook_RegisterLibraryEntries;
 }
 
 //--------------------------------------------------------------

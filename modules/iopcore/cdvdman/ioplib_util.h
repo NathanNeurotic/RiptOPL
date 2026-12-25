@@ -16,6 +16,7 @@ typedef struct
 int getModInfo(char *modname, modinfo_t *info);
 void hookMODLOAD(void);
 void hookAllocSysMemory(void);
+void hookSio2man(void);
 void fixDueTimers(void);
 void relinkExports(modinfo_t *info);
 

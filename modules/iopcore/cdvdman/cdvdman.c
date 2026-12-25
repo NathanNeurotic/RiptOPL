@@ -1288,6 +1288,9 @@ int _start(int argc, char **argv)
     if (cdvdman_settings.common.flags & IOPCORE_COMPAT_IOP_PAD)
         hookAllocSysMemory();
 
+    if (cdvdman_settings.common.flags & IOPCORE_COMPAT_MX4SIO)
+        hookSio2man();
+
 #ifdef INGAMEDIAG
     // Freeze report: note the game's IOP allocations (heapdiag.c). Every call passes through unchanged.
     heap_diag_install();

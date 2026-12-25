@@ -48,6 +48,24 @@ restored legacy ROM-hook behavior, but the reporter still stalled on the resulti
 Keeping that unconfirmed driver would add a second variable and hide whether the declared
 PS2SDK dependency was actually satisfied, so OPL uses the coordinated SDK pair instead.
 
+## A card in slot 2 while the game runs from another device
+
+Sony's multitap driver looks for a multitap on the memory card lines of both slots. It sends
+`21 12` (or `21 13`) and takes the fourth byte of the answer as the number of controllers. The
+SIO2 only reports "nobody there" when no device confirms the bytes, and the MX4SIO adapter
+confirms every byte, so an idle SD card answers `FF`: a multitap with 255 controllers. A game
+that loops over them reads past its own table. *The Simpsons: Hit & Run* (SLUS_206.24) crashed
+that way about 30 seconds after the start.
+
+With MX4SIO on in the menu the launch sets `IOPCORE_COMPAT_MX4SIO`. CDVDMAN then changes the
+status of such a reply to "nobody there" when it claims more than four controllers, the most a
+multitap can have (`hookSio2man` in `modules/iopcore/cdvdman/ioplib_util.c`). Every other
+transfer passes unchanged. A game started from the SD card itself does not need this: its
+`mx4sio_bd` already keeps the game away from slot 2.
+
+The hook sits in `sio2man`. A game whose controller driver works the SIO2 by itself (`sio2d`,
+`dbcman`) goes past it.
+
 ## Verification boundary
 
 Source inspection can prove that both module images are embedded, copied, and loaded in
