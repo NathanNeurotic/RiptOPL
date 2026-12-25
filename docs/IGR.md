@@ -260,9 +260,8 @@ two Capcom collections that cannot use it; see [Where a reset takes you](#where-
 Collection* did this ([#434](https://github.com/NathanNeurotic/RiptOPL/issues/434)). The reset used to start the
 next program in a thread of its own, and every program after it got the same thread until the console was
 switched off. Some games only run when their main thread is the console's first one. RiptOPL now uses that thread
-for whatever starts after a reset, and for the games and apps you start from the menu. This is host-tested, not
-yet tried on a console. If a game still does it, switch the console off and on, and report the game's ID, its
-Loader Core and your IGR Path.
+for whatever starts after a reset, and for the games and apps you start from the menu. If a game still does it,
+switch the console off and on, and report the game's ID, its Loader Core and your IGR Path.
 
 **The game resets on its own during play.** A game that uses all four shoulders plus Start or Select
 in normal play can trigger IGR by accident. Set **Mode 6 — Disable IGR** for that title.
