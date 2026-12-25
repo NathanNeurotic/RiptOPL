@@ -1296,5 +1296,9 @@ int _shutdown(void)
 {
     DeviceDeinit();
 
+    // The IOP restarts next. Cutting off a transfer to the EE (SIF0) blocks the link both ways: let it end, 85 ms at most.
+    for (int i = 0; i < 0x40000 && (*(vu32 *)0xBF801528 & 0x01000000); i++)
+        ;
+
     return 0;
 }
