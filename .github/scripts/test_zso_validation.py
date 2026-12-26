@@ -146,6 +146,57 @@ int main(void)
     index_()[21] = (index_()[20] & 0x7FFFFFFF) + 4096; /* block 20 claims 4 KiB */
     index_()[22] = index_()[21] + 2048;
     CHECK(ziso_read_sector(buf, 20, 1) == 0, "a block larger than the sector is a failed read");
+    build(0, 2048);
+    {
+        /* Multi-sector read whose aggregate fits 2*2048, but block 21 alone exceeds 2048 bytes:
+           decoding block 20 would overwrite unread input bytes of block 21. */
+        u32 pos = index_()[20] & 0x7FFFFFFF;
+        index_()[20] = pos;
+        index_()[21] = (pos + 100) | 0x80000000;
+        index_()[22] = pos + 4000;
+        CHECK(ziso_read_sector(buf, 20, 2) == 0, "a later block larger than 2048 bytes in a multi-sector slice fails");
+    }
+
+    /* Undersized raw block: must fail instead of leaving stale bytes in buf */
+    build(0, 2048);
+    index_()[21] = (index_()[20] & 0x7FFFFFFF) + 1;
+    CHECK(ziso_read_sector(buf, 20, 1) == -1, "an undersized raw block is a failed read");
+
+    /* Malformed compressed blocks: LZ4 decode errors and out-of-bounds reads are rejected */
+    build(0, 2048);
+    {
+        u32 pos = index_()[20] & 0x7FFFFFFF;
+        static const u8 overflow_lit[] = {0xF0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
+        memcpy(image + pos, overflow_lit, sizeof(overflow_lit));
+        index_()[20] = pos; /* compressed */
+        index_()[21] = pos + sizeof(overflow_lit);
+        CHECK(ziso_read_sector(buf, 20, 1) == -1, "an LZ4 block declaring >2048 literals fails");
+    }
+    build(0, 2048);
+    {
+        u32 pos = index_()[20] & 0x7FFFFFFF;
+        static const u8 trunc_lit[] = {0xF0, 0xFF};
+        memcpy(image + pos, trunc_lit, sizeof(trunc_lit));
+        index_()[20] = pos;
+        index_()[21] = pos + sizeof(trunc_lit);
+        CHECK(ziso_read_sector(buf, 20, 1) == -1, "a truncated compressed block fails without reading past input");
+    }
+    build(0, 2048);
+    {
+        u32 pos = index_()[20] & 0x7FFFFFFF;
+        static const u8 zero_off[] = {0x10, 0x41, 0x00, 0x00, 0x50, 1, 2, 3, 4, 5};
+        memcpy(image + pos, zero_off, sizeof(zero_off));
+        index_()[20] = pos;
+        index_()[21] = pos + sizeof(zero_off);
+        CHECK(ziso_read_sector(buf, 20, 1) == -1, "an LZ4 zero-offset match fails");
+    }
+    build(0, 2048);
+    {
+        u32 pos = index_()[20] & 0x7FFFFFFF;
+        index_()[20] = pos;
+        index_()[21] = pos;
+        CHECK(ziso_read_sector(buf, 20, 1) == -1, "an empty compressed block fails");
+    }
 
     if (failures)
         return 1;

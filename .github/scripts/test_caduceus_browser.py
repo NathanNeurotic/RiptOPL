@@ -311,9 +311,17 @@ int main() {
 """
 build('ui', ui + function('static void achievementReload(') + function('void menuHandleInputAchievements()') + uicheck)
 
-# A browser request owns the network and the share: no launch, test launch or network apply meanwhile.
-for name, signature in (('src/ui/menuitems.cpp', 'static void itemExecSelect('), ('src/ui/guigame.cpp', 'void guiGameTestSettings('),
-                        ('src/ui/guisettings.cpp', 'int guiShowNetConfig('), ('src/ui/guisettings.cpp', 'static int guiShowRAConfig(')):
+# A browser request owns the network and the share; a hash worker also owns the ZSO reader (game launches only,
+# allowing folder descent to queue behind the hash on the shared I/O queue).
+menu_text = (root / 'src/ui/menuitems.cpp').read_text()
+menu_body = menu_text[menu_text.index('static void itemExecSelect('):]
+menu_end = menu_body.index('\n}')
+assert menu_body.index('if (achievementsBusy())') < menu_end, 'src/ui/menuitems.cpp'
+assert menu_body.index('item.isFolder') < menu_body.index('if (sbHashGameBusy())') < menu_body.index('menuLoadConfig()'), 'src/ui/menuitems.cpp'
+gui_text = (root / 'src/ui/guigame.cpp').read_text()
+gui_body = gui_text[gui_text.index('void guiGameTestSettings('):]
+assert gui_body.index('if (achievementsBusy() || sbHashGameBusy())') < gui_body.index('\n}'), 'src/ui/guigame.cpp'
+for name, signature in (('src/ui/guisettings.cpp', 'int guiShowNetConfig('), ('src/ui/guisettings.cpp', 'static int guiShowRAConfig(')):
     text = (root / name).read_text()
     body = text[text.index(signature):]
     assert body.index('if (achievementsBusy())') < body.index('\n}'), name

@@ -755,7 +755,7 @@ extern int probed_fd;
 extern u32 probed_lba;
 extern u8 IOBuffer[2048];
 
-static int ProbeZISO(int fd)
+int ProbeZISO(int fd)
 {
     struct
     {

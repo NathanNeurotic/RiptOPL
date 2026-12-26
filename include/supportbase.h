@@ -119,6 +119,8 @@ void sbMakeCfgDirOnce(const char *cfgDir, char *made, int madeSize);
 
 // ISO9660 filesystem management functions.
 u32 sbGetISO9660MaxLBA(const char *path);
+// 1 for an open ZSO image; ziso_read_sector() (modules/isofs/zso.h) then reads this file until the next probe.
+int ProbeZISO(int fd);
 // Real sector count of an image (upstream OPL #1763): the ZSO header's block count, else totalBytes / 2048.
 // 0 = unknown (unopenable, an unreadable ZSO header, or totalBytes 0), which keeps CDVDMAN on the PVD.
 u32 sbGetMediaLsnCount(const char *path, u64 totalBytes);

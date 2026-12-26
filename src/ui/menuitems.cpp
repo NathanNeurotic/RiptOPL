@@ -128,6 +128,12 @@ static void itemExecSelect(struct menu_item *curMenu)
                         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode);
                     return;
                 }
+#ifdef RETROACHIEVEMENTS
+                if (sbHashGameBusy()) { // a hash worker still owns the ZSO reader
+                    guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
+                    return;
+                }
+#endif
                 config_set_t *configSet = menuLoadConfig();
                 if (configSet == NULL)
                     return;

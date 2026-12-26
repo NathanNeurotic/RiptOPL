@@ -341,6 +341,7 @@ jobs:
       - name: Check disc hashing, disc key lock, history names, font wrap and SYSTEM.CNF parsing
         run: |
           python3 .github/scripts/test_ra_disc.py
+          python3 .github/scripts/test_ra_zso.py
           python3 .github/scripts/test_disc_key_semaphore.py
           python3 .github/scripts/test_history_filename_bounds.py
           python3 .github/scripts/test_font_fit_bounds.py

@@ -6,6 +6,7 @@
 #include "include/hdd.h"
 #include "include/ioman.h"
 #include "include/hddsupport.h"
+#include "include/ps2sdkapi_compat.h" // lseek64: images can exceed 2 GB
 #include "../modules/isofs/zso.c"
 
 int probed_fd = -1;
@@ -22,31 +23,14 @@ static int ReadHDDSectors(u32 lba, u8 *buffer, u32 nsectors)
     return 0;
 }
 
-static void longLseek(int fd, unsigned int lba)
-{
-    unsigned int remaining, toSeek;
-
-    if (lba > INT_MAX / 2048) {
-        lseek(fd, INT_MAX / 2048 * 2048, SEEK_SET);
-
-        remaining = lba - INT_MAX / 2048;
-        while (remaining > 0) {
-            toSeek = remaining > INT_MAX / 2048 ? INT_MAX / 2048 : remaining;
-            lseek(fd, toSeek * 2048, SEEK_CUR);
-            remaining -= toSeek;
-        }
-    } else {
-        lseek(fd, lba * 2048, SEEK_SET);
-    }
-}
-
 int read_raw_data(u8 *addr, u32 size, u32 offset, u32 shift)
 {
     u32 lba = offset / (2048 >> shift);      // avoid overflow by shifting sector size instead of offset
     u32 pos = (offset << shift) & 2047;      // doesn't matter if it overflows since we only care about the 11 LSB anyways
     if (probed_fd >= 0 && probed_lba == 0) { // File-backed probe; zero is a valid descriptor.
-        longLseek(probed_fd, lba);
-        lseek(probed_fd, pos, SEEK_CUR);
+        long long byte_off = (long long)lba * 2048LL + pos;
+        if (lseek64(probed_fd, byte_off, SEEK_SET) != byte_off)
+            return -1;
         return read(probed_fd, addr, size);
     } else if (probed_fd == 0 && probed_lba > 0) { // HDD
         u32 o_size = size;

@@ -86,6 +86,8 @@ prefix=r'''
 #include <ctype.h>
 #include "include/md5.h"
 #include "include/hdl_layout.h"
+static int ProbeZISO(int fd) {(void)fd;return 0;}
+static int ziso_read_sector(unsigned char *b,unsigned int s,unsigned int n) {(void)b;(void)s;(void)n;return -1;}
 static int hddReadSectors(unsigned int lba,unsigned int count,void *buffer)
     {(void)lba;(void)count;(void)buffer;return -1;}
 typedef void (*ra_step_fn)(const char *);

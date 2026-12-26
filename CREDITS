@@ -320,7 +320,8 @@ Code credit:
     and found and tested on a real PS2 the fix: a disc-like wait before non-contiguous reads
     (issue #185, PR #673).
   - mistys13 - made RetroAchievements telemetry strictly opt-in and gated polling and card
-    updates on a valid runtime (PR #596).
+    updates on a valid runtime (PR #596); had the idea for RetroAchievements with
+    compressed ZSO games and the first version of it (PR #731).
   - Pentaa555 - wired Xbox One and Xbox Series controller support in the menu and in-game
     PADEMU, plus PADEMU for physical PS2 discs (PR #619, merged through #670).
   - Fgr-35 (freergam3r) - wired Xbox 360 controller support in the menu and in-game PADEMU,
