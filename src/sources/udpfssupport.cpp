@@ -18,6 +18,7 @@
 #include "include/textures.h"
 #include "include/texcache.h"
 #include "include/artindex.h"
+#include "include/tar.h"
 #include "include/ioman.h"
 #include "include/system.h"
 #include "include/diaglog.h"
@@ -369,6 +370,8 @@ void UdpfsSource::init(item_list_t *itemList)
     udpfsPs1ScanRetries = 0;
     udpfsArtCaseIndex = 0;
     udpfsArtCaseChecked = 0;
+    tarSetUdpfsArtFolder(udpfsArtCaseNames[0]);
+    tarInvalidate(TAR_KIND_ART);
     // The games live directly at the device root; no share/prefix to prepend (unlike SMB).
     snprintf(udpfsPrefix, sizeof(udpfsPrefix), "udpfs:/");
     gUdpfsSupport.resetScanState();
@@ -631,6 +634,8 @@ static void udpfsDiscoverArtFolder(const UdpfsAssetNames *names)
 
     udpfsArtCaseChecked = 1;
     udpfsArtCaseIndex = chosen;
+    tarSetUdpfsArtFolder(udpfsArtCaseNames[chosen]);
+    tarInvalidate(TAR_KIND_ART);
     cacheInvalidateFailMemo();
     // No art index to drop: UDPFS folders are never listed (artindex.cpp notIndexed), and dropping every
     // other device's listing here only made the next HDD or USB cover sweep its ART folder again.
