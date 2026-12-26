@@ -328,6 +328,8 @@ or the modules have moved, as in Virtua Quest and Virtua Fighter Cyber
 Generation, the EE core gives the worker the bottom 4 KiB of its own stack
 region at startup. Its linker keeps at least 3 KiB for the main stack in that
 case. The Exit ELF entry switches to the main stack before wiping module storage.
+When a game quits by itself, the entry restarts the IOP first: the game's drivers
+are still running, and with a virtual card in slot 1 `mc0:` is that card.
 
 IOP-reset interception in `ee_core/src/syshook.c` ensures the IGR worker and
 handler are installed whenever Mode 6 is off. In Mode 6, a tracked

@@ -63,8 +63,7 @@ static struct {void *igrStack;} g_ee_core_config;
 static int _end;
 static void SifInitRpc(int n) {(void)n;}
 static int base_resets;
-static int Reset_Iop(const char *s,int n) {(void)s;(void)n;base_resets++;return 1;}
-static int SifIopSync(void) {return 1;}
+static void Restart_Iop(void) {base_resets++;}
 static void SifInitIopHeap(void) {}
 static void LoadFileInit(void) {}
 static void sbv_patch_enable_lmb(void) {}

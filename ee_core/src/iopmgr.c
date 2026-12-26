@@ -516,13 +516,7 @@ full_reset:
     LoadFileExit(); // the short way may have bound it to the IOP that is about to reboot
 #endif
 
-    // Reseting IOP.
-    while (!Reset_Iop("", 0)) {
-        ;
-    }
-    while (!SifIopSync()) {
-        ;
-    }
+    Restart_Iop();
 
     SifInitRpc(0);
     SifInitIopHeap();
@@ -664,4 +658,15 @@ int Reset_Iop(const char *arg, int mode)
     EIntr();
 
     return 1;
+}
+
+// Reset the IOP and wait until it is up again, with only the ROM's own modules
+void Restart_Iop(void)
+{
+    while (!Reset_Iop(NULL, 0)) {
+        ;
+    }
+    while (!SifIopSync()) {
+        ;
+    }
 }
