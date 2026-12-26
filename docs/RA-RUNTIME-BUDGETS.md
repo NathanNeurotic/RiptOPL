@@ -40,9 +40,10 @@ the 32-byte blocks that changed, in up to three packets, and all of it every 60
 snapshots, after a lost packet, and when more than 111 blocks changed. A whole one
 goes out with every second snapshot at most (four to six parts) or every third
 (seven to nine), and a client that does not take changes gets only those. With a
-list read every second frame these intervals are twice as long. That bounds the
-average to three parts per frame, not every single poll. An in-flight SIF DMA is skipped without blocking,
-and the overlay keeps its own per-frame schedule.
+list read every second frame these intervals are twice as long. That keeps the
+average near three parts per frame; a single poll, or a game that changes a lot
+at once, can need more. While the last SIF DMA is still in flight, a frame is left
+out instead of waited for. The overlay keeps its own per-frame schedule.
 
 Aligned word/halfword reads use their native widths. Unaligned wider values
 use byte reads to avoid address-error exceptions inside VBLANK. Out-of-window
