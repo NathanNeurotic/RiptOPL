@@ -113,8 +113,15 @@ static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
         } else {
             if (b_size < 2048)
                 return -1; // raw block must supply a full sector
-            // move block to its correct position in the buffer (may overlap c_buff)
-            memmove(addr, c_buff, 2048);
+            // move block to its correct position without memmove (isofs does not import it)
+            if (addr != c_buff) {
+                if (c_buff < addr + 2048) {
+                    memcpy(ziso_tmp_buf, c_buff, 2048);
+                    memcpy(addr, ziso_tmp_buf, 2048);
+                } else {
+                    memcpy(addr, c_buff, 2048);
+                }
+            }
         }
 
         cur_block++;
