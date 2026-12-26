@@ -103,8 +103,9 @@ physical memory card in that slot. That VMC stays out. Cancel stops the launch a
 shows recovery advice: back up the VMC to a PC before removing and copying it back.
 Never delete the only copy; recopying is not guaranteed to make a file contiguous.
 
-A VMC in one piece only stays out when the game's own files fill the table. The warning
-then says so, without a count or advice for the VMC.
+A VMC in one piece only stays out when the game's own files leave no entry for it: with 66
+pieces, or with 65 and a VMC in the other slot too. The warning then says so, without a
+count or advice for the VMC.
 
 Unknown layouts and out-of-range LBAs keep their own warnings. This does not
 change Neutrino's separate VMC mapping. Adapted from belomaxorka/YAOPL
