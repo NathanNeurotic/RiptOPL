@@ -96,6 +96,11 @@ void BootSplash::drawLogo(GSTEXTURE *logo, int cx, int cy, int alpha)
     const float xScale = drawW / (float)logo->Width;
     const float starX = (float)cx;
     const float starY = y0 + drawH * BOOT_LOGO_STAR_NORM_Y;
+    const float uvPad = (logo->Filter == GS_FILTER_LINEAR && logo->Width > 1 && logo->Height > 1) ? 0.5f : 0.0f;
+    const float u0 = uvPad;
+    const float u1 = (float)logo->Width - uvPad;
+    const float v0 = uvPad;
+    const float v1 = (float)logo->Height - uvPad;
 
     // Pass 0: subtle immersive deep-blue ambient glow on the dark backdrop behind the logo.
     if (active) {
@@ -112,9 +117,13 @@ void BootSplash::drawLogo(GSTEXTURE *logo, int cx, int cy, int alpha)
         }
     }
 
-    // Pass 1: moodier dark brushed-chrome base so the reflection wave creates a dramatic >2x flash.
-    rmDrawPixmap(logo, cx, cy, ALIGN_CENTER, logo->Width, logo->Height, SCALING_RATIO,
-                 GS_SETREG_RGBA(0x38, 0x3F, 0x4C, alpha), 0);
+    // Pass 1: moodier dark brushed-chrome base so the reflection wave creates a dramatic >2x flash. Triangles
+    // with the wave's own corners: a pixmap is cut to whole pixels, and the wave would sit a line off in NTSC.
+    const float lxy[2 * 6] = {x0, y0, x0 + drawW, y0, x0 + drawW, y0 + drawH, x0, y0, x0 + drawW, y0 + drawH, x0, y0 + drawH};
+    const float luv[2 * 6] = {u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1};
+    const u64 dark = GS_SETREG_RGBA(0x38, 0x3F, 0x4C, alpha);
+    const u64 lcol[2 * 3] = {dark, dark, dark, dark, dark, dark};
+    rmDrawBlendedTriangles(logo, 2, lxy, luv, lcol);
 
     // Pass 2: masked center-out dual-wing specular flash + luminous cooling wake (24 cols x 2 rows).
     if (active) {
@@ -122,12 +131,6 @@ void BootSplash::drawLogo(GSTEXTURE *logo, int cx, int cy, int alpha)
         constexpr int ROWS = 2;
         constexpr int MAX_WAVE_TRIS = COLS * ROWS * 2;
         const float rowY[ROWS + 1] = {0.0f, BOOT_LOGO_STAR_NORM_Y, 1.0f};
-        const float uvPad = (logo->Filter == GS_FILTER_LINEAR && logo->Width > 1 && logo->Height > 1) ? 0.5f : 0.0f;
-        const float u0 = uvPad;
-        const float u1 = (float)logo->Width - uvPad;
-        const float v0 = uvPad;
-        const float v1 = (float)logo->Height - uvPad;
-
         const float waveR = t * 1.32f;
         const float waveEnv = powf(sinf(t * 3.14159265f), 0.55f);
 
