@@ -178,7 +178,7 @@ int main()
     configGetVMCDisable(a, 1, &disabled);
     CHECK(disabled == 1);
 
-    // The same card in both slots would have two writers: slot 1 gets it, or slot 2 while slot 1 is switched off.
+    // The same card in both slots would have two writers: only slot 1 has it.
     config_set_t *twice = parse(dir + "twice.cfg", "$VMC_0=Card\n$VMC_1=card\n");
     auto card = [&](int slot) { configGetVMC(twice, vmc, sizeof(vmc), slot); return std::string(vmc); };
     CHECK(card(0) == "Card" && card(1) == "");
@@ -187,16 +187,14 @@ int main()
     configSetVMC(twice, "Card", 1);
     configGetVMC(twice, vmc, sizeof(vmc), 1, true);
     CHECK_STR(vmc, "");
-    configSetVMC(twice, "card", 1);
     configSetVMCDisable(twice, 0, 1);
-    CHECK(card(0) == "" && card(1) == "card");
-    CHECK(str(twice, "$VMC_0") == "Card"); // the settings keep both names
+    CHECK(card(0) == "Card" && card(1) == ""); // that switch is for Neutrino only
+    CHECK(str(twice, "$VMC_1") == "Card");     // the settings keep both names
     configSetVMC(twice, "other", 1);
     CHECK(card(0) == "Card" && card(1) == "other"); // two cards: each slot has its own
     char launch[32]; // a launch cuts a longer name off, so the rest of it makes no other card
     for (int slot = 0; slot < 2; slot++)
         configSetVMC(twice, (std::string(31, 'n') + (slot ? "2" : "1")).c_str(), slot);
-    configRemoveVMCDisable(twice, 0);
     configGetVMC(twice, launch, sizeof(launch), 1);
     CHECK_STR(launch, "");
     configFree(twice);

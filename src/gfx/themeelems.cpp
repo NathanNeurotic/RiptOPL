@@ -2886,7 +2886,7 @@ void drawSaveIcon(struct menu_list *menu, struct submenu_list *item, config_set_
             char name[32];
             int disabled = 0, len = (int)strlen(prefix);
             name[0] = '\0';
-            configGetVMC(config, name, sizeof(name), slot, support->mode == HDD_MODE);
+            configGetStrCopy(config, slot ? CONFIG_ITEM_VMC "_1" : CONFIG_ITEM_VMC "_0", name, sizeof(name));
             configGetVMCDisable(config, slot, &disabled);
             if (name[0] != '\0' && !disabled)
                 snprintf(vmc[slot], sizeof(vmc[slot]), "%sVMC%s%s.bin", prefix, (len > 0 && prefix[len - 1] == '\\') ? "\\" : "/", name);

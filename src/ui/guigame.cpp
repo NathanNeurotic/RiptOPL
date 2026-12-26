@@ -2888,7 +2888,7 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     diaSetInt(diaCompatConfig, COMPAT_NEUTRINO_BSDFS, neutrinoBsdfs);
 
     /// VMC ///
-    // The names as stored: configGetVMC leaves a card that is in both slots out of one.
+    // The names as stored: configGetVMC leaves slot 2 empty when both slots have the same card.
     vmc1[0] = '\0';
     configGetStrCopy(configSet, CONFIG_ITEM_VMC "_0", vmc1, sizeof(vmc1));
 

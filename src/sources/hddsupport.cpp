@@ -2632,7 +2632,7 @@ static int hddTryNeutrinoLaunch(hdl_game_info_t *game, config_set_t *configSet)
         for (slot = 0; slot < NEUTRINO_VMC_SLOTS; slot++) {
             int slotDisabled = 0;
             vmcName[0] = '\0';
-            configGetVMC(configSet, vmcName, sizeof(vmcName), slot);
+            configGetStrCopy(configSet, slot ? CONFIG_ITEM_VMC "_1" : CONFIG_ITEM_VMC "_0", vmcName, sizeof(vmcName));
             configGetVMCDisable(configSet, slot, &slotDisabled);
             if (vmcName[0] != '\0' && !slotDisabled) {
                 LOG("[NEUTRINO] apa: VMC slot %d (%s) configured but unsupported -- launching without it\n", slot, vmcName);
@@ -2878,7 +2878,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     hdd_vmc_infos_t hdd_vmc_infos;
     memset(&hdd_vmc_infos, 0, sizeof(hdd_vmc_infos_t));
 
-    configGetVMC(configSet, vmc_name[0], sizeof(vmc_name[0]), 0, true);
+    configGetVMC(configSet, vmc_name[0], sizeof(vmc_name[0]), 0);
     configGetVMC(configSet, vmc_name[1], sizeof(vmc_name[1]), 1, true);
 
     if (vmc_name[0][0] || vmc_name[1][0]) {

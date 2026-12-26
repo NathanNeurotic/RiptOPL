@@ -2993,7 +2993,7 @@ void sbBuildVmcNeutrinoArgs(config_set_t *configSet, const char *vmcPrefix, neut
 
     for (slot = 0; slot < NEUTRINO_VMC_SLOTS; slot++) {
         vmcName[0] = '\0';
-        configGetVMC(configSet, vmcName, sizeof(vmcName), slot);
+        configGetStrCopy(configSet, slot ? CONFIG_ITEM_VMC "_1" : CONFIG_ITEM_VMC "_0", vmcName, sizeof(vmcName));
         if (vmcName[0] != '\0') {
             // Per-slot disable (parity-audit #14): the user toggled this slot off without deleting
             // its card name. Skipping the -mc emission is the whole mechanism -- the empty arg also
@@ -3018,6 +3018,8 @@ void sbBuildVmcNeutrinoArgs(config_set_t *configSet, const char *vmcPrefix, neut
                 vmcArgs->arg[slot][0] = '\0';
                 continue;
             }
+            if (slot == 1 && vmcArgs->arg[0][0] && !strcasecmp(vmcArgs->arg[0] + strlen("-mc0="), binPath))
+                continue; // the same card in both slots: slot 1 has it (see ConfigSet::getVMC)
             int n = snprintf(vmcArgs->arg[slot], sizeof(vmcArgs->arg[slot]), "-mc%d=%s", slot, binPath);
             if (n >= (int)sizeof(vmcArgs->arg[slot])) { // "-mc0=" + path overflowed the arg buffer
                 LOG("[NEUTRINO] VMC slot %d arg truncated (%d bytes) -- launching without it\n", slot, n);
