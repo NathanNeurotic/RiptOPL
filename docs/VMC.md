@@ -1,6 +1,6 @@
 # VMC creation and recovery
 
-Virtual memory cards are file-backed PS2 save cards. Per-game VMC settings select the card name and slot; an existing card should be preserved rather than recreated as a first diagnostic. The same card chosen for both slots goes into slot 1 only. With Neutrino, it goes into slot 2 while slot 1 is switched off. Names that differ only in upper and lower case count as the same card, except on a PFS partition of the internal drive. See [the VMC guide](https://nathanneurotic.github.io/RiptOPL/vmc.html) for configuration and supported devices.
+Virtual memory cards are file-backed PS2 save cards. Per-game VMC settings select the card name and slot; an existing card should be preserved rather than recreated as a first diagnostic. The same card chosen for both slots goes into slot 1 only. Only the first 31 characters of a name count, and names that differ only in upper and lower case are the same card, except on a PFS partition of the internal drive. See [the VMC guide](https://nathanneurotic.github.io/RiptOPL/vmc.html) for configuration and supported devices.
 
 ## Failed creation versus layout warnings
 

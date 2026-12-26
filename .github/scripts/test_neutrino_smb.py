@@ -306,7 +306,7 @@ if nfs_fill not in launch or launch.index(nfs_fill) > launch.index("sysLaunchLoa
 if not re.search(r'if \(itemList->flags & MODE_FLAG_READ_ONLY\)\n[^\n]*\n\s+else\n'
                  r'\s+sbBuildVmcNeutrinoArgs\(configSet, gEthSupport.prefix\(\), &neutrinoVmc\);', leg):
     failures.append("ethTryNeutrino: no -mc VMC args while NFS Writes is Off")
-native = re.search(r'configGetVMC\(configSet, vmc_name, sizeof\(vmc_name\), vmc_id\);\n(.*?)\n\s+if \(vmc_name\[0\]\) \{', launch, re.S)
+native = re.search(r'configGetVMC\(configSet, vmc_name, sizeof\(vmc_name\), vmc_id, !size_mcemu_irx\);\n(.*?)\n\s+if \(vmc_name\[0\]\) \{', launch, re.S)
 if native is None or "if (vmc_name[0] && (itemList->flags & MODE_FLAG_READ_ONLY))" not in native.group(1) \
         or "vmc_name[0] = '\\0';" not in native.group(1):
     failures.append("EthSource::launch: a VMC named for a game is dropped before sysCheckVMC while NFS Writes is Off")

@@ -1605,7 +1605,8 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     for (vmc_id = 0; vmc_id < 2; vmc_id++) {
         memset(&smb_vmc_infos, 0, sizeof(smb_vmc_infos_t));
-        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        // "Card" and "card" can be two files on a server: slot 2 gets its own when slot 1's is missing.
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id, !size_mcemu_irx);
         // NFS Writes Off: the export keeps nothing, so the game uses the real memory card (as BDM's read-only devices).
         if (vmc_name[0] && (itemList->flags & MODE_FLAG_READ_ONLY)) {
             LOG("ETH VMC %s not used: NFS Writes is Off\n", vmc_name);

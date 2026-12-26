@@ -520,7 +520,7 @@ void ConfigSet::getVMC(char *vmc, int length, int slot, bool caseSensitive) cons
     getStrCopy(gkey, vmc, length);
 
     // The same card in both slots would have two writers, and saving to both can lose a save without an error:
-    // only slot 1 has it. "Card" and "card" are two cards on PFS only.
+    // only slot 1 has it. With caseSensitive, "Card" and "card" are two cards.
     const char *first;
     if (slot == 1 && getStr(CONFIG_ITEM_VMC "_0", &first) && !(caseSensitive ? strncmp : strncasecmp)(vmc, first, length - 1))
         vmc[0] = '\0';

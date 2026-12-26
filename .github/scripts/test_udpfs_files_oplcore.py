@@ -114,6 +114,8 @@ check(after.count('fileXioClose') == 1 and after.count('udpfsCloseFiles(') == 2,
 pre = leg[:leg.find('compatmask = sbPrepare(')]
 check('sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock) > 0' in pre and '_STR_ERR_VMC_CONTINUE' in pre,
       'udpfsLaunchOplCore: VMCs are checked before anything is prepared')
+check('configGetVMC(configSet, vmc_name[vmc_id], sizeof(vmc_name[vmc_id]), vmc_id, !vmc_infos[0].active);' in pre,
+      'udpfsLaunchOplCore: "card" in slot 2 is tried when "Card" in slot 1 is missing')
 check('static_assert(sizeof(udpfs_vmc_infos_t) == sizeof(mmce_vmc_infos_t)' in udpfs and 'if (vmc_infos[vmc_id].active)\n                size_mcemu_irx = size_mmce_mcemu_irx;' in leg,
       'udpfsLaunchOplCore: mcemu goes only with an active card, slots found once (shared with MMCE)')
 cleanup = function(udpfs, 'void UdpfsSource::cleanUp(', 'udpfssupport.cpp')

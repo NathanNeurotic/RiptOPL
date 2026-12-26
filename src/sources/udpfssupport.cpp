@@ -1049,7 +1049,8 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     // VMCs first, before any state is prepared: a card that is missing or bad may still be declined.
     memset(vmc_infos, 0, sizeof(vmc_infos));
     for (vmc_id = 0; vmc_id < 2; vmc_id++) {
-        configGetVMC(configSet, vmc_name[vmc_id], sizeof(vmc_name[vmc_id]), vmc_id);
+        // "Card" and "card" can be two files on a server: slot 2 gets its own when slot 1's is missing.
+        configGetVMC(configSet, vmc_name[vmc_id], sizeof(vmc_name[vmc_id]), vmc_id, !vmc_infos[0].active);
         if (!vmc_name[vmc_id][0])
             continue;
         if (sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock) > 0) {

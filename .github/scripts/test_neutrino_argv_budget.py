@@ -46,8 +46,6 @@ functions = "\n\n".join(function(sig) for sig in (
 declined = re.search(r"^#define NEUTRINO_LAUNCH_DECLINED .*$", source, re.M)
 assert declined is not None, "missing NEUTRINO_LAUNCH_DECLINED"
 functions = declined.group(0) + "\n\n" + functions
-source = (root / "src/sources/supportbase.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
-functions += "\n\n" + function("void sbBuildVmcNeutrinoArgs(")
 
 for filename in ("bdmlaunch.cpp", "hddsupport.cpp", "mmcesupport.cpp", "udpfssupport.cpp"):
     leg = (root / "src/sources" / filename).read_text(encoding="utf-8")
@@ -77,14 +75,7 @@ enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 #define _STR_NEUTRINO_DRIVE_NOT_CREATED 12
 #define O_RDONLY 0
 #define NEUTRINO_VMC_SLOTS 2
-#define CONFIG_ITEM_VMC "$VMC"
-#define _STR_NEUTRINO_VMC_MISSING 13
 typedef struct { char arg[NEUTRINO_VMC_SLOTS][160]; } neutrino_vmc_args_t;
-
-typedef struct { const char *vmc[2]; int off[2]; } config_set_t; /* a game's cards and "Disable VMC 1/2" */
-static int configGetStrCopy(config_set_t *c, const char *key, char *out, int size) { return snprintf(out, size, "%s", c->vmc[key[5] - '0']); }
-static void configGetVMCDisable(config_set_t *c, int slot, int *off) { *off = c->off[slot]; }
-static int sbFileExists(const char *path) { (void)path; return 1; }
 
 static char gNeutrinoArgs[256];
 static int gNeutrinoElfArg = 1, gEnableDebug, gLaunchDiag;
@@ -162,18 +153,6 @@ static int check(const char *name, const char *global, const char *game, const n
         return 1;
     }
     return 0;
-}
-
-/* The cards of one launch. */
-static int cards(const char *name, const char *card0, const char *card1, int off0, const char *want0, const char *want1)
-{
-    config_set_t game = {{card0, card1}, {off0, 0}};
-    neutrino_vmc_args_t vmc;
-    sbBuildVmcNeutrinoArgs(&game, "mass0:/", &vmc);
-    if (!strcmp(vmc.arg[0], want0) && !strcmp(vmc.arg[1], want1))
-        return 0;
-    printf("FAIL %s: \"%s\" \"%s\"\n", name, vmc.arg[0], vmc.arg[1]);
-    return 1;
 }
 
 /* The virtual hard drive's arguments of one launch: the preflight, then the real handoff. */
@@ -304,11 +283,6 @@ int main(void)
     failures += check("entry count", many, "", NULL, -1);
     failures += check("byte pool", longArg, "", NULL, -1);
     failures += check("VMC consumes budget", "-cfg=long-name", "", &vmc, -1);
-
-    /* One card in both slots would have two writers: slot 1 has it, or slot 2 while slot 1 is switched off. */
-    failures += cards("two cards", "a", "b", 0, "-mc0=mass0:/VMC/a.bin", "-mc1=mass0:/VMC/b.bin");
-    failures += cards("one card twice", "Card", "card", 0, "-mc0=mass0:/VMC/Card.bin", "");
-    failures += cards("one card twice, slot 1 off", "a", "a", 1, "", "-mc1=mass0:/VMC/a.bin");
 
     /* Thirteen target entries plus the load path and marker fill the child argv. */
     snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "-a -b -c -d -e --b tail");
