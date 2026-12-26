@@ -179,7 +179,7 @@ static void pcLaunch(const struct pc_launch *l)
     settings->server_ip = raPcLaunchHostIP();
     /* The UDPFS chain owns the adapter in the game; the game's own
        DEV9 and SMAP are faked. */
-    settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9 | FAKE_MODULE_FLAG_SMAP;
+    settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9 | FAKE_MODULE_FLAG_SMAP | FAKE_MODULE_FLAG_NO_NET;
 
     pcAnswer(l->startup, "OK");
     padRumbleFlush();

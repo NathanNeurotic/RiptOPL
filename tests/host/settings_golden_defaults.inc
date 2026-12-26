@@ -63,6 +63,7 @@ CHECK(gMMCEEnableGameID == (0));
 CHECK(gEmberMmceGameID == (0));
 CHECK(gMMCEAckWaitCycles == (5));
 CHECK(gMMCEUseAlarms == (1));
+CHECK(gUdpfsOnlinePlay == (0));
 CHECK(bdmCacheSize == (16));
 CHECK(hddCacheSize == (8));
 CHECK(smbCacheSize == (16));

@@ -83,9 +83,89 @@ check(order[0] >= 0 and order == sorted(order), 'iopmgr.c: the shims load after 
 for path, condition in (('src/sources/udpfssupport.cpp', 'if (!onlinePlay)'),
                         ('src/sources/bdmlaunch.cpp', 'if (netBlockProtocol != NET_BOOT_UDPFS || !onlinePlay)')):
     source = read(path)
-    check(re.search(re.escape(condition) + r'\n\s*settings->common\.fakemodule_flags \|= FAKE_MODULE_FLAG_SMAP;', source) is not None and
-          'sysSetOnlinePlay(onlinePlay);' in source, path + ": the game's SMAP is faked unless Online Play is on")
-    check(source.find('CONFIG_ITEM_ONLINE_PLAY') < source.find('sysSetOnlinePlay('), path + ': the setting is read before the teardown')
+    check(re.search(re.escape(condition) + r'\n\s*settings->common\.fakemodule_flags \|= FAKE_MODULE_FLAG_SMAP', source) is not None and
+          'FAKE_MODULE_FLAG_NO_NET;' in source and 'sysSetOnlinePlay(onlinePlay);' in source, path + ": the game's SMAP is faked unless Online Play is on")
+    check(0 <= source.find('sbOnlinePlay(configSet)') < source.find('sysSetOnlinePlay('), path + ': the setting is read before the teardown')
+check('int online = gUdpfsOnlinePlay;\n\n    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &online);' in read('src/sources/supportbase.cpp'),
+      'supportbase.cpp: a game without a choice of its own follows the global setting')
+
+# Without Online Play the real MODLOAD hooks answer as on a console without a network adapter.
+util = read('modules/iopcore/cdvdman/ioplib_util.c')
+
+
+def cut(start, end):
+    at = util.index(start)
+    return util[at:util.index(end, at) + len(end)]
+
+
+hooks = '\n'.join(cut(start, '\n}\n') for start in (
+    'static const struct FakeModule *checkFakemodByFile(', 'static const struct FakeModule *checkFakemodByName(',
+    'static const struct FakeModule *checkFakemodById(', 'static int Hook_LoadStartModule(', 'static int Hook_StartModule(',
+    'static int Hook_LoadModuleBuffer(', 'static int Hook_SearchModuleByName('))
+HOOK_HARNESS = r'''
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int16_t s16;
+#define DPRINTF(...)
+#define UDPFS_DRIVER
+#define __USE_DEV9
+@FLAGS@
+static struct { struct { int fakemodule_flags; } common; } cdvdman_settings;
+static int LoadStartModule(char *p, int n, char *a, int *r) { (void)p, (void)n, (void)a; *r = 0; return 7; }
+static int StartModule(int id, char *p, int n, char *a, int *r) { (void)p, (void)n, (void)a; *r = 0; return id; }
+static int LoadModuleBuffer(void *p) { (void)p; return 8; }
+static int SearchModuleByName(char *p) { (void)p; return 9; }
+static int loadStartSpuIop(char *p, int n, char *a, int *r) { return LoadStartModule(p, n, a, r); }
+@LIST@
+@HOOKS@
+static void show(const char *file, const char *name)
+{
+    char path[64], image[0x8e + 32] = {0};
+    int res = -1, id, loaded;
+    snprintf(path, sizeof(path), "cdrom0:\\IRX\\%s;1", file);
+    strcpy(image + 0x8e, name);
+    id = Hook_LoadStartModule(path, 0, NULL, &res);
+    loaded = Hook_LoadModuleBuffer(image);
+    printf("%s %s %d %s %d\n", file, id < 0 ? "fails" : id == 7 ? "real" : "fake", res, loaded < 0 ? "fails" : loaded == 8 ? "real" : "fake",
+           Hook_SearchModuleByName((char *)name) < 0 ? 0 : 1);
+    if (loaded >= 0xdead0) {
+        Hook_StartModule(loaded, (char *)name, 0, NULL, &res);
+        printf("  start %d\n", res);
+    }
+}
+int main(void)
+{
+    struct FakeModule *modlist;
+    cdvdman_settings.common.fakemodule_flags = @SET@;
+    @INIT@
+    show("DEV9.IRX", "dev9"); show("SMAP.IRX", "INET_SMAP_driver"); show("ENT_SMAP.IRX", "ent_smap"); show("INET.IRX", "INET_service");
+    return 0;
+}
+'''
+
+
+def answers(flags):
+    source = (HOOK_HARNESS.replace('@FLAGS@', '\n'.join(re.findall(r'^#define FAKE_MODULE_FLAG_.*$', read('modules/iopcore/common/cdvd_config.h'), re.M)))
+              .replace('@LIST@', cut('struct FakeModule\n', '\n};\n') + cut('enum FAKE_MODULE_ID {', '\n};\n') + cut('static struct FakeModule modulefake_list[] = {', '};\n\n'))
+              .replace('@HOOKS@', hooks).replace('@SET@', flags)
+              .replace('@INIT@', cut('    // Clear the flags of unused modules', '\n#endif\n')))
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'hooks.c'
+        path.write_text(source)
+        subprocess.run(['cc', '-w', '-fsanitize=address,undefined', str(path), '-o', tmp + '/hooks'], check=True)
+        return subprocess.run([tmp + '/hooks'], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
+
+
+DEV9, SMAP = 'FAKE_MODULE_FLAG_DEV9', 'FAKE_MODULE_FLAG_SMAP'
+check(answers(DEV9 + ' | ' + SMAP + ' | FAKE_MODULE_FLAG_NO_NET') ==
+      ['DEV9.IRX fake 1 fake 0', '  start 1', 'SMAP.IRX fails -1 fails 0', 'ENT_SMAP.IRX fails -1 fails 0', 'INET.IRX real 0 real 1'],
+      'ioplib_util.c: off, DEV9 does not stay and no adapter driver loads')
+check(answers(DEV9) == ['DEV9.IRX fake 0 fake 1', '  start 0', 'SMAP.IRX real 0 real 1', 'ENT_SMAP.IRX real 0 real 1', 'INET.IRX real 0 real 1'],
+      'ioplib_util.c: on, DEV9 is there and the adapter drivers are left to the shims')
+check(answers(DEV9 + ' | ' + SMAP) ==
+      ['DEV9.IRX fake 0 fake 1', '  start 0', 'SMAP.IRX fake 2 fake 1', '  start 2', 'ENT_SMAP.IRX fake 2 fake 1', '  start 2', 'INET.IRX real 0 real 1'],
+      'ioplib_util.c: UDPBD answers as before')
 
 if failed:
     print('UDPFS online play checks FAILED:')

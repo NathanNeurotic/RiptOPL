@@ -312,6 +312,10 @@ struct UIItem diaNetConfig[] = {
     {UI_LABEL, NETCFG_UDPFS_DOT_2, 1, 1, -1, 0, 0, {.label = {".", -1}}},
     {UI_INT, NETCFG_UDPFS_IP_3, 1, 1, _STR_HINT_UDPFS_SERVER, 0, 0, {.intvalue = {0, 0, 0, 255}}},
     {UI_BREAK},
+    {UI_LABEL, NETCFG_LBL_UDPFS_ONLINE, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ONLINE_PLAY}}},
+    {UI_SPACER},
+    {UI_BOOL, NETCFG_UDPFS_ONLINE, 1, 1, _STR_HINT_ONLINE_PLAY_GLOBAL, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
 
     // POPSTARTER Network Settings (its own IPCONFIG.DAT / SMBCONFIG.DAT editor) is reached from the
     // POPSTARTER page only: it is POPSTARTER's server setup, not the PS2's network setup.
@@ -1654,7 +1658,7 @@ struct UIItem diaCompatConfig[] = {
     {UI_SPLITTER},
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_ONLINE_PLAY}}},
     {UI_SPACER},
-    {UI_BOOL, COMPAT_ONLINE_PLAY, 1, 1, _STR_HINT_ONLINE_PLAY, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, COMPAT_ONLINE_PLAY, 1, 1, _STR_HINT_ONLINE_PLAY, 0, 0, {.intvalue = {0, 0}}},
     {UI_SPLITTER},
 #ifdef RETROACHIEVEMENTS
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_RA_GAME_OFF}}},

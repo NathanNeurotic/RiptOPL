@@ -125,6 +125,7 @@ constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_EMBER_MMCE_GAMEID, &gEmberMmceGameID, 0), // off: Ember saves to its own card files (#874)
     intSetting(CONFIG_OPL_MMCE_WAIT_CYCLES, &gMMCEAckWaitCycles, 5),
     intSetting(CONFIG_OPL_MMCE_USE_ALARMS, &gMMCEUseAlarms, 1),
+    intSetting(CONFIG_OPL_UDPFS_ONLINE_PLAY, &gUdpfsOnlinePlay, 0),
     intSetting(CONFIG_OPL_BDM_CACHE, &bdmCacheSize, 16),
     intSetting(CONFIG_OPL_HDD_CACHE, &hddCacheSize, 8),
     intSetting(CONFIG_OPL_SMB_CACHE, &smbCacheSize, 16),

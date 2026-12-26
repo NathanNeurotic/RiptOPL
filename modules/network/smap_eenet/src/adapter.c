@@ -4,6 +4,7 @@
 #include <sifcmd.h>
 #include <stdio.h>
 #include <sysclib.h>
+#include <sysmem.h>
 #include <thbase.h>
 #include <thsemap.h>
 #include "smap.h"
@@ -55,14 +56,25 @@ static __typeof__(&sceSifRemoveRpcQueue) runtime_remove_queue;
 static SifRpcClientData_t client __attribute__((aligned(16)));
 static SifRpcServerData_t server;
 static SifRpcDataQueue_t rpc_queue;
-static uint32_t rpc_buffer[256] __attribute__((aligned(16)));
-static uint32_t state_buffer[4] __attribute__((aligned(16)));
-static struct packet ee_tx __attribute__((aligned(16)));
-static struct packet to_ee __attribute__((aligned(16)));
 static struct command ready_cmd __attribute__((aligned(16)));
 static struct command frame_cmd __attribute__((aligned(16)));
-static uint32_t rx_scratch[FRAME_MAX / 4u] __attribute__((aligned(16)));
-static struct packet rx_ring[2];
+/* About 9 KB, taken only when the game starts its adapter: this module is loaded before every game that has
+   Online Play on, and most of them load a lot before they go online, if they use EENET at all. */
+static struct buffers
+{
+    uint32_t rpc[256] __attribute__((aligned(16)));
+    uint32_t state[4] __attribute__((aligned(16)));
+    struct packet ee_tx __attribute__((aligned(16)));
+    struct packet to_ee __attribute__((aligned(16)));
+    uint32_t rx_scratch[FRAME_MAX / 4u] __attribute__((aligned(16)));
+    struct packet rx_ring[2];
+} *bufs;
+#define rpc_buffer   (bufs->rpc)
+#define state_buffer (bufs->state)
+#define ee_tx        (bufs->ee_tx)
+#define to_ee        (bufs->to_ee)
+#define rx_scratch   (bufs->rx_scratch)
+#define rx_ring      (bufs->rx_ring)
 static unsigned head, tail, count;
 static volatile int active, loaded, terminating, epoch, control_pending, tx_pending;
 static int rx_credit = -1, rpc_up = -1, worker_id = -1, rpc_id = -1;
@@ -437,6 +449,17 @@ done:
     ExitThread();
 }
 int eent_loaded(void) { return loaded; }
+static int launch_failed(int result)
+{
+    if (rx_credit >= 0)
+        DeleteSema(rx_credit);
+    if (rpc_up >= 0)
+        DeleteSema(rpc_up);
+    rx_credit = rpc_up = -1;
+    FreeSysMemory(bufs);
+    bufs = NULL;
+    return result;
+}
 int eent_launch(void)
 {
     int r;
@@ -446,28 +469,27 @@ int eent_launch(void)
         printf("smap_eenet: required network exports unavailable\n");
         return -1;
     }
+    bufs = AllocSysMemory(ALLOC_FIRST, sizeof(*bufs), NULL);
+    if (bufs == NULL) {
+        printf("smap_eenet: out of IOP memory\n");
+        return -400; /* KE_NO_MEMORY */
+    }
+    memset(bufs, 0, sizeof(*bufs));
     rx_credit = sema();
     if (rx_credit < 0)
-        return rx_credit;
+        return launch_failed(rx_credit);
     rpc_up = sema();
-    if (rpc_up < 0) {
-        DeleteSema(rx_credit);
-        return rpc_up;
-    }
+    if (rpc_up < 0)
+        return launch_failed(rpc_up);
     r = smap_claim_game_rx_callback(receive_frame);
-    if (r < 0) {
-        DeleteSema(rx_credit);
-        DeleteSema(rpc_up);
-        return r;
-    }
+    if (r < 0)
+        return launch_failed(r);
     claimed = 1;
     worker_id = thread(worker, 18);
     if (worker_id < 0) {
         smap_release_game_rx_callback(receive_frame);
         claimed = 0;
-        DeleteSema(rx_credit);
-        DeleteSema(rpc_up);
-        return worker_id;
+        return launch_failed(worker_id);
     }
     loaded = 1;
     return 0;

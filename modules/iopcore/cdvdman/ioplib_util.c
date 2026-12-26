@@ -47,6 +47,7 @@ struct FakeModule
     u8 flag;
     u16 version;
     s16 returnValue; // Typical return value of module. RESIDENT END (0), NO RESIDENT END (1) or REMOVABLE END (2).
+    s16 loadError;   // If not 0, loading the module fails with this error.
 };
 
 enum FAKE_MODULE_ID {
@@ -168,6 +169,8 @@ static int Hook_LoadStartModule(char *modpath, int arg_len, char *args, int *mod
 
     mod = checkFakemodByFile(modpath, modulefake_list);
     if (mod != NULL && mod->flag) {
+        if (mod->loadError)
+            return mod->loadError;
         *modres = mod->returnValue;
         return mod->id;
     }
@@ -203,7 +206,7 @@ static int Hook_LoadModuleBuffer(void *ptr)
 
     mod = checkFakemodByName(((char *)ptr + 0x8e), modulefake_list);
     if (mod != NULL && mod->flag)
-        return mod->id;
+        return mod->loadError ? mod->loadError : mod->id;
 
     return LoadModuleBuffer(ptr);
 }
@@ -247,7 +250,7 @@ static int Hook_SearchModuleByName(char *modname)
 
     mod = checkFakemodByName(modname, modulefake_list);
     if (mod != NULL && mod->flag)
-        return mod->id;
+        return (mod->loadError || mod->returnValue == 1) ? -202 : mod->id; // KE_UNKNOWN_MODULE: it did not stay
 
     return SearchModuleByName(modname);
 }
@@ -320,6 +323,20 @@ void hookMODLOAD(void)
     // Clear the flags of unused modules
     for (modlist = modulefake_list; modlist->fname != NULL; modlist++)
         modlist->flag &= cdvdman_settings.common.fakemodule_flags;
+
+#if defined(USE_BDM_UDP) || defined(UDPFS_DRIVER)
+    /* No Online Play: the game gets what a console without a network adapter gives it, as from Neutrino. DEV9 does
+       not stay resident, and the adapter's drivers do not load. A driver that seems to load without ever bringing
+       up an adapter leaves some games waiting for it: Star Wars Battlefront II stopped on its network screen. */
+    if (cdvdman_settings.common.fakemodule_flags & FAKE_MODULE_FLAG_NO_NET) {
+        for (modlist = modulefake_list; modlist->fname != NULL; modlist++) {
+            if (modlist->id == FAKE_MODULE_ID_DEV9)
+                modlist->returnValue = 1;
+            else if (modlist->id == FAKE_MODULE_ID_SMAP)
+                modlist->loadError = -200; // KE_LINKERR
+        }
+    }
+#endif
 
     // check modload version
     if (info.version > 0x102) {

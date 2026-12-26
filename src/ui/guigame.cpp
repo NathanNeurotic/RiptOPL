@@ -1933,6 +1933,10 @@ void guiGameShowCompatConfig(int id, item_list_t *support, config_set_t *configS
     const char *retroLoaders[] = {"<OPL>", "Neutrino", loaderDefault, "retrOPLore 093", "retrOPLore 093plus", NULL};
     retroploreAvailable = support != NULL && libListRowView(support, id) == LIB_VIEW_ISO && retroploreGameSource(sourceMode);
     diaSetEnum(diaCompatConfig, COMPAT_LOADER, retroploreAvailable ? retroLoaders : loaders);
+    static char onlineDefault[48];
+    snprintf(onlineDefault, sizeof(onlineDefault), "%s (%s)", _l(_STR_DEFAULT), _l(gUdpfsOnlinePlay ? _STR_ON : _STR_OFF));
+    const char *onlinePlayModes[] = {_l(_STR_OFF), _l(_STR_ON), onlineDefault, NULL};
+    diaSetEnum(diaCompatConfig, COMPAT_ONLINE_PLAY, onlinePlayModes);
 
     // Indices map 1:1 onto system.c's gsmVideoTokens (fp1/fp2/1080ix1/ix2/ix3) -- old configs
     // stored 0-3, which keep their meaning; x2/x3 and now "Default" are APPENDED so persisted
@@ -2205,12 +2209,12 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     else
         configRemoveKey(configSet, CONFIG_ITEM_DNAS); // clear stale GameID when user empties the field
 
-    int onlinePlay = 0;
+    int onlinePlay = 2;
     diaGetInt(diaCompatConfig, COMPAT_ONLINE_PLAY, &onlinePlay);
-    if (onlinePlay)
-        result = configSetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, 1);
+    if (onlinePlay != 2)
+        result = configSetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, onlinePlay);
     else
-        configRemoveKey(configSet, CONFIG_ITEM_ONLINE_PLAY); // absent = off
+        configRemoveKey(configSet, CONFIG_ITEM_ONLINE_PLAY); // absent = follow the global setting
 
 #ifdef RETROACHIEVEMENTS
     {
@@ -2862,9 +2866,12 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     int parentalLock = 0;
     configGetInt(configSet, CONFIG_ITEM_PARENTAL_LOCK, &parentalLock);
     diaSetInt(diaCompatConfig, COMPAT_PARENTAL_LOCK, parentalLock ? 1 : 0);
-    int onlinePlay = 0;
-    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &onlinePlay);
-    diaSetInt(diaCompatConfig, COMPAT_ONLINE_PLAY, onlinePlay ? 1 : 0);
+    int onlinePlay = 0; // the row's Off, On, Default
+    if (configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &onlinePlay))
+        onlinePlay = onlinePlay ? 1 : 0;
+    else
+        onlinePlay = 2;
+    diaSetInt(diaCompatConfig, COMPAT_ONLINE_PLAY, onlinePlay);
 #ifdef RETROACHIEVEMENTS
     int raDisable = 0;
     configGetInt(configSet, CONFIG_ITEM_RA_DISABLE, &raDisable);

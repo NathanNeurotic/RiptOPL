@@ -90,6 +90,7 @@ int sbPrepareDeviceCompat(config_set_t *configSet, struct cdvdman_settings_commo
 
 void sbEnsureIgrUsbDrivers(int compatmask);
 // nativeLaunch is 0 only for external-Neutrino scratch preparation; no console-ID config is consumed there.
+int sbOnlinePlay(config_set_t *configSet); // 1: this UDPFS game may use the network adapter itself (its own choice, else gUdpfsOnlinePlay)
 int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman, void **cdvdman_irx, int *patchindex, int nativeLaunch);
 void sbUnprepare(void *pCommon);
 void sbCreatePath(const base_game_info_t *game, char *path, const char *prefix, const char *sep, int part);

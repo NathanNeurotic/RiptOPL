@@ -1053,8 +1053,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);
 
-    int onlinePlay = 0; // read before deinit, which frees configSet's owner
-    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &onlinePlay);
+    const int onlinePlay = sbOnlinePlay(configSet); // read before deinit, which frees configSet's owner
 
     // deinit will free per device data.. copy driver name before free to compare for launch
     char bdmCurrentDriver[32];
@@ -1144,6 +1143,10 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
         if (netBlockProtocol != NET_BOOT_UDPFS || !onlinePlay)
             settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
         if (netBlockProtocol == NET_BOOT_UDPFS) {
+            if (onlinePlay)
+                settings->common.zso_cache = 0; // 32 KB of IOP memory by default, which the game's network stack needs
+            else
+                settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_NO_NET;
             sysSetOnlinePlay(onlinePlay);
             u32 serverIp = ((u32)(udpfsServerIp[0] & 0xFF) << 24) | ((u32)(udpfsServerIp[1] & 0xFF) << 16) |
                            ((u32)(udpfsServerIp[2] & 0xFF) << 8) | (u32)(udpfsServerIp[3] & 0xFF);

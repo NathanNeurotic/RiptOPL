@@ -49,3 +49,8 @@ I_iSignalSema
 I_WaitSema
 I_PollSema
 thsemap_IMPORTS_end
+
+sysmem_IMPORTS_start
+I_AllocSysMemory
+I_FreeSysMemory
+sysmem_IMPORTS_end

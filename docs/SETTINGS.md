@@ -181,6 +181,7 @@ Protocol and Access are here too, so that the right rows can be brought up witho
 | HTTP server, HTTP port, HTTP base path | HTTP only: the catalogue server. | `http_ip`, `http_port`, `http_base_path` *(net)* |
 | Test HTTP server *(button)* | Fetches the catalogue once and reports the result. | |
 | UDPFS server | UDPFS only, optional: the IP address of your server, for a network with more than one. 0.0.0.0 (the default) takes the first to answer. It covers the menu and games on the `<OPL>` core, not games on Neutrino ([why](NEUTRINO.md#requirements)). | `udpfs_ip` *(net)* |
+| Online Play (UDPFS) | UDPFS only, experimental. Off (the default): PS2 games on the `<OPL>` core find no network adapter, as on Neutrino. On: they can use it for their own online play, with an IP address of their own in the game's network profile; it takes some IOP memory, and the In-Game Read Buffer is off for these games. A game's own **Online Play (UDPFS)** (Off, On or Default) overrides it. | `udpfs_online_play` |
 | Reconnect | Restarts the network connection with the new values. | |
 
 On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**, but the

@@ -10,6 +10,7 @@
 #include "smap.h"
 #include <stdio.h>
 #include <sysclib.h>
+#include <sysmem.h>
 #include <thbase.h>
 #include <thsemap.h>
 

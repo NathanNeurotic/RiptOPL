@@ -1125,8 +1125,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);
 
-    int onlinePlay = 0; // read before deinit, which frees configSet's owner
-    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &onlinePlay);
+    const int onlinePlay = sbOnlinePlay(configSet); // read before deinit, which frees configSet's owner
 
     // Opened last, so every way back to the menu above leaves no handle behind. Never closed: the
     // server's handle is the game's disc until the console is reset.
@@ -1198,7 +1197,9 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
     // With Online Play the game's SMAP is not faked: smap_inet and smap_eenet put it on udpfs_smap's adapter.
     if (!onlinePlay)
-        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP | FAKE_MODULE_FLAG_NO_NET;
+    if (onlinePlay)
+        settings->common.zso_cache = 0; // 32 KB of IOP memory by default, which the game's network stack needs
     sysSetOnlinePlay(onlinePlay);
     sysLaunchLoaderElf(filename, "UDPFS_MODE", irx_size, static_cast<void **>(irx), size_mcemu_irx, mmce_mcemu_irx, EnablePS2Logo, compatmask);
 }
