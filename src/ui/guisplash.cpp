@@ -31,7 +31,6 @@ constexpr int BOOT_LOGO_RISE = 60;
 // The static logo PNG has its baked-in center starburst removed so the logo rests in sleek dark
 // brushed chrome with a quiet divider hairline, making each center ignition and outward reflection
 // sweep dramatically visible on PS2 GS at 60 FPS:
-//   0) Subtle deep-blue additive backdrop glow behind the logo synced with the pulse.
 //   1) Base logo modulated to dark brushed chrome so the additive flash has >2x headroom up to white.
 //   2) Additive UV-matched Gouraud triangle grid textured with the logo itself (Cs * As + Cd),
 //      masking the outward reflection wave + luminous cooling wake strictly to the logo silhouette.
@@ -101,21 +100,6 @@ void BootSplash::drawLogo(GSTEXTURE *logo, int cx, int cy, int alpha)
     const float u1 = (float)logo->Width - uvPad;
     const float v0 = uvPad;
     const float v1 = (float)logo->Height - uvPad;
-
-    // Pass 0: subtle immersive deep-blue ambient glow on the dark backdrop behind the logo.
-    if (active) {
-        const float bgEnv = sinf(t * 3.14159265f);
-        if (bgEnv > 0.01f) {
-            float bxy[4 * 6];
-            u64 bcol[4 * 3];
-            int btris = 0;
-            emitAdditiveDiamond(bxy, bcol, &btris, 4, starX, (float)cy,
-                                260.0f * xScale, 135.0f,
-                                (int)(8.0f * bgEnv), (int)(30.0f * bgEnv), (int)(62.0f * bgEnv), alpha);
-            if (btris > 0)
-                rmDrawAdditiveTriangles(NULL, btris, bxy, NULL, bcol);
-        }
-    }
 
     // Pass 1: moodier dark brushed-chrome base so the reflection wave creates a dramatic >2x flash. Triangles
     // with the wave's own corners: a pixmap is cut to whole pixels, and the wave would sit a line off in NTSC.

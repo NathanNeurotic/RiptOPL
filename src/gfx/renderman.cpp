@@ -940,7 +940,8 @@ void Renderer::drawTriangles(GSTEXTURE *txt, int count, const float *xy, const f
         blend = 1;
     const int additive = (blend == 2);
     auto vtx = [&](u64 c) { return opaqueFaded ? (c & ~(0xffull << 24)) | ((u64)fade_ << 24) : faded(c); };
-    const int fixed = blend && txt != NULL && count > 0 && txt->PSM != GS_PSM_CT32 && !(txt->Clut && txt->ClutPSM == GS_PSM_CT32);
+    const int hasAlpha = txt != NULL && (txt->PSM == GS_PSM_CT32 || (txt->Clut && txt->ClutPSM == GS_PSM_CT32));
+    const int fixed = blend && txt != NULL && count > 0 && !hasAlpha;
     const int customAlpha = additive || fixed;
     if (additive && fixed)
         gsKit_set_primalpha(gsGlobal, GS_SETREG_ALPHA(0, 2, 2, 1, (vtx(colors[0]) >> 24) & 0xff), 0);
@@ -949,7 +950,8 @@ void Renderer::drawTriangles(GSTEXTURE *txt, int count, const float *xy, const f
     else if (fixed)
         gsKit_set_primalpha(gsGlobal, GS_SETREG_ALPHA(0, 1, 2, 1, (vtx(colors[0]) >> 24) & 0xff), 0);
     gsGlobal->PrimAlphaEnable = blend ? GS_SETTING_ON : GS_SETTING_OFF;
-    gsKit_set_test(gsGlobal, GS_ATEST_OFF);
+    // Like drawQuad: fully transparent pixels stay untouched. A 16-bit mode dithers them again, which showed as a dark box.
+    gsKit_set_test(gsGlobal, blend && hasAlpha ? GS_ATEST_ON : GS_ATEST_OFF);
     // One bind for the batch: nothing else binds between these triangles, so it stays resident.
     if (txt != NULL && gsKit_TexManager_bind(gsGlobal, txt) == GSKIT_TEXMGR_BIND_DEFERRED) {
         if (customAlpha)
