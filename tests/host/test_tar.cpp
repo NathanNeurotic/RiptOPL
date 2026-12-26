@@ -13,8 +13,11 @@
 // fallback here so a host run exercises the same path as a memory-card archive.
 static int g_fakeCardSeek;
 static int g_fakeSeeks32;
+static const char *g_replaceWith; // moved over nfs:/NFS/ART/art.tar at the next seek, while the archive is being read
 static long long fakeLseek64(int fd, long long offset, int whence)
 {
+    if (g_replaceWith && rename(g_replaceWith, "nfs:/NFS/ART/art.tar") == 0)
+        g_replaceWith = NULL;
     if (g_fakeCardSeek)
         return -1;
     return lseek(fd, (off_t)offset, whence);
@@ -230,9 +233,19 @@ int main()
     CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
     CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
     CHECK(tarClose(TAR_KIND_ART) == 0);
-    date.modtime = 3606;
+    date.modtime = 3605 + 24 * 3600;
     CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
     CHECK(tarFind(TAR_KIND_ART, "SLUS_203.71_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+
+    // Replaced while it is being read: the index of the old archive does not fit the new one.
+    write_file("nfs:/NFS/ART/new.tar", put("SLUS_203.72_COV.png", "etc") + eof());
+    CHECK(unlink("nfs:/NFS/ART/art_cache.bin") == 0);
+    g_replaceWith = "nfs:/NFS/ART/new.tar";
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.71_COV.png") != NULL);
+    CHECK(g_replaceWith == NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.72_COV.png") != NULL);
     CHECK(tarClose(TAR_KIND_ART) == 0);
 
     // The ART lookup accepts member names through 63 characters, including the full PNG suffix.

@@ -27,7 +27,7 @@ typedef struct
     u32 version;
     u64 tarSize;
     u32 entryCount;
-    u32 tarTime; // minutes and seconds of its date: a small change often leaves the size as it was
+    u32 tarTime; // its date: a small change often leaves the size as it was. Older indexes have none and are made again
 } TarCacheHeader;
 
 typedef struct

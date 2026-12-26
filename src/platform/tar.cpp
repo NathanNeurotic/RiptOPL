@@ -144,11 +144,11 @@ static int buildTarPath(const TarDevice *dev, TarKind kind, char *out, int outSi
     return (len > 0 && len < outSize) ? 0 : -1;
 }
 
-// Without the hour: the SDK leaves tm_isdst unset when it converts a file's date, so with summer time on the same
-// file can come out an hour off.
-static u32 tarDate(const struct stat *st)
+// An hour more or less is the same date: the SDK leaves tm_isdst unset when it converts a file's date, so with
+// summer time on the same file can come out an hour off.
+static bool tarSameDate(u32 a, u32 b)
 {
-    return (u32)(st->st_mtime % 3600);
+    return a == b || a == b + 3600 || b == a + 3600;
 }
 
 static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind)
@@ -177,7 +177,7 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
 
     struct stat stTar;
-    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize || tarDate(&stTar) != hdr->tarTime)
+    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize || !tarSameDate((u32)stTar.st_mtime, hdr->tarTime))
         return -1;
 
     u32 entrySize = gTarInfo[kind].entrySize;
@@ -215,18 +215,14 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
     return 0;
 }
 
-static int tarWriteCache(const char *cachePath, const char *tarPath, TarKind kind)
+static int tarWriteCache(const char *cachePath, const struct stat *stTar, TarKind kind)
 {
-    struct stat stTar;
-    if (stat(tarPath, &stTar) < 0)
-        return -1;
-
     TarCacheHeader hdr;
     memcpy(hdr.magic, ARC_MAGIC, 4);
     hdr.version = kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION;
-    hdr.tarSize = stTar.st_size;
+    hdr.tarSize = stTar->st_size;
     hdr.entryCount = s_count[kind];
-    hdr.tarTime = tarDate(&stTar);
+    hdr.tarTime = (u32)stTar->st_mtime;
 
     raii::UniqueFd fd(open(cachePath, O_WRONLY | O_CREAT | O_TRUNC, 0666));
     if (!fd)
@@ -266,6 +262,10 @@ static int tarParseFile(TarKind kind, const char *path)
 
     if (cacheName && tarReadCache(fullCachePath, path, kind) == 0)
         return 0;
+
+    // Before the first read: if the archive is replaced meanwhile, this index does not fit the new one.
+    struct stat stTar;
+    const bool writeCache = cacheName && stat(path, &stTar) == 0;
 
     raii::UniqueFd fd(open(path, O_RDONLY));
     if (!fd)
@@ -420,8 +420,8 @@ static int tarParseFile(TarKind kind, const char *path)
     }
     indexed = true;
     fd.reset();
-    if (cacheName)
-        tarWriteCache(fullCachePath, path, kind);
+    if (writeCache)
+        tarWriteCache(fullCachePath, &stTar, kind);
     return 0;
 }
 
