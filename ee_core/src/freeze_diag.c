@@ -264,7 +264,6 @@ void FreezeDiag_Write(void)
 
     SifInitRpc(0);
     Restart_Iop();
-    SifInitRpc(0);
     SifInitIopHeap();
     LoadFileInit();
     sbv_patch_enable_lmb();

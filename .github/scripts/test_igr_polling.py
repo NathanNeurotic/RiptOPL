@@ -422,7 +422,7 @@ static void SifInitRpc(int mode)
         prematureShutdown++;
 }
 static void oplIGRShutdown(int poweroff) { (void)poweroff; workerShutdowns++; }
-static int Reset_Iop(const char *arg, int len) { (void)arg; (void)len; return 1; }
+static int Reset_Iop(void) { return 1; }
 static void Remove_Kernel_Hooks(void) {}
 static void InitializeTLB(void) {}
 static void DisableGSM(void) {}

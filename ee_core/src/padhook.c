@@ -221,13 +221,19 @@ void IGR_LoadExitElf(void)
     if (EnableDebug)
         DBGCOL(0x80FF00, LOADELF, "IGR_LoadExitElf() begins");
 
-    // A game that quits by itself leaves its drivers running. With a virtual card in slot 1, mc0: would still be that
-    // card, and the exit ELF is on the real one. An in-game reset has restarted the IOP already.
-    if (Pad_Data.combo_type == 0x00)
-        Restart_Iop();
-
     // Init RPC & CMD
     SifInitRpc(0);
+
+    // A game that quits by itself leaves its drivers running. With a virtual card in slot 1, mc0: would still be that
+    // card, and the exit ELF is on the real one. An in-game reset has shut down and restarted the IOP already.
+#if defined(RETROACHIEVEMENTS) || defined(PADEMU)
+    // Physical-disc mode has no virtual cards, nor OPL CDVDMAN to answer the shutdown RPC.
+    if (config->GameMode != DISC_MODE)
+#endif
+        if (Pad_Data.combo_type == 0x00) {
+            oplIGRShutdown(0);
+            Restart_Iop();
+        }
 
     if (EnableDebug)
         DBGCOL(0x000080, LOADELF, "Patch prefix check");
@@ -554,7 +560,7 @@ static void IGR_Thread(void *arg)
             DBGCOL(0x0000FF, IGR, "Reset IOP");
 
         // Reset IO Processor
-        while (!Reset_Iop(NULL, 0)) {
+        while (!Reset_Iop()) {
             ;
         }
 

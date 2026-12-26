@@ -5,7 +5,8 @@ Such a game leaves its drivers on the IOP, MCEMU too: mc0: is then the virtual c
 and the loader hung. The in-game reset has restarted the IOP by the time it gets here and must not do so again.
 
 Runs the real IGR_LoadExitElf() from ee_core against a model of the IOP: a reset can be refused, takes a while, and
-nothing answers until it is done.
+nothing answers until it is done. It loses the address for commands to the IOP, cuts off a save to a virtual card, and
+leaves the USB controller running, which then writes into the restarted IOP's memory.
 """
 from pathlib import Path
 import subprocess
@@ -33,10 +34,12 @@ PROGRAM = r'''
 typedef unsigned char u8;
 typedef struct { int epc, gp; } t_ExecData;
 enum { GAME, BOOTING, CLEAN };
-static const char *const names[] = {"still running the game's drivers", "still restarting", "clean"};
-static int iop, resets, refuse, wait;
+static const char *const names[] = {"still running the game's drivers", "still restarting", "clean, but nobody to answer"};
+static int iop, address, busy, shutdowns, resets, refuse, wait;
 static struct { volatile u8 combo_type; } Pad_Data;
-static struct { char ExitPath[32]; } cfg = {"mc0:/APPS/RIPTOPL.ELF"};
+#define PADEMU
+enum { USB_MODE, DISC_MODE };
+static struct { char ExitPath[32]; int GameMode; } cfg = {"mc0:/APPS/RIPTOPL.ELF", USB_MODE};
 static jmp_buf started;
 static char _end;
 #define USE_LOCAL_EECORE_CONFIG __typeof__(&cfg) config = &cfg
@@ -52,11 +55,16 @@ static void needs(int state, const char *who)
     }
 }
 
-static int Reset_Iop(const char *arg, int mode)
+static int Reset_Iop(void)
 {
-    if ((arg && *arg) || mode || refuse-- > 0)
+    if (!address || busy) {
+        printf("FAIL: the reset %s\n", busy ? "cut off a save and left the USB controller running" : "went to address 0");
+        exit(1);
+    }
+    if (refuse-- > 0)
         return 0;
     iop = BOOTING;
+    address = 0;
     resets++;
     return 1;
 }
@@ -68,9 +76,19 @@ static int SifIopSync(void)
     return iop != BOOTING;
 }
 
-static void SifInitRpc(int mode) { (void)mode; needs(iop == BOOTING ? CLEAN : GAME, "SifInitRpc()"); }
+static void SifInitRpc(int mode) { (void)mode; needs(iop == BOOTING ? CLEAN : GAME, "SifInitRpc()"); address = 1; }
+static int oplIGRShutdown(int poff)
+{
+    if (poff || !address || iop != GAME) {
+        puts("FAIL: the shutdown before the reset");
+        exit(1);
+    }
+    busy = 0;
+    shutdowns++;
+    return 0;
+}
 static void sbv_patch_disable_prefix_check(void) { needs(CLEAN, "the prefix patch"); }
-static int LoadModule(const char *name, int len, const char *args) { (void)len; (void)args; needs(CLEAN, name); return 0; }
+static int LoadModule(const char *name, int len, const char *args) { (void)len; (void)args; needs(address ? CLEAN : CLEAN + 1, name); return 0; }
 static int LoadElf(const char *name, t_ExecData *elf) { (void)elf; needs(CLEAN, name); return strcmp(name, cfg.ExitPath); }
 static void ExecPS2(void *entry, void *gp, int argc, char **argv)
 {
@@ -89,28 +107,33 @@ static void SifExitRpc(void) {}
 
 @LOADER@
 
-static void run(const char *what, int state, u8 combo, int expected)
+static void run(const char *what, int state, int known, u8 combo, int expected)
 {
     int how;
 
     iop = state;
+    address = known;
+    busy = state == GAME;
     Pad_Data.combo_type = combo;
-    resets = 0;
+    resets = shutdowns = 0;
     refuse = wait = 2;
     how = setjmp(started);
     if (!how)
         IGR_LoadExitElf();
-    if (how != 1 || resets != expected) {
-        printf("FAIL: %s: %d resets of the IOP, expected %d\n", what, resets, expected);
+    if (how != 1 || resets != expected || shutdowns != expected) {
+        printf("FAIL: %s: %d resets of the IOP and %d shutdowns, expected %d\n", what, resets, shutdowns, expected);
         exit(1);
     }
 }
 
 int main(void)
 {
-    run("the in-game reset", CLEAN, IGR_COMBO_START_SELECT, 0);
-    run("a game that quits by itself", GAME, 0, 1);
-    puts("game exit: the exit ELF is loaded from a clean IOP, reset once");
+    run("the in-game reset", CLEAN, 0, IGR_COMBO_START_SELECT, 0);
+    run("a game that quits by itself", GAME, 1, 0, 1);
+    run("a game that restarted the IOP before it quit", GAME, 0, 0, 1);
+    cfg.GameMode = DISC_MODE; /* no virtual cards, and nobody there to answer a shutdown */
+    run("a disc that quits by itself", CLEAN, 1, 0, 0);
+    puts("game exit: the exit ELF is loaded from a clean IOP, shut down and reset once");
     return 0;
 }
 '''.replace('@LOADER@', loader)
