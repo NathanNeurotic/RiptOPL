@@ -3278,3 +3278,8 @@ gui_strings:
   string: Ember GameID to MMCE
 - label: HINT_EMBER_MMCE_GAMEID
   string: "Ember games also send their GameID to the MMCE cards chosen under Send GameID on Launch, which then switch to that game's memory card. Not needed while Ember saves to its own card files."
+- comment: A game's own settings (Modes page), On or Off. UDPFS games on the OPL core only.
+  label: ONLINE_PLAY
+  string: Online Play (UDPFS)
+- label: HINT_ONLINE_PLAY
+  string: "Experimental. Lets this game use the network adapter for its own online play while it runs over UDPFS on the OPL core. Uses more IOP memory, so leave it off for other games."

@@ -58,6 +58,10 @@ int _start(int argc, char *argv[])
         }
     }
 
+    /* Online play: tell the adapter's driver which address is this stack's, so it can sort the
+       received frames between it and the game's own stack. */
+    smap_set_host_ip(ms_ip_get_ip());
+
     udptty_init();
 
     if (RegisterLibraryEntries(&_exp_mstack) != 0) {

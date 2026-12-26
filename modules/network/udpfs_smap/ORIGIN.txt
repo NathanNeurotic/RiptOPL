@@ -36,3 +36,8 @@ the PC"), two local changes:
   queued, so the queued frames are sent and the ring drains (from croissantpigbear/Open-PS2-Loader, branch
   udpfs, commit 3859fe4a).
 Real-source host test: .github/scripts/test_udpfs_smap_link_keep.py. Keep both on re-vendor.
+
+Online play, ported from masoodskio/neutrino (580add0): exports 8-15, a second receive callback for the
+game's own network stack, and include/online_mux.h, which decides who gets a received frame. smap_inet and
+smap_eenet (modules/network) are the users. Without a game callback a frame takes the path it took before.
+Host test: .github/scripts/test_udpfs_online_play.py. Keep on re-vendor.

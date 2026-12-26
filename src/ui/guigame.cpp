@@ -2205,6 +2205,13 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     else
         configRemoveKey(configSet, CONFIG_ITEM_DNAS); // clear stale GameID when user empties the field
 
+    int onlinePlay = 0;
+    diaGetInt(diaCompatConfig, COMPAT_ONLINE_PLAY, &onlinePlay);
+    if (onlinePlay)
+        result = configSetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, 1);
+    else
+        configRemoveKey(configSet, CONFIG_ITEM_ONLINE_PLAY); // absent = off
+
 #ifdef RETROACHIEVEMENTS
     {
         int raDisable = 0;
@@ -2350,6 +2357,7 @@ void guiGameRemoveSettings(config_set_t *configSet)
         configRemoveKey(configSet, CONFIG_ITEM_ALTSTARTUP);
         configRemoveKey(configSet, CONFIG_ITEM_PARENTAL_LOCK);
         configRemoveKey(configSet, CONFIG_ITEM_RA_DISABLE);
+        configRemoveKey(configSet, CONFIG_ITEM_ONLINE_PLAY);
 
         // Neutrino
         configRemoveKey(configSet, CONFIG_ITEM_NEUTRINO_ARGS);
@@ -2854,6 +2862,9 @@ void guiGameLoadConfig(int id, item_list_t *support, config_set_t *configSet)
     int parentalLock = 0;
     configGetInt(configSet, CONFIG_ITEM_PARENTAL_LOCK, &parentalLock);
     diaSetInt(diaCompatConfig, COMPAT_PARENTAL_LOCK, parentalLock ? 1 : 0);
+    int onlinePlay = 0;
+    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &onlinePlay);
+    diaSetInt(diaCompatConfig, COMPAT_ONLINE_PLAY, onlinePlay ? 1 : 0);
 #ifdef RETROACHIEVEMENTS
     int raDisable = 0;
     configGetInt(configSet, CONFIG_ITEM_RA_DISABLE, &raDisable);

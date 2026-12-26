@@ -184,7 +184,7 @@ for mode in ('BDM_UDP_MODE', 'BDM_UFS_MODE'):
           'config->GameMode = sysCoreGameMode(mode_str);' in system,
           'system.cpp: %s is handed to the EE core' % mode)
 check(re.search(r'OPL_MODULE_ID_PCCF = 60,\n(?:\s*//[^\n]*\n|\s*\n)*\s*OPL_MODULE_ID_SMAP_UDPBD,\n\s*OPL_MODULE_ID_UDPFS_SMAP,\n'
-                r'\s*OPL_MODULE_ID_UDPFS_MINISTACK,\n\s*OPL_MODULE_ID_UDPFS_BD,\n\s*OPL_MODULE_ID_UDPFS_FHI,[^\n]*\n\s*OPL_MODULE_ID_COUNT', modules_h) is not None,
+                r'\s*OPL_MODULE_ID_UDPFS_MINISTACK,\n\s*OPL_MODULE_ID_UDPFS_BD,\n\s*OPL_MODULE_ID_UDPFS_FHI,[^\n]*\n(?:\s*//[^\n]*\n)*\s*OPL_MODULE_ID_SMAP_INET,[^\n]*\n\s*OPL_MODULE_ID_SMAP_EENET,[^\n]*\n\s*OPL_MODULE_ID_COUNT', modules_h) is not None,
       'modules.h: the network block IDs are appended after PCCF')
 case = iopmgr[iopmgr.find('case BDM_UDP_MODE:'):]
 case = case[:case.find('break;') + 6]

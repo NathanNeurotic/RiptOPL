@@ -154,6 +154,7 @@ enum {
     LAUNCH_MARK_EXEC = 0xC0C0C0,         // light grey: ExecPS2 into ee_core is next
 };
 void sysLaunchMark(unsigned int bgr);
+void sysSetOnlinePlay(int enable);  // pack smap_inet and smap_eenet for the next UDPFS launch (the game's own SMAP must then not be faked)
 void sysSetUdpfsBdServerIp(u32 ip); // server IP (IP_ADDR order, 0 = any) patched into udpfs_bd_irx for BDM_UFS_MODE
 void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdvdman_irx, void **cdvdman_irx, int size_mcemu_irx, void **mcemu_irx, int EnablePS2Logo, unsigned int compatflags, const char *discBootPath = nullptr);
 #endif

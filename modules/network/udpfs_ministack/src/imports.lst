@@ -3,6 +3,7 @@ I_SMAPGetMACAddress
 I_smap_transmit
 I_smap_register_rx_callback
 I_smap_fifo_read
+I_smap_set_host_ip
 smap_IMPORTS_end
 
 ioman_IMPORTS_start

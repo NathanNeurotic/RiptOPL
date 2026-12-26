@@ -454,6 +454,7 @@ enum UI_ITEMS {
     UICFG_PANELCOL,
     UICFG_PANEL_OPACITY,
     CFG_EMBER_MMCE_GAMEID, // PS1 Games page, Ember. Appended last so no earlier id moves.
+    COMPAT_ONLINE_PLAY,    // A game's own settings, Modes page ($OnlinePlay). Appended last so no earlier id moves.
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

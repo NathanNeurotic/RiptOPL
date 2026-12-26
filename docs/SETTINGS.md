@@ -392,7 +392,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 
 * **Game settings**: Loader Core, retrOPLore settings ([RETROPLORE.md](RETROPLORE.md)), DMA Mode,
   DNAS ID (**Load From Disc** reads it from the original disc), Console i.LINK ID
-  ([CONSOLE-ILINK-ID.md](CONSOLE-ILINK-ID.md)), Custom ELF, Parental Lock, RetroAchievements Off (RA
+  ([CONSOLE-ILINK-ID.md](CONSOLE-ILINK-ID.md)), Custom ELF, Parental Lock, Online Play (UDPFS), RetroAchievements Off (RA
   editions), the compatibility modes below, Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix,
   Neutrino Filesystem and Virtual Hard Drive ([guide](NEUTRINO.md#virtual-hard-drive)).
 * **Cheats**: PS2RD Cheat Engine and its mode, PS2RD Cheat Image (a prebuilt `.img` patch) and

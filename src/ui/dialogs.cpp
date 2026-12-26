@@ -1652,6 +1652,10 @@ struct UIItem diaCompatConfig[] = {
     {UI_SPACER},
     {UI_BOOL, COMPAT_PARENTAL_LOCK, 1, 1, _STR_PARENLOCK_GAME_HINT, 0, 0, {.intvalue = {0, 0}}},
     {UI_SPLITTER},
+    {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_ONLINE_PLAY}}},
+    {UI_SPACER},
+    {UI_BOOL, COMPAT_ONLINE_PLAY, 1, 1, _STR_HINT_ONLINE_PLAY, 0, 0, {.intvalue = {0, 0}}},
+    {UI_SPLITTER},
 #ifdef RETROACHIEVEMENTS
     {UI_LABEL, 0, 1, 1, -1, -30, 0, {.label = {NULL, _STR_RA_GAME_OFF}}},
     {UI_SPACER},

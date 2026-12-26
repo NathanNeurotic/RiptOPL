@@ -1053,6 +1053,9 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     if (configGetStrCopy(configSet, CONFIG_ITEM_ALTSTARTUP, filename, sizeof(filename)) == 0)
         strcpy(filename, game->startup);
 
+    int onlinePlay = 0; // read before deinit, which frees configSet's owner
+    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &onlinePlay);
+
     // deinit will free per device data.. copy driver name before free to compare for launch
     char bdmCurrentDriver[32];
     snprintf(bdmCurrentDriver, sizeof(bdmCurrentDriver), "%s", pDeviceData->bdmDriver);
@@ -1136,8 +1139,12 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
         // The block driver owns the network adapter in game: the game's own DEV9 and SMAP are faked,
         // as SMB does, so the game cannot take the adapter from it.
         settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
-        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
+        // UDPFS with Online Play: smap_inet and smap_eenet put the game's own SMAP on udpfs_smap's adapter.
+        // The UDPBD driver has no such sharing.
+        if (netBlockProtocol != NET_BOOT_UDPFS || !onlinePlay)
+            settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
         if (netBlockProtocol == NET_BOOT_UDPFS) {
+            sysSetOnlinePlay(onlinePlay);
             u32 serverIp = ((u32)(udpfsServerIp[0] & 0xFF) << 24) | ((u32)(udpfsServerIp[1] & 0xFF) << 16) |
                            ((u32)(udpfsServerIp[2] & 0xFF) << 8) | (u32)(udpfsServerIp[3] & 0xFF);
             sysSetUdpfsBdServerIp(serverIp);
