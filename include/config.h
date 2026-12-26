@@ -375,10 +375,10 @@ inline void configClear(config_set_t *s)
     if (s != NULL)
         s->clear();
 }
-inline void configGetVMC(config_set_t *s, char *vmc, int length, int slot)
+inline void configGetVMC(config_set_t *s, char *vmc, int length, int slot, bool once = false)
 {
     if (s != NULL)
-        s->getVMC(vmc, length, slot);
+        s->getVMC(vmc, length, slot, once);
 }
 inline void configSetVMC(config_set_t *s, const char *vmc, int slot)
 {

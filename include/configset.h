@@ -87,7 +87,8 @@ public:
     void clear();
 
     // VMC slot helpers (key names are file format, see CONFIG_ITEM_VMC*).
-    void getVMC(char *vmc, int length, int slot) const;
+    // once: slot 2 comes back empty when it has the same card as slot 1.
+    void getVMC(char *vmc, int length, int slot, bool once) const;
     void setVMC(const char *vmc, int slot);
     void removeVMC(int slot);
     void getVMCDisable(int slot, int *disabled) const;

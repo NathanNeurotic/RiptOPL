@@ -1,6 +1,6 @@
 # VMC creation and recovery
 
-Virtual memory cards are file-backed PS2 save cards. Per-game VMC settings select the card name and slot; an existing card should be preserved rather than recreated as a first diagnostic. See [the VMC guide](https://nathanneurotic.github.io/RiptOPL/vmc.html) for configuration and supported devices.
+Virtual memory cards are file-backed PS2 save cards. Per-game VMC settings select the card name and slot; an existing card should be preserved rather than recreated as a first diagnostic. On RiptOPL's own core, the same card chosen for both slots goes into slot 1 only; slot 2 then uses the real memory card. Names count as the same when they differ only in upper and lower case (except on a PFS partition of the internal drive) or only after their first 31 bytes. See [the VMC guide](https://nathanneurotic.github.io/RiptOPL/vmc.html) for configuration and supported devices.
 
 ## Failed creation versus layout warnings
 
