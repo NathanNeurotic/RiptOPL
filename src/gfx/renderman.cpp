@@ -933,19 +933,26 @@ void Renderer::drawTriangles(GSTEXTURE *txt, int count, const float *xy, const f
 {
     // A texture without its own alpha channel (CT24) has none to blend with, so a fade uses the first
     // vertex's alpha as the GS's fixed blend factor instead; the default blend comes back afterwards.
-    // Under a fade (setFade) opaque triangles blend too, at the fade's alpha.
+    // Under a fade (setFade) opaque triangles blend too, at the fade's alpha. blend == 2 selects
+    // additive GS blending (Cs * As + Cd).
     const int opaqueFaded = !blend && fade_ < 0x80;
     if (opaqueFaded)
         blend = 1;
+    const int additive = (blend == 2);
     auto vtx = [&](u64 c) { return opaqueFaded ? (c & ~(0xffull << 24)) | ((u64)fade_ << 24) : faded(c); };
-    int fixed = blend && txt != NULL && count > 0 && txt->PSM != GS_PSM_CT32 && !(txt->Clut && txt->ClutPSM == GS_PSM_CT32);
-    if (fixed)
+    const int fixed = blend && txt != NULL && count > 0 && txt->PSM != GS_PSM_CT32 && !(txt->Clut && txt->ClutPSM == GS_PSM_CT32);
+    const int customAlpha = additive || fixed;
+    if (additive && fixed)
+        gsKit_set_primalpha(gsGlobal, GS_SETREG_ALPHA(0, 2, 2, 1, (vtx(colors[0]) >> 24) & 0xff), 0);
+    else if (additive)
+        gsKit_set_primalpha(gsGlobal, GS_SETREG_ALPHA(0, 2, 0, 1, 0), 0);
+    else if (fixed)
         gsKit_set_primalpha(gsGlobal, GS_SETREG_ALPHA(0, 1, 2, 1, (vtx(colors[0]) >> 24) & 0xff), 0);
     gsGlobal->PrimAlphaEnable = blend ? GS_SETTING_ON : GS_SETTING_OFF;
     gsKit_set_test(gsGlobal, GS_ATEST_OFF);
     // One bind for the batch: nothing else binds between these triangles, so it stays resident.
     if (txt != NULL && gsKit_TexManager_bind(gsGlobal, txt) == GSKIT_TEXMGR_BIND_DEFERRED) {
-        if (fixed)
+        if (customAlpha)
             gsKit_set_primalpha(gsGlobal, gDefaultAlpha, 0);
         return;
     }
@@ -960,7 +967,7 @@ void Renderer::drawTriangles(GSTEXTURE *txt, int count, const float *xy, const f
             gsKit_prim_triangle_gouraud_3d(gsGlobal, x0, y0, order_, x1, y1, order_, x2, y2, order_, vtx(colors[0]), vtx(colors[1]), vtx(colors[2]));
     }
     order_++;
-    if (fixed)
+    if (customAlpha)
         gsKit_set_primalpha(gsGlobal, gDefaultAlpha, 0);
 }
 
@@ -1258,6 +1265,11 @@ void rmDrawTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv
 void rmDrawBlendedTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors)
 {
     gRenderer.drawTriangles(txt, count, xy, uv, colors, 1);
+}
+
+void rmDrawAdditiveTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors)
+{
+    gRenderer.drawTriangles(txt, count, xy, uv, colors, 2);
 }
 
 void rmSetFade(u8 alpha, float rise)

@@ -30,8 +30,8 @@ public:
     void drawRect(int x, int y, int w, int h, u64 color);
     void drawFramedRect(int x, int y, int w, int h, int border, u64 frameColor, u64 fillColor);
     void drawLine(int x1, int y1, int x2, int y2, u64 color);
-    // Gouraud triangles in virtual 640x480 units; blend uses the vertex alpha (or, for a texture
-    // without alpha, the first vertex's alpha as a fixed factor).
+    // Gouraud triangles in virtual 640x480 units; blend: 0 = opaque, 1 = alpha blend (vertex alpha,
+    // or first vertex's alpha as a fixed factor for textures without alpha), 2 = additive blend (Cs * As + Cd).
     void drawTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors, int blend);
     // Fade everything drawn after this call to alpha/0x80 and draw it `rise` virtual pixels lower (0x80, 0 = off).
     void setFade(u8 alpha, float rise);

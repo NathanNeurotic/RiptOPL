@@ -116,7 +116,6 @@ extern void *Vmode_multi_png;
 extern void *Vmode_ntsc_png;
 extern void *Vmode_pal_png;
 
-extern void *logo_png;
 extern void *logo0_png;
 extern void *logo1_png;
 extern void *logo2_png;
@@ -252,7 +251,7 @@ static texture_t internalDefault[TEXTURES_COUNT] = {
     {VMODE_MULTI, "Vmode_multi", &Vmode_multi_png},
     {VMODE_NTSC, "Vmode_ntsc", &Vmode_ntsc_png},
     {VMODE_PAL, "Vmode_pal", &Vmode_pal_png},
-    {LOGO_PICTURE, "logo", &logo_png},
+    {LOGO_PICTURE, "logo", &logo0_png}, // byte-identical to logo0: share the embedded blob
     // Animated boot-logo frames (embedded build assets, gfx/logo0.png..logo6.png).
     {LOGO0_PICTURE, "logo0", &logo0_png},
     {LOGO1_PICTURE, "logo1", &logo1_png},

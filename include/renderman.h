@@ -134,9 +134,11 @@ void rmDrawLine(int x1, int y1, int x2, int y2, u64 color);
 /** Queues count triangles: xy holds 3 virtual 640x480 points per triangle, colors one gouraud colour
  * per point. Textured from txt with uv in texels when txt is not NULL (uv may be NULL otherwise).
  * rmDrawTriangles draws them opaque; rmDrawBlendedTriangles blends by vertex alpha (0x80 = opaque),
- * and a texture without an alpha channel fades by the first vertex's alpha. */
+ * and a texture without an alpha channel fades by the first vertex's alpha; rmDrawAdditiveTriangles
+ * uses additive GS blending (Cs * As + Cd). */
 void rmDrawTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors);
 void rmDrawBlendedTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors);
+void rmDrawAdditiveTriangles(GSTEXTURE *txt, int count, const float *xy, const float *uv, const u64 *colors);
 
 /** Fades everything drawn after this call to alpha (0x80 = opaque, as a colour's alpha) and draws it `rise` virtual
  * pixels lower. rmSetFade(0x80, 0) turns it off. The hold L3 layout switch uses it on the page's content. */
