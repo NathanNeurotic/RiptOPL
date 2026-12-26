@@ -347,10 +347,11 @@ typedef struct {
 static unsigned char mmce_mcemu_irx[512];
 static int size_mmce_mcemu_irx = sizeof(mmce_mcemu_irx);
 static int mmceMcemuSlots[2] = {-2, -2};
-static int nextFd, ioctlResult, closes, warnings;
-static void configGetVMC(config_set_t *, char *name, int size, int id)
+static int nextFd, ioctlResult, ioctlFails, closes, warnings;
+static const char *names[2] = {"Card", ""};
+static void configGetVMC(config_set_t *, char *name, int size, int id, bool once = false)
 {
-    snprintf(name, size, "%s", id == 0 ? "Card" : "");
+    snprintf(name, size, "%s", once && id == 1 && !strcasecmp(names[0], names[1]) ? "" : names[id]);
 }
 static int sysCheckVMC(const char *, const char *, const char *, int, vmc_superblock_t *superblock)
 {
@@ -362,7 +363,7 @@ static int sysCheckVMC(const char *, const char *, const char *, int, vmc_superb
     return 8;
 }
 static int fileXioOpen(const char *, int, int) { return nextFd; }
-static int fileXioIoctl2(int, int, void *, int, void *, int) { return ioctlResult; }
+static int fileXioIoctl2(int, int, void *, int, void *, int) { return ioctlFails-- > 0 ? -1 : ioctlResult; }
 static int fileXioClose(int fd) { assert(fd == nextFd); closes++; return 0; }
 static int nativeVmcSlotWord(void *, int, int id, int *, int) { return id * (int)(sizeof(mmce_vmc_infos_t) / sizeof(u32)); }
 static mmce_vmc_infos_t descriptor(int id)
@@ -399,6 +400,20 @@ int main()
     assert(!mmceHasMissingConfiguredVmc(&config, fds));
     assert(fds[0] == 12 && size == sizeof(mmce_mcemu_irx));
     assert(descriptor(0).active == 1 && descriptor(0).fd == 9 && descriptor(1).active == 0);
+    // The same card in both slots: only slot 1 has it, also when it gets it at a later try.
+    names[1] = "card";
+    fds[0] = fds[1] = -1; ioctlFails = 1;
+    mmcePrepareVmcSlots("mmce0:/", &config, fds, &size);
+    assert(fds[0] == -1 && fds[1] == -1);
+    mmcePrepareVmcSlots("mmce0:/", &config, fds, &size);
+    assert(fds[0] == 12 && fds[1] == -1 && descriptor(0).active == 1 && descriptor(1).active == 0);
+    assert(!mmceHasMissingConfiguredVmc(&config, fds));
+    // The last try: slot 2 has it when slot 1 could not get it.
+    for (int fails = 0; fails < 2; fails++) {
+        fds[0] = fds[1] = -1; ioctlFails = fails;
+        mmcePrepareVmcSlots("mmce0:/", &config, fds, &size, true);
+        assert(fds[fails] == 12 && fds[!fails] == -1 && descriptor(fails).active == 1 && descriptor(!fails).active == 0);
+    }
 }
 '''
 
@@ -410,6 +425,7 @@ launch = function(mmce, "void MmceSource::launch(")
 native_switch = launch.index("mmceSendGameID(game->startup, NULL, 0)")
 assert native_switch < launch.index("mmcePrepareVmcSlots(") < launch.index("fileXioOpen(partname,")
 assert launch.index("waitSwapDoneOn(slotRoot,") < launch.index("} else if (mmceHasMissingConfiguredVmc(configSet, vmc_fds)) {") < launch.index("sbGetISO9660MaxLBA(") < launch.index("fileXioOpen(partname,")
+assert launch.index('"recovering VMC"') < launch.index("mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx, true);") < launch.index("settings->port =")
 vcd_launch = function(mmce, "void MmceSource::launchVcd(")
 assert vcd_launch.index("if (slot->slotIndex == 1)") < vcd_launch.index("gMmceSupport.slots[0]") < vcd_launch.index("if (primary.present)") < vcd_launch.index("vcdBuildSelector(")
 

@@ -6,14 +6,18 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utime.h>
 #include <vector>
 
 // mcman exposes only the 32-bit seek call. Force the archive engine through that
 // fallback here so a host run exercises the same path as a memory-card archive.
 static int g_fakeCardSeek;
 static int g_fakeSeeks32;
+static const char *g_replaceWith; // moved over nfs:/NFS/ART/art.tar at the next seek, while the archive is being read
 static long long fakeLseek64(int fd, long long offset, int whence)
 {
+    if (g_replaceWith && rename(g_replaceWith, "nfs:/NFS/ART/art.tar") == 0)
+        g_replaceWith = NULL;
     if (g_fakeCardSeek)
         return -1;
     return lseek(fd, (off_t)offset, whence);
@@ -140,6 +144,109 @@ int main()
     tarInvalidate(TAR_KIND_ART);
     tarApplyInvalidate(TAR_KIND_ART);
     CHECK(tarFind(TAR_KIND_ART, "new.png") != NULL);
+
+    // UDPFS Files (udpfs:): recover after a pre-connect miss, honor a case-sensitive lowercase art/
+    // folder, defer a folder-spelling change until tarApplyInvalidate, and serve CHT/PATCHES too.
+    unlink("mass0:/ART/art.tar");
+    unlink("mass0:/ART/art_cache.bin");
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(mkdir("udpfs:", 0755) == 0 && mkdir("udpfs:/art", 0755) == 0 && mkdir("udpfs:/ART", 0755) == 0 &&
+          mkdir("udpfs:/CHT", 0755) == 0 && mkdir("udpfs:/PATCHES", 0755) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") == NULL); // latches s_inactive before server answers
+    write_file("udpfs:/art/art.tar", put("ART/SLUS_203.70_COV.png", "udpfs-lower") + eof());
+    tarSetUdpfsArtFolder("art");
+    tarInvalidate(TAR_KIND_ART);
+    tarApplyInvalidate(TAR_KIND_ART);
+    TarEntryBase *udpfsArt = tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png");
+    CHECK(udpfsArt != NULL);
+    CHECK(tarGetDevicePrefix(TAR_KIND_ART) != NULL && strcmp(tarGetDevicePrefix(TAR_KIND_ART), "udpfs:") == 0);
+    char udpfsBuf[32] = {0};
+    if (udpfsArt) {
+        CHECK(tarRead(TAR_KIND_ART, udpfsArt, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-lower");
+    }
+    // Switching folder spelling + invalidating from another thread must leave an in-flight read on the old path.
+    write_file("udpfs:/ART/art.tar", put("SLUS_203.70_COV.png", "udpfs-upper") + eof());
+    tarSetUdpfsArtFolder("ART");
+    tarInvalidate(TAR_KIND_ART);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsArt) {
+        CHECK(tarRead(TAR_KIND_ART, udpfsArt, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-lower");
+    }
+    tarApplyInvalidate(TAR_KIND_ART);
+    udpfsArt = tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png");
+    CHECK(udpfsArt != NULL);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsArt) {
+        CHECK(tarRead(TAR_KIND_ART, udpfsArt, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-upper");
+    }
+    // CHT and PATCHES archives on udpfs: are found through the same device sweep.
+    write_file("udpfs:/CHT/cht.tar", put("CHT/SLUS_203.70.cht", "udpfs-cht") + eof());
+    write_file("udpfs:/PATCHES/patches.tar", put("PATCHES/SLUS_203.70_12345678.pnach", "udpfs-pnach") + eof());
+    CHECK(tarClose(TAR_KIND_CHT) == 0 && tarClose(TAR_KIND_PATCHES) == 0);
+    TarEntryBase *udpfsCht = tarFind(TAR_KIND_CHT, "SLUS_203.70.cht");
+    CHECK(udpfsCht != NULL && tarGetDevicePrefix(TAR_KIND_CHT) != NULL &&
+          strcmp(tarGetDevicePrefix(TAR_KIND_CHT), "udpfs:") == 0);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsCht) {
+        CHECK(tarRead(TAR_KIND_CHT, udpfsCht, udpfsBuf, sizeof(udpfsBuf)) == 9);
+        CHECK_STR(udpfsBuf, "udpfs-cht");
+    }
+    TarEntryBase *udpfsPatch = tarFind(TAR_KIND_PATCHES, "SLUS_203.70_12345678.pnach");
+    CHECK(udpfsPatch != NULL && tarGetDevicePrefix(TAR_KIND_PATCHES) != NULL &&
+          strcmp(tarGetDevicePrefix(TAR_KIND_PATCHES), "udpfs:") == 0);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsPatch) {
+        CHECK(tarRead(TAR_KIND_PATCHES, udpfsPatch, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-pnach");
+    }
+    CHECK(tarClose(TAR_KIND_ART) == 0 && tarClose(TAR_KIND_CHT) == 0 && tarClose(TAR_KIND_PATCHES) == 0);
+
+    // NFS: the export's root is nfs:/NFS/.
+    CHECK(mkdir("nfs:", 0755) == 0 && mkdir("nfs:/NFS", 0755) == 0 && mkdir("nfs:/NFS/ART", 0755) == 0);
+    write_file("nfs:/NFS/ART/art.tar", put("SLUS_203.70_COV.png", "nfs") + eof());
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarGetDevicePrefix(TAR_KIND_ART) != NULL && strcmp(tarGetDevicePrefix(TAR_KIND_ART), "nfs:") == 0);
+
+    // An index with a name that never ends is not searched: the archive is read again.
+    FILE *damaged = fopen("nfs:/NFS/ART/art_cache.bin", "r+b");
+    CHECK(damaged != NULL && fseek(damaged, -(long)sizeof(((TarEntryArt *)0)->filename), SEEK_END) == 0);
+    if (damaged) {
+        for (size_t i = 0; i < sizeof(((TarEntryArt *)0)->filename); i++)
+            fputc('x', damaged);
+        fclose(damaged);
+    }
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+
+    // Another archive of the same size: its date tells that the index is not its own. An hour more or less does not
+    // count, the SDK's conversion can be off by that much.
+    struct utimbuf date = {7205, 7205};
+    CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    write_file("nfs:/NFS/ART/art.tar", put("SLUS_203.71_COV.png", "new") + eof());
+    date.modtime = 3605;
+    CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    date.modtime = 3605 + 24 * 3600;
+    CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.71_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+
+    // Replaced while it is being read: the index of the old archive does not fit the new one.
+    write_file("nfs:/NFS/ART/new.tar", put("SLUS_203.72_COV.png", "etc") + eof());
+    CHECK(unlink("nfs:/NFS/ART/art_cache.bin") == 0);
+    g_replaceWith = "nfs:/NFS/ART/new.tar";
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.71_COV.png") != NULL);
+    CHECK(g_replaceWith == NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.72_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
 
     // The ART lookup accepts member names through 63 characters, including the full PNG suffix.
     // A version-4 sidecar must not hide a long member behind its old truncated name.

@@ -311,6 +311,9 @@ verification of network loaders, language updates, settings and device discovery
 Code credit:
   - GDX-X - artwork lookahead and Info screen artwork loading (PR #703).
   - zokzot - the in-game SMAP TX descriptor fix, from xeRAbora OPL (205223e2).
+  - croissantpigbear - the larger RetroAchievements sets, the operations in them and the
+    snapshots that carry only what changed, from the Open PS2 Loader fork that
+    xeRAbora 3.0.0's console side builds on (udpfs 247f9cb1).
   - classiphil - found why the MMCE Game ID was skipped with Neutrino on the card's own
     mmceN: storage, and wrote and tested on a real PS2 the fix in issue #570 (PRs #571, #572).
   - WizardDeliki (Wizard Deliki) - traced the Tales of the Abyss freeze on the internal HDD
@@ -380,6 +383,7 @@ row has no confirmed public profile):
   belomaxorka          https://github.com/belomaxorka
   Gageformer           https://github.com/Gageformer
   hacan359             https://github.com/hacan359
+  croissantpigbear     https://github.com/croissantpigbear
   oMrRexD              https://github.com/oMrRexD
   Daniel (danielnuld)  https://github.com/danielnuld
   krHACKen             https://www.psx-place.com/members/krhacken.98/

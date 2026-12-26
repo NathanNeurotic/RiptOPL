@@ -654,7 +654,7 @@ translations:
   HINT_NARGS_ATA0: "Image file ng PS2 hard drive, para sa mga larong gumagamit nito. Ilagay ito sa mismong device ng laro at itala roon ang path nito, gaya ng HDD/hdd0.img. Hindi puwede sa mga larong nasa internal HDD, SMB o NFS."
   HINT_NARGS_ATA0ID: "ID file ng virtual HDD. Hindi ito kailangan ng mga laro, kundi ng software lang na tumitingin kung orihinal ang drive, gaya ng HDD-OSD."
   HINT_NARGS_ATA1: "Image ng pangalawang hard drive. Tinatanggap ito ng Neutrino pero ang una pa lang ang pinapagana nito."
-  HINT_NARGS_EXTRA: Ibang Neutrino flag, hinihiwalay ng espasyo, na ipinapadala pagkatapos ng lahat ng nasa itaas. Laging idinadagdag ng RiptOPL ang -bsd at -dvd para sa drive at ISO ng laro, -mc0 at -mc1 para sa mga VMC nito, -gsm para sa video mode nito, at ang sariling compatibility mode ng laro. Ang flag na may sariling row sa itaas (gaya ng -logo) ay lilipat sa row na iyon pag-save, at ipinapadala pa rin.
+  HINT_NARGS_EXTRA: Ibang Neutrino flag, hinihiwalay ng espasyo, na ipinapadala pagkatapos ng lahat ng nasa itaas. Laging idinadagdag ng RiptOPL ang -bsd at -dvd para sa drive at ISO ng laro, -mc0 para sa VMC nito sa slot 1, -gsm para sa video mode nito, at ang sariling compatibility mode ng laro. Ang flag na may sariling row sa itaas (gaya ng -logo) ay lilipat sa row na iyon pag-save, at ipinapadala pa rin.
   NETBOOT_RESTART_NOW: Magbabago ang network protocol pagkatapos ng restart. I-save ang settings at i-restart ang OPL ngayon?
   HINT_GSM_DEFAULTS_BUTTON: Mga ayos sa video mode na nakukuha ng bawat laro maliban kung may sarili itong GSM settings.
   HINT_MMCE_SETTINGS_BUTTON: Mga opsyon sa slot, IGR bootcard, GameID at timing para sa MMCE.
@@ -1178,3 +1178,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Sinisimulan ang mga fake na DS4 gaya ng ginagawa ng PC. Kapag Global ang pagkakatakda, gumagana rin ito sa mga menu ng RiptOPL."
   EMBER_MMCE_GAMEID: "Ember GameID sa MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ipinapadala rin ng mga larong Ember ang GameID nila sa mga MMCE card na pinili sa Ipadala ang GameID sa paglunsad, at lilipat ang mga iyon sa memory card ng larong iyon. Hindi kailangan habang nagse-save ang Ember sa sarili nitong mga card file."
+  NEUTRINO_VMC_SLOT2: "Hindi kayang gamitin ng Neutrino ang VMC sa slot 2 -- ilulunsad nang wala ito."

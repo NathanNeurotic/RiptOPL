@@ -106,6 +106,7 @@ static void ask(const u8 *bytes, int size)
 }
 static void fill(iop_library_t *lib, int second)
 {
+    lib->version = second ? 0x203 : 0x101;
     for (int i = 0; i < (second ? 59 : 27); i++)
         lib->exports[i] = (void *)fakeOther;
     lib->exports[25] = (void *)fakeTransfer;
@@ -142,6 +143,20 @@ static int mcemuRegister(iop_library_t *lib)
         result = load(lib);
     }
     return result;
+}
+// MMCEDRV puts its own function on each of the two transfers before the library is registered
+static int mmcedrvTransfer(sio2_transfer_data_t *td) { return fakeTransfer(td); }
+static int mmcedrvTransfer2(sio2_transfer_data_t *td) { return fakeTransfer(td); }
+static int mmcedrvRegister(iop_library_t *lib, int second)
+{
+    sio2_transfer_org = NULL;
+    fill(lib, 1);
+    if (second == 49)
+        lib->version = 0x102;
+    lib->exports[51] = (void *)fakeOther;
+    lib->exports[25] = (void *)mmcedrvTransfer;
+    lib->exports[second] = (void *)mmcedrvTransfer2;
+    return load(lib);
 }
 static void show(int result, iop_library_t *lib) { printf("%%d %%d\n", result, hooked(lib)); }
 int main(void)
@@ -192,6 +207,9 @@ int main(void)
     ASK(0x21, 0x12, 0, 0, 0, 0);
     said = (const u8 *)"\xff\x80\x5a\x04\x00\x5a\x00";
     ASK(0x21, 0x12, 0, 0, 0, 0);
+
+    show(mmcedrvRegister(&old, 49), &old); // a game from an MMCE card
+    show(mmcedrvRegister(&sio2man, 51), &sio2man);
     return 0;
 }
 '''
@@ -219,6 +237,7 @@ want = [
     AS_IS,
     '1100',
     '0 0', EMPTY, AS_IS,
+    '0 74', '0 76',
 ]
 for number, (expected, got) in enumerate(zip(want, seen)):
     if expected != got:

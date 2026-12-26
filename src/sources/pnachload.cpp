@@ -423,6 +423,7 @@ int sbLoadPnachPatches(const char *prefix, const char *isoPath, const char *star
     const char *mcDir = (gBaseMCDir != NULL && gBaseMCDir[0] != '\0') ? gBaseMCDir : NULL;
     int hasPrefix = (prefix != NULL && prefix[0] != '\0') ? pnachDirExists(prefix) : 0;
     int hasMc = (mcDir != NULL) ? pnachDirExists(mcDir) : 0;
+    tarClose(TAR_KIND_PATCHES); // look again at every start: a drive or share may have come since
     int hasTar = (tarLoadFromAnyDevice(TAR_KIND_PATCHES) == 0);
     if (!hasPrefix && !hasMc && !hasTar)
         return 0;

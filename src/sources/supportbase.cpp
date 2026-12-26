@@ -2074,6 +2074,7 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
         // kits ship a cht.tar, so a user's own .cht must win over the shipped pack, never be shadowed.
         char member[64];
         if (snprintf(member, sizeof(member), "%s.cht", file) < (int)sizeof(member)) {
+            tarClose(TAR_KIND_CHT); // look again at every start: a drive or share may have come since
             const TarEntryBase *entry = tarFind(TAR_KIND_CHT, member);
             sbCheatLogAppend("CHT/cht.tar");
             /*
@@ -3011,6 +3012,13 @@ void sbBuildVmcNeutrinoArgs(config_set_t *configSet, const char *vmcPrefix, neut
             configGetVMCDisable(configSet, slot, &slotDisabled);
             if (slotDisabled) {
                 LOG("[NEUTRINO] VMC slot %d (%s) disabled per-game -- launching without it\n", slot, vmcName);
+                continue;
+            }
+            // Neutrino emulates slot 1 only, and takes it over for either argument: -mc1 alone would leave the
+            // game a slot 1 without a file. So slot 2 always keeps its real card.
+            if (slot == 1) {
+                LOG("[NEUTRINO] VMC slot %d (%s) not emulated by Neutrino -- launching without it\n", slot, vmcName);
+                host::ui().warning(_l(_STR_NEUTRINO_VMC_SLOT2), 6);
                 continue;
             }
             // Δ2 (NHDDL-parity): Neutrino ABORTS the whole boot when a -mcN VMC file can't be opened

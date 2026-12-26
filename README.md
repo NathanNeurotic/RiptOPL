@@ -197,7 +197,7 @@ Reports for the right-hand column are very welcome in the [issue tracker](https:
 
 - **HTTP** plays ISO files on the OPL core only: no VMC, no Neutrino, no PS1. [HTTP guide](docs/HTTP.md).
 - **POPSTARTER** cannot launch over NFS or UDPBD, because it restarts the I/O processor and has no driver for them. Ember can.
-- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** has its own kit and requires [xeRAbora v2.8.0](https://github.com/hacan359/xerabora/releases/tag/v2.8.0) (v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) on a PC. Update the loader and the PC client together and run **RA: check game support** again for each game. Keep games you play with achievements on a local device or on UDPFS Files; on other network shares a game with an achievement set can stop loading about a minute in. [RA guide](docs/RETROACHIEVEMENTS.md).
+- **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/))** has its own kit and requires [xeRAbora v3.0.0](https://github.com/hacan359/xerabora/releases/tag/v3.0.0) (v2.8.0, v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) on a PC. Update the loader and the PC client together and run **RA: check game support** again for each game. Keep games you play with achievements on a local device or on UDPFS Files; on other network shares a game with an achievement set can stop loading about a minute in. [RA guide](docs/RETROACHIEVEMENTS.md).
 - **Which core runs a game depends on its source.** Every source follows the global **Default Loader Core** unless a game picks its own. HTTP and PC CARD CF always use the OPL core, and in RetroAchievements editions UDPFS defaults to Neutrino. When Neutrino cannot take a game from SMB or NFS (its folder lacks the driver, a ZSO or UL image), RiptOPL says so and starts it on the OPL core.
 
 ## Introduction
@@ -206,7 +206,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 
 | PS2 game source | Loader core | Image/layout | VMC notes |
 | --- | --- | --- | --- |
-| USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino cards must be on the game's device |
+| USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino uses a card in slot 1 only, on the game's device |
 | iLink | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; not every drive works with every core, see [iLink](#usbmmcemx4sioilink) |
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
 | SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; on Neutrino a game with a VMC asks whether to use the physical memory card instead |
@@ -265,8 +265,10 @@ This build layers several features on top of upstream OPL:
   instead of thousands of loose files.
   Enable **Cover Art .tar Archive** under **Settings → Theme & Artwork → Artwork** (default **off**); when on, each
   cover is read from the archive and *falls back to the loose `.png`* when it isn't there, so the
-  two coexist. A small `art_cache.bin` index written beside the archive lets later boots skip the
-  re-scan. The format matches wOPL/sOPL art packs, so existing `.tar` packs work unchanged.
+  two coexist. The archive can be on any drive, MMCE card or network share (SMB, NFS, UDPFS). With more
+  than one, only the first one found is read, except that an internal HDD page reads its own. A
+  small `art_cache.bin` index written beside the archive lets later boots skip the re-scan. The
+  format matches wOPL/sOPL art packs, so existing `.tar` packs work unchanged.
 - **Favorites tab:** press **R3** on any game to star it; a virtual **Favorites** page
   (alongside the device tabs, switched on under **Settings → Devices → Start modes**) gathers your starred games
   from every device into one list, and a star marks favorited titles everywhere. Favorites
@@ -856,7 +858,7 @@ if it opens its own folder through argv[0] it finds nothing, and nothing detects
 
 ## Cheats
 
-OPL accepts `.cht` files in PS2RD format. Name them after the game’s startup ID, for example `CHT/SLUS_123.45.cht`. An uncompressed `CHT/cht.tar` containing `<startup>.cht` members is also supported; a game's own loose file wins over its `cht.tar` member. Each cheat file corresponds to a specific game and must be stored in the `CHT` directory on your device.
+OPL accepts `.cht` files in PS2RD format. Name them after the game’s startup ID, for example `CHT/SLUS_123.45.cht`. An uncompressed `CHT/cht.tar` containing `<startup>.cht` members is also supported; a game's own loose file wins over its `cht.tar` member. The archive can be on any drive, MMCE card or network share, not only the game's; the first one found is used. Each cheat file corresponds to a specific game and must be stored in the `CHT` directory on your device.
 Cheats are structured as hexadecimal codes, with proper headers as descriptions to identify their function.
 You can activate cheats via OPL's graphical interface. Open the game's settings, enable cheats and select the desired mode.
 
@@ -1009,7 +1011,7 @@ RiptOPL is intended to work with these maintained companion tools:
 - **[udpfs-server](https://github.com/YouKnow-sys/udpfs-server)** by **[YouKnow-sys](https://github.com/YouKnow-sys)** — the same idea **from a phone**: an Android app that shares folders and disk images to the PS2 over **UDPFS**, found by broadcast so there is no server address to type in on the console. Works over a router or a direct cable. Built on **[udpfsd](https://github.com/pcm720/udpfsd)** by **[pcm720](https://github.com/pcm720)**; MIT licensed. An `android-udpfs-server.url` shortcut ships in installable packages.
 - **[OrbitPS2 Manager](https://github.com/Luden02/OrbitPS2-Manager)** by **[Luden](https://github.com/Luden02)** — cross-platform PC library manager for importing discs, artwork/screenshots, ZSO compression, per-game settings and VMC management.
 - **[OPL PS1 AIO Converter GUI](https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI)** by **[shaan](https://github.com/shaanhomebrew-cloud)** — Windows all-in-one PS1/POPStarter preparation tool for converting BIN/CUE backups to VCDs and installing them to USB, MX4SIO, MMCE, iLink, exFAT HDD, SMB and APA internal HDD.
-- **[xeRAbora](https://github.com/hacan359/xerabora)** by **[hacan359](https://github.com/hacan359)** — the PC client for **[RetroAchievements](https://retroachievements.org/)** on real PS2 hardware. Client: **[v2.8.0](https://github.com/hacan359/xerabora/releases/tag/v2.8.0)**; v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work. RiptOPL's RA build reads both clients' watch lists and keeps the snapshot-only Mode 6 behavior. After updating both the loader and client, run **RA: check game support** again for every game you play. xeRAbora runs rcheevos, talks to the [RetroAchievements](https://retroachievements.org/) servers and unlocks the achievements. It also builds the per-game watch list the console needs. Shipped as a shortcut inside `RIPTOPL-RetroAchievements-<version>.zip`; MIT licensed. RiptOPL’s RA stabilization on real hardware was driven by **[oMrRexD](https://github.com/oMrRexD)**, whose PRs #702–#705 fixed the ee_core stack squeeze, MMCE DEV9 path, cold-launch networking and settings placement.
+- **[xeRAbora](https://github.com/hacan359/xerabora)** by **[hacan359](https://github.com/hacan359)** — the PC client for **[RetroAchievements](https://retroachievements.org/)** on real PS2 hardware. Client: **[v3.0.0](https://github.com/hacan359/xerabora/releases/tag/v3.0.0)**; v2.8.0, v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work. RiptOPL's RA build reads both clients' watch lists and keeps the snapshot-only Mode 6 behavior. The console side of v3.0.0 (more chains, operations, sending only what changed) goes back to **[croissantpigbear](https://github.com/croissantpigbear)**'s fork of Open PS2 Loader. After updating both the loader and client, run **RA: check game support** again for every game you play. xeRAbora runs rcheevos, talks to the [RetroAchievements](https://retroachievements.org/) servers and unlocks the achievements. It also builds the per-game watch list the console needs. Shipped as a shortcut inside `RIPTOPL-RetroAchievements-<version>.zip`; MIT licensed. RiptOPL’s RA stabilization on real hardware was driven by **[oMrRexD](https://github.com/oMrRexD)**, whose PRs #702–#705 fixed the ee_core stack squeeze, MMCE DEV9 path, cold-launch networking and settings placement.
 - **[OPL HTTP PC server](https://github.com/Docmine17/Open-PS2-Loader-HTTP)** by **[Docmine17](https://github.com/Docmine17)** — the PC side of RiptOPL’s **HTTP** protocol: a small static HTTP server with byte-range support that serves your `games.csv` catalog and streams the ISOs themselves. RiptOPL works with it **unmodified** — no new API, no catalog conversion, no changed folder layout — with host conformance checks against the upstream server.
 - **[PS2RD CHT Manager](https://github.com/TheRealNextria/PS2RD-CHT-Manager)** by **[TheRealNextria](https://github.com/TheRealNextria)** — PC manager for the PS2RD `.cht` cheat files RiptOPL reads from your device's `CHT` folder. A `PS2RD-CHT-Manager.url` shortcut ships in installable packages.
 - **[Ember](https://github.com/Gageformer/Ember)** by **[Gageformer](https://github.com/Gageformer)** — a PS1 emulator that runs natively on the PS2, used as RiptOPL's **second PS1 core** alongside [POPSTARTER](https://www.psx-place.com/resources/popstarter.683/). Unlike the others this one is not just a shortcut: an `EMBER/` folder ships **inside** the release package, ready to drop onto a device. It is bundled unmodified under the Ember Licence 1.0 (`EMBER/LICENSE.txt` in the package); releases: <https://github.com/Gageformer/Ember/releases>.
@@ -1068,7 +1070,7 @@ With special and sincere thanks to:
 - **[bbsan2k](https://github.com/bbsan2k)** — for the **MMCE (Memory Card Mass Storage) protocol** that makes SD-via-memory-card
   loading through the PS2's memory-card slot possible. OPL's MMCE support builds directly on it.
 - **[hacan359 (yoba)](https://github.com/hacan359)** — for **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) on real PS2 hardware** and the
-  **[xeRAbora PC client (v2.8.0)](https://github.com/hacan359/xerabora/releases/tag/v2.8.0)** (MIT). The console identifies the
+  **[xeRAbora PC client (v3.0.0)](https://github.com/hacan359/xerabora/releases/tag/v3.0.0)** (MIT). The console identifies the
   game and streams the memory addresses its achievements watch; [xeRAbora](https://github.com/hacan359/xerabora) handles rcheevos, the
   [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) service, and login. RiptOPL implements the published wire protocol in its
   `RIPTOPL-RetroAchievements-*.zip` build, which includes a shortcut to xeRAbora.

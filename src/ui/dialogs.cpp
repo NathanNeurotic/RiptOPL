@@ -2426,35 +2426,39 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"crazyc - danielnuld - darkladark - Davood TiTaN - dlanor", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"crazyc - croissantpigbear - danielnuld - darkladark", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Docmine17 - doctorxyz - El_Patas - eliminator1403 - EP", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Davood TiTaN - dlanor - Docmine17 - doctorxyz - El_Patas", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Eric Young - Ethyls - Eugene Plotnikov - FifthFox", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"eliminator1403 - EP - Eric Young - Ethyls", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"fjtrujy - freergam3r - Gageformer - GDX-X - gledson999", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Eugene Plotnikov - FifthFox - fjtrujy - freergam3r", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"gnaomo - hacan359 - hominem.te.esse - icyson55 - ifcaro", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Gageformer - GDX-X - gledson999 - gnaomo - hacan359", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Immersion95 - Irfanlesnar - israpps - izdubar", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hominem.te.esse - icyson55 - ifcaro - Immersion95", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Jay-Jay-OPL - jennyjan107-web - jimmikaelkael - Joivsami", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Irfanlesnar - israpps - izdubar - Jay-Jay-OPL", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jolek - Kev-J - kr_ps2 - KrahJohlito - krHACKen", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jennyjan107-web - jimmikaelkael - Joivsami - jolek", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Kev-J - kr_ps2 - KrahJohlito - krHACKen", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},

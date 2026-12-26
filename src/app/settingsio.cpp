@@ -45,7 +45,6 @@
 #include "include/favsupport.h"
 #include "include/folderbrowse.h" // folderDepth -- favourites suppression inside subfolders
 #include "include/mmcesupport.h"  // mmceLoadModules() -- MMCE boot branch of resolveBootDirToMass
-#include "include/tar.h"          // tarInvalidate -- re-arm the .tar probe on a settings apply
 #include "include/vcdsupport.h"
 #include "include/cuesupport.h" // cueIsCueEntry -- a PS1 row names its own core   // VCD display naming + POPSTARTER launch helpers
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
@@ -2629,16 +2628,11 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
     // NO padRumbleFlush() here, deliberately: _loadConfig() reaches applyConfig from the IO
     // worker, and every libpad call in pad.c is GUI-thread-only (see guiHandleDeferedIO's note).
     // The GUI-thread callers that need a flush do it themselves before calling in.
-    // A deliberate settings apply may make new art available, so clear the .tar "no archive
-    // anywhere" latch and let it be probed once more. That latch (tar.c s_inactive[]) is write-once
-    // and process-wide with no self-clearing path, so without this a user who boots with the loader
-    // already ON and no archive present -- then plugs one in -- keeps getting nothing until a
-    // reboot. Theme Settings also re-arms the probe when the archive toggle changes.
+    // A deliberate settings apply may make new art available: ask again for what was missing.
     // Gate archive and directory index invalidation on full device refresh (skipDeviceRefresh == 0).
     // Pure theme/color UI switches (skipDeviceRefresh == 1) keep the indices warm in memory (issue #488)
     // so returning to List Mode does not re-probe USB 1.1 storage.
     if (skipDeviceRefresh == 0) {
-        tarInvalidate(TAR_KIND_ART);
         cacheInvalidateFailMemo();
         artIndexInvalidate(); // a full settings apply is the user's own "I changed something, look again"
     }

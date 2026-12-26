@@ -17,6 +17,9 @@ empty or over CHT_TAR_MEMBER_MAX, and a loose file whose open() fails with EACCE
 "absent": SMB answers a missing file with -EIO, so counting it would prompt on every cheats-for-all-
 games launch from a share.
 
+A search that finds no cht.tar on any device stops the archive engine until tarClose(). A share or a drive can come
+after that, so every start has to look again: the scripted engine below stays stopped the same way.
+
 This compiles sbCheatLogAppend and sbLoadCheats on the host with the tar engine, the .cht parser
 and open() replaced by a scripted device, and checks every combination that matters.
 """
@@ -75,7 +78,14 @@ static int GetCheatsEnabled(void) { return 1; }
 static void guiManageCheats(config_set_t *c) { (void)c; }
 static void cheatConfigLoadSelections(config_set_t *c) { (void)c; }
 static const char *tarGetDevicePrefix(TarKind k) { (void)k; return "mass0:"; }
-static TarEntryBase *tarFind(TarKind k, const char *name) { (void)k; return (tarPresent && strstr(name, ".cht")) ? &tarEntry : NULL; }
+static int tarStopped;
+static int tarClose(TarKind k) { (void)k; tarStopped = 0; return 0; }
+static TarEntryBase *tarFind(TarKind k, const char *name)
+{
+    (void)k;
+    tarStopped |= !tarPresent;
+    return (!tarStopped && strstr(name, ".cht")) ? &tarEntry : NULL;
+}
 static u32 tarRead(TarKind k, const TarEntryBase *e, void *dst, u32 n) { (void)k; (void)e; memset(dst, 'x', n); return n; }
 static int load_cheats_buf(const char *buf) { (void)buf; return tarParse; }
 static int isUpper(const char *p) { size_t n = strlen(p); return n >= 3 && !strcmp(p + n - 3, "CHT"); }

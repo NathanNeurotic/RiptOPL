@@ -1,6 +1,6 @@
 # VMC creation and recovery
 
-Virtual memory cards are file-backed PS2 save cards. Per-game VMC settings select the card name and slot; an existing card should be preserved rather than recreated as a first diagnostic. See [the VMC guide](https://nathanneurotic.github.io/RiptOPL/vmc.html) for configuration and supported devices.
+Virtual memory cards are file-backed PS2 save cards. Per-game VMC settings select the card name and slot; an existing card should be preserved rather than recreated as a first diagnostic. On RiptOPL's own core, the same card chosen for both slots goes into slot 1 only; slot 2 then uses the real memory card. Names count as the same when they differ only in upper and lower case (except on a PFS partition of the internal drive) or only after their first 31 bytes. See [the VMC guide](https://nathanneurotic.github.io/RiptOPL/vmc.html) for configuration and supported devices.
 
 ## Failed creation versus layout warnings
 
@@ -16,7 +16,7 @@ On FAT32/exFAT BDM storage the native core finds a card through the same fragmen
 
 Native launch warnings distinguish a card in too many pieces from a disk address the core cannot reach (past 128 GiB on an internal drive whose 48-bit support is not confirmed; no other limit), an unavailable layout query, and a PFS mapping that exceeds the native block-table limit. A read or mapping error is not proof of fragmentation. Rejected cards stay inactive; accepting the prompt uses the physical memory card in the named slot, and declining returns to the menu. Existing VMC files and saves are not modified by these checks.
 
-Neutrino's BDM mapper supports multiple extents and shares a 64-fragment budget across the game and cards in the bundled runtime. If that combined count exceeds the limit, the prompt reports the current count and asks whether to skip the named VMC and use the physical memory card in that slot. Even a contiguous VMC can exceed the budget when the game already uses all 64 entries. Declining returns to the menu. The native core has its own table (above). APA/PFS VMC backing is not available under bundled Neutrino. Record the selected core and exact failure stage.
+Neutrino emulates a VMC in slot 1 only; one set for slot 2 is left out with a message. Its BDM mapper supports multiple extents and shares a 64-fragment budget across the game and the card in the bundled runtime. If that combined count exceeds the limit, the prompt reports the current count and asks whether to skip the named VMC and use the physical memory card in that slot. Even a contiguous VMC can exceed the budget when the game already uses all 64 entries. Declining returns to the menu. The native core has its own table (above). APA/PFS VMC backing is not available under bundled Neutrino. Record the selected core and exact failure stage.
 
 Report card size/path, PS2 model, exact build, device, filesystem, VMC/PADEMU state, error text, and whether the same unchanged file works after restart. An already expanded Custom ELF path from older config save behavior must be re-entered after updating; repeated save/reload should preserve it after #885.
 

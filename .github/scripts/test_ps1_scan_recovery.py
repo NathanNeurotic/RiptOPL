@@ -12,6 +12,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 eth = (ROOT / 'src/sources/ethsupport.cpp').read_text(encoding='utf-8')
 udp = (ROOT / 'src/sources/udpfssupport.cpp').read_text(encoding='utf-8')
+
+# Covers asked for before the share was there (Favorites, art.tar) are asked for again once it is.
+connected = eth.split('void EthSupport::initSmb(void)', 1)[1].split('if (gNetworkStartup == 0) {', 1)[1].split('} else if', 1)[0]
+assert 'cacheInvalidateFailMemo();' in connected, 'an SMB or NFS share that connects must re-open missing covers'
 header = (ROOT / 'include/ethsupport.h').read_text(encoding='utf-8')
 
 

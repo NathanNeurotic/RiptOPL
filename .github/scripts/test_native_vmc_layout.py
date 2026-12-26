@@ -80,7 +80,9 @@ static int fileXioIoctl2(int fd, int command, void *arg, int arglen, void *out, 
 static int sysCheckVMC(const char *prefix, const char *sep, const char *name, int size, vmc_superblock_t *sb) {
     (void)prefix; (void)sep; assert(size==0); memset(sb,0,sizeof(*sb)); return sizes[slot(name)];
 }
-static void configGetVMC(config_set_t *cfg, char *name, int length, int i) { (void)cfg; snprintf(name,length,"%s",names[i]); }
+static void configGetVMC(config_set_t *cfg, char *name, int length, int i, bool once=false) {
+    (void)cfg; snprintf(name,length,"%s",once && i==1 && !strcasecmp(names[0],names[1]) ? "" : names[i]);
+}
 static const char *_l(int id) {
     switch(id) {
         case _STR_ERR_VMC_CONTINUE: return "invalid %s slot %d";
@@ -217,7 +219,15 @@ int main(void) {
     assert(!bdm_slot(0).active && !bdm_slot(1).active);
     reset(); sizes[0]=0; strcpy(names[1],"card1"); run_bdm();
     assert(finished && prompts==1 && strstr(messages[0],"invalid") && mapped(1));
+    /* the same card in both slots: only slot 1 has it, and no entry is kept free for slot 2 */
+    reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-1,100); strcpy(names[1],"CARD0"); run_bdm();
+    assert(finished && prompts==0 && mapped(0) && !bdm_slot(1).active && opens[0]==1 && used==BDM_MAX_FRAGS);
+    reset(); sizes[0]=0; strcpy(names[1],"CARD0"); run_bdm(); /* slot 1 cannot use it: slot 2 asks for itself */
+    assert(finished && prompts==2 && !bdm_slot(0).active && !bdm_slot(1).active);
     reset(); run_hdd(); assert(finished && hdd_slot(0).active && !hdd_slot(1).active && prompts==0);
+    reset(); strcpy(names[1],"card0"); run_hdd(); assert(prompts==0 && hdd_slot(0).active && !hdd_slot(1).active);
+    reset(); strcpy(names[1],"CARD0"); run_hdd(); assert(prompts==0 && hdd_slot(0).active && hdd_slot(1).active); // two cards on PFS
+    reset(); maps[0]=-EIO; strcpy(names[1],"card0"); run_hdd(); assert(prompts==2 && !hdd_slot(0).active && !hdd_slot(1).active);
     reset(); maps[0]=-ENOMEM; run_hdd(); assert(!hdd_slot(0).active && strstr(messages[0],"maplimit"));
     reset(); maps[0]=-EIO; run_hdd(); assert(!hdd_slot(0).active && strstr(messages[0],"unknown"));
     reset(); maps[0]=0; run_hdd(); assert(!hdd_slot(0).active && strstr(messages[0],"unknown"));

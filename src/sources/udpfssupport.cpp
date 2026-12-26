@@ -18,6 +18,7 @@
 #include "include/textures.h"
 #include "include/texcache.h"
 #include "include/artindex.h"
+#include "include/tar.h"
 #include "include/ioman.h"
 #include "include/system.h"
 #include "include/diaglog.h"
@@ -369,6 +370,8 @@ void UdpfsSource::init(item_list_t *itemList)
     udpfsPs1ScanRetries = 0;
     udpfsArtCaseIndex = 0;
     udpfsArtCaseChecked = 0;
+    tarSetUdpfsArtFolder(udpfsArtCaseNames[0]);
+    tarInvalidate(TAR_KIND_ART);
     // The games live directly at the device root; no share/prefix to prepend (unlike SMB).
     snprintf(udpfsPrefix, sizeof(udpfsPrefix), "udpfs:/");
     gUdpfsSupport.resetScanState();
@@ -631,6 +634,8 @@ static void udpfsDiscoverArtFolder(const UdpfsAssetNames *names)
 
     udpfsArtCaseChecked = 1;
     udpfsArtCaseIndex = chosen;
+    tarSetUdpfsArtFolder(udpfsArtCaseNames[chosen]);
+    tarInvalidate(TAR_KIND_ART);
     cacheInvalidateFailMemo();
     // No art index to drop: UDPFS folders are never listed (artindex.cpp notIndexed), and dropping every
     // other device's listing here only made the next HDD or USB cover sweep its ART folder again.
@@ -1144,6 +1149,9 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     // write saves to it in game. udpfsd refuses a write open on a read-only share or a file already
     // open elsewhere: that card is then offered to be skipped, as a bad card is above.
     for (vmc_id = 0; vmc_id < 2; vmc_id++) {
+        // Slot 1 has this card open already (ConfigSet::getVMC).
+        if (vmc_id == 1 && vmc_infos[0].active && !strcasecmp(vmc_name[0], vmc_name[1]))
+            memset(&vmc_infos[1], 0, sizeof(vmc_infos[1]));
         if (vmc_infos[vmc_id].active) {
             char vmc_path[256];
             snprintf(vmc_path, sizeof(vmc_path), "%sVMC/%s.bin", udpfsPrefix, vmc_name[vmc_id]);

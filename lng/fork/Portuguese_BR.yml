@@ -621,7 +621,7 @@ translations:
   HINT_NARGS_ATA0: "Arquivo de imagem de um HD de PS2, para jogos que usam um. Deixe-o no próprio dispositivo do jogo e digite ali o caminho, como HDD/hdd0.img. Não é possível para jogos no HD interno, SMB ou NFS."
   HINT_NARGS_ATA0ID: "Arquivo de identificação do HD virtual. Os jogos não precisam dele, só programas que verificam se o HD é original, como o HDD-OSD."
   HINT_NARGS_ATA1: "Imagem de um segundo HD. O Neutrino a aceita, mas por enquanto só usa o primeiro."
-  HINT_NARGS_EXTRA: Outras opções do Neutrino, separadas por espaços, enviadas depois de tudo acima. O RiptOPL sempre adiciona -bsd e -dvd para a unidade e a ISO do jogo, -mc0 e -mc1 para as VMCs dele, -gsm para o modo de vídeo dele, e os modos de compatibilidade próprios do jogo. Uma opção com linha própria acima (como -logo) vai para essa linha ao salvar, e continua sendo enviada.
+  HINT_NARGS_EXTRA: Outras opções do Neutrino, separadas por espaços, enviadas depois de tudo acima. O RiptOPL sempre adiciona -bsd e -dvd para a unidade e a ISO do jogo, -mc0 para a VMC dele no slot 1, -gsm para o modo de vídeo dele, e os modos de compatibilidade próprios do jogo. Uma opção com linha própria acima (como -logo) vai para essa linha ao salvar, e continua sendo enviada.
   NETBOOT_RESTART_NOW: O protocolo de rede muda depois de reiniciar. Salvar as configurações e reiniciar o OPL agora?
   HINT_GSM_DEFAULTS_BUTTON: As correções de modo de vídeo que todo jogo recebe, a não ser que tenha as próprias configurações GSM.
   HINT_MMCE_SETTINGS_BUTTON: Slot, bootcard do IGR, GameID e opções de tempo para o MMCE.
@@ -1142,3 +1142,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Inicia os DS4 falsos como um PC faz. Definida globalmente, também vale para os menus do RiptOPL."
   EMBER_MMCE_GAMEID: "GameID do Ember para MMCE"
   HINT_EMBER_MMCE_GAMEID: "Os jogos do Ember também enviam o GameID aos cartões MMCE escolhidos em Enviar GameID ao Iniciar, que então trocam para o cartão de memória desse jogo. Não é preciso enquanto o Ember salvar nos próprios arquivos de cartão."
+  NEUTRINO_VMC_SLOT2: "O Neutrino não consegue usar um VMC no slot 2 -- iniciando sem ele."

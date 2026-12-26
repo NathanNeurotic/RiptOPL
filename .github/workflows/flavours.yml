@@ -310,6 +310,8 @@ jobs:
         run: python3 .github/scripts/test_sio2man_hooks.py
       - name: Check per-game parental lock and test/autolaunch paths
         run: python3 .github/scripts/test_game_parental_lock.py
+      - name: Check that Neutrino gets a VMC for slot 1 only
+        run: python3 .github/scripts/test_neutrino_vmc_slot2.py
       - name: Check Neutrino VMC fragment budget recovery and Beat Down title compat defaults
         run: python3 .github/scripts/test_issues_830_831.py
       - name: Check OPL core launch separates fragment-map failure, empty file and fragmentation

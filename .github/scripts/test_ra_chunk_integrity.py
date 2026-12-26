@@ -23,6 +23,7 @@ program = r'''
 #include <algorithm>
 #include <climits>
 #include "include/ranet.h"
+#include "modules/network/common/ra_watch.h"
 struct sockaddr_in { struct {unsigned int s_addr;} sin_addr; };
 struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 constexpr int RA_CHUNK=896, RA_WAIT_ROUNDS=20, RA_WAIT_PAUSE_MS=500, RA_WAIT_SILENT=4, RA_LINK_BUSY=-8, RA_LINK_MSTACK=0x10000;
@@ -36,7 +37,7 @@ static void raHashStep(const char*) {}
 static std::vector<std::string> replies;
 static std::vector<unsigned char> published;
 static int cursor, parsed, files, writes, closes, disconnected, parserResult=1, guards, shortWrite;
-static bool reserved;
+static bool reserved, patched;
 int Ranet::nicReserved() {return reserved;}
 int Ranet::openPcLink(char *address,int,unsigned char ip[4]) {strcpy(address," 192.168.1.10 18195");memset(ip,0,4);return reserved ? RA_LINK_BUSY : 7;}
 void Ranet::broadcastTarget(sockaddr_in *to) {to->sin_addr.s_addr=~0u;}
@@ -45,6 +46,8 @@ void Ranet::forgetPeer() {}
 void Ranet::rememberPeer(unsigned int) {}
 int Ranet::ask(int, sockaddr_in*, const char *req, char *out, int max, int attempts) {
     assert(attempts == (!strncmp(req, "RAG1 ", 5) && gRAMode == RA_MODE_XERABORA ? 60 : 12));
+    if(!strncmp(req,"RAQ1 ",5)) // xeRAbora is told what this build follows, always the same
+        assert(!strcmp(strstr(req," 18195")+6,gRAMode==RA_MODE_CADUCEUS ? "" : patched ? " 12345678 1 1440 1" : " 00000000 0 1440 1"));
     if(cursor==(int)replies.size())return -1;
     const auto &reply=replies[cursor++];assert(reply.size()<(unsigned)max);
     memcpy(out,reply.data(),reply.size());out[reply.size()]=0;return reply.size();
@@ -122,14 +125,15 @@ int main() {
     reset();announce(1,1);chunk(0,"a");assert(transfer()==0 && !guards);
     const char *hash="0123456789abcdef0123456789abcdef";
     const RaPatchRequest patch{1,0x12345678,1};
-    reset();announce(1,1);chunk(0,"x");
+    reset();announce(1,1);chunk(0,"x");patched=true;
     assert(client.askPc(hash,"SLUS_123.45","mass0:/",nullptr,0,nullptr,0,&patch)==0);
+    patched=false;
     assert(!parsed && !files && published[0]=='x');
     reset();announce(1,1);chunk(0,"a");assert(client.askPc(hash,"P0123456789abcd","smb0:",nullptr,0,nullptr,0)==0 && guards==1);
     reset();announce(1,1);chunk(0,"a");shortWrite=1;assert(client.askPc(hash,"P0123456789abcd","smb0:",nullptr,0,nullptr,0)==0 && !guards);
     puts("PASS: actual Ranet transfer refuses gaps/counts/truncation/invalid lists and preserves binary whitespace");
 }
-'''.replace("@HELPER@", helper).replace("@FUNCTION@", function("int Ranet::askPc(") + function("int Ranet::raqAsk("))
+'''.replace("@HELPER@", helper).replace("@FUNCTION@", function("static void listRequest(") + function("int Ranet::askPc(") + function("int Ranet::raqAsk("))
 
 with tempfile.TemporaryDirectory() as directory:
     cpp, exe = Path(directory) / "transfer.cpp", Path(directory) / "transfer"

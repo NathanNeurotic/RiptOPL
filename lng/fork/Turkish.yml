@@ -620,7 +620,7 @@ translations:
   HINT_NARGS_ATA0: "HDD kullanan oyunlar için bir PS2 sabit diskinin görüntü dosyası. Oyunun kendi aygıtında tutun ve oradaki yolunu girin, örneğin HDD/hdd0.img. Dahili HDD, SMB veya NFS'deki oyunlarda kullanılamaz."
   HINT_NARGS_ATA0ID: "Sanal HDD'nin kimlik dosyası. Oyunlar buna ihtiyaç duymaz, yalnızca HDD-OSD gibi orijinal diski denetleyen yazılımlar duyar."
   HINT_NARGS_ATA1: "İkinci bir sabit diskin görüntüsü. Neutrino bunu kabul eder ama şimdilik yalnızca ilkini çalıştırır."
-  HINT_NARGS_EXTRA: Diğer Neutrino bayrakları, boşluklarla ayrılmış, yukarıdaki her şeyden sonra gönderilir. RiptOPL her zaman oyunun sürücüsü ve ISO'su için -bsd ve -dvd, VMC'leri için -mc0 ve -mc1, video modu için -gsm ve oyunun kendi uyumluluk modlarını ekler. Yukarıda kendi satırı olan bir bayrak (-logo gibi) kaydedildiğinde o satıra taşınır ve yine gönderilir.
+  HINT_NARGS_EXTRA: Diğer Neutrino bayrakları, boşluklarla ayrılmış, yukarıdaki her şeyden sonra gönderilir. RiptOPL her zaman oyunun sürücüsü ve ISO'su için -bsd ve -dvd, 1. yuvadaki VMC'si için -mc0, video modu için -gsm ve oyunun kendi uyumluluk modlarını ekler. Yukarıda kendi satırı olan bir bayrak (-logo gibi) kaydedildiğinde o satıra taşınır ve yine gönderilir.
   NETBOOT_RESTART_NOW: Ağ protokolü yeniden başlatmadan sonra değişir. Ayarlar kaydedilip OPL şimdi yeniden başlatılsın mı?
   HINT_GSM_DEFAULTS_BUTTON: Kendi GSM ayarları olmadıkça her oyunun aldığı video modu düzeltmeleri.
   HINT_MMCE_SETTINGS_BUTTON: MMCE için yuva, IGR bootcard, GameID ve zamanlama seçenekleri.
@@ -1144,3 +1144,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Sahte DS4'leri bir PC'nin yaptığı gibi başlatır. Genel ayarda RiptOPL menülerinde de geçerlidir."
   EMBER_MMCE_GAMEID: "Ember GameID'sini MMCE'ye gönder"
   HINT_EMBER_MMCE_GAMEID: "Ember oyunları da GameID'lerini Başlatırken GameID gönder altında seçilen MMCE kartlarına gönderir, kartlar da o oyunun hafıza kartına geçer. Ember kendi kart dosyalarına kaydettiği sürece gerekmez."
+  NEUTRINO_VMC_SLOT2: "Neutrino 2. yuvada VMC kullanamaz -- o VMC olmadan başlatılıyor."

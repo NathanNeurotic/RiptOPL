@@ -631,7 +631,7 @@ translations:
   HINT_NARGS_ATA0: "Billedfil af en PS2-harddisk, til spil, der bruger en. Læg den på spillets egen enhed, og skriv stien dér, f.eks. HDD/hdd0.img. Kan ikke bruges til spil på den interne HDD, SMB eller NFS."
   HINT_NARGS_ATA0ID: "ID-fil til den virtuelle HDD. Spil har ikke brug for den, kun programmer, der kræver en original harddisk, f.eks. HDD-OSD."
   HINT_NARGS_ATA1: "Billede af en harddisk nummer to. Neutrino accepterer det, men kører indtil videre kun den første."
-  HINT_NARGS_EXTRA: Andre Neutrino-flag, adskilt af mellemrum, sendt efter alt ovenfor. RiptOPL tilføjer altid -bsd og -dvd for spillets drev og ISO, -mc0 og -mc1 for dets VMC'er, -gsm for dets videotilstand og spillets egne kompatibilitetstilstande. Et flag med sin egen række ovenfor (som -logo) flyttes til den række, når du gemmer, og sendes stadig.
+  HINT_NARGS_EXTRA: Andre Neutrino-flag, adskilt af mellemrum, sendt efter alt ovenfor. RiptOPL tilføjer altid -bsd og -dvd for spillets drev og ISO, -mc0 for dets VMC i plads 1, -gsm for dets videotilstand og spillets egne kompatibilitetstilstande. Et flag med sin egen række ovenfor (som -logo) flyttes til den række, når du gemmer, og sendes stadig.
   NETBOOT_RESTART_NOW: Netværksprotokollen ændres efter en genstart. Gem indstillingerne, og genstart OPL nu?
   HINT_GSM_DEFAULTS_BUTTON: Rettelser af videotilstand, som hvert spil får, medmindre det har sine egne GSM-indstillinger.
   HINT_MMCE_SETTINGS_BUTTON: Stik, IGR bootcard, GameID og timingindstillinger for MMCE.
@@ -1155,3 +1155,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Starter falske DS4'er, som en pc gør. Sat globalt gælder det også i RiptOPL's menuer."
   EMBER_MMCE_GAMEID: "Ember-GameID til MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember-spil sender også deres GameID til de MMCE-kort, der er valgt under Send GameID ved start, og de skifter så til det spils memorykort. Ikke nødvendigt, så længe Ember gemmer i sine egne kortfiler."
+  NEUTRINO_VMC_SLOT2: "Neutrino kan ikke bruge en VMC i plads 2 -- starter uden."

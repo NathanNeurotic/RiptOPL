@@ -199,6 +199,11 @@ int main(void)
 }
 """
 
+# A search that finds no patches.tar stops the archive engine until tarClose(); a share or a drive can come later.
+loader = (ROOT / "src/sources/pnachload.cpp").read_text(encoding="utf-8").split("int sbLoadPnachPatches(", 1)[1]
+assert "tarClose(TAR_KIND_PATCHES);" in loader.split("tarLoadFromAnyDevice(TAR_KIND_PATCHES)", 1)[0], \
+    "sbLoadPnachPatches must look for patches.tar again at every start"
+
 patches_src = PATCHES_C.read_text(encoding="utf-8")
 start_idx = patches_src.index("static int pnach_path_matches(")
 end_idx = patches_src.index("void apply_patches(")

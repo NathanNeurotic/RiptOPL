@@ -68,7 +68,7 @@ static struct buffers
     struct packet to_ee __attribute__((aligned(16)));
     uint32_t rx_scratch[FRAME_MAX / 4u] __attribute__((aligned(16)));
     struct packet rx_ring[2];
-} *bufs;
+} * bufs;
 #define rpc_buffer   (bufs->rpc)
 #define state_buffer (bufs->state)
 #define ee_tx        (bufs->ee_tx)

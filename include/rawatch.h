@@ -32,7 +32,7 @@ public:
     void clearWatchList();
 
 private:
-    /* Normalize validated RANL/RAN2 nodes; false rejects the entire watch list. */
+    /* Normalize validated RANL/RAN2/RAN3 nodes; false rejects the entire watch list. */
     bool takeNodes(const void *nodes, unsigned int count, unsigned int magic);
 
     unsigned int watchList_[RA_WATCH_MAX] = {};

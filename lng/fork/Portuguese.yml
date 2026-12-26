@@ -618,7 +618,7 @@ translations:
   HINT_NARGS_ATA0: "Ficheiro de imagem de um disco rígido PS2, para jogos que usam um. Guarde-o no próprio dispositivo do jogo e introduza aí o caminho, por exemplo HDD/hdd0.img. Não é possível para jogos no HDD interno, SMB ou NFS."
   HINT_NARGS_ATA0ID: "Ficheiro de identificação do disco virtual. Os jogos não precisam dele, só programas que verificam se o disco é original, como o HDD-OSD."
   HINT_NARGS_ATA1: "Imagem de um segundo disco rígido. O Neutrino aceita-a, mas por agora só usa o primeiro."
-  HINT_NARGS_EXTRA: Outras opções do Neutrino, separadas por espaços, enviadas depois de tudo acima. O RiptOPL sempre adiciona -bsd e -dvd para a unidade e a ISO do jogo, -mc0 e -mc1 para as VMCs dele, -gsm para o modo de vídeo dele, e os modos de compatibilidade próprios do jogo. Uma opção com linha própria acima (como -logo) vai para essa linha ao guardar, e continua sendo enviada.
+  HINT_NARGS_EXTRA: Outras opções do Neutrino, separadas por espaços, enviadas depois de tudo acima. O RiptOPL sempre adiciona -bsd e -dvd para a unidade e a ISO do jogo, -mc0 para a VMC dele no slot 1, -gsm para o modo de vídeo dele, e os modos de compatibilidade próprios do jogo. Uma opção com linha própria acima (como -logo) vai para essa linha ao guardar, e continua sendo enviada.
   NETBOOT_RESTART_NOW: O protocolo de rede muda depois de reiniciar. Guardar as definições e reiniciar o OPL agora?
   HINT_GSM_DEFAULTS_BUTTON: As correções de modo de vídeo que todo jogo recebe, a não ser que tenha as próprias definições GSM.
   HINT_MMCE_SETTINGS_BUTTON: Slot, bootcard do IGR, GameID e opções de tempo para o MMCE.
@@ -1144,3 +1144,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Inicia os comandos DS4 falsos como um PC faz. Definida globalmente, também se aplica aos menus do RiptOPL."
   EMBER_MMCE_GAMEID: "GameID do Ember para MMCE"
   HINT_EMBER_MMCE_GAMEID: "Os jogos do Ember também enviam o seu GameID aos cartões MMCE escolhidos em Enviar GameID ao Lançar, que mudam então para o cartão de memória desse jogo. Não é preciso enquanto o Ember guardar nos seus próprios ficheiros de cartão."
+  NEUTRINO_VMC_SLOT2: "O Neutrino não consegue usar um VMC no slot 2 -- a iniciar sem ele."

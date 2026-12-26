@@ -18,8 +18,8 @@
 
   Protocol (xeRAbora v0.1.0-alpha.15 protocol v1 with pointer chain extension):
     console -> "RAP1 <own-ip> <own-port>"                    (discovery)
-    PC      -> "RAO1 OK <client>/<version>"
-    console -> "RAQ1 <hash32> <serial> <own-ip> <own-port>"
+    PC      -> "RAO1 OK <client>/<version> [changes]"
+    console -> "RAQ1 <hash32> <serial> <own-ip> <own-port> [<crc> <kinds> <chains> <ops>]"
     PC      -> "RAA1 OK <bytes> <chunks> [<achievements> <title>]",
                "RAA1 WAIT" or "RAA1 NO"
     console -> "RAG1 <hash32> <chunk-index> <own-ip> <own-port>"
@@ -106,6 +106,7 @@
 #include <time.h> /* clock(): round trip of the link test */
 
 #include "modules/network/common/ra_client.h"
+#include "modules/network/common/ra_watch.h"
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> /* fileXioDevctl: the mstack: link */
 
@@ -634,6 +635,18 @@ struct PadHoldGuard
     ~PadHoldGuard() { padRelease(); }
 };
 
+/* RAQ1. xeRAbora also reads the patches wanted (0 for none) and, from 3.0.0, what this build follows: so
+   many pointer chains, and operation nodes, for a PS2 game; a PS1 one gets 256 and no operations. It builds
+   the list anew when that changes, so every ask to it says the same. */
+static void listRequest(char *req, size_t size, const char *hash, const char *serial, const char *myaddr,
+                        unsigned int checksum = 0, unsigned int kinds = 0)
+{
+    if (gRAMode == RA_MODE_XERABORA && myaddr[0] != '\0')
+        snprintf(req, size, "RAQ1 %s %s%s %08X %X %d 1", hash, serial, myaddr, checksum, kinds, RA_NODE_MAX);
+    else
+        snprintf(req, size, "RAQ1 %s %s%s", hash, serial, myaddr);
+}
+
 int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
                  char *info, int infosz, char *info2, int info2sz, const RaPatchRequest *patch)
 {
@@ -673,7 +686,7 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
         }
         broadcastTarget(&to);
         to.sin_addr.s_addr = patch->host; // Use the same companion that offered these kinds.
-        snprintf(req, sizeof(req), "RAQ1 %s %s%s %08X %X", hash, serial, myaddr, patch->checksum, patch->kinds);
+        listRequest(req, sizeof(req), hash, serial, myaddr, patch->checksum, patch->kinds);
     } else {
         got = pcTarget(sock, &to, hash, rx_, sizeof(rx_));
         if (got != 0) {
@@ -681,7 +694,7 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
             return got;
         }
 
-        snprintf(req, sizeof(req), "RAQ1 %s %s%s", hash, serial, myaddr);
+        listRequest(req, sizeof(req), hash, serial, myaddr);
     }
     LOG("RA: asking the PC about %s\n", hash);
 
@@ -1052,6 +1065,8 @@ int Ranet::netTestLink(char *line1, int sz1, char *line2, int sz2)
         if (a != 0)
             snprintf(peer, sizeof(peer), "%u.%u.%u.%u", (a >> 24) & 255, (a >> 16) & 255, (a >> 8) & 255, a & 255);
 
+        if (char *word = strstr(rx + 8, " changes")) // for raudp, not for the screen
+            *word = '\0';
         snprintf(line1, sz1, _l(_STR_RA_TEST_FOUND), peer[0] ? " at " : "", peer, rx + 8);
         snprintf(line2, sz2, _l(_STR_RA_TEST_FOUND2), ms, myaddr);
     }
@@ -1202,7 +1217,7 @@ int Ranet::xeraboraIdentify(const char *hash, const char *serial, unsigned int *
     to.sin_family = AF_INET;
     to.sin_port = htons(RA_PORT);
     to.sin_addr.s_addr = *host;
-    snprintf(req, sizeof(req), "RAQ1 %s %s%s", hash, serial, myaddr);
+    listRequest(req, sizeof(req), hash, serial, myaddr);
     int result = raqAsk(sock, &to, req);
     if (result != 0) {
         disconnect(sock);
