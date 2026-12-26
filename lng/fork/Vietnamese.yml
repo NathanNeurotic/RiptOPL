@@ -660,7 +660,7 @@ translations:
   HINT_NARGS_ATA0: "Tệp ảnh của một ổ cứng PS2, cho trò chơi dùng ổ cứng. Đặt tệp trên chính thiết bị của trò chơi và nhập đường dẫn ở đó, ví dụ HDD/hdd0.img. Không dùng được cho trò chơi trên HDD trong, SMB hoặc NFS."
   HINT_NARGS_ATA0ID: "Tệp ID của HDD ảo. Trò chơi không cần, chỉ phần mềm kiểm tra ổ chính hãng mới cần, như HDD-OSD."
   HINT_NARGS_ATA1: "Ảnh của ổ cứng thứ hai. Neutrino chấp nhận nhưng hiện chỉ chạy ổ đầu tiên."
-  HINT_NARGS_EXTRA: Các cờ Neutrino khác, cách nhau bằng dấu cách, gửi sau mọi thứ ở trên. RiptOPL luôn thêm -bsd và -dvd cho ổ và ISO của trò chơi, -mc0 và -mc1 cho VMC, -gsm cho chế độ video, và các chế độ tương thích riêng của trò chơi. Cờ có dòng riêng ở trên (như -logo) sẽ chuyển vào dòng đó khi lưu, và vẫn được gửi.
+  HINT_NARGS_EXTRA: Các cờ Neutrino khác, cách nhau bằng dấu cách, gửi sau mọi thứ ở trên. RiptOPL luôn thêm -bsd và -dvd cho ổ và ISO của trò chơi, -mc0 cho VMC ở khe 1, -gsm cho chế độ video, và các chế độ tương thích riêng của trò chơi. Cờ có dòng riêng ở trên (như -logo) sẽ chuyển vào dòng đó khi lưu, và vẫn được gửi.
   NETBOOT_RESTART_NOW: Giao thức mạng sẽ đổi sau khi khởi động lại. Lưu cài đặt và khởi động lại OPL ngay?
   HINT_GSM_DEFAULTS_BUTTON: Các bản sửa chế độ video mọi trò chơi đều nhận, trừ khi nó có cài đặt GSM riêng.
   HINT_MMCE_SETTINGS_BUTTON: Khe, IGR bootcard, GameID và tùy chọn định thời cho MMCE.

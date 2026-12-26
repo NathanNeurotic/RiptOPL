@@ -614,7 +614,7 @@ translations:
   HINT_NARGS_ATA0: "Soubor s obrazem pevného disku PS2, pro hry, které ho používají. Mějte ho na zařízení samotné hry a zadejte cestu k němu, například HDD/hdd0.img. Nelze použít u her na interním HDD, SMB nebo NFS."
   HINT_NARGS_ATA0ID: "Soubor ID virtuálního HDD. Hry ho nepotřebují, jen programy, které ověřují originální disk, například HDD-OSD."
   HINT_NARGS_ATA1: "Obraz druhého pevného disku. Neutrino ho přijme, ale zatím používá jen ten první."
-  HINT_NARGS_EXTRA: Další příznaky Neutrina, oddělené mezerami, posílané po všem výše. RiptOPL vždy přidá -bsd a -dvd pro disk a ISO hry, -mc0 a -mc1 pro její VMC, -gsm pro režim videa a vlastní režimy kompatibility hry. Příznak s vlastním řádkem výše (například -logo) se při uložení přesune do toho řádku a posílá se dál.
+  HINT_NARGS_EXTRA: Další příznaky Neutrina, oddělené mezerami, posílané po všem výše. RiptOPL vždy přidá -bsd a -dvd pro disk a ISO hry, -mc0 pro její VMC ve slotu 1, -gsm pro režim videa a vlastní režimy kompatibility hry. Příznak s vlastním řádkem výše (například -logo) se při uložení přesune do toho řádku a posílá se dál.
   NETBOOT_RESTART_NOW: Síťový protokol se změní po restartu. Uložit nastavení a restartovat OPL teď?
   HINT_GSM_DEFAULTS_BUTTON: Opravy režimu videa, které dostane každá hra, pokud nemá vlastní nastavení GSM.
   HINT_MMCE_SETTINGS_BUTTON: Slot, IGR bootcard, GameID a volby časování pro MMCE.

@@ -679,7 +679,7 @@ translations:
   HINT_NARGS_ATA0: "Imagebestand van een PS2-harde schijf, voor games die er een gebruiken. Bewaar het op het apparaat van de game zelf en vul het pad daar in, zoals HDD/hdd0.img. Niet mogelijk voor games op de interne HDD, SMB of NFS."
   HINT_NARGS_ATA0ID: "ID-bestand van de virtuele HDD. Games hebben het niet nodig, alleen software die een originele schijf vereist, zoals HDD-OSD."
   HINT_NARGS_ATA1: "Image van een tweede harde schijf. Neutrino accepteert die, maar gebruikt voorlopig alleen de eerste."
-  HINT_NARGS_EXTRA: Andere Neutrino-vlaggen, gescheiden door spaties, verzonden na alles hierboven. RiptOPL voegt altijd -bsd en -dvd toe voor de schijf en ISO van de game, -mc0 en -mc1 voor de VMC's, -gsm voor de videomodus en de eigen compatibiliteitsmodi van de game. Een vlag met een eigen regel hierboven (zoals -logo) gaat bij opslaan naar die regel en wordt nog steeds verzonden.
+  HINT_NARGS_EXTRA: Andere Neutrino-vlaggen, gescheiden door spaties, verzonden na alles hierboven. RiptOPL voegt altijd -bsd en -dvd toe voor de schijf en ISO van de game, -mc0 voor de VMC in slot 1, -gsm voor de videomodus en de eigen compatibiliteitsmodi van de game. Een vlag met een eigen regel hierboven (zoals -logo) gaat bij opslaan naar die regel en wordt nog steeds verzonden.
   NETBOOT_RESTART_NOW: Het netwerkprotocol verandert na een herstart. Instellingen opslaan en OPL nu opnieuw starten?
   HINT_GSM_DEFAULTS_BUTTON: Videomodusoplossingen die elke game krijgt, tenzij hij eigen GSM-instellingen heeft.
   HINT_MMCE_SETTINGS_BUTTON: Sleuf, IGR-bootcard, GameID en timingopties voor MMCE.

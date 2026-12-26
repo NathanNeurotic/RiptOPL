@@ -636,7 +636,7 @@ translations:
   HINT_NARGS_ATA0: "Avbildsfil av en PS2-hårddisk, för spel som använder en. Lägg den på spelets egen enhet och ange sökvägen där, till exempel HDD/hdd0.img. Går inte för spel på den interna HDD:n, SMB eller NFS."
   HINT_NARGS_ATA0ID: "ID-fil för den virtuella HDD:n. Spel behöver den inte, bara program som kräver en originaldisk, till exempel HDD-OSD."
   HINT_NARGS_ATA1: "Avbild av en andra hårddisk. Neutrino godtar den men kör än så länge bara den första."
-  HINT_NARGS_EXTRA: Andra Neutrino-flaggor, åtskilda med mellanslag, skickade efter allt ovan. RiptOPL lägger alltid till -bsd och -dvd för spelets enhet och ISO, -mc0 och -mc1 för dess VMC:er, -gsm för dess videoläge och spelets egna kompatibilitetslägen. En flagga med en egen rad ovan (som -logo) flyttas till den raden när du sparar och skickas fortfarande.
+  HINT_NARGS_EXTRA: Andra Neutrino-flaggor, åtskilda med mellanslag, skickade efter allt ovan. RiptOPL lägger alltid till -bsd och -dvd för spelets enhet och ISO, -mc0 för dess VMC i plats 1, -gsm för dess videoläge och spelets egna kompatibilitetslägen. En flagga med en egen rad ovan (som -logo) flyttas till den raden när du sparar och skickas fortfarande.
   NETBOOT_RESTART_NOW: Nätverksprotokollet ändras efter en omstart. Spara inställningarna och starta om OPL nu?
   HINT_GSM_DEFAULTS_BUTTON: Videolägesfixar som varje spel får, om det inte har egna GSM-inställningar.
   HINT_MMCE_SETTINGS_BUTTON: Plats, IGR bootcard, GameID och timingalternativ för MMCE.

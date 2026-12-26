@@ -615,7 +615,7 @@ translations:
   HINT_NARGS_ATA0: "HDD를 쓰는 게임을 위한 PS2 하드 디스크 이미지 파일. 게임과 같은 장치에 두고 그 장치에서의 경로를 입력하세요(예: HDD/hdd0.img). 내장 HDD, SMB, NFS에 있는 게임에서는 쓸 수 없습니다."
   HINT_NARGS_ATA0ID: "가상 HDD의 ID 파일. 게임에는 필요 없고, HDD-OSD처럼 정품 드라이브인지 확인하는 소프트웨어에만 필요합니다."
   HINT_NARGS_ATA1: "두 번째 하드 디스크의 이미지. Neutrino가 받아들이지만 아직은 첫 번째만 동작합니다."
-  HINT_NARGS_EXTRA: 그 밖의 Neutrino 플래그를 공백으로 구분해 적으며, 위의 모든 것 다음에 보냅니다. RiptOPL는 항상 게임의 드라이브와 ISO에 -bsd와 -dvd, VMC에 -mc0과 -mc1, 영상 모드에 -gsm, 그리고 게임 자체의 호환 모드를 붙입니다. 위에 전용 줄이 있는 플래그(-logo 등)는 저장할 때 그 줄로 옮겨지며, 보내는 것은 그대로입니다.
+  HINT_NARGS_EXTRA: 그 밖의 Neutrino 플래그를 공백으로 구분해 적으며, 위의 모든 것 다음에 보냅니다. RiptOPL는 항상 게임의 드라이브와 ISO에 -bsd와 -dvd, 슬롯 1의 VMC에 -mc0, 영상 모드에 -gsm, 그리고 게임 자체의 호환 모드를 붙입니다. 위에 전용 줄이 있는 플래그(-logo 등)는 저장할 때 그 줄로 옮겨지며, 보내는 것은 그대로입니다.
   NETBOOT_RESTART_NOW: 네트워크 프로토콜은 재시작 후에 바뀝니다. 지금 설정을 저장하고 OPL을 재시작할까요?
   HINT_GSM_DEFAULTS_BUTTON: 자체 GSM 설정이 없는 한 모든 게임에 적용되는 영상 모드 수정.
   HINT_MMCE_SETTINGS_BUTTON: MMCE의 슬롯, IGR bootcard, GameID, 타이밍 옵션.
@@ -1139,4 +1139,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "가짜 DS4를 PC와 같은 방식으로 시작합니다. 글로벌로 설정하면 RiptOPL 메뉴에도 적용됩니다."
   EMBER_MMCE_GAMEID: "Ember GameID를 MMCE로 전송"
   HINT_EMBER_MMCE_GAMEID: "Ember 게임도 실행 시 GameID 전송에서 고른 MMCE 카드로 GameID를 보내고, 카드는 그 게임의 메모리 카드로 바뀝니다. Ember가 자체 카드 파일에 저장하는 동안에는 필요 없습니다."
-  NEUTRINO_VMC_SLOT2: "Neutrino는 슬롯 2의 VMC를 사용할 수 없습니다 -- VMC 없이 실행합니다."
+  NEUTRINO_VMC_SLOT2: "Neutrino는 슬롯 2의 VMC를 사용할 수 없습니다 -- 그 VMC 없이 실행합니다."

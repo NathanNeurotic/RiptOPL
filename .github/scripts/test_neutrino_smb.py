@@ -342,6 +342,8 @@ order = ["sbResolveNeutrinoPath(NULL)", "sysNeutrinoSmbPreflight(", "sysNeutrino
 positions = [leg.find(m) for m in order]
 if -1 in positions or positions != sorted(positions):
     failures.append("ethTryNeutrino: every fallback check comes before sbPrepare, and the hand-off last (%r)" % positions)
+if "return 0;" in leg[leg.index("sbBuildVmcNeutrinoArgs("):leg.index("sbPrepare(")]:
+    failures.append("ethTryNeutrino: nothing after the VMC step may hand the game to the OPL core")
 # Every fallback before sbPrepare returns 0 (the OPL core runs the game); nothing after it does.
 before, after = leg[:leg.index("sbPrepare(")], leg[leg.index("sbPrepare("):]
 # Interactive back-outs before sbPrepare: declining the independent SMB port or

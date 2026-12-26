@@ -526,7 +526,7 @@ translations:
   HINT_NARGS_ATA0: "Datoteka slike PS2 hard diska, za igre koje ga koriste. Drži je na uređaju same igre i upiši njenu putanju tamo, npr. HDD/hdd0.img. Nije moguće za igre na unutrašnjem HDD-u, SMB-u ili NFS-u."
   HINT_NARGS_ATA0ID: "ID datoteka virtuelnog HDD-a. Igrama nije potrebna, samo programima koji proveravaju da li je disk originalan, kao što je HDD-OSD."
   HINT_NARGS_ATA1: "Slika drugog hard diska. Neutrino je prihvata, ali zasad pokreće samo prvi."
-  HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se posle svega iznad. RiptOPL uvek dodaje -bsd i -dvd za uređaj i ISO igre, -mc0 i -mc1 za njene VMC-ove, -gsm za njen video režim i sopstvene režime kompatibilnosti igre. Zastavica koja ima sopstveni red iznad (kao -logo) prelazi u taj red pri čuvanju i i dalje se šalje.
+  HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se posle svega iznad. RiptOPL uvek dodaje -bsd i -dvd za uređaj i ISO igre, -mc0 za njen VMC u slotu 1, -gsm za njen video režim i sopstvene režime kompatibilnosti igre. Zastavica koja ima sopstveni red iznad (kao -logo) prelazi u taj red pri čuvanju i i dalje se šalje.
   NETBOOT_RESTART_NOW: Mrežni protokol se menja posle ponovnog pokretanja. Sačuvati podešavanja i ponovo pokrenuti OPL sada?
   HINT_GSM_DEFAULTS_BUTTON: Popravke video režima koje dobija svaka igra osim ako ima sopstvena GSM podešavanja.
   HINT_MMCE_SETTINGS_BUTTON: Opcije za slot, IGR karticu za pokretanje, GameID i tajming za MMCE.

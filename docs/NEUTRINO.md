@@ -358,7 +358,7 @@ path still have to agree, and a missing VMC file can prevent boot.
 | `-bsdfs` | Per-game **Neutrino Filesystem** picker, or either Extra Args field for a global/default or a custom value. |
 | `-gsm` | Global **Neutrino Video** and **Neutrino GSM Fix** defaults; per-game pickers override them. |
 | `-gc` | Per-game compatibility switches; either Extra Args field can also carry a manual value. |
-| `-mc0`, `-mc1` | `-mc0` is the per-game VMC in slot 1; either Extra Args field can carry a manual path. RiptOPL never passes `-mc1`, and on its own it takes slot 1's card away ([why](#vmc-under-neutrino--how-it-actually-works)). |
+| `-mc0`, `-mc1` | `-mc0` is the per-game VMC in slot 1. RiptOPL never adds `-mc1` itself: on its own it takes slot 1's card away ([why](#vmc-under-neutrino--how-it-actually-works)). Either Extra Args field can carry a manual path for both, passed on as typed. |
 | `-elf`, `-cwd`, `-cfg`, `-ata0`, `-ata0id`, `-ata1`, `-qb`, `-dbc`, `-logo` | Named controls in both Advanced Arguments screens. Automatic `-elf` also has a global toggle. |
 | `--b` and ELF arguments | Enter in Extra Args. If both scopes use `--b`, RiptOPL collects the Neutrino options first and passes one combined ELF-argument tail, global then per-game. |
 
@@ -746,8 +746,8 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   table is hardly bigger (66 fragments), so that launch would most likely fail again.
 - **Only slot 1 is emulated** (Neutrino's `mc_emu`, up to v1.9.0-beta5). `-mc1` is accepted and its
   file opened, but slot 2 keeps the real card, and slot 1 is taken over all the same: with `-mc1`
-  alone the game finds a slot 1 with no file behind it. So OPL never passes `-mc1`; don't type it
-  into Extra Args without `-mc0` either.
+  alone the game finds a slot 1 with no file behind it. So OPL never adds `-mc1` itself. One typed into
+  Extra Args is passed on as it is: don't type it without `-mc0`.
 - **The card's geometry is hardcoded** there too (8192 pages ≈ first 4 MB of the image addressed)
   rather than read from the card file. That is Neutrino-side behavior, not OPL's; prefer 8 MB cards
   for predictable results.

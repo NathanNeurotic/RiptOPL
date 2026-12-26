@@ -640,7 +640,7 @@ translations:
   HINT_NARGS_ATA0: "File image dari hard drive PS2, untuk game yang memakainya. Simpan di perangkat tempat game itu berada dan isi path-nya di sana, misalnya HDD/hdd0.img. Tidak bisa untuk game di HDD internal, SMB, atau NFS."
   HINT_NARGS_ATA0ID: "File ID dari HDD virtual. Game tidak memerlukannya, hanya software yang memeriksa drive asli, seperti HDD-OSD."
   HINT_NARGS_ATA1: "Image hard drive kedua. Neutrino menerimanya, tetapi sejauh ini hanya menjalankan yang pertama."
-  HINT_NARGS_EXTRA: Flag Neutrino lainnya, dipisahkan spasi, dikirim setelah semua yang di atas. RiptOPL selalu menambahkan -bsd dan -dvd untuk drive dan ISO game, -mc0 dan -mc1 untuk VMC-nya, -gsm untuk mode videonya, dan mode kompatibilitas milik game. Flag yang punya baris sendiri di atas (seperti -logo) dipindah ke baris itu saat disimpan, dan tetap dikirim.
+  HINT_NARGS_EXTRA: Flag Neutrino lainnya, dipisahkan spasi, dikirim setelah semua yang di atas. RiptOPL selalu menambahkan -bsd dan -dvd untuk drive dan ISO game, -mc0 untuk VMC-nya di slot 1, -gsm untuk mode videonya, dan mode kompatibilitas milik game. Flag yang punya baris sendiri di atas (seperti -logo) dipindah ke baris itu saat disimpan, dan tetap dikirim.
   NETBOOT_RESTART_NOW: Protokol jaringan berubah setelah mulai ulang. Simpan pengaturan dan mulai ulang OPL sekarang?
   HINT_GSM_DEFAULTS_BUTTON: Perbaikan mode video yang didapat setiap game kecuali punya pengaturan GSM sendiri.
   HINT_MMCE_SETTINGS_BUTTON: Slot, IGR bootcard, GameID, dan opsi timing untuk MMCE.
@@ -1190,4 +1190,4 @@ overrides:
   HINT_PADEMU_DS4_CLONE: "Memulai DS4 palsu seperti yang dilakukan PC. Jika diatur Global, berlaku juga di menu RiptOPL."
   EMBER_MMCE_GAMEID: "GameID Ember ke MMCE"
   HINT_EMBER_MMCE_GAMEID: "Game Ember juga mengirim GameID ke kartu MMCE yang dipilih di Kirim GameID saat peluncuran, lalu kartu itu berganti ke kartu memori game tersebut. Tidak perlu selama Ember menyimpan ke file kartunya sendiri."
-  NEUTRINO_VMC_SLOT2: "Neutrino tidak dapat memakai VMC di slot 2 -- diluncurkan tanpa VMC."
+  NEUTRINO_VMC_SLOT2: "Neutrino tidak dapat memakai VMC di slot 2 -- diluncurkan tanpa VMC itu."

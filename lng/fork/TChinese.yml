@@ -625,7 +625,7 @@ translations:
   HINT_NARGS_ATA0: "PS2 硬碟的映像檔案，用於會使用硬碟的遊戲。請放在遊戲所在的裝置上，並輸入其在該裝置上的路徑，例如 HDD/hdd0.img。內建硬碟、SMB 或 NFS 上的遊戲無法使用。"
   HINT_NARGS_ATA0ID: "虛擬硬碟的 ID 檔案。遊戲不需要它，只有 HDD-OSD 這類檢查原廠硬碟的軟體才需要。"
   HINT_NARGS_ATA1: "第二個硬碟的映像。Neutrino 會接受它，但目前只執行第一個。"
-  HINT_NARGS_EXTRA: 其他 Neutrino 參數，以空格分隔，在上面所有參數之後傳送。RiptOPL 一律會為遊戲的磁碟機與 ISO 加上 -bsd 與 -dvd，為其 VMC 加上 -mc0 與 -mc1，為其視訊模式加上 -gsm，以及遊戲自己的相容模式。在上面有專屬列的參數（例如 -logo）儲存時會移到那一列，並照常傳送。
+  HINT_NARGS_EXTRA: 其他 Neutrino 參數，以空格分隔，在上面所有參數之後傳送。RiptOPL 一律會為遊戲的磁碟機與 ISO 加上 -bsd 與 -dvd，為其插槽 1 的 VMC 加上 -mc0，為其視訊模式加上 -gsm，以及遊戲自己的相容模式。在上面有專屬列的參數（例如 -logo）儲存時會移到那一列，並照常傳送。
   NETBOOT_RESTART_NOW: 網路協定會在重新啟動後變更。現在儲存設定並重新啟動 OPL 嗎？
   HINT_GSM_DEFAULTS_BUTTON: 每個遊戲都會套用的視訊模式修正，除非它有自己的 GSM 設定。
   HINT_MMCE_SETTINGS_BUTTON: MMCE 的插槽、IGR bootcard、GameID 與時序選項。
@@ -1149,4 +1149,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "按 PC 的方式啟動仿製 DS4。設為全局時，也適用於 RiptOPL 的選單。"
   EMBER_MMCE_GAMEID: "Ember 的 GameID 傳送到 MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember 遊戲也會把 GameID 傳送給在 啟動時傳送 GameID 中選擇的 MMCE 卡，卡片隨後切換到該遊戲的記憶卡。只要 Ember 儲存到自己的卡片檔案，就不需要開啟。"
-  NEUTRINO_VMC_SLOT2: "Neutrino 無法使用插槽 2 的 VMC -- 將不使用 VMC 啟動。"
+  NEUTRINO_VMC_SLOT2: "Neutrino 無法使用插槽 2 的 VMC -- 將不使用該 VMC 啟動。"
