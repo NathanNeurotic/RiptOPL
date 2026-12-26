@@ -7,6 +7,8 @@ root = Path(__file__).resolve().parents[2]
 source = (root/'modules/network/raudp/raudp.c').read_text()
 start = source.index('static int ra_resolve_mac(u32 ip)\n{')
 discover = source[start:source.index('\n}', source.index('static int ra_discover(void)\n{', start))+2]
+answer = source.index('static void ra_parse_answer(')
+discover = source[answer:source.index('\n}', answer)+2] + '\n' + discover
 harness = r'''
 #include <assert.h>
 #include <stdint.h>
@@ -35,7 +37,7 @@ struct sockaddr_in { int sin_family; unsigned short sin_port; struct { u32 s_add
 #define RA_DISC_SLOW_US 1
 #define htons(x) (x)
 static int ra_caduceus, ra_rx_in_game = 1, ra_sock, scenario, sent_port, bridge_sends, engine_sends, closed;
-static int ra_host_pinned;
+static int ra_host_pinned, ra_chg_ok;
 static u32 ra_src_ip = 1, ra_dst_ip, ra_disc_us, ra_server_ip, ra_gateway_ip, ra_netmask_ip;
 static int arp_only_gateway, arp_requests, learn_after_request;
 static int ra_request_mac(u32 ip) { (void)ip; arp_requests++; return 1; }
@@ -72,7 +74,7 @@ int lwip_recvfrom(int s,void*a,int b,char*out,int max,int flags,struct sockaddr 
     }
     if(scenario==3) from->sin_addr.s_addr=99;
     if(scenario==4) { strcpy(out,"RAO1 NO"); return 7; }
-    strcpy(out,"RAO1 OK test"); return 12;
+    strcpy(out,ra_caduceus?"RAO1 OK test":"RAO1 OK test changes"); return strlen(out);
 }
 '''
 harness += discover + r'''
@@ -84,11 +86,11 @@ int main(void) {
     assert(raCaduceusSessionReply("CADR2 short", RA_PROBE_HASH)==-3);
     for(int i=0;i<39;i++) { char short_reply[80]="CADR2 " RA_PROBE_HASH " READY NO"; short_reply[i]=0;
         assert(raCaduceusSessionReply(short_reply,RA_PROBE_HASH)==-3); }
-    assert(ra_discover()==1 && bridge_sends==0 && engine_sends==1);
-    ra_caduceus=1; engine_sends=0;
+    assert(ra_discover()==1 && bridge_sends==0 && engine_sends==1 && ra_chg_ok);
+    ra_caduceus=1; engine_sends=ra_chg_ok=0;
     assert(ra_discover()==0 && bridge_sends==0 && engine_sends==0);
     ra_server_ip=42;
-    assert(ra_discover()==1 && bridge_sends==1 && engine_sends==1 && ra_dst_ip==42);
+    assert(ra_discover()==1 && bridge_sends==1 && engine_sends==1 && ra_dst_ip==42 && !ra_chg_ok);
     for(scenario=1;scenario<=5;scenario++) {
         bridge_sends=engine_sends=closed=0;
         ticks=0;

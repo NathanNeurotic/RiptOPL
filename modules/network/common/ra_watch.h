@@ -52,6 +52,14 @@
 
 #define RA_SNAP_MAX_BYTES (RA_SNAP_CHUNK_BYTES * RA_SNAP_PARTS)
 
+/* Changes only (xeRAbora 3.0.0): a snapshot of more than three parts is
+   too much for every frame, so the blocks that changed go out in its
+   place, tag "RA1D". The packet: PROTOCOL.md, "Changes only". */
+#define RA_CHG_BLOCK       32
+#define RA_CHG_HEAD        8                                                          /* the seq it builds on, the size */
+#define RA_CHG_PER_PART    ((RA_SNAP_CHUNK_BYTES - RA_CHG_HEAD) / (RA_CHG_BLOCK + 2)) /* 37 */
+#define RA_CHG_WHOLE_EVERY 60                                                         /* frames: a whole one once a second */
+
 /* A watch list entry packs into one word: the address in the low 28
    bits (the PS2 memory map ends at 0x02003FFF, which fits with room to
    spare) and the read size in the high four. */
@@ -129,10 +137,13 @@ struct ra_watch_file
 
 #define RA_NODE_LEGACY_MAGIC 0x4C4E4152 /* "RANL" */
 #define RA_NODE_MAGIC        0x324E4152 /* "RAN2" in little-endian */
+#define RA_NODE_MAGIC_OPS    0x334E4152 /* "RAN3": RAN2 with operation nodes */
 
-/* xeRAbora v2.2 supports 512 PS2 nodes. Each one uses 20 bytes in EE module
-   storage and adds 8 bytes to each snapshot. POPStarter keeps its 256-node limit. */
-#define RA_NODE_MAX     512
+/* PS2 nodes: as many as a snapshot of RA_SNAP_MAX_BYTES holds (xeRAbora
+   3.0.0). Each one uses 20 bytes in EE module storage and adds 8 bytes to
+   each snapshot. The console names its number in "RAQ1"; without it the
+   client sends 512 at most. POPStarter keeps its 256-node limit. */
+#define RA_NODE_MAX     1440
 #define RA_NODE_MAX_PS1 256
 
 /* Bytes one node adds to a snapshot: the resolved address and the value. */
@@ -140,9 +151,17 @@ struct ra_watch_file
 
 struct ra_node_file
 {
-    unsigned int magic; /* RA_NODE_MAGIC */
+    unsigned int magic; /* RA_NODE_MAGIC, RA_NODE_MAGIC_OPS or RA_NODE_LEGACY_MAGIC */
     unsigned int count; /* nodes that follow */
 };
+
+/* Bytes per node behind a header with this magic; 0 for an unknown one. */
+static inline unsigned int raNodeStride(unsigned int magic)
+{
+    if (magic == RA_NODE_LEGACY_MAGIC)
+        return 8;
+    return magic == RA_NODE_MAGIC || magic == RA_NODE_MAGIC_OPS ? 12 : 0;
+}
 
 /* Optional xeRAbora v2.1 image-hash tail, after entries and optional nodes: the
    image the list was built for, 32 hex digits without a terminator. The loader
@@ -174,10 +193,28 @@ struct ra_node
 #define RA_NODE_SIZE(w)      (((w) >> 13) & 7)
 #define RA_NODE_SHIFT(w)     (((w) >> 16) & 31)
 #define RA_NODE_WIDTH(w)     (((w) >> 21) & 63)
-/* Normalized in-memory from RANL (not accepted on the wire): base == 0 is a null pointer. */
-#define RA_NODE_LEGACY       (1u << 27)
 #define RA_NODE_PACK(parent, from_node, size, shift, width)                                         \
     (((unsigned int)(width) << 21) | ((unsigned int)(shift) << 16) | ((unsigned int)(size) << 13) | \
      ((unsigned int)(from_node) << 12) | ((parent)&0x0FFF))
+
+/* Operation nodes, only in a RAN3 list: an address can come from two
+   memory values, a table's base plus an index times an element size held
+   in memory, a division, a remainder, an xor. Two nodes carry that. The
+   first has bit 28 set and the operation in its top three bits; its own
+   fields give the term A. The second has bit 29 set and gives the term B
+   the same way, or with bit 30 its offset alone. The first node's value
+   is A op B in 32 bits, 0 for a division by 0. Neither reads memory; each
+   has its pair in a snapshot, address 0 and the value. */
+#define RA_NODE_IS_OP(w)    (((w) >> 28) & 1)
+#define RA_NODE_IS_TERM2(w) ((((w) >> 28) & 3) == 2)
+#define RA_NODE_IS_CONST(w) (((w) >> 30) & 1)
+#define RA_NODE_OP(w)       ((w) >> 29)
+
+#define RA_OP_ADD 0
+#define RA_OP_MUL 1
+#define RA_OP_DIV 2
+#define RA_OP_MOD 3
+#define RA_OP_AND 4
+#define RA_OP_XOR 5
 
 #endif /* __RA_WATCH_H__ */

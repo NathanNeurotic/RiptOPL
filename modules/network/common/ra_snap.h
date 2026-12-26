@@ -18,6 +18,10 @@
   difference means the snapshot was overwritten mid-copy and is skipped.
   The seq_end field inside the header cannot detect this: it is written
   before the values arrive.
+
+  Slots (xeRAbora 3.0.0): the buffer is `slots` equal parts,
+  RA_SNAP_TOTAL_FOR(bytes) apart, and snapshot seq lands in part
+  seq % slots. A sender that comes late still finds the last few frames.
 */
 
 #ifndef __RA_SNAP_H__
@@ -52,7 +56,8 @@ struct ra_snap
        of the frame without knowing the clock. */
     unsigned int read_cycles;
     unsigned int frame_cycles;
-    unsigned int pad[2]; /* pad[0]: xeRAbora patch status, zero or writes plus one */
+    unsigned int pad[1]; /* pad[0]: xeRAbora patch status, zero or writes plus one */
+    unsigned int slots;  /* the same in every header; 0 or 1 is a single buffer */
     /* followed by bytes bytes of values, then the trailer word */
 };
 
@@ -68,6 +73,10 @@ struct ra_snap
    64-byte cache line so the EE buffer shares no line with other data */
 #define RA_SNAP_TOTAL_FOR(bytes) ((RA_SNAP_DMA_SIZE(bytes) + 63) & ~63)
 #define RA_SNAP_TOTAL            RA_SNAP_TOTAL_FOR(RA_SNAP_MAX_BYTES)
+
+/* Slots at most. Together they never take more IOP memory than the longest
+   snapshot takes alone, so a long one gets fewer. */
+#define RA_SNAP_SLOTS 4
 
 /* ee_core's RetroAchievements work area: the snapshot buffer (RA_SNAP_TOTAL,
    first, so it keeps the 64-byte alignment SIF DMA needs) followed by the

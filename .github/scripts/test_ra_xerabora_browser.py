@@ -325,6 +325,7 @@ struct sockaddr { int x; };
 struct sockaddr_in { int sin_family, sin_port; struct { u32 s_addr; } sin_addr; };
 struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 #include "include/ranet.h"
+#include "modules/network/common/ra_watch.h"
 constexpr int RA_PORT = 18194, RA_RECV_MAX = 992, RA_MSG_DONTWAIT = 0x08, RA_MSG_PEEK = 0x01, RA_POLL_MS = 25, RA_WAIT_ROUNDS = 20, RA_WAIT_PAUSE_MS = 500, RA_WAIT_SILENT = 4;
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };
 static int gRAMode, pc_ip[4], gRAHostIp[4];
@@ -350,7 +351,7 @@ int Ranet::ask(int, sockaddr_in *to, const char *req, char *out, int max, int) {
     else if (!strncmp(req, "RAG1", 4))
         assert(to->sin_addr.s_addr == 0x0201a8c0 && to->sin_port == RA_PORT);
     else
-        assert(to->sin_addr.s_addr == 0x0201a8c0 && to->sin_port == RA_PORT && !strcmp(req, "RAQ1 abc SLUS_000.01 192.168.1.9 18196"));
+        assert(to->sin_addr.s_addr == 0x0201a8c0 && to->sin_port == RA_PORT && !strcmp(req, "RAQ1 abc SLUS_000.01 192.168.1.9 18196 00000000 0 1440 1"));
     replyIP_ = broadcastFrom;
     snprintf(out, max, "%s", reply);
     return strlen(out);
@@ -463,7 +464,8 @@ with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     program = http_harness + "".join(method(m) for m in (
         "int Ranet::hostIsExplicit()", "void Ranet::rememberPeer(", "unsigned int Ranet::peerIP()", "void Ranet::broadcastTarget(",
-        "int Ranet::configuredTarget(", "int Ranet::raqAsk(", "unsigned int Ranet::xeraboraHost(", "int Ranet::xeraboraIdentify(",
+        "int Ranet::configuredTarget(", "int Ranet::raqAsk(", "unsigned int Ranet::xeraboraHost(", "static void listRequest(",
+        "int Ranet::xeraboraIdentify(",
         "int Ranet::tcpRecv(", "int Ranet::httpGet(")) + http_tests
     (path / "http.cpp").write_text(program, encoding="utf-8")
     subprocess.run(["c++", "-std=gnu++17", "-Wall", "-Wno-unused-function", "-fsanitize=address,undefined",

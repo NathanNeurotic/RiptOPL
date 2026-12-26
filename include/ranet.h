@@ -6,8 +6,8 @@ struct sockaddr_in;
 #include "modules/network/udpfs_ministack/include/mstack_xchg.h" /* the mstack: link */
 
 // Ceiling for the watch list one ask can bring in (src/sources/ranet.cpp).
-constexpr int RA_MAX_BYTES = (24 * 1024);       // 4,096 direct entries, 512 PS2 nodes, headers and hash
-constexpr int RA_PATCH_REPLY_MAX = (33 * 1024); // Includes up to 1,024 patch entries.
+constexpr int RA_MAX_BYTES = (28 * 1024);       // The longest list a snapshot holds: 4,096 direct entries of a byte, 929 nodes
+constexpr int RA_PATCH_REPLY_MAX = (36 * 1024); // Includes up to 1,024 patch entries.
 
 struct RaPatchKind
 {

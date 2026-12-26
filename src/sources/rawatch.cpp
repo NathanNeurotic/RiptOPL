@@ -81,29 +81,36 @@ void ClearWatchList(void)
    breaks either rule is thrown away whole rather than half-used. */
 bool RaWatch::takeNodes(const void *nodes, unsigned int count, unsigned int magic)
 {
+    const unsigned int stride = raNodeStride(magic);
     nodeCount_ = 0;
-    if (nodes == NULL || count == 0 || count > RA_NODE_MAX ||
-        (magic != RA_NODE_MAGIC && magic != RA_NODE_LEGACY_MAGIC) ||
+    if (nodes == NULL || count == 0 || count > RA_NODE_MAX || stride == 0 ||
         watchBytes_ + (int)count * RA_NODE_PAIR_BYTES > RA_SNAP_MAX_BYTES)
         return false;
 
     // Normalize backwards: file reads can alias nodeList_, and RANL has a shorter stride.
     const unsigned char *data = (const unsigned char *)nodes;
-    const unsigned int stride = magic == RA_NODE_MAGIC ? 12 : 8;
+    unsigned int allowed = 0xF7FFFFFFu; // RAN3
+    if (magic != RA_NODE_MAGIC_OPS)
+        allowed = magic == RA_NODE_MAGIC ? 0x07FFFFFFu : 0x0000FFFFu;
+    bool second = false; // the node behind this one is an operation's second term
     for (int i = (int)count - 1; i >= 0; i--) {
         struct ra_node node;
         node.scale = 1;
         memcpy(&node, data + i * stride, stride);
-        const unsigned int parent = RA_NODE_PARENT(node.w), size = RA_NODE_SIZE(node.w);
-        const unsigned int allowed = magic == RA_NODE_MAGIC ? 0x07FFFFFFu : 0x0000FFFFu;
-        if ((node.w & ~allowed) != 0 || RA_NODE_WIDTH(node.w) > 32 ||
-            (size != 1 && size != 2 && size != 4) ||
-            parent >= (RA_NODE_FROM_NODE(node.w) ? (unsigned int)i : (unsigned int)watchCount_))
+        const unsigned int w = node.w, parent = RA_NODE_PARENT(w), size = RA_NODE_SIZE(w);
+        // The top four bits: 0 is a plain node, odd up to 11 one of the six operations, 2 or 6 its second term.
+        // That one stands right behind its operation, and only there.
+        if ((w & ~allowed) != 0 || ((0x0AEFu >> (w >> 28)) & 1) == 0 || (RA_NODE_IS_OP(w) != 0) != second)
             return false;
-        if (magic == RA_NODE_LEGACY_MAGIC)
-            node.w |= RA_NODE_LEGACY;
+        second = RA_NODE_IS_TERM2(w);
+        if (!(second && RA_NODE_IS_CONST(w)) &&
+            (RA_NODE_WIDTH(w) > 32 || (size != 1 && size != 2 && size != 4) ||
+             parent >= (unsigned int)(RA_NODE_FROM_NODE(w) ? i - second : watchCount_)))
+            return false;
         nodeList_[i] = node;
     }
+    if (second)
+        return false;
     nodeCount_ = (int)count;
     return true;
 }
@@ -186,7 +193,7 @@ int RaWatch::setWatchList(const void *data, int len, const char *startup)
     watchBytes_ = (int)hdr->bytes;
     snprintf(watchStartup_, sizeof(watchStartup_), "%s", startup);
 
-    // Network and saved lists accept direct entries, RANL/RAN2 nodes, and an
+    // Network and saved lists accept direct entries, RANL/RAN2/RAN3 nodes, and an
     // optional trailing RAH1 image hash, but never unrecognized extra bytes.
     const unsigned char *tail = (const unsigned char *)data + sizeof(*hdr) + need;
     const int left = len - (int)(sizeof(*hdr) + need);
@@ -198,12 +205,11 @@ int RaWatch::setWatchList(const void *data, int len, const char *startup)
             return -9;
         }
         memcpy(&nf, tail, sizeof(nf));
-        if ((nf.magic != RA_NODE_MAGIC && nf.magic != RA_NODE_LEGACY_MAGIC) ||
-            nf.count == 0 || nf.count > RA_NODE_MAX) {
+        const unsigned int stride = raNodeStride(nf.magic);
+        if (stride == 0 || nf.count == 0 || nf.count > RA_NODE_MAX) {
             clearWatchList();
             return -9;
         }
-        const unsigned int stride = nf.magic == RA_NODE_MAGIC ? sizeof(struct ra_node) : 8;
         const int nodesLen = (int)sizeof(nf) + (int)nf.count * (int)stride;
         if (nodesLen > left ||
             (nodesLen < left && !raWatchHashTailValid(tail + nodesLen, left - nodesLen, hash)) ||
@@ -314,11 +320,10 @@ int RaWatch::loadWatchList(const char *file, const char *startup)
                         (int)(sizeof(hash) - sizeof(nf)) &&
                     raWatchHashTailValid(hash, sizeof(hash), digits) && read(fd, &extra, 1) == 0;
         } else if (valid) {
-            if ((nf.magic != RA_NODE_MAGIC && nf.magic != RA_NODE_LEGACY_MAGIC) ||
-                nf.count == 0 || nf.count > RA_NODE_MAX) {
+            const unsigned int stride = raNodeStride(nf.magic);
+            if (stride == 0 || nf.count == 0 || nf.count > RA_NODE_MAX) {
                 valid = false;
             } else {
-                const unsigned int stride = nf.magic == RA_NODE_MAGIC ? sizeof(struct ra_node) : 8;
                 const int want = (int)(nf.count * stride);
                 valid = read(fd, nodeList_, want) == want;
                 if (valid) {

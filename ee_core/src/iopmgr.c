@@ -52,6 +52,7 @@ static __attribute__((noinline)) int LoadPlainModule(int id)
    sceSifAddCmdHandler returns void, so overrunning it fails silently.
    Zero means the allocation failed. Read by ra.c. */
 unsigned int ra_snap_iop = 0;
+unsigned int ra_snap_slots; /* snapshots it holds, see ra_snap.h */
 
 /* Is there anything to send? The EE leaves raWatchList NULL when the user has
    telemetry switched off or the game has no watch list (see src/system.c), so
@@ -416,12 +417,17 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
        SMAPSendPacket from the SMAP driver above. The snapshot buffer is
        allocated here, while the IOP heap is up and the game has not started,
        and its address handed to the module as a load argument. Sized to
-       this game's snapshot, not the largest supported one. */
+       this game's snapshot: several of a short one, never more than the
+       largest supported one takes. */
     ra_snap_iop = 0;
     if (RA_TelemetryWanted(config) && raNetworkReady && RA_PROBE != 1 && RA_PROBE != 2 && RA_PROBE != 3) {
         const int snapBytes = RA_SnapBytes();
         const int needSnap = snapBytes > 0;
-        void *snap = needSnap ? SifAllocIopHeap(RA_SNAP_TOTAL_FOR(snapBytes)) : NULL;
+
+        ra_snap_slots = RA_SNAP_TOTAL / RA_SNAP_TOTAL_FOR(snapBytes);
+        if (ra_snap_slots > RA_SNAP_SLOTS)
+            ra_snap_slots = RA_SNAP_SLOTS;
+        void *snap = needSnap ? SifAllocIopHeap(ra_snap_slots * RA_SNAP_TOTAL_FOR(snapBytes)) : NULL;
 
         if (!needSnap || snap != NULL) {
             /* argv[1] by the RA_ARG_* offsets in ra_snap.h; argv[2..4]:
