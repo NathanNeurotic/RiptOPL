@@ -200,6 +200,24 @@ int main()
     }
     CHECK(tarClose(TAR_KIND_ART) == 0 && tarClose(TAR_KIND_CHT) == 0 && tarClose(TAR_KIND_PATCHES) == 0);
 
+    // NFS: the export's root is nfs:/NFS/.
+    CHECK(mkdir("nfs:", 0755) == 0 && mkdir("nfs:/NFS", 0755) == 0 && mkdir("nfs:/NFS/ART", 0755) == 0);
+    write_file("nfs:/NFS/ART/art.tar", put("SLUS_203.70_COV.png", "nfs") + eof());
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarGetDevicePrefix(TAR_KIND_ART) != NULL && strcmp(tarGetDevicePrefix(TAR_KIND_ART), "nfs:") == 0);
+
+    // An index with a name that never ends is not searched: the archive is read again.
+    FILE *damaged = fopen("nfs:/NFS/ART/art_cache.bin", "r+b");
+    CHECK(damaged != NULL && fseek(damaged, -(long)sizeof(((TarEntryArt *)0)->filename), SEEK_END) == 0);
+    if (damaged) {
+        for (size_t i = 0; i < sizeof(((TarEntryArt *)0)->filename); i++)
+            fputc('x', damaged);
+        fclose(damaged);
+    }
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+
     // The ART lookup accepts member names through 63 characters, including the full PNG suffix.
     // A version-4 sidecar must not hide a long member behind its old truncated name.
     const std::string longCover = std::string(40, 'n') + "_COV.png";

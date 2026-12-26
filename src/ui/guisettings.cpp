@@ -52,7 +52,6 @@
 #include "include/guigame.h"
 #include "include/texcache.h"
 #include "include/appsupport.h"
-#include "include/tar.h"        // tarInvalidate -- re-arm the .tar probe when the toggle flips
 #include "include/grid.h"       // GRID_LAYOUTS -- Grid Layout's presets
 #include "include/nettime.h"    // netTimeFetch -- Date and Time: Set from Internet
 #include "include/clocksync.h"  // clockSyncCancel -- Date and Time: a time set by hand
@@ -3370,10 +3369,8 @@ static int guiSettingsShowTheme(void)
             saveIconReset();
         const int previousArtTar = gEnableArtTar;
         diaGetInt(ui, UICFG_ENABLE_ART_TAR, &gEnableArtTar);
-        if (gEnableArtTar != previousArtTar) {
-            tarInvalidate(TAR_KIND_ART); // let the next art request probe again
-            cacheInvalidateFailMemo();   // and ask again for the covers that were missing
-        }
+        if (gEnableArtTar != previousArtTar)
+            cacheInvalidateFailMemo(); // ask again for the covers that were missing
         int artDelayIdx = displayedArtDelay;
         diaGetInt(ui, UICFG_ART_DELAY, &artDelayIdx);
         if (artDelayIdx != displayedArtDelay && artDelayIdx >= 0 && artDelayIdx < (int)(sizeof(artDelayValues) / sizeof(artDelayValues[0]))) {

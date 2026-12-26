@@ -265,8 +265,10 @@ This build layers several features on top of upstream OPL:
   instead of thousands of loose files.
   Enable **Cover Art .tar Archive** under **Settings → Theme & Artwork → Artwork** (default **off**); when on, each
   cover is read from the archive and *falls back to the loose `.png`* when it isn't there, so the
-  two coexist. A small `art_cache.bin` index written beside the archive lets later boots skip the
-  re-scan. The format matches wOPL/sOPL art packs, so existing `.tar` packs work unchanged.
+  two coexist. The archive can be on any drive, card or network share (SMB, NFS, UDPFS). With more
+  than one, only the first one found is read, except that an internal HDD page reads its own. A
+  small `art_cache.bin` index written beside the archive lets later boots skip the re-scan. The
+  format matches wOPL/sOPL art packs, so existing `.tar` packs work unchanged.
 - **Favorites tab:** press **R3** on any game to star it; a virtual **Favorites** page
   (alongside the device tabs, switched on under **Settings → Devices → Start modes**) gathers your starred games
   from every device into one list, and a star marks favorited titles everywhere. Favorites
@@ -856,7 +858,7 @@ if it opens its own folder through argv[0] it finds nothing, and nothing detects
 
 ## Cheats
 
-OPL accepts `.cht` files in PS2RD format. Name them after the game’s startup ID, for example `CHT/SLUS_123.45.cht`. An uncompressed `CHT/cht.tar` containing `<startup>.cht` members is also supported; a game's own loose file wins over its `cht.tar` member. Each cheat file corresponds to a specific game and must be stored in the `CHT` directory on your device.
+OPL accepts `.cht` files in PS2RD format. Name them after the game’s startup ID, for example `CHT/SLUS_123.45.cht`. An uncompressed `CHT/cht.tar` containing `<startup>.cht` members is also supported; a game's own loose file wins over its `cht.tar` member. The archive can be on any drive, card or network share, not only the game's; the first one found is used. Each cheat file corresponds to a specific game and must be stored in the `CHT` directory on your device.
 Cheats are structured as hexadecimal codes, with proper headers as descriptions to identify their function.
 You can activate cheats via OPL's graphical interface. Open the game's settings, enable cheats and select the desired mode.
 

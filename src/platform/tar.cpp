@@ -38,7 +38,7 @@ typedef struct
 
 // Probe order (first device that has the archive wins). Widened vs wOPL to RiptOPL's mounts:
 // all 8 BDM mass slots, both MMCE slots, the internal HDD (its mounted pfs0: data home), SMB,
-// and UDPFS Files.
+// an NFS export and UDPFS Files.
 static const TarDevice gDevices[] = {
     {"mass0:", "mass0:/"},
     {"mass1:", "mass1:/"},
@@ -55,6 +55,7 @@ static const TarDevice gDevices[] = {
     // and any create there would be an APA partition create (refused by the driver since 2026-09).
     {"pfs0:", "pfs0:/"},
     {"smb0:", "smb0:/"},
+    {"nfs:", "nfs:/NFS/"},
     {"udpfs:", "udpfs:/"},
     {NULL, NULL}};
 
@@ -192,12 +193,12 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
     fd.reset();
 
-    // The live parser caps every rawSize at MAX_FILE_SIZE (the tar.h invariant); a corrupt cache could
-    // carry a larger value. Reject such a cache so the caller re-parses the tar (which re-caps and
-    // rewrites a clean cache) instead of trusting an out-of-range size downstream.
+    // The live parser caps every rawSize at MAX_FILE_SIZE (the tar.h invariant) and ends every name in the
+    // entry's last byte; a corrupt cache could carry a larger value, or a name that never ends. Reject such a
+    // cache so the caller re-parses the tar (which re-caps and rewrites a clean cache) instead of trusting it.
     for (u32 i = 0; i < hdr->entryCount; i++) {
         TarEntryBase *e = (TarEntryBase *)((unsigned char *)entries.get() + entrySize * i);
-        if (e->rawSize > MAX_FILE_SIZE)
+        if (e->rawSize > MAX_FILE_SIZE || ((const char *)e)[entrySize - 1] != '\0')
             return -1;
     }
 
