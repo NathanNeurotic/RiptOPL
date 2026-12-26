@@ -890,11 +890,15 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
         close(fd);
     }
 
-    // Add the VMCs as fragfile[1] and [2]: they get what the game's files leave of the fragment list.
+    // Add the VMCs as fragfile[1] and [2]: they get what the game's files leave of the fragment list. The first one
+    // leaves an entry to the second, which has always had a place there when it is in one piece.
     char vmc_name[32], vmc_path[256];
     int vmc_id, have_error, vmc_fragments, size_mcemu_irx = 0;
     bdm_vmc_infos_t bdm_vmc_infos;
     vmc_superblock_t vmc_superblock;
+
+    configGetVMC(configSet, vmc_name, sizeof(vmc_name), 1);
+    int vmc_reserve = vmc_name[0] && iTotalFragCount < BDM_MAX_FRAGS - 1;
 
     for (vmc_id = 0; vmc_id < 2 && pDeviceData->bdmDeviceType != BDM_TYPE_PCCF; vmc_id++) {
         have_error = NATIVE_VMC_OK;
@@ -923,7 +927,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
                 if (fd >= 0) {
                     iop_fd = ps2sdk_get_iop_fd(fd);
                     have_error = bdmCheckNativeVmcLayout(iop_fd, vmcSizeInMb, bdmNativeVmcLimit(pDeviceData), &settings->frags[iTotalFragCount],
-                                                         BDM_MAX_FRAGS - iTotalFragCount, &vmc_fragments);
+                                                         BDM_MAX_FRAGS - iTotalFragCount - (vmc_id ? 0 : vmc_reserve), &vmc_fragments);
                     LOG("BDMSUPPORT VMC slot %d layout: reason=%d fragments=%d (%d of %d slots already used)\n",
                         vmc_id, have_error, vmc_fragments, iTotalFragCount, BDM_MAX_FRAGS);
                     bdm_vmc_infos.active = have_error == NATIVE_VMC_OK;

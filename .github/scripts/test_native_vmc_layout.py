@@ -73,7 +73,7 @@ static int fileXioIoctl2(int fd, int command, void *arg, int arglen, void *out, 
     int i=fd-10, room=outlen/(int)sizeof(bd_fragment_t);
     bd_fragment_t *list=static_cast<bd_fragment_t *>(out);
     assert(i>=0 && i<2 && arg==NULL && arglen==0 && command==USBMASS_IOCTL_GET_FRAGLIST);
-    assert(list+room==settings_block.frags+BDM_MAX_FRAGS); /* what is left of the table, no more */
+    assert(list+room<=settings_block.frags+BDM_MAX_FRAGS); /* what is left of the table, no more */
     for(int p=0;p<room && p<frags[i];p++) list[p]=pieces[i][p];
     return frags[i]; /* the file's total, also when the room is too small */
 }
@@ -163,8 +163,16 @@ int main(void) {
     /* a game in 64 pieces keeps both cards, when each is in one piece */
     reset(); game_pieces=64; strcpy(names[1],"card1"); run_bdm(); assert(finished && prompts==0 && mapped(0) && mapped(1));
     /* the last free entry is used; with none left the game gets the real memory card */
-    reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-1,100); strcpy(names[1],"card1"); run_bdm();
+    reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-1,100); run_bdm(); assert(finished && prompts==0 && mapped(0) && used==BDM_MAX_FRAGS);
+    reset(); game_pieces=BDM_MAX_FRAGS-1; strcpy(names[1],"card1"); run_bdm();
     assert(finished && prompts==1 && mapped(0) && !bdm_slot(1).active && closes[1]==1 && strstr(messages[0],"no room for card1 slot 2"));
+    /* a card 1 in pieces leaves one entry to card 2: in one piece, that one has always had its place */
+    reset(); game_pieces=64; lay(0,2,100); strcpy(names[1],"card1"); run_bdm();
+    assert(finished && prompts==1 && !bdm_slot(0).active && mapped(1) && strstr(messages[0],"fragmented card0 in 2 fragments slot 1"));
+    reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-1,100); strcpy(names[1],"card1"); run_bdm();
+    assert(finished && prompts==1 && !bdm_slot(0).active && mapped(1) && strstr(messages[0],"fragmented card0 in 65 fragments slot 1"));
+    reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-2,100); strcpy(names[1],"card1"); run_bdm();
+    assert(finished && prompts==0 && mapped(0) && mapped(1) && used==BDM_MAX_FRAGS);
     /* a card that does not fit leaves the free entries to the next one */
     reset(); game_pieces=BDM_MAX_FRAGS-6; lay(0,7,100); strcpy(names[1],"card1"); lay(1,6,90000000); run_bdm();
     assert(finished && prompts==1 && !bdm_slot(0).active && closes[0]==1 && mapped(1));

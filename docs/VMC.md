@@ -12,7 +12,7 @@ A full console restart can clear a stuck creation session, but does not change a
 
 Every build compiles the BDM filesystem module from `modules/bdm/bdmfs_fatfs` (`bdmfs_fatfs_fork` in `ps2.yaml`; provenance in its `ORIGIN.txt`) with a bounded FAT-chain walker, so there is no separate installer step. Failed reads, invalid links, early chain termination and cycles are refused rather than reported as a usable layout. The guarded walker validates mappings without relocating existing VMCs. The same rebuilt driver also provides the versioned reservation API used for new native BDM cards below.
 
-On FAT32/exFAT BDM storage the native core finds a card through the same fragment table as the game's image, so the card's file may lie in several pieces. The table has 66 entries: the game takes its own first, then the card in slot 1, then the one in slot 2. A card that no longer fits stays out. Native APA/PFS uses bounded inode/block mapping. MMCE uses a separate file-backed contract; unsupported layout queries are unknown, not proof of fragmentation.
+On FAT32/exFAT BDM storage the native core finds a card through the same fragment table as the game's image, so the card's file may lie in several pieces. The table has 66 entries: the game takes its own first, then the card in slot 1, which leaves one entry free for a card in slot 2. A card that no longer fits stays out. Native APA/PFS uses bounded inode/block mapping. MMCE uses a separate file-backed contract; unsupported layout queries are unknown, not proof of fragmentation.
 
 Native launch warnings distinguish a card in too many pieces from a disk address the core cannot reach (past 128 GiB on an internal drive whose 48-bit support is not confirmed; no other limit), an unavailable layout query, and a PFS mapping that exceeds the native block-table limit. A read or mapping error is not proof of fragmentation. Rejected cards stay inactive; accepting the prompt uses the physical memory card in the named slot, and declining returns to the menu. Existing VMC files and saves are not modified by these checks.
 
@@ -103,8 +103,8 @@ physical memory card in that slot. That VMC stays out. Cancel stops the launch a
 shows recovery advice: back up the VMC to a PC before removing and copying it back.
 Never delete the only copy; recopying is not guaranteed to make a file contiguous.
 
-A VMC in one piece only stays out when the table is already full. The warning then
-blames the game's fragments, without a count or advice for the VMC.
+A VMC in one piece only stays out when the game's own files fill the table. The warning
+then says so, without a count or advice for the VMC.
 
 Unknown layouts and out-of-range LBAs keep their own warnings. This does not
 change Neutrino's separate VMC mapping. Adapted from belomaxorka/YAOPL
