@@ -242,7 +242,7 @@ run one achievement service per PC.</p>
 </table>
 <p>Two actions on a game's own menu:</p>
 <ul>
-<li><strong>check game support</strong> — hashes the image, asks the PC client about it, and writes
+<li><strong>check game support</strong> — hashes the image (ISO or ZSO), asks the PC client about it, and writes
 <code>&lt;device&gt;/RA/&lt;serial&gt;.wl</code> if the game is tracked.</li>
 <li><strong>test PC link</strong> — confirms the console can find the client at all, without touching a game.</li>
 </ul>
@@ -646,7 +646,7 @@ Under Compatibility Mode 6, which has no IGR, the request is ignored.</p>
 <h3 id="achievement-browser">Achievement browser</h3>
 <p>The main menu's <strong>Caduceus achievements</strong> or <strong><a href="https://retroachievements.org/">RetroAchievements</a> library (xeRAbora)</strong> entry (named
 after RA Mode) lists the account's games with progress; pick one to see its achievements, points,
-descriptions and unlock dates. <strong>View achievements</strong> in a game's menu hashes that ISO and opens its
+descriptions and unlock dates. <strong>View achievements</strong> in a game's menu hashes that ISO or ZSO and opens its
 set directly; HDLoader and PS1 rows use the library instead. <strong>L1/R1</strong> pages, <strong>Square</strong> cycles All /
 Earned / Locked / Hardcore, <strong>Select</strong> refreshes and Back returns. Pages load on the I/O thread, and a
 launch or a network settings change waits until the page has loaded.</p>
