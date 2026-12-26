@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -260,8 +261,8 @@ this title. Native OPL can activate both slots; the <a href="vmc.html#neutrino-v
   <li>Create a new image directly from the per-game VMC screen.</li>
   <li>Clear the assignment (no VMC for that slot).</li>
 </ul>
-<p>VMC works with both the OPL core and Neutrino. Under Neutrino, OPL passes the VMC paths as
-<code>-mc0=&lt;path&gt;</code> / <code>-mc1=&lt;path&gt;</code> arguments. Config keys:
+<p>VMC works with both the OPL core and Neutrino. Under Neutrino, OPL passes slot 1 as
+<code>-mc0=&lt;path&gt;</code> (Neutrino only emulates slot 1, so RiptOPL never passes <code>-mc1</code>; a slot 2 card is skipped with a notice). On the OPL core, assigning the same card to both slots maps it to slot 1 only and leaves slot 2 on the real memory card. Config keys:
 <code>$VMC_0</code> (slot 1), <code>$VMC_1</code> (slot 2). See <a href="vmc.html">VMC</a> for full
 details on creating and managing VMC images.</p>
 
@@ -334,7 +335,7 @@ will be silently ignored at launch.</p>
     <tr><td>GSM panel</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>PADEMU / Pad Macro panels</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>OSD Language panel</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
-    <tr><td>VMC panel</td><td><b>Active</b></td><td><b>Active</b> (via -mc0/-mc1)</td></tr>
+    <tr><td>VMC panel</td><td><b>Active</b></td><td><b>Active</b> (slot 1 via -mc0)</td></tr>
     <tr><td>Loader Core selector</td><td><b>Active</b> where supported</td><td><b>Active</b> where supported; in RetroAchievements editions Default means Neutrino on UDPFS (Files and IMG); locked away from Neutrino for HTTP, PC Card CF and PS1</td></tr>
   </tbody>
 </table>

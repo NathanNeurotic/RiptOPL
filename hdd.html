@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -230,8 +231,8 @@ record the actual sector and cluster sizes when diagnosing a mount failure. Chan
 
 <h3 id="exfat-fragmentation">Fragmentation warning</h3>
 <p>The block-device loader has a bounded fragment table. Sequential copies with enough free space reduce fragmentation,
-but neither a batch copy nor a single-file copy proves the resulting extent layout. Native OPL shares 64 entries across image parts;
-Neutrino shares its budget across the ISO and VMCs. Native OPL VMC backing must be contiguous. Back up your files before repair;
+but neither a batch copy nor a single-file copy proves the resulting extent layout. Native OPL shares a 66-entry fragment table across the game image and FAT32/exFAT VMCs (existing multi-piece VMCs work if they fit; <a href="vmc.html#rebuild">Rebuild</a> is available if a card exceeds the table);
+Neutrino shares a 64-fragment budget across the ISO and slot 1 VMC. Back up your files before repair;
 do not reformat an otherwise readable disk solely because its games are absent from the list.</p>
 
 <h3 id="exfat-enable">Enabling BDM HDD in RiptOPL</h3>
@@ -419,8 +420,9 @@ HDD and network boot at the same time.</li>
 <li><strong>PC file management:</strong> copy images and artwork as ordinary files rather than installing each PS2 game into an HDLoader partition. exFAT supports individual files larger than FAT32's 4 GiB limit.</li>
 <li><strong>Large-disk partitioning:</strong> GPT removes MBR's conventional addressing limit. exFAT alone does not remove that limit from an MBR disk.</li>
 <li><strong>Game compatibility still depends on the core:</strong> native OPL supports ISO, ZSO and UL layouts; Neutrino uses ISO. Changing the filesystem does not resolve every game's compatibility settings. See <a href="neutrino.html">Neutrino</a>.</li>
-<li><strong>Fragmentation still matters:</strong> native OPL shares a bounded 64-entry fragment table across image parts. Neutrino's BDM mapping budget includes the ISO and VMCs together. Copy files sequentially with adequate free space; a fresh copy can help, but deleting and recopying is not guaranteed to make a file contiguous.</li>
-<li><strong>VMCs have additional write constraints:</strong> native OPL's FAT32/exFAT VMC backing must be contiguous. Neutrino supports multiple extents within its shared budget. Back up cards containing saves before attempting repairs. See <a href="vmc.html">VMC creation and recovery</a>.</li>
+<li><strong>Fragmentation still matters:</strong> native OPL shares a bounded 66-entry fragment table across the game image and FAT32/exFAT VMCs. Neutrino's BDM mapping budget (64 fragments) includes the ISO and slot 1 VMC together. Copy files sequentially with adequate free space; a fresh copy can help, but deleting and recopying is not guaranteed to make a file contiguous.</li>
+<li><strong>VMCs on FAT32/exFAT:</strong> new native OPL cards reserve one contiguous extent, and existing multi-piece cards work within the shared 66-entry table (with <a href="vmc.html#rebuild">Rebuild</a> offered if a card has too many pieces). Neutrino supports multiple extents for slot 1 within its shared 64-fragment budget. Back up cards containing saves before attempting repairs. See <a href="vmc.html">VMC creation and recovery</a>.</li>
+<li><strong>SD card adapters and <code>ul.cfg</code>:</strong> RiptOPL reads past understated capacities reported by some SD-to-IDE/SATA adapters and ignores stray adapter description text that previously caused error 500. A damaged or truncated <code>ul.cfg</code> affects only the games in that file rather than hiding the whole PS2 list.</li>
 <li><strong>Booting and loading games are different:</strong> support for an exFAT game disk does not make that disk a FreeHDBoot/APA boot installation. Launch RiptOPL using an available boot method, then use its BDM list.</li>
 <li><strong>PS1 uses a separate runtime:</strong> place VCDs in <code>POPS/</code> and use the matching BDMA exFAT setup for POPSTARTER. PS2 exFAT support alone does not install that runtime. Ember games go in <code>EMBER/games/&lt;Game Name&gt;/</code> at the volume root, with <code>EMBER/ember.elf</code> and your <code>EMBER/bios.bin</code>; Ember needs no BDMA setup. See <a href="ps1-vcd.html">VCD setup</a>.</li>
 </ul>
