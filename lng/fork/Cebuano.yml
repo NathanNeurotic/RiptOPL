@@ -1168,3 +1168,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Gisugdan ang mga peke nga DS4 sama sa ginabuhat sa PC. Kung Global ang pagbutang, mogana usab kini sa mga menu sa RiptOPL."
   EMBER_MMCE_GAMEID: "Ember GameID ngadto sa MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ang mga dula sa Ember magpadala usab sa GameID ngadto sa mga MMCE card nga gipili sa Ipadala ang GameID sa launch, ug mobalhin kini sa memory card sa maong dula. Dili kinahanglan samtang ang Ember nagtipig sa kaugalingon niyang mga card file."
+  NEUTRINO_VMC_SLOT2: "Dili magamit sa Neutrino ang VMC sa slot 2 -- ilunsad nga wala kini."

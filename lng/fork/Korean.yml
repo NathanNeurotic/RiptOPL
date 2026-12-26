@@ -1139,3 +1139,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "가짜 DS4를 PC와 같은 방식으로 시작합니다. 글로벌로 설정하면 RiptOPL 메뉴에도 적용됩니다."
   EMBER_MMCE_GAMEID: "Ember GameID를 MMCE로 전송"
   HINT_EMBER_MMCE_GAMEID: "Ember 게임도 실행 시 GameID 전송에서 고른 MMCE 카드로 GameID를 보내고, 카드는 그 게임의 메모리 카드로 바뀝니다. Ember가 자체 카드 파일에 저장하는 동안에는 필요 없습니다."
+  NEUTRINO_VMC_SLOT2: "Neutrino는 슬롯 2의 VMC를 사용할 수 없습니다 -- VMC 없이 실행합니다."

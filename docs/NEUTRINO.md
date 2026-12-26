@@ -188,14 +188,14 @@ paths are no longer limited to 31 characters.
 
 ### Where Neutrino works
 
-| Source | Neutrino? | VMC under Neutrino? |
+| Source | Neutrino? | VMC in slot 1 under Neutrino? |
 |---|---|---|
-| USB / MX4SIO / internal ATA (BDM) | ✅ | ✅ `-mcN=massN:…VMC/<name>.bin` |
-| iLink / IEEE 1394 (**FAT PS2 models only**) | ⚠️ has started a game on a real PS2, but not every drive is found again after the game's IOP reset ([#86](https://github.com/NathanNeurotic/RiptOPL/issues/86)) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is passed; no report yet |
+| USB / MX4SIO / internal ATA (BDM) | ✅ | ✅ `-mc0=massN:…VMC/<name>.bin` |
+| iLink / IEEE 1394 (**FAT PS2 models only**) | ⚠️ has started a game on a real PS2, but not every drive is found again after the game's IOP reset ([#86](https://github.com/NathanNeurotic/RiptOPL/issues/86)) | ⚠️ `-mc0=massN:…VMC/<name>.bin` is passed; no report yet |
 | Internal HDD (APA → HDL) | ✅ | ❌ **games boot, VMC is dropped with a warning** — Neutrino has no APA/pfs backing store to open the `.bin` from (NHDDL's HDL backend has the same no-VMC rule). The OPL core honors the same VMC normally. |
-| MMCE | ✅ | ✅ `-mcN=mmceN:/…VMC/<name>.bin` |
-| UDPFS (network boot — Files or Image) | ✅ — **Default** uses Neutrino in RA editions and follows the global **Loader Core** in other editions. Per-game **Neutrino** / **<OPL>** choices override the default. On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE). Games run this way on a PS2; a VMC has no report yet | ✅ `-mcN=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
-| UDPBD (network boot — served disk image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). Neutrino hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mcN=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
+| MMCE | ✅ | ✅ `-mc0=mmceN:/…VMC/<name>.bin` |
+| UDPFS (network boot — Files or Image) | ✅ — **Default** uses Neutrino in RA editions and follows the global **Loader Core** in other editions. Per-game **Neutrino** / **<OPL>** choices override the default. On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE). Games run this way on a PS2; a VMC has no report yet | ✅ `-mc0=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
+| UDPBD (network boot — served disk image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). Neutrino hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mc0=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
 | SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: with a VMC set, the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
 | USB Extreme split images (`.ul`) | ❌ (falls back to `<OPL>`) | n/a |
 | Compressed ISO (`.zso`) | ❌ (falls back to `<OPL>`) | n/a |
@@ -358,7 +358,7 @@ path still have to agree, and a missing VMC file can prevent boot.
 | `-bsdfs` | Per-game **Neutrino Filesystem** picker, or either Extra Args field for a global/default or a custom value. |
 | `-gsm` | Global **Neutrino Video** and **Neutrino GSM Fix** defaults; per-game pickers override them. |
 | `-gc` | Per-game compatibility switches; either Extra Args field can also carry a manual value. |
-| `-mc0`, `-mc1` | Per-game VMC controls; either Extra Args field can carry a manual path. |
+| `-mc0`, `-mc1` | `-mc0` is the per-game VMC in slot 1; either Extra Args field can carry a manual path. RiptOPL never passes `-mc1`, and on its own it takes slot 1's card away ([why](#vmc-under-neutrino--how-it-actually-works)). |
 | `-elf`, `-cwd`, `-cfg`, `-ata0`, `-ata0id`, `-ata1`, `-qb`, `-dbc`, `-logo` | Named controls in both Advanced Arguments screens. Automatic `-elf` also has a global toggle. |
 | `--b` and ELF arguments | Enter in Extra Args. If both scopes use `--b`, RiptOPL collects the Neutrino options first and passes one combined ELF-argument tail, global then per-game. |
 
@@ -693,8 +693,8 @@ When a game's core is **Neutrino**:
   Neutrino Video picker is.
 - **Cheat** works with both kits' Neutrino: RiptOPL writes the game's codes to `riptopl-cheats.toml` in the Neutrino
   folder and passes `-cfg=riptopl-cheats`.
-- **VMC** and **Compatibility** stay available — both are honored under Neutrino. VMC becomes
-  discrete `-mc0`/`-mc1` args on **BDM devices (USB/iLink/MX4SIO/exFAT HDD/UDPBD), MMCE and
+- **VMC** and **Compatibility** stay available — both are honored under Neutrino. The VMC in slot 1
+  becomes a discrete `-mc0` arg on **BDM devices (USB/iLink/MX4SIO/exFAT HDD/UDPBD), MMCE and
   UDPFS**; the one exception is **APA HDD**, where no `-mc` args can be emitted (Neutrino has no
   APA/pfs backing store — the game boots and OPL warns that the VMC was dropped). See the VMC
   notes below.
@@ -705,23 +705,25 @@ When a game's core is **`<OPL>`** the screen is unchanged from classic OPL, exce
 Args field and Neutrino Video picker are greyed (never read on the OPL path).
 
 > What Neutrino honors per game: the storage backend + image (`-bsd`/`-dvd`, automatic),
-> compat subset (`-gc`), VMC (`-mc0`/`-mc1`), `-logo`, and the free-text **Neutrino Launch
+> compat subset (`-gc`), the VMC in slot 1 (`-mc0`), `-logo`, and the free-text **Neutrino Launch
 > Args** (the catch-all for everything else, with `$`-disable), cheats (`-cfg`) and the virtual hard drive (`-ata0`).
 > The RA kit's Neutrino adds achievements (`-ra`) and in-game reset (`-igr`). In-game screenshots, controller
 > emulation and macros and the OSD language belong to the OPL core and have no Neutrino equivalent.
 
 ### VMC under Neutrino — how it actually works
 
-OPL turns the per-game **VMC** settings (`$VMC_0`/`$VMC_1`) into discrete
-`-mcN=<device>:…VMC/<name>.bin` arguments — the same `.bin`, in the same `VMC/` folder, that the
-OPL core's mcemu uses, so one card serves both cores.
+OPL turns the per-game VMC in **slot 1** (`$VMC_0`) into a discrete
+`-mc0=<device>:…VMC/<name>.bin` argument — the same `.bin`, in the same `VMC/` folder, that the
+OPL core's mcemu uses, so one card serves both cores. Neutrino does not emulate **slot 2**: a VMC
+set there (`$VMC_1`) is left out, a message says so at the start, and the game uses the real card
+in slot 2.
 
 Each slot also has a **Disable VMC N (keep card)** toggle on the Compatibility screen (stored as
 `$VMCDisable_0` / `$VMCDisable_1`). It suppresses that slot's `-mc` argument for **Neutrino
 launches only** — the card name stays configured and the game sees the real physical card; OPL's
 own mcemu ignores the toggle entirely. Dropping the argument also clears that slot from the VMC
-slot mask, so the MMCE GameID card-switch re-arms for it, and on APA HDD it silences the
-"VMC unsupported under Neutrino" warning.
+slot mask, so the MMCE GameID card-switch re-arms for it, and it silences the warnings that
+Neutrino cannot use a VMC in slot 2 or on APA HDD.
 
 Rules that follow from Neutrino's design (verified against Neutrino's source, now `ps2max32/neutrino`):
 
@@ -735,18 +737,20 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   comes from raw APA (`-bsd=ata -bsdfs=hdl`), and there is no pfs backend for the `.bin`.
 - **UDPFS VMCs are writable network files**: the card lives at `VMC/<name>.bin` under the PC
   server's shared folder, and the server must not run in read-only mode or saves fail.
-- **Block devices share Neutrino's 64-fragment budget** across ISO + VMCs. OPL pre-counts
-  fragments before IOP reset. If the ISO alone fits within 64 extents but VMCs exceed the budget,
+- **Block devices share Neutrino's 64-fragment budget** across ISO + VMC. OPL pre-counts
+  fragments before IOP reset. If the ISO alone fits within 64 extents but the VMC exceeds the budget,
   OPL prompts to proceed with the physical memory card. If accepted, the fragmented VMC argument
   is dropped and Neutrino boots cleanly. If declined, the launch aborts cleanly to the menu.
   If the ISO itself exceeds 64 extents, or the drive cannot report the fragment list, the launch
   returns to the menu with a message on every device. It does not switch to the OPL core, whose
   table is hardly bigger (66 fragments), so that launch would most likely fail again.
-- **Upstream caveats** (Neutrino's `mc_emu`, as of mid-2026): only **port 1 (`-mc0`) is actually
-  emulated** — `-mc1` is accepted and opened but the second port's emulation is left inactive —
-  and the advertised card geometry is hardcoded (8192 pages ≈ first 4 MB of the image addressed)
-  rather than read from the card file. Both are Neutrino-side behaviors, not OPL's; prefer slot 1
-  and 8 MB cards for predictable results.
+- **Only slot 1 is emulated** (Neutrino's `mc_emu`, up to v1.9.0-beta5). `-mc1` is accepted and its
+  file opened, but slot 2 keeps the real card, and slot 1 is taken over all the same: with `-mc1`
+  alone the game finds a slot 1 with no file behind it. So OPL never passes `-mc1`; don't type it
+  into Extra Args without `-mc0` either.
+- **The card's geometry is hardcoded** there too (8192 pages ≈ first 4 MB of the image addressed)
+  rather than read from the card file. That is Neutrino-side behavior, not OPL's; prefer 8 MB cards
+  for predictable results.
 
 ## When the network game list stays empty
 

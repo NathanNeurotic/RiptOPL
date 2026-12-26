@@ -1155,3 +1155,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Starter falske DS4'er, som en pc gør. Sat globalt gælder det også i RiptOPL's menuer."
   EMBER_MMCE_GAMEID: "Ember-GameID til MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember-spil sender også deres GameID til de MMCE-kort, der er valgt under Send GameID ved start, og de skifter så til det spils memorykort. Ikke nødvendigt, så længe Ember gemmer i sine egne kortfiler."
+  NEUTRINO_VMC_SLOT2: "Neutrino kan ikke bruge en VMC i plads 2 -- starter uden."

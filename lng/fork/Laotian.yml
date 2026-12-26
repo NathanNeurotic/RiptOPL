@@ -1212,3 +1212,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "ເປີດ DS4 ປອມ ຄືກັບທີ່ PC ເຮັດ. ຖ້າຕັ້ງເປັນ ທົ່ວໄປ ມັນໃຊ້ກັບເມນູຂອງ RiptOPL ນຳ."
   EMBER_MMCE_GAMEID: "GameID ຂອງ Ember ໄປ MMCE"
   HINT_EMBER_MMCE_GAMEID: "ເກມ Ember ກໍສົ່ງ GameID ໄປຍັງບັດ MMCE ທີ່ເລືອກໄວ້ໃນ ສົ່ງ GameID ຕອນເປີດເກມ, ແລ້ວບັດຈະປ່ຽນໄປ ເມມໂມຣີກາດ ຂອງເກມນັ້ນ. ບໍ່ຈຳເປັນ ຕາບໃດທີ່ Ember ບັນທຶກໃສ່ໄຟລ໌ບັດຂອງມັນເອງ."
+  NEUTRINO_VMC_SLOT2: "Neutrino ບໍ່ສາມາດໃຊ້ VMC ໃນຊ່ອງ 2 -- ຈະເປີດໂດຍບໍ່ໃຊ້ມັນ."

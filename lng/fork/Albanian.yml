@@ -1162,3 +1162,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "I nis DS4 fallco ashtu si një PC. I vendosur globalisht, vlen edhe për menytë e RiptOPL."
   EMBER_MMCE_GAMEID: "GameID e Ember te MMCE"
   HINT_EMBER_MMCE_GAMEID: "Edhe lojërat Ember ua dërgojnë GameID-në kartave MMCE të zgjedhura te Dërgo GameID në nisje, që atëherë kalojnë te karta e memories së asaj loje. Nuk duhet sa kohë që Ember ruan në skedarët e vet të kartës."
+  NEUTRINO_VMC_SLOT2: "Neutrino nuk mund të përdorë një VMC në folenë 2 -- po niset pa të."

@@ -1206,3 +1206,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Start namaak-DS4's zoals een pc dat doet. Globaal ingesteld geldt het ook voor de menu's van RiptOPL."
   EMBER_MMCE_GAMEID: "Ember-GameID naar MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ook Ember-games sturen hun GameID naar de MMCE-kaarten die bij GameID sturen bij starten zijn gekozen, en die schakelen dan over naar de geheugenkaart van die game. Niet nodig zolang Ember in zijn eigen kaartbestanden opslaat."
+  NEUTRINO_VMC_SLOT2: "Neutrino kan geen VMC in slot 2 gebruiken -- start zonder."

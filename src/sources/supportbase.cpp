@@ -3005,6 +3005,13 @@ void sbBuildVmcNeutrinoArgs(config_set_t *configSet, const char *vmcPrefix, neut
                 LOG("[NEUTRINO] VMC slot %d (%s) disabled per-game -- launching without it\n", slot, vmcName);
                 continue;
             }
+            // Neutrino emulates slot 1 only, and takes it over for either argument: -mc1 alone would leave the
+            // game a slot 1 without a file. So slot 2 always keeps its real card.
+            if (slot == 1) {
+                LOG("[NEUTRINO] VMC slot %d (%s) not emulated by Neutrino -- launching without it\n", slot, vmcName);
+                host::ui().warning(_l(_STR_NEUTRINO_VMC_SLOT2), 6);
+                continue;
+            }
             // Δ2 (NHDDL-parity): Neutrino ABORTS the whole boot when a -mcN VMC file can't be opened
             // post-reset (no "boot without VMC" fallback -- neutrino fhi_config.c) = black screen. Verify
             // the .bin exists NOW (mounts are still up; this runs pre-deinit) and skip the arg with a

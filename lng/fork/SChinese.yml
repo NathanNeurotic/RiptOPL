@@ -1140,3 +1140,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "按 PC 的方式启动仿制 DS4。设为全局时，也适用于 RiptOPL 的菜单。"
   EMBER_MMCE_GAMEID: "Ember 的 GameID 发送到 MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember 游戏也会把 GameID 发送给在 启动时发送 GameID 中选择的 MMCE 卡，卡随后切换到该游戏的记忆卡。只要 Ember 保存到自己的卡文件，就不需要开启。"
+  NEUTRINO_VMC_SLOT2: "Neutrino 无法使用插槽 2 的 VMC -- 将不使用 VMC 启动。"

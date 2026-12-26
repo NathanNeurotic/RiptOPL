@@ -3278,3 +3278,6 @@ gui_strings:
   string: Ember GameID to MMCE
 - label: HINT_EMBER_MMCE_GAMEID
   string: "Ember games also send their GameID to the MMCE cards chosen under Send GameID on Launch, which then switch to that game's memory card. Not needed while Ember saves to its own card files."
+- comment: "Warning before a Neutrino launch: the game has a VMC in slot 2, which Neutrino does not emulate. The game uses the real memory card in slot 2."
+  label: NEUTRINO_VMC_SLOT2
+  string: "Neutrino cannot use a VMC in slot 2 -- launching without it."

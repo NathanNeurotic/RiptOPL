@@ -1196,3 +1196,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "يشغّل أذرع DS4 المقلدة كما يشغّلها الحاسوب. عند ضبطه على عام يسري أيضًا على قوائم RiptOPL."
   EMBER_MMCE_GAMEID: "GameID لألعاب Ember إلى MMCE"
   HINT_EMBER_MMCE_GAMEID: "ترسل ألعاب Ember أيضًا GameID إلى بطاقات MMCE المختارة في إرسال GameID عند التشغيل، فتتحول إلى بطاقة ذاكرة تلك اللعبة. غير لازم ما دام Ember يحفظ في ملفات البطاقة الخاصة به."
+  NEUTRINO_VMC_SLOT2: "لا يستطيع Neutrino استخدام VMC في المنفذ 2 -- سيتم التشغيل بدونه."

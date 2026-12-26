@@ -1373,3 +1373,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "دسته‌های DS4 تقلبی را مانند رایانه راه‌اندازی می‌کند. اگر سراسری تنظیم شود، در منوهای RiptOPL هم اعمال می‌شود."
   EMBER_MMCE_GAMEID: "GameID بازی‌های Ember به MMCE"
   HINT_EMBER_MMCE_GAMEID: "بازی‌های Ember هم GameID خود را به کارت‌های MMCE انتخاب‌شده در ارسال GameID هنگام اجرا می‌فرستند و کارت به کارت حافظه آن بازی می‌رود. تا وقتی Ember در فایل‌های کارت خودش ذخیره می‌کند لازم نیست."
+  NEUTRINO_VMC_SLOT2: "Neutrino نمی‌تواند از VMC در اسلات 2 استفاده کند -- بدون آن اجرا می‌شود."

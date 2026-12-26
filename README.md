@@ -206,7 +206,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 
 | PS2 game source | Loader core | Image/layout | VMC notes |
 | --- | --- | --- | --- |
-| USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino cards must be on the game's device |
+| USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino uses a card in slot 1 only, on the game's device |
 | iLink | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; not every drive works with every core, see [iLink](#usbmmcemx4sioilink) |
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
 | SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; on Neutrino a game with a VMC asks whether to use the physical memory card instead |

@@ -1148,3 +1148,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Avvia i DS4 non originali come fa un PC. Nelle impostazioni globali vale anche per i menu di RiptOPL."
   EMBER_MMCE_GAMEID: "GameID di Ember a MMCE"
   HINT_EMBER_MMCE_GAMEID: "Anche i giochi Ember inviano il loro GameID alle schede MMCE scelte in Invia GameID all'avvio, che passano così alla memory card di quel gioco. Non serve finché Ember salva nei propri file di memory card."
+  NEUTRINO_VMC_SLOT2: "Neutrino non può usare una VMC nello slot 2 -- avvio senza."

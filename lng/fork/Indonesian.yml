@@ -1190,3 +1190,4 @@ overrides:
   HINT_PADEMU_DS4_CLONE: "Memulai DS4 palsu seperti yang dilakukan PC. Jika diatur Global, berlaku juga di menu RiptOPL."
   EMBER_MMCE_GAMEID: "GameID Ember ke MMCE"
   HINT_EMBER_MMCE_GAMEID: "Game Ember juga mengirim GameID ke kartu MMCE yang dipilih di Kirim GameID saat peluncuran, lalu kartu itu berganti ke kartu memori game tersebut. Tidak perlu selama Ember menyimpan ke file kartunya sendiri."
+  NEUTRINO_VMC_SLOT2: "Neutrino tidak dapat memakai VMC di slot 2 -- diluncurkan tanpa VMC."
