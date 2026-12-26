@@ -113,7 +113,7 @@ static int sbReadListErrno, cdResult, dvdResult, probes, ulPresent;
 static bool gEnableFolderNav;
 static int sbListCacheTrust; // Cache Game List off: every scan reads the folders
 static void sbSetBrowseSub(const char*) {}
-static int scanForISO(const char*, int type, game_list_t **head, game_list_t**) {
+static int scanForISO(const char*, int type, game_list_t **head, game_list_t**, int*) {
     int count = type == SCECdPS2CD ? cdResult : dvdResult;
     for (int i = 0; i < count; ++i) {
         auto *node = static_cast<game_list_t*>(calloc(1, sizeof(game_list_t)));

@@ -10,6 +10,7 @@ writer, and checks:
   (a) a write sequence in flight, read phase included, completes before the lock;
   (b) a writer that never stops (or a device call that never returns) cannot hold shutdown past the cap;
   (c) no wait without a VMC, long after a save, or while the burst has only read;
+then ee_core's request for it (ee_core/src/cd_igr_rpc.c) against an I/O processor that stops answering;
 and the source shape: oplShutdown drains before DeviceLock in every CDVDMAN build variant, every VMC
 export MCEMU calls reports to the drain, and the oplutils slots MCEMU imports still line up.
 """
@@ -298,13 +299,71 @@ if results:
     check(quiet_us - 30000 <= r['elapsed_us'] <= quiet_us - 30000 + poll_us,
           'just_saved: waits only the rest of the quiet period (elapsed %d us)' % r['elapsed_us'])
 
-# The cap stays well inside ee_core's INGAMEDIAG shutdown deadline, which also has to cover the
-# device lock, MCEMU's shutdown callback and the unmount after the drain.
-budget = re.search(r'#define FREEZE_DIAG_IOP_BUDGET_MS\s+(\d+)', read('ee_core/src/freeze_diag.c'))
-check(budget is not None, 'ee_core/src/freeze_diag.c: FREEZE_DIAG_IOP_BUDGET_MS not found')
-if budget and consts.get('VMC_DRAIN_CAP_MS') is not None and consts.get('VMC_DRAIN_POLL_US') is not None:
-    check((consts['VMC_DRAIN_CAP_MS'] + consts['VMC_DRAIN_POLL_US'] // 1000) * 2 <= int(budget.group(1)),
-          'the drain cap plus one poll is at most half of the INGAMEDIAG shutdown deadline')
+# ee_core asks for the shutdown. It waits for a slow one (a drive that has to start up first), but no longer than 10 s,
+# whatever the I/O processor does, and it sends no more than CDVDFSV has room for.
+REQUEST = r'''
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef unsigned int u32;
+typedef int s32;
+typedef struct { void *server; } SifRpcClientData_t;
+enum { E_SIF_RPC_BIND = 1, E_SIF_RPC_CALL, SIF_RPC_M_NOWAIT = 1, SIF_RPC_M_NOWBDC };
+#define UNCACHED_SEG(p) (p)
+
+static unsigned long long now = 0xF0000000u, due; /* the count register wraps on the way */
+static unsigned long long bind_s, call_s;         /* how long the answers take */
+static int servers;
+
+static u32 ticks(void) { return now += 100; }
+static void nopdelay(void) { now += 1000; }
+static void send(int mode, unsigned long long s)
+{
+    if (!(mode & SIF_RPC_M_NOWAIT)) { printf("waits without a limit"); exit(0); }
+    due = now + s * 294912000u;
+}
+static int SifCheckStatRpc(SifRpcClientData_t *cd) { return now < due; }
+static int SifBindRpc(SifRpcClientData_t *cd, u32 id, int mode)
+{
+    send(mode, bind_s);
+    cd->server = servers && id == 0x80000598 ? cd : NULL;
+    return 0;
+}
+static int SifCallRpc(SifRpcClientData_t *cd, int nr, int mode, void *buf, int size, void *rbuf, int rsize, void *end, void *arg)
+{
+    if (nr != 1 || size > %(room)d || *(s32 *)buf != 7) { printf("sends function %%d with %%d bytes", nr, size); exit(0); }
+    send(mode, call_s);
+    return 0;
+}
+
+%(code)s
+
+int main(int argc, char **argv)
+{
+    unsigned long long start = now;
+    int r;
+
+    servers = atoi(argv[1]); bind_s = atoi(argv[2]); call_s = atoi(argv[3]);
+    r = oplIGRShutdown(7);
+    printf("%%s after %%d s", r ? "gives up" : "done", (int)((now - start) / 294912000u));
+    return 0;
+}
+'''
+code = re.sub(r'^#include[^\n]*\n|^static u32 ticks\(void\)\n\{.*?\n\}\n', '', read('ee_core/src/cd_igr_rpc.c'), flags=re.M | re.S)
+room = re.search(r'^static u8 shutdown_rpcbuf\[(\d+)\];', read('modules/iopcore/cdvdfsv/cdvdfsv.c'), re.M)
+check(room is not None, "cdvdfsv.c: the shutdown request's buffer not found")
+with tempfile.TemporaryDirectory() as tmp:
+    c, exe = Path(tmp) / 'request.c', Path(tmp) / 'request'
+    c.write_text(REQUEST % {'code': code, 'room': int(room.group(1)) if room else 0}, encoding='utf-8')
+    built = subprocess.run(['gcc', '-std=gnu99', '-Wall', '-Werror', '-Wno-unused-function', '-o', str(exe), str(c)], capture_output=True, text=True)
+    check(built.returncode == 0, 'request harness failed to build:\n' + built.stderr)
+    for what, args, want in (('all is well', '1 0 0', 'done after 0 s'), ('a drive starts up', '1 0 9', 'done after 9 s'),
+                             ('a read never ends', '1 0 99', 'gives up after 10 s'), ('no server', '0 0 0', 'gives up after 10 s'),
+                             ('no answer at all', '1 99 0', 'gives up after 10 s')):
+        if built.returncode == 0:
+            got = subprocess.run([str(exe)] + args.split(), capture_output=True, text=True, timeout=60).stdout
+            check(got == want, 'ee_core/src/cd_igr_rpc.c, %s: %s, not %s' % (what, got, want))
+
 if consts.get('VMC_DRAIN_QUIET_MS') is not None and consts.get('VMC_DRAIN_CAP_MS') is not None:
     check(consts['VMC_DRAIN_QUIET_MS'] < consts['VMC_DRAIN_CAP_MS'], 'the quiet period is shorter than the cap')
 

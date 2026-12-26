@@ -1452,10 +1452,9 @@ void bdmLoadBlockDeviceModules(void)
 
     // Retry a synchronous bdmLoadCoreModules failure via the generation/worker path. Gated on the
     // setting for the same reason as the core load above: an off source must not become resident.
-    if (gEnableUSB && !iUSBModLoaded) {
-        host::ui().bootStatusSticky(_l(_STR_BOOT_LOADING_USB));
+    if (gEnableUSB && !iUSBModLoaded)
         bdmLoadUsbMassBd();
-    }
+    host::ui().bootStatusSticky(_l(_STR_BOOT_LOADING_DRIVERS)); // USB is up: a stall from here on is not its own
 
     if (gEnableILK && !iLinkModLoaded) {
 #ifdef __OPLDIAG

@@ -372,7 +372,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: Ouderlijk slot uitgeschakeld.
   BUILD_DETAILS: 'Buildopties:'
   PARENLOCK_INVALID_PASSWORD: 'Fout: dit wachtwoord kan niet worden gebruikt.'
-  ERR_VMC_FRAGMENTED_CONTINUE: VMC-bestand %s is gefragmenteerd. Doorgaan met de geheugenkaart in sleuf %d?
+  ERR_VMC_FRAGMENTED_CONTINUE: VMC %s past er niet bij, de bestanden van de game zijn te sterk gefragmenteerd. Doorgaan met de geheugenkaart in sleuf %d?
   AUDIO_SETTINGS: Audio-instellingen
   SFX_VOLUME: Volume geluidseffecten
   BOOT_SND_VOLUME: Volume opstartgeluid

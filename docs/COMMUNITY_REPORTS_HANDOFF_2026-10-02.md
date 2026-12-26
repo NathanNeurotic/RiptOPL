@@ -44,9 +44,7 @@ is merged for immediate per-game Ember settings saves, and
 PS1 row labels and save-card guidance. Focused host checks and GitHub
 format/build workflows passed for both; real-console testing is still required.
 The original dirty `migrate/riptopl-korium` checkout was preserved. This
-document remains the report and evidence ledger. The short
-[tech contributor roadmap](./TECH_CONTRIBUTOR_ROADMAP_2026-10-03.md) lists the
-next work in practical order.
+document remains the report and evidence ledger.
 
 ## Working rules and current checkout
 

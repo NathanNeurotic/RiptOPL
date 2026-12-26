@@ -45,7 +45,7 @@ static bool gEnableFolderNav = true, failClose, failAllocation;
 static int sbListCacheTrust; // Cache Game List off: every scan reads the folders
 static std::vector<unsigned char> contents;
 static void sbSetBrowseSub(const char*) {}
-static int scanForISO(const char*, int type, game_list_t **head, game_list_t **folders) {
+static int scanForISO(const char*, int type, game_list_t **head, game_list_t **folders, int*) {
     if (type != SCECdPS2CD) return 0;
     if (isoCount) {
         auto *node = static_cast<game_list_t*>(calloc(1, sizeof(game_list_t)));

@@ -13,6 +13,7 @@
 #define IOPCORE_COMPAT_SLOW_READS    0x0010 // with ACCU_READS: DVD media at the CD rate (~900KB/s)
 #define IOPCORE_COMPAT_IOP_PAD       0x0020 // per-game fix: pad IOP allocations past a known overrun (ioplib_util.c)
 #define IOPCORE_COMPAT_SEEK_DELAY    0x0040 // per-game fix: wait like a disc seek before a non-contiguous read (cdvdman.c)
+#define IOPCORE_COMPAT_MX4SIO        0x0080 // MX4SIO is on: the SD card in slot 2 is no multitap (ioplib_util.c)
 #define IOPCORE_ENABLE_POFF          0x0100
 #define IOPCORE_SMB_FORMAT_USBLD     0x0200
 
@@ -122,8 +123,8 @@ typedef char cdvdmanSettingsHttpAssertTotalSize[(sizeof(struct cdvdman_settings_
 // The EE fills an NFS block through struct cdvdman_settings_smb, then the export after it.
 typedef char cdvdmanSettingsNfsAssertExport[(offsetof(struct cdvdman_settings_nfs, nfs_export) == sizeof(struct cdvdman_settings_smb)) ? 1 : -1];
 
-#define BDM_MAX_FILES 1  // ISO
-#define BDM_MAX_FRAGS 64 // 64 * 8bytes = 512bytes
+#define BDM_MAX_FILES 3  // ISO, virtual memory card in slot 1, in slot 2
+#define BDM_MAX_FRAGS 66 // all files together: a game in 64 leaves one to each card. 12 bytes each
 
 struct cdvdman_fragfile
 {
@@ -137,6 +138,7 @@ struct cdvdman_settings_bdm
 
     // Fragmented files:
     // 0 = ISO
+    // 1 + slot = virtual memory card
     struct cdvdman_fragfile fragfile[BDM_MAX_FILES];
 
     // Device ID of the block device to bind to.

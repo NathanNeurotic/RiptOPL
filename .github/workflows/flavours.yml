@@ -34,9 +34,10 @@ jobs:
           python3 .github/scripts/test_release_editions.py
           python3 .github/scripts/test_ps2build_configurations.py
           python3 .github/scripts/test_download.py
-          python3 .github/scripts/test_ps2build_sdk_watch.py
+          python3 .github/scripts/test_ps2build_sdk.py
           python3 .github/scripts/test_reset_failure_lifecycle.py
           python3 .github/scripts/test_iop_pad.py
+          python3 .github/scripts/test_spu_iop_gp.py
           python3 .github/scripts/test_igr_pad_lifetime.py
           python3 .github/scripts/test_ee_hook_context.py
           python3 .github/scripts/test_pad_hook_cache.py
@@ -86,6 +87,8 @@ jobs:
           python3 .github/scripts/test_igr_stack_placement.py
           python3 .github/scripts/test_ra_mode6.py
           python3 .github/scripts/test_igr_no_stack.py
+      - name: Check that a start finds its places in the kernel, also after another loader
+        run: python3 .github/scripts/test_kernel_patch_sites.py
       - name: Check UDP NIC reservation, DEV9 failure/retry and queued IP conflict notice
         run: python3 .github/scripts/test_network_parity_922.py
       - name: Check the USB storage driver with two drives at once, an offline drive and a read cut short
@@ -112,11 +115,17 @@ jobs:
           python3 .github/scripts/test_native_vmc_layout.py
           python3 .github/scripts/test_drive_file.py
           python3 .github/scripts/test_mmce_sio2man_pack.py
+          python3 .github/scripts/test_mx4sio_multitap.py
           python3 .github/scripts/test_bdm_private_allocation.py
           python3 .github/scripts/test_ilink_readiness.py
           python3 .github/scripts/test_ps2_logo_validation.py
           python3 .github/scripts/test_save_icon_set.py
-          python3 .github/scripts/test_bdm_read_alignment.py
+      - name: Check the game fixes from official OPL (Up Your Arsenal, Zeonic Front, Champions of Norrath)
+        run: |
+          python3 .github/scripts/test_uya_regions.py
+          python3 .github/scripts/test_readee_segment.py
+          python3 .github/scripts/test_path_table_dirs.py
+          python3 .github/scripts/test_iso9660_records.py
       - name: Check both i.LINK drivers (bus reset, LOGIN, retries, status matching, SCSI) and the POPStarter pair
         run: |
           for t in .github/scripts/test_ilink_*.py .github/scripts/test_bdma_stale_pair.py \
@@ -225,6 +234,8 @@ jobs:
         run: python3 .github/scripts/test_smb1_ember_handoff.py
       - name: Check the in-game SMB2 reader's hashes and NTLMv2 logon
         run: python3 .github/scripts/test_smb2_auth.py
+      - name: Check the SMB2/3 menu driver tells an empty folder from a failed read
+        run: python3 .github/scripts/test_smb2_folder_end.py
       - name: Check in-game SMB2 negotiate retry bounds and SMB 3.0/3.0.2 fallback
         run: python3 .github/scripts/test_smb2_negotiate_retry.py
       - name: Check the in-game SMB2 logon sends the menu's user, domain and NTLMv2 AV pairs, the server's target name included, and computes its proof from the same credentials (fake server)
@@ -364,6 +375,8 @@ jobs:
         run: python3 .github/scripts/test_bdm_cache.py
       - name: Check BDM partition I/O bounds and sector-size refusal
         run: python3 .github/scripts/test_bdm_partitions.py
+      - name: Check BDM file and directory errors never masquerade as EOF
+        run: python3 .github/scripts/test_bdmfs_read_errors.py
       - name: Check VMCs past 2 TiB are created and reach the right sector on the internal drive
         run: |
           python3 .github/scripts/test_vmc_contiguous_create.py
@@ -493,53 +506,22 @@ jobs:
 
   build-flavour:
     # The Makefile can no longer build src/ (it is C++ now); ps2build is the build. It brings its own
-    # toolchain, so the PS2DEV/OFFICIAL x PINNED/ROLLING container matrix is gone: tools/ps2build_sdk.sh
-    # installs the newest SDK (.github/ps2build-sdk.env lists the components), and BUILD-MANIFEST.txt records
-    # what it installed.
+    # toolchain (.github/ps2build-sdk.txt lists its packages), so the PS2DEV/OFFICIAL x PINNED/ROLLING container
+    # matrix is gone, and BUILD-MANIFEST.txt records what was installed.
     # The RA and DIAG flavours return when ps2.yaml can express them.
     runs-on: ubuntu-24.04
     env:
       PS2BUILD_HOME: ${{ github.workspace }}/.ps2dev
-      # Experiment: the toolchain download dies with HTTP/2 "stream error ... INTERNAL_ERROR" / HTTP 521 from the
-      # Cloudflare-fronted host on GitHub runners only. Force ps2build (Go) onto HTTP/1.1 to see whether it is the
-      # h2 stream that gets reset.
-      GODEBUG: http2client=0
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # The ps2build SDK pinned in .github/ps2build-sdk.env (bumped by ps2build-sdk-watch.yml once a week):
-      # resolving it makes no network call. The SDK cached under those versions is restored, else an older
-      # cached SDK is updated in place, else it is installed: from the official GitHub releases, or when they fail
-      # from the pinned NathanNeurotic/old-ps2build-mirror release. Then it is cached. A mirror fallback that does
-      # not hold the pinned versions is never cached under them.
-      - name: Resolve the pinned ps2build SDK
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        id: sdk
-        run: sh tools/ps2build_sdk.sh --resolve "$RUNNER_TEMP/ps2build-sdk.env"
-      - name: Restore the ps2build SDK
-        id: sdk-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Set up the SDK
+        uses: ./.github/actions/ps2build-sdk
         with:
-          path: ${{ github.workspace }}/.ps2dev
-          key: ps2build-sdk-${{ runner.os }}-gcc-${{ steps.sdk.outputs.key }}
-          restore-keys: ps2build-sdk-${{ runner.os }}-gcc-
-      - name: Install the ps2build SDK
-        env:
-          PS2BUILD_SDK_MIRROR_TOKEN: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
-        run: sh tools/ps2build_sdk.sh "$PS2BUILD_HOME"
-
-      - name: Cache the ps2build SDK
-        # Saved only from rebuild/main: a pull request that misses the cache must not add a second, different
-        # SDK under the same key, which later jobs of that pull request would restore instead.
-        if: ${{ github.ref == 'refs/heads/rebuild/main' && steps.sdk-cache.outputs.cache-hit != 'true' && env.PS2BUILD_SDK_STALE != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/.ps2dev
-          key: ps2build-sdk-${{ runner.os }}-gcc-${{ steps.sdk.outputs.key }}
+          token: ${{ secrets.PS2BUILD_MIRROR_TOKEN }}
 
       - name: Assets (translations, lwNBD, embedded blobs, version)
         run: tools/assets.py all

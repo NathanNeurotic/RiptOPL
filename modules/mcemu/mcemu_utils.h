@@ -38,13 +38,13 @@ int getModInfo(char *modname, modinfo_t *info);
 int oplRegisterShutdownCallback(oplShutdownCb_t cb);
 #define I_oplRegisterShutdownCallback DECLARE_IMPORT(5, oplRegisterShutdownCallback)
 
-/* BDM Transfer Imports: 1 when every sector was transferred, 0 otherwise */
+/* BDM Transfer Imports: `sector` counts from the start of the VMC. 1 when every sector was transferred, 0 otherwise */
 #ifdef BDM_DRIVER
 
-int bdm_readSector(u64 lba, unsigned short int nsectors, unsigned char *buffer);
+int bdm_readSector(int slot, u32 sector, unsigned short int nsectors, unsigned char *buffer);
 #define I_bdm_readSector DECLARE_IMPORT(6, bdm_readSector)
 
-int bdm_writeSector(u64 lba, unsigned short int nsectors, const unsigned char *buffer);
+int bdm_writeSector(int slot, u32 sector, unsigned short int nsectors, const unsigned char *buffer);
 #define I_bdm_writeSector DECLARE_IMPORT(7, bdm_writeSector)
 
 #endif

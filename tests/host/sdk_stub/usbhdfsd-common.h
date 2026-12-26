@@ -1,6 +1,6 @@
-// Host stub for <usbhdfsd-common.h>: the one type the headers under test use.
 #pragma once
 #include <tamtypes.h>
+
 typedef struct bd_fragment
 {
     u64 sector;

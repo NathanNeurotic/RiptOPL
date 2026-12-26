@@ -8,8 +8,6 @@ source = (root / "ee_core/src/iopmgr.c").read_text(encoding="utf-8")
 assert "eeResetPayloadLength(arglen, sizeof(((SifCmdResetData_t *)0)->arg), RESET_ARG_MAX + 1)" in source
 assert "arg != NULL && payloadLen >= 0" in source
 assert "arg[EE_RESET_PREFIX_BYTES]" in source
-assert "arglen < (int)sizeof(reset_pkt.arg) - 1" in source
-assert "reset_pkt.arg[arglen] = '\\0';" in source
 assert "if (pIOP_buffer == NULL)" in source
 assert "arglen > sizeof(command) - EE_RESET_SUFFIX_BYTES" in source
 begin = source.index("    if (arglen > 0) {", source.index("static int ResetIopSpecial("))
@@ -62,17 +60,12 @@ static int build_command(const char *args, unsigned arglen, char *out, unsigned 
     return 1;
 }
 int main(void) {
-    char oversized[81], exact[80];
-    memset(oversized,'B',80);oversized[80]=0;
-    memset(exact,'C',79);exact[79]=0;
+    static const char none[sizeof(sent.arg)];
     _iop_reboot_count=100;
-    assert(!Reset_Iop(oversized,0));
-    assert(_iop_reboot_count==100 && !dma_calls && !reg_calls && !cache_calls && !intr_calls);
-    assert(Reset_Iop(exact,7));
-    assert(_iop_reboot_count==101 && dma_calls==1 && sent.arglen==79 && sent.mode==7);
-    assert(!memcmp(sent.arg,exact,sizeof(exact)));
-    assert(Reset_Iop(NULL,0) && sent.arglen==0 && sent.arg[0]==0);
-    assert(Reset_Iop("",0) && sent.arglen==0);
+    memset(&sent,'B',sizeof(sent));
+    assert(Reset_Iop() && _iop_reboot_count==101 && dma_calls==1 && cache_calls==1 && intr_calls==1);
+    assert(sent.header.cid==SIF_CMD_RESET_CMD && sent.header.psize==sizeof(sent));
+    assert(!sent.arglen && !sent.mode && !memcmp(sent.arg,none,sizeof(none))); /* names no image */
     char payload[80], out[82]; unsigned length=0;
     memset(payload,'A',sizeof(payload)); memset(out,'Z',sizeof(out));
     assert(build_command(payload,73,out,&length) && length==80);

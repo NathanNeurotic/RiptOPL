@@ -19,8 +19,8 @@ APA HDD games under Neutrino have no supported VMC path, so those are skipped
 too. Favorites resolve the owning source before applying this policy.
 The core that runs the game (its own Loader Core, or the default for its source) also governs VMC checks and warnings.
 The VMC configuration dialogs resolve the effective launch core for the selected
-title, ensuring games launching through Neutrino suppress the native core's
-too-many-pieces warning on card creation.
+title, ensuring games launching through Neutrino suppress native mcemu fragmentation
+warnings on card creation.
 
 Creation shows progress and accepts the configured Cancel button. Cancellation
 keeps the menu open and does not assign the card. The formatter removes its
@@ -65,19 +65,19 @@ Host image tests cover FAT32 and exFAT; console acceptance is still required.
 
 ## Rebuilding a card the native core cannot map
 
-A card that already holds saves but is too fragmented for the native core (on BDM: more than 64 pieces; on the HDD: a PFS map longer than native mcemu holds) is skipped at launch. The per-game VMC dialog shows such a card as **Too fragmented for the native core** and offers a **Rebuild** button. It appears only for a valid 8/16/32/64 MB card on a BDM (FAT32/exFAT) or HDD source whose game uses the native core, and only when the layout check gives a definite answer; Neutrino maps cards its own way, and other stores cannot say how a card lies.
+A card that already holds saves but is too fragmented for the native core (on BDM: more pieces than its fragment table holds, 66; on the HDD: a PFS map longer than native mcemu holds) is skipped at launch. The per-game VMC dialog shows such a card as **Too fragmented for the native core** and offers a **Rebuild** button. It appears only for a valid 8/16/32/64 MB card on a BDM (FAT32/exFAT) or HDD source whose game uses the native core, and only when the layout check gives a definite answer; Neutrino maps cards its own way, and other stores cannot say how a card lies.
 
 Rebuild asks for confirmation, then:
 
 1. With the card in place, a `VMC/<name>.new` left beside it by an interrupted rebuild is deleted. No `.bak` is ever made; one left by an older build is not touched and does not block the rebuild.
 2. genvmc creates `VMC/<name>.new` exclusively, with the same reservation a new card gets: on BDM the whole card as one extent through the versioned driver API (no room means the job stops at once); on the HDD every zone in one PIOCALLOC request, and here a refusal also stops the job.
 3. genvmc copies every byte of the card into the copy, then reads both back and compares them byte for byte. On BDM the driver then confirms one extent.
-4. The loader runs the launch's own layout check on the copy (BDM: its pieces fit the map and cover the card; HDD: the PFS map fits).
+4. The loader runs the launch's own layout check on the copy (BDM: its pieces cover the card and fit the table; HDD: the PFS map fits).
 5. Only then does the copy take the card's name. On the HDD one rename replaces the card, and the PFS cache is committed after it. On FAT32 and exFAT a rename cannot replace a file, so the card is deleted and the copy renamed right after.
 
 Until that last step the card is only ever opened read-only. On any failure or cancellation before it, only the `.new` file this rebuild created is removed, and the card is left as it was. Not enough unbroken free space for the temporary copy is reported as such, with nothing changed. The rebuild needs free space for one copy of the card while it runs and leaves nothing behind. A copy is removed only while the card is confirmed under its own name. If the rename fails after the card was deleted, the verified copy is kept as `VMC/<name>.new` and the dialog says so. If power is lost between the delete and the rename, `VMC/<name>.new` holds every save, and the loader gives it the card's name the next time it looks for the card. On the HDD, if PFS cannot commit the swap, the dialog says the change was not confirmed instead of reporting success.
 
-Host tests run genvmc's real request, worker, copy and verify code and the loader's real start, layout check and swap over an in-memory filesystem with a fault at every step: reservation refusal, card read error, short copy write, copy reading back different, failed close, driver layout failure, a copy whose layout fails or cannot be checked, the card's removal and the rename each failing or reporting failure after it happened, a `.bak` or `.new` already present, an unreadable folder, and an abort during the copy and during the verify, on both BDM and PFS. A second test writes a card interleaved with other files on disposable FAT32 and exFAT images (the vendored FatFs, fragment walker and allocation guard from modules/bdm/bdmfs_fatfs), confirms the launch check calls it fragmented, gets "not enough unbroken free space" with nothing changed while no 8 MiB run is free, then rebuilds it to one extent with identical bytes and no `.bak` left behind after a remount. None of this establishes real-console behaviour; the rebuild has not been run on hardware.
+Host tests run genvmc's real request, worker, copy and verify code and the loader's real start, layout check and swap over an in-memory filesystem with a fault at every step: reservation refusal, card read error, short copy write, copy reading back different, failed close, driver layout failure, a copy whose layout fails or cannot be checked, the card's removal and the rename each failing or reporting failure after it happened, a `.bak` or `.new` already present, an unreadable folder, and an abort during the copy and during the verify, on both BDM and PFS. A second test writes cards interleaved with other files on disposable FAT32 and exFAT images (pinned FatFs, the shipped fragment walker and allocation patch). A card in a few pieces needs no rebuild: the pieces the launch check hands to the game hold its bytes in order. For one in more pieces than the table holds the test confirms that the launch check refuses it, gets "not enough unbroken free space" with nothing changed while no 8 MiB run is free, then rebuilds it to one extent with identical bytes and no `.bak` left behind after a remount. None of this establishes real-console behaviour; the rebuild has not been run on hardware.
 
 ## Failed-format retry protection
 

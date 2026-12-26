@@ -763,13 +763,12 @@ int MceEraseBlock(MemoryCard *mcd, int page)
     r = (mcd->flags & 0x10) ? 0x0 : 0xFF;
 
 #ifdef BDM_DRIVER
-    /* A BDM card has one page per sector, so the block's erased pages go out a few sectors per
-       device write instead of one write per page (device-bdm.c splits one that crosses into the
-       next piece of a fragmented file). A block is 16 pages: 4 writes instead of 16, which on an
-       SD card (MX4SIO) is most of an erase's cost, since every write command waits for the card
-       to program. The same bytes land, and the erase is finished before MCMAN hears back, as
-       before. 2 KB of IOP RAM, not a whole 8 KB block: some games (Jak and Daxter) are tight on
-       IOP memory with mcemu resident. */
+    /* A BDM card is contiguous sectors, one page per sector, so the block's erased pages go out a
+       few sectors per device write instead of one write per page. A block is 16 pages: 4 writes
+       instead of 16, which on an SD card (MX4SIO) is most of an erase's cost, since every write
+       command waits for the card to program. The same bytes land, and the erase is finished before
+       MCMAN hears back, as before. 2 KB of IOP RAM, not a whole 8 KB block: some games (Jak and
+       Daxter) are tight on IOP memory with mcemu resident. */
     if (mcd->cspec.PageSize == 0x200) {
         static u8 erase_buf[4 * 0x200] __attribute__((aligned(64)));
         int n;

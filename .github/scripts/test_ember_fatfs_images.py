@@ -120,7 +120,10 @@ static struct host_dirent *host_readdir(host_DIR *dir) {
     iop_file_t file={&device,0,dir->dir};
     iox_dirent_t info;
     memset(&info,0x5a,sizeof(info)); /* a missing terminator would run into this fill */
-    if(fs_dread(&file,&info)!=1)return NULL;
+    int result=fs_dread(&file,&info);
+    if(result<0) {errno=-result;return NULL;}
+    if(result==0)return NULL;
+    assert(result==1);
     assert(info.name[255]=='\0');
     memcpy(dir->entry.d_name,info.name,sizeof(info.name));return &dir->entry;
 }

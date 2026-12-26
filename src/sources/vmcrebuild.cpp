@@ -20,6 +20,7 @@
 #include "include/nativevmc.h"
 #include "include/vmcrebuild.h"
 #include "modules/vmc/genvmc/genvmc.h"
+#include "modules/iopcore/common/cdvd_config.h" // BDM_MAX_FRAGS
 #include "include/ps2sdkapi_compat.h" // ps2sdk_get_iop_fd
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>
@@ -32,7 +33,7 @@ static struct
 
 int vmcRebuildLayout(const char *path, int sizeMb)
 {
-    bdm_vmc_map_t map;
+    bd_fragment_t frags[BDM_MAX_FRAGS];
     int fd, fragments, verdict;
 
     if (!strncmp(path, "pfs", 3))
@@ -41,7 +42,7 @@ int vmcRebuildLayout(const char *path, int sizeMb)
     fd = open(path, O_RDONLY);
     if (fd < 0)
         return -1;
-    verdict = bdmCheckNativeVmcLayout(ps2sdk_get_iop_fd(fd), sizeMb, (u64)-1, &map, &fragments); // reach: checked at launch
+    verdict = bdmCheckNativeVmcLayout(ps2sdk_get_iop_fd(fd), sizeMb, (u64)-1, frags, BDM_MAX_FRAGS, &fragments); // reach: checked at launch
     close(fd);
     LOG("VMC rebuild layout of %s: reason=%d fragments=%d\n", path, verdict, fragments);
     if (verdict == NATIVE_VMC_OK)

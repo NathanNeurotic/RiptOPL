@@ -46,8 +46,6 @@ static int report_armed;
 
 static freeze_diag_iop_t iop_rx __attribute__((aligned(64)));
 static SifRpcClientData_t igr_cd __attribute__((aligned(64)));
-static SifRpcClientData_t shutdown_cd __attribute__((aligned(64)));
-static s32 shutdown_arg __attribute__((aligned(64)));
 static s32 rpc_arg __attribute__((aligned(64)));
 
 static inline u32 ee_ticks(void)
@@ -123,7 +121,7 @@ void FreezeDiag_Begin(unsigned int libpad, unsigned int pad_state, unsigned int 
     report.pad_frame = pad_frame;
     report.iop_status = FREEZE_DIAG_IOP_NO_BIND;
 
-    // The sampler suspended game threads before waking us, including priority-0
+    // The worker has suspended the game's threads, including priority-0
     // competitors. Their status includes that suspension when this walks the table.
     report.thread_count = 0;
     report.threads_total = 0;
@@ -143,7 +141,13 @@ void FreezeDiag_Begin(unsigned int libpad, unsigned int pad_state, unsigned int 
         }
     }
 
+    // Only the kernel may read IOP RAM, and any interrupt would hand the EE back in user mode.
+    int intr = DI();
+    ee_kmode_enter();
     heap_snapshot();
+    ee_kmode_exit();
+    if (intr)
+        EI();
 
     report_armed = 1;
 
@@ -202,31 +206,6 @@ static int fetch_iop(void)
     return 1;
 }
 
-// OPL's IGR shutdown request (the same RPC oplIGRShutdown(0) sends), with a deadline. CDVDMAN's
-// shutdown waits for its device: behind a stalled read it would never return, and IGR would
-// never reach the point where the report is written.
-static void shutdown_with_deadline(void)
-{
-    u32 start = ee_ticks();
-
-    // Keep a timed-out report request on its own client and buffers.
-    shutdown_cd.server = igr_cd.server;
-    FlushCache(0);
-    *(s32 *)UNCACHED_SEG(&shutdown_arg) = 0; // 0 = shut down, do not power off
-    if (SifCallRpc(&shutdown_cd, 1, SIF_RPC_M_NOWAIT | SIF_RPC_M_NOWBDC, &shutdown_arg, sizeof(shutdown_arg), NULL, 0, NULL, NULL) < 0) {
-        report.shutdown_status = FREEZE_DIAG_SHUTDOWN_TIMEOUT;
-        return;
-    }
-    while (SifCheckStatRpc(&shutdown_cd)) {
-        if (budget_spent(start)) {
-            report.shutdown_status = FREEZE_DIAG_SHUTDOWN_TIMEOUT;
-            return;
-        }
-        nopdelay();
-    }
-    report.shutdown_status = FREEZE_DIAG_SHUTDOWN_DONE;
-}
-
 // Replaces oplIGRShutdown(0) in this flavour. Without a report to take (IGS, power-off) it is
 // exactly oplIGRShutdown(0).
 void FreezeDiag_FetchAndShutdown(void)
@@ -242,7 +221,7 @@ void FreezeDiag_FetchAndShutdown(void)
         report.shutdown_status = FREEZE_DIAG_SHUTDOWN_SKIPPED;
         return;
     }
-    shutdown_with_deadline();
+    report.shutdown_status = oplIGRShutdown(0) < 0 ? FREEZE_DIAG_SHUTDOWN_TIMEOUT : FREEZE_DIAG_SHUTDOWN_DONE;
 }
 
 // Runs after the IGR IOP reboot, with SIF RPC, the IOP heap and LOADFILE up. ee_core has no room
@@ -284,13 +263,7 @@ void FreezeDiag_Write(void)
     SifExitRpc();
 
     SifInitRpc(0);
-    while (!Reset_Iop("", 0)) {
-        ;
-    }
-    while (!SifIopSync()) {
-        ;
-    }
-    SifInitRpc(0);
+    Restart_Iop();
     SifInitIopHeap();
     LoadFileInit();
     sbv_patch_enable_lmb();

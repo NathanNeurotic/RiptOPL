@@ -25,7 +25,7 @@ Each entry gives its evidence:
 | Module | ps2sdk source | Our copy | Still in master | Fixed in master since our copy | Our own choices |
 | --- | --- | --- | --- | --- | --- |
 | [smbman](#smbman) | `iop/network/smbman` | [`modules/network/smbman-ra`](../modules/network/smbman-ra/) | 5 | 0 | 2 |
-| [usbd (usbd_mini)](#usbd-usbd_mini) | `iop/usb/usbd` | [`modules/usb/usbd-ra`](../modules/usb/usbd-ra/) | 2 | 1 | 0 |
+| [usbd (usbd_mini)](#usbd-usbd_mini) | `iop/usb/usbd` | [`modules/usb/usbd-ra`](../modules/usb/usbd-ra/) | 3 | 1 | 0 |
 | [ps2ips](#ps2ips) | `iop/tcpip/tcpips` | [`modules/network/ps2ips`](../modules/network/ps2ips/) | 5 | 0 | 0 |
 | [atad (ata_bd)](#atad-ata_bd) | `iop/dev9/atad` | [`modules/hdd/atad`](../modules/hdd/atad/) | 3 | 1 | 1 |
 | [APA (ps2hdd-osd)](#apa-ps2hdd-osd) | `iop/hdd/apa`, `iop/hdd/libapa` | [`modules/hdd/apa`](../modules/hdd/apa/) | 7 | 0 | 4 |
@@ -177,8 +177,8 @@ hardware.
 
 Our copy is ps2sdk's `iop/usb/usbd` at
 [`314d87e7`](https://github.com/ps2dev/ps2sdk/commit/314d87e71e298b06b7ec459a97dd0b54a3e0cb5c)
-(2024-04-01), built as usbd_mini with byte-identical sources except one block in `usbd.c`'s `_start`
-(below). That is FreeUsbd 0.1.2, the driver before
+(2024-04-01), built as usbd_mini with byte-identical sources except one block in `usbd.c`'s `_start`,
+library entry 2 in `exports.tab` and one moved line in `hcd.c` (all below). That is FreeUsbd 0.1.2, the driver before
 the rewrite [`b1f7ff96`](https://github.com/ps2dev/ps2sdk/commit/b1f7ff96647e8929acc9643d9b27af3af32c4ad5)
 ("USBD feature update", authored 2024-09-04, merged on 2024-09-24). The rewrite's real parent is
 `2dc6b32f`; our copy lacks three small header changes made in between. Every edition embeds it, and the
@@ -208,6 +208,30 @@ Master fixed it in the rewrite; our copy now does the same in its own place.
   `.github/scripts/test_usbd_root_port_reset.py` checks those three facts.
 - **Evidence:** source comparison with ps2sdk master, and a PS2 tester report (FifthFox, 2026-11-24:
   "I have to remove and reinsert to get it to show up"). Not tested on hardware or in PCSX2.
+
+### The host controller runs on across an IOP reboot
+
+**Still in master.**
+
+- **Where:** `iop/usb/usbd/src`. Nothing stops the OHCI controller when the IOP restarts. Master's
+  `usbdReboot` (library entry 2, called by MODLOAD) resets the two root ports only.
+- **What goes wrong:** the controller stays operational with its communication area in memory that belongs to
+  someone else by then. It writes the frame number there every millisecond and takes whatever lies there for
+  its lists. An endpoint or transfer found that way is worked on and written back.
+- **Who hits it:** every program that loads usbd and then starts something that restarts the IOP, unless the
+  next program loads a USB driver of its own. OPL's menu always loads usbd.
+- **Our change:** library entry 2 is `initHardware()`, the controller reset the driver starts with. It sets
+  the register address itself now, because the driver stays loaded even if `hcdInit()` fails. A game's
+  own USB driver resets the two ports only, like master, so cdvdman also stops a running controller at its
+  start and for the in-game reset (from belomaxorka/YAOPL e72c9f48 and 15eee615).
+- **Evidence:** PCSX2, The Simpsons: Hit & Run: the menu's controller still ran after the game's own IOP
+  restart, with its list pointers overwritten by the value the restart fills free memory with (0x400D). With
+  the change it is off from the first restart on, until the game loads its own driver. belomaxorka/YAOPL saw
+  UDPBD games hang at their first screen with a USB stick plugged in. On a PS2 the same game from an MMCE card
+  stayed black 3 of 3 times without the change and ran 3 of 3 times with it. `.github/scripts/test_igr_usb_host_stop.py`
+  checks both places.
+- **Open:** how much the controller still writes on a console. The restart also clears bit 27 of DPCR2
+  (0xBF801570), which lets the controller reach the IOP's memory; PCSX2 ignores that bit.
 
 ### A game run from USB loses its controller and sound at its first IOP reboot
 

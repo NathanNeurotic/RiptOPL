@@ -76,5 +76,8 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    closing a folder whose drive is gone frees its structure. Test: test_art_index_fatfs.py.
 11. src/fs_driver.c BDM_IOCTL_RESERVE: an empty file gets its whole size in one free piece (f_expand), for the
    virtual hard drive file. Test: test_vmc_fatfs_images.py.
+12. src/fs_driver.c fs_read/fs_dread: a failed read, and a folder that cannot be read to its end, return the negated
+   FRESULT, as the other calls do. Both returned 0, so half a folder looked like the whole. Test:
+   test_bdmfs_read_errors.py.
 
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.

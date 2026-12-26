@@ -400,7 +400,6 @@ int SignalSema(int s);
 int DelayThread(int us);
 void cdvdman_vmc_io_begin(int is_write);
 void cdvdman_vmc_io_end(void);
-void cdvdman_usb_host_stop(void);
 '''
 STUB_IOPLIB = r'''
 #pragma once
@@ -426,8 +425,6 @@ static int resident = 1, connected = 1, connect_after = -1, delays, held, calls,
 static unsigned char disc[64 * 2048];
 static unsigned last_sector, last_count; static int last_handle;
 static unsigned char vmc[16 * 512]; static int read_only, vmc_busy, vmc_writes;
-static int usb_stops;
-void cdvdman_usb_host_stop(void) { usb_stops++; }
 void cdvdman_vmc_io_begin(int is_write) { assert(!vmc_busy); vmc_busy = 1; vmc_writes += is_write; }
 void cdvdman_vmc_io_end(void) { assert(vmc_busy && !held); vmc_busy = 0; }
 int CreateSema(iop_sema_t *s) { (void)s; return 1; }
@@ -465,7 +462,7 @@ int getModInfo(char *modname, modinfo_t *info)
 }
 int main(void)
 {
-    static unsigned char out[4 * 2048 + 1] __attribute__((aligned(64)));
+    static unsigned char out[4 * 2048] __attribute__((aligned(64)));
     for (unsigned i = 0; i < sizeof(disc); i++) disc[i] = (unsigned char)(i * 7 + i / 2048);
     cdvdman_settings.iso_handle = 42;
     /* The launcher stores the address as in a sockaddr; the transport compares a.b.c.d with a on top. */
@@ -473,7 +470,6 @@ int main(void)
     memcpy(&cdvdman_settings.server_ip, (const u8[]) {192, 168, 1, 20}, 4);
     assert(udpfs_handle_server() == 0xC0A80114);
     DeviceInit();
-    assert(usb_stops == 1);  /* a USB host the menu left running is stopped first (YAOPL 15eee615) */
 
     /* udpfs_fhi not resident: reads fail fast and never call through a stale pointer. */
     resident = 0; DeviceFSInit();
@@ -486,11 +482,6 @@ int main(void)
     connected = 1;
     assert(DeviceReadSectors(3, out, 2) == SCECdErNO);  /* a late server recovers on the next read */
     assert(last_handle == 42 && last_sector == 12 && last_count == 8 && !memcmp(out, disc + 3 * 2048, 2 * 2048));
-
-    /* An unaligned buffer goes sector by sector through the bounce buffer. */
-    calls = 0;
-    assert(DeviceReadSectors(5, out + 1, 3) == SCECdErNO);
-    assert(calls == 3 && last_sector == 7 * 4 && last_count == 4 && !memcmp(out + 1, disc + 5 * 2048, 3 * 2048));
 
     /* A session that drops mid-read is waited for and the read resumes on the kept handle. */
     calls = 0; delays = 0; fail_next = 1; connect_after = 5;

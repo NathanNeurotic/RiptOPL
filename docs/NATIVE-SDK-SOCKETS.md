@@ -1,9 +1,9 @@
 # Native ps2build sockets and audio
 
-Builds now require **ps2build and sdk-core v2026.10.13 or newer**. Update the
-installed SDK with `ps2build update`. Updating only the command-line executable
-does not satisfy the core-package requirement; the build helper checks both
-before invoking the compiler.
+Builds require **ps2build and sdk-core v2026.10.13 or newer**;
+[PS2BUILD-MIGRATION.md](PS2BUILD-MIGRATION.md) says which versions to install and
+how. Updating only the command-line executable does not satisfy the core-package
+requirement; the build helper checks both before invoking the compiler.
 
 The released GCC and LLVM cglue archives supply `socket`, `bind`, `recvfrom`,
 `sendto`, `setsockopt` and `select`. The RA edition uses those native entrypoints;

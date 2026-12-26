@@ -173,8 +173,7 @@ int sysCheckMC(void);
 int sysCheckVMC(const char *prefix, const char *sep, char *name, int createSize, vmc_superblock_t *vmc_superblock);
 // sysCheckVMC with genvmc creation flags (VMC_CREATE_*).
 int sysCheckVMCEx(const char *prefix, const char *sep, char *name, int createSize, vmc_superblock_t *vmc_superblock, int createFlags);
-// Layout of the VMC whose creation was last STARTED: 1 native mcemu can map it, 0 it is in too many
-// pieces (more than VMC_MAX_FRAGS), -1 unknown.
+// Can the native core map the VMC whose creation was last STARTED? 1 yes, 0 too many fragments, -1 unknown.
 // Only meaningful once genvmc reports the job finished. -1 means "this backing store cannot say"
 // (mmce, APA/pfs, SMB, udpfs) and must be treated as silence -- never as a pass or a failure.
 int sysVMCMapFits(void);

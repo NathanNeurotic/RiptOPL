@@ -1,8 +1,9 @@
-"""IGR and power-off stop the USB host controller after the device is shut down (YAOPL e72c9f48).
+"""The USB host controller does not run on across an IOP reset (YAOPL e72c9f48 and 15eee615).
 
-An IOP reset does not touch the USB host controller (OHCI). With a PADEMU USB pad, or a USB device, it kept
-walking its lists and writing into memory the rebooted IOP then used, and IGR hung before the next program came
-up. oplShutdown() now ends with cdvdman_usb_host_stop().
+An IOP reset does not touch the controller (OHCI). It kept walking its lists and writing into memory the rebooted
+IOP then used: a game hung at its next screen, or IGR before the next program came up. Our USBD resets it in its
+library entry 2, which MODLOAD calls at every IOP restart. For a game's own USBD, cdvdman calls
+cdvdman_usb_host_stop() at its start and at the end of oplShutdown().
 
 This compiles the real cdvdman_usb_host_stop() from modules/iopcore/cdvdman/cdvdman.c against simulated OHCI
 registers and checks that it resets an operational controller, leaves a stopped or suspended one alone, and
@@ -42,6 +43,22 @@ if tail.count(';') != 1:
 if shutdown.rfind('}', 0, positions[-1]) < positions[2]:
     sys.exit('cdvdman_usb_host_stop() must run for IGR as well, not only inside the power-off branch')
 
+start = body('int _start(int argc, char **argv)\n{')
+if not 0 <= start.find('cdvdman_usb_host_stop();') < start.find('DeviceInit();'):
+    sys.exit('cdvdman must stop the USB host at its start, for every device')
+
+USBD = root / 'modules/usb/usbd-ra/src'
+exports = re.findall(r'DECLARE_EXPORT\((\w+)\)', (USBD / 'exports.tab').read_text(encoding='utf-8'))
+if exports[2] != 'initHardware':
+    sys.exit('USBD: entry 2, which MODLOAD calls when the IOP restarts, must reset the controller: %s' % exports[2])
+hcd = (USBD / 'hcd.c').read_text(encoding='utf-8').replace('\r\n', '\n')
+init = hcd[hcd.index('int initHardware(void)\n{'):]
+init = init[:init.index('\n}\n')]
+at = [init.find(line) for line in ('memPool.ohciRegs = (volatile OhciRegs *)OHCI_REG_BASE;', 'HcInterruptDisable = ~0;',
+                                   'HcCommandStatus    = OHCI_COM_HCR;', 'HcControl          = 0;')]
+if at[0] < 0 or at != sorted(at):
+    sys.exit('USBD: initHardware() must set the register address and then reset the controller')
+
 harness = r'''
 #include <assert.h>
 #include <stdio.h>
@@ -53,7 +70,7 @@ static u32 read_status(void) { status_reads++; if (reset_after && status_reads >
 #define OHCI_HcInterruptDisable intdis
 /* HcCommandStatus reads go through read_status() so the reset can finish after N polls. */
 static u32 *status_ref(void) { read_status(); return &status; }
-''' + body('void cdvdman_usb_host_stop(void)\n{') + r'''
+''' + body('static void cdvdman_usb_host_stop(void)\n{') + r'''
 static void run(u32 hcfs, u32 finish_after)
 {
     control = hcfs | 0x3F; status = 0; intdis = 0; status_reads = 0; reset_after = finish_after;
@@ -81,4 +98,4 @@ with tempfile.TemporaryDirectory(prefix='igr-usb-stop-') as folder:
     subprocess.run(['gcc', '-std=c99', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', str(src),
                     '-o', str(Path(folder) / 'test')], check=True)
     subprocess.run([str(Path(folder) / 'test')], check=True, timeout=10)
-print('PASS: IGR/power-off reset an operational USB host last, leave a stopped one alone, bounded wait')
+print('PASS: USBD and cdvdman stop the USB host at an IOP restart; IGR/power-off last; bounded wait')

@@ -12,9 +12,9 @@
 
 #define getBI32(__buf)   ((((u8 *)(__buf))[3] << 0) | (((u8 *)(__buf))[2] << 8) | (((u8 *)(__buf))[1] << 16) | (((u8 *)(__buf))[0] << 24))
 #define SCSI_MAX_RETRIES 16
-// Start-up waits at most about 10 s for a drive to report ready (HDDs spinning up). A drive
-// that went offline fails every command at once, so without a bound and a delay the loop
-// spun forever at the update thread's high priority and starved the rest of the IOP.
+// Start-up tries a drive for about 10 s: while it is waking up (or an HDD is spinning up) any
+// command may fail. A drive that went offline fails every command at once, so without a bound
+// and a delay the loop spun forever at the update thread's high priority and starved the rest of the IOP.
 #define SCSI_READY_TRIES    1000
 #define SCSI_READY_DELAY_US 10000
 
@@ -178,23 +178,16 @@ static int scsi_cmd_rw_sector(struct block_device *bd, u64 lba, const void *buff
 //
 // Private
 //
+// One try at starting the drive, repeated by scsi_connect().
 static int scsi_warmup(struct block_device *bd)
 {
-    struct scsi_interface *scsi = (struct scsi_interface *)bd->priv;
     inquiry_data id;
     sense_data sd;
     read_capacity10_data rc10d;
     read_capacity16_data rc16d;
     int stat;
-    int tries = 0;
 
     M_DEBUG("%s\n", __func__);
-
-    if (scsi == NULL) // unplugged before start-up began
-        return -1;
-
-    stat = scsi->get_max_lun(scsi);
-    M_DEBUG("scsi->get_max_lun %d\n", stat);
 
     memset(&id, 0, sizeof(inquiry_data));
     if ((stat = scsi_cmd_inquiry(bd, &id, sizeof(inquiry_data))) < 0) {
@@ -206,7 +199,7 @@ static int scsi_warmup(struct block_device *bd)
     M_PRINTF("Product: %.16s\n", id.product);
     M_PRINTF("Revision: %.4s\n", id.revision);
 
-    while ((stat = scsi_cmd_test_unit_ready(bd)) != 0) {
+    if ((stat = scsi_cmd_test_unit_ready(bd)) != 0) {
         M_PRINTF("ERROR: scsi_cmd_test_unit_ready %d\n", stat);
 
         memset(&sd, 0, sizeof(sense_data));
@@ -222,16 +215,11 @@ static int scsi_warmup(struct block_device *bd)
                 M_PRINTF("ERROR: Additional initalization is required for this device!\n");
                 if ((stat = scsi_cmd_start_stop_unit(bd, 1)) != 0) {
                     M_PRINTF("ERROR: scsi_cmd_start_stop_unit %d\n", stat);
-                    return -1;
                 }
             }
         }
 
-        if (++tries >= SCSI_READY_TRIES || bd->priv == NULL) { // gave up, or unplugged
-            M_PRINTF("ERROR: drive never became ready\n");
-            return -1;
-        }
-        DelayThread(SCSI_READY_DELAY_US);
+        return -1;
     }
 
     memset(&rc10d, 0, sizeof(read_capacity10_data));
@@ -382,7 +370,7 @@ static int scsi_stop(struct block_device *bd)
 //
 void scsi_connect(struct scsi_interface *scsi)
 {
-    int i;
+    int i, stat, tries = 0;
 
     M_DEBUG("%s\n", __func__);
 
@@ -394,7 +382,12 @@ void scsi_connect(struct scsi_interface *scsi)
             bd->name = scsi->name;
             bd->path = "usb";
             bd->devNr = scsi->devNr;
-            if (scsi_warmup(bd) == 0 && bd->priv != NULL) // not unplugged during start-up
+            stat = scsi->get_max_lun(scsi);
+            M_DEBUG("scsi->get_max_lun %d\n", stat);
+
+            while ((stat = scsi_warmup(bd)) != 0 && bd->priv != NULL && ++tries < SCSI_READY_TRIES)
+                DelayThread(SCSI_READY_DELAY_US);
+            if (stat == 0 && bd->priv != NULL) // not unplugged during start-up
                 bdm_connect_bd(bd);
             else
                 bd->priv = NULL; // start-up failed: no size, leave it out

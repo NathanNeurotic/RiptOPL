@@ -48,11 +48,12 @@
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioInit, fileXioExit, fileXioDevctl
-#include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _GET_FRAGLIST -- VMC layout probe
+#include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _GET_FRAGLIST -- VMC map check
 #include "include/ps2sdkapi_compat.h" // ps2sdk_get_iop_fd -- the ioctls above take the IOP-side fd
+#include "modules/iopcore/common/cdvd_config.h" // BDM_MAX_FRAGS
 #include "modules/vmc/genvmc/genvmc.h"     // createVMCparam_t, VMC_CREATE_PFS_RESERVE
 
-// VMC and memory-card checks for a launch (layout probe, creation via genvmc). Split out of system.cpp.
+// VMC and memory-card checks for a launch (map check, creation via genvmc). Split out of system.cpp.
 
 
 int sysCheckMC(void)
@@ -79,12 +80,12 @@ int sysCheckMC(void)
 // genvmc's own single-slot status devctl already makes -- so one slot is enough.
 static char gVMCCreatePath[256] = {0};
 
-// Did the VMC just created land in few enough pieces? mcemu follows VMC_MAX_FRAGS of them, and genvmc
-// does not defragment, so on a used volume a fresh VMC can land in more -- which the user otherwise
+// Can the native core map the VMC just created? Its fragment table has room for BDM_MAX_FRAGS, and genvmc
+// does not defragment, so on a used volume a fresh VMC can land in more pieces -- which the user otherwise
 // only learns mid-launch, as an error about a card they thought they had just made.
 //
-// 1 mcemu can map it, 0 TOO MANY PIECES, -1 unknown. bdmfs_fatfs CHECK_CHAIN only tells one fragment
-// from several, so query the fragment count instead. GET_LBA is probed first because MMCE also returns
+// 1 it fits, 0 TOO MANY FRAGMENTS, -1 unknown. bdmfs_fatfs CHECK_CHAIN collapses every non-single-fragment
+// result to 0, so query the fragment count instead. GET_LBA is probed first because MMCE also returns
 // success for unsupported ioctls WITHOUT writing the output: require GET_LBA to replace its sentinel
 // before trusting GET_FRAGLIST, or an unsupported query looks exactly like a fragmented file.
 const char *sysVMCCreatePath(void)
@@ -114,10 +115,10 @@ int sysVMCMapFits(void)
     fragments = fileXioIoctl2(iop_fd, USBMASS_IOCTL_GET_FRAGLIST, NULL, 0, NULL, 0);
     close(fd);
 
-    LOG("SYSTEM VMC layout check on %s: fragments=%d\n", gVMCCreatePath, fragments);
+    LOG("SYSTEM VMC map check on %s: fragments=%d\n", gVMCCreatePath, fragments);
     if (fragments <= 0)
         return -1; // the ioctl itself failing, not a verdict about the file
-    return fragments <= VMC_MAX_FRAGS;
+    return fragments <= BDM_MAX_FRAGS;
 }
 
 // 1 the file is listed in its folder, 0 the whole folder was read and it is not there, -1 cannot tell

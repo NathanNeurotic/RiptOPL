@@ -219,7 +219,7 @@ void oplRegisterShutdownCallback(oplShutdownCb_t cb)
 
 #define VMC_TICKS_PER_MS   36864 // GetSystemTime counts the 36.864 MHz IOP clock.
 #define VMC_DRAIN_QUIET_MS 100   // Gaps inside one MCMAN call are IOP work and SIO2 handoffs.
-#define VMC_DRAIN_CAP_MS   500   // ee_core's INGAMEDIAG flavour allows this whole RPC 2000 ms.
+#define VMC_DRAIN_CAP_MS   500   // ee_core allows this whole RPC 10 s.
 #define VMC_DRAIN_POLL_US  10000
 
 static int vmc_io_busy;             // VMC calls between begin and end, including any waiting for the device.
@@ -308,12 +308,11 @@ static void cdvdman_vmc_drain(void)
 #define OHCI_HcCommandStatus    (*(volatile u32 *)0xBF801608)
 #define OHCI_HcInterruptDisable (*(volatile u32 *)0xBF801614)
 
-// An IOP reset does not touch the USB host controller. If USBD left it running (a PADEMU pad, a USB
-// device), it keeps walking its lists and writing back into memory the rebooted IOP uses for other
-// modules, and IGR hangs before the next program comes up. Stop it the way USBD resets it.
-// Ported from belomaxorka/YAOPL e72c9f48. The network block devices also call it at start
-// (YAOPL 15eee615): see their DeviceInit.
-void cdvdman_usb_host_stop(void)
+// An IOP reset does not touch the USB host controller. If the game's USBD left it running, it keeps
+// walking its lists and writing back into memory the rebooted IOP uses for other modules: the game hangs
+// at its next screen, or IGR before the next program comes up. Stop it the way USBD resets it.
+// Ported from belomaxorka/YAOPL e72c9f48 and 15eee615.
+static void cdvdman_usb_host_stop(void)
 {
     if ((OHCI_HcControl & 0xC0) == 0x80) { // HCFS = UsbOperational
         int i;
@@ -495,8 +494,19 @@ int read_raw_data(u8 *addr, u32 size, u32 offset, u32 shift)
         n_blocks++;
     if (n_blocks > 1) {
         int r = 2048 * (n_blocks - 1);
-        if (ReadSectors(lba, addr, n_blocks - 1) != SCECdErNO)
+        // Devices DMA into the buffer, and DMA takes a word-aligned address (upstream OPL #1783, gravenuance: ISO
+        // worked on MX4SIO, ZSO black-screened): read up to 3 bytes lower, then move the data up. Those bytes
+        // belong to the caller's buffer too, which is word aligned itself.
+        u32 low = (u32)addr & 3;
+        u8 kept[3];
+
+        memcpy(kept, addr - low, low);
+        if (ReadSectors(lba, addr - low, n_blocks - 1) != SCECdErNO)
             return -1;
+        if (low) {
+            memmove(addr, addr - low, r);
+            memcpy(addr - low, kept, low);
+        }
         size -= r;
         addr += r;
         lba += n_blocks - 1;
@@ -1250,6 +1260,9 @@ int _start(int argc, char **argv)
     dev9d_init();
 #endif
 
+    // Before the modules that load after this one. A game or PADEMU that loads USBD later sets it up again.
+    cdvdman_usb_host_stop();
+
     DeviceInit();
 
     RegisterLibraryEntries(&_exp_oplutils);
@@ -1269,10 +1282,14 @@ int _start(int argc, char **argv)
 
     // hook MODLOAD's exports
     hookMODLOAD();
+    fixDueTimers();
 
     // Per-game fix for games that overrun the IOP buffers they allocate (sbPrepare sets it).
     if (cdvdman_settings.common.flags & IOPCORE_COMPAT_IOP_PAD)
         hookAllocSysMemory();
+
+    if (cdvdman_settings.common.flags & IOPCORE_COMPAT_MX4SIO)
+        hookSio2man();
 
 #ifdef INGAMEDIAG
     // Freeze report: note the game's IOP allocations (heapdiag.c). Every call passes through unchanged.
@@ -1295,6 +1312,10 @@ void SetStm0Callback(StmCallback_t callback)
 int _shutdown(void)
 {
     DeviceDeinit();
+
+    // The IOP restarts next. Cutting off a transfer to the EE (SIF0) blocks the link both ways: let it end, 85 ms at most.
+    for (int i = 0; i < 0x40000 && (*(vu32 *)0xBF801528 & 0x01000000); i++)
+        ;
 
     return 0;
 }

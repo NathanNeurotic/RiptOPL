@@ -252,7 +252,8 @@ static void usb_bulk_reset(mass_dev *dev, int mode)
     if (ret != USB_RC_OK) {
         M_DEBUG("ERROR: sending reset %d to device %d.\n", ret, dev->devId);
         dev->status |= USBMASS_DEV_STAT_ERR;
-    }
+    } else
+        dev->status &= ~USBMASS_DEV_STAT_ERR;
 }
 
 static int usb_bulk_status(mass_dev *dev, csw_packet *csw, unsigned int tag)
@@ -381,6 +382,8 @@ static int usb_bulk_command(mass_dev *dev, cbw_packet *packet)
     int ret;
     usb_callback_data cb_data;
 
+    if (dev->status & USBMASS_DEV_STAT_ERR)
+        usb_bulk_reset(dev, 3); // the last reset recovery failed: try it again first
     if (dev->status & USBMASS_DEV_STAT_ERR) {
         M_DEBUG("Rejecting I/O to offline device %d.\n", dev->devId);
         return -1;
@@ -744,11 +747,6 @@ static int usb_mass_disconnect(int devId)
         // Should this move to the thread
         // just like the scsi_connect?
         scsi_disconnect(&dev->scsi);
-    } else if (dev->devId != -1) {
-        // Start-up failed after connect (usb_mass_release cleared the status): free the slot,
-        // or it stays claimed and the drive is refused after it is plugged in again.
-        dev->devId = -1;
-        DeleteSema(dev->ioSema);
     }
 
     return 0;
@@ -788,23 +786,20 @@ static void usb_mass_update(void *arg)
                 u8 path[16] = {0};
                 int ret;
 
-                if ((ret = usb_set_configuration(dev, dev->configId)) != USB_RC_OK) {
-                    M_PRINTF("ERROR: sending set_configuration %d\n", ret);
-                    usb_mass_release(dev);
-                    continue;
+                if ((ret = usb_set_configuration(dev, dev->configId)) == USB_RC_OK &&
+                    (ret = usb_set_interface(dev, dev->interfaceNumber, dev->interfaceAlt)) == USB_RC_STALL) {
+                    /* USB Specification 1.1, section 9.4.10: Devices that only support a default setting for the specified interface may return a STALL.
+                       As with Linux, we shall clear the halt state of the interface's pipes and continue. */
+                    usb_bulk_clear_halt(dev, USB_BLK_EP_IN);
+                    usb_bulk_clear_halt(dev, USB_BLK_EP_OUT);
+                    ret = USB_RC_OK;
                 }
-
-                if ((ret = usb_set_interface(dev, dev->interfaceNumber, dev->interfaceAlt)) != USB_RC_OK) {
-                    M_PRINTF("ERROR: sending set_interface %d\n", ret);
-                    if (ret == USB_RC_STALL) {
-                        /* USB Specification 1.1, section 9.4.10: Devices that only support a default setting for the specified interface may return a STALL.
-                           As with Linux, we shall clear the halt state of the interface's pipes and continue. */
-                        usb_bulk_clear_halt(dev, USB_BLK_EP_IN);
-                        usb_bulk_clear_halt(dev, USB_BLK_EP_OUT);
-                    } else {
-                        usb_mass_release(dev);
-                        continue;
-                    }
+                if (ret != USB_RC_OK) {
+                    // A drive that is still waking up may not answer yet: ask it again after the other one's turn.
+                    M_PRINTF("ERROR: sending set_configuration or set_interface %d\n", ret);
+                    DelayThread(100000);
+                    SignalSema(usb_mass_update_sema);
+                    continue;
                 }
 
                 sceUsbdGetDeviceLocation(dev->devId, path);

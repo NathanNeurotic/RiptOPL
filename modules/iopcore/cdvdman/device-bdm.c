@@ -157,15 +157,6 @@ void DeviceInit(void)
     atad_start();
     atad_inited = 1;
 #endif
-
-#ifdef USE_BDM_UDP
-    // The menu's USBD leaves the USB host controller running across IOP resets: it keeps walking its
-    // lists in memory that now holds other modules, and with a USB device plugged in the game hangs at
-    // its first screen (the game's own IOP reset never brings the network driver back). This cdvdman
-    // starts before the network modules in every IOP reset of the game; a game or PadEmu that loads
-    // USBD later sets the controller up again. Ported from belomaxorka/YAOPL 15eee615.
-    cdvdman_usb_host_stop();
-#endif
 }
 
 void DeviceDeinit(void)
@@ -230,27 +221,8 @@ int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
         return SCECdErTRMOPN;
 
     WaitSema(bdm_io_sema);
-    if (((u32)buffer & 3) == 0) {
-        if (bd_defrag(g_bd, cdvdman_settings.fragfile[0].frag_count, &cdvdman_settings.frags[cdvdman_settings.fragfile[0].frag_start], lsn * 4, buffer, sectors * 4) != (sectors * 4))
-            rv = SCECdErREAD;
-    } else {
-        // Block device drivers may DMA into the buffer or access it as words (MX4SIO does both),
-        // so unaligned buffers (e.g. from the ZSO reader) go through an aligned bounce buffer.
-        // Upstream OPL #1783 (gravenuance): ISO worked on MX4SIO, ZSO black-screened.
-        static u8 bounce[2048] __attribute__((aligned(64)));
-        u8 *p = buffer;
-
-        while (sectors > 0) {
-            if (bd_defrag(g_bd, cdvdman_settings.fragfile[0].frag_count, &cdvdman_settings.frags[cdvdman_settings.fragfile[0].frag_start], lsn * 4, bounce, 4) != 4) {
-                rv = SCECdErREAD;
-                break;
-            }
-            memcpy(p, bounce, 2048);
-            p += 2048;
-            lsn++;
-            sectors--;
-        }
-    }
+    if (bd_defrag(g_bd, cdvdman_settings.fragfile[0].frag_count, &cdvdman_settings.frags[cdvdman_settings.fragfile[0].frag_start], lsn * 4, buffer, sectors * 4) != (sectors * 4))
+        rv = SCECdErREAD;
     SignalSema(bdm_io_sema);
 
     return rv;
@@ -259,14 +231,16 @@ int DeviceReadSectors(u64 lsn, void *buffer, unsigned int sectors)
 //
 // oplutils exported function, used by MCEMU
 //
+// `sector` counts from the start of the VMC in `slot`; the launch put the VMC's fragments into the table.
 // Both return 1 when the block device transferred all nsectors and 0 otherwise (the contract of
 // mmce_read_offset/mmce_write_offset), so mcemu can report a failed VMC page access to MCMAN
 // instead of acknowledging a save that never landed. On failure usbmass_bd, IEEE1394_bd and the
 // ATA block device return a negative errno but mx4sio_bd returns a SHORT count, so only
 // "== nsectors" catches every failure (bd_defrag_read applies the same test to ISO reads).
 
-int bdm_readSector(u64 lba, unsigned short int nsectors, unsigned char *buffer)
+int bdm_readSector(int slot, u32 sector, unsigned short int nsectors, unsigned char *buffer)
 {
+    struct cdvdman_fragfile *vmc = &cdvdman_settings.fragfile[1 + slot];
     int rv;
 
     DPRINTF("%s\n", __func__);
@@ -274,9 +248,9 @@ int bdm_readSector(u64 lba, unsigned short int nsectors, unsigned char *buffer)
     cdvdman_vmc_io_begin(0);
     WaitSema(bdm_io_sema);
 #ifdef INGAMEDIAG
-    freeze_diag_vmc_begin(FREEZE_DIAG_VMC_READ, (unsigned int)lba);
+    freeze_diag_vmc_begin(FREEZE_DIAG_VMC_READ, sector);
 #endif
-    rv = g_bd->read(g_bd, lba, buffer, nsectors);
+    rv = bd_defrag_read(g_bd, vmc->frag_count, &cdvdman_settings.frags[vmc->frag_start], sector, buffer, nsectors);
 #ifdef INGAMEDIAG
     freeze_diag_vmc_end();
 #endif
@@ -286,8 +260,9 @@ int bdm_readSector(u64 lba, unsigned short int nsectors, unsigned char *buffer)
     return rv == nsectors;
 }
 
-int bdm_writeSector(u64 lba, unsigned short int nsectors, const unsigned char *buffer)
+int bdm_writeSector(int slot, u32 sector, unsigned short int nsectors, const unsigned char *buffer)
 {
+    struct cdvdman_fragfile *vmc = &cdvdman_settings.fragfile[1 + slot];
     int rv;
 
     DPRINTF("%s\n", __func__);
@@ -295,11 +270,11 @@ int bdm_writeSector(u64 lba, unsigned short int nsectors, const unsigned char *b
     cdvdman_vmc_io_begin(1);
     WaitSema(bdm_io_sema);
 #ifdef INGAMEDIAG
-    freeze_diag_vmc_begin(FREEZE_DIAG_VMC_WRITE, (unsigned int)lba);
+    freeze_diag_vmc_begin(FREEZE_DIAG_VMC_WRITE, sector);
 #endif
     // The embedded MX4SIO driver advances both sector and buffer after a partial transfer
     // (ps2sdk#936). All BDM devices can take a full VMC erase batch; a short count still fails.
-    rv = g_bd->write(g_bd, lba, buffer, nsectors);
+    rv = bd_defrag_write(g_bd, vmc->frag_count, &cdvdman_settings.frags[vmc->frag_start], sector, buffer, nsectors);
 #ifdef INGAMEDIAG
     freeze_diag_vmc_end();
 #endif

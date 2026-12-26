@@ -67,6 +67,6 @@ where each page of the website, wiki and these references is edited and how the 
 Integration plans, dated audits and community-report handoffs are engineering history. Their old
 DONE/pending states, branches and package names describe that baseline; they are not current
 installation instructions. Historical records: [gap ledger](DOCUMENTATION-GAPS.md),
-[community reports](COMMUNITY_REPORTS_HANDOFF_2026-10-02.md), [contributor roadmap](TECH_CONTRIBUTOR_ROADMAP_2026-10-03.md),
+[community reports](COMMUNITY_REPORTS_HANDOFF_2026-10-02.md),
 [Ember plan](EMBER-INTEGRATION-PLAN.md), [HTTP plan](HTTP-INTEGRATION-PLAN.md),
 [RA plan](RETROACHIEVEMENTS-INTEGRATION-PLAN.md), [VMC audit](VMC-AUDIT-2026-10-08.md) and [legacy changelog](OLD_DETAILED_CHANGELOG).
