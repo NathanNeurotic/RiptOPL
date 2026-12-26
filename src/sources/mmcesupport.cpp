@@ -1147,7 +1147,7 @@ int mmceMcemuSlots[2] = {-2, -2};
 // Open any configured VMC not yet opened and patch its descriptor into mmce_mcemu_irx.
 // Idempotent per slot (already-opened vmc_fds[i] >= 0 are left intact), so the post-recovery
 // path below can retry slots that failed while the card was mid-swap.
-static void mmcePrepareVmcSlots(const char *prefix, config_set_t *configSet, int vmc_fds[2], int *size_mcemu_irx)
+static void mmcePrepareVmcSlots(const char *prefix, config_set_t *configSet, int vmc_fds[2], int *size_mcemu_irx, bool last = false)
 {
     char vmc_name[32];
     char vmc_path[256];
@@ -1159,7 +1159,7 @@ static void mmcePrepareVmcSlots(const char *prefix, config_set_t *configSet, int
             continue;
 
         memset(&mmce_vmc_infos, 0, sizeof(mmce_vmc_infos));
-        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id, true); // always: slot 1 may get its card at the retry
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id, !last || vmc_fds[0] >= 0); // slot 1 may get its card until the last try
         if (vmc_name[0]) {
             int vmc_size_mb = sysCheckVMC(prefix, "/", vmc_name, 0, &vmc_superblock);
             if (vmc_size_mb > 0) {
@@ -1344,6 +1344,8 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx);
         }
     }
+    if (mmceHasMissingConfiguredVmc(configSet, vmc_fds))
+        mmcePrepareVmcSlots(slot->prefix, configSet, vmc_fds, &size_mcemu_irx, true);
     settings->port = (slot->slotIndex == 0) ? 2 : 3;
 
     u64 isoTotalBytes = 0;

@@ -341,13 +341,14 @@ int main(void)
     cards_refused = 1;
     assert(launchWith(A, NEVER, A) == a && cards_open == 2 && shown == _STR_ERR_VMC_CONTINUE);
     cards_refused = 0;
+    second = "CARD2";
 
     /* A temporary disconnect retains the last owner. A takeover followed by a drop or return
      * to A is still a different generation and must not launch. No known owner is not safe. */
-    assert(launchWith(A, AFTER_VMC2, DOWN) == a);
+    assert(launchWith(A, AFTER_VMC2, DOWN) == a && opened == 3);
     assert(launchWith(A, WHILE_PREPARING, B, AFTER_VMC1, DOWN) == not_started);
-    assert(launchWith(A, AFTER_ISO, B, AFTER_VMC2, A) == not_started);
-    assert(launchWith(A, AFTER_ISO, DOWN, AFTER_VMC2, A) == a);
+    assert(launchWith(A, AFTER_ISO, B, AFTER_VMC2, A) == not_started && opened == 3);
+    assert(launchWith(A, AFTER_ISO, DOWN, AFTER_VMC2, A) == a && opened == 3);
     assert(launchWith(DOWN, NEVER, DOWN) == not_started);
     assert(launchWith(DOWN, WHILE_PREPARING, A) == not_started);
     return 0;
