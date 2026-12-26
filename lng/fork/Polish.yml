@@ -622,7 +622,7 @@ translations:
   HINT_NARGS_ATA0: "Plik obrazu dysku twardego PS2, dla gier, które go używają. Trzymaj go na urządzeniu samej gry i wpisz tam jego ścieżkę, np. HDD/hdd0.img. Niemożliwe dla gier na wewnętrznym HDD, SMB lub NFS."
   HINT_NARGS_ATA0ID: "Plik ID wirtualnego HDD. Gry go nie potrzebują, tylko programy sprawdzające oryginalność dysku, takie jak HDD-OSD."
   HINT_NARGS_ATA1: "Obraz drugiego dysku twardego. Neutrino go przyjmuje, ale na razie obsługuje tylko pierwszy."
-  HINT_NARGS_EXTRA: Inne flagi Neutrino, rozdzielone spacjami, wysyłane po wszystkim powyżej. RiptOPL zawsze dodaje -bsd i -dvd dla dysku i ISO gry, -mc0 i -mc1 dla jej VMC, -gsm dla trybu obrazu oraz własne tryby zgodności gry. Flaga z własnym wierszem powyżej (np. -logo) przy zapisie trafia do tego wiersza i nadal jest wysyłana.
+  HINT_NARGS_EXTRA: Inne flagi Neutrino, rozdzielone spacjami, wysyłane po wszystkim powyżej. RiptOPL zawsze dodaje -bsd i -dvd dla dysku i ISO gry, -mc0 dla jej VMC w gnieździe 1, -gsm dla trybu obrazu oraz własne tryby zgodności gry. Flaga z własnym wierszem powyżej (np. -logo) przy zapisie trafia do tego wiersza i nadal jest wysyłana.
   NETBOOT_RESTART_NOW: Protokół sieciowy zmieni się po ponownym uruchomieniu. Zapisać ustawienia i uruchomić teraz ponownie OPL?
   HINT_GSM_DEFAULTS_BUTTON: Poprawki trybu obrazu, które dostaje każda gra, chyba że ma własne ustawienia GSM.
   HINT_MMCE_SETTINGS_BUTTON: Gniazdo, IGR bootcard, GameID i opcje taktowania dla MMCE.
@@ -1146,3 +1146,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Uruchamia klony DS4 tak, jak robi to PC. Ustawiona globalnie działa też w menu RiptOPL."
   EMBER_MMCE_GAMEID: "GameID z Ember do MMCE"
   HINT_EMBER_MMCE_GAMEID: "Także gry Ember wysyłają swój GameID do kart MMCE wybranych w Wysyłaj GameID przy uruchomieniu, a te przełączają się na kartę pamięci tej gry. Zbędne, dopóki Ember zapisuje we własnych plikach kart."
+  NEUTRINO_VMC_SLOT2: "Neutrino nie może użyć VMC w gnieździe 2 -- uruchamianie bez niego."

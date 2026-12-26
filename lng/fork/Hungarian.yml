@@ -625,7 +625,7 @@ translations:
   HINT_NARGS_ATA0: "Egy PS2-merevlemez képfájlja, az ilyet használó játékokhoz. Tartsd a játék saját eszközén, és az ottani elérési útját írd be, például HDD/hdd0.img. A belső HDD-n, SMB-n vagy NFS-en lévő játékoknál nem lehetséges."
   HINT_NARGS_ATA0ID: "A virtuális HDD azonosítófájlja. A játékoknak nem kell, csak az eredeti meghajtót ellenőrző programoknak, mint a HDD-OSD."
   HINT_NARGS_ATA1: "Egy második merevlemez képe. A Neutrino elfogadja, de egyelőre csak az elsőt használja."
-  HINT_NARGS_EXTRA: További Neutrino kapcsolók szóközzel elválasztva, a fentiek után elküldve. A RiptOPL mindig hozzáadja a -bsd és -dvd kapcsolót a játék meghajtójához és ISO-jához, a -mc0 és -mc1 kapcsolót a VMC-ihez, a -gsm-et a videómódjához, valamint a játék saját kompatibilitási módjait. A fenti saját sorral rendelkező kapcsoló (például -logo) mentéskor abba a sorba kerül, és továbbra is elküldésre kerül.
+  HINT_NARGS_EXTRA: További Neutrino kapcsolók szóközzel elválasztva, a fentiek után elküldve. A RiptOPL mindig hozzáadja a -bsd és -dvd kapcsolót a játék meghajtójához és ISO-jához, a -mc0 kapcsolót az 1. foglalatban lévő VMC-jéhez, a -gsm-et a videómódjához, valamint a játék saját kompatibilitási módjait. A fenti saját sorral rendelkező kapcsoló (például -logo) mentéskor abba a sorba kerül, és továbbra is elküldésre kerül.
   NETBOOT_RESTART_NOW: A hálózati protokoll újraindítás után változik. Mented a beállításokat, és most újraindítod az OPL-t?
   HINT_GSM_DEFAULTS_BUTTON: Videómód-javítások, amelyeket minden játék megkap, hacsak nincs saját GSM beállítása.
   HINT_MMCE_SETTINGS_BUTTON: Foglalat, IGR bootcard, GameID és időzítési beállítások az MMCE-hez.
@@ -1149,3 +1149,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Úgy indítja az utángyártott DS4-eket, ahogy egy PC teszi. Globálisan beállítva a RiptOPL menüiben is érvényes."
   EMBER_MMCE_GAMEID: "Ember GameID az MMCE-nek"
   HINT_EMBER_MMCE_GAMEID: "Az Ember játékai is elküldik a GameID-jüket a GameID küldése indításkor alatt kiválasztott MMCE kártyáknak, amelyek ekkor átváltanak annak a játéknak a memóriakártyájára. Nem kell, amíg az Ember a saját kártyafájljaiba ment."
+  NEUTRINO_VMC_SLOT2: "A Neutrino nem tud VMC-t használni a 2. foglalatban -- indítás nélküle."

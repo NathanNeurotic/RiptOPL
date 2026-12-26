@@ -537,7 +537,7 @@ translations:
   HINT_NARGS_ATA0: "Ficheiro de imaxe dun disco duro de PS2, para xogos que usan un. Gárdao no propio dispositivo do xogo e escribe alí a súa ruta, como HDD/hdd0.img. Non é posible para xogos no HDD interno, SMB ou NFS."
   HINT_NARGS_ATA0ID: "Ficheiro de ID do HDD virtual. Os xogos non o precisan, só os programas que comproban se o disco é orixinal, como HDD-OSD."
   HINT_NARGS_ATA1: "Imaxe dun segundo disco duro. Neutrino acéptaa, pero polo de agora só usa o primeiro."
-  HINT_NARGS_EXTRA: Outras marcas de Neutrino, separadas por espazos, enviadas despois de todo o de arriba. RiptOPL engade sempre -bsd e -dvd para a unidade e o ISO do xogo, -mc0 e -mc1 para os seus VMC, -gsm para o seu modo de vídeo, e os modos de compatibilidade propios do xogo. Unha marca con fila propia arriba (como -logo) pasa a esa fila ao gardar, e envíase igualmente.
+  HINT_NARGS_EXTRA: Outras marcas de Neutrino, separadas por espazos, enviadas despois de todo o de arriba. RiptOPL engade sempre -bsd e -dvd para a unidade e o ISO do xogo, -mc0 para o seu VMC na rañura 1, -gsm para o seu modo de vídeo, e os modos de compatibilidade propios do xogo. Unha marca con fila propia arriba (como -logo) pasa a esa fila ao gardar, e envíase igualmente.
   NETBOOT_RESTART_NOW: O protocolo de rede cambia tras un reinicio. Gardar a configuración e reiniciar OPL agora?
   HINT_GSM_DEFAULTS_BUTTON: Correccións de modo de vídeo que recibe cada xogo salvo que teña a súa propia configuración GSM.
   HINT_MMCE_SETTINGS_BUTTON: Opcións de ranura, tarxeta de arranque IGR, GameID e sincronización para MMCE.
@@ -1067,3 +1067,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Inicia os DS4 falsos como o fai un PC. Na configuración global tamén se aplica aos menús de RiptOPL."
   EMBER_MMCE_GAMEID: "GameID de Ember a MMCE"
   HINT_EMBER_MMCE_GAMEID: "Os xogos de Ember tamén envían o seu GameID ás tarxetas MMCE escollidas en Enviar GameID ao iniciar, que cambian entón á tarxeta de memoria dese xogo. Non fai falta mentres Ember garde nos seus propios ficheiros de tarxeta."
+  NEUTRINO_VMC_SLOT2: "Neutrino non pode usar un VMC na rañura 2; iníciase sen el."

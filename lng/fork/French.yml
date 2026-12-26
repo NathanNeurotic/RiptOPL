@@ -617,7 +617,7 @@ translations:
   HINT_NARGS_ATA0: "Fichier image d'un disque dur PS2, pour les jeux qui en utilisent un. Gardez-le sur le périphérique du jeu et indiquez son chemin, par exemple HDD/hdd0.img. Impossible pour les jeux sur le disque dur interne, SMB ou NFS."
   HINT_NARGS_ATA0ID: "Fichier d'identifiant du disque virtuel. Les jeux n'en ont pas besoin, seulement les logiciels qui vérifient que le disque est d'origine, comme HDD-OSD."
   HINT_NARGS_ATA1: "Image d'un second disque dur. Neutrino l'accepte, mais n'utilise que le premier pour l'instant."
-  HINT_NARGS_EXTRA: D'autres options Neutrino, séparées par des espaces, envoyées après tout ce qui précède. RiptOPL ajoute toujours -bsd et -dvd pour le périphérique et l'ISO du jeu, -mc0 et -mc1 pour ses VMC, -gsm pour son mode vidéo, et les modes de compatibilité propres au jeu. Une option qui a sa ligne ci-dessus (comme -logo) va dans cette ligne à l'enregistrement, et reste envoyée.
+  HINT_NARGS_EXTRA: D'autres options Neutrino, séparées par des espaces, envoyées après tout ce qui précède. RiptOPL ajoute toujours -bsd et -dvd pour le périphérique et l'ISO du jeu, -mc0 pour sa VMC sur le port 1, -gsm pour son mode vidéo, et les modes de compatibilité propres au jeu. Une option qui a sa ligne ci-dessus (comme -logo) va dans cette ligne à l'enregistrement, et reste envoyée.
   NETBOOT_RESTART_NOW: Le protocole réseau change après un redémarrage. Enregistrer les paramètres et redémarrer OPL maintenant ?
   HINT_GSM_DEFAULTS_BUTTON: Les corrections de mode vidéo que reçoit chaque jeu sauf s'il a ses propres réglages GSM.
   HINT_MMCE_SETTINGS_BUTTON: Emplacement, bootcard IGR, GameID et options de synchronisation pour MMCE.
@@ -1138,3 +1138,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Démarre les fausses DS4 comme le fait un PC. Dans les réglages généraux, cela vaut aussi pour les menus de RiptOPL."
   EMBER_MMCE_GAMEID: "GameID d'Ember vers MMCE"
   HINT_EMBER_MMCE_GAMEID: "Les jeux Ember envoient aussi leur GameID aux cartes MMCE choisies dans Envoyer le GameID au lancement, qui passent alors à la carte mémoire de ce jeu. Inutile tant qu'Ember sauvegarde dans ses propres fichiers de carte."
+  NEUTRINO_VMC_SLOT2: "Neutrino ne peut pas utiliser de VMC sur le port 2 -- lancement sans."

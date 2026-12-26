@@ -636,7 +636,7 @@ translations:
   HINT_NARGS_ATA0: "Datoteka slike PS2 tvrdog diska, za igre koje ga koriste. Drži je na uređaju same igre i upiši njezinu putanju ondje, npr. HDD/hdd0.img. Nije moguće za igre na unutarnjem HDD-u, SMB-u ili NFS-u."
   HINT_NARGS_ATA0ID: "ID datoteka virtualnog HDD-a. Igrama nije potrebna, samo programima koji provjeravaju je li disk originalan, poput HDD-OSD."
   HINT_NARGS_ATA1: "Slika drugog tvrdog diska. Neutrino je prihvaća, ali zasad pokreće samo prvi."
-  HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se nakon svega iznad. RiptOPL uvijek dodaje -bsd i -dvd za pogon i ISO igre, -mc0 i -mc1 za njezine VMC-ove, -gsm za njezin video način i vlastite načine kompatibilnosti igre. Zastavica koja ima vlastiti redak iznad (kao -logo) pri spremanju prelazi u taj redak i i dalje se šalje.
+  HINT_NARGS_EXTRA: Druge Neutrino zastavice, odvojene razmacima, šalju se nakon svega iznad. RiptOPL uvijek dodaje -bsd i -dvd za pogon i ISO igre, -mc0 za njezin VMC u utoru 1, -gsm za njezin video način i vlastite načine kompatibilnosti igre. Zastavica koja ima vlastiti redak iznad (kao -logo) pri spremanju prelazi u taj redak i i dalje se šalje.
   NETBOOT_RESTART_NOW: Mrežni protokol mijenja se nakon ponovnog pokretanja. Spremiti postavke i ponovno pokrenuti OPL sada?
   HINT_GSM_DEFAULTS_BUTTON: Popravci video načina koje dobiva svaka igra osim ako ima vlastite GSM postavke.
   HINT_MMCE_SETTINGS_BUTTON: Opcije za utor, IGR karticu za pokretanje, GameID i vremenski način za MMCE.
@@ -1160,3 +1160,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Pokreće lažne DS4 kao što to čini PC. Postavljeno globalno, vrijedi i za izbornike RiptOPL-a."
   EMBER_MMCE_GAMEID: "Ember GameID na MMCE"
   HINT_EMBER_MMCE_GAMEID: "I Ember igre šalju GameID MMCE karticama odabranima pod Pošalji GameID pri pokretanju, koje tada prelaze na memorijsku karticu te igre. Nije potrebno dok Ember sprema u vlastite datoteke kartica."
+  NEUTRINO_VMC_SLOT2: "Neutrino ne može koristiti VMC u utoru 2 -- pokrećem bez njega."

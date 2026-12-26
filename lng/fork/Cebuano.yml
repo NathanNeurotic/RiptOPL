@@ -643,7 +643,7 @@ translations:
   HINT_NARGS_ATA0: "Image file sa usa ka PS2 hard drive, alang sa mga dula nga mogamit niini. Ibutang kini sa device sa dula mismo ug isulod ang path niini didto, sama sa HDD/hdd0.img. Dili mahimo alang sa mga dula sa internal HDD, SMB o NFS."
   HINT_NARGS_ATA0ID: "ID file sa virtual HDD. Wala kini kinahanglana sa mga dula, sa software lang nga nagsusi kung orihinal ang drive, sama sa HDD-OSD."
   HINT_NARGS_ATA1: "Image sa ikaduhang hard drive. Gidawat kini sa Neutrino apan ang una lang ang gipadagan sa pagkakaron."
-  HINT_NARGS_EXTRA: Ubang Neutrino flag, gibulag sa espasyo, nga ipadala human sa tanan sa ibabaw. Kanunay idugang sa RiptOPL ang -bsd ug -dvd alang sa drive ug ISO sa dula, -mc0 ug -mc1 alang sa mga VMC niini, -gsm alang sa video mode niini, ug ang kaugalingong compatibility mode sa dula. Ang flag nga adunay kaugalingong row sa ibabaw (sama sa -logo) mobalhin sa maong row sa pag-save, ug ipadala gihapon.
+  HINT_NARGS_EXTRA: Ubang Neutrino flag, gibulag sa espasyo, nga ipadala human sa tanan sa ibabaw. Kanunay idugang sa RiptOPL ang -bsd ug -dvd alang sa drive ug ISO sa dula, -mc0 alang sa VMC niini sa slot 1, -gsm alang sa video mode niini, ug ang kaugalingong compatibility mode sa dula. Ang flag nga adunay kaugalingong row sa ibabaw (sama sa -logo) mobalhin sa maong row sa pag-save, ug ipadala gihapon.
   NETBOOT_RESTART_NOW: Mausab ang network protocol human sa restart. I-save ang settings ug i-restart ang OPL karon?
   HINT_GSM_DEFAULTS_BUTTON: Mga ayo sa video mode nga makuha sa matag dula gawas kung adunay kaugalingong GSM settings.
   HINT_MMCE_SETTINGS_BUTTON: Mga opsyon sa slot, IGR bootcard, GameID ug timing alang sa MMCE.
@@ -1168,3 +1168,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "Gisugdan ang mga peke nga DS4 sama sa ginabuhat sa PC. Kung Global ang pagbutang, mogana usab kini sa mga menu sa RiptOPL."
   EMBER_MMCE_GAMEID: "Ember GameID ngadto sa MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ang mga dula sa Ember magpadala usab sa GameID ngadto sa mga MMCE card nga gipili sa Ipadala ang GameID sa launch, ug mobalhin kini sa memory card sa maong dula. Dili kinahanglan samtang ang Ember nagtipig sa kaugalingon niyang mga card file."
+  NEUTRINO_VMC_SLOT2: "Dili magamit sa Neutrino ang VMC sa slot 2 -- ilunsad nga wala kini."

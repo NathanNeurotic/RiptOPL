@@ -638,7 +638,7 @@ translations:
   HINT_NARGS_ATA0: "Skedar imazhi i një HDD-je PS2, për lojërat që e përdorin. Mbaje në pajisjen e vetë lojës dhe shkruaj shtegun atje, p.sh. HDD/hdd0.img. Nuk funksionon për lojërat në HDD-në e brendshme, SMB ose NFS."
   HINT_NARGS_ATA0ID: "Skedari ID i HDD-së virtuale. Lojërave nuk u duhet, vetëm programeve që kontrollojnë për disk origjinal, si HDD-OSD."
   HINT_NARGS_ATA1: "Imazhi i një HDD-je të dytë. Neutrino e pranon, por për tani përdor vetëm të parën."
-  HINT_NARGS_EXTRA: Flamuj të tjerë Neutrino, të ndarë me hapësira, dërguar pas gjithçkaje më sipër. RiptOPL shton gjithmonë -bsd dhe -dvd për njësinë dhe ISO-n e lojës, -mc0 dhe -mc1 për VMC-të e saj, -gsm për mënyrën e saj të videos, dhe mënyrat e veta të përputhshmërisë së lojës. Një flamur me rreshtin e vet më sipër (si -logo) kalon në atë rresht kur ruhet, dhe dërgohet ende.
+  HINT_NARGS_EXTRA: Flamuj të tjerë Neutrino, të ndarë me hapësira, dërguar pas gjithçkaje më sipër. RiptOPL shton gjithmonë -bsd dhe -dvd për njësinë dhe ISO-n e lojës, -mc0 për VMC-në e saj në folenë 1, -gsm për mënyrën e saj të videos, dhe mënyrat e veta të përputhshmërisë së lojës. Një flamur me rreshtin e vet më sipër (si -logo) kalon në atë rresht kur ruhet, dhe dërgohet ende.
   NETBOOT_RESTART_NOW: Protokolli i rrjetit ndryshon pas një rinisjeje. Të ruhen cilësimet dhe të riniset OPL tani?
   HINT_GSM_DEFAULTS_BUTTON: Rregullimet e mënyrës së videos që merr çdo lojë përveç nëse ka cilësimet e veta GSM.
   HINT_MMCE_SETTINGS_BUTTON: Opsionet e folesë, kartës së nisjes IGR, GameID dhe kohës për MMCE.
@@ -1162,3 +1162,4 @@ translations:
   HINT_PADEMU_DS4_CLONE: "I nis DS4 fallco ashtu si një PC. I vendosur globalisht, vlen edhe për menytë e RiptOPL."
   EMBER_MMCE_GAMEID: "GameID e Ember te MMCE"
   HINT_EMBER_MMCE_GAMEID: "Edhe lojërat Ember ua dërgojnë GameID-në kartave MMCE të zgjedhura te Dërgo GameID në nisje, që atëherë kalojnë te karta e memories së asaj loje. Nuk duhet sa kohë që Ember ruan në skedarët e vet të kartës."
+  NEUTRINO_VMC_SLOT2: "Neutrino nuk mund të përdorë një VMC në folenë 2 -- po niset pa të."

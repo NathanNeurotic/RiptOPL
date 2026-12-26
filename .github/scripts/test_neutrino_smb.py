@@ -336,11 +336,14 @@ with tempfile.TemporaryDirectory() as tmp:
     src.write_text(policy_program.replace("#include <cassert>", "#include <cassert>\n#include <cstddef>"), encoding="utf-8")
     subprocess.run(["g++", "-std=c++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-order = ["sbResolveNeutrinoPath(NULL)", "sbBuildVmcNeutrinoArgs(", "sysNeutrinoSmbPreflight(",
-         "sysNeutrinoPreflight(driver", "NEUTRINO_SMB_PORT", "sbPrepare(", "sbUnprepare(", "deinitEx(", "sysLaunchNeutrino(driver"]
+# The VMC step has messages about Neutrino ("cannot use a VMC in slot 2"), so it waits until Neutrino is certain.
+order = ["sbResolveNeutrinoPath(NULL)", "sysNeutrinoSmbPreflight(", "sysNeutrinoPreflight(driver", "NEUTRINO_SMB_PORT",
+         "sbBuildVmcNeutrinoArgs(", "_STR_NEUTRINO_NET_VMC_WARN", "sbPrepare(", "sbUnprepare(", "deinitEx(", "sysLaunchNeutrino(driver"]
 positions = [leg.find(m) for m in order]
 if -1 in positions or positions != sorted(positions):
     failures.append("ethTryNeutrino: every fallback check comes before sbPrepare, and the hand-off last (%r)" % positions)
+if "return 0;" in leg[leg.index("sbBuildVmcNeutrinoArgs("):leg.index("sbPrepare(")]:
+    failures.append("ethTryNeutrino: nothing after the VMC step may hand the game to the OPL core")
 # Every fallback before sbPrepare returns 0 (the OPL core runs the game); nothing after it does.
 before, after = leg[:leg.index("sbPrepare(")], leg[leg.index("sbPrepare("):]
 # Interactive back-outs before sbPrepare: declining the independent SMB port or
