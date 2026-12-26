@@ -14,7 +14,7 @@
 #define ARC_MAGIC       "ARC\0"
 // 4: the v3 indexer STOPPED at the first end-of-archive marker, so a concatenated art.tar was
 // indexed only up to its first member and the sidecar cached that TRUNCATED result. The sidecar
-// is validated against the tar's SIZE alone (tar.c tarReadCache), which does not change, and
+// was validated against the tar's SIZE alone then (tar.c tarReadCache), which does not change, and
 // tarInvalidate only drops the RAM copy -- so without a version bump every affected user would
 // keep their short index forever. Bumping forces a one-time re-scan. Cost: sidecars are no longer
 // interchangeable with wOPL/sOPL's, which is acceptable -- the file is a regenerable cache.
@@ -27,6 +27,7 @@ typedef struct
     u32 version;
     u64 tarSize;
     u32 entryCount;
+    u32 tarTime; // its date: a small change often leaves the size as it was. Older indexes have none and are made again
 } TarCacheHeader;
 
 typedef struct
@@ -92,6 +93,9 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize);
 // only the thread that uses the index may call that, between two uses: nothing is freed under a search or a read.
 void tarInvalidate(TarKind kind);
 void tarApplyInvalidate(TarKind kind);
+// Record the UDPFS share's discovered ART folder spelling ("ART", "art", etc.) for case-sensitive
+// servers. Safe to call from any thread; takes effect on the next probe or tarApplyInvalidate(TAR_KIND_ART).
+void tarSetUdpfsArtFolder(const char *folder);
 
 const char *tarGetDevicePrefix(TarKind kind);
 

@@ -54,9 +54,9 @@ static u8 gArtStack[ART_THREAD_STACK_SIZE] __attribute__((aligned(16)));
 //
 // #340 note -- what this actually costs. All of it runs on the art thread, never on the GUI/pad thread.
 //   ONE-SHOT COSTS on the first request after the toggle goes on:
-//     - tarFind() lazily probes up to 13 devices (mass0-7, mmce0/1, hdd0:, pfs0:, smb0:) with one
-//       open() each; mmce* and smb0: are the slow ones. tar.c's s_inactive[] latch stops a failed
-//       probe from repeating.
+//     - tarFind() lazily probes up to 14 devices (mass0-7, mmce0/1, pfs0:, smb0:, nfs:, udpfs:) with one
+//       open() each; mmce* and the network ones are slow. tar.c's s_inactive[] latch stops a failed
+//       probe from repeating until cacheInvalidateFailMemo().
 //     - a successful parse then WRITES a sidecar index (art_cache.bin, ~64 bytes per entry) next to
 //       the archive. That is a genuine write on the art path, unlike official's read-only one. It is
 //       non-fatal (tarParseFile ignores the result) and happens only when the archive changes, but it
@@ -127,6 +127,9 @@ static int artTarLoadImage(const char *value, const char *suffix, GSTEXTURE *tex
 
 void cacheInvalidateFailMemo(void)
 {
+    // First: a cover asked for again must not be looked up in the old archive index.
+    tarInvalidate(TAR_KIND_ART);
+
     // Now has teeth. The callers that mean "new art may have appeared" (applyConfig, every list
     // rebuild) get what they always asked for: parked rows re-probe, and nothing else is disturbed.
     gArtW.failEpoch++;

@@ -555,6 +555,8 @@ void EthSupport::initSmb(void)
         smbConnect();
 
     if (gNetworkStartup == 0) {
+        cacheInvalidateFailMemo(); // covers asked for before the share was there (Favorites, art.tar)
+
         // update Themes
         char path[256];
         snprintf(path, sizeof(path), "%sTHM", prefix_);

@@ -37,7 +37,8 @@ typedef struct
 } TarKindInfo;
 
 // Probe order (first device that has the archive wins). Widened vs wOPL to RiptOPL's mounts:
-// all 8 BDM mass slots, both MMCE slots, the internal HDD (its mounted pfs0: data home), and SMB.
+// all 8 BDM mass slots, both MMCE slots, the internal HDD (its mounted pfs0: data home), SMB,
+// an NFS export and UDPFS Files.
 static const TarDevice gDevices[] = {
     {"mass0:", "mass0:/"},
     {"mass1:", "mass1:/"},
@@ -54,6 +55,8 @@ static const TarDevice gDevices[] = {
     // and any create there would be an APA partition create (refused by the driver since 2026-09).
     {"pfs0:", "pfs0:/"},
     {"smb0:", "smb0:/"},
+    {"nfs:", "nfs:/NFS/"},
+    {"udpfs:", "udpfs:/"},
     {NULL, NULL}};
 
 static const TarKindInfo gTarInfo[TAR_KIND_MAX] = {
@@ -71,6 +74,14 @@ static int s_inactive[TAR_KIND_MAX] = {};
 static volatile int s_invalidate[TAR_KIND_MAX] = {};
 static char s_exactPath[TAR_KIND_MAX][256] = {};
 static int s_isExact[TAR_KIND_MAX] = {};
+// The 8 ASCII case permutations of "ART" (matches udpfsArtCaseNames in udpfssupport.cpp).
+// Storing the pending index as a single volatile word avoids cross-thread buffer tearing when
+// UDPFS discovery publishes the share's folder spelling from the I/O worker while the art worker
+// reads an already-open archive.
+static const char *const s_artCaseNames[8] = {
+    "ART", "ARt", "ArT", "Art", "aRT", "aRt", "arT", "art"};
+static unsigned int s_udpfsArtCaseIndex = 0;
+static volatile unsigned int s_udpfsArtCasePending = 0;
 
 static const char *stripFolderPrefix(const char *name)
 {
@@ -120,9 +131,24 @@ static int buildTarPath(const TarDevice *dev, TarKind kind, char *out, int outSi
     if (dev == NULL || gTarInfo[kind].relPath == NULL) // s_dev is NULL if a kind was populated via tarLoadFile (no
         return -1;                                     // re-open device); THM has no per-device archive
 
-    int len = snprintf(out, outSize, "%s%s", dev->mountRoot, gTarInfo[kind].relPath);
+    int len;
+    if (kind == TAR_KIND_ART && strcmp(dev->prefix, "udpfs:") == 0) {
+        unsigned int idx = s_udpfsArtCaseIndex;
+        if (idx >= 8)
+            idx = 0;
+        len = snprintf(out, outSize, "%s%s/art.tar", dev->mountRoot, s_artCaseNames[idx]);
+    } else {
+        len = snprintf(out, outSize, "%s%s", dev->mountRoot, gTarInfo[kind].relPath);
+    }
 
     return (len > 0 && len < outSize) ? 0 : -1;
+}
+
+// An hour more or less is the same date: the SDK leaves tm_isdst unset when it converts a file's date, so with
+// summer time on the same file can come out an hour off.
+static bool tarSameDate(u32 a, u32 b)
+{
+    return a == b || a == b + 3600 || b == a + 3600;
 }
 
 static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind)
@@ -151,7 +177,7 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
 
     struct stat stTar;
-    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize)
+    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize || !tarSameDate((u32)stTar.st_mtime, hdr->tarTime))
         return -1;
 
     u32 entrySize = gTarInfo[kind].entrySize;
@@ -174,12 +200,12 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
     fd.reset();
 
-    // The live parser caps every rawSize at MAX_FILE_SIZE (the tar.h invariant); a corrupt cache could
-    // carry a larger value. Reject such a cache so the caller re-parses the tar (which re-caps and
-    // rewrites a clean cache) instead of trusting an out-of-range size downstream.
+    // The live parser caps every rawSize at MAX_FILE_SIZE (the tar.h invariant) and ends every name in the
+    // entry's last byte; a corrupt cache could carry a larger value, or a name that never ends. Reject such a
+    // cache so the caller re-parses the tar (which re-caps and rewrites a clean cache) instead of trusting it.
     for (u32 i = 0; i < hdr->entryCount; i++) {
         TarEntryBase *e = (TarEntryBase *)((unsigned char *)entries.get() + entrySize * i);
-        if (e->rawSize > MAX_FILE_SIZE)
+        if (e->rawSize > MAX_FILE_SIZE || ((const char *)e)[entrySize - 1] != '\0')
             return -1;
     }
 
@@ -189,17 +215,14 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
     return 0;
 }
 
-static int tarWriteCache(const char *cachePath, const char *tarPath, TarKind kind)
+static int tarWriteCache(const char *cachePath, const struct stat *stTar, TarKind kind)
 {
-    struct stat stTar;
-    if (stat(tarPath, &stTar) < 0)
-        return -1;
-
     TarCacheHeader hdr;
     memcpy(hdr.magic, ARC_MAGIC, 4);
     hdr.version = kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION;
-    hdr.tarSize = stTar.st_size;
+    hdr.tarSize = stTar->st_size;
     hdr.entryCount = s_count[kind];
+    hdr.tarTime = (u32)stTar->st_mtime;
 
     raii::UniqueFd fd(open(cachePath, O_WRONLY | O_CREAT | O_TRUNC, 0666));
     if (!fd)
@@ -239,6 +262,10 @@ static int tarParseFile(TarKind kind, const char *path)
 
     if (cacheName && tarReadCache(fullCachePath, path, kind) == 0)
         return 0;
+
+    // Before the first read: if the archive is replaced meanwhile, this index does not fit the new one.
+    struct stat stTar;
+    const bool writeCache = cacheName && stat(path, &stTar) == 0;
 
     raii::UniqueFd fd(open(path, O_RDONLY));
     if (!fd)
@@ -393,8 +420,8 @@ static int tarParseFile(TarKind kind, const char *path)
     }
     indexed = true;
     fd.reset();
-    if (cacheName)
-        tarWriteCache(fullCachePath, path, kind);
+    if (writeCache)
+        tarWriteCache(fullCachePath, &stTar, kind);
     return 0;
 }
 
@@ -449,6 +476,9 @@ int tarLoadFromAnyDevice(TarKind kind)
         }
         tarCloseInternal(kind);
     }
+
+    if (kind == TAR_KIND_ART)
+        s_udpfsArtCaseIndex = s_udpfsArtCasePending;
 
     int found = 0;
 
@@ -637,8 +667,24 @@ void tarApplyInvalidate(TarKind kind)
 {
     if (s_invalidate[kind]) {
         s_invalidate[kind] = 0;
+        if (kind == TAR_KIND_ART)
+            s_udpfsArtCaseIndex = s_udpfsArtCasePending;
         tarClose(kind);
     }
+}
+
+void tarSetUdpfsArtFolder(const char *folder)
+{
+    unsigned int idx = 0;
+    if (folder != NULL) {
+        for (unsigned int i = 0; i < 8; i++) {
+            if (strcmp(folder, s_artCaseNames[i]) == 0) {
+                idx = i;
+                break;
+            }
+        }
+    }
+    s_udpfsArtCasePending = idx;
 }
 
 const char *tarGetDevicePrefix(TarKind kind)

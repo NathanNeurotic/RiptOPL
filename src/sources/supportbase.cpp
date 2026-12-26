@@ -2066,6 +2066,7 @@ int sbLoadCheats(const char *path, const char *file, config_set_t *configSet)
         // kits ship a cht.tar, so a user's own .cht must win over the shipped pack, never be shadowed.
         char member[64];
         if (snprintf(member, sizeof(member), "%s.cht", file) < (int)sizeof(member)) {
+            tarClose(TAR_KIND_CHT); // look again at every start: a drive or share may have come since
             const TarEntryBase *entry = tarFind(TAR_KIND_CHT, member);
             sbCheatLogAppend("CHT/cht.tar");
             /*

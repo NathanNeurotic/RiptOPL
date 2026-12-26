@@ -245,6 +245,7 @@
 * RetroAchievements docs, release notes and the kit's xeRAbora.url now point at xeRAbora v1.0.1, the current stable client; alpha.17 or later works. A source review of alpha.17...v1.0.1 found no console protocol change. v1.0.1 is NOT TESTED on hardware with the RA build.
 * UDPFS Files games can run on the OPL core: per game with Loader Core <OPL>, or when Neutrino cannot run them (no neutrino.elf, a .zso image). Neutrino stays the default. The menu keeps the ISO open on the server across the IOP reset and the new udpfs_fhi module reads it in game; VMCs are opened read-write on the server and saved there through the new udpfs_mcemu. NOT TESTED on hardware.
 * UDPBD and UDPFS games: the disc driver stops a USB host controller the menu left running, which could hang a game at its first screen with a USB drive plugged in. Credit belomaxorka/YAOPL (Roman Kelesidis) 15eee615. NOT TESTED on hardware.
+* `ART/art.tar`, `CHT/cht.tar` and `PATCHES/patches.tar` are found on UDPFS Files (#898, reported by denben0487; #900) and on NFS shares; only drives, MMCE cards and SMB were searched. A search that found nothing was not repeated either, so an archive on a drive or share that came later stayed unused: covers until the settings were saved, cheats and patches until RiptOPL was started again. Covers are looked for again now when a drive or share comes and on Refresh, cheats and patches at every start of a game. A changed archive of the same size is noticed by its date.
 
 ==== Version 0.9.3 ====
 CORE:

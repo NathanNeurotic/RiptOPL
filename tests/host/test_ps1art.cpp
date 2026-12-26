@@ -79,6 +79,13 @@ TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
 u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
 static int gTarApplies;
 void tarApplyInvalidate(TarKind) { gTarApplies++; }
+static int gTarInvalidates;
+static unsigned int gTarInvalidateEpoch;
+void tarInvalidate(TarKind kind)
+{
+    gTarInvalidates += kind == TAR_KIND_ART;
+    gTarInvalidateEpoch = gArtW.failEpoch;
+}
 int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
@@ -228,7 +235,10 @@ int main()
         int f;
         for (f = 0; f < 10; f++)
             frame(cache, 0, 5);
+        const unsigned int epoch = gArtW.failEpoch;
         cacheInvalidateFailMemo();
+        // art.tar is looked for again too, and first: a cover asked for again must not meet the old index.
+        CHECK(gTarInvalidates == 1 && gTarInvalidateEpoch == epoch);
         int before = gDeviceReads, flicker = 0;
         for (f = 0; f < 50; f++)
             flicker += frame(cache, 0, 5);
