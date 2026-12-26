@@ -13,7 +13,7 @@ Use the references below for implementation details, exact limits and contributo
 
 | Task | Reference |
 | --- | --- |
-| Choose an edition, configuration or package | [Release reference](../ROLLING_RELEASE.md) · [Build configurations](BUILD-CONFIGURATIONS.md) |
+| Choose an edition, configuration or package | [Release reference](../ROLLING_RELEASE.md) · [Build configurations](BUILD-CONFIGURATIONS.md) · [RiptOPLite modular loaders](RIPTOPLITE.md) |
 | Test a PR artifact or collect freeze diagnostics | [Test builds](TEST-BUILDS.md) |
 | Understand defaults and saved settings | [Fresh-start defaults](DEFAULTS.md) |
 | Find which Settings page holds a setting, and its saved key | [Where every setting lives](SETTINGS.md) |
@@ -37,17 +37,17 @@ Use the references below for implementation details, exact limits and contributo
 | Console i.LINK ID | [Optional per-game native-core identity](CONSOLE-ILINK-ID.md) |
 | Neutrino | [Installation, core selection, arguments, cheats and VMC](NEUTRINO.md) |
 | PS1 | [POPSTARTER and Ember](VCD.md), including POPS UDPFS and device/core restrictions |
-| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | [RA setup and runtime limits](RETROACHIEVEMENTS.md); requires its separate kit |
+| [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | [RA setup and runtime limits](RETROACHIEVEMENTS.md) · [RA watch-list and snapshot budgets](RA-RUNTIME-BUDGETS.md); requires its separate kit |
 | Experimental hardware | [PC CARD CF](PC-CARD-CF.md) · [PSX DESR DVR](DESR-DVR.md) |
 
 ## Settings and customization
 
-- [Controls](CONTROLS.md), [in-game reset](IGR.md), [GSM video](GSM.md) and [PADEMU](PADEMU.md).
-- [Interface, folders and audio](INTERFACE.md), [theme authoring](THEME_ENGINE.md), [languages](LANGUAGES.md), [Unicode game titles](UNICODE-GAME-TITLES.md) and [CFG titles](CFG-TITLES.md).
+- [Controls](CONTROLS.md), [in-game reset](IGR.md), [GSM video](GSM.md), [PADEMU](PADEMU.md) and [ShanWan USB controllers](SHANWAN-CONTROLLER.md).
+- [Interface, folders and audio](INTERFACE.md), [theme authoring](THEME_ENGINE.md), [UI captures](UI-CAPTURES.md), [languages](LANGUAGES.md), [Unicode game titles](UNICODE-GAME-TITLES.md) and [CFG titles](CFG-TITLES.md).
 - [Per-game background music](INTERFACE.md#per-game-background-music): ART filename, PS2/PS1 identity keys, lookup and fallback behavior.
 - [Game library](GAME-LIBRARY.md): [listing limits by source](GAME-LIBRARY.md#game-listing-limits-by-source), All Games, Recent, Sort Games, Random Game, Hide Game, Delete and PNG artwork.
 - [Favorites storage](FAVORITES-STORAGE.md), [per-game parental locks](PARENTAL-LOCK.md) and [autolaunch/global settings](AUTOLAUNCH-GLOBAL-SETTINGS.md).
-- [SIO2MAN compatibility](SIO2MAN-COMPATIBILITY.md) for contributors investigating VMC/pad hooks.
+- [SIO2MAN compatibility](SIO2MAN-COMPATIBILITY.md), [native SDK sockets](NATIVE-SDK-SOCKETS.md) and [PS1 list performance](PS1-LIST-PERFORMANCE.md) for contributors investigating drivers, networking and scan caching.
 - [Notes for ps2sdk](PS2SDK-NOTES.md): the ps2sdk defects behind every IOP module RiptOPL builds or patches, with patches for ps2sdk.
 
 ## Credits

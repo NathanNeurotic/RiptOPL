@@ -285,3 +285,25 @@ pointed at the `master` lineage (`credits.html`, the licence).
 **Left as they are:** `fork-gaps.html` is a dated comparison snapshot and says so. The site's
 coverage of #737 (Coverflow R1, IGR Path on USB, 4:3 values) and #738 (BDM views per device type)
 belongs with those PRs once they merge; `docs/IGR.md` and the README already travel inside #737.
+
+---
+
+## Follow-up audit (2026-12-26, post-1.0.9)
+
+Against `rebuild/main` @ `v1.0.9` (`d3a2dcd48`), `gh-pages` @ `e4b4a0c03`, and the published wiki.
+
+**Stale, wrong, or missing items corrected:**
+
+| Finding | Where | Source of truth |
+| --- | --- | --- |
+| Issue templates still pointed to upstream `ps2homebrew/Open-PS2-Loader` issues, releases, MEGA mirror, and omitted RiptOPL devices/features | `.github/ISSUE_TEMPLATE/issue-report.yml`, `feature_request.yml` | RiptOPL repository & release channels |
+| `gh-pages` had 5 divergent `<nav class="sidebar">` variants (32 pages missing `unicode-titles.html`, `vmc.html` missing `file-manager.html`, `fork-gaps.html` keeping a stale `network-boot.html#smb` entry, `releases.html` moving groups, `defaults.html` absent) | `gh-pages/*.html` | Canonical sidebar & `wiki_sync.py` `SITE_GROUPS` |
+| Native OPL VMC docs on the site still claimed FAT32/exFAT VMC backing must be contiguous and described the pre-no-`.bak` Rebuild flow | `gh-pages/vmc.html`, `gh-pages/hdd.html` | PR #895, `docs/VMC.md` |
+| Neutrino VMC pages still stated RiptOPL emits `-mc1` (Neutrino only emulates slot 1), and `neutrino.html` still said PS1 is always POPStarter | `gh-pages/neutrino.html`, `gh-pages/vmc.html`, `gh-pages/per-game-settings.html` | PR #899, `docs/NEUTRINO.md` |
+| `zso.html` pointed `ziso.py` at `pc/` of Open-PS2-Loader instead of `tools/pc/ziso.py` and omitted RetroAchievements file-based ZSO support | `gh-pages/zso.html`, `docs/COMPRESSED-IMAGES.md` | PR #906, `tools/pc/ziso.py` |
+| `docs/SETTINGS.md` still said RiptOPLite carries one game source; `gh-pages/settings.html` omitted NFS/UDPFS `.tar` archive support and late/mtime reloading | `docs/SETTINGS.md`, `gh-pages/settings.html` | Modular RiptOPLite (`docs/RIPTOPLITE.md`), PR #898, #901 |
+| `docs/MAINTAINING-DOCS.md` omitted `--md-page docs/FILE_MANAGER.md=file-manager.html`; `docs/README.md` and `wiki_sync.py` omitted living reference docs (`RIPTOPLITE.md`, `SHANWAN-CONTROLLER.md`, `RA-RUNTIME-BUDGETS.md`, `UI-CAPTURES.md`, etc.) | `docs/MAINTAINING-DOCS.md`, `docs/README.md`, `.github/scripts/wiki_sync.py` | `.github/workflows/docs-sync.yml`, `docs/` |
+| `gh-pages/languages.html` omitted the append-only `.lng` contract and post-1.0.8 Arabic font fix; `gh-pages/credits.html` was behind `CREDITS` on recent contributors | `gh-pages/languages.html`, `gh-pages/credits.html` | `docs/LANGUAGES.md`, `CREDITS` |
+| `gh-pages/network-boot.html` still stated `RiptOPLite has no NFS` and omitted NFS/UDPFS `.tar` archive support; `usb.html`, `mmce.html`, and `ps1-vcd.html` omitted recent 1.0.9 additions (USB wake retries, MX4SIO slot 2 no-multitap fix, Ember GameID to MMCE, UDPFS BDMA mode) | `gh-pages/network-boot.html`, `usb.html`, `mmce.html`, `ps1-vcd.html` | `docs/RIPTOPLITE.md`, PR #877, #894, #896, #898, #901, #903 |
+| Removed dead `cover_crop_height` theme key from Theme Engine docs and Theme Creator schema | `gh-pages/themes.html`, `gh-pages/assets/theme-creator/schema.js` | `src/gfx/themes.cpp`, `CHANGELOG`, `check_schema.js` |
+| Curated `data/search-index.json` title still read `Compatibility Modes 1–7` despite the page covering Modes 1–10 | `gh-pages/data/search-index.json` | `gh-pages/per-game-settings.html` |

@@ -51,7 +51,8 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
     or its server's address in those two files (see [VCD.md](VCD.md)).
 * Each setting has one row in one place; only the network Protocol and Access rows are on two tabs of
   Network. A button marked *Modify* opens a sub-page and returns to the tab that opened it.
-* Some rows exist only in some editions: RiptOPLite carries one game source, the
+* Some rows exist only in some editions: modular RiptOPLite builds carry USB plus the optional
+  feature codes built into that loader (see [RIPTOPLITE.md](RIPTOPLITE.md)), the
   [RetroAchievements](https://retroachievements.org/) rows are only in RA editions, Controller Emulation and Macros only where
   PADEMU is built in, and the IGR menu only where it fits in the core.
 

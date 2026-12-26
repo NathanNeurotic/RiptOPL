@@ -4,7 +4,7 @@ Support depends on where the image is read and which program decompresses it.
 
 | Source and core | What to use |
 | --- | --- |
-| Local folder source or SMB, OPL core | ISO or ZSO; see the [ZSO conversion instructions](../README.md#zso-format). |
+| Local folder source or SMB, OPL core | ISO or ZSO; convert with [`tools/pc/ziso.py`](../tools/pc/ziso.py) or see the [ZSO conversion instructions](../README.md#zso-format). File-based ZSOs are also recognised by [RetroAchievements](RETROACHIEVEMENTS.md) for support checks and View achievements (HDLoader APA ZSO partitions are still read raw). |
 | Local source, Neutrino core | Plain ISO. Neutrino does not decompress ZSO, CSO or CHD files itself. |
 | UDPFS **Files**, Neutrino core | A compatible PC server can decompress CSO/ZSO/CHD and advertise a virtual `.iso`. The PS2 reads that ISO view. |
 | UDPFS IMG / UDPBD | A served disk image containing the supported game layout; individual compressed-file serving is a UDPFS Files feature. |
