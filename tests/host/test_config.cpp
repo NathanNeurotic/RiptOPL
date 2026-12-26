@@ -187,6 +187,12 @@ int main()
     CHECK(str(twice, "$VMC_0") == "Card"); // the settings keep both names
     configSetVMC(twice, "other", 1);
     CHECK(card(0) == "Card" && card(1) == "other"); // two cards: each slot has its own
+    char launch[32]; // a launch cuts a longer name off, so the rest of it makes no other card
+    for (int slot = 0; slot < 2; slot++)
+        configSetVMC(twice, (std::string(31, 'n') + (slot ? "2" : "1")).c_str(), slot);
+    configRemoveVMCDisable(twice, 0);
+    configGetVMC(twice, launch, sizeof(launch), 1);
+    CHECK_STR(launch, "");
     configFree(twice);
 
     // ---- empty direct game CFGs vs runtime metadata and fallback/global files -------------------------
