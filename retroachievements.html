@@ -106,7 +106,7 @@ running it streams the handful of memory addresses that game's achievements depe
 else — talking to the <a href="https://retroachievements.org/">RetroAchievements</a> servers, deciding what unlocked, your login — happens on the
 PC.</p>
 <p>Based on the <a href="https://retroachievements.org/">RetroAchievements</a> implementation by <strong><a href="https://github.com/hacan359/Open-PS2-Loader/pull/1">hacan359 (yoba)</a></strong>.
-Use <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v2.8.0">xeRAbora v2.8.0</a></strong> (v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0 or later: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run <strong>RA: check game support</strong> again for the games you play. The client can compile Remember/Recall reads into RAN2 chains. The native PS2 runtime accepts up to 512 nodes, and USB POPStarter accepts up to 256. The same snapshot byte limit applies.</p>
+Use <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v3.0.0">xeRAbora v3.0.0</a></strong> (v2.8.0, v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0 or later: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run <strong>RA: check game support</strong> again for the games you play. The client compiles pointer reads, Remember/Recall and, from v3.0.0, arithmetic on two memory values into chains of nodes. The native PS2 runtime accepts up to 1,440 nodes (older clients send 512 at most), and USB POPStarter accepts up to 256. The same snapshot byte limit applies.</p>
 <p>RiptOPL's real-hardware stabilization was contributed by <strong><a href="https://github.com/oMrRexD">oMrRexD</a></strong> through
 PRs <strong>#702–#705</strong>, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
 bring-up / unusable-IP fallback, and the misplaced RA settings rows.</p>
@@ -120,6 +120,12 @@ v0.1.0-alpha.10. Launched from MMCE, Need for Speed: Underground 2 streamed 25,2
 lost and unlocked an achievement with the overlay on screen; the same build also tracked the game from
 USB. That first session was one console, one game and a static address.</p>
 <p>A separate test (<a href="https://github.com/NathanNeurotic/RiptOPL/issues/850">#850</a>) on an SCPH-90010 confirms the RA kit's NULD runtime over UDPFS Files with Persona 3 FES (SLUS_216.21 undub) and xeRAbora v2.5.0: LIVE showed the console and active set, with 2,712 snapshots and 2 skipped; FMV/cutscenes streamed normally. The report does not confirm an achievement unlock or gold overlay. DHCP, other launch paths and the edge cases below remain development-grade and should still be validated individually before being treated as finished.</p>
+<p>The console side of xeRAbora v3.0.0 ran on an SCPH-39001 on December 26, 2026: The Simpsons: Hit &amp; Run on the OPL
+core, from UDPFS Files and USB, with made-up lists and a stand-in for the PC client. A list of 1,200 watches and
+900 nodes, operations among them, arrived complete in every frame with the right values, and the game kept its pace.
+The console also recovered from packets dropped on purpose. An unlock with a real v3.0.0 set has not been confirmed
+yet. From an MMCE card v3.0.0 is not confirmed: the console sent everything there too, but Hit &amp; Run itself ran out
+of I/O processor memory and stayed black. <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/RA-RUNTIME-BUDGETS.md#measured-on-a-console">Numbers</a>.</p>
 <table>
 <thead>
 <tr>
@@ -134,7 +140,7 @@ USB. That first session was one console, one game and a static address.</p>
 </tr>
 <tr>
 <td>In-game telemetry (<code>raudp</code>, ee_core snapshots)</td>
-<td><strong>hardware-tested</strong> from MMCE and USB, static IP (#702–#704)</td>
+<td><strong>hardware-tested</strong> from MMCE, USB (#702–#704) and UDPFS Files, static IP</td>
 </tr>
 <tr>
 <td>Watch-list loading from <code>&lt;device&gt;/RA/&lt;serial&gt;.wl</code></td>
@@ -171,7 +177,7 @@ USB. That first session was one console, one game and a static address.</p>
 <h3 id="first-tracked-game">First tracked game</h3>
 <ol>
 <li>Start <strong>RIPTOPL-RA.ELF</strong> from the <a href="https://retroachievements.org/">RetroAchievements</a> kit (<code>rolling-ra</code>). The standard RiptOPL kit runs without achievement telemetry or a companion PC.</li>
-<li>Run <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v2.8.0">xeRAbora v2.8.0</a></strong> on the companion PC and sign in to your <a href="https://retroachievements.org/">RetroAchievements</a>
+<li>Run <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v3.0.0">xeRAbora v3.0.0</a></strong> on the companion PC and sign in to your <a href="https://retroachievements.org/">RetroAchievements</a>
 account in its Settings page. Keep it running.</li>
 <li>In <strong>Settings → <a href="https://retroachievements.org/">RetroAchievements</a></strong>, leave <strong>RA Mode</strong> on <strong>Xerabora</strong>, turn <strong><a href="https://retroachievements.org/">RetroAchievements</a>
 telemetry</strong> on and save. Telemetry is Off on a fresh start. Give the PS2 working network
@@ -308,7 +314,7 @@ path. Disc boot, telemetry across game IOP resets and the IGR return path still 
 </tr>
 <tr>
 <td>MMCE</td>
-<td>yes</td>
+<td>yes; a game that fills the I/O processor's memory can stay black when tracked (Hit &amp; Run does)</td>
 </tr>
 <tr>
 <td>Physical PS2 disc, <strong>RA: launch disc</strong></td>
@@ -332,7 +338,7 @@ path. Disc boot, telemetry across game IOP resets and the IGR return path still 
 </tr>
 <tr>
 <td>UDPFS Files/Image → <code>&lt;OPL&gt;</code></td>
-<td>The optional OPL-core path uses the shared UDPFS ministack (<code>raudp_ms.irx</code>) for RA telemetry and network gamepad; <strong>not hardware-tested</strong></td>
+<td>The optional OPL-core path uses the shared UDPFS ministack (<code>raudp_ms.irx</code>) for RA telemetry and network gamepad; telemetry <strong>hardware-tested</strong> with UDPFS Files</td>
 </tr>
 <tr>
 <td>UDPBD on <code>&lt;OPL&gt;</code></td>
@@ -677,18 +683,19 @@ a watch-list chunk whose data began with a whitespace byte lost that byte, and t
 was already in RiptOPL: the <code>RAC1</code> header ends at the length and its one space is stepped over by hand.
 Updating the external client alone does not update the telemetry code in your ELF.</p>
 <ul>
-<li><strong>Pointer chains:</strong> xeRAbora compiles pointer chains into nodes (parent, static offset, read size) sent as a tail after the watch addresses. <code>ee_core</code> walks the nodes once per frame and appends the dynamic <code>(address, value)</code> pair per node. A base that resolves to 0 (a null pointer or an out-of-range parent) sends address 0 instead of reading through it.</li>
-<li><strong>Larger achievement sets:</strong> up to 4,096 direct watches and 512 pointer-chain nodes on the native PS2 runtime (256 on USB POPStarter), subject to the snapshot byte limit. The block in module storage is sized to the actual set, so ee_core's limited memory carries no tables.</li>
-<li><strong>Bounded telemetry cadence:</strong> up to three snapshot packets per video frame on average. Sets needing four to six parts are sampled every second frame, seven to nine parts every third frame; smaller sets every frame.</li>
+<li><strong>Pointer chains:</strong> xeRAbora compiles pointer chains into nodes (parent, static offset, read size) sent as a tail after the watch addresses. <code>ee_core</code> walks the nodes once per frame and appends the dynamic <code>(address, value)</code> pair per node. A node whose address lies outside the game's memory (behind a null pointer, say) reads nothing and sends 0 for both, and counts as 0 for the nodes behind it, as in rcheevos.</li>
+<li><strong>Operations (xeRAbora v3.0.0):</strong> two nodes together hold the sum, product, quotient, remainder, AND or XOR of two memory values, or of one and a constant, as the base for the next read: a table whose element size lies in memory, for example. Lists with them have the tag RAN3. PS2 games on the OPL core.</li>
+<li><strong>Larger achievement sets:</strong> up to 4,096 direct watches and 1,440 pointer-chain nodes on the native PS2 runtime (256 on USB POPStarter), subject to the snapshot byte limit. The loader names the PS2 limit in every <code>RAQ1</code>, so the client leaves out what does not fit. For a PS1 game the client keeps to 256 nodes and sends no operations, whatever the loader names. The block in module storage is sized to the actual set, so ee_core's limited memory carries no tables.</li>
+<li><strong>Every frame, also for large sets (xeRAbora v3.0.0):</strong> a snapshot of up to three packets normally goes out whole every frame. A longer one would be too much for that, so the console sends the 32-byte blocks that changed (<code>RA1D</code>, three packets at most), and all of it every 60 snapshots, when a packet was lost (<code>RAF1</code>) or when more than 111 blocks changed. A whole one goes out with every second snapshot at most (four to six packets) or every third (seven to nine), so a frame in which that much changes can be left out. An older client gets only those. A long list that takes more than an eighth of a frame to read is read every second frame, and then all of this takes twice as long. A frame is also left out while the transfer of the last one from the EE is still running, so a value that is only there for a single frame can be missed.</li>
 <li><strong>Read-cost diagnostics:</strong> the PC receives the COP0 ticks spent reading a snapshot and the ticks per video frame.</li>
 <li><strong>Watch-list validation and read safety:</strong> only 1-, 2- and 4-byte entries with an exact declared byte sum are accepted. Addresses outside <code>0x00080000..0x02000000</code> (some sets, like X-Men Origins, carry <code>0x00000000</code>) are never read from the VBlank handler, where they took a TLB miss and hung the game; they are sent as 0 so the snapshot keeps its shape.</li>
-<li><strong>Scratchpad:</strong> entries in <code>0x02000000..0x02003FFF</code>, where <a href="https://hacan359.github.io/xerabora/">xeRAbora</a> numbers the 16 KB scratchpad, are read at <code>0x70000000</code> (xeRAbora v2.1.0). Direct entries only: a pointer chain that starts or ends there still reports nothing. OPL-core games; <strong>NOT TESTED on hardware</strong>.</li>
-<li><strong>Game announcement:</strong> when the watch list carries the RAH1 image hash, the loader hands it to <code>raudp</code> behind the companion address (<code>RA_ARG_HOST</code>: <code>&lt;ipv4&gt;[,&lt;32 hex digits&gt;]</code>) and <code>raudp</code> sends <code>RAI1 &lt;serial&gt; &lt;hash&gt;</code> once a second (xeRAbora v2.1.0), so a client that has never seen the game loads its set. PS2 (OPL core) and PS1 (POPStarter); not sent for lists without a hash or to the Caduceus bridge. <strong>NOT TESTED on hardware</strong>.</li>
+<li><strong>Scratchpad:</strong> entries in <code>0x02000000..0x02003FFF</code>, where <a href="https://hacan359.github.io/xerabora/">xeRAbora</a> numbers the 16 KB scratchpad, are read at <code>0x70000000</code> (xeRAbora v2.1.0). A pointer chain can start there, but one that ends there still reports nothing. OPL-core games; <strong>NOT TESTED on hardware</strong>.</li>
+<li><strong>Game announcement:</strong> when the watch list carries the RAH1 image hash, the loader hands it to <code>raudp</code> behind the companion address (<code>RA_ARG_HOST</code>: <code>&lt;ipv4&gt;[,&lt;32 hex digits&gt;]</code>) and <code>raudp</code> sends <code>RAI1 &lt;serial&gt; &lt;hash&gt;</code> once a second (xeRAbora v2.1.0), so a client that has never seen the game loads its set. PS2 (OPL core) and PS1 (POPStarter); not sent for lists without a hash or to the Caduceus bridge. Hardware-tested with a PS2 game.</li>
 <li><strong>Set identification:</strong> while the PC replies WAIT, the console pauses 500 ms between up to 20 rounds. A newer client's refusal reason is shown rather than a generic unknown-image message.</li>
 <li><strong>PC-requested return:</strong> the client's return command takes the existing IGR path, so it is unavailable in Mode 6.</li>
-<li><strong>Snapshot delivery:</strong> telemetry polls every 4 ms, sends each new snapshot once, retries busy or torn copies, repeats an unchanged snapshot after ~1 second, and marks the staged sequence sent only after every part is accepted.</li>
+<li><strong>Snapshot delivery:</strong> <code>ee_core</code> writes the snapshots into up to four buffers in turn, as many as fit in the IOP memory the longest one takes. <code>raudp</code> polls every 4 ms, sends each new snapshot once and the oldest first, retries busy or torn copies, repeats an unchanged snapshot after ~1 second, and marks the staged sequence sent only after every part is accepted. Its thread runs before the game's own IOP threads and after the disc and network drivers; in games that stream over SMB or HTTP it runs last, as before.</li>
 </ul>
-<div class="callout amber"><div class="h">Important</div>Older watch files still load. xeRAbora v2.0.0 introduced RAN2, which adds shift, width and scale to the earlier RANL nodes. v2.1.0 added the RAH1 image hash. v2.2.0 keeps that format and raises the PS2 node limit. Host tests cover both node formats, the optional hash, and the new capacity. The v2.2.0 RiptOPL port still needs console testing for timing, game compatibility and unlocks. <a href="https://github.com/hacan359/Open-PS2-Loader/commit/03cc1879424c03fef99d3a43da1614e3ac4c17b4">Upstream console change</a></div>
+<div class="callout amber"><div class="h">Important</div>Older watch files still load. xeRAbora v2.0.0 introduced RAN2, which adds shift, width and scale to the earlier RANL nodes. v2.1.0 added the RAH1 image hash. v2.2.0 keeps that format and raises the PS2 node limit to 512. v3.0.0 raises it to 1,440 and adds RAN3, which is RAN2 with operations; run <strong>RA: check game support</strong> again to get such a list. Host tests cover all three node formats, the optional hash, and the new capacity. Lists of up to 4,096 watches and 929 nodes ran on a console in one game; other games and unlocks still need testing. <a href="https://github.com/hacan359/Open-PS2-Loader/commit/03cc1879424c03fef99d3a43da1614e3ac4c17b4">Upstream console change</a></div>
 <hr/>
 <h2 id="files-on-the-card">Files on the card</h2>
 <pre><code>&lt;device root&gt;/RA/&lt;serial&gt;.wl        e.g. mass0:/RA/SLUS_210.65.wl
@@ -713,7 +720,7 @@ shape as the standard kit: <code>POPS/</code>, <code>EMBER/</code>, <code>neutri
 PS2 save manager for a memory-card installation, then copy the other folders separately.</p>
 <p>The channel also carries <code>RIPTOPL-RA-VARIANTS-&lt;version&gt;.zip</code> with a <code>pademu0</code> loader (pad emulation
 compiled out) and unpacked standard and <code>pademu0</code> loaders. The kit also carries <strong><code>xeRAbora.url</code></strong> (pointing directly to the paired
-<a href="https://github.com/hacan359/xerabora/releases/tag/v2.8.0">v2.8.0 release</a>),
+<a href="https://github.com/hacan359/xerabora/releases/tag/v3.0.0">v3.0.0 release</a>),
 because the loader does nothing without the PC client.</p>
 <p>The standard editions are unaffected: every RA source file and call site is behind
 <code>#ifdef RETROACHIEVEMENTS</code>, the standard kits reject RA resources, and every build manifest
