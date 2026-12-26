@@ -5,6 +5,8 @@
    every command must finish.
 2. A drive that fails every command during start-up must not stall start-up forever,
    must yield between tries, and must not be handed to BDM without a size.
+3. A drive that is still waking up may fail any command. It must be asked again, also
+   after a reset recovery that failed, instead of being left out until it is replugged.
 
 Host pthreads stand in for IOP threads. This does not emulate USB timing, real
 drives, or the IOP scheduler. Optional argument: another driver source folder
@@ -127,6 +129,7 @@ static struct drive drives[2];
 static volatile int short_csw_once;  /* drive 0's next status read completes with 0 bytes */
 static volatile int cut_csw_once;    /* drive 0's next status is cut off at 12 bytes */
 static volatile int zlp_once;  /* drive 0 ends its next data phase with a zero-length packet */
+static volatile int stall_once;  /* the next control request is refused */
 struct xfer { int pipe; u8 *buf; int len; sceUsbdDoneCallback cb; void *arg; int control; };
 static struct xfer queue[64]; static int qhead, qtail;
 static pthread_mutex_t qlock = PTHREAD_MUTEX_INITIALIZER;
@@ -150,7 +153,7 @@ static void *usb_thread(void *unused) {
         x = queue[qhead++ % 64];
         pthread_mutex_unlock(&qlock);
         usleep(200);
-        if (x.control) { x.cb(USB_RC_OK, 0, x.arg); continue; }
+        if (x.control) { int refused = stall_once; stall_once = 0; x.cb(refused ? USB_RC_STALL : USB_RC_OK, 0, x.arg); continue; }
         d = &drives[(x.pipe - 10) / 2];
         if ((x.pipe & 1) == 0) {                 /* OUT: a command block */
             u8 *c = x.buf; u32 sig, len;
@@ -215,6 +218,16 @@ static int unplug_cmd(struct scsi_interface *s, const unsigned char *c, unsigned
     (void)cl; (void)wr;
     if (c[0] == READ_CAPACITY_10) { memcpy(data, rc10, dl < 8 ? dl : 8); return 0; }
     if (c[0] == SERVICE_ACTION_IN) { scsi_disconnect(s); return -1; }
+    return 0;
+}
+/* A drive that is still waking up: each command fails the first time. */
+static int waking_cmd(struct scsi_interface *s, const unsigned char *c, unsigned int cl,
+                      unsigned char *data, unsigned int dl, unsigned int wr) {
+    static const u8 rc10[8] = {0x00, 0x00, 0x0f, 0xff, 0x00, 0x00, 0x02, 0x00};
+    static u8 asked[256];
+    (void)s; (void)cl; (void)wr;
+    if (!asked[c[0]]++) return -1;
+    if (c[0] == READ_CAPACITY_10) memcpy(data, rc10, dl < 8 ? dl : 8);
     return 0;
 }
 static void *offline_startup(void *p) { scsi_connect((struct scsi_interface *)p); return NULL; }
@@ -288,6 +301,18 @@ int main(void) {
             printf("ok cut status: a read whose status was cut off fails, the next one works\n");
     }
 
+    {
+        static u8 buf[512]; unsigned char cdb[12] = {READ_10}; int r1, r2;
+        cut_csw_once = stall_once = 1;
+        r1 = usb_queue_cmd(&g_mass_device[0].scsi, cdb, sizeof(cdb), buf, sizeof(buf), 0);
+        r2 = usb_queue_cmd(&g_mass_device[0].scsi, cdb, sizeof(cdb), buf, sizeof(buf), 0);
+        if (r1 == 0 || r2 != 0 || drives[0].wrong) {
+            printf("FAIL failed recovery: read returned %d, next read %d, out-of-step commands %d\n", r1, r2, drives[0].wrong);
+            bad = 1;
+        } else
+            printf("ok failed recovery: the next command tries the recovery again, the drive works\n");
+    }
+
     offline.name = "usb"; offline.get_max_lun = offline_lun; offline.queue_cmd = offline_cmd;
     pthread_create(&t2, NULL, offline_startup, &offline);
     clock_gettime(CLOCK_REALTIME, &until); until.tv_sec += 20;
@@ -312,6 +337,17 @@ int main(void) {
             return 1;
         }
         printf("ok unplugged drive: unplugged during start-up, not handed to BDM\n");
+    }
+
+    {
+        struct scsi_interface waking = {0};
+        waking.name = "usb"; waking.get_max_lun = offline_lun; waking.queue_cmd = waking_cmd;
+        scsi_connect(&waking);
+        if (bdm_connects != 1) {
+            printf("FAIL waking drive: left out because a command failed once\n");
+            bad = 1;
+        } else
+            printf("ok waking drive: each command failed once, handed to BDM\n");
     }
     return bad;
 }

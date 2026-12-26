@@ -252,7 +252,8 @@ static void usb_bulk_reset(mass_dev *dev, int mode)
     if (ret != USB_RC_OK) {
         M_DEBUG("ERROR: sending reset %d to device %d.\n", ret, dev->devId);
         dev->status |= USBMASS_DEV_STAT_ERR;
-    }
+    } else
+        dev->status &= ~USBMASS_DEV_STAT_ERR;
 }
 
 static int usb_bulk_status(mass_dev *dev, csw_packet *csw, unsigned int tag)
@@ -381,6 +382,8 @@ static int usb_bulk_command(mass_dev *dev, cbw_packet *packet)
     int ret;
     usb_callback_data cb_data;
 
+    if (dev->status & USBMASS_DEV_STAT_ERR)
+        usb_bulk_reset(dev, 3); // the last reset recovery failed: try it again first
     if (dev->status & USBMASS_DEV_STAT_ERR) {
         M_DEBUG("Rejecting I/O to offline device %d.\n", dev->devId);
         return -1;
