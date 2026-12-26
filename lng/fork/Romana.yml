@@ -352,7 +352,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: Controlul parental a fost dezactivat.
   BUILD_DETAILS: 'Opțiuni de compilare:'
   PARENLOCK_INVALID_PASSWORD: Eroare - această parolă nu poate fi folosită.
-  ERR_VMC_FRAGMENTED_CONTINUE: Fișierul VMC %s este fragmentat. Continui cu cardul de memorie din slotul %d?
+  ERR_VMC_FRAGMENTED_CONTINUE: VMC %s nu încape, fișierele jocului sunt prea fragmentate. Continui cu cardul de memorie din slotul %d?
   AUDIO_SETTINGS: Setări audio
   SFX_VOLUME: Volum efecte sonore
   BOOT_SND_VOLUME: Volum sunet de pornire

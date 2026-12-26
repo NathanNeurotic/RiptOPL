@@ -84,7 +84,7 @@ static void configGetVMC(config_set_t *cfg, char *name, int length, int i) { (vo
 static const char *_l(int id) {
     switch(id) {
         case _STR_ERR_VMC_CONTINUE: return "invalid %s slot %d";
-        case _STR_ERR_VMC_FRAGMENTED_CONTINUE: return "fragmented %s slot %d";
+        case _STR_ERR_VMC_FRAGMENTED_CONTINUE: return "no room for %s slot %d";
         case _STR_ERR_VMC_FRAGMENTS_CONTINUE: return "fragmented %s in %d fragments slot %d";
         case _STR_VMC_DEFRAGMENT_HINT: return "Back up the VMC; never delete your only copy";
         case _STR_ERR_VMC_LBA_RANGE_CONTINUE: return "range %s slot %d";
@@ -164,7 +164,7 @@ int main(void) {
     reset(); game_pieces=64; strcpy(names[1],"card1"); run_bdm(); assert(finished && prompts==0 && mapped(0) && mapped(1));
     /* the last free entry is used; with none left the game gets the real memory card */
     reset(); game_pieces=1; lay(0,BDM_MAX_FRAGS-1,100); strcpy(names[1],"card1"); run_bdm();
-    assert(finished && prompts==1 && mapped(0) && !bdm_slot(1).active && closes[1]==1 && strstr(messages[0],"fragmented card1 slot 2"));
+    assert(finished && prompts==1 && mapped(0) && !bdm_slot(1).active && closes[1]==1 && strstr(messages[0],"no room for card1 slot 2"));
     /* a card that does not fit leaves the free entries to the next one */
     reset(); game_pieces=BDM_MAX_FRAGS-6; lay(0,7,100); strcpy(names[1],"card1"); lay(1,6,90000000); run_bdm();
     assert(finished && prompts==1 && !bdm_slot(0).active && closes[0]==1 && mapped(1));

@@ -531,7 +531,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: قفل والدین غیرفعال شد.
   BUILD_DETAILS: 'گزینه‌های بیلد:'
   PARENLOCK_INVALID_PASSWORD: 'خطا: این رمز قابل استفاده نیست.'
-  ERR_VMC_FRAGMENTED_CONTINUE: فایل VMC %s تکه‌تکه است. با کارت حافظه در شیار %d ادامه شود؟
+  ERR_VMC_FRAGMENTED_CONTINUE: VMC %s جا نمی‌شود، فایل‌های بازی بیش از حد تکه‌تکه‌اند. با کارت حافظه در شیار %d ادامه شود؟
   AUDIO_SETTINGS: تنظیمات صدا
   SFX_VOLUME: بلندی جلوه‌های صوتی
   BOOT_SND_VOLUME: بلندی صدای راه‌اندازی

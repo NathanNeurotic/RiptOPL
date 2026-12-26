@@ -351,7 +351,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: عُطّلت الرقابة الأبوية.
   BUILD_DETAILS: 'خيارات البناء:'
   PARENLOCK_INVALID_PASSWORD: 'خطأ: لا يمكن استخدام كلمة المرور هذه.'
-  ERR_VMC_FRAGMENTED_CONTINUE: ملف VMC %s مجزأ. المتابعة باستخدام بطاقة الذاكرة في المنفذ %d؟
+  ERR_VMC_FRAGMENTED_CONTINUE: لا مكان لبطاقة VMC %s، ملفات اللعبة مجزأة أكثر من اللازم. المتابعة باستخدام بطاقة الذاكرة في المنفذ %d؟
   AUDIO_SETTINGS: إعدادات الصوت
   SFX_VOLUME: مستوى صوت المؤثرات
   BOOT_SND_VOLUME: مستوى صوت الإقلاع

@@ -236,7 +236,7 @@ static int fileXioDevctl(const char *name, int cmd, void *in, unsigned int insiz
 #undef rename
 #undef unlink
 
-static unsigned char pattern(unsigned int offset) { return (unsigned char)(offset * 13 + (offset >> 11)); }
+static unsigned char pattern(unsigned int offset) { return (unsigned char)(offset * 13 + (offset >> 11) + (offset >> 19)); }
 static int exists(const char *name) { FILINFO info; return f_stat(name, &info) == FR_OK; }
 static void verifyBytes(const char *name)
 {

@@ -367,7 +367,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: ປິດ ລັອກຜູ້ປົກຄອງ ແລ້ວ.
   BUILD_DETAILS: 'ຕົວເລືອກ ບິວ:'
   PARENLOCK_INVALID_PASSWORD: 'ຂໍ້ຜິດພາດ: ລະຫັດຜ່ານນີ້ ໃຊ້ບໍ່ໄດ້.'
-  ERR_VMC_FRAGMENTED_CONTINUE: ໄຟລ໌ VMC %s ແຕກເປັນທ່ອນ. ສືບຕໍ່ ດ້ວຍເມມໂມຣີກາດ ໃນຊ່ອງ %d ບໍ?
+  ERR_VMC_FRAGMENTED_CONTINUE: ບໍ່ມີບ່ອນສຳລັບ VMC %s, ໄຟລ໌ເກມແຕກເປັນທ່ອນຫຼາຍເກີນໄປ. ສືບຕໍ່ ດ້ວຍເມມໂມຣີກາດ ໃນຊ່ອງ %d ບໍ?
   AUDIO_SETTINGS: ການຕັ້ງຄ່າສຽງ
   SFX_VOLUME: ລະດັບສຽງ ເອັບເຟັກ
   BOOT_SND_VOLUME: ລະດັບສຽງ ເປີດເຄື່ອງ
