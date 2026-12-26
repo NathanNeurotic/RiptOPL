@@ -170,7 +170,7 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
 
     struct stat stTar;
-    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize)
+    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize || (u32)stTar.st_mtime != hdr->tarTime)
         return -1;
 
     u32 entrySize = gTarInfo[kind].entrySize;
@@ -219,6 +219,7 @@ static int tarWriteCache(const char *cachePath, const char *tarPath, TarKind kin
     hdr.version = kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION;
     hdr.tarSize = stTar.st_size;
     hdr.entryCount = s_count[kind];
+    hdr.tarTime = (u32)stTar.st_mtime;
 
     raii::UniqueFd fd(open(cachePath, O_WRONLY | O_CREAT | O_TRUNC, 0666));
     if (!fd)

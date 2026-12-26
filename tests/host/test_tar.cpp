@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utime.h>
 #include <vector>
 
 // mcman exposes only the 32-bit seek call. Force the archive engine through that
@@ -216,6 +217,13 @@ int main()
     }
     CHECK(tarClose(TAR_KIND_ART) == 0);
     CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+
+    // Another archive of the same size: its date tells that the index is not its own.
+    write_file("nfs:/NFS/ART/art.tar", put("SLUS_203.71_COV.png", "new") + eof());
+    const struct utimbuf otherDate = {86400, 86400};
+    CHECK(utime("nfs:/NFS/ART/art.tar", &otherDate) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.71_COV.png") != NULL);
     CHECK(tarClose(TAR_KIND_ART) == 0);
 
     // The ART lookup accepts member names through 63 characters, including the full PNG suffix.

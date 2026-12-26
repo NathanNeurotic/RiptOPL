@@ -242,7 +242,7 @@ protocol pick retain their previous SMB fallback.
 | Logo Artwork | Shows LGO images. | `enable_logoart` |
 | Background Art | Uses per-game artwork for the background. | `enable_bgart` |
 | 3D Save Icons | Shows a game's save icon where the theme places one. | `enable_save_icons` |
-| Cover Art .tar Archive | Also reads artwork from `ART/art.tar`, on any drive, card or network share. | `enable_art_tar` |
+| Cover Art .tar Archive | Also reads artwork from `ART/art.tar`, on any drive, MMCE card or network share. | `enable_art_tar` |
 | Art Delay | Frames the cursor must rest on a game before its art starts loading. | `art_delay` |
 
 ### Background
