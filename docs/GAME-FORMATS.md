@@ -10,7 +10,7 @@ that its selected launch path supports the image.
 | Format | Direct use in RiptOPL | With PS2-Servers |
 | --- | --- | --- |
 | ISO (`.iso`) | Standard PS2 disc image; use the supported device/core combination. | Served as ISO; simplest baseline when diagnosing a launch failure. |
-| ZSO (`.zso`) | LZ4-compressed ISO, decoded by the built-in OPL core on backends with ZSO support. Neutrino does not decode ZSO. RetroAchievements editions recognise it like the ISO it was made from. | UDPFS can decode it on the PC and expose a virtual `.iso`. HTTP passes the compressed file through, which RiptOPL's HTTP client refuses. |
+| ZSO (`.zso`) | LZ4-compressed ISO, decoded by the built-in OPL core on backends with ZSO support. Neutrino does not decode ZSO. RetroAchievements editions recognise file-based ZSOs like the ISO they were made from (not ZSOs installed in HDLoader APA partitions). | UDPFS can decode it on the PC and expose a virtual `.iso`. HTTP passes the compressed file through, which RiptOPL's HTTP client refuses. |
 | CSO (`.cso`) | No native CSO playback. | Desktop/Core UDPFS and HTTP can decode supported CSO images into ISO data on the PC. Edge supports CSO over UDPFS. |
 | CHD (`.chd`) | No native CHD playback. Copying CHD to USB, MMCE or an SMB share does not add a decoder. | Desktop/Core UDPFS and HTTP can decode supported CHD images with native `libchdr`. Edge does not support CHD. |
 | USBExtreme / UL (`ul.cfg` and split game parts) | Legacy split installation supported by relevant OPL paths; this is an installation layout, not compression. Neutrino does not load UL directly. | Do not assume compressed-image virtualization converts UL installations. |

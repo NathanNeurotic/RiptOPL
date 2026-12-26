@@ -24,11 +24,11 @@ typedef uint32_t u32;
 #define MIN(a,b) ((a)<(b)?(a):(b))
 #define SEEK_SET 0
 #define SEEK_CUR 1
-static int probed_fd, reads, seeks, hddReads, hddFail;
+static int probed_fd, reads, seeks, seekFail, hddReads, hddFail;
 static u32 probed_lba;
 static u8 ziso_tmp_buf[2048];
-static int lseek(int fd,unsigned int offset,int whence) {
-    (void)offset;(void)whence;assert(fd==probed_fd&&fd>=0);seeks++;return 0;
+static long long lseek64(int fd,long long offset,int whence) {
+    assert(fd==probed_fd&&fd>=0&&whence==SEEK_SET);seeks++;return seekFail?-1:offset;
 }
 static int read(int fd,void *out,unsigned int bytes) {
     assert(fd==probed_fd&&fd>=0);reads++;memset(out,0x5a,bytes);return bytes;
@@ -41,9 +41,12 @@ int main(void) {
     u8 out[100];
     probed_fd=0;probed_lba=0;
     assert(read_raw_data(out,sizeof(out),64,0)==sizeof(out));
-    assert(reads==1&&seeks==2&&!hddReads&&out[0]==0x5a);
+    assert(reads==1&&seeks==1&&!hddReads&&out[0]==0x5a);
     probed_fd=3;
     assert(read_raw_data(out,sizeof(out),64,0)==sizeof(out)&&reads==2&&!hddReads);
+    seekFail=1;
+    assert(read_raw_data(out,sizeof(out),64,0)<0&&reads==2&&!hddReads); /* a failed seek never reads from the old position */
+    seekFail=0;
     probed_fd=0;probed_lba=100;
     assert(read_raw_data(out,sizeof(out),64,0)==sizeof(out));
     assert(hddReads==1&&reads==2&&out[0]==0xa5&&out[99]==0xa5);
@@ -56,7 +59,7 @@ int main(void) {
     assert(read_raw_data(out,sizeof(out),64,0)<0&&hddReads==1&&reads==2);
     puts("ZSO probe: fd zero and normal file descriptors, HDD and invalid backing states pass");
 }
-'''.replace('@FUNCTIONS@', function('static void longLseek(') + '\n' + function('int read_raw_data('))
+'''.replace('@FUNCTIONS@', function('int read_raw_data('))
 with tempfile.TemporaryDirectory() as temp:
     c, exe = Path(temp) / 'probe.c', Path(temp) / 'probe.exe'
     c.write_text(program)

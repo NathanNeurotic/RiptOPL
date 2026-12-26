@@ -105,7 +105,7 @@ static void itemRecordRecent(item_list_t *support, submenu_item_t *it)
 static void itemExecSelect(struct menu_item *curMenu)
 {
 #ifdef RETROACHIEVEMENTS
-    if (achievementsBusy()) { // a browser page still owns the network and the share
+    if (achievementsBusy() || sbHashGameBusy()) { // a browser page or hash worker still owns the network, share and ZSO reader
         guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
         return;
     }

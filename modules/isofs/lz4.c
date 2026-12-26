@@ -392,6 +392,8 @@ FORCE_INLINE int LZ4_decompress_generic(
     /* Special cases */
     if ((partialDecoding) && (oexit > oend - MFLIMIT))
         oexit = oend - MFLIMIT; /* targetOutputSize too high => decode everything */
+    if ((endOnInput) && (unlikely(inputSize <= 0)))
+        return -1;
     if ((endOnInput) && (unlikely(outputSize == 0)))
         return ((inputSize == 1) && (*ip == 0)) ? 0 : -1; /* Empty output buffer */
     if ((!endOnInput) && (unlikely(outputSize == 0)))
@@ -402,6 +404,9 @@ FORCE_INLINE int LZ4_decompress_generic(
     while (1) {
         unsigned token;
         size_t length;
+
+        if ((endOnInput) && unlikely(ip >= iend))
+            goto _output_error;
 
         /* get runlength */
         token = *ip++;
@@ -415,16 +420,16 @@ FORCE_INLINE int LZ4_decompress_generic(
 
         /* copy literals */
         cpy = op + length;
-        if (((endOnInput) && ((cpy > (partialDecoding ? oexit : oend - MFLIMIT)) || (ip + length > iend - (2 + 1 + LASTLITERALS)))) || ((!endOnInput) && (cpy > oend - COPYLENGTH))) {
+        if (((endOnInput) && ((cpy > (partialDecoding ? oexit : oend - MFLIMIT)) || ((size_t)(iend - ip) < length + (2 + 1 + LASTLITERALS)))) || ((!endOnInput) && (cpy > oend - COPYLENGTH))) {
             if (partialDecoding) {
-                if (cpy > oend)
+                if (length > (size_t)(oend - op))
                     goto _output_error; /* Error : write attempt beyond end of output buffer */
-                if ((endOnInput) && (ip + length > iend))
+                if ((endOnInput) && (length > (size_t)(iend - ip)))
                     goto _output_error; /* Error : read attempt beyond end of input buffer */
             } else {
                 if ((!endOnInput) && (cpy != oend))
                     goto _output_error; /* Error : block decoding must stop exactly there */
-                if ((endOnInput) && ((ip + length != iend) || (cpy > oend)))
+                if ((endOnInput) && (((size_t)(iend - ip) != length) || (length > (size_t)(oend - op))))
                     goto _output_error; /* Error : input must be consumed */
             }
             memcpy(op, ip, length);
@@ -439,19 +444,19 @@ FORCE_INLINE int LZ4_decompress_generic(
         /* get offset */
         LZ4_READ_LITTLEENDIAN_16(ref, cpy, ip);
         ip += 2;
-        if ((prefix64k == noPrefix) && (unlikely(ref < (BYTE *const)dest)))
+        if ((prefix64k == noPrefix) && (unlikely(ref < (BYTE *const)dest || ref == cpy)))
             goto _output_error; /* Error : offset outside destination buffer */
 
         /* get matchlength */
         if ((length = (token & ML_MASK)) == ML_MASK) {
-            while ((!endOnInput) || (ip < iend - (LASTLITERALS + 1))) /* Ensure enough bytes remain for LASTLITERALS + token */
+            unsigned s = 255;
+            while (((!endOnInput) || ((size_t)(iend - ip) > (LASTLITERALS + 1))) && (s == 255)) /* Ensure enough bytes remain for LASTLITERALS + token */
             {
-                unsigned s = *ip++;
+                s = *ip++;
                 length += s;
-                if (s == 255)
-                    continue;
-                break;
             }
+            if ((endOnInput) && unlikely(s == 255))
+                goto _output_error;
         }
 
         /* copy repeated sequence */
@@ -504,4 +509,9 @@ int LZ4_decompress_fast(const char *source, char *dest, int outputSize)
 #else
     return LZ4_decompress_generic(source, dest, 0, outputSize, endOnOutputSize, withPrefix, full, 0);
 #endif
+}
+
+int LZ4_decompress_safe_partial(const char *source, char *dest, int inputSize, int targetOutputSize, int maxOutputSize)
+{
+    return LZ4_decompress_generic(source, dest, inputSize, maxOutputSize, endOnInputSize, noPrefix, partial, targetOutputSize);
 }

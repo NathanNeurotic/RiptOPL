@@ -52,7 +52,8 @@ int ziso_init(ZISO_header *header, u32 first_block)
   Tailored for OPL.
   It's made to work with 2048 block size (matching DVD sector size) and LZ4 compression (ZSO).
   Reads at most ZISO_IDX_MAX_ENTRIES - 1 sectors, which the index cache covers at once.
-  Returns the sectors decoded, 0 for an index that cannot be right, or -1 when a device read failed.
+  Returns the sectors decoded, 0 for an index that cannot be right, or -1 when a device read,
+  raw sector length check, or LZ4 decode failed.
 */
 static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
 {
@@ -102,16 +103,18 @@ static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
         b_size = (b_size & 0x7FFFFFFF);             // remove top bit
         b_size = (b_size - b_offset) << ziso_align; // calculate size of compressed block
 
-        // prevent reading more than a sector (eliminates padding if any)
-        int r = MIN(b_size, 2048);
-
         // check top bit to determine if block is compressed or raw
-        if (topbit == 0) {                                                 // block is compressed
-            memcpy(ziso_tmp_buf, c_buff, r);                               // read compressed block into temp buffer
-            LZ4_decompress_fast((char *)ziso_tmp_buf, (char *)addr, 2048); // decompress block
+        if (topbit == 0) { // block is compressed
+            // prevent reading more than a sector (eliminates padding if any)
+            int r = MIN(b_size, 2048);
+            memcpy(ziso_tmp_buf, c_buff, r); // read compressed block into temp buffer
+            if (LZ4_decompress_safe_partial((char *)ziso_tmp_buf, (char *)addr, r, 2048, 2048) != 2048)
+                return -1; // malformed or truncated block: never return stale buffer contents
         } else {
-            // move block to its correct position in the buffer
-            memcpy(addr, c_buff, r);
+            if (b_size < 2048)
+                return -1; // raw block must supply a full sector
+            // move block to its correct position in the buffer (may overlap c_buff)
+            memmove(addr, c_buff, 2048);
         }
 
         cur_block++;
@@ -123,7 +126,7 @@ static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
 
 /*
   Returns the sectors decoded (fewer near the end of the image, or up to an index that cannot be right),
-  or -1 when a device read failed.
+  or -1 when a device read, raw sector length check, or LZ4 decode failed.
 */
 int ziso_read_sector(u8 *addr, u32 lsn, unsigned int count)
 {

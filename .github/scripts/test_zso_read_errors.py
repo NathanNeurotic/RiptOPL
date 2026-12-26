@@ -64,7 +64,7 @@ SMB = '\n\n'.join([function(smb, pattern, 'smb.c ' + pattern) for pattern in (
     r'^int smb_ReadFile\([^;{]*\)\s*\{', r'^int smb_ReadCD\([^;{]*\)\s*\{')] +
     [function(device_smb, r'^int DeviceReadSectors\([^;{]*\)\s*\{', 'device-smb.c DeviceReadSectors')])
 MENU = '\n\n'.join(function(menu, pattern, 'src/platform/zso.c ' + pattern) for pattern in (
-    r'^static \w+ ReadHDDSectors\([^;{]*\)\s*\{', r'^static void longLseek\([^;{]*\)\s*\{',
+    r'^static \w+ ReadHDDSectors\([^;{]*\)\s*\{',
     r'^int read_raw_data\([^;{]*\)\s*\{'))
 
 TAMTYPES = r'''
@@ -389,7 +389,7 @@ u32 probed_lba = 0;
 
 /* HDD: 512-byte sectors of the image starting at HDD_BASE. inject > 0 fails that many calls;
    failAt > 0 fails exactly the failAt-th call. fileShort > 0 cuts the next read() to that many bytes. */
-static int inject, failAt, hddCalls, fileFail;
+static int inject, failAt, hddCalls, fileFail, seekFail;
 static u32 filePos, fileShort;
 static int hddReadSectors(u32 lba, u32 nsectors, void *buf)
 {
@@ -407,11 +407,13 @@ static int hddReadSectors(u32 lba, u32 nsectors, void *buf)
         memcpy(buf, image + off, imageSize - off < 512 ? imageSize - off : 512);
     return 0;
 }
-static int lseek(int fd, unsigned int offset, int whence)
+static long long lseek64(int fd, long long offset, int whence)
 {
-    assert(fd == probed_fd);
-    filePos = whence == SEEK_SET ? offset : filePos + offset;
-    return (int)filePos;
+    assert(fd == probed_fd && whence == SEEK_SET);
+    if (seekFail || offset < 0 || offset > (long long)imageSize)
+        return -1; /* leave filePos unchanged on failure, as SMB does */
+    filePos = (u32)offset;
+    return offset;
 }
 static int read(int fd, void *out, unsigned int bytes)
 {
@@ -454,7 +456,7 @@ int main(void)
     failAt = 0;
     CHECK(ziso_read_sector(buf, 20, 2) == 2 && matches(buf, 20, 2, 0), "HDD: the retry returns the right sectors");
 
-    /* File-backed probe (fd 3): a failed read() is an error. */
+    /* File-backed probe (fd 3): a failed read() or seek is an error. */
     probed_fd = 3;
     probed_lba = 0;
     ziso_idx_start_block = -1;
@@ -462,6 +464,12 @@ int main(void)
     CHECK(ziso_read_sector(buf, 16, 1) != 1, "file: a failed read() must not return a sector");
     fileFail = 0;
     CHECK(ziso_read_sector(buf, 16, 1) == 1 && matches(buf, 16, 1, 0), "file: the retry returns the right sector");
+    /* A failed seek leaves filePos at readable bytes; read_raw_data must not read them as sector data. */
+    filePos = 0;
+    seekFail = 1;
+    CHECK(ziso_read_sector(buf, 17, 1) == -1, "file: a failed seek must fail instead of reading from the old position");
+    seekFail = 0;
+    CHECK(ziso_read_sector(buf, 17, 1) == 1 && matches(buf, 17, 1, 0), "file: the retry after seek failure returns the right sector");
 
     /* A short index read(): only the entries it returned are used, never what an earlier window left
        in the rest of the cache. */

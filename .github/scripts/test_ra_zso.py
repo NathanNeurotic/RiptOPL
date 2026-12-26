@@ -44,25 +44,40 @@ root[2:6], root[10:14] = struct.pack('<I', 24), struct.pack('<I', len(elf))
 sectors[16], sectors[20] = (bytes(pvd), 0), (bytes(root), 0)
 
 
-def zso(align, block_size=2048):
+def zso(align, block_size=2048, overrides=None):
+    overrides = overrides or {}
     body, index, start = b'', [], 24 + 4 * (len(sectors) + 1)
-    for data, period in sectors:
+    for i, (data, period) in enumerate(sectors):
         body += bytes(-(start + len(body)) % (1 << align))
-        index.append((start + len(body)) >> align | (0 if period else 1 << 31))
-        body += pack(data, period) if period else data
+        if i in overrides:
+            payload, is_raw = overrides[i]
+            index.append((start + len(body)) >> align | ((1 << 31) if is_raw else 0))
+            body += payload
+        else:
+            index.append((start + len(body)) >> align | (0 if period else 1 << 31))
+            body += pack(data, period) if period else data
     body += bytes(-(start + len(body)) % (1 << align))
     index.append((start + len(body)) >> align)
     return struct.pack('<4sIQIBBH', b'ZISO', 24, len(sectors) * 2048, block_size, 1, align, 0) + struct.pack('<%dI' % len(index), *index) + body
 
 
 READER = r'''
+#define _GNU_SOURCE
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <io.h>
+#include <malloc.h>
+#define lseek64 _lseeki64
+#endif
 #include "tamtypes.h"
 static int hddReadSectors(u32 lba, u32 count, void *buffer) { (void)lba; (void)count; (void)buffer; return -1; }
 #include "zso_shared.c"
-''' + bare('src/platform/zso.c').replace('return malloc(size);', 'void *p = NULL; return posix_memalign(&p, 64, size) ? NULL : p;')
+''' + bare('src/platform/zso.c').replace(
+    'return malloc(size);',
+    '#ifdef _WIN32\n    return _aligned_malloc(size, 64);\n#else\n    void *p = NULL;\n    return posix_memalign(&p, 64, size) ? NULL : p;\n#endif'
+)
 probe = read('src/sources/supportbase.cpp')
 probe = probe[probe.index('int ProbeZISO(int fd)'):]
 READER += probe[:probe.index('\n}') + 3]
@@ -74,6 +89,12 @@ HASH = r'''
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#ifdef _WIN32
+#include <io.h>
+#define lseek64 _lseeki64
+#undef O_RDONLY
+#define O_RDONLY (_O_RDONLY | _O_BINARY)
+#endif
 #include "include/md5.h"
 #include "include/hdl_layout.h"
 extern "C" int ProbeZISO(int fd);
@@ -108,8 +129,12 @@ images = (
     ('disc.iso', b''.join(data for data, _ in sectors), good),
     ('disc.zso', whole, good),
     ('aligned.zso', zso(3), good),
+    ('aligned6.zso', zso(6), good),
     ('blocks.zso', zso(0, 16384), '-2  00000000'),        # 16 KiB blocks: the reader refuses them, so no hash
     ('cut.zso', whole[:len(whole) // 2], '-5  00000000'),  # a file that ends early must never give a hash
+    ('badlz4.zso', zso(0, overrides={24: (b'\xf0' + b'\xff' * 8 + b'\x00', False)}), '-5  00000000'),
+    ('shortraw.zso', zso(0, overrides={24: (b'\x42', True)}), '-5  00000000'),
+    ('truncblock.zso', zso(0, overrides={24: (b'\xf0\xff', False)}), '-5  00000000'),
 )
 
 with tempfile.TemporaryDirectory(prefix='ra-zso-') as work:

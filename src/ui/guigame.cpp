@@ -2416,7 +2416,7 @@ void guiGameTestSettings(int id, item_list_t *support, config_set_t *configSet)
         return;
     }
 #ifdef RETROACHIEVEMENTS
-    if (achievementsBusy()) { // a browser page still owns the network and the share
+    if (achievementsBusy() || sbHashGameBusy()) { // a browser page or hash worker still owns the network, share and ZSO reader
         guiShowRANotice(_l(_STR_RA_CHECK_RUNNING), NULL);
         return;
     }
