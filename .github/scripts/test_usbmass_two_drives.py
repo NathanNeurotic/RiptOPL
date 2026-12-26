@@ -7,6 +7,7 @@
    must yield between tries, and must not be handed to BDM without a size.
 3. A drive that is still waking up may fail any command. It must be asked again, also
    after a reset recovery that failed, instead of being left out until it is replugged.
+   The same goes for setting its configuration and interface, until it is unplugged.
 
 Host pthreads stand in for IOP threads. This does not emulate USB timing, real
 drives, or the IOP scheduler. Optional argument: another driver source folder
@@ -46,6 +47,7 @@ int CreateSema(iop_sema_t *s); int WaitSema(int id); int SignalSema(int id); int
 #include "tamtypes.h"
 #define USB_RC_OK 0
 #define USB_RC_STALL 4
+#define USB_RC_NORESPONSE 5
 #define USB_RC_DATAUNDER 9
 #define USB_DT_DEVICE 1
 #define USB_DT_CONFIG 2
@@ -108,8 +110,8 @@ int DeleteSema(int id) { (void)id; return 0; }
 int CreateThread(iop_thread_t *t) { (void)t; return 1; }
 int StartThread(int id, void *arg) { (void)id; (void)arg; return 0; }
 int DeleteThread(int id) { (void)id; return 0; }
-static int delays, delay_other;
-int DelayThread(int usec) { if (usec != 10000) delay_other++; delays++; sched_yield(); return 0; }
+static int delays, delay_other, delay_again;
+int DelayThread(int usec) { if (usec != 10000) delay_other++; if (usec == 100000) delay_again++; delays++; sched_yield(); return 0; }
 void *sceUsbdScanStaticDescriptor(int d, void *p, u8 t) { (void)d; (void)p; (void)t; return NULL; }
 int sceUsbdOpenPipe(int d, UsbEndpointDescriptor *e) { (void)d; (void)e; return 0; }
 int sceUsbdOpenPipeAligned(int d, UsbEndpointDescriptor *e) { (void)d; (void)e; return 0; }
@@ -129,7 +131,7 @@ static struct drive drives[2];
 static volatile int short_csw_once;  /* drive 0's next status read completes with 0 bytes */
 static volatile int cut_csw_once;    /* drive 0's next status is cut off at 12 bytes */
 static volatile int zlp_once;  /* drive 0 ends its next data phase with a zero-length packet */
-static volatile int stall_once;  /* the next control request is refused */
+static volatile int refused, silent;  /* bit n: the control request after n others is refused / gets no answer */
 struct xfer { int pipe; u8 *buf; int len; sceUsbdDoneCallback cb; void *arg; int control; };
 static struct xfer queue[64]; static int qhead, qtail;
 static pthread_mutex_t qlock = PTHREAD_MUTEX_INITIALIZER;
@@ -142,7 +144,7 @@ int fakeBulk(int pipe, void *buf, int len, sceUsbdDoneCallback cb, void *arg) {
     struct xfer x = {pipe, buf, len, cb, arg, 0}; return push(x);
 }
 int fakeControl(int pipe, sceUsbdDoneCallback cb, void *arg) {
-    struct xfer x = {pipe, NULL, 0, cb, arg, 1}; return push(x);
+    struct xfer x = {pipe, NULL, 0, cb, arg, 1}; return pipe < 0 ? -1 : push(x);   /* closed by an unplug: refused */
 }
 static void *usb_thread(void *unused) {
     (void)unused;
@@ -153,7 +155,12 @@ static void *usb_thread(void *unused) {
         x = queue[qhead++ % 64];
         pthread_mutex_unlock(&qlock);
         usleep(200);
-        if (x.control) { int refused = stall_once; stall_once = 0; x.cb(refused ? USB_RC_STALL : USB_RC_OK, 0, x.arg); continue; }
+        if (x.control) {
+            int result = silent & 1 ? USB_RC_NORESPONSE : refused & 1 ? USB_RC_STALL : USB_RC_OK;
+            silent >>= 1; refused >>= 1;
+            x.cb(result, 0, x.arg);
+            continue;
+        }
         d = &drives[(x.pipe - 10) / 2];
         if ((x.pipe & 1) == 0) {                 /* OUT: a command block */
             u8 *c = x.buf; u32 sig, len;
@@ -230,6 +237,7 @@ static int waking_cmd(struct scsi_interface *s, const unsigned char *c, unsigned
     if (c[0] == READ_CAPACITY_10) memcpy(data, rc10, dl < 8 ? dl : 8);
     return 0;
 }
+static void *update_thread(void *p) { usb_mass_update(p); return NULL; }
 static void *offline_startup(void *p) { scsi_connect((struct scsi_interface *)p); return NULL; }
 static int cut_r1;
 static void *cut_read(void *p) {
@@ -303,7 +311,7 @@ int main(void) {
 
     {
         static u8 buf[512]; unsigned char cdb[12] = {READ_10}; int r1, r2;
-        cut_csw_once = stall_once = 1;
+        cut_csw_once = refused = 1;
         r1 = usb_queue_cmd(&g_mass_device[0].scsi, cdb, sizeof(cdb), buf, sizeof(buf), 0);
         r2 = usb_queue_cmd(&g_mass_device[0].scsi, cdb, sizeof(cdb), buf, sizeof(buf), 0);
         if (r1 == 0 || r2 != 0 || drives[0].wrong) {
@@ -348,6 +356,37 @@ int main(void) {
             bad = 1;
         } else
             printf("ok waking drive: each command failed once, handed to BDM\n");
+        scsi_disconnect(&waking);
+    }
+
+    {
+        pthread_t t;
+        for (d = 0; d < 2; d++) {
+            g_mass_device[d].status = USBMASS_DEV_STAT_CONN;
+            g_mass_device[d].scsi.get_max_lun = offline_lun; g_mass_device[d].scsi.queue_cmd = waking_cmd;
+        }
+        bdm_connects = 0;
+        silent = 1 | 1 << 2;   /* the first drive's configuration, the second one's interface */
+        refused = 1 << 4;      /* the first drive's interface, second time: that is allowed, it goes on */
+        pthread_create(&t, NULL, update_thread, NULL);
+        SignalSema(usb_mass_update_sema);
+        for (d = 0; d < 2000 && bdm_connects < 2; d++) usleep(1000);
+        if (bdm_connects != 2 || delay_again != 2) {
+            printf("FAIL silent drives: %d of 2 started, asked again %d times after one unanswered request each\n", bdm_connects, delay_again);
+            return 1;
+        }
+        printf("ok silent drives: one unanswered request each, both started\n");
+
+        silent = -1; g_mass_device[0].status = USBMASS_DEV_STAT_CONN;   /* never answers again */
+        SignalSema(usb_mass_update_sema);
+        usleep(20000);
+        usb_mass_disconnect(1); silent = 0;
+        usleep(20000); delays = 0; usleep(20000);
+        if (bdm_connects != 2 || delays || g_mass_device[0].devId != -1) {
+            printf("FAIL silent drive unplugged: started %d times, %d waits since\n", bdm_connects - 2, delays);
+            return 1;
+        }
+        printf("ok silent drive unplugged: no longer asked, its place is free\n");
     }
     return bad;
 }

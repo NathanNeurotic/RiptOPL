@@ -37,8 +37,9 @@ Smaller fixes found in review of this copy:
 5. `scsi.c`: a drive that reports a sector size of 0 is left out (the size math divides by it).
 6. `usb_mass.c`: a zero-length packet ends a bulk transfer instead of asking again forever, and
    the command fails if data was still missing.
-7. `usb_mass.c`: unplugging a drive whose start-up failed frees its slot, so it is found again
-   when plugged back in.
+7. `usb_mass.c`: a drive that does not answer when its configuration or interface is set is
+   asked again every 100 ms while it is plugged in. One unanswered request used to drop it,
+   and its slot stayed taken even after it was unplugged.
 8. `usb_mass.c`: a status read (CSW) that returns no bytes is read again, and one cut off
    part-way fails the command with reset recovery, instead of either being taken as success.
 9. `scsi.c`: a drive unplugged during start-up stops the start-up instead of using a cleared pointer.
