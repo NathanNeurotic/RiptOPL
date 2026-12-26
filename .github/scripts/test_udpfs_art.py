@@ -64,6 +64,8 @@ if 'strcmp(folder, "ART")' not in get_image or "udpfsArtCaseNames[udpfsArtCaseIn
     failures.append("Images must use the resolved ART spelling, and only for ART")
 if "udpfsArtCaseChecked = 0;" not in init or "udpfsArtCaseIndex = 0;" not in init:
     failures.append("Reinitialization must reset ART resolution for a different share")
+if "tarSetUdpfsArtFolder(" not in init or "tarInvalidate(TAR_KIND_ART);" not in init:
+    failures.append("Reinitialization must reset UDPFS ART tar folder state and re-arm TAR_KIND_ART")
 if not 0 <= update.find("udpfsApplyAssetNames(&names);") < update.find("sbCreateFoldersKnownRoot(udpfsPrefix, 1, names.standardFolders);"):
     failures.append("The case resolver must run BEFORE an empty uppercase ART can be created")
 park = function(TEXCACHE, "GSTEXTURE *cacheGetTextureEx(")
@@ -78,6 +80,7 @@ HARNESS = r"""
 #include <stdbool.h>
 #define MENU_UPD_DELAY_GENREFRESH 0
 #define UDPFS_MODE_UPDATE_DELAY 300
+#define TAR_KIND_ART 0
 typedef struct { int kind; int pos; } DIR;
 #define POPS_FOLDER "POPS"
 enum { DT_UNKNOWN = 0, DT_DIR = 4, DT_REG = 8 };
@@ -85,7 +88,8 @@ struct dirent { unsigned char d_type; char d_name[128]; };
 
 static char udpfsPrefix[40] = "udpfs:/";
 static int udpfsIomanModLoaded = 1, serverOnline = 1;
-static int invalidations, indexInvalidations, rootOpens, folderOpens, serverChecks;
+static int invalidations, indexInvalidations, tarInvalidations, rootOpens, folderOpens, serverChecks;
+static char tarUdpfsArtFolder[8] = "ART";
 static int udpfsWaitingForServer, udpfsThemesScanned = 1, udpfsLanguagesScanned = 1, udpfsPs1Scanned;
 static struct { int updateDelay, mode; } instance;
 static int themesAdded, languagesAdded;
@@ -104,6 +108,11 @@ static int udpfsArtCaseChecked;
 static int udpfsServerAnswers(void) { serverChecks++; return serverOnline; }
 static void cacheInvalidateFailMemo(void) { invalidations++; }
 static void __attribute__((unused)) artIndexInvalidate(void) { indexInvalidations++; }
+static void tarInvalidate(int kind) { (void)kind; tarInvalidations++; }
+static void tarSetUdpfsArtFolder(const char *folder)
+{
+    snprintf(tarUdpfsArtFolder, sizeof(tarUdpfsArtFolder), "%s", folder ? folder : "ART");
+}
 @WAITER@
 static int thmAddElements(char *path, const char *sep, int force)
 { (void)path; (void)sep; (void)force; themesAdded++; return 0; }
@@ -177,7 +186,8 @@ static void reset(void)
     memset(folderOpenError, 0, sizeof(folderOpenError));
     memset(folderReadError, 0, sizeof(folderReadError));
     udpfsArtCaseIndex = 0;
-    udpfsArtCaseChecked = invalidations = indexInvalidations = rootOpens = folderOpens = 0;
+    udpfsArtCaseChecked = invalidations = indexInvalidations = tarInvalidations = rootOpens = folderOpens = 0;
+    strcpy(tarUdpfsArtFolder, "ART");
     udpfsWaitingForServer = rootReadError = successfulReadErrno = 0;
     serverOnline = 1;
     serverChecks = 0;
@@ -217,12 +227,14 @@ int main(void)
     rootNames[0] = "ART";
     udpfsDiscoverAssets(0);
     check("canonical case", udpfsArtCaseChecked && udpfsArtCaseIndex == 0 &&
-          invalidations == 1 && indexInvalidations == 0 && folderOpens == 0 && rootOpens == 1);
+          invalidations == 1 && indexInvalidations == 0 && tarInvalidations == 1 &&
+          strcmp(tarUdpfsArtFolder, "ART") == 0 && folderOpens == 0 && rootOpens == 1);
 
     reset();
     rootNames[0] = "art";
     udpfsDiscoverAssets(0);
-    check("lowercase art resolves", udpfsArtCaseIndex == 7 && invalidations == 1);
+    check("lowercase art resolves", udpfsArtCaseIndex == 7 && invalidations == 1 &&
+          tarInvalidations == 1 && strcmp(tarUdpfsArtFolder, "art") == 0);
 
     reset();
     rootNames[0] = "ART"; rootNames[1] = "art";
@@ -266,10 +278,11 @@ int main(void)
     rootNames[0] = "art";
     rootReadError = 1;
     udpfsDiscoverAssets(0);
-    check("partial root enumeration is not latched", !udpfsArtCaseChecked && udpfsArtCaseIndex == 0);
+    check("partial root enumeration is not latched", !udpfsArtCaseChecked && udpfsArtCaseIndex == 0 && tarInvalidations == 0);
     rootReadError = 0;
     udpfsDiscoverAssets(0);
-    check("root enumeration may recover", udpfsArtCaseChecked && udpfsArtCaseIndex == 7);
+    check("root enumeration may recover", udpfsArtCaseChecked && udpfsArtCaseIndex == 7 &&
+          tarInvalidations == 1 && strcmp(tarUdpfsArtFolder, "art") == 0);
 
     reset();
     rootNames[0] = "ART";

@@ -92,6 +92,9 @@ u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize);
 // only the thread that uses the index may call that, between two uses: nothing is freed under a search or a read.
 void tarInvalidate(TarKind kind);
 void tarApplyInvalidate(TarKind kind);
+// Record the UDPFS share's discovered ART folder spelling ("ART", "art", etc.) for case-sensitive
+// servers. Safe to call from any thread; takes effect on the next probe or tarApplyInvalidate(TAR_KIND_ART).
+void tarSetUdpfsArtFolder(const char *folder);
 
 const char *tarGetDevicePrefix(TarKind kind);
 

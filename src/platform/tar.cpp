@@ -37,7 +37,8 @@ typedef struct
 } TarKindInfo;
 
 // Probe order (first device that has the archive wins). Widened vs wOPL to RiptOPL's mounts:
-// all 8 BDM mass slots, both MMCE slots, the internal HDD (its mounted pfs0: data home), and SMB.
+// all 8 BDM mass slots, both MMCE slots, the internal HDD (its mounted pfs0: data home), SMB,
+// and UDPFS Files.
 static const TarDevice gDevices[] = {
     {"mass0:", "mass0:/"},
     {"mass1:", "mass1:/"},
@@ -54,6 +55,7 @@ static const TarDevice gDevices[] = {
     // and any create there would be an APA partition create (refused by the driver since 2026-09).
     {"pfs0:", "pfs0:/"},
     {"smb0:", "smb0:/"},
+    {"udpfs:", "udpfs:/"},
     {NULL, NULL}};
 
 static const TarKindInfo gTarInfo[TAR_KIND_MAX] = {
@@ -71,6 +73,14 @@ static int s_inactive[TAR_KIND_MAX] = {};
 static volatile int s_invalidate[TAR_KIND_MAX] = {};
 static char s_exactPath[TAR_KIND_MAX][256] = {};
 static int s_isExact[TAR_KIND_MAX] = {};
+// The 8 ASCII case permutations of "ART" (matches udpfsArtCaseNames in udpfssupport.cpp).
+// Storing the pending index as a single volatile word avoids cross-thread buffer tearing when
+// UDPFS discovery publishes the share's folder spelling from the I/O worker while the art worker
+// reads an already-open archive.
+static const char *const s_artCaseNames[8] = {
+    "ART", "ARt", "ArT", "Art", "aRT", "aRt", "arT", "art"};
+static unsigned int s_udpfsArtCaseIndex = 0;
+static volatile unsigned int s_udpfsArtCasePending = 0;
 
 static const char *stripFolderPrefix(const char *name)
 {
@@ -120,7 +130,15 @@ static int buildTarPath(const TarDevice *dev, TarKind kind, char *out, int outSi
     if (dev == NULL || gTarInfo[kind].relPath == NULL) // s_dev is NULL if a kind was populated via tarLoadFile (no
         return -1;                                     // re-open device); THM has no per-device archive
 
-    int len = snprintf(out, outSize, "%s%s", dev->mountRoot, gTarInfo[kind].relPath);
+    int len;
+    if (kind == TAR_KIND_ART && strcmp(dev->prefix, "udpfs:") == 0) {
+        unsigned int idx = s_udpfsArtCaseIndex;
+        if (idx >= 8)
+            idx = 0;
+        len = snprintf(out, outSize, "%s%s/art.tar", dev->mountRoot, s_artCaseNames[idx]);
+    } else {
+        len = snprintf(out, outSize, "%s%s", dev->mountRoot, gTarInfo[kind].relPath);
+    }
 
     return (len > 0 && len < outSize) ? 0 : -1;
 }
@@ -450,6 +468,9 @@ int tarLoadFromAnyDevice(TarKind kind)
         tarCloseInternal(kind);
     }
 
+    if (kind == TAR_KIND_ART)
+        s_udpfsArtCaseIndex = s_udpfsArtCasePending;
+
     int found = 0;
 
     for (int i = 0; gDevices[i].prefix; i++) {
@@ -637,8 +658,24 @@ void tarApplyInvalidate(TarKind kind)
 {
     if (s_invalidate[kind]) {
         s_invalidate[kind] = 0;
+        if (kind == TAR_KIND_ART)
+            s_udpfsArtCaseIndex = s_udpfsArtCasePending;
         tarClose(kind);
     }
+}
+
+void tarSetUdpfsArtFolder(const char *folder)
+{
+    unsigned int idx = 0;
+    if (folder != NULL) {
+        for (unsigned int i = 0; i < 8; i++) {
+            if (strcmp(folder, s_artCaseNames[i]) == 0) {
+                idx = i;
+                break;
+            }
+        }
+    }
+    s_udpfsArtCasePending = idx;
 }
 
 const char *tarGetDevicePrefix(TarKind kind)

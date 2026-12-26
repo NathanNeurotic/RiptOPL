@@ -141,6 +141,65 @@ int main()
     tarApplyInvalidate(TAR_KIND_ART);
     CHECK(tarFind(TAR_KIND_ART, "new.png") != NULL);
 
+    // UDPFS Files (udpfs:): recover after a pre-connect miss, honor a case-sensitive lowercase art/
+    // folder, defer a folder-spelling change until tarApplyInvalidate, and serve CHT/PATCHES too.
+    unlink("mass0:/ART/art.tar");
+    unlink("mass0:/ART/art_cache.bin");
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    CHECK(mkdir("udpfs:", 0755) == 0 && mkdir("udpfs:/art", 0755) == 0 && mkdir("udpfs:/ART", 0755) == 0 &&
+          mkdir("udpfs:/CHT", 0755) == 0 && mkdir("udpfs:/PATCHES", 0755) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") == NULL); // latches s_inactive before server answers
+    write_file("udpfs:/art/art.tar", put("ART/SLUS_203.70_COV.png", "udpfs-lower") + eof());
+    tarSetUdpfsArtFolder("art");
+    tarInvalidate(TAR_KIND_ART);
+    tarApplyInvalidate(TAR_KIND_ART);
+    TarEntryBase *udpfsArt = tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png");
+    CHECK(udpfsArt != NULL);
+    CHECK(tarGetDevicePrefix(TAR_KIND_ART) != NULL && strcmp(tarGetDevicePrefix(TAR_KIND_ART), "udpfs:") == 0);
+    char udpfsBuf[32] = {0};
+    if (udpfsArt) {
+        CHECK(tarRead(TAR_KIND_ART, udpfsArt, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-lower");
+    }
+    // Switching folder spelling + invalidating from another thread must leave an in-flight read on the old path.
+    write_file("udpfs:/ART/art.tar", put("SLUS_203.70_COV.png", "udpfs-upper") + eof());
+    tarSetUdpfsArtFolder("ART");
+    tarInvalidate(TAR_KIND_ART);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsArt) {
+        CHECK(tarRead(TAR_KIND_ART, udpfsArt, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-lower");
+    }
+    tarApplyInvalidate(TAR_KIND_ART);
+    udpfsArt = tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png");
+    CHECK(udpfsArt != NULL);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsArt) {
+        CHECK(tarRead(TAR_KIND_ART, udpfsArt, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-upper");
+    }
+    // CHT and PATCHES archives on udpfs: are found through the same device sweep.
+    write_file("udpfs:/CHT/cht.tar", put("CHT/SLUS_203.70.cht", "udpfs-cht") + eof());
+    write_file("udpfs:/PATCHES/patches.tar", put("PATCHES/SLUS_203.70_12345678.pnach", "udpfs-pnach") + eof());
+    CHECK(tarClose(TAR_KIND_CHT) == 0 && tarClose(TAR_KIND_PATCHES) == 0);
+    TarEntryBase *udpfsCht = tarFind(TAR_KIND_CHT, "SLUS_203.70.cht");
+    CHECK(udpfsCht != NULL && tarGetDevicePrefix(TAR_KIND_CHT) != NULL &&
+          strcmp(tarGetDevicePrefix(TAR_KIND_CHT), "udpfs:") == 0);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsCht) {
+        CHECK(tarRead(TAR_KIND_CHT, udpfsCht, udpfsBuf, sizeof(udpfsBuf)) == 9);
+        CHECK_STR(udpfsBuf, "udpfs-cht");
+    }
+    TarEntryBase *udpfsPatch = tarFind(TAR_KIND_PATCHES, "SLUS_203.70_12345678.pnach");
+    CHECK(udpfsPatch != NULL && tarGetDevicePrefix(TAR_KIND_PATCHES) != NULL &&
+          strcmp(tarGetDevicePrefix(TAR_KIND_PATCHES), "udpfs:") == 0);
+    memset(udpfsBuf, 0, sizeof(udpfsBuf));
+    if (udpfsPatch) {
+        CHECK(tarRead(TAR_KIND_PATCHES, udpfsPatch, udpfsBuf, sizeof(udpfsBuf)) == 11);
+        CHECK_STR(udpfsBuf, "udpfs-pnach");
+    }
+    CHECK(tarClose(TAR_KIND_ART) == 0 && tarClose(TAR_KIND_CHT) == 0 && tarClose(TAR_KIND_PATCHES) == 0);
+
     // The ART lookup accepts member names through 63 characters, including the full PNG suffix.
     // A version-4 sidecar must not hide a long member behind its old truncated name.
     const std::string longCover = std::string(40, 'n') + "_COV.png";
