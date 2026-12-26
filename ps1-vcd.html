@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -478,6 +479,7 @@ POPSTARTER should use:</p>
     <tr><td><b>MMCE (exFAT)</b></td><td>Equips the MMCE exFAT BDMAssault modules.</td></tr>
     <tr><td><b>HDD (exFAT)</b></td><td>Equips the internal ATA HDD BDMAssault modules. Requires <em>Internal HDD (exFAT)</em> enabled under Settings → Devices.</td></tr>
     <tr><td><b>iLink</b></td><td>Equips the iLink / IEEE 1394 BDMAssault modules from the <code>.ilink</code> pair.</td></tr>
+    <tr><td><b>UDPFS</b></td><td>Equips the UDPFS Assault driver from <code>POPS/usbd.irx.udpfs</code> for network VCD launches over UDPFS Files.</td></tr>
   </tbody>
 </table>
 
@@ -581,6 +583,7 @@ require reformatting the disk or changing the PS2 BDM Prefix.</p>
   <b>Global PS Emulation Settings</b> instead, which opens the global PS emulation settings page, plus
   <b>Rename</b>. An Ember title also offers <b>Ember Game Settings</b> (its Ember Timing, Dithering, Shading and Controller; see
   <a href="#ember">Ember</a>).</li>
+  <li><b>Ember GameID to MMCE</b> (<b>Settings → PS1 Games → Ember</b>, Off by default): when On, launching an Ember PS1 game sends its GameID to the configured MMCE card(s) so the card switches automatically; when Off, Ember launches leave the MMCE card unchanged.</li>
   <li>SMB PS1 requires POPSTARTER's own network modules on the memory card in addition to the
   network config files.</li>
 </ul>

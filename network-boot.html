@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -870,7 +871,7 @@ version 4.0 servers (Linux, a NAS) have not been tried yet. The OPL core reads t
 
 <div class="callout amber"><div class="h">New and untested on a console</div>
 NFS is host-tested only, against the PS2 Servers NFS server. It has <b>not</b> been tested on a real PS2 or in PCSX2,
-on either core, or against any other NFS server. RiptOPLite has no NFS.</div>
+on either core, or against any other NFS server. In modular RiptOPLite, NFS is included in builds with the <code>N</code> (Networking) feature code.</div>
 
 <h3 id="nfs-setup">Setting it up</h3>
 <div class="steps">
@@ -898,7 +899,7 @@ card's <b>Allow writes</b> switch. On another server, export the folder over NFS
 </table>
 
 <p>The export holds the same <code>CD/</code> and <code>DVD/</code> folders as an SMB share, under <b>ETH Prefix
-Path</b> if one is set. On the OPL core, ZSO and USB Advance/Extreme images work as on SMB. Switching between SMB and
+Path</b> if one is set. On the OPL core, ZSO and USB Advance/Extreme images work as on SMB, and <code>ART/art.tar</code> cover archives work on both NFS and UDPFS shares (with late re-probing and timestamp-based reload). Switching between SMB and
 NFS needs a restart, like any protocol change.</p>
 
 <h3 id="nfs-neutrino">NFS through Neutrino (experimental)</h3>

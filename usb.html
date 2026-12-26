@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html" class="active"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -116,14 +117,14 @@ to the start menu with no game-list tabs at all.</div>
 USB 2.0/3.x drive falls back to the console's slower bus speed; actual compatibility and throughput
 depend on the drive/enclosure. USB is substantially slower than the PS2 DVD drive, which is why some
 streaming-heavy games stutter even when the files are contiguous.</p>
-<p>Turn it on under Settings → Devices → Start modes: <b>USB → On</b>.</p>
+<p>Turn it on under Settings → Devices → Start modes: <b>USB → On</b>. Drives that are slow to wake up are retried at each initialization step instead of staying unmounted until replugged.</p>
 
 <h3>MX4SIO</h3>
 <p>The MX4SIO adapter plugs into the memory-card slot (SIO2 bus) and accepts a standard SD or microSD card.
 OPL registers it under the <code>sdc</code> / <code>mx4sio</code> BDM driver name. From OPL's perspective
 the card behaves identically to a USB drive — same folder layout, same filesystem requirements, same per-game
 settings — but it connects through the memory-card port rather than USB.</p>
-<p>Turn it on under Settings → Devices → Start modes: <b>MX4SIO → On</b>.</p>
+<p>Turn it on under Settings → Devices → Start modes: <b>MX4SIO → On</b>. An MX4SIO or SD adapter seated in memory-card slot 2 is no longer misdetected as a multitap during in-game queries.</p>
 
 <div class="callout info"><div class="h">i MX4SIO and MMCE are different</div>
 MX4SIO mounts the SD card directly as a FAT32/exFAT block device (games in <code>DVD/</code> and
