@@ -518,6 +518,15 @@ void ConfigSet::getVMC(char *vmc, int length, int slot) const
     char gkey[CONFIG_KEY_NAME_LEN];
     snprintf(gkey, sizeof(gkey), "%s_%d", CONFIG_ITEM_VMC, slot);
     getStrCopy(gkey, vmc, length);
+
+    // The same card in both slots would have two writers, and a game that saves to both can damage it. Slot 1
+    // gets it, or slot 2 while slot 1 is switched off.
+    const char *other;
+    int firstOff = 0;
+    getVMCDisable(0, &firstOff);
+    snprintf(gkey, sizeof(gkey), "%s_%d", CONFIG_ITEM_VMC, !slot);
+    if (slot == !firstOff && getStr(gkey, &other) && !strcasecmp(vmc, other))
+        vmc[0] = '\0';
 }
 
 void ConfigSet::setVMC(const char *vmc, int slot)

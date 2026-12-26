@@ -178,6 +178,17 @@ int main()
     configGetVMCDisable(a, 1, &disabled);
     CHECK(disabled == 1);
 
+    // The same card in both slots would have two writers: slot 1 gets it, or slot 2 while slot 1 is switched off.
+    config_set_t *twice = parse(dir + "twice.cfg", "$VMC_0=Card\n$VMC_1=card\n");
+    auto card = [&](int slot) { configGetVMC(twice, vmc, sizeof(vmc), slot); return std::string(vmc); };
+    CHECK(card(0) == "Card" && card(1) == "");
+    configSetVMCDisable(twice, 0, 1);
+    CHECK(card(0) == "" && card(1) == "card");
+    CHECK(str(twice, "$VMC_0") == "Card"); // the settings keep both names
+    configSetVMC(twice, "other", 1);
+    CHECK(card(0) == "Card" && card(1) == "other"); // two cards: each slot has its own
+    configFree(twice);
+
     // ---- empty direct game CFGs vs runtime metadata and fallback/global files -------------------------
     const std::string directPath = dir + "direct.cfg";
     config_set_t *direct = configAlloc(0, NULL, directPath.c_str());
