@@ -2434,59 +2434,59 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"hacan359 - hominem.te.esse - icyson55 - ifcaro", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"gnaomo - hacan359 - hominem.te.esse - icyson55 - ifcaro", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Irfanlesnar - israpps - izdubar - Jay-Jay-OPL", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Immersion95 - Irfanlesnar - israpps - izdubar", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jennyjan107-web - jimmikaelkael - Joivsami - jolek", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Jay-Jay-OPL - jennyjan107-web - jimmikaelkael - Joivsami", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"kr_ps2 - KrahJohlito - krHACKen - L. Peter Deutsch", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"jolek - Kev-J - kr_ps2 - KrahJohlito - krHACKen", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"lee4 - LocalH - lucaslmgv - Luden - Marcus R. Brown", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"L. Peter Deutsch - lee4 - LocalH - lucaslmgv - Luden", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"matcxz - Maximus32 - mihhru - misfire - mistys13", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Marcus R. Brown - matcxz - Maximus32 - mihhru - misfire", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"MrSlopster - mystyq - NathanNeurotic - nuno6573", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mistys13 - MrSlopster - mystyq - NathanNeurotic", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Okeanos - oMrRexD - pcm720 - Pentaa555 - Polo35", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"nuno6573 - Okeanos - oMrRexD - pcm720 - Pentaa555", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"RandQalan - reprep - Rmarinho01 - sahlberg - saildot4k", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Polo35 - RandQalan - reprep - Rmarinho01 - sahlberg", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"seaweedflow - shaan - ShaolinAssassin - SP193", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"saildot4k - seaweedflow - shaan - ShaolinAssassin", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"techwritescode - TheRealNextria - TnA - V3ditata - Vapor", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"SP193 - techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"volca - Volventura - Windows10User2 - WizardDeliki", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - vruss - Windows10User2", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Wolf3s - yoshi314 - YouKnow-sys - zackcage6 - zero35", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"WizardDeliki - Wolf3s - yoshi314 - YouKnow-sys", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zokzot", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zackcage6 - zero35 - zokzot", -1}}},
     {UI_BREAK},
 
     // no buttons: any button closes the page (diaShowPage)

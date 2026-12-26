@@ -8,15 +8,15 @@ Back up VMC/<name>.bin before deleting, resizing or recreating a card. Deletion 
 
 Changing the size of an existing VMC is refused without modifying the image. Back up its saves, then use the explicitly confirmed **Delete** action before creating a card of another size. An existing image with an invalid size is protected too. New card creation and reuse of a card at the requested size keep their existing behavior.
 
-A full console restart can clear a stuck creation session, but does not change a file's disk fragmentation. Existing fragmented cards are not repaired by restarting; use **Rebuild** (below) instead. The native BDM creation path described below reserves one extent for a new card or reports failure; a new HDD (APA/PFS) card requests all of its space up front, and other creation paths still allocate incrementally.
+A full console restart can clear a stuck creation session, but does not change a file's disk fragmentation. A card in too many pieces is not repaired by restarting. **Rebuild** (below) is offered for a card that has too many by itself. When a card would fit but the game's own pieces leave no room for it, copy the game to the drive again, or the card (see the end of this page). The native BDM creation path described below reserves one extent for a new card or reports failure; a new HDD (APA/PFS) card requests all of its space up front, and other creation paths still allocate incrementally.
 
-Every build compiles the BDM filesystem module from `modules/bdm/bdmfs_fatfs` (`bdmfs_fatfs_fork` in `ps2.yaml`; provenance in its `ORIGIN.txt`) with a bounded FAT-chain walker, so there is no separate installer step. Failed reads, invalid links, early chain termination and cycles are refused rather than reported as a usable contiguous layout. The guarded walker validates mappings without relocating existing VMCs. The same rebuilt driver also provides the versioned reservation API used for new native BDM cards below.
+Every build compiles the BDM filesystem module from `modules/bdm/bdmfs_fatfs` (`bdmfs_fatfs_fork` in `ps2.yaml`; provenance in its `ORIGIN.txt`) with a bounded FAT-chain walker, so there is no separate installer step. Failed reads, invalid links, early chain termination and cycles are refused rather than reported as a usable layout. The guarded walker validates mappings without relocating existing VMCs. The same rebuilt driver also provides the versioned reservation API used for new native BDM cards below.
 
-Native OPL on FAT32/exFAT BDM storage requires a contiguous VMC sector range; do not bypass launch-time write guards. Native APA/PFS uses bounded inode/block mapping. MMCE uses a separate file-backed contract; unsupported layout queries are unknown, not proof of fragmentation.
+On FAT32/exFAT BDM storage the native core finds a card through the same fragment table as the game's image, so the card's file may lie in several pieces. The table has 66 entries: the game takes its own first, then the card in slot 1, which leaves one entry free for a card in slot 2. A card that no longer fits stays out. Native APA/PFS uses bounded inode/block mapping. MMCE uses a separate file-backed contract; unsupported layout queries are unknown, not proof of fragmentation.
 
-Native launch warnings distinguish a confirmed fragmented card from a disk address the core cannot reach (past 128 GiB on an internal drive whose 48-bit support is not confirmed; no other limit), an unavailable layout query, and a PFS mapping that exceeds the native block-table limit. A read or mapping error is not proof of fragmentation. Rejected cards stay inactive; accepting the prompt uses the physical memory card in the named slot, and declining returns to the menu. Existing VMC files and saves are not modified by these checks.
+Native launch warnings distinguish a card in too many pieces from a disk address the core cannot reach (past 128 GiB on an internal drive whose 48-bit support is not confirmed; no other limit), an unavailable layout query, and a PFS mapping that exceeds the native block-table limit. A read or mapping error is not proof of fragmentation. Rejected cards stay inactive; accepting the prompt uses the physical memory card in the named slot, and declining returns to the menu. Existing VMC files and saves are not modified by these checks.
 
-Neutrino's BDM mapper supports multiple extents and shares a 64-fragment budget across the game and cards in the bundled runtime. If that combined count exceeds the limit, the prompt reports the current count and asks whether to skip the named VMC and use the physical memory card in that slot. Even a contiguous VMC can exceed the budget when the game already uses all 64 entries. Declining returns to the menu. This is different from native OPL requiring a single-extent VMC; it does not mean that a fragmented VMC always fails under Neutrino. APA/PFS VMC backing is not available under bundled Neutrino. Record the selected core and exact failure stage.
+Neutrino's BDM mapper supports multiple extents and shares a 64-fragment budget across the game and cards in the bundled runtime. If that combined count exceeds the limit, the prompt reports the current count and asks whether to skip the named VMC and use the physical memory card in that slot. Even a contiguous VMC can exceed the budget when the game already uses all 64 entries. Declining returns to the menu. The native core has its own table (above). APA/PFS VMC backing is not available under bundled Neutrino. Record the selected core and exact failure stage.
 
 Report card size/path, PS2 model, exact build, device, filesystem, VMC/PADEMU state, error text, and whether the same unchanged file works after restart. An already expanded Custom ELF path from older config save behavior must be re-entered after updating; repeated save/reload should preserve it after #885.
 
@@ -44,19 +44,19 @@ Host tests run the real formatter over a fake PFS file (one whole-card request b
 
 ## Rebuilding a card the native core cannot map
 
-A card that already holds saves but is too fragmented for the native core (on BDM: more than one extent; on the HDD: a PFS map longer than native mcemu holds) is skipped at launch. The per-game VMC dialog shows such a card as **Too fragmented for the native core** and offers a **Rebuild** button. It appears only for a valid 8/16/32/64 MB card on a BDM (FAT32/exFAT) or HDD source whose game uses the native core, and only when the layout check gives a definite answer; Neutrino maps cards its own way, and other stores cannot say how a card lies.
+A card that already holds saves but is too fragmented for the native core (on BDM: more pieces than its fragment table holds, 66; on the HDD: a PFS map longer than native mcemu holds) is skipped at launch. The per-game VMC dialog shows such a card as **Too fragmented for the native core** and offers a **Rebuild** button. It appears only for a valid 8/16/32/64 MB card on a BDM (FAT32/exFAT) or HDD source whose game uses the native core, and only when the layout check gives a definite answer; Neutrino maps cards its own way, and other stores cannot say how a card lies.
 
 Rebuild asks for confirmation, then:
 
 1. With the card in place, a `VMC/<name>.new` left beside it by an interrupted rebuild is deleted. No `.bak` is ever made; one left by an older build is not touched and does not block the rebuild.
 2. genvmc creates `VMC/<name>.new` exclusively, with the same reservation a new card gets: on BDM the whole card as one extent through the versioned driver API (no room means the job stops at once); on the HDD every zone in one PIOCALLOC request, and here a refusal also stops the job.
 3. genvmc copies every byte of the card into the copy, then reads both back and compares them byte for byte. On BDM the driver then confirms one extent.
-4. The loader runs the launch's own layout check on the copy (BDM: one extent covering the card; HDD: the PFS map fits).
+4. The loader runs the launch's own layout check on the copy (BDM: its pieces cover the card and fit the table; HDD: the PFS map fits).
 5. Only then does the copy take the card's name. On the HDD one rename replaces the card, and the PFS cache is committed after it. On FAT32 and exFAT a rename cannot replace a file, so the card is deleted and the copy renamed right after.
 
 Until that last step the card is only ever opened read-only. On any failure or cancellation before it, only the `.new` file this rebuild created is removed, and the card is left as it was. Not enough unbroken free space for the temporary copy is reported as such, with nothing changed. The rebuild needs free space for one copy of the card while it runs and leaves nothing behind. A copy is removed only while the card is confirmed under its own name. If the rename fails after the card was deleted, the verified copy is kept as `VMC/<name>.new` and the dialog says so. If power is lost between the delete and the rename, `VMC/<name>.new` holds every save, and the loader gives it the card's name the next time it looks for the card. On the HDD, if PFS cannot commit the swap, the dialog says the change was not confirmed instead of reporting success.
 
-Host tests run genvmc's real request, worker, copy and verify code and the loader's real start, layout check and swap over an in-memory filesystem with a fault at every step: reservation refusal, card read error, short copy write, copy reading back different, failed close, driver layout failure, a copy whose layout fails or cannot be checked, the card's removal and the rename each failing or reporting failure after it happened, a `.bak` or `.new` already present, an unreadable folder, and an abort during the copy and during the verify, on both BDM and PFS. A second test writes a card interleaved with other files on disposable FAT32 and exFAT images (pinned FatFs, the shipped fragment walker and allocation patch), confirms the launch check calls it fragmented, gets "not enough unbroken free space" with nothing changed while no 8 MiB run is free, then rebuilds it to one extent with identical bytes and no `.bak` left behind after a remount. None of this establishes real-console behaviour; the rebuild has not been run on hardware.
+Host tests run genvmc's real request, worker, copy and verify code and the loader's real start, layout check and swap over an in-memory filesystem with a fault at every step: reservation refusal, card read error, short copy write, copy reading back different, failed close, driver layout failure, a copy whose layout fails or cannot be checked, the card's removal and the rename each failing or reporting failure after it happened, a `.bak` or `.new` already present, an unreadable folder, and an abort during the copy and during the verify, on both BDM and PFS. A second test writes cards interleaved with other files on disposable FAT32 and exFAT images (pinned FatFs, the shipped fragment walker and allocation patch). A card in a few pieces needs no rebuild: the pieces the launch check hands to the game hold its bytes in order. For one in more pieces than the table holds the test confirms that the launch check refuses it, gets "not enough unbroken free space" with nothing changed while no 8 MiB run is free, then rebuilds it to one extent with identical bytes and no `.bak` left behind after a remount. None of this establishes real-console behaviour; the rebuild has not been run on hardware.
 
 ## Saves on a card
 
@@ -97,11 +97,15 @@ changed here. With writes disabled in Settings, only listing is offered.
 
 ## Fragment-count diagnostics
 
-When a native BDM VMC is fragmented, the launch warning shows its fragment
-count and asks whether to continue with the physical memory card in that slot.
-The fragmented VMC remains disabled. Cancel stops the launch and shows recovery
-advice: back up the VMC to a PC before removing and copying it back. Never delete
-the only copy; recopying is not guaranteed to make a file contiguous.
+When a native BDM VMC is in more pieces than the game's own leave room for, the
+launch warning shows its fragment count and asks whether to continue with the
+physical memory card in that slot. That VMC stays out. Cancel stops the launch and
+shows recovery advice: back up the VMC to a PC before removing and copying it back.
+Never delete the only copy; recopying is not guaranteed to make a file contiguous.
+
+A VMC in one piece only stays out when the game's own files leave no entry for it: with 66
+pieces, or with 65 and a VMC in the other slot too. The warning then says so, without a
+count or advice for the VMC.
 
 Unknown layouts and out-of-range LBAs keep their own warnings. This does not
 change Neutrino's separate VMC mapping. Adapted from belomaxorka/YAOPL

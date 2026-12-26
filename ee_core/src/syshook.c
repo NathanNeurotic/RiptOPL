@@ -202,6 +202,7 @@ void sysExit(s32 exit_code)
 {
     Remove_Kernel_Hooks();
     IGR_Exit(exit_code);
+    __builtin_unreachable(); // IGR_Exit() never returns: saying so saves room, which ee_core is short of
 }
 
 void hook_SetOsdConfigParam(ConfigParam *osdconfig)

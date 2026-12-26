@@ -351,7 +351,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: عُطّلت الرقابة الأبوية.
   BUILD_DETAILS: 'خيارات البناء:'
   PARENLOCK_INVALID_PASSWORD: 'خطأ: لا يمكن استخدام كلمة المرور هذه.'
-  ERR_VMC_FRAGMENTED_CONTINUE: ملف VMC %s مجزأ. المتابعة باستخدام بطاقة الذاكرة في المنفذ %d؟
+  ERR_VMC_FRAGMENTED_CONTINUE: لا مكان لبطاقة VMC %s، ملفات اللعبة مجزأة أكثر من اللازم. المتابعة باستخدام بطاقة الذاكرة في المنفذ %d؟
   AUDIO_SETTINGS: إعدادات الصوت
   SFX_VOLUME: مستوى صوت المؤثرات
   BOOT_SND_VOLUME: مستوى صوت الإقلاع
@@ -388,7 +388,7 @@ translations:
   VIEW_PS1: عرض ألعاب PS1 المفضلة
   VIEW_ELF: عرض ملفات ELF المفضلة
   VIEW_ALL: عرض كل الألعاب المفضلة
-  VMC_FRAGMENTED_ON_CREATE: أُنشئ VMC، لكنه مجزأ. تحتاج محاكاة بطاقة الذاكرة إلى ملف واحد متصل، لذا سيُتخطى هذا VMC عند التشغيل وتُستخدم البطاقة الحقيقية بدلاً منه. حرّر مساحة وأنشئه مجدداً، أو انسخ واحداً من جهاز آخر.
+  VMC_FRAGMENTED_ON_CREATE: أُنشئت VMC، لكن الجهاز خزّنها في أجزاء أكثر مما تستطيع النواة الأصلية تتبعه، لذا ستُتخطى عند التشغيل وتُستخدم البطاقة الحقيقية. حرّر مساحة وأنشئها من جديد، أو انسخ واحدة من جهاز آخر.
   KEYB_MOVE_CURSOR: تحريك المؤشر
   TITLECOLOR: لون عنوان اللعبة
   RA_CHECK_GAME: فحص دعم RetroAchievements

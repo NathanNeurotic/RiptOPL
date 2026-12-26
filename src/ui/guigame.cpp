@@ -289,14 +289,14 @@ static int guiGameRefreshVMCConfig(item_list_t *support, char *name)
 }
 
 // What to tell the user about the VMC whose creation just finished for the native core: a language
-// string id, or -1 for nothing (usable, or the store cannot tell). BDM needs one unbroken file
-// (sysVMCContiguity); a card on the HDD needs a PFS block map native mcemu can hold (hddVMCMapFits).
+// string id, or -1 for nothing (usable, or the store cannot tell). BDM needs a file whose fragments fit
+// the core's table (sysVMCMapFits); a card on the HDD needs a PFS block map native mcemu can hold (hddVMCMapFits).
 static int guiGameVMCLayoutWarning(void)
 {
     const char *path = sysVMCCreatePath();
     if (!strncmp(path, "pfs", 3))
         return hddVMCMapFits(path) == 0 ? _STR_VMC_PFS_LIMIT_ON_CREATE : -1;
-    return sysVMCContiguity() == 0 ? _STR_VMC_FRAGMENTED_ON_CREATE : -1;
+    return sysVMCMapFits() == 0 ? _STR_VMC_FRAGMENTED_ON_CREATE : -1;
 }
 
 static int guiGameVMCUpdater(int modified)

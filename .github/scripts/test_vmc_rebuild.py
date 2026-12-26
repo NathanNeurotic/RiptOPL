@@ -11,6 +11,7 @@ card by an interrupted rebuild is cleared at the start; a ".bak" left by an olde
 touched and never in the way.
 """
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -40,7 +41,8 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
 '''
 iop += genvmc[genvmc.index('static int genvmc_init(iop_device_t *dev)\n{'):genvmc.index('int _start(')]
 ee = rebuild[rebuild.index('static struct\n{'):]
-layout = function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
+limit = re.search(r'^#define BDM_MAX_FRAGS \d+', (root / 'modules/iopcore/common/cdvd_config.h').read_text(encoding='utf-8'), re.M).group(0)
+layout = limit + '\n' + function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
 
 program = r'''
 #include <assert.h>
@@ -256,7 +258,6 @@ static void runWorker(void) { void (*entry)(void *) = pending; pending = NULL; i
 #undef ioctl2
 
 /* ---- EE: fileXio over the same filesystem ---- */
-#define USBMASS_IOCTL_GET_LBA 1
 #define USBMASS_IOCTL_GET_FRAGLIST 2
 typedef struct { u64 sector; u32 count; } bd_fragment_t;
 static int ee_open(const char *name, int flags) { assert(flags == O_RDONLY); vfile *f = lookup(name); return f ? newfd(f) : -ENOENT; }
@@ -266,15 +267,10 @@ static int fileXioIoctl2(int fd, int cmd, void *in, unsigned int insize, void *o
 {
     vfile *f = fdfile(fd);
     (void)in; (void)insize;
-    if (cmd == USBMASS_IOCTL_GET_LBA) {
-        assert(outsize == sizeof(u64));
-        *(u64 *)out = 0x800;
-        return 0;
-    }
     assert(cmd == USBMASS_IOCTL_GET_FRAGLIST);
-    if (f->fragments == 1 && outsize >= sizeof(bd_fragment_t)) {
-        ((bd_fragment_t *)out)->sector = 0x800;
-        ((bd_fragment_t *)out)->count = f->size / 512;
+    for (int i = 0; i < f->fragments && (i + 1) * sizeof(bd_fragment_t) <= outsize; i++) {
+        ((bd_fragment_t *)out)[i].sector = 0x800 + i * 0x10000;
+        ((bd_fragment_t *)out)[i].count = (f->size / 512 + f->fragments - 1) / f->fragments;
     }
     return f->fragments;
 }
@@ -365,7 +361,7 @@ static void reset(const char *name, int onPfs)
     readsOfCard = readFailAt = writes = shortWriteAt = abortAtWrite = abortAtVerifyRead = corruptCopy = 0;
     capsResult = reserveResult = verifyResult = VMC_ALLOC_V1;
     piocallocResult = closeFailCopy = renames = dirFail = dirOpens = syncs = syncResult = mapOverride = cardRemoved = backupRemoved = workerRuns = unlinkFail = unlinkLie = 0;
-    unreservedFragments = 7; /* written without a reservation, a file lands in pieces */
+    unreservedFragments = BDM_MAX_FRAGS + 7; /* written without a reservation, a file lands in pieces */
     semCount = 0;
     pending = NULL;
     genvmc_init(NULL);
@@ -377,7 +373,7 @@ static void reset(const char *name, int onPfs)
         original[i] = (unsigned char)(i * 7 + (i >> 9));
     memcpy(f->data, original, CARD);
     f->size = CARD;
-    f->fragments = 5;
+    f->fragments = BDM_MAX_FRAGS + 5;
 }
 static int same(const char *name)
 {
@@ -404,7 +400,7 @@ static int run(int sizeMb)
 static void unchanged(void)
 {
     CHECK(same(card), "the card keeps every byte under its own name");
-    CHECK(lookup(card)->fragments == 5, "the card is the original file");
+    CHECK(lookup(card)->fragments == BDM_MAX_FRAGS + 5, "the card is the original file");
     CHECK(lookup(copyName) == NULL, "no copy is left behind");
     CHECK(lookup(backupName) == NULL, "no backup is made");
     CHECK(cardRemoved == 0 && backupRemoved == 0, "no .bin or .bak was ever removed");
@@ -418,6 +414,10 @@ int main(void)
         CHECK(run(8) == VMC_REBUILD_DONE, "the rebuild completes");
         CHECK(same(card) && lookup(card)->fragments == 1 && lookup(card)->reserved, "the card is now the reserved one-piece copy, byte for byte");
         CHECK(vmcRebuildLayout(card, 8) == 1, "and the launch check maps it");
+        if (!onPfs) {
+            lookup(card)->fragments = BDM_MAX_FRAGS;
+            CHECK(vmcRebuildLayout(card, 8) == 1, "as many pieces as the table holds need no rebuild");
+        }
         CHECK(lookup(backupName) == NULL && backupRemoved == 0, "no .bak is ever made");
         CHECK(lookup(copyName) == NULL && cardRemoved == 1 && renames == 1, "no .new remains; the old card went once, after the checks");
         CHECK(onPfs ? syncs > 0 : syncs == 0, "the PFS rename is committed with a sync");

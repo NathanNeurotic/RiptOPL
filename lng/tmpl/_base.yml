@@ -540,7 +540,7 @@ gui_strings:
 - label: PARENLOCK_INVALID_PASSWORD
   string: Error - this password cannot be used.
 - label: ERR_VMC_FRAGMENTED_CONTINUE
-  string: VMC %s file is fragmented. Continue with Memory Card in slot %d?
+  string: VMC %s does not fit, the game's files are in too many fragments. Continue with Memory Card in slot %d?
 - label: AUDIO_SETTINGS
   string: Audio Settings
 - label: SFX
@@ -1209,7 +1209,7 @@ gui_strings:
 - label: VIEW_ALL
   string: Showing all favorites
 - label: VMC_FRAGMENTED_ON_CREATE
-  string: VMC created, but it is fragmented. Memory card emulation needs one unbroken file, so this VMC will be skipped at launch and the real card used instead. Free up space and make it again, or copy one in from another device.
+  string: VMC created, but the device stored it in more pieces than the native core can map, so it will be skipped at launch and the real card used instead. Free up space and make it again, or copy one in from another device.
 - label: KEYB_MOVE_CURSOR
   string: Move cursor
 - label: TITLECOLOR

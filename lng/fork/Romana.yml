@@ -352,7 +352,7 @@ translations:
   PARENLOCK_DISABLE_WARNING: Controlul parental a fost dezactivat.
   BUILD_DETAILS: 'Opțiuni de compilare:'
   PARENLOCK_INVALID_PASSWORD: Eroare - această parolă nu poate fi folosită.
-  ERR_VMC_FRAGMENTED_CONTINUE: Fișierul VMC %s este fragmentat. Continui cu cardul de memorie din slotul %d?
+  ERR_VMC_FRAGMENTED_CONTINUE: VMC %s nu încape, fișierele jocului sunt prea fragmentate. Continui cu cardul de memorie din slotul %d?
   AUDIO_SETTINGS: Setări audio
   SFX_VOLUME: Volum efecte sonore
   BOOT_SND_VOLUME: Volum sunet de pornire
@@ -389,7 +389,7 @@ translations:
   VIEW_PS1: Se afișează jocurile PS1 favorite
   VIEW_ELF: Se afișează ELF-urile favorite
   VIEW_ALL: Se afișează toate jocurile favorite
-  VMC_FRAGMENTED_ON_CREATE: VMC creat, dar este fragmentat. Emularea cardului de memorie are nevoie de un singur fișier continuu, așa că acest VMC va fi sărit la lansare și se va folosi cardul real. Eliberează spațiu și creează-l din nou sau copiază unul de pe alt dispozitiv.
+  VMC_FRAGMENTED_ON_CREATE: VMC a fost creat, dar dispozitivul l-a stocat în mai multe bucăți decât poate mapa nucleul nativ, deci va fi omis la lansare și se va folosi cardul real. Eliberează spațiu și creează-l din nou sau copiază unul de pe alt dispozitiv.
   KEYB_MOVE_CURSOR: Mută cursorul
   TITLECOLOR: Culoarea titlurilor jocurilor
   RA_CHECK_GAME: Verifică suportul RetroAchievements

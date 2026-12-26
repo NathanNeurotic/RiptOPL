@@ -23,8 +23,7 @@ public:
 private:
     // Δ9 (NHDDL parity): Neutrino's bd backend packs the ISO and BOTH -mc VMCs into ONE shared
     // 64-entry fragment table (BDM_MAX_FRAGS in neutrino's fhi_bd_config.h; fhi_config.c's
-    // backend_bd_add_file_fd errors past it). NOT OPL's BDM_MAX_FRAGS: same value today,
-    // different owner.
+    // backend_bd_add_file_fd errors past it). NOT OPL's BDM_MAX_FRAGS, which is the OPL core's own.
     static constexpr int kMaxFrags = 64;
 
     // Pre-count the same fragment budget Neutrino itself discovers only after its own IOP reset

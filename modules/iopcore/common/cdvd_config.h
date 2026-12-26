@@ -123,8 +123,8 @@ typedef char cdvdmanSettingsHttpAssertTotalSize[(sizeof(struct cdvdman_settings_
 // The EE fills an NFS block through struct cdvdman_settings_smb, then the export after it.
 typedef char cdvdmanSettingsNfsAssertExport[(offsetof(struct cdvdman_settings_nfs, nfs_export) == sizeof(struct cdvdman_settings_smb)) ? 1 : -1];
 
-#define BDM_MAX_FILES 1  // ISO
-#define BDM_MAX_FRAGS 64 // 64 * 8bytes = 512bytes
+#define BDM_MAX_FILES 3  // ISO, virtual memory card in slot 1, in slot 2
+#define BDM_MAX_FRAGS 66 // all files together: a game in 64 leaves one to each card. 12 bytes each
 
 struct cdvdman_fragfile
 {
@@ -138,6 +138,7 @@ struct cdvdman_settings_bdm
 
     // Fragmented files:
     // 0 = ISO
+    // 1 + slot = virtual memory card
     struct cdvdman_fragfile fragfile[BDM_MAX_FILES];
 
     // Device ID of the block device to bind to.

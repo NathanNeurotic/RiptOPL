@@ -157,7 +157,7 @@ check(fas.index("fetch_iop()") < fas.rindex("oplIGRShutdown(0)"), "the record is
 check("FREEZE_DIAG_SHUTDOWN_SKIPPED" in fas, "bind failure skips shutdown")
 check(core.count("budget_spent(start)") >= 3, "the bind retry loop also has a deadline")
 w = core[core.index("void FreezeDiag_Write(void)"):]
-check(w.index("LoadModule(\"rom0:MCMAN\"") < w.index("FlushCache(0)") < w.index("CopyToIop(") < w.index("LoadOPLModule(OPL_MODULE_ID_FREEZEDIAG") < w.index("Reset_Iop(\"\", 0)"),
+check(w.index("LoadModule(\"rom0:MCMAN\"") < w.index("FlushCache(0)") < w.index("CopyToIop(") < w.index("LoadOPLModule(OPL_MODULE_ID_FREEZEDIAG") < w.index("Restart_Iop()"),
       "ROM MCMAN, cache flushed before the DMA, record handed to freezediag.irx, then a clean IOP reboot")
 check("fio" not in core and "freeze_diag_format(" not in core, "ee_core carries no file client or formatter (stack budget)")
 irx = read("modules/iopcore/freezediag/freezediag.c")

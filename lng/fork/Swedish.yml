@@ -357,7 +357,7 @@ translations:
   VIEW_PS1: Visar stjärnmärkta PS1-spel
   VIEW_ELF: Visar stjärnmärkta ELF:er
   VIEW_ALL: Visar alla stjärnmärkta spel
-  VMC_FRAGMENTED_ON_CREATE: VMC skapad, men den är fragmenterad. Minneskortsemulering behöver en sammanhängande fil, så den här VMC:n hoppas över vid start och det riktiga kortet används i stället. Frigör utrymme och skapa den igen, eller kopiera in en från en annan enhet.
+  VMC_FRAGMENTED_ON_CREATE: VMC skapat, men enheten lagrade det i fler delar än den inbyggda kärnan kan hantera, så det hoppas över vid start och det riktiga kortet används. Frigör utrymme och skapa det igen, eller kopiera in ett från en annan enhet.
   KEYB_MOVE_CURSOR: Flytta markören
   TITLECOLOR: Färg på speltitlar
   RA_CHECK_GAME: Kontrollera RetroAchievements-stöd

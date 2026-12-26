@@ -325,6 +325,14 @@ Code credit:
     and the ShanWan 2563:0575 pad findings (github.com/Fgr-35/Modified-drivers-for-usb-controller-in-opl).
   - MrSlopster - the UDPFS server setting: found why a second UDPFS server on the network left the
     game list empty, and wrote and tested on a real PS2 the fix (issue #828, PR #834).
+  - gnaomo - the patches for the Japanese and Korean discs of Ratchet & Clank: Up Your Arsenal
+    (official OPL PR #1780).
+  - Viktor Rosvall (vruss) - the fix for games that read into uncached memory, such as Zeonic Front
+    (official OPL PR #1807).
+  - Kevin Joly (Kev-J) - found why Champions of Norrath (Europe) misses a folder of its disc, and
+    wrote the path table lookup ours follows (official OPL PR #1815).
+  - darkladark (dnunezx) - memory card files in several pieces on FAT32 and exFAT devices (official
+    OPL PR #1819).
 
 Cheat pack (the standard kit's CHT/cht.tar, tools/cheat_pack.py):
   - El_isra and the OPL-Widescreen-Cheats contributors - master codes and widescreen codes
@@ -398,6 +406,9 @@ row has no confirmed public profile):
   WizardDeliki         https://github.com/WizardDeliki
   mistys13             https://github.com/mistys13
   Pentaa555            https://github.com/Pentaa555
+  gnaomo               https://github.com/gnaomo
+  Viktor Rosvall       https://github.com/vruss
+  Kevin Joly           https://github.com/Kev-J
   Windows10User2       https://github.com/Windows10User2
   Rmarinho01           https://github.com/Rmarinho01
   Immersion95          https://github.com/Immersion95

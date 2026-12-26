@@ -5,6 +5,7 @@ code and the EE's real start/finish (src/vmcrebuild.c with bdmsupport.c's launch
 together. A card is written interleaved with other files so it lands in many pieces; the launch check
 calls it fragmented. With no 8 MiB run free the rebuild says so and changes nothing. With room, the
 card ends up as one extent with every byte the same, and no .bak copy of the old card is left behind.
+A card in a few pieces needs no rebuild: the pieces the launch gives the game hold its bytes in order.
 """
 from pathlib import Path
 import re
@@ -39,7 +40,8 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
 '''
 iop += genvmc[genvmc.index('static int genvmc_init(iop_device_t *dev)\n{'):genvmc.index('int _start(')]
 ee = rebuild[rebuild.index('static struct\n{'):]
-layout = function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
+limit = re.search(r'^#define BDM_MAX_FRAGS \d+', (root / 'modules/iopcore/common/cdvd_config.h').read_text(encoding='utf-8'), re.M).group(0)
+layout = limit + '\n' + function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
 
 program = r'''
 #include <assert.h>
@@ -189,7 +191,6 @@ static void ExitDeleteThread(void) {}
 #undef ioctl2
 
 /* ---- EE fileXio: the bdmfs ioctls the launch uses, and directory reads ---- */
-#define USBMASS_IOCTL_GET_LBA 1
 #define USBMASS_IOCTL_GET_FRAGLIST 2
 static int ee_open(const char *name, int flags) { assert(flags == O_RDONLY); return fs_open(name, flags); }
 static int ps2sdk_get_iop_fd(int fd) { return fd; }
@@ -197,11 +198,6 @@ static int fileXioIoctl2(int fd, int cmd, void *in, unsigned int insize, void *o
 {
     FIL *f = fs_fil(fd);
     (void)in; (void)insize;
-    if (cmd == USBMASS_IOCTL_GET_LBA) {
-        assert(outsize == sizeof(u64));
-        *(u64 *)out = clst2sect(f->obj.fs, f->obj.sclust) + device.sectorOffset;
-        return 0;
-    }
     assert(cmd == USBMASS_IOCTL_GET_FRAGLIST);
     return get_frag_list(f, out, outsize);
 }
@@ -240,7 +236,7 @@ static int fileXioDevctl(const char *name, int cmd, void *in, unsigned int insiz
 #undef rename
 #undef unlink
 
-static unsigned char pattern(unsigned int offset) { return (unsigned char)(offset * 13 + (offset >> 11)); }
+static unsigned char pattern(unsigned int offset) { return (unsigned char)(offset * 13 + (offset >> 11) + (offset >> 19)); }
 static int exists(const char *name) { FILINFO info; return f_stat(name, &info) == FR_OK; }
 static void verifyBytes(const char *name)
 {
@@ -262,6 +258,38 @@ static int fragments(const char *name)
     assert(f_close(&f) == FR_OK);
     return count;
 }
+/* A card written `step` bytes at a time between other files: it lands in many pieces. */
+static void writeCard(const char *path, unsigned int step)
+{
+    static unsigned char chunk[524288];
+    FIL card, filler; UINT written;
+    char name[32];
+    assert(f_open(&card, path, FA_CREATE_NEW | FA_WRITE) == FR_OK);
+    for (unsigned int offset = 0; offset < CARD; offset += step) {
+        for (unsigned int j = 0; j < step; j++)
+            chunk[j] = pattern(offset + j);
+        assert(f_write(&card, chunk, step, &written) == FR_OK && written == step);
+        assert(f_sync(&card) == FR_OK);
+        snprintf(name, sizeof(name), "0:/g%03u.bin", offset / step);
+        assert(f_open(&filler, name, FA_CREATE_NEW | FA_WRITE) == FR_OK);
+        assert(f_write(&filler, chunk, 65536, &written) == FR_OK && written == 65536);
+        assert(f_close(&filler) == FR_OK);
+    }
+    assert(f_close(&card) == FR_OK);
+}
+/* The pieces the launch check puts into the game's table, read straight from the disk. */
+static void verifyPieces(const char *name)
+{
+    bd_fragment_t table[BDM_MAX_FRAGS];
+    unsigned int offset = 0;
+    int count, fd = ee_open(name, O_RDONLY);
+    assert(bdmCheckNativeVmcLayout(fd, 8, (u64)-1, table, BDM_MAX_FRAGS, &count) == NATIVE_VMC_OK);
+    assert(fs_close(fd) == 0 && count > 1 && count == fragments(name));
+    for (int i = 0; i < count; i++)
+        for (u64 at = table[i].sector * 512; at < (table[i].sector + table[i].count) * 512 && offset < CARD; at++, offset++)
+            assert(disk[at] == pattern(offset));
+    assert(offset == CARD);
+}
 static int rebuildCard(void)
 {
     statusVMCparam_t status;
@@ -277,12 +305,9 @@ static int rebuildCard(void)
     return vmcRebuildFinish(status.VMC_error);
 }
 
-static void run(BYTE format)
+static void newDisk(BYTE format, FATFS *fs)
 {
-    FATFS fs; FIL card, filler; UINT written;
     unsigned char work[4096];
-    static unsigned char chunk[65536];
-    char name[32];
     MKFS_PARM options = {.fmt = format | FM_SFD, .n_fat = 1, .align = 1, .n_root = 512, .au_size = 512};
     memset(disk, 0, (size_t)sectors * 512);
     memset(&gVMCRebuild, 0, sizeof(gVMCRebuild));
@@ -290,22 +315,22 @@ static void run(BYTE format)
     semCount = 0;
     genvmc_init(NULL);
     assert(f_mkfs("0:", &options, work, sizeof(work)) == FR_OK);
-    assert(f_mount(&fs, "0:", 1) == FR_OK);
+    assert(f_mount(fs, "0:", 1) == FR_OK);
     assert(f_mkdir("0:/VMC") == FR_OK);
+}
 
-    /* A card written 64 KiB at a time between other files: it lands in many pieces. */
-    assert(f_open(&card, "0:/VMC/card.bin", FA_CREATE_NEW | FA_WRITE) == FR_OK);
-    for (unsigned int offset = 0, i = 0; offset < CARD; offset += sizeof(chunk), i++) {
-        for (unsigned int j = 0; j < sizeof(chunk); j++)
-            chunk[j] = pattern(offset + j);
-        assert(f_write(&card, chunk, sizeof(chunk), &written) == FR_OK && written == sizeof(chunk));
-        assert(f_sync(&card) == FR_OK);
-        snprintf(name, sizeof(name), "0:/g%03u.bin", i);
-        assert(f_open(&filler, name, FA_CREATE_NEW | FA_WRITE) == FR_OK);
-        assert(f_write(&filler, chunk, sizeof(chunk), &written) == FR_OK && written == sizeof(chunk));
-        assert(f_close(&filler) == FR_OK);
-    }
-    assert(f_close(&card) == FR_OK);
+static void run(BYTE format)
+{
+    FATFS fs; FIL filler;
+    char name[32];
+
+    newDisk(format, &fs);
+    writeCard("0:/VMC/card.bin", 524288);
+    verifyPieces("0:/VMC/card.bin");
+    assert(vmcRebuildLayout("0:/VMC/card.bin", 8) == 1); /* a few pieces: the launch takes it as it is */
+
+    newDisk(format, &fs);
+    writeCard("0:/VMC/card.bin", 65536);
     assert(fragments("0:/VMC/card.bin") > 100);
     verifyBytes("0:/VMC/card.bin");
     assert(vmcRebuildLayout("0:/VMC/card.bin", 8) == 0); /* the launch check: fragmented, so offered */
@@ -357,7 +382,7 @@ static void run(BYTE format)
     assert(fragments("0:/VMC/card.bin") == 1);
     verifyBytes("0:/VMC/card.bin");
     assert(f_mount(NULL, "0:", 0) == FR_OK);
-    printf("FatFs image: %s fragmented card refused without room, rebuilt to one extent with identical bytes, no backup left behind\n",
+    printf("FatFs image: %s card in a few pieces mapped as it is; one in too many refused without room, rebuilt to one extent with identical bytes, no backup left behind\n",
            format == FM_EXFAT ? "exFAT" : "FAT32");
 }
 

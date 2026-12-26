@@ -263,13 +263,7 @@ void FreezeDiag_Write(void)
     SifExitRpc();
 
     SifInitRpc(0);
-    while (!Reset_Iop("", 0)) {
-        ;
-    }
-    while (!SifIopSync()) {
-        ;
-    }
-    SifInitRpc(0);
+    Restart_Iop();
     SifInitIopHeap();
     LoadFileInit();
     sbv_patch_enable_lmb();

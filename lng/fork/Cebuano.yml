@@ -362,7 +362,7 @@ translations:
   VIEW_PS1: Gipakita ang paboritong PS1 nga dula
   VIEW_ELF: Gipakita ang paboritong ELF
   VIEW_ALL: Gipakita ang tanang paborito
-  VMC_FRAGMENTED_ON_CREATE: Nahimo ang VMC, apan fragmented kini. Kinahanglan sa memory card emulation ang usa ka padayon nga file, mao nga laktawan kining VMC sa paglansad ug ang tinuod nga card ang gamiton. Pagbakante og lugar ug himoa kini pag-usab, o kopyaha gikan sa laing device.
+  VMC_FRAGMENTED_ON_CREATE: Nahimo ang VMC, apan gitipigan kini sa device sa mas daghang piraso kaysa ma-map sa native core, mao nga laktawan kini sa launch ug ang tinuod nga card ang gamiton. Pagbakante og lugar ug himoa kini pag-usab, o kopyaha gikan sa laing device.
   KEYB_MOVE_CURSOR: Ibalhin ang cursor
   TITLECOLOR: Kolor sa titulo sa dula
   RA_CHECK_GAME: Susiha ang suporta sa RetroAchievements

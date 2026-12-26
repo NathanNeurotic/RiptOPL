@@ -516,15 +516,7 @@ full_reset:
     LoadFileExit(); // the short way may have bound it to the IOP that is about to reboot
 #endif
 
-    // Reseting IOP.
-    while (!Reset_Iop("", 0)) {
-        ;
-    }
-    while (!SifIopSync()) {
-        ;
-    }
-
-    SifInitRpc(0);
+    Restart_Iop();
     SifInitIopHeap();
     LoadFileInit();
     sbv_patch_enable_lmb();
@@ -607,13 +599,12 @@ reset_finished:
 }
 
 /*----------------------------------------------------------------------------------------*/
-/* Reset IOP. This function replaces SifIopReset from the PS2SDK                          */
+/* Reset IOP, without an image. This function replaces SifIopReset from the PS2SDK        */
 /*----------------------------------------------------------------------------------------*/
-int Reset_Iop(const char *arg, int mode)
+int Reset_Iop(void)
 {
     static SifCmdResetData_t reset_pkt __attribute__((aligned(64)));
     struct t_SifDmaTransfer dmat;
-    int arglen;
 
     /*    SifStopDma();        For the sake of IGR (Which uses this function), don't disable SIF0 (IOP -> EE)
                 because some games will be still spamming DMA transfers across SIF0 when IGR is invoked.
@@ -627,18 +618,10 @@ int Reset_Iop(const char *arg, int mode)
                 That caused SifSetDChain() to be run ASAP, which re-enables SIF0.
                 I don't find that a good workaround because it may result in a timing problem.    */
 
-    for (arglen = 0; arg != NULL && arglen < (int)sizeof(reset_pkt.arg) - 1 && arg[arglen] != '\0'; arglen++)
-        reset_pkt.arg[arglen] = arg[arglen];
-    if (arg != NULL && arg[arglen] != '\0')
-        return 0; // never submit a truncated reset command
-    reset_pkt.arg[arglen] = '\0';
-
     _iop_reboot_count++; // increment reboot counter to allow RPC clients to detect unbinding!
 
     reset_pkt.header.psize = sizeof reset_pkt; // dsize is not initialized (and not processed, even on the IOP).
     reset_pkt.header.cid = SIF_CMD_RESET_CMD;
-    reset_pkt.arglen = arglen;
-    reset_pkt.mode = mode;
 
     dmat.src = &reset_pkt;
     dmat.dest = (void *)SifGetReg(SIF_SYSREG_SUBADDR);
@@ -664,4 +647,16 @@ int Reset_Iop(const char *arg, int mode)
     EIntr();
 
     return 1;
+}
+
+// Reset the IOP, wait until it is up again with only the ROM's own modules, and connect to it
+void Restart_Iop(void)
+{
+    while (!Reset_Iop()) {
+        ;
+    }
+    while (!SifIopSync()) {
+        ;
+    }
+    SifInitRpc(0);
 }

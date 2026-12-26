@@ -11,7 +11,8 @@
 #define IOPMGR_H
 
 int New_Reset_Iop(const char *arg, int arglen);
-int Reset_Iop(const char *arg, int flag);
+int Reset_Iop(void);
+void Restart_Iop(void);
 #ifdef RETROACHIEVEMENTS
 #include "../../modules/network/common/ra_snap.h"
 extern unsigned int ra_marks[RA_MARKS];

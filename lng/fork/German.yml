@@ -346,7 +346,7 @@ translations:
   VIEW_PS1: Zeige PS1-Lieblingsspiele
   VIEW_ELF: Zeige Lieblings-ELFs
   VIEW_ALL: Zeige alle Lieblingsspiele
-  VMC_FRAGMENTED_ON_CREATE: VMC erstellt, aber fragmentiert. Die Speicherkartenemulation braucht eine zusammenhängende Datei, also wird diese VMC beim Start übersprungen und die echte Karte benutzt. Mach Platz frei und erstelle sie neu, oder kopiere eine von einem anderen Gerät.
+  VMC_FRAGMENTED_ON_CREATE: Die VMC wurde erstellt, aber auf dem Gerät in mehr Fragmenten gespeichert, als der native Core abbilden kann. Sie wird beim Start übersprungen und stattdessen die echte Karte verwendet. Mach Platz frei und erstelle sie neu, oder kopiere eine von einem anderen Gerät.
   KEYB_MOVE_CURSOR: Cursor bewegen
   TITLECOLOR: Farbe des Spieltitels
   RA_CHECK_GAME: RetroAchievements-Unterstützung prüfen

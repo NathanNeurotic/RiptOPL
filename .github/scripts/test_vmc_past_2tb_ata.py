@@ -4,7 +4,7 @@
 Compiles the in-game path of a VMC write on the internal drive: mcemu's
 DeviceWritePage/DeviceWritePages/DeviceReadPage (modules/mcemu/device-bdm.c),
 cdvdman's bdm_writeSector/bdm_readSector (modules/iopcore/cdvdman/device-bdm.c)
-and the core's ATA driver (ata_bd_write/ata_bd_read, ata_device_sector_io_internal
+with the card's place in the launch's fragment table, and the core's ATA driver (ata_bd_write/ata_bd_read, ata_device_sector_io_internal
 and sceAtaExecCmd in modules/iopcore/cdvdman/atad.c). Register stores go to a
 mock drive that latches them as an ATA device does: a second write to an
 address register keeps the first byte as bits 24-47. The drive decodes the
@@ -34,14 +34,15 @@ def function(source, signature):
 atad = (ROOT / "modules/iopcore/cdvdman/atad.c").read_text(encoding="utf-8")
 cdvdman = (ROOT / "modules/iopcore/cdvdman/device-bdm.c").read_text(encoding="utf-8")
 mcemu = (ROOT / "modules/mcemu/device-bdm.c").read_text(encoding="utf-8")
+defrag = (ROOT / "modules/bdm/libbdm/src/bd_defrag.c").read_text(encoding="utf-8")
 mcemu_utils = (ROOT / "modules/mcemu/mcemu_utils.h").read_text(encoding="utf-8")
 launch = (ROOT / "src/sources/bdmlaunch.cpp").read_text(encoding="utf-8")
 
-# mcemu reaches cdvdman through an import: both sides must declare the same 64-bit sector argument.
+# mcemu reaches cdvdman through an import: both sides must declare the same slot and sector in the card.
 for name in ("bdm_readSector", "bdm_writeSector"):
     imported = re.search(r"\nint %s\(([^)]*)\);" % name, mcemu_utils).group(1)
     exported = re.search(r"\nint %s\(([^)]*)\)\n\{" % name, cdvdman).group(1)
-    assert imported == exported and imported.startswith("u64 lba,"), (name, imported, exported)
+    assert imported == exported and imported.startswith("int slot, u32 sector,"), (name, imported, exported)
 
 # The launch refuses a VMC from the first sector 28-bit commands cannot reach (checked below).
 limit = function(launch, "static u64 bdmNativeVmcLimit(")
@@ -70,8 +71,10 @@ ata, stores = re.subn(r"ata_hwport->(r_\w+) = ([^;]+);", r"drive_store(DRIVE_\1,
 assert stores == 13, stores
 
 glue = "\n".join([
-    function(cdvdman, "int bdm_readSector(u64 lba,"),
-    function(cdvdman, "int bdm_writeSector(u64 lba,"),
+    function(defrag, "int bd_defrag_read("),
+    function(defrag, "int bd_defrag_write("),
+    function(cdvdman, "int bdm_readSector(int slot,"),
+    function(cdvdman, "int bdm_writeSector(int slot,"),
     function(mcemu, "int DeviceWritePage("),
     function(mcemu, "int DeviceWritePages("),
     function(mcemu, "int DeviceReadPage("),
@@ -88,8 +91,10 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef uint64_t u64;
 typedef int32_t s32;
+#include "cdvd_config.h"
 #define DPRINTF(...) ((void)0)
 #define M_PRINTF(...) ((void)0)
+#define M_DEBUG(...) ((void)0)
 
 /* ATA command codes and the LBA select bit, as in ps2sdk's atahw.h. */
 #define ATA_C_DEVICE_RESET 0x08
@@ -178,11 +183,19 @@ static void cdvdman_vmc_io_end(void) {}
 struct block_device
 {
     int devNr;
+    unsigned int sectorSize;
     int (*read)(struct block_device *bd, u64 sector, void *buffer, u16 count);
     int (*write)(struct block_device *bd, u64 sector, const void *buffer, u16 count);
 };
 static struct block_device *g_bd;
-static struct { int active; u64 stsec; } vmcSpec[2];
+static struct cdvdman_settings_bdm cdvdman_settings;
+
+/* A whole 8 MB card in one piece, as the launch enters it: after the game's one piece, card 1 before card 2. */
+static void place(int slot, u64 sector)
+{
+    cdvdman_settings.fragfile[1 + slot] = (struct cdvdman_fragfile){.frag_start = 1 + slot, .frag_count = 1};
+    cdvdman_settings.frags[1 + slot] = (bd_fragment_t){.sector = sector, .count = 16384};
+}
 '''
 
 MAIN = r'''
@@ -201,14 +214,14 @@ static void expect(const char *what, u64 lba, u32 count, unsigned int command)
 
 int main(void)
 {
-    static struct block_device ata = {0, ata_bd_read, ata_bd_write};
+    static struct block_device ata = {0, 512, ata_bd_read, ata_bd_write};
     static u8 page[512], block[16 * 512];
 
     g_bd = &ata;
     lba_48bit = 1;
 
     /* A card whose first sector is the last one below 2 TiB: its second page is sector 2^32. */
-    vmcSpec[0].stsec = 0xFFFFFFFFULL;
+    place(0, 0xFFFFFFFFULL);
     assert(DeviceWritePage(0, page, 0) == 1);
     expect("write below 2 TiB", 0xFFFFFFFFULL, 1, ATA_C_WRITE_DMA_EXT);
     assert(DeviceWritePage(0, page, 1) == 1);
@@ -217,23 +230,23 @@ int main(void)
     expect("read at 2 TiB", 0x100000000ULL, 1, ATA_C_READ_DMA_EXT);
 
     /* Slot 2, every address byte different, a 16-page erase block in one command. */
-    vmcSpec[1].stsec = 0xABCDEF123456ULL;
+    place(1, 0xABCDEF123456ULL);
     assert(DeviceWritePages(1, block, 7, 16) == 1);
     expect("block write, all bytes", 0xABCDEF12345DULL, 16, ATA_C_WRITE_DMA_EXT);
 
     /* An 8 TB drive (15,628,053,168 sectors) with an 8 MB card ending on its last sector. */
-    vmcSpec[0].stsec = 15628053168ULL - 16384;
+    place(0, 15628053168ULL - 16384);
     assert(DeviceWritePage(0, page, 16383) == 1);
     expect("last page of an 8 TB drive", 15628053167ULL, 1, ATA_C_WRITE_DMA_EXT);
 
     /* The largest 48-bit sector. */
-    vmcSpec[0].stsec = (1ULL << 48) - 1;
+    place(0, (1ULL << 48) - 1);
     assert(DeviceReadPage(0, page, 0) == 1);
     expect("last 48-bit sector", (1ULL << 48) - 1, 1, ATA_C_READ_DMA_EXT);
 
     /* 48-bit support not confirmed: 28-bit commands reach 2^28 - 1, and 2^28 lands on sector 0. */
     lba_48bit = 0;
-    vmcSpec[0].stsec = (1ULL << 28) - 1;
+    place(0, (1ULL << 28) - 1);
     assert(DeviceWritePage(0, page, 0) == 1);
     expect("28-bit, last reachable sector", (1ULL << 28) - 1, 1, ATA_C_WRITE_DMA);
     assert(DeviceWritePage(0, page, 1) == 1);
@@ -248,7 +261,11 @@ with tempfile.TemporaryDirectory() as tmp:
     source = Path(tmp) / "vmc_past_2tb_ata.c"
     exe = Path(tmp) / "vmc_past_2tb_ata"
     source.write_text(HARNESS + ata + "\n" + glue + "\n" + MAIN, encoding="utf-8")
-    subprocess.run(["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-o", str(exe), str(source)], check=True)
+    (Path(tmp) / "tamtypes.h").write_text("/* the types are in HARNESS */\n", encoding="utf-8")
+    (Path(tmp) / "usbhdfsd-common.h").write_text(
+        "typedef struct bd_fragment { u64 sector; u32 count; } __attribute__((packed)) bd_fragment_t;\n", encoding="utf-8")
+    subprocess.run(["gcc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-sign-compare", "-I", tmp,
+                    "-I", str(ROOT / "modules/iopcore/common"), "-o", str(exe), str(source)], check=True)
     subprocess.run([str(exe)], check=True, timeout=15)
 
 print("VMC past 2 TiB, internal drive: 48-bit sectors exact to 2^48 - 1; 28-bit wraps at 2^28, where the launch stops")

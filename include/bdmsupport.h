@@ -1,6 +1,7 @@
 #ifndef __BDM_SUPPORT_H
 #define __BDM_SUPPORT_H
 
+#include <usbhdfsd-common.h> // bd_fragment_t
 #include "include/iosupport.h"
 
 #define BDM_MODE_UPDATE_DELAY MENU_UPD_DELAY_GENREFRESH
@@ -14,7 +15,6 @@ constexpr int BDM_PS1_SCAN_RETRY_MAX = 15;
 typedef struct
 {
     int active;       /* Activation flag */
-    u64 start_sector; /* Start sector of vmc file */
     int flags;        /* Card flag */
     vmc_spec_t specs; /* Card specifications */
 } bdm_vmc_infos_t;
@@ -165,8 +165,9 @@ int bdmIsReadOnlyPath(const char *path);           // 1 if a "massN:..." path is
 bool bdmNetRequiresExplicitOpl(int protocol);
 int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol);
 int bdmDefaultCoreForMode(int mode);
-// Native-core verdict (NATIVE_VMC_*) on an open VMC: one extent covering the card, below sector `limit`.
-int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, u64 *start_lba, int *fragments);
+// Native-core verdict (NATIVE_VMC_*) on an open VMC: its fragments, put into `frags`, cover the card below sector `limit`.
+// `fragments` is the file's total; with NATIVE_VMC_FRAGMENTED there are more than `max_frags`.
+int bdmCheckNativeVmcLayout(int iop_fd, int size_mb, u64 limit, bd_fragment_t *frags, int max_frags, int *fragments);
 
 // Re-evaluate every BDM device's presence + page visibility on the next refresh (bumps the latch
 // generation). Call after a device-enable toggle so a latched-hidden tab re-shows without a replug.

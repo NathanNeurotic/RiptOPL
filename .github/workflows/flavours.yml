@@ -120,6 +120,12 @@ jobs:
           python3 .github/scripts/test_ilink_readiness.py
           python3 .github/scripts/test_ps2_logo_validation.py
           python3 .github/scripts/test_save_icon_set.py
+      - name: Check the game fixes from official OPL (Up Your Arsenal, Zeonic Front, Champions of Norrath)
+        run: |
+          python3 .github/scripts/test_uya_regions.py
+          python3 .github/scripts/test_readee_segment.py
+          python3 .github/scripts/test_path_table_dirs.py
+          python3 .github/scripts/test_iso9660_records.py
       - name: Check both i.LINK drivers (bus reset, LOGIN, retries, status matching, SCSI) and the POPStarter pair
         run: |
           for t in .github/scripts/test_ilink_*.py .github/scripts/test_bdma_stale_pair.py \
