@@ -17,6 +17,7 @@ sysclib_IMPORTS_start
 I_memset
 I_memcmp
 I_memcpy
+I_memmove
 I_strcmp
 I_strcpy
 I_strlen

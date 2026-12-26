@@ -146,6 +146,16 @@ int main(void)
     index_()[21] = (index_()[20] & 0x7FFFFFFF) + 4096; /* block 20 claims 4 KiB */
     index_()[22] = index_()[21] + 2048;
     CHECK(ziso_read_sector(buf, 20, 1) == 0, "a block larger than the sector is a failed read");
+    build(0, 2048);
+    {
+        /* Multi-sector read whose aggregate fits 2*2048, but block 21 alone exceeds 2048 bytes:
+           decoding block 20 would overwrite unread input bytes of block 21. */
+        u32 pos = index_()[20] & 0x7FFFFFFF;
+        index_()[20] = pos;
+        index_()[21] = (pos + 100) | 0x80000000;
+        index_()[22] = pos + 4000;
+        CHECK(ziso_read_sector(buf, 20, 2) == 0, "a later block larger than 2048 bytes in a multi-sector slice fails");
+    }
 
     /* Undersized raw block: must fail instead of leaving stale bytes in buf */
     build(0, 2048);

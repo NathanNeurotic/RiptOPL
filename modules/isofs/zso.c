@@ -76,11 +76,14 @@ static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
     u32 o_start = (ziso_idx_cache[cur_block - ziso_idx_start_block] & 0x7FFFFFFF);
     u32 o_end = (ziso_idx_cache[cur_block + count - ziso_idx_start_block] & 0x7FFFFFFF);
 
-    // A corrupt or truncated index could place the compressed data outside the buffer: the offsets must
-    // not decrease, and the blocks must fit the count * 2048 bytes the caller provides (a block is stored
-    // in at most the 2048 bytes it decodes to). Checked before the subtraction is trusted as a size.
+    // A corrupt or truncated index could place the compressed data outside the buffer, or let an early
+    // decoded sector overwrite a later unread block: offsets must not decrease, and every individual
+    // block must fit in at most the 2048 bytes it decodes to. Checked before trusting any subtraction.
+    const u32 max_block_units = 2048U >> ziso_align;
     for (unsigned int i = 1; i <= count; i++) {
-        if ((ziso_idx_cache[cur_block - ziso_idx_start_block + i] & 0x7FFFFFFF) < (ziso_idx_cache[cur_block - ziso_idx_start_block + i - 1] & 0x7FFFFFFF))
+        u32 prev = ziso_idx_cache[cur_block - ziso_idx_start_block + i - 1] & 0x7FFFFFFF;
+        u32 next = ziso_idx_cache[cur_block - ziso_idx_start_block + i] & 0x7FFFFFFF;
+        if (next < prev || next - prev > max_block_units)
             return 0;
     }
     if (o_end - o_start > (count * 2048) >> ziso_align)
@@ -113,15 +116,8 @@ static int ziso_read_slice(u8 *addr, u32 lsn, unsigned int count)
         } else {
             if (b_size < 2048)
                 return -1; // raw block must supply a full sector
-            // move block to its correct position without memmove (isofs does not import it)
-            if (addr != c_buff) {
-                if (c_buff < addr + 2048) {
-                    memcpy(ziso_tmp_buf, c_buff, 2048);
-                    memcpy(addr, ziso_tmp_buf, 2048);
-                } else {
-                    memcpy(addr, c_buff, 2048);
-                }
-            }
+            if (addr != c_buff)
+                memmove(addr, c_buff, 2048);
         }
 
         cur_block++;

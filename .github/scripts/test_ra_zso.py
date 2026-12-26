@@ -135,6 +135,7 @@ images = (
     ('badlz4.zso', zso(0, overrides={24: (b'\xf0' + b'\xff' * 8 + b'\x00', False)}), '-5  00000000'),
     ('shortraw.zso', zso(0, overrides={24: (b'\x42', True)}), '-5  00000000'),
     ('truncblock.zso', zso(0, overrides={24: (b'\xf0\xff', False)}), '-5  00000000'),
+    ('oversize_second.zso', zso(0, overrides={24: (pack(bytes(2048), 1), False), 25: (bytes(3000), True)}), '-5  00000000'),
 )
 
 with tempfile.TemporaryDirectory(prefix='ra-zso-') as work:
