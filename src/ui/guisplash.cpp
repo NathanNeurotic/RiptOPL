@@ -25,41 +25,274 @@ BootSplash gSplash;
 // How far ABOVE the vertical centre the boot logo (static splash and animated frames alike) sits.
 // The version line follows it, so the whole boot block moves together; the status line stays
 // anchored near the bottom edge.
-constexpr int BOOT_LOGO_RISE = 100;
+constexpr int BOOT_LOGO_RISE = 60;
 
-// Boot logo glow: a soft halo breathes around the logo. The halo is the logo redrawn at low alpha around its
-// own position -- eight taps 2 px out and four 5 px out -- so it follows the letter shapes with no extra asset.
-// The halo is tinted with the theme's selected-text colour, so it follows the user's colour settings (the white
-// logo texture takes the tint; the logo itself stays white). One cycle is BOOT_LOGO_GLOW_PERIOD frames (~2 s at 60 Hz); the pulse is a raised cosine, so it eases in and
-// out instead of stepping. `alpha` is the greeting's fade alpha (0..0x80): the glow fades with the splash.
-constexpr int BOOT_LOGO_GLOW_PERIOD = 120;
-constexpr float BOOT_LOGO_GLOW_MIN = 0.15f; // halo strength at the dim end of the pulse
-constexpr float BOOT_LOGO_GLOW_TAP = 0.16f; // per-tap alpha at full pulse, as a fraction of `alpha`
+// Boot logo center-out laser pulse + dual-wing specular reflection.
+// The static logo PNG has its baked-in center starburst removed so the logo rests in sleek dark
+// brushed chrome with a quiet divider hairline, making each center ignition and outward reflection
+// sweep dramatically visible on PS2 GS at 60 FPS:
+//   1) Base logo modulated to dark brushed chrome so the additive flash has >2x headroom up to white.
+//   2) Additive UV-matched Gouraud triangle grid textured with the logo itself (Cs * As + Cd),
+//      masking the outward reflection wave + luminous cooling wake strictly to the logo silhouette.
+//   3) Untextured additive Gouraud diamonds for center starburst ignition, expanding divider laser,
+//      and outward twin sparks.
+constexpr int BOOT_LOGO_PULSE_PERIOD = 104;   // ~1.73 s at 60 Hz
+constexpr int BOOT_LOGO_IGNITE_START = 4;     // brief dormant beat before ignition
+constexpr int BOOT_LOGO_ACTIVE_FRAMES = 84;   // ~1.40 s active ignition + sweep + cooling wake
+constexpr float BOOT_LOGO_STAR_NORM_Y = 81.0f / 122.0f; // divider center Y in 480x122 logo0.png
+
+static int clampByte(int v)
+{
+    return v < 0 ? 0 : (v > 255 ? 255 : v);
+}
+
+static void emitAdditiveDiamond(float *xy, u64 *colors, int *triCount, int maxTris,
+                                float cx, float cy, float rx, float ry,
+                                int r, int g, int b, int alpha)
+{
+    if (*triCount + 4 > maxTris || rx <= 0.5f || ry <= 0.5f || alpha <= 0)
+        return;
+    if (r <= 0 && g <= 0 && b <= 0)
+        return;
+
+    const u64 centerCol = GS_SETREG_RGBA(clampByte(r), clampByte(g), clampByte(b), alpha);
+    const u64 edgeCol = GS_SETREG_RGBA(0, 0, 0, 0);
+    const float px[4] = {cx, cx + rx, cx, cx - rx};
+    const float py[4] = {cy - ry, cy, cy + ry, cy};
+
+    for (int i = 0; i < 4; i++) {
+        int next = (i + 1) & 3;
+        int t = (*triCount)++;
+        float *p = &xy[t * 6];
+        u64 *c = &colors[t * 3];
+        p[0] = cx;
+        p[1] = cy;
+        p[2] = px[i];
+        p[3] = py[i];
+        p[4] = px[next];
+        p[5] = py[next];
+        c[0] = centerCol;
+        c[1] = edgeCol;
+        c[2] = edgeCol;
+    }
+}
 
 void BootSplash::drawLogo(GSTEXTURE *logo, int cx, int cy, int alpha)
 {
-    static const signed char inner[8][2] = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {2, 2}, {-2, 2}, {2, -2}, {-2, -2}};
-    static const signed char outer[4][2] = {{5, 0}, {-5, 0}, {0, 5}, {0, -5}};
+    if (alpha <= 0 || logo->Width <= 0 || logo->Height <= 0)
+        return;
 
-    const float phase = (float)(guiFrameId % BOOT_LOGO_GLOW_PERIOD) * (6.2831853f / BOOT_LOGO_GLOW_PERIOD);
-    const float pulse = 0.5f - 0.5f * cosf(phase); // 0..1..0, zero slope at both ends
-    const float strength = BOOT_LOGO_GLOW_MIN + (1.0f - BOOT_LOGO_GLOW_MIN) * pulse;
+    const bool dormantBoot = (guiFrameId == 0);
+    const int cycleFrame = (int)(guiFrameId % BOOT_LOGO_PULSE_PERIOD);
+    const bool active = !dormantBoot && cycleFrame >= BOOT_LOGO_IGNITE_START &&
+                        cycleFrame < (BOOT_LOGO_IGNITE_START + BOOT_LOGO_ACTIVE_FRAMES);
+    const float t = active ? (float)(cycleFrame - BOOT_LOGO_IGNITE_START) / (float)BOOT_LOGO_ACTIVE_FRAMES : 1.0f;
 
-    // selTextColor is packed RGBA with 0..0xFF components; texture modulation is 0x80 = 1.0, so halve them.
-    const u64 tint = gTheme->selTextColor;
-    const int tr = (int)(tint & 0xFF) >> 1, tg = (int)((tint >> 8) & 0xFF) >> 1, tb = (int)((tint >> 16) & 0xFF) >> 1;
+    const float drawW = (float)rmWideScale(logo->Width);
+    const float drawH = (float)logo->Height;
+    const float x0 = (float)cx - drawW * 0.5f;
+    const float y0 = (float)cy - drawH * 0.5f;
+    const float xScale = drawW / (float)logo->Width;
+    const float starX = (float)cx;
+    const float starY = y0 + drawH * BOOT_LOGO_STAR_NORM_Y;
+    const float uvPad = (logo->Filter == GS_FILTER_LINEAR && logo->Width > 1 && logo->Height > 1) ? 0.5f : 0.0f;
+    const float u0 = uvPad;
+    const float u1 = (float)logo->Width - uvPad;
+    const float v0 = uvPad;
+    const float v1 = (float)logo->Height - uvPad;
 
-    int tapAlpha = (int)((float)alpha * strength * BOOT_LOGO_GLOW_TAP);
-    if (tapAlpha > 0) {
-        u64 color = GS_SETREG_RGBA(tr, tg, tb, tapAlpha);
-        for (int i = 0; i < 8; i++)
-            rmDrawPixmap(logo, cx + inner[i][0], cy + inner[i][1], ALIGN_CENTER, logo->Width, logo->Height, SCALING_RATIO, color, 0);
-        color = GS_SETREG_RGBA(tr, tg, tb, tapAlpha >> 1);
-        for (int i = 0; i < 4; i++)
-            rmDrawPixmap(logo, cx + outer[i][0], cy + outer[i][1], ALIGN_CENTER, logo->Width, logo->Height, SCALING_RATIO, color, 0);
+    // Pass 1: moodier dark brushed-chrome base so the reflection wave creates a dramatic >2x flash. Triangles
+    // with the wave's own corners: a pixmap is cut to whole pixels, and the wave would sit a line off in NTSC.
+    const float lxy[2 * 6] = {x0, y0, x0 + drawW, y0, x0 + drawW, y0 + drawH, x0, y0, x0 + drawW, y0 + drawH, x0, y0 + drawH};
+    const float luv[2 * 6] = {u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1};
+    const u64 dark = GS_SETREG_RGBA(0x38, 0x3F, 0x4C, alpha);
+    const u64 lcol[2 * 3] = {dark, dark, dark, dark, dark, dark};
+    rmDrawBlendedTriangles(logo, 2, lxy, luv, lcol);
+
+    // Pass 2: masked center-out dual-wing specular flash + luminous cooling wake (24 cols x 2 rows).
+    if (active) {
+        constexpr int COLS = 24;
+        constexpr int ROWS = 2;
+        constexpr int MAX_WAVE_TRIS = COLS * ROWS * 2;
+        const float rowY[ROWS + 1] = {0.0f, BOOT_LOGO_STAR_NORM_Y, 1.0f};
+        const float waveR = t * 1.32f;
+        const float waveEnv = powf(sinf(t * 3.14159265f), 0.55f);
+
+        float vx[ROWS + 1][COLS + 1];
+        float vy[ROWS + 1][COLS + 1];
+        float vu[ROWS + 1][COLS + 1];
+        float vv[ROWS + 1][COLS + 1];
+        u64 vc[ROWS + 1][COLS + 1];
+        unsigned char vlit[ROWS + 1][COLS + 1];
+
+        for (int r = 0; r <= ROWS; r++) {
+            const float ny = rowY[r];
+            const float dy = fabsf(ny - BOOT_LOGO_STAR_NORM_Y) * 2.0f;
+            const float py = y0 + ny * drawH;
+            const float pv = v0 + ny * (v1 - v0);
+            for (int c = 0; c <= COLS; c++) {
+                const float nx = (float)c / (float)COLS;
+                const float dx = fabsf(nx - 0.5f) * 2.0f;
+                const float radial = dx + 0.16f * dy;
+
+                float outerWave = 1.0f - fabsf(radial - waveR) / 0.30f;
+                if (outerWave < 0.0f)
+                    outerWave = 0.0f;
+                float coreWave = 1.0f - fabsf(radial - waveR) / 0.095f;
+                if (coreWave < 0.0f)
+                    coreWave = 0.0f;
+                float trailWave = 1.0f - fabsf(radial - (waveR - 0.19f)) / 0.06f;
+                if (trailWave < 0.0f)
+                    trailWave = 0.0f;
+
+                float wake = 0.0f;
+                if (radial < waveR) {
+                    wake = 1.0f - (waveR - radial) / 0.72f;
+                    if (wake < 0.0f)
+                        wake = 0.0f;
+                    wake *= (1.0f - t) * 0.65f;
+                }
+
+                const float fr = (0.36f * outerWave + 1.35f * coreWave + 0.62f * trailWave) * waveEnv + 0.42f * wake;
+                const float fg = (0.92f * outerWave + 1.50f * coreWave + 0.88f * trailWave) * waveEnv + 0.56f * wake;
+                const float fb = (1.30f * outerWave + 1.60f * coreWave + 1.08f * trailWave) * waveEnv + 0.72f * wake;
+
+                const int cr = clampByte((int)(fr * 128.0f));
+                const int cg = clampByte((int)(fg * 128.0f));
+                const int cb = clampByte((int)(fb * 128.0f));
+
+                vx[r][c] = x0 + nx * drawW;
+                vy[r][c] = py;
+                vu[r][c] = u0 + nx * (u1 - u0);
+                vv[r][c] = pv;
+                vc[r][c] = GS_SETREG_RGBA(cr, cg, cb, alpha);
+                vlit[r][c] = (cr | cg | cb) != 0 ? 1 : 0;
+            }
+        }
+
+        float wxy[MAX_WAVE_TRIS * 6];
+        float wuv[MAX_WAVE_TRIS * 6];
+        u64 wcol[MAX_WAVE_TRIS * 3];
+        int triCount = 0;
+
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                if (!vlit[r][c] && !vlit[r][c + 1] && !vlit[r + 1][c] && !vlit[r + 1][c + 1])
+                    continue;
+                int t0 = triCount++;
+                float *p0 = &wxy[t0 * 6];
+                float *q0 = &wuv[t0 * 6];
+                u64 *k0 = &wcol[t0 * 3];
+                p0[0] = vx[r][c];
+                p0[1] = vy[r][c];
+                p0[2] = vx[r][c + 1];
+                p0[3] = vy[r][c + 1];
+                p0[4] = vx[r + 1][c + 1];
+                p0[5] = vy[r + 1][c + 1];
+                q0[0] = vu[r][c];
+                q0[1] = vv[r][c];
+                q0[2] = vu[r][c + 1];
+                q0[3] = vv[r][c + 1];
+                q0[4] = vu[r + 1][c + 1];
+                q0[5] = vv[r + 1][c + 1];
+                k0[0] = vc[r][c];
+                k0[1] = vc[r][c + 1];
+                k0[2] = vc[r + 1][c + 1];
+
+                int t1 = triCount++;
+                float *p1 = &wxy[t1 * 6];
+                float *q1 = &wuv[t1 * 6];
+                u64 *k1 = &wcol[t1 * 3];
+                p1[0] = vx[r][c];
+                p1[1] = vy[r][c];
+                p1[2] = vx[r + 1][c + 1];
+                p1[3] = vy[r + 1][c + 1];
+                p1[4] = vx[r + 1][c];
+                p1[5] = vy[r + 1][c];
+                q1[0] = vu[r][c];
+                q1[1] = vv[r][c];
+                q1[2] = vu[r + 1][c + 1];
+                q1[3] = vv[r + 1][c + 1];
+                q1[4] = vu[r + 1][c];
+                q1[5] = vv[r + 1][c];
+                k1[0] = vc[r][c];
+                k1[1] = vc[r + 1][c + 1];
+                k1[2] = vc[r + 1][c];
+            }
+        }
+
+        if (triCount > 0)
+            rmDrawAdditiveTriangles(logo, triCount, wxy, wuv, wcol);
     }
 
-    rmDrawPixmap(logo, cx, cy, ALIGN_CENTER, logo->Width, logo->Height, SCALING_RATIO, GS_SETREG_RGBA(0x80, 0x80, 0x80, alpha), 0);
+    // Pass 3: untextured additive starburst ignition + expanding divider laser + outward twin sparks.
+    if (dormantBoot)
+        return;
+
+    constexpr int MAX_FLARE_TRIS = 40;
+    float fxy[MAX_FLARE_TRIS * 6];
+    u64 fcol[MAX_FLARE_TRIS * 3];
+    int flareTris = 0;
+
+    if (active) {
+        float ign = 1.0f - fabsf(t - 0.14f) / 0.28f;
+        if (ign < 0.0f)
+            ign = 0.0f;
+        const float starPower = ign * 1.45f;
+        const float beamEnv = sinf(t * 3.14159265f);
+        float beamGrow = t * 2.1f;
+        if (beamGrow > 1.0f)
+            beamGrow = 1.0f;
+        const float beamRx = (12.0f + 226.0f * beamGrow) * xScale;
+        const float beamPower = (starPower > beamEnv * 0.85f) ? starPower : (beamEnv * 0.85f);
+        const float sparkScale = 0.65f + 0.70f * ign;
+
+        // Expanding horizontal laser beam drawing out along the previously quiet divider hairline
+        emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, starX, starY,
+                            beamRx, 3.6f * sparkScale,
+                            (int)(55.0f * beamPower), (int)(205.0f * beamPower), (int)(255.0f * beamPower), alpha);
+        emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, starX, starY,
+                            beamRx * 0.55f, 1.9f * sparkScale,
+                            (int)(225.0f * beamPower), (int)(250.0f * beamPower), (int)(255.0f * beamPower), alpha);
+
+        // Center starburst ignition spikes + bloom
+        if (starPower > 0.02f) {
+            emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, starX, starY,
+                                3.8f * sparkScale * xScale, 40.0f * sparkScale,
+                                (int)(170.0f * starPower), (int)(240.0f * starPower), (int)(255.0f * starPower), alpha);
+            emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, starX, starY,
+                                46.0f * sparkScale * xScale, 24.0f * sparkScale,
+                                (int)(50.0f * starPower), (int)(175.0f * starPower), (int)(255.0f * starPower), alpha);
+            emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, starX, starY,
+                                12.0f * sparkScale * xScale, 9.0f * sparkScale,
+                                (int)(255.0f * starPower), (int)(255.0f * starPower), (int)(255.0f * starPower), alpha);
+        }
+
+        // Twin bright sparks riding the leading tips of the divider laser out to both ends
+        if (t > 0.08f && t < 0.92f) {
+            float glintOff = (t - 0.04f) * drawW * 0.58f;
+            const float maxOff = drawW * 0.46f;
+            if (glintOff > maxOff)
+                glintOff = maxOff;
+            const float glintPower = sinf(((t - 0.08f) / 0.84f) * 3.14159265f) * 1.25f;
+            for (int s = -1; s <= 1; s += 2) {
+                const float gx = starX + (float)s * glintOff;
+                emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, gx, starY,
+                                    36.0f * xScale, 3.0f,
+                                    (int)(135.0f * glintPower), (int)(235.0f * glintPower), (int)(255.0f * glintPower), alpha);
+                emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, gx, starY,
+                                    8.0f * xScale, 5.8f,
+                                    (int)(255.0f * glintPower), (int)(255.0f * glintPower), (int)(255.0f * glintPower), alpha);
+            }
+        }
+    } else {
+        // Inter-pulse calm rest: tiny understated pinpoint on the divider before the next ignition
+        emitAdditiveDiamond(fxy, fcol, &flareTris, MAX_FLARE_TRIS, starX, starY,
+                            18.0f * xScale, 1.8f, 16, 48, 72, alpha);
+    }
+
+    if (flareTris > 0)
+        rmDrawAdditiveTriangles(NULL, flareTris, fxy, NULL, fcol);
 }
 
 void BootSplash::render(int alpha)
