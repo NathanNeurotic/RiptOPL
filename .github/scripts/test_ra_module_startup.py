@@ -34,10 +34,12 @@ def run(name, program):
         subprocess.run([str(exe)], check=True)
 
 
-for module, worker, registered, ministack in (
-    ("raudp", "ra_thread", True, False),
-    ("raudp", "ra_thread", True, True),
-    ("rapull", "rp_thread", False, False),
+# raudp's thread runs before the game's own, unless the game itself comes over the network; rapull's behind raudp.
+sender = "(ra_rx_in_game ? 0x18 : 0x68)"
+for module, worker, priority, registered, ministack in (
+    ("raudp", "ra_thread", sender, True, False),
+    ("raudp", "ra_thread", sender, True, True),
+    ("rapull", "rp_thread", "0x70", False, False),
 ):
     start = function(read(f"modules/network/{module}/{module}.c"), "int _start(")
     tail = start[start.index("    thread.attr = TH_C;"):]
@@ -49,12 +51,12 @@ for module, worker, registered, ministack in (
 #define MODULE_NO_RESIDENT_END 1
 #define MODULE_RESIDENT_END 0
 typedef struct { int attr,option,stacksize,priority; void (*thread)(void*); } iop_thread_t;
-static int create_fail,start_fail,deleted,started;
+static int create_fail,start_fail,deleted,started,ra_rx_in_game;
 static void WORKER(void *p) { (void)p; }
-static int CreateThread(iop_thread_t *t) { (void)t;return create_fail?-1:7; }
+static int CreateThread(iop_thread_t *t) { assert(t->priority==PRIORITY);return create_fail?-1:7; }
 static int StartThread(int id,void *p) { (void)p;assert(id==7);started++;return start_fail?-1:0; }
 static void DeleteThread(int id) { assert(id==7);deleted++; }
-'''.replace("WORKER", worker) + (r'''
+'''.replace("WORKER", worker).replace("PRIORITY", priority) + (r'''
 static int _exp_raudp,register_fail,released;
 static int RegisterLibraryEntries(int *p) { (void)p;return register_fail?-1:0; }
 static void ReleaseLibraryEntries(int *p) { (void)p;released++; }
@@ -71,7 +73,7 @@ static void *udp_bind(unsigned short port, int (*cb)(void *, void *, unsigned, v
 int main(void) {
     create_fail=1;assert(launch()==1 && !deleted && !started);
     create_fail=0;start_fail=1;assert(launch()==1 && deleted==1 && started==1);
-    start_fail=0;assert(launch()==0 && deleted==1 && started==2);
+    start_fail=0;ra_rx_in_game=1;assert(launch()==0 && deleted==1 && started==2);
 ''' + (r'''
     assert(released==1);register_fail=1;
     assert(launch()==1 && deleted==2 && started==2 && released==1);

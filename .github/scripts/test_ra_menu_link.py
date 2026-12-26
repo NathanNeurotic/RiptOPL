@@ -29,6 +29,7 @@ harness = r'''
 #include <fcntl.h>
 #include "include/ranet.h"
 #include "modules/network/common/ra_client.h"
+#include "modules/network/common/ra_watch.h"
 typedef uint8_t u8;
 typedef uint32_t u32;
 #define LOG(...) ((void)0)

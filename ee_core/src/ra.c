@@ -29,7 +29,8 @@ extern int isceSifSetDma(SifDmaTransfer_t *dmat, int count);
 extern int isceSifDmaStat(int trid);
 
 /* Filled in by iopmgr.c while loading the IOP modules. */
-extern unsigned int ra_snap_iop; /* snapshot buffer in IOP RAM, 0 if none */
+extern unsigned int ra_snap_iop;   /* snapshot buffer in IOP RAM, 0 if none */
+extern unsigned int ra_snap_slots; /* snapshots it holds, see ra_snap.h */
 
 /* Frames to wait after the game starts before touching its memory: the
    game must load its own ELF first. About 10 seconds at 60 frames/s. */
@@ -98,12 +99,19 @@ static int ra_node_count = 0;
 #define RA_NODE_BASE(i) ra_watch[ra_node_at + ra_node_count * 3 + (i)]
 #define RA_NODE_MUL(i)  ra_watch[ra_node_at + ra_node_count * 4 + (i)]
 
+/* A word at any address, aligned or not. */
+struct ra_word
+{
+    u32 v;
+} __attribute__((packed, may_alias));
+#define RA_WORD(p) (((volatile struct ra_word *)(p))->v)
+
 /* Direct values plus eight bytes per chain: what a snapshot carries. */
 static int ra_snap_bytes = 0;
 
 /* The 16 KB scratchpad. RetroAchievements numbers it right above the RAM; the console has it at
    0x70000000, on the kernel's own wired TLB entry. Direct entries only (xeRAbora 2.1.0, upstream
-   e37aae73): a chain that starts or ends there still reports address 0. */
+   e37aae73): a chain may start there, one that ends there reports address 0. */
 #define RA_SPR_LOW  0x02000000
 #define RA_SPR_HIGH 0x02004000
 #define RA_SPR_BASE 0x70000000
@@ -168,7 +176,6 @@ void RA_SetupWatchList(void)
     ra_watch_count = config->raWatchCount;
     ra_watch_bytes = config->raSnapBytes;
     ra_snap_bytes = ra_watch_bytes;
-    ra_snap_every = RA_SNAP_SEND_EVERY(ra_snap_bytes);
 
     /* Chains, if they fit behind the entries: five words each. A list
        that leaves no room keeps its direct reads and loses the chains,
@@ -185,7 +192,6 @@ void RA_SetupWatchList(void)
     ra_node_at = ra_watch_count;
     ra_node_count = config->raNodeCount;
     ra_snap_bytes = ra_watch_bytes + ra_node_count * RA_NODE_PAIR_BYTES;
-    ra_snap_every = RA_SNAP_SEND_EVERY(ra_snap_bytes);
 
     for (i = 0; i < ra_node_count; i++) {
         const struct ra_node *n = &((const struct ra_node *)config->raNodeList)[i];
@@ -206,9 +212,6 @@ void RA_SetupWatchList(void)
         RA_NODE_VAL(i) = 0;
         if (RA_NODE_FROM_NODE(RA_NODE_W(i)) || parent >= (u32)ra_watch_count)
             continue;
-        if (RA_WATCH_ADDR(ra_watch[parent]) < RA_RAM_LOW ||
-            RA_WATCH_ADDR(ra_watch[parent]) + RA_WATCH_SIZE(ra_watch[parent]) > RA_RAM_HIGH)
-            continue;
 
         for (k = 0; k < (int)parent; k++)
             off += (int)RA_WATCH_SIZE(ra_watch[k]);
@@ -217,7 +220,55 @@ void RA_SetupWatchList(void)
     }
 }
 
-/* One snapshot per frame.
+/* bits(parent) * scale + offset: the address a node reads, or one term of an operation. The parent is a
+   value staged this frame or an earlier node's. One that led nowhere counts as 0, as in rcheevos. */
+static u32 ra_term(const u8 *vals, int i)
+{
+    const u32 w = RA_NODE_W(i), width = RA_NODE_WIDTH(w), size = RA_NODE_BASE(i) & 0xF;
+    const u8 *at = &vals[RA_NODE_BASE(i) >> 4];
+    u32 base = 0;
+
+    if (RA_NODE_FROM_NODE(w)) {
+        if (RA_NODE_PARENT(w) < (u32)i)
+            base = RA_NODE_VAL(RA_NODE_PARENT(w));
+    } else if (size == 4) {
+        base = RA_WORD(at);
+    } else if (size != 0) { /* 0: no such entry */
+        base = at[0];
+        if (size == 2)
+            base |= (u32)at[1] << 8;
+    }
+
+    base >>= RA_NODE_SHIFT(w);
+    if (width != 0 && width < 32)
+        base &= (1u << width) - 1;
+
+    return base * RA_NODE_MUL(i) + RA_NODE_OFF(i);
+}
+
+/* An operation node's value, without a sign, as rcheevos has it. */
+static u32 ra_operate(const u8 *vals, int i)
+{
+    const u32 a = ra_term(vals, i);
+    const u32 b = RA_NODE_IS_CONST(RA_NODE_W(i + 1)) ? RA_NODE_OFF(i + 1) : ra_term(vals, i + 1);
+
+    switch (RA_NODE_OP(RA_NODE_W(i))) {
+        case RA_OP_ADD:
+            return a + b;
+        case RA_OP_MUL:
+            return a * b;
+        case RA_OP_DIV:
+            return b != 0 ? a / b : 0;
+        case RA_OP_MOD:
+            return b != 0 ? a % b : 0;
+        case RA_OP_AND:
+            return a & b;
+        default:
+            return a ^ b;
+    }
+}
+
+/* One snapshot per frame; raudp decides how much of a long one goes out.
 
    If the previous DMA is still in flight the frame is skipped, not
    waited for. The SIF channel is shared with the game (audio, disc,
@@ -252,6 +303,7 @@ static void ra_snap_send(void)
     s->bytes = (unsigned int)ra_snap_bytes;
     // xeRAbora: zero without patches, otherwise the write count plus one.
     s->pad[0] = ra_patch_count ? ra_patch_writes + 1 : 0;
+    s->slots = ra_snap_slots;
 
     for (i = 0; i < (int)sizeof(s->game_id); i++)
         s->game_id[i] = config->GameID[i];
@@ -294,12 +346,8 @@ static void ra_snap_send(void)
             while (n-- > 0)
                 vals[off++] = 0;
         } else if (size == 4 && (addr & 3) == 0) {
-            u32 v = *(const volatile u32 *)at;
-
-            vals[off++] = (u8)v;
-            vals[off++] = (u8)(v >> 8);
-            vals[off++] = (u8)(v >> 16);
-            vals[off++] = (u8)(v >> 24);
+            RA_WORD(&vals[off]) = *(const volatile u32 *)at;
+            off += 4;
         } else if (size == 2 && (addr & 1) == 0) {
             u16 v = *(const volatile u16 *)at;
 
@@ -314,8 +362,10 @@ static void ra_snap_send(void)
 
     /* Pointer chains. Each one takes its base from what was just staged
        -- the same value the client will see -- adds the static offset
-       and reads there, byte at a time so an odd address cannot raise an
-       address error inside an interrupt handler.
+       and reads there, a word at once or byte by byte, so an odd address
+       cannot raise an address error inside an interrupt handler. An
+       operation's two nodes read nothing: the first one's value is the
+       result, the second's pair stays empty.
 
        The pair carries the address as well as the value, so the client
        answers rcheevos by lookup instead of walking the chain a second
@@ -327,72 +377,34 @@ static void ra_snap_send(void)
        checked again here. */
     off = ra_watch_bytes;
     for (i = 0; i < ra_node_count && off + RA_NODE_PAIR_BYTES <= ra_snap_bytes && RA_PROBE != 6; i++) {
-        u32 w = RA_NODE_W(i);
-        u32 parent = RA_NODE_PARENT(w);
-        u32 size = RA_NODE_SIZE(w);
-        u32 base, addr, v = 0;
-        int j;
+        const u32 w = RA_NODE_W(i), size = RA_NODE_SIZE(w);
+        u32 addr = 0, v = 0, j;
 
-        if (size != 1 && size != 2 && size != 4) {
-            size = 0;
-            base = 0;
-        } else if (RA_NODE_FROM_NODE(w)) {
-            // Earlier pairs carry resolution state separately from their value:
-            // a successful read of zero is a valid index, address zero is not.
-            base = 0;
-            if (parent >= (u32)i) {
-                size = 0;
-            } else {
-                const u8 *pair = &vals[ra_watch_bytes + parent * RA_NODE_PAIR_BYTES];
-                if ((pair[0] | pair[1] | pair[2] | pair[3]) == 0)
-                    size = 0;
-                else
-                    base = RA_NODE_VAL(parent);
-            }
-        } else if (RA_NODE_BASE(i) == 0) {
-            base = 0; /* the parent was out of range at setup */
-            size = 0;
-        } else {
-            u32 psize = RA_NODE_BASE(i) & 0xF;
-            const u8 *at = &vals[RA_NODE_BASE(i) >> 4];
-
-            base = at[0];
-            if (psize >= 2)
-                base |= (u32)at[1] << 8;
-            if (psize == 4)
-                base |= ((u32)at[2] << 16) | ((u32)at[3] << 24);
-        }
-
-        /* Zero is a valid RAN2 table index, but in legacy RANL chains base == 0 is a null pointer. */
-        if ((w & RA_NODE_LEGACY) && base == 0)
-            size = 0;
-        base >>= RA_NODE_SHIFT(w);
-        if (RA_NODE_WIDTH(w) != 0 && RA_NODE_WIDTH(w) < 32)
-            base &= (1u << RA_NODE_WIDTH(w)) - 1;
-        addr = (base * RA_NODE_MUL(i) + RA_NODE_OFF(i)) & 0x1FFFFFFF;
-
-        if (size == 0 || addr < RA_RAM_LOW || addr + size > RA_RAM_HIGH) {
-            addr = 0;
-        } else {
-            for (j = 0; j < (int)size; j++)
-                v |= (u32)(*(volatile u8 *)UNCACHED_SEG(addr + j)) << (8 * j);
+        if (RA_NODE_IS_OP(w)) {
+            v = ra_operate(vals, i);
+        } else if (!RA_NODE_IS_TERM2(w)) {
+            addr = ra_term(vals, i) & 0x1FFFFFFF;
+            if ((size != 1 && size != 2 && size != 4) || addr < RA_RAM_LOW || addr + size > RA_RAM_HIGH)
+                addr = 0;
+            else if (size == 4 && (addr & 3) == 0)
+                v = *(volatile u32 *)UNCACHED_SEG(addr);
+            else
+                for (j = 0; j < size; j++)
+                    v |= (u32)(*(volatile u8 *)UNCACHED_SEG(addr + j)) << (8 * j);
         }
 
         RA_NODE_VAL(i) = v;
-
-        vals[off++] = (u8)addr;
-        vals[off++] = (u8)(addr >> 8);
-        vals[off++] = (u8)(addr >> 16);
-        vals[off++] = (u8)(addr >> 24);
-        vals[off++] = (u8)v;
-        vals[off++] = (u8)(v >> 8);
-        vals[off++] = (u8)(v >> 16);
-        vals[off++] = (u8)(v >> 24);
+        RA_WORD(&vals[off]) = addr;
+        RA_WORD(&vals[off + 4]) = v;
+        off += RA_NODE_PAIR_BYTES;
     }
 
     s->read_cycles = ra_ticks() - t0;
     s->frame_cycles = ra_frame_ticks;
     s->seq_end = ra_snap_seq;
+    /* A long list that costs the game more than an eighth of a frame is read every second one. */
+    if (RA_SNAP_SEND_EVERY(ra_snap_bytes) > 1 && s->read_cycles > ra_frame_ticks / 8)
+        ra_snap_every = 2;
 
     /* Trailer after the values: the DMA copies front to back, so this is
        the last word to land on the IOP. raudp compares it with the
@@ -400,7 +412,7 @@ static void ra_snap_send(void)
     *(volatile u32 *)UNCACHED_SEG(&ra_snap_buf[RA_SNAP_TRAILER_OFF(ra_snap_bytes)]) = ra_snap_seq;
 
     dmat.src = (void *)ra_snap_buf;
-    dmat.dest = (void *)ra_snap_iop;
+    dmat.dest = (void *)(ra_snap_iop + ra_snap_seq % ra_snap_slots * RA_SNAP_TOTAL_FOR(ra_snap_bytes));
     dmat.size = RA_SNAP_DMA_SIZE(ra_snap_bytes);
     dmat.attr = 0;
 

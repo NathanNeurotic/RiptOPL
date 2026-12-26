@@ -59,7 +59,7 @@ static void *uncached(uintptr_t address) {return address<sizeof(gameRam) ? gameR
 #define WRITEBACK_DCACHE 0
 #define INVALIDATE_ICACHE 1
 static void iFlushCache(int) { assert(!"Unexpected patch in snapshot budget test"); }
-unsigned int ra_snap_iop=0x1000;
+static unsigned int ra_snap_iop=0x1000, ra_snap_slots=3;
 typedef struct {void *src,*dest;int size,attr;} SifDmaTransfer_t;
 static int transfers, overlays, dmaBusy;
 static int isceSifDmaStat(int) {return dmaBusy ? 0 : -1;}
@@ -68,12 +68,14 @@ static int isceSifSetDma(SifDmaTransfer_t *dma,int count) {
     const ra_snap *snap=(const ra_snap*)dma->src;
     assert(snap->bytes<=RA_SNAP_MAX_BYTES);
     assert(*(u32*)((u8*)dma->src+RA_SNAP_TRAILER_OFF(snap->bytes))==snap->seq);
+    assert(snap->slots==ra_snap_slots && // each snapshot goes into the next slot
+           (uintptr_t)dma->dest==ra_snap_iop+snap->seq%ra_snap_slots*RA_SNAP_TOTAL_FOR(snap->bytes));
     transfers++;return transfers;
 }
 static void RA_OverlayOnVblank(unsigned) {overlays++;}
 ''' + state + '\n' + '\n'.join(function(core_functions,s) for s in
-    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static void ra_snap_send(', 'static int ra_patch_holds(',
-     'static int ra_patch_walk(', 'void RA_OnVblank(')) + r'''
+    ('int RA_SnapBytes(', 'void RA_SetupWatchList(', 'static u32 ra_term(', 'static u32 ra_operate(',
+     'static void ra_snap_send(', 'static int ra_patch_holds(', 'static int ra_patch_walk(', 'void RA_OnVblank(')) + r'''
 static u8 work[RA_EE_WORK_BYTES(RA_WATCH_MAX,RA_NODE_MAX)+128] __attribute__((aligned(64)));
 static u32 entries[RA_WATCH_MAX];
 static ra_node nodes[RA_NODE_MAX];
@@ -94,41 +96,46 @@ int main() {
         int bytes=((parts-1)*RA_SNAP_CHUNK_BYTES/4+1)*4;
         int count=bytes/4;
         for(int i=0;i<count;i++)entries[i]=RA_WATCH_PACK(0x80000+4*i,4);
-        setup(count,bytes);assert(ra_watch_count==count && ra_snap_bytes==bytes && RA_SnapBytes()==bytes);
-        assert(ra_snap_every==(unsigned)(parts+2)/3);
-        for(int frame=0;frame<1200;frame++)RA_OnVblank();
-        assert(overlays==1200 && transfers==600/(int)ra_snap_every);
+        // A snapshot every frame, or every second one of a long list that takes more than an eighth of a frame to read.
+        for(int slow=0;slow<2;slow++) {
+            setup(count,bytes);assert(ra_watch_count==count && ra_snap_bytes==bytes && RA_SnapBytes()==bytes);
+            for(int frame=0;frame<1200;frame++) {ticks+=slow ? 0 : 1000;RA_OnVblank();}
+            assert(overlays==1200 && transfers==(slow && parts>3 ? 301 : 600));
+            tailUnchanged(g_ee_core_config.raWorkBytes);
+        }
+    }
+    // A full snapshot at both ends: every entry with the nodes that still fit, and every node.
+    assert(RA_NODE_MAX==1440);
+    for(int count : {RA_WATCH_MAX,3}) {
+        const int chains=std::min(RA_NODE_MAX,(RA_SNAP_MAX_BYTES-count-3)/RA_NODE_PAIR_BYTES);
+        int bytes=0, extra=RA_SNAP_MAX_BYTES-chains*RA_NODE_PAIR_BYTES-count;
+        for(int i=0;i<count;i++) {
+            int size=extra>=3 ? 4 : extra>0 ? 2 : 1;
+            extra-=size-1;
+            entries[i]=RA_WATCH_PACK(0x80000+4*i,size);bytes+=size;
+        }
+        for(int i=0;i<chains;i++)nodes[i]={RA_NODE_PACK(0,0,4,0,0),(u32)i*4,1};
+        u32 base=0x100000;memcpy(gameRam+0x80000,&base,4);
+        for(int i=0;i<chains;i++){u32 v=0x12340000+i;memcpy(gameRam+base+i*4,&v,4);}
+        // The final node follows a pointer from the one before it.
+        const u32 secondBase=0x110000, lastValue=0xABCD1234;
+        memcpy(gameRam+base+(chains-2)*4,&secondBase,4);
+        memcpy(gameRam+secondBase,&lastValue,4);
+        nodes[chains-1]={RA_NODE_PACK(chains-2,1,4,0,0),0,1};
+        setup(count,bytes,chains);
+        assert(extra==0 && ra_watch_count==count && ra_node_count==chains && ra_snap_bytes==RA_SNAP_MAX_BYTES);
+        ra_snap_send();assert(transfers==1 && RA_SnapBytes()==RA_SNAP_MAX_BYTES);
+        // The read cost is two clock reads apart; the frame is the gap between two VBLANKs.
+        RA_OnVblank();RA_OnVblank();ra_snap_dma_id=0;ra_snap_send();
+        assert(((const ra_snap*)work)->read_cycles==7 && ((const ra_snap*)work)->frame_cycles==7);
+        const u8 *vals=work+RA_SNAP_HDR;
+        for(int i=0;i<chains;i++) {
+            u32 address,value;memcpy(&address,vals+bytes+i*8,4);memcpy(&value,vals+bytes+i*8+4,4);
+            assert(address==(i==chains-1 ? secondBase : base+(u32)i*4));
+            assert(value==(i==chains-1 ? lastValue : i==chains-2 ? secondBase : 0x12340000+(u32)i));
+        }
         tailUnchanged(g_ee_core_config.raWorkBytes);
     }
-    // Full entry/node budgets, with source + scratch words beyond 4096.
-    int bytes=0, extra=RA_SNAP_MAX_BYTES-RA_NODE_MAX*RA_NODE_PAIR_BYTES-RA_WATCH_MAX;
-    for(int i=0;i<RA_WATCH_MAX;i++) {
-        int size=extra>=3 ? 4 : extra>0 ? 2 : 1;
-        extra-=size-1;
-        entries[i]=RA_WATCH_PACK(0x80000+4*i,size);bytes+=size;
-    }
-    assert(extra==0 && RA_NODE_MAX==512);
-    for(int i=0;i<RA_NODE_MAX;i++)nodes[i]={RA_NODE_PACK(0,0,4,0,0),(u32)i*4,1};
-    u32 base=0x100000;memcpy(gameRam+0x80000,&base,4);
-    for(int i=0;i<RA_NODE_MAX;i++){u32 v=0x12340000+i;memcpy(gameRam+base+i*4,&v,4);}
-    // The final node follows a pointer from node 510, beyond the old index ceiling.
-    const u32 secondBase=0x110000, lastValue=0xABCD1234;
-    memcpy(gameRam+base+(RA_NODE_MAX-2)*4,&secondBase,4);
-    memcpy(gameRam+secondBase,&lastValue,4);
-    nodes[RA_NODE_MAX-1]={RA_NODE_PACK(RA_NODE_MAX-2,1,4,0,0),0,1};
-    setup(RA_WATCH_MAX,bytes,RA_NODE_MAX);
-    assert(ra_watch_count==4096 && ra_node_count==RA_NODE_MAX && ra_snap_bytes==RA_SNAP_MAX_BYTES && ra_snap_every==3);
-    ra_snap_send();assert(transfers==1 && RA_SnapBytes()==RA_SNAP_MAX_BYTES);
-    // The read cost is two clock reads apart; the frame is the gap between two VBLANKs.
-    RA_OnVblank();RA_OnVblank();ra_snap_dma_id=0;ra_snap_send();
-    assert(((const ra_snap*)work)->read_cycles==7 && ((const ra_snap*)work)->frame_cycles==7);
-    const u8 *vals=work+RA_SNAP_HDR;
-    for(int i=0;i<RA_NODE_MAX;i++) {
-        u32 address,value;memcpy(&address,vals+bytes+i*8,4);memcpy(&value,vals+bytes+i*8+4,4);
-        assert(address==(i==RA_NODE_MAX-1 ? secondBase : base+(u32)i*4));
-        assert(value==(i==RA_NODE_MAX-1 ? lastValue : i==RA_NODE_MAX-2 ? secondBase : 0x12340000+(u32)i));
-    }
-    tailUnchanged(g_ee_core_config.raWorkBytes);
     // xeRAbora 2.1.0: direct entries in 0x02000000-0x02003FFF are read from the scratchpad, at every
     // size and alignment. One that would run past its end, and anything above it, is sent as zero.
     memset(scratchpad,0xEE,sizeof(scratchpad));
@@ -146,11 +153,11 @@ int main() {
                          0xAC,0xAD,0xAE,0xAF, 0xAF, 0,0,0,0, 0,0, 0, 0,0, 0x61,0x62};
         assert(!memcmp(work+RA_SNAP_HDR,want,sizeof(want)));
     }
-    // A chain whose parent sits in the scratchpad stays unresolved, as upstream leaves it.
-    nodes[0]={RA_NODE_PACK(0,0,1,0,0),0x100000,1};
+    // A chain may start in the scratchpad: its parent is a staged value like any other.
+    nodes[0]={RA_NODE_PACK(0,0,1,0,8),0x100000,1};gameRam[0x100010]=0x44;
     u32 pair[4];
     setup(1,4,1);ra_snap_send();memcpy(pair,work+RA_SNAP_HDR+4,8);
-    assert(!memcmp(work+RA_SNAP_HDR,scratchpad,4) && pair[0]==0 && pair[1]==0);
+    assert(!memcmp(work+RA_SNAP_HDR,scratchpad,4) && pair[0]==0x100010 && pair[1]==0x44);
     // RAN2 nibble extraction, index zero, negative scale and dependent nodes.
     entries[0]=RA_WATCH_PACK(0x80000,1);
     gameRam[0x80000]=0x30; gameRam[0x10000c]=0x5A;
@@ -167,17 +174,34 @@ int main() {
     setup(1,1,1);ra_snap_send();memcpy(pair,work+RA_SNAP_HDR+1,8);
     assert(pair[0]==0x100000 && pair[1]==0x33);
     tailUnchanged(g_ee_core_config.raWorkBytes);
-    // An unresolved ancestor is not a successful read of index zero.
+    // A parent that led nowhere counts as zero, as in rcheevos: its child reads at the offset alone.
     nodes[0]={RA_NODE_PACK(0,0,1,0,0),4,1};
     nodes[1]={RA_NODE_PACK(0,1,1,0,0),0x110000,1};
     setup(1,1,2);ra_snap_send();memcpy(pair,work+RA_SNAP_HDR+1,sizeof(pair));
-    assert(pair[0]==0 && pair[1]==0 && pair[2]==0 && pair[3]==0);
+    assert(pair[0]==0 && pair[1]==0 && pair[2]==0x110000 && pair[3]==0x77);
     nodes[0].offset=0x100000;gameRam[0x100000]=0;
-    setup(1,1,2);ra_snap_send();memcpy(pair,work+RA_SNAP_HDR+1,sizeof(pair));
-    assert(pair[0]==0x100000 && pair[1]==0 && pair[2]==0x110000 && pair[3]==0x77);
-    entries[0]=RA_WATCH_PACK(0x7ffff,1);
-    setup(1,1,2);ra_snap_send();memcpy(pair,work+RA_SNAP_HDR+1,sizeof(pair));
-    assert(pair[0]==0 && pair[1]==0 && pair[2]==0 && pair[3]==0);
+    for(u32 parent : {0x80000u,0x7ffffu}) { // a zero, and an entry that is not read at all
+        entries[0]=RA_WATCH_PACK(parent,1);
+        setup(1,1,2);ra_snap_send();memcpy(pair,work+RA_SNAP_HDR+1,sizeof(pair));
+        assert(pair[0]==0x100000 && pair[1]==0 && pair[2]==0x110000 && pair[3]==0x77);
+    }
+    // RAN3: an operation takes two nodes. Both report address 0, the first one the result, and that is a
+    // parent like any other.
+    for(u32 b : {7u,0u}) {
+        const u32 a=0xFFFFFFF0u, wanted[]={a+b,a*b,b ? a/b : 0,b ? a%b : 0,a&b,a^b};
+        entries[0]=RA_WATCH_PACK(0x80000,4);entries[1]=RA_WATCH_PACK(0x80004,4);
+        memcpy(gameRam+0x80000,&a,4);memcpy(gameRam+0x80004,&b,4);
+        for(int i=0;i<16;i++)gameRam[0x100000+i]=0x60+i;
+        for(u32 op=RA_OP_ADD;op<=RA_OP_XOR;op++)for(int constant=0;constant<2;constant++) {
+            nodes[0]={RA_NODE_PACK(0,0,4,0,0)|1u<<28|op<<29,0,1};
+            nodes[1]=constant ? ra_node{3u<<29,b,0} : ra_node{RA_NODE_PACK(1,0,4,0,0)|1u<<29,0,1};
+            nodes[2]={RA_NODE_PACK(0,1,1,0,4),0x100000,1};
+            setup(2,8,3);ra_snap_send();
+            u32 got[6];memcpy(got,work+RA_SNAP_HDR+8,sizeof(got));
+            assert(!got[0] && got[1]==wanted[op] && !got[2] && !got[3]);
+            assert(got[4]==0x100000+wanted[op]%16 && got[5]==0x60+wanted[op]%16);
+        }
+    }
     // Undersized or unaligned reservations refuse without writing into them.
     setup(1,4);g_ee_core_config.raWorkBytes--;memset(work,0xCC,sizeof(work));RA_SetupWatchList();
     assert(!ra_watch_count && !RA_SnapBytes());tailUnchanged(0);
@@ -194,15 +218,12 @@ int main() {
     entries[0]=RA_WATCH_PACK(0x7ffff,4);entries[1]=RA_WATCH_PACK(0x1ffffff,2);
     setup(2,6);ra_snap_send();for(int i=0;i<6;i++)assert(work[RA_SNAP_HDR+i]==0);
     // A chain whose base pointer is null sends address 0 and value 0, never reading through it
-    // (ported from the original's test_ra_watch), including legacy RANL with an in-range offset.
+    // (ported from the original's test_ra_watch).
     entries[0]=RA_WATCH_PACK(0x80000,4);memset(gameRam+0x80000,0,4);gameRam[0x80004]=0xAA;gameRam[0x100000]=0x55;
     nodes[0]={RA_NODE_PACK(0,0,4,0,0),4,1};
     setup(1,4,1);ra_snap_send();
     {const u8 zero[8]={0};assert(!memcmp(work+RA_SNAP_HDR+4,zero,8));}
-    nodes[0]={RA_NODE_PACK(0,0,1,0,0)|RA_NODE_LEGACY,0x100000,1};
-    setup(1,4,1);ra_snap_send();
-    {const u8 zero[8]={0};assert(!memcmp(work+RA_SNAP_HDR+4,zero,8));}
-    puts("PASS: EE module-storage bounds, full entries/nodes, IRQ reads, null chains and one/two/three-frame pacing");
+    puts("PASS: EE module-storage bounds, full entries/nodes, IRQ reads, null chains, operations, slots and pacing");
 }
 ''')
 
@@ -228,17 +249,54 @@ static int fake_close(int) {return 0;}
     ('void RaWatch::clearWatchList(', 'bool RaWatch::takeNodes(', 'static bool raWatchHashTailValid(', 'int RaWatch::setWatchList(', 'int RaWatch::loadWatchList(')) + r'''
 int main() {
     RaWatch watch;
-    std::vector<u32> blob(4+RA_WATCH_MAX+2+RA_NODE_MAX*3);
+    auto list=[](int count,int chains) {
+        std::vector<u32> blob(4+count+2+chains*3);
+        *(ra_watch_file*)blob.data()={RA_WATCH_MAGIC,RA_WATCH_VERSION,(u32)count,(u32)count};
+        for(int i=0;i<count;i++)blob[4+i]=RA_WATCH_PACK(0x80000+i,1);
+        auto *nf=(ra_node_file*)&blob[4+count];*nf={RA_NODE_MAGIC,(u32)chains};
+        auto *node=(ra_node*)(nf+1);for(int i=0;i<chains;i++)node[i]={RA_NODE_PACK(0,0,1,0,0),0,1};
+        return blob;
+    };
+    // Every node, one more, and the longest list a snapshot holds: all entries with the nodes that still fit.
+    const int most=(RA_SNAP_MAX_BYTES-RA_WATCH_MAX)/RA_NODE_PAIR_BYTES;
+    auto blob=list(1,RA_NODE_MAX+1);
+    assert(watch.setWatchList(blob.data(),blob.size()*4,"SLUS_123.45")<0);
+    blob=list(RA_WATCH_MAX,most+1);
+    assert(watch.setWatchList(blob.data(),blob.size()*4,"SLUS_123.45")<0);
+    blob=list(1,RA_NODE_MAX);
+    assert(watch.setWatchList(blob.data(),blob.size()*4,"SLUS_123.45")==1 && watch.nodeCount()==RA_NODE_MAX);
+    blob=list(RA_WATCH_MAX,most);
     auto *header=(ra_watch_file*)blob.data();
-    *header={RA_WATCH_MAGIC,RA_WATCH_VERSION,RA_WATCH_MAX,RA_WATCH_MAX};
-    for(int i=0;i<RA_WATCH_MAX;i++)blob[4+i]=RA_WATCH_PACK(0x80000+i,1);
-    auto *nf=(ra_node_file*)&blob[4+RA_WATCH_MAX];*nf={RA_NODE_MAGIC,RA_NODE_MAX};
-    auto *node=(ra_node*)(nf+1);for(int i=0;i<RA_NODE_MAX;i++)node[i]={RA_NODE_PACK(0,0,1,0,0),0,1};
+    auto *nf=(ra_node_file*)&blob[4+RA_WATCH_MAX];
     int len=blob.size()*4;
-    assert(watch.setWatchList(blob.data(),len,"SLUS_123.45")==4096 && watch.nodeCount()==RA_NODE_MAX);
-    assert(len>20*1024 && len<RA_MAX_BYTES);
+    assert(watch.setWatchList(blob.data(),len,"SLUS_123.45")==4096 && watch.nodeCount()==most);
+    assert(len+(int)sizeof(ra_hash_file)<=RA_MAX_BYTES);
+    assert(len+sizeof(ra_hash_file)+sizeof(ra_node_file)+RA_PATCH_MAX*sizeof(ra_patch)<=RA_PATCH_REPLY_MAX);
     disk=blob;watch.clearWatchList();
-    assert(watch.loadWatchList("save.wl","SLUS_123.45")==4096 && watch.nodeCount()==RA_NODE_MAX);
+    assert(watch.loadWatchList("save.wl","SLUS_123.45")==4096 && watch.nodeCount()==most);
+    // RAN3: an operation is followed by its second term, and nothing else is. RAN2 has neither.
+    auto takes=[&](u32 magic,const std::vector<ra_node> &nodes) {
+        disk={RA_WATCH_MAGIC,1,1,4,RA_WATCH_PACK(0x80000,4),magic,(u32)nodes.size()};
+        for(const auto &n : nodes)disk.insert(disk.end(),{n.w,n.offset,n.scale});
+        const bool sent=watch.setWatchList(disk.data(),disk.size()*4,"SLUS_123.45")==1;
+        watch.clearWatchList();
+        assert((watch.loadWatchList("ops.wl","SLUS_123.45")==1)==sent);
+        assert(!sent || !memcmp(watch.nodeList(),nodes.data(),nodes.size()*sizeof(ra_node)));
+        return sent;
+    };
+    const u32 plain=RA_NODE_PACK(0,0,4,0,0), child=RA_NODE_PACK(0,1,4,0,0), op=1u<<28, term=1u<<29, constant=3u<<29;
+    const u32 RAN3=RA_NODE_MAGIC_OPS;
+    for(u32 k=0;k<8;k++)assert(takes(RAN3,{{plain|op|k<<29,0,1},{plain|term,0,1}})==(k<=RA_OP_XOR));
+    assert(takes(RAN3,{{plain,0,1}}) && takes(RAN3,{{plain|op,0,1},{constant,5,0},{child,0,1}}));
+    assert(takes(RAN3,{{plain,0,1},{child|op,0,1},{child|term,0,1}}));
+    assert(!takes(RAN3,{{plain|op,0,1},{child|term,0,1}})); // waits on its own operation
+    assert(!takes(RAN3,{{plain|op,0,1}}) && !takes(RAN3,{{plain|term,0,1}}) && !takes(RAN3,{{constant,5,0}}));
+    assert(!takes(RAN3,{{plain|op,0,1},{plain,0,1}}) && !takes(RAN3,{{plain,0,1},{plain|term,0,1}}));
+    assert(!takes(RAN3,{{plain|op,0,1},{plain|term,0,1},{plain|term,0,1}}));
+    assert(!takes(RAN3,{{plain|op,0,1},{RA_NODE_PACK(0,0,3,0,0)|term,0,1}}));
+    for(u32 bit : {27,30,31})assert(!takes(RAN3,{{plain|1u<<bit,0,1}}));
+    for(u32 bit : {27,31})assert(!takes(RAN3,{{plain|op,0,1},{plain|term|1u<<bit,0,1}}));
+    assert(!takes(RA_NODE_MAGIC,{{plain|op,0,1},{plain|term,0,1}}));
     for(int bad : {0,3,5,15}) {
         blob[4]=RA_WATCH_PACK(0x80000,bad);
         assert(watch.setWatchList(blob.data(),len,"SLUS_123.45")<0 && !watch.watchCount());
@@ -262,20 +320,20 @@ int main() {
     watch.clearWatchList();assert(watch.loadWatchList("unknown.wl","SLUS_123.45")<0 && !watch.watchCount());
     disk[5]=RA_NODE_MAGIC;
     assert(watch.setWatchList(disk.data(),disk.size()*4,"SLUS_123.45")<0);
-    // xeRAbora hash suffix: direct-only, legacy chains and all 512 PS2 RAN2 nodes.
+    // xeRAbora hash suffix: direct-only, legacy chains and the longest list.
     auto withHash = [](std::vector<u32> original) {
         const char *md5 = "0123456789abcdef0123456789abcdef";
         original.push_back(RA_HASH_MAGIC);
         for(int i=0;i<RA_HASH_LEN;i+=4) {u32 word;memcpy(&word,md5+i,4);original.push_back(word);}
         return original;
     };
-    nf->count=RA_NODE_MAX;
+    nf->count=most;
     const std::vector<u32> bare={RA_WATCH_MAGIC,1,1,4,RA_WATCH_PACK(0x80000,4)};
     const std::vector<u32> legacy={RA_WATCH_MAGIC,1,1,4,RA_WATCH_PACK(0x80000,4),
                                    RA_NODE_LEGACY_MAGIC,1,RA_NODE_PACK(0,0,1,0,0),4};
     for (const auto &original : {bare,legacy,blob}) {
         auto current=withHash(original);
-        int expected=original.size()==bare.size()?0:original.size()==legacy.size()?1:RA_NODE_MAX;
+        int expected=original.size()==bare.size()?0:original.size()==legacy.size()?1:most;
         assert(watch.setWatchList(current.data(),current.size()*4,"SLUS_123.45")>0 && watch.nodeCount()==expected);
         assert(!strcmp(watch.watchHash(),"0123456789abcdef0123456789abcdef"));
         disk=current;watch.clearWatchList();
@@ -297,8 +355,7 @@ int main() {
         assert(watch.setWatchList(current.data(),current.size()*4,"SLUS_123.45")<0 && !watch.watchCount());
         disk=current;assert(watch.loadWatchList("extra.wl","SLUS_123.45")<0 && !watch.watchCount());
     }
-    assert(16+4*RA_WATCH_MAX+8+12*RA_NODE_MAX+sizeof(ra_hash_file)<=RA_MAX_BYTES);
-    puts("PASS: real C++ parser accepts RAH1/RANL/RAN2 and rejects invalid suffixes");
+    puts("PASS: real C++ parser accepts RAH1/RANL/RAN2/RAN3 and rejects invalid suffixes");
 }
 ''')
 

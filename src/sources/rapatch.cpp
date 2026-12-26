@@ -141,10 +141,11 @@ int raPatchSaveReply(const char *root, const char *startup, const char *hash,
     if (size - offset < (int)sizeof(nodes))
         return -1;
     memcpy(&nodes, data + offset, sizeof(nodes));
-    if (nodes.magic == RA_NODE_MAGIC || nodes.magic == RA_NODE_LEGACY_MAGIC) {
+    const unsigned int stride = raNodeStride(nodes.magic);
+    if (stride != 0) {
         if (nodes.count == 0 || nodes.count > RA_NODE_MAX)
             return -1;
-        offset += (int)(sizeof(nodes) + nodes.count * (nodes.magic == RA_NODE_MAGIC ? 12 : 8));
+        offset += (int)(sizeof(nodes) + nodes.count * stride);
     }
     const int bytes = size - offset;
     PatchPlan plan;

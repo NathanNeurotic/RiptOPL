@@ -79,7 +79,7 @@ static void RA_Mark(int step) { assert(step == RA_MARK_MODULES); marked++; ra_ma
 static int current_id, fail_network_id, network_result, network_start, network_calls;
 static int network_ids[2];
 static int EnableDebug, module_result, module_start, module_calls, allocations, frees, fail_alloc, snap_bytes;
-static unsigned last_size, ra_snap_iop;
+static unsigned last_size, ra_snap_iop, ra_snap_slots;
 static char last_args[256], g_ipconfig[IPCONFIG_MAX_LEN];
 static int g_ipconfig_len, last_argc;
 static char buffer[RA_SNAP_TOTAL];
@@ -151,7 +151,7 @@ int main(void) {
     for (int i = 0; i < RA_MARKS; i++) ra_marks[i] = i;
     reset(); load_ra(&c);
     assert(allocations==1 && module_calls==1 && !frees);
-    assert(last_size==RA_SNAP_TOTAL_FOR(697) && last_size<RA_SNAP_TOTAL);
+    assert(ra_snap_slots==RA_SNAP_SLOTS && last_size==RA_SNAP_SLOTS*RA_SNAP_TOTAL_FOR(697) && last_size<RA_SNAP_TOTAL);
     assert(ra_snap_iop==(unsigned)(uintptr_t)buffer);
     assert(last_args[RA_ARG_EVENT-1]==',' && !memcmp(&last_args[RA_ARG_EVENT],"00123440",8));
     assert(last_args[RA_ARG_RX-1]==',' && last_args[RA_ARG_RX]=='0'+2+4);
@@ -160,7 +160,14 @@ int main(void) {
     assert(last_args[RA_ARG_MARKS-1]==' ' && marked==1);
     assert(!memcmp(&last_args[RA_ARG_MARKS],"0000000000000001000000020000000300000004000000050000000689ABCDEF",RA_MARKS_LEN));
     assert(last_argc==RA_ARG_HOST+12+38 && !memcmp(&last_args[RA_ARG_HOST+12],g_ipconfig,38));
-    puts("PASS: a small Caduceus list takes only its rounded snapshot; the argument follows RA_ARG_*");
+    puts("PASS: a small Caduceus list takes a few rounded snapshots; the argument follows RA_ARG_*");
+    // As many as fit in what the longest one takes: that one stands alone.
+    for (int bytes = 1; bytes <= RA_SNAP_MAX_BYTES; bytes += 64) {
+        reset(); snap_bytes=bytes; load_ra(&c);
+        assert(ra_snap_slots>=1 && ra_snap_slots<=RA_SNAP_SLOTS && last_size==ra_snap_slots*RA_SNAP_TOTAL_FOR(bytes));
+        assert(last_size<=RA_SNAP_TOTAL && (ra_snap_slots==RA_SNAP_SLOTS || last_size+RA_SNAP_TOTAL_FOR(bytes)>RA_SNAP_TOTAL));
+    }
+    snap_bytes=697;
 
     reset(); strcpy(c.raHost,"255.255.255.255"); strcpy(c.GameID,"SLUS_212.69XXXX"); load_ra(&c);
     assert(!memcmp(&last_args[RA_ARG_ID],"SLUS_212.69XXXX",RA_ARG_ID_MAX) && !strcmp(&last_args[RA_ARG_HOST],"255.255.255.255"));
