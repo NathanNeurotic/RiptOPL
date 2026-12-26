@@ -219,10 +219,19 @@ int main()
     CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
     CHECK(tarClose(TAR_KIND_ART) == 0);
 
-    // Another archive of the same size: its date tells that the index is not its own.
+    // Another archive of the same size: its date tells that the index is not its own. An hour more or less does not
+    // count, the SDK's conversion can be off by that much.
+    struct utimbuf date = {7205, 7205};
+    CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
     write_file("nfs:/NFS/ART/art.tar", put("SLUS_203.71_COV.png", "new") + eof());
-    const struct utimbuf otherDate = {86400, 86400};
-    CHECK(utime("nfs:/NFS/ART/art.tar", &otherDate) == 0);
+    date.modtime = 3605;
+    CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
+    CHECK(tarFind(TAR_KIND_ART, "SLUS_203.70_COV.png") != NULL);
+    CHECK(tarClose(TAR_KIND_ART) == 0);
+    date.modtime = 3606;
+    CHECK(utime("nfs:/NFS/ART/art.tar", &date) == 0);
     CHECK(tarFind(TAR_KIND_ART, "SLUS_203.71_COV.png") != NULL);
     CHECK(tarClose(TAR_KIND_ART) == 0);
 

@@ -144,6 +144,13 @@ static int buildTarPath(const TarDevice *dev, TarKind kind, char *out, int outSi
     return (len > 0 && len < outSize) ? 0 : -1;
 }
 
+// Without the hour: the SDK leaves tm_isdst unset when it converts a file's date, so with summer time on the same
+// file can come out an hour off.
+static u32 tarDate(const struct stat *st)
+{
+    return (u32)(st->st_mtime % 3600);
+}
+
 static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind)
 {
     raii::UniqueFd fd(open(cachePath, O_RDONLY));
@@ -170,7 +177,7 @@ static int tarReadCache(const char *cachePath, const char *tarPath, TarKind kind
         return -1;
 
     struct stat stTar;
-    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize || (u32)stTar.st_mtime != hdr->tarTime)
+    if (stat(tarPath, &stTar) < 0 || (u64)stTar.st_size != hdr->tarSize || tarDate(&stTar) != hdr->tarTime)
         return -1;
 
     u32 entrySize = gTarInfo[kind].entrySize;
@@ -219,7 +226,7 @@ static int tarWriteCache(const char *cachePath, const char *tarPath, TarKind kin
     hdr.version = kind == TAR_KIND_ART ? ARC_ART_VERSION : ARC_VERSION;
     hdr.tarSize = stTar.st_size;
     hdr.entryCount = s_count[kind];
-    hdr.tarTime = (u32)stTar.st_mtime;
+    hdr.tarTime = tarDate(&stTar);
 
     raii::UniqueFd fd(open(cachePath, O_WRONLY | O_CREAT | O_TRUNC, 0666));
     if (!fd)
