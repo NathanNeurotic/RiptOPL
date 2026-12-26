@@ -53,7 +53,8 @@ Host test: `.github/scripts/test_usbmass_two_drives.py` runs this source against
 Pass that script sdk-core's `core/usbmass_bd/src` to see the unpatched driver fail (a
 command never finishes; the offline drive never gives up).
 
-NOT verified on a real PS2. The host test uses host threads and fake drives; it does not
+On a real PS2 both of two USB drives come up and a game plays from one of them. The faults
+above were only reproduced in the host test. It uses host threads and fake drives; it does not
 emulate USB timing, real drives or the IOP scheduler. The same code ships in sdk-core's
 `usbmass_bd` and `usbmass_bd_mini`, which other PS2 apps use, so the fix belongs upstream
 too. Remove this copy once sdk-core carries these changes.
