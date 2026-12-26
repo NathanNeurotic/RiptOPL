@@ -94,7 +94,7 @@ The settings, on the **[RetroAchievements](https://retroachievements.org/)** set
 
 Two actions on a game's own menu:
 
-* **check game support** — hashes the image, asks the PC client about it, and writes
+* **check game support** — hashes the image (ISO or ZSO), asks the PC client about it, and writes
   `<device>/RA/<serial>.wl` if the game is tracked.
 * **test PC link** — confirms the console can find the client at all, without touching a game.
 
@@ -473,7 +473,7 @@ Under Compatibility Mode 6, which has no IGR, the request is ignored.
 
 The main menu's **Caduceus achievements** or **[RetroAchievements](https://retroachievements.org/) library (xeRAbora)** entry (named
 after RA Mode) lists the account's games with progress; pick one to see its achievements, points,
-descriptions and unlock dates. **View achievements** in a game's menu hashes that ISO and opens its
+descriptions and unlock dates. **View achievements** in a game's menu hashes that ISO or ZSO and opens its
 set directly; HDLoader and PS1 rows use the library instead. **L1/R1** pages, **Square** cycles All /
 Earned / Locked / Hardcore, **Select** refreshes and Back returns. Pages load on the I/O thread, and a
 launch or a network settings change waits until the page has loaded.

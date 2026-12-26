@@ -105,6 +105,8 @@ with tempfile.TemporaryDirectory(prefix='ra-ps1-') as directory:
 #endif
 #include "include/md5.h"
 #include "include/hdl_layout.h"
+static int ProbeZISO(int fd) {(void)fd;return 0;}
+static int ziso_read_sector(unsigned char *b,unsigned int s,unsigned int n) {(void)b;(void)s;(void)n;return -1;}
 typedef void (*ra_step_fn)(const char *);
 static unsigned max_hdd_sectors;
 static int hddReadSectors(unsigned int lba,unsigned int n,void *out) {

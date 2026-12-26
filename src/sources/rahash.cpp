@@ -19,6 +19,7 @@
 
   Upstream design and implementation: hacan359. Image files, VCDs, HDLoader
   partitions and physical discs share the ISO9660 walker and hash algorithm.
+  ZSO images are mistys13's idea (PR #731).
 */
 
 #include <stdio.h>
@@ -38,6 +39,7 @@
 #include "include/hdd.h"
 #include "include/hdl_layout.h"
 #include "include/rahash.h"
+#include "../modules/isofs/zso.h"
 
 #include "include/ps2sdkapi_compat.h" // lseek64: images can exceed 2 GB
 
@@ -53,6 +55,7 @@ static char g_chunk[RA_HASH_CHUNK] __attribute__((aligned(64)));
 
 /* Where the ISO9660 sectors come from. */
 enum RaSrcKind { RA_SRC_ISO,
+                 RA_SRC_ZSO,
                  RA_SRC_VCD,
                  RA_SRC_DISC,
                  RA_SRC_HDL };
@@ -454,6 +457,10 @@ int RaHash::readAt(const RaSrc &src, long long off, void *buf, int len)
         return vcd_read_at(src.fd, off, buf, len);
     if (src.kind == RA_SRC_HDL)
         return hdl_read_at(src.hdl, off, buf, len);
+    if (src.kind == RA_SRC_ZSO) { /* whole sectors from a sector boundary, as from a disc */
+        const int sectors = (len + ISO_SECTOR - 1) / ISO_SECTOR;
+        return ziso_read_sector((unsigned char *)buf, (unsigned int)(off / ISO_SECTOR), sectors) == sectors ? len : -1;
+    }
 
     if (lseek64(src.fd, off, SEEK_SET) < 0)
         return -1;
@@ -652,6 +659,8 @@ int RaHash::hashIsoDirect(const char *isopath, const char *startup, char *out33,
         return err == EBUSY ? -6 : -1;
     }
 
+    if (ProbeZISO(src.fd))
+        src.kind = RA_SRC_ZSO;
     ret = hashBootExec(src, startup, out33, checksum);
     close(src.fd);
 

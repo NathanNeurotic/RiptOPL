@@ -27,7 +27,7 @@ def function(src, signature):
     return src[match.start():src.index('\n}', match.start()) + 3]
 
 
-probe = function(source, r'^static int ProbeZISO\(int fd\)\s*\{')
+probe = function(source, r'^int ProbeZISO\(int fd\)\s*\{')
 count = function(source, r'^u32 sbGetMediaLsnCount\(const char \*path, u64 totalBytes\)\s*\{')
 
 # Every launcher that sums its parts must hand over "unknown" when any part was not measured. BDM
