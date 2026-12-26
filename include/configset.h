@@ -87,7 +87,7 @@ public:
     void clear();
 
     // VMC slot helpers (key names are file format, see CONFIG_ITEM_VMC*).
-    void getVMC(char *vmc, int length, int slot) const;
+    void getVMC(char *vmc, int length, int slot, bool caseSensitive) const;
     void setVMC(const char *vmc, int slot);
     void removeVMC(int slot);
     void getVMCDisable(int slot, int *disabled) const;

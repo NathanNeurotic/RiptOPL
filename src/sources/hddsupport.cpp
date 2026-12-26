@@ -2878,8 +2878,8 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     hdd_vmc_infos_t hdd_vmc_infos;
     memset(&hdd_vmc_infos, 0, sizeof(hdd_vmc_infos_t));
 
-    configGetVMC(configSet, vmc_name[0], sizeof(vmc_name[0]), 0);
-    configGetVMC(configSet, vmc_name[1], sizeof(vmc_name[1]), 1);
+    configGetVMC(configSet, vmc_name[0], sizeof(vmc_name[0]), 0, true);
+    configGetVMC(configSet, vmc_name[1], sizeof(vmc_name[1]), 1, true);
 
     if (vmc_name[0][0] || vmc_name[1][0]) {
         nparts = hddGetPartitionInfo(gOPLPart, parts);

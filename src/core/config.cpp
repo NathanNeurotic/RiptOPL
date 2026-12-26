@@ -513,19 +513,19 @@ void ConfigSet::getDiscIDBinary(void *dst) const
     }
 }
 
-void ConfigSet::getVMC(char *vmc, int length, int slot) const
+void ConfigSet::getVMC(char *vmc, int length, int slot, bool caseSensitive) const
 {
     char gkey[CONFIG_KEY_NAME_LEN];
     snprintf(gkey, sizeof(gkey), "%s_%d", CONFIG_ITEM_VMC, slot);
     getStrCopy(gkey, vmc, length);
 
     // The same card in both slots would have two writers, and saving to both can lose a save without an error.
-    // Slot 1 gets it, or slot 2 while slot 1 is switched off. "Card" and "card" are one file on FAT and SMB.
+    // Slot 1 gets it, or slot 2 while slot 1 is switched off. "Card" and "card" are two cards on PFS only.
     const char *other;
     int firstOff = 0;
     getVMCDisable(0, &firstOff);
     snprintf(gkey, sizeof(gkey), "%s_%d", CONFIG_ITEM_VMC, !slot);
-    if (slot == !firstOff && getStr(gkey, &other) && !strncasecmp(vmc, other, length - 1))
+    if (slot == !firstOff && getStr(gkey, &other) && !(caseSensitive ? strncmp : strncasecmp)(vmc, other, length - 1))
         vmc[0] = '\0';
 }
 
