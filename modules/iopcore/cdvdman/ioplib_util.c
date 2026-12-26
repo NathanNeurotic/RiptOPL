@@ -441,8 +441,9 @@ static int Hook_RegisterLibraryEntries(iop_library_t *lib)
     // MCEMU and PADEMU register SIO2MAN a second time with their own hook in it, which calls this one.
     if (result == 0 && !strcmp(lib->name, "sio2man") && (sio2_transfer_org == NULL || lib->exports[25] == sio2_transfer_org)) {
         sio2_transfer_org = lib->exports[25];
+        // It is there twice, again at 49 (version 1) or 51 (version 2). MMCEDRV has put a function of its own on each.
         for (i = 25; lib->exports[i] != NULL; i++) {
-            if (lib->exports[i] == sio2_transfer_org)
+            if (lib->exports[i] == sio2_transfer_org || i == (lib->version < 0x200 ? 49 : 51))
                 lib->exports[i] = Hook_sio2_transfer;
         }
     }
