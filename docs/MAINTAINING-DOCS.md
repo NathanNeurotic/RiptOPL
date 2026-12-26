@@ -21,7 +21,7 @@ that every hit is history.
 | Website task guides and navigation | HTML on `gh-pages` |
 | External-tools catalogue in README, website Home and Releases | Templates in `.github/workflows/docs-sync.yml`; hand edits to generated catalogues are overwritten |
 | Website [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) body | `docs/RETROACHIEVEMENTS.md`, rendered by `site_sync.py --ra-md` |
-| Website ps2sdk notes, game formats, launch diagnostics, defaults and game library bodies | `docs/PS2SDK-NOTES.md`, `docs/GAME-FORMATS.md`, `docs/LAUNCH-DIAGNOSTICS.md`, `docs/DEFAULTS.md`, `docs/GAME-LIBRARY.md`, rendered by `site_sync.py --md-page` |
+| Website ps2sdk notes, game formats, launch diagnostics, defaults, game library and file manager bodies | `docs/PS2SDK-NOTES.md`, `docs/GAME-FORMATS.md`, `docs/LAUNCH-DIAGNOSTICS.md`, `docs/DEFAULTS.md`, `docs/GAME-LIBRARY.md`, `docs/FILE_MANAGER.md`, rendered by `site_sync.py --md-page` |
 | Website search | Page content, then regenerate `data/search-index.json`; curated entry titles/categories are preserved |
 | Wiki maps, homepage, aliases and conversion | `.github/scripts/wiki_sync.py`; `.github/workflows/wiki-publish.yml` publishes the generated pages to the separate wiki repository |
 | Supported xeRAbora client (release notes, README, RA guide, site, kit shortcut) | `tools/xerabora.json` only, moved with `python3 tools/xerabora.py bump <tag> --also-works <older tags>`; see below |
@@ -68,7 +68,8 @@ python .github/scripts/site_sync.py --site ../site --ra-md docs/RETROACHIEVEMENT
     --md-page docs/GAME-FORMATS.md=game-formats.html \
     --md-page docs/LAUNCH-DIAGNOSTICS.md=launch-diagnostics.html \
     --md-page docs/DEFAULTS.md=defaults.html \
-    --md-page docs/GAME-LIBRARY.md=library.html --check
+    --md-page docs/GAME-LIBRARY.md=library.html \
+    --md-page docs/FILE_MANAGER.md=file-manager.html --check
 python .github/scripts/validate_site.py ../site
 python .github/scripts/test_site_sync.py
 python .github/scripts/test_wiki_sync.py

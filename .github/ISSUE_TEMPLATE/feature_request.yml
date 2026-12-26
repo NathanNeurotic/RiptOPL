@@ -1,39 +1,39 @@
 name: Feature request
-description: Suggest an idea for this project
-title: "[FR]"
+description: Suggest an improvement or feature for RiptOPL
+title: "[FR]: "
 labels: [enhancement]
 body:
   - type: checkboxes
     id: terms
     attributes:
       label: Checks
-      description: "Check before posting"
+      description: Confirm before posting
       options:
-        - label: I have checked existing [__OPL feature requests__](https://github.com/ps2homebrew/Open-PS2-Loader/issues?q=is%3Aissue+is%3Aopen+%5BFR%5D) for duplicates and found none
+        - label: I checked existing [RiptOPL issues and feature requests](https://github.com/NathanNeurotic/RiptOPL/issues) for duplicates and found none
 
   - type: textarea
     id: explanation
     attributes:
-      label: Describe the FR
-      description: "Is your feature request related to a problem? Please describe."
-      placeholder: "I'm always frustrated when [...]"
+      label: Problem or motivation
+      description: What problem does this feature solve, or what workflow would it improve?
+      placeholder: Describe the use case...
     validations:
       required: false
 
   - type: textarea
     id: solution
     attributes:
-      label: "Describe the solution you'd like"
-      description: "A clear and concise description of what you want to happen."
-      placeholder: "...Should happen"
+      label: Proposed behavior
+      description: Clear description of what you want RiptOPL to do.
+      placeholder: Describe the expected behavior...
     validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: "Describe alternatives you've considered"
-      description: "A clear and concise description of any alternative solutions or features you've considered."
+      label: Alternatives considered
+      description: Any workarounds or alternative approaches you considered.
       placeholder: "..."
     validations:
       required: false
@@ -41,8 +41,8 @@ body:
   - type: textarea
     id: context
     attributes:
-      label: "Additional context"
-      description: "more context"
+      label: Additional context
+      description: Console setup, related upstream OPL or Neutrino PRs, or screenshots.
       placeholder: "..."
     validations:
       required: false

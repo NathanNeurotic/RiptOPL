@@ -1,32 +1,30 @@
 name: Issue report
-description: Create a report to help us improve
+description: Report a bug or problem in RiptOPL
 title: "[ISSUE]: "
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        ### __Disclaimer:__
-        Issue reports for the OPL app that was not downloaded from the official GitHub repo releases section or official Mega mirror are not accepted.
-        Issue reports for 3rd party HDD adapters (like Gamestar) are not accepted.
-        Issue reports for consoles with installed and enabled modchip are not accepted.
-        Before posting the issue confirm that you meet the below requirements.
+        ### Before posting
+        Please include the exact RiptOPL edition and build version from the About screen (not "latest"), your console model, the device and loader core used, and what happened.
+        See [Setup Questions](https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/SETUP-QUESTIONS.md) and [Test Builds & Freeze Diagnostics](https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/TEST-BUILDS.md) if you need help collecting diagnostics.
 
   - type: checkboxes
     id: terms
     attributes:
       label: Checks
-      description: "Check before posting"
+      description: Confirm before posting
       options:
-        - label: I have checked existing [__OPL issues__](https://github.com/ps2homebrew/Open-PS2-Loader/issues) for duplicates and found none
-        - label: I am using the [latest version released](https://github.com/ps2homebrew/Open-PS2-Loader/releases).
+        - label: I checked existing [RiptOPL issues](https://github.com/NathanNeurotic/RiptOPL/issues) for duplicates and found none
+        - label: I tested a current release from [RiptOPL Releases](https://github.com/NathanNeurotic/RiptOPL/releases)
 
   - type: textarea
     id: explanation
     attributes:
       label: Describe the issue
-      description: A clear and concise description of what the issue is.
-      placeholder: My issue is...
+      description: Clear description of what happened and what you expected.
+      placeholder: What happened, at which step, and any on-screen error message...
     validations:
       required: true
 
@@ -34,51 +32,65 @@ body:
     attributes:
       value: |
         ### Configuration
-        > (please complete the following information):
 
   - type: input
     id: console
     attributes:
       label: Console model
-      description: You can see it on the console sticker or inside OSDSYS (press triangle on main menu)
-      placeholder: SCPH-?????
+      description: Found on the console sticker or in OSDSYS (press Triangle on the main menu)
+      placeholder: e.g. SCPH-39001, SCPH-70012, PCSX2
     validations:
       required: true
 
   - type: input
     id: oplver
     attributes:
-      label: "OPL version / revision"
-      description: "Open OPL, press START and look for the About option; the version number will be at the top."
-      placeholder: "e.g. OPL Beta 1.2.0 2241 (Note: 'Latest Version' is not a valid answer)"
+      label: RiptOPL edition and version
+      description: Press START and open About; copy the version string at the top and note the edition (RiptOPL, RetroAchievements, or RiptOPLite feature code).
+      placeholder: "e.g. RiptOPL v1.0.9-5000 (standard kit), or RiptOPLite NHM rolling"
     validations:
       required: true
 
   - type: dropdown
     id: mode
     attributes:
-      label: "In which device(s) have you experienced this issue?"
+      label: Which device(s) or protocol(s) are involved?
       multiple: true
       options:
-        - Neither
+        - None / Menu only
         - USB
-        - SMB
-        - HDD
-        - iLink
         - MX4SIO
+        - iLink
+        - MMCE
+        - Internal HDD (APA)
+        - Internal HDD (exFAT)
+        - SMB
+        - NFS
+        - UDPFS
+        - UDPBD
+        - HTTP
+        - PC CARD CF
+        - PSX DESR DVR
     validations:
       required: true
 
   - type: dropdown
     id: extra-features
     attributes:
-      label: "Which extra features are enabled?"
+      label: Which features or cores are enabled?
       multiple: true
       options:
-        - Neither
+        - None
+        - OPL Core
+        - Neutrino Core
         - VMC
         - PADEMU
         - GSM
+        - IGR / IGR Menu
+        - Cheats
+        - POPStarter (PS1)
+        - Ember (PS1)
+        - RetroAchievements (xeRAbora)
     validations:
       required: true
 
@@ -86,21 +98,16 @@ body:
     id: compat-modes
     attributes:
       label: Compatibility modes
-      description: Which compatibility modes were tested?
-      placeholder: "e.g. mode 6, 6+3, 1+3+6..."
+      description: Which compatibility modes were tested (if game-specific)?
+      placeholder: "e.g. none, mode 6, 1+3+6..."
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: context-and-data
     attributes:
-      label: Context and extra information
-      description: Information about affected games (Game name, [Game ID], link to redump.org) and expected behavior
-      placeholder: "game affected is Kingdom Hearts: II Final Mix [SLPM_666.75], http://redump.org/disc/7733/"
+      label: Game details and extra context
+      description: Affected game title, Game ID, filesystem (FAT32/exFAT/APA/network server), and any relevant settings or logs.
+      placeholder: "e.g. Kingdom Hearts II Final Mix [SLPM_666.75], exFAT USB, OPL core..."
     validations:
       required: true
-
-  - type: markdown
-    attributes:
-      value: |
-        You could also test it on other versions, such as: the [Stable Version](https://github.com/ps2homebrew/Open-PS2-Loader/releases/tag/v1.1.0) or other beta versions available in the [MEGA repository](https://mega.nz/folder/Ndwi1bAK#oLWNhH_g-h0p4BoT4c556A)
