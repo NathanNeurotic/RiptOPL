@@ -36,11 +36,12 @@ IOP buffers in turn. Together they take no more IOP memory than the longest
 snapshot alone (11.4 KiB), so that one has a single buffer.
 
 The IOP sends one to three parts whole every frame. Of a longer snapshot it sends
-the 32-byte blocks that changed, in up to three packets, and all of it once a
-second, after a lost packet, and when more than 111 blocks changed. A client that
-does not take changes gets the whole snapshot every second frame (four to six
-parts) or every third (seven to nine). That bounds the average to three parts per
-frame, not every single poll. An in-flight SIF DMA is skipped without blocking,
+the 32-byte blocks that changed, in up to three packets, and all of it every 60
+snapshots, after a lost packet, and when more than 111 blocks changed. A whole one
+goes out with every second snapshot at most (four to six parts) or every third
+(seven to nine), and a client that does not take changes gets only those. With a
+list read every second frame these intervals are twice as long. That bounds the
+average to three parts per frame, not every single poll. An in-flight SIF DMA is skipped without blocking,
 and the overlay keeps its own per-frame schedule.
 
 Aligned word/halfword reads use their native widths. Unaligned wider values

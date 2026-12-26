@@ -636,8 +636,8 @@ struct PadHoldGuard
 };
 
 /* RAQ1. xeRAbora also reads the patches wanted (0 for none) and, from 3.0.0, what this build follows: so
-   many pointer chains, and operation nodes. It builds the list anew when that changes, so every ask to it
-   says the same. */
+   many pointer chains, and operation nodes, for a PS2 game; a PS1 one gets 256 and no operations. It builds
+   the list anew when that changes, so every ask to it says the same. */
 static void listRequest(char *req, size_t size, const char *hash, const char *serial, const char *myaddr,
                         unsigned int checksum = 0, unsigned int kinds = 0)
 {

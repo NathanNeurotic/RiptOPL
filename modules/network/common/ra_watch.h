@@ -58,7 +58,7 @@
 #define RA_CHG_BLOCK       32
 #define RA_CHG_HEAD        8                                                          /* the seq it builds on, the size */
 #define RA_CHG_PER_PART    ((RA_SNAP_CHUNK_BYTES - RA_CHG_HEAD) / (RA_CHG_BLOCK + 2)) /* 37 */
-#define RA_CHG_WHOLE_EVERY 60                                                         /* frames: a whole one once a second */
+#define RA_CHG_WHOLE_EVERY 60                                                         /* snapshots: a whole one about once a second */
 
 /* A watch list entry packs into one word: the address in the low 28
    bits (the PS2 memory map ends at 0x02003FFF, which fits with room to
