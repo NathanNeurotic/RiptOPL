@@ -1049,8 +1049,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     // VMCs first, before any state is prepared: a card that is missing or bad may still be declined.
     memset(vmc_infos, 0, sizeof(vmc_infos));
     for (vmc_id = 0; vmc_id < 2; vmc_id++) {
-        // "Card" and "card" can be two files on a server: slot 2 gets its own when slot 1's is missing.
-        configGetVMC(configSet, vmc_name[vmc_id], sizeof(vmc_name[vmc_id]), vmc_id, !vmc_infos[0].active);
+        configGetVMC(configSet, vmc_name[vmc_id], sizeof(vmc_name[vmc_id]), vmc_id);
         if (!vmc_name[vmc_id][0])
             continue;
         if (sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock) > 0) {
@@ -1143,6 +1142,9 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
     // write saves to it in game. udpfsd refuses a write open on a read-only share or a file already
     // open elsewhere: that card is then offered to be skipped, as a bad card is above.
     for (vmc_id = 0; vmc_id < 2; vmc_id++) {
+        // Slot 1 has this card open already (ConfigSet::getVMC).
+        if (vmc_id == 1 && vmc_infos[0].active && !strcasecmp(vmc_name[0], vmc_name[1]))
+            memset(&vmc_infos[1], 0, sizeof(vmc_infos[1]));
         if (vmc_infos[vmc_id].active) {
             char vmc_path[256];
             snprintf(vmc_path, sizeof(vmc_path), "%sVMC/%s.bin", udpfsPrefix, vmc_name[vmc_id]);

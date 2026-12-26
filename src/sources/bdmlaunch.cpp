@@ -897,14 +897,14 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     bdm_vmc_infos_t bdm_vmc_infos;
     vmc_superblock_t vmc_superblock;
 
-    configGetVMC(configSet, vmc_name, sizeof(vmc_name), 1);
+    configGetVMC(configSet, vmc_name, sizeof(vmc_name), 1, true);
     int vmc_reserve = vmc_name[0] && iTotalFragCount < BDM_MAX_FRAGS - 1;
 
     for (vmc_id = 0; vmc_id < 2 && pDeviceData->bdmDeviceType != BDM_TYPE_PCCF; vmc_id++) {
         have_error = NATIVE_VMC_OK;
         vmc_fragments = 0;
         memset(&bdm_vmc_infos, 0, sizeof(bdm_vmc_infos_t));
-        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id, size_mcemu_irx != 0); // set: slot 1 has its card
         // A read-only server would drop the saves written to the VMC: the game uses the real memory card, and
         // the setting stays in the config (belomaxorka / YAOPL 7c375a09).
         if (vmc_name[0] && itemList != NULL && (itemList->flags & MODE_FLAG_READ_ONLY)) {

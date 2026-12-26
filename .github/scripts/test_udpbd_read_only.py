@@ -213,7 +213,7 @@ if not re.search(r'if \(\(itemList->flags & MODE_FLAG_READ_ONLY\) && home != NUL
 if not re.search(r'if \(itemList != NULL && \(itemList->flags & MODE_FLAG_READ_ONLY\)\)\n[^\n]*\n\s+else\n'
                  r'\s+sbBuildVmcNeutrinoArgs\(configSet, pDeviceData->bdmPrefix, &neutrinoVmc\);', LAUNCH):
     failures.append('Neutrino launch: no -mc VMC args for a game on a read-only device')
-native = re.search(r'configGetVMC\(configSet, vmc_name, sizeof\(vmc_name\), vmc_id\);\n(.*?)\n\s+if \(vmc_name\[0\]\) \{', LAUNCH, re.S)
+native = re.search(r'configGetVMC\(configSet, vmc_name, sizeof\(vmc_name\), vmc_id, size_mcemu_irx != 0\);[^\n]*\n(.*?)\n\s+if \(vmc_name\[0\]\) \{', LAUNCH, re.S)
 if native is None or "if (vmc_name[0] && itemList != NULL && (itemList->flags & MODE_FLAG_READ_ONLY))" not in native.group(1) \
         or "vmc_name[0] = '\\0';" not in native.group(1):
     failures.append('OPL-core launch: a VMC named for a game on a read-only device must be dropped before sysCheckVMC')

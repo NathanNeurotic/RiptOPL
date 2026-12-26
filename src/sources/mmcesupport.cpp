@@ -1159,7 +1159,7 @@ static void mmcePrepareVmcSlots(const char *prefix, config_set_t *configSet, int
             continue;
 
         memset(&mmce_vmc_infos, 0, sizeof(mmce_vmc_infos));
-        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id, true); // always: slot 1 may get its card at the retry
         if (vmc_name[0]) {
             int vmc_size_mb = sysCheckVMC(prefix, "/", vmc_name, 0, &vmc_superblock);
             if (vmc_size_mb > 0) {
@@ -1201,7 +1201,7 @@ static bool mmceHasMissingConfiguredVmc(config_set_t *configSet, const int vmc_f
     for (int vmc_id = 0; vmc_id < 2; vmc_id++) {
         if (vmc_fds[vmc_id] >= 0)
             continue;
-        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id);
+        configGetVMC(configSet, vmc_name, sizeof(vmc_name), vmc_id, true);
         if (vmc_name[0])
             return true;
     }

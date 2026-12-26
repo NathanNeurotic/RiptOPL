@@ -2993,8 +2993,7 @@ void sbBuildVmcNeutrinoArgs(config_set_t *configSet, const char *vmcPrefix, neut
 
     for (slot = 0; slot < NEUTRINO_VMC_SLOTS; slot++) {
         vmcName[0] = '\0';
-        // As stored: Neutrino only emulates slot 1, so a card in both slots has one writer there.
-        configGetStrCopy(configSet, slot ? CONFIG_ITEM_VMC "_1" : CONFIG_ITEM_VMC "_0", vmcName, sizeof(vmcName));
+        configGetVMC(configSet, vmcName, sizeof(vmcName), slot);
         if (vmcName[0] != '\0') {
             // Per-slot disable (parity-audit #14): the user toggled this slot off without deleting
             // its card name. Skipping the -mc emission is the whole mechanism -- the empty arg also

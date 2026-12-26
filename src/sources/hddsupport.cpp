@@ -2632,7 +2632,7 @@ static int hddTryNeutrinoLaunch(hdl_game_info_t *game, config_set_t *configSet)
         for (slot = 0; slot < NEUTRINO_VMC_SLOTS; slot++) {
             int slotDisabled = 0;
             vmcName[0] = '\0';
-            configGetStrCopy(configSet, slot ? CONFIG_ITEM_VMC "_1" : CONFIG_ITEM_VMC "_0", vmcName, sizeof(vmcName));
+            configGetVMC(configSet, vmcName, sizeof(vmcName), slot);
             configGetVMCDisable(configSet, slot, &slotDisabled);
             if (vmcName[0] != '\0' && !slotDisabled) {
                 LOG("[NEUTRINO] apa: VMC slot %d (%s) configured but unsupported -- launching without it\n", slot, vmcName);
@@ -2879,7 +2879,7 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     memset(&hdd_vmc_infos, 0, sizeof(hdd_vmc_infos_t));
 
     configGetVMC(configSet, vmc_name[0], sizeof(vmc_name[0]), 0);
-    configGetVMC(configSet, vmc_name[1], sizeof(vmc_name[1]), 1, true);
+    configGetVMC(configSet, vmc_name[1], sizeof(vmc_name[1]), 1);
 
     if (vmc_name[0][0] || vmc_name[1][0]) {
         nparts = hddGetPartitionInfo(gOPLPart, parts);
@@ -2904,6 +2904,9 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         int synced = hddSyncForVMCMap();
 
         for (vmc_id = 0; vmc_id < 2; vmc_id++) {
+            // Slot 1 has this card already (ConfigSet::getVMC). On PFS, "Card" and "card" are two cards.
+            if (vmc_id == 1 && hdd_vmc_infos.active && !strcmp(vmc_name[0], vmc_name[1]))
+                vmc_name[1][0] = '\0';
             if (vmc_name[vmc_id][0]) {
                 have_error = NATIVE_VMC_INVALID;
                 hdd_vmc_infos.active = 0;

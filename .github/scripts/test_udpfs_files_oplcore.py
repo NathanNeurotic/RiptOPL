@@ -114,8 +114,6 @@ check(after.count('fileXioClose') == 1 and after.count('udpfsCloseFiles(') == 2,
 pre = leg[:leg.find('compatmask = sbPrepare(')]
 check('sysCheckVMC(udpfsPrefix, "/", vmc_name[vmc_id], 0, &vmc_superblock) > 0' in pre and '_STR_ERR_VMC_CONTINUE' in pre,
       'udpfsLaunchOplCore: VMCs are checked before anything is prepared')
-check('configGetVMC(configSet, vmc_name[vmc_id], sizeof(vmc_name[vmc_id]), vmc_id, !vmc_infos[0].active);' in pre,
-      'udpfsLaunchOplCore: "card" in slot 2 is tried when "Card" in slot 1 is missing')
 check('static_assert(sizeof(udpfs_vmc_infos_t) == sizeof(mmce_vmc_infos_t)' in udpfs and 'if (vmc_infos[vmc_id].active)\n                size_mcemu_irx = size_mmce_mcemu_irx;' in leg,
       'udpfsLaunchOplCore: mcemu goes only with an active card, slots found once (shared with MMCE)')
 cleanup = function(udpfs, 'void UdpfsSource::cleanUp(', 'udpfssupport.cpp')
@@ -260,11 +258,12 @@ static int fileXioDevctl(const char *name, int cmd, void *arg, unsigned int argl
     assert(cmd == UDPFS_DEVCTL_SERVER_IP && buflen == 8);
     return udpfs_devctl(NULL, name, cmd, arg, arglen, buf, buflen);
 }
-static int files, opened, cards_refused, unprepared, shown;
-static int fileXioOpen(const char *, int flags, int)
+static int files, opened, cards_refused, cards_open, unprepared, shown; /* cards: 1 for slot 1, 2 for slot 2, 3 for both */
+static const char *second = "CARD2";
+static int fileXioOpen(const char *path, int flags, int)
 {
-    const int card = flags == 3;
-    if (card && cards_refused)
+    const int card = flags != 3 ? 0 : strstr(path, "CARD1") ? 1 : 2;
+    if (card & cards_refused)
         return -13;
     files++;
     reached(AFTER_ISO + opened++);
@@ -290,16 +289,18 @@ static const u32 not_started = 0xFFFFFFFF;
 static void launch(void)
 {
     struct cdvdman_settings_udpfs image = {}, *settings = &image;
-    char partname[] = "udpfs:DVD/GAME.ISO", vmc_name[2][32] = {"CARD1", "CARD2"};
+    char partname[] = "udpfs:DVD/GAME.ISO", vmc_name[2][32] = {"CARD1"};
     const char *udpfsPrefix = "udpfs:";
     int vmc_id, size_mcemu_irx = 0, vmcMask = 0, vmc_files[2] = {-1, -1};
     udpfs_vmc_infos_t vmc_infos[2] = {};
     vmc_infos[0].active = vmc_infos[1].active = 1;
+    strcpy(vmc_name[1], second);
     image.server_ip = 0x01020304; /* an earlier launch from the PC that did not boot */
 ''' + first_look + r'''
     reached(WHILE_PREPARING);
 ''' + opens + r'''
-    assert(settings->iso_handle == 41 && vmcMask == (cards_refused ? 0 : 3));
+    assert(settings->iso_handle == 41 && vmcMask == vmc_infos[0].active + 2 * vmc_infos[1].active);
+    cards_open = vmcMask;
     (void)size_mcemu_irx;
     pinned = settings->server_ip;
 }
@@ -319,20 +320,26 @@ static u32 launchWith(const int *from, int point, const int *to, int again = NEV
     if (pinned == not_started)
         assert(files == 0 && unprepared == (from == DOWN ? 0 : 1) && shown == _STR_UDPFS_SERVER_CHANGED);
     else
-        assert(files == (cards_refused ? 1 : 3) && unprepared == 0 && shown != _STR_UDPFS_SERVER_CHANGED);
+        assert(files == 1 + (cards_open & 1) + (cards_open >> 1) && unprepared == 0 && shown != _STR_UDPFS_SERVER_CHANGED);
     return pinned;
 }
 int main(void)
 {
     const u32 a = 0xC8180D0A;
 
-    assert(launchWith(A, NEVER, A) == a);
+    assert(launchWith(A, NEVER, A) == a && cards_open == 3);
     for (int point : {WHILE_PREPARING, AFTER_ISO, AFTER_VMC1, AFTER_VMC2})
         assert(launchWith(A, point, B) == not_started);
     /* A card the server will not open for writing: the question may wait for minutes. */
-    cards_refused = 1;
-    assert(launchWith(A, NEVER, A) == a && shown == _STR_ERR_VMC_CONTINUE);
+    cards_refused = 3;
+    assert(launchWith(A, NEVER, A) == a && cards_open == 0 && shown == _STR_ERR_VMC_CONTINUE);
     assert(launchWith(A, IN_DIALOG, B) == not_started);
+    cards_refused = 0;
+    /* "card1" may be the same file: slot 2 has it only when slot 1 could not open its own. */
+    second = "card1";
+    assert(launchWith(A, NEVER, A) == a && cards_open == 1 && shown == NOTHING);
+    cards_refused = 1;
+    assert(launchWith(A, NEVER, A) == a && cards_open == 2 && shown == _STR_ERR_VMC_CONTINUE);
     cards_refused = 0;
 
     /* A temporary disconnect retains the last owner. A takeover followed by a drop or return

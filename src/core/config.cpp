@@ -513,16 +513,15 @@ void ConfigSet::getDiscIDBinary(void *dst) const
     }
 }
 
-void ConfigSet::getVMC(char *vmc, int length, int slot, bool caseSensitive) const
+void ConfigSet::getVMC(char *vmc, int length, int slot, bool once) const
 {
     char gkey[CONFIG_KEY_NAME_LEN];
     snprintf(gkey, sizeof(gkey), "%s_%d", CONFIG_ITEM_VMC, slot);
     getStrCopy(gkey, vmc, length);
 
-    // The same card in both slots would have two writers, and saving to both can lose a save without an error:
-    // only slot 1 has it. With caseSensitive, "Card" and "card" are two cards.
+    // The same card in both slots would have two writers, and saving to both can lose a save without an error.
     const char *first;
-    if (slot == 1 && getStr(CONFIG_ITEM_VMC "_0", &first) && !(caseSensitive ? strncmp : strncasecmp)(vmc, first, length - 1))
+    if (once && slot == 1 && getStr(CONFIG_ITEM_VMC "_0", &first) && !strncasecmp(vmc, first, length - 1))
         vmc[0] = '\0';
 }
 
