@@ -673,7 +673,10 @@ const char *configGetHomePath(void)
     return cfgHomePath;
 }
 
-void configSetMove(const char *prefix)
+// Re-home only the given sets so files already read from the boot device (including wOPL's
+// wopl_network.cfg / wopl_global_game.cfg) keep their paths. The recorded home follows so
+// configReadMulti records cfgLoadHome from the directory actually read.
+void configSetMoveTypes(const char *prefix, int types)
 {
     char path[256];
     int i;
@@ -681,9 +684,12 @@ void configSetMove(const char *prefix)
     if (!prefix)
         prefix = gBaseMCDir;
 
-    configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
+    if (types & CONFIG_NETWORK)
+        configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
 
     for (i = 0; i < CONFIG_INDEX_COUNT; i++) {
+        if (!(configFiles[i].type() & types))
+            continue;
         configBuildPath(path, sizeof(path), prefix, configFilenames[i]);
         configMove(&configFiles[i], path);
     }
@@ -691,7 +697,14 @@ void configSetMove(const char *prefix)
     // A move re-homes the settings, so the recorded home has to follow it or HTTP's per-game data
     // keeps resolving against the place the config used to live.
     snprintf(cfgHomePath, sizeof(cfgHomePath), "%s", prefix);
+}
 
+void configSetMove(const char *prefix)
+{
+    if (!prefix)
+        prefix = gBaseMCDir;
+
+    configSetMoveTypes(prefix, CONFIG_ALL);
     configPrepareNotifications(prefix);
 }
 
@@ -749,26 +762,24 @@ config_set_t *configGetByType(int type)
     return NULL;
 }
 
-static int configReadLegacyIP(void)
+int configReadLegacyIPFrom(const char *path)
 {
     config_set_t *configSet;
     char temp[16];
 
-    int fd = openFile(legacyNetConfigPath, O_RDONLY);
+    if (path == NULL || path[0] == '\0')
+        return 0;
+
+    int fd = openFile((char *)path, O_RDONLY);
     if (fd >= 0) {
         char ipconfig[256];
-        int size = getFileSize(fd);
-        // Bound the read to the stack buffer: the file size is untrusted and a
-        // file larger than ipconfig[] would otherwise smash the stack.
-        if (size < 0)
-            size = 0;
-        if (size >= (int)sizeof(ipconfig))
-            size = sizeof(ipconfig) - 1;
-        int rd = read(fd, ipconfig, size);
-        if (rd < 0)
-            rd = 0;
-        ipconfig[rd] = '\0';
+        // Read directly rather than seeking to SEEK_END: mmceman does not implement
+        // lseek(SEEK_END) and returns <= 0, which previously clamped size to 0 on MMCE.
+        int rd = read(fd, ipconfig, sizeof(ipconfig) - 1);
         close(fd);
+        if (rd <= 0)
+            return 0;
+        ipconfig[rd] = '\0';
 
         // Parse into locals and commit only a complete, in-range set: a short or malformed file must
         // not leave the live ps2_ip/netmask/gateway half-overwritten.
@@ -802,6 +813,11 @@ static int configReadLegacyIP(void)
     }
 
     return 0;
+}
+
+static int configReadLegacyIP(void)
+{
+    return configReadLegacyIPFrom(legacyNetConfigPath);
 }
 
 // Defined further down with the key table; the reader below needs the wOPL->ours direction.

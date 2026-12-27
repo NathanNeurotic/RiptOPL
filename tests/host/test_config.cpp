@@ -270,6 +270,64 @@ int main()
         CHECK(ps2_ip[3] == 20 && ps2_netmask[0] == 255 && ps2_gateway[3] == 1);
         CHECK(str(&configFiles[CONFIG_INDEX_NETWORK], CONFIG_NET_PS2_DNS) == "192.168.1.1");
         unlink(ipPath.c_str());
+
+        // Explicit path reader: blank file (POPSTARTER DHCP) returns 0 without clobbering ps2_ip; valid file loads.
+        const std::string sysConfIp = dir + "SYS_IPCONFIG.DAT";
+        {
+            FILE *empty = fopen(sysConfIp.c_str(), "wb");
+            fclose(empty);
+            CHECK(configReadLegacyIPFrom(sysConfIp.c_str()) == 0);
+            CHECK(ps2_ip[3] == 20);
+        }
+        {
+            FILE *valid = fopen(sysConfIp.c_str(), "wb");
+            fputs("192.168.1.79 255.255.255.0 192.168.1.1\n", valid);
+            fclose(valid);
+            CHECK(configReadLegacyIPFrom(sysConfIp.c_str()) == 1);
+            CHECK(ps2_ip[3] == 79 && ps2_gateway[3] == 1);
+            CHECK(str(&configFiles[CONFIG_INDEX_NETWORK], CONFIG_NET_PS2_IP) == "192.168.1.79");
+        }
+        unlink(sysConfIp.c_str());
+    }
+
+    // ---- configSetMoveTypes: selective move preserves other sets (e.g. wopl_network.cfg) ---------------
+    {
+        const std::string bootDir = dir + "boot/";
+        const std::string mcDir = dir + "mc/";
+        mkdir(bootDir.c_str(), 0700);
+        mkdir(mcDir.c_str(), 0700);
+        {
+            FILE *wf = fopen((bootDir + "wopl_network.cfg").c_str(), "wb");
+            fputs("ps2_ip_addr = \"192.168.1.55\";\n", wf);
+            fclose(wf);
+            FILE *mf = fopen((mcDir + CONFIG_OPL_FILENAME).c_str(), "wb");
+            fputs("enable_write=1\n", mf);
+            fclose(mf);
+        }
+        configEnd();
+        configInit(bootDir.c_str());
+        int loaded = configReadMulti(CONFIG_OPL | CONFIG_NETWORK);
+        CHECK(loaded == CONFIG_NETWORK);
+        const std::string woplPath = bootDir + "wopl_network.cfg";
+        CHECK(std::string(configGetByType(CONFIG_NETWORK)->filename()) == woplPath);
+
+        int missing = (CONFIG_OPL | CONFIG_NETWORK) & ~loaded;
+        configSetMoveTypes(mcDir.c_str(), missing);
+        loaded |= configReadMulti(missing);
+        configSetMoveTypes(bootDir.c_str(), missing);
+
+        CHECK((loaded & (CONFIG_OPL | CONFIG_NETWORK)) == (CONFIG_OPL | CONFIG_NETWORK));
+        CHECK(std::string(configGetLoadHome()) == mcDir);
+        CHECK(std::string(configGetHomePath()) == bootDir);
+        CHECK(std::string(configGetByType(CONFIG_NETWORK)->filename()) == woplPath);
+        CHECK(std::string(configGetByType(CONFIG_OPL)->filename()) == bootDir + CONFIG_OPL_FILENAME);
+
+        unlink((bootDir + "wopl_network.cfg").c_str());
+        unlink((mcDir + CONFIG_OPL_FILENAME).c_str());
+        rmdir(bootDir.c_str());
+        rmdir(mcDir.c_str());
+        configEnd();
+        configInit(dir.c_str());
     }
 
     // ---- failure modes ---------------------------------------------------------------------------------
