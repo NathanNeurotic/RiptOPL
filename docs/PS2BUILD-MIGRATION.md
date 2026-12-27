@@ -58,8 +58,7 @@ with exception `0xC0000008` during the October 12 parity build. An unchanged ret
 successfully. This is an observed intermittent tool failure, not a source diagnostic or a
 confirmed fix; retain the failed log and check the final link result before packaging.
 
-The current parity ports and remaining work are tracked in
-[`UPSTREAM-PARITY-2026-10-12.md`](UPSTREAM-PARITY-2026-10-12.md). The host suite now also
+The host suite now also
 exercises VMC preservation, BDM private allocation recovery, C++ image/menu allocations,
 queue/GUI lifetime failures, reset packet bounds and failure propagation, and the RA-only
 Mode 6 snapshot handler. Host RA coverage does not establish a complete RA SDK flavour.
@@ -147,7 +146,7 @@ Build each flavour into its own `-o build-<flavour>` dir. That kills the stale-.
 hazard for RETROACHIEVEMENTS. Keep GSM1080P=1 default (video-mode index stability).
 
 ## Steps
-1. Baseline from the current container build: hash the ELF, every IRX (`irx_manifest.sh`),
+1. Baseline from the current container build: hash the ELF, every IRX,
    and the generated `.c` files.
 2. Inventory: per-target source lists, defines and libs, extracted from the Makefile and
    `modules/*/Makefile` (incl. `Rules.bin.make`, `Makefile.iopglobal` flags).

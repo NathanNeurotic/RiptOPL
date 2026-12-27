@@ -1,18 +1,16 @@
 # Learning across PS2 loader projects
 
-Current comparison: [Full ecosystem fork-gap refresh - October 29, 2026](FORK-GAP-FULL-REFRESH-2026-10-29.md) (301 provenance records; 152 stable families). Source/branch/release evidence and console acceptance are recorded separately.
+Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md). Source/branch/release evidence and console acceptance are recorded separately.
 
 PS2 loader projects exchange useful UI and backend work. Preserve attribution and compare the
 actual source and runtime contract before calling a difference a gap. Other projects, including
 LUNA, YAOPL and upstream OPL, can provide equally useful correctness and design references.
 
-The [current fork report](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html)
-provides pinned revisions, stable record IDs and a deduplicated capability list. The
-[October 29 ecosystem reconciliation](FORK-GAP-ECOSYSTEM-AUDIT-2026-10-29.md) checks 141 repository identities
-(138 canonical repositories), current release metadata and wrapper dependency pins. Its
-292 provenance records include overlap, experiments, tools and intentional alternatives;
-they are not counts of defects or promised ports. Unchanged source findings retain their
-earlier assessment dates. No new physical-console evidence was obtained.
+The [current fork report](https://nathanneurotic.github.io/RiptOPL/fork-gaps.html) and the
+[RiptOPL fork-gap register](FORK-GAPS.md) provide pinned revisions, stable record IDs and a
+deduplicated capability list. Provenance records include overlap, experiments, tools and
+intentional alternatives; they are not counts of defects or promised ports. Unchanged source
+findings retain their earlier assessment dates.
 
 ## Evidence to retain for a candidate
 
@@ -29,13 +27,12 @@ An older plan can disagree with newer source. A README-only release announcement
 implementation evidence than a source diff. A new fork's name does not prove the named feature
 exists. A count of commits includes merges, tests and shared fixes; it is not a feature count.
 
-## Current reconciliation — October 29
+## Current reconciliation
 
-The [current audit](FORK-GAP-ECOSYSTEM-AUDIT-2026-10-29.md) supersedes availability wording in the
-[October 28 historical status](FORK-GAP-STATUS-2026-10-28.md). The October 28 library and diagnostics batch is merged in both editions (RiptOPL #99 / legacy #1084), as are Grid/multi-view
+The [RiptOPL fork-gap register](FORK-GAPS.md) supersedes earlier dated snapshots. The October 28 library and diagnostics batch is merged in both editions (RiptOPL #99 / legacy #1084), as are Grid/multi-view
 themes, the YAOPL hardening batch (#142 / #1114), and native OPL UDPBD/UDPFS IMG
 launch support (#153 / #1123). The exact current source baselines and pending PR heads
-are pinned in the audit; merged source does not establish console acceptance.
+are pinned in the register; merged source does not establish console acceptance.
 
 LUNA must be followed through its wrapper gitlinks: frontend `luna@f640a4e8` is newer than the
 unchanged tracked `main` branch. YAOPL task numbers differ between the two planning
