@@ -184,4 +184,4 @@ lookup rules.
 
 - [Favourites storage](FAVORITES-STORAGE.md) for how `favourites.bin` and `recents.bin` are saved.
 - [Fresh-start defaults](DEFAULTS.md) for every setting's starting value.
-- [Fork-gap status](FORK-GAP-STATUS-2026-10-28.md) for the dated October 28 status ledger.
+- [Fork-gap register](FORK-GAPS.md) for cross-fork feature comparisons.

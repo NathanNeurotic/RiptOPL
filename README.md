@@ -930,7 +930,7 @@ legacy C edition.
 
 Run `sh tools/run_tests.sh -k` on a PC with C/C++ compilers and the Python dependencies. A build and its tests don't show that a
 change works on a console: say in the pull request which consoles and devices you tried. How this edition compares with the
-legacy one is recorded in the [parity ledger](docs/UPSTREAM-PARITY-2026-10-12.md) and the [fork-gap register](docs/FORK-GAPS.md).
+legacy one is recorded in the [fork-gap register](docs/FORK-GAPS.md).
 
 ## OPL Archive
 
