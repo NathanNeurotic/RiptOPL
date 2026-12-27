@@ -359,8 +359,9 @@ struct vcd_id_memo
     char *dir;               // exact scan directory (or recorded APA partition for selected recovery)
     unsigned char kind;      // PS1_ROW_VCD (POPS dir) or PS1_ROW_CUE (device root)
     unsigned char state;     // vcd_id_state_t
-    unsigned char retries;   // count of failed read attempts before transitioning to ABSENT
-    unsigned int retryFrame; // guiFrameId when deferred retry is next permitted
+    unsigned char retries;    // count of failed read attempts before transitioning to ABSENT
+    unsigned char bgDeferred; // 1 only when deferred for background art/BGM
+    unsigned int retryFrame;  // guiFrameId when deferred retry is next permitted
     unsigned int order;      // preserve oldest-first eviction across both lists
     char name[];             // flexible: VCD basenames run long, most are far short of the cap
 };
@@ -698,6 +699,7 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
         snprintf(idOut, idSize, "%s", store);
         m->state = VCD_ID_RESOLVED;
         m->retries = 0;
+        m->bgDeferred = 0;
         return 1;
     }
 
@@ -706,6 +708,7 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
     if (m->retries < VCD_ID_MAX_RETRIES) {
         m->retries++;
         m->state = VCD_ID_DEFERRED;
+        m->bgDeferred = 0;
         m->retryFrame = guiFrameId + 120; // 2s backoff on read failure
     } else {
         m->state = VCD_ID_ABSENT;
@@ -803,6 +806,7 @@ void VcdSupport::resolveQueuedDisplayId()
         if ((!stillForeground && cacheHasPendingArt()) || bgmBlocks) {
             if (m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
+                m->bgDeferred = stillForeground ? 0 : 1;
                 m->retryFrame = guiFrameId + (stillForeground ? 15 : 90);
             }
             return;
@@ -845,8 +849,10 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
             if (m->state == VCD_ID_ABSENT)
                 return false;
             if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame) {
-                if (foreground && (unsigned int)(m->retryFrame - (unsigned int)guiFrameId) > 15)
+                if (foreground && m->bgDeferred && (unsigned int)(m->retryFrame - (unsigned int)guiFrameId) > 15) {
                     m->retryFrame = (unsigned int)guiFrameId + 15;
+                    m->bgDeferred = 0;
+                }
                 return true;
             }
         }
@@ -875,8 +881,10 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
         idReqForegroundEpoch_ = foreground ? cacheArtFocusEpoch() : 0;
         idReqRecover_ = recover;
         idReqPending_ = 1;
-        if (!recover)
+        if (!recover) {
             m->state = VCD_ID_QUEUED;
+            m->bgDeferred = 0;
+        }
     }
 
     if (!replacePending && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&VcdSupport::resolveQueuedDisplayIdThunk)) != IO_OK) {
@@ -888,6 +896,7 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
                 recoverRetryFrame_ = guiFrameId + 60;
             else if (m != NULL && m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
+                m->bgDeferred = 0;
                 m->retryFrame = guiFrameId + 60;
             }
         }

@@ -486,6 +486,21 @@ int main(void)
     assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", true));
     run();
     assert(discReads == reads + 1 && !strcmp(lastPath, "mass0:/POPS/Lookahead.VCD"));
+    // Read-failure backoff (120 frames) must not be shortened by foreground requests.
+    gVcdSupport.noteScanDir("Flaky", "mass0:/POPS");
+    vcdDisc[0] = '\0';
+    reads = discReads;
+    assert(gVcdSupport.requestRowId("Flaky", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1);
+    guiFrameId += 30;
+    assert(gVcdSupport.requestRowId("Flaky", PS1_ROW_VCD, 1, "mass0:", true));
+    assert(queued == NULL && discReads == reads + 1);
+    strcpy(vcdDisc, "SLUS-01234");
+    guiFrameId += 95;
+    assert(gVcdSupport.requestRowId("Flaky", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 2 && !strcmp(cachedOn("Flaky", PS1_ROW_VCD, "mass0:"), "SLUS_012.34"));
     // POPS partition label parser must require a leading serial, not a bracketed suffix.
     assert(vcdPopsPartitionTitleOffset("PP.SLUS_005.51.POPS.Game") == 20);
     assert(vcdPopsPartitionTitleOffset("PP.NOT_A_PS1ID.POPS.[SLUS-00551]") == 0);
