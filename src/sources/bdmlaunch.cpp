@@ -11,6 +11,7 @@
 #include "include/bdmint.h"
 #include "include/vcdsupport.h"
 #include "include/cuesupport.h" // PS1 rows can belong to either core; the ROW decides
+#include "include/hddsupport.h" // hddPrepareEmberHandoff before the Ember handoff
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/folderbrowse.h"
 #include "include/util.h"
@@ -123,6 +124,7 @@ void BdmLauncher::launchCue(item_list_t *itemList, const char *cueName, config_s
     // (it does not reset it when it starts), so the device it reads its game from must still be
     // mounted. KEEPIOP_EXCEPTION matches Ember's launcher: close our pad ports and leave the IOP pad
     // server running (unloadPadsEx(1)) instead of padEnd(). #624 did this for USB; every device now.
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }

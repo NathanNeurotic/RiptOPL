@@ -9,6 +9,7 @@
 #include "include/netsupport.h" // the shared TCP/IP stack; this file owns only the SMB session on top of it
 #include "include/vcdsupport.h"
 #include "include/cuesupport.h" // ps1FillGameList + the Ember launch helpers
+#include "include/hddsupport.h" // hddPrepareEmberHandoff before the Ember handoff
 #include "include/saveicon.h"   // saveIconPs1Directory
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/util.h"
@@ -1292,6 +1293,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
     // UNMOUNT_EXCEPTION is load-bearing: Ember reads its game through the SMB or NFS mount that is
     // live right now, so that mount must survive the teardown. KEEPIOP_EXCEPTION keeps the IOP pad
     // RPC alive instead of calling padEnd() on a keep-IOP handoff.
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }

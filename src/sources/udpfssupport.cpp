@@ -7,6 +7,7 @@
 #include "include/supportbase.h"
 #include "include/udpfssupport.h"
 #include "include/cuesupport.h" // combined POPSTARTER/Ember PS1 view
+#include "include/hddsupport.h" // hddPrepareEmberHandoff before the Ember handoff
 #include "include/saveicon.h"   // saveIconPs1Directory
 #include "include/vcdsupport.h"
 #include "include/libview.h" // libViewActive / libListViewActive -- which list this page shows
@@ -984,6 +985,7 @@ void UdpfsSource::launchCue(item_list_t *itemList, const char *cueName, config_s
     // UNMOUNT_EXCEPTION is load-bearing: Ember inherits this live mount. udpfsCleanUp keeps the
     // socket/module chain resident for the whole boot, so no network reinitialization is attempted.
     // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
