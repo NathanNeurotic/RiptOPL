@@ -424,7 +424,9 @@ All of these sit in RiptOPL's settings home: the folder RiptOPL was started from
 System → General → Custom Settings Path moved it (`config.path` beside the ELF, and a copy on the
 memory card for network boots, records where). A first start with no settings reads, without
 writing, an older home on the same device: a sibling `APP_RIPTOPL` folder for variant builds,
-then `<device>:/OPL`, then the device root. The next save writes beside the ELF.
+then `<device>:/OPL`, then the device root. Started from a USB, MMCE or other drive, it then reads
+what is still missing from the memory card's `OPL` folder (an APA + exFAT hybrid keeps its APA carry-over
+instead). The next save writes beside the ELF.
 
 | File | Holds | Written when |
 | --- | --- | --- |

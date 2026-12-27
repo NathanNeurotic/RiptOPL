@@ -1046,13 +1046,27 @@ int tryAlternateDevice(int types)
 
     // A missing file on a known local boot is an ordinary first-run state, not a signal to scan all
     // supported storage. Limit migration reads to the boot device's own conventional legacy homes:
-    // same MC slot, the resolved BDM device, or the corresponding MMCE card. This is deliberately
+    // same MC slot, the resolved BDM device, or the corresponding MMCE card (BDM and MMCE boots then
+    // also read the classic mc?:OPL home, below). This is deliberately
     // before the broad legacy hunt below, whose USB module wait and MMCE probing are unacceptable
     // on a known device that simply has no config yet.
     if (bootHomeIsConcreteMc() || bootHomeIsKnownBdm() || bootHomeIsKnownMmce()) {
         value = tryKnownBootConfigRecovery(types);
         if (value & CONFIG_OPL)
             return value;
+
+        // Read-only, and only the sets the boot home lacks, as the legacy fallback below does: without it,
+        // settings made on a memory card boot (the PS2's IP among them) became defaults on a BDM or MMCE
+        // boot, so UDPFS worked from mc0 and not from MMCE. The first save writes them beside the ELF. An
+        // APA+exFAT hybrid keeps its own APA carry-over instead (never an unrelated card's settings).
+        int missing = types & ~value;
+        if (!bootHomeIsConcreteMc() && !gBootHomeHybridExfat && missing && sysCheckMC() >= 0) {
+            configSetMove(NULL);
+            value |= configReadMulti(missing);
+            configSetMove(gBootDir);
+            if (value & CONFIG_OPL)
+                return value;
+        }
 
         showCfgPopup = 0;
         return value; // the home's other sets, re-read after the recovery miss
