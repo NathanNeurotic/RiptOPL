@@ -34,6 +34,7 @@ static fn_FreePkt g_netdev_free_pkt = NULL;
 static int (*org_LoadStartModule)(char *, int, char *, int *);
 static int (*org_StartModule)(int, char *, int, char *, int *);
 static int (*org_LoadModuleBuffer)(void *);
+static int (*org_LoadModuleWithOption)(const char *, const LMWOoption *);
 static int (*org_StopModule)(int, int, char *, int *);
 static int (*org_UnloadModule)(int);
 static int (*org_SearchModuleByName)(const char *);
@@ -142,34 +143,35 @@ static int smap_inet_xmit(void *priv, int flags)
     }
     return 0;
 }
+/* The game's stack gets these values as the return value, as from Sony's driver: AVE-TCP's DEVGLUE passes a buffer
+   of 2 bytes for the link status and drops every packet to send if 0 comes back. */
+static int smap_inet_value(int value, void *ptr, int len)
+{
+    if (ptr != NULL && len >= 4)
+        *(int *)ptr = value;
+    return value;
+}
 static int smap_inet_control(void *priv, int code, void *ptr, int len)
 {
     uint8_t link_status = 0, link_mode = 0;
     (void)priv;
     switch (code) {
         case sceInetNDCC_GET_THPRI:
-            if (len < 4 || ptr == NULL)
-                return -1;
-            *(int *)ptr = g_thread_pri;
-            return 0;
+            return smap_inet_value(g_thread_pri, ptr, len);
         case sceInetNDCC_SET_THPRI:
             if (len < 4 || ptr == NULL)
                 return -1;
             g_thread_pri = *(int *)ptr;
             return 0;
         case sceInetNDCC_GET_IF_TYPE:
-            if (len < 4 || ptr == NULL)
-                return -1;
-            *(int *)ptr = sceInetNDIFT_ETHERNET;
-            return 0;
+            return smap_inet_value(sceInetNDIFT_ETHERNET, ptr, len);
         case sceInetNDCC_GET_LINK_STATUS:
-            if (len < 4 || ptr == NULL)
-                return -1;
             smap_get_link_status(&link_status, NULL);
-            *(int *)ptr = link_status ? 1 : 0;
-            return 0;
-        case sceInetNDCC_GET_NEGO_MODE:
+            return smap_inet_value(link_status ? 1 : 0, ptr, len);
         case sceInetNDCC_GET_NEGO_STATUS:
+            smap_get_link_status(&link_status, &link_mode);
+            return smap_inet_value(link_status ? link_mode : 0, ptr, len);
+        case sceInetNDCC_GET_NEGO_MODE:
             if (len < 4 || ptr == NULL)
                 return -1;
             smap_get_link_status(NULL, &link_mode);
@@ -311,6 +313,13 @@ static int Hook_LoadModuleBuffer(void *ptr)
         return SHIM_FAKE_MOD_ID;
     return org_LoadModuleBuffer(ptr);
 }
+/* Capcom's LOADHIGH.IRX loads the driver with this, then starts it with StartModule */
+static int Hook_LoadModuleWithOption(const char *modpath, const LMWOoption *option)
+{
+    if (is_smap_path(modpath))
+        return SHIM_FAKE_MOD_ID;
+    return org_LoadModuleWithOption(modpath, option);
+}
 static int Hook_StopModule(int id, int arg_len, char *args, int *modres)
 {
     if (id == SHIM_FAKE_MOD_ID) {
@@ -359,6 +368,7 @@ int _start(int argc, char *argv[])
     org_LoadModuleBuffer = ioplib_hookExportEntry(lib_modload, 10, Hook_LoadModuleBuffer);
     if (lib_modload->version > 0x102) {
         org_ReferModuleStatus = ioplib_hookExportEntry(lib_modload, 17, Hook_ReferModuleStatus);
+        org_LoadModuleWithOption = ioplib_hookExportEntry(lib_modload, 19, Hook_LoadModuleWithOption);
         org_StopModule = ioplib_hookExportEntry(lib_modload, 20, Hook_StopModule);
         org_UnloadModule = ioplib_hookExportEntry(lib_modload, 21, Hook_UnloadModule);
         org_SearchModuleByName = ioplib_hookExportEntry(lib_modload, 22, Hook_SearchModuleByName);

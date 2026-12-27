@@ -33,6 +33,7 @@ static int (*LoadModule)(char *modpath);
 static int (*LoadStartModule)(char *modpath, int arg_len, char *args, int *modres);
 static int (*StartModule)(int id, char *modname, int arg_len, char *args, int *modres);
 static int (*LoadModuleBuffer)(void *ptr);
+static int (*LoadModuleWithOption)(const char *modpath, const void *option);
 static int (*StopModule)(int id, int arg_len, char *args, int *modres);
 static int (*UnloadModule)(int id);
 static int (*SearchModuleByName)(char *modname);
@@ -212,6 +213,21 @@ static int Hook_LoadModuleBuffer(void *ptr)
 }
 
 //--------------------------------------------------------------
+// Capcom's LOADHIGH.IRX (Monster Hunter, Resident Evil Outbreak) loads modules with this, then starts them with StartModule.
+static int Hook_LoadModuleWithOption(const char *modpath, const void *option)
+{
+    const struct FakeModule *mod;
+
+    DPRINTF("Hook_LoadModuleWithOption() modpath = %s\n", modpath);
+
+    mod = checkFakemodByFile(modpath, modulefake_list);
+    if (mod != NULL && mod->flag)
+        return mod->loadError ? mod->loadError : mod->id;
+
+    return LoadModuleWithOption(modpath, option);
+}
+
+//--------------------------------------------------------------
 static int Hook_StopModule(int id, int arg_len, char *args, int *modres)
 {
     const struct FakeModule *mod;
@@ -344,6 +360,10 @@ void hookMODLOAD(void)
         // hook modload's ReferModuleStatus
         ReferModuleStatus = (void *)info.exports[17];
         info.exports[17] = (void *)Hook_ReferModuleStatus;
+
+        // hook modload's LoadModuleWithOption
+        LoadModuleWithOption = (void *)info.exports[19];
+        info.exports[19] = (void *)Hook_LoadModuleWithOption;
 
         // hook modload's StopModule
         StopModule = (void *)info.exports[20];
