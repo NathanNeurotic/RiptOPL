@@ -673,7 +673,8 @@ const char *configGetHomePath(void)
     return cfgHomePath;
 }
 
-void configSetMove(const char *prefix)
+// Re-home only the given sets. The others keep their files, a wOPL name (wopl_network.cfg) included.
+void configSetMoveTypes(const char *prefix, int types)
 {
     char path[256];
     int i;
@@ -681,12 +682,23 @@ void configSetMove(const char *prefix)
     if (!prefix)
         prefix = gBaseMCDir;
 
-    configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
+    if (types & CONFIG_NETWORK)
+        configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
 
     for (i = 0; i < CONFIG_INDEX_COUNT; i++) {
+        if (!(configFiles[i].type() & types))
+            continue;
         configBuildPath(path, sizeof(path), prefix, configFilenames[i]);
         configMove(&configFiles[i], path);
     }
+}
+
+void configSetMove(const char *prefix)
+{
+    if (!prefix)
+        prefix = gBaseMCDir;
+
+    configSetMoveTypes(prefix, CONFIG_ALL);
 
     // A move re-homes the settings, so the recorded home has to follow it or HTTP's per-game data
     // keeps resolving against the place the config used to live.

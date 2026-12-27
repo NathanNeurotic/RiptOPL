@@ -398,7 +398,7 @@ def check_pins():
                     r'(?://[^\n]*\n\s*)*'
                     r'int missing = types & ~value;\s*'
                     r'if \(!bootHomeIsConcreteMc\(\) && !gBootHomeHybridExfat && missing && sysCheckMC\(\) >= 0\) \{\s*'
-                    r'configSetMove\(NULL\);\s*value \|= configReadMulti\(missing\);\s*configSetMove\(gBootDir\);\s*'
+                    r'configSetMoveTypes\(NULL, missing\);\s*value \|= configReadMulti\(missing\);\s*configSetMoveTypes\(gBootDir, missing\);\s*'
                     r'if \(value & CONFIG_OPL\)\s*return value;\s*\}\s*'
                     r'showCfgPopup = 0;\s*return value;', retry),
           'tryAlternateDevice: return the re-read sets from a known-home recovery miss')

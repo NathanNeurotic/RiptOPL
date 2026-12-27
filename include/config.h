@@ -320,6 +320,7 @@ typedef struct ConfigSet config_set_t;
 
 void configInit(const char *prefix);
 void configSetMove(const char *prefix);
+void configSetMoveTypes(const char *prefix, int types);
 void configEnd();
 config_set_t *configAlloc(int type, config_set_t *configSet, const char *fileName);
 void configFree(config_set_t *configSet);

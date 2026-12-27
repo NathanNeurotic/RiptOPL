@@ -1057,13 +1057,14 @@ int tryAlternateDevice(int types)
 
         // Read-only, and only the sets the boot home lacks, as the legacy fallback below does: without it,
         // settings made on a memory card boot (the PS2's IP among them) became defaults on a BDM or MMCE
-        // boot, so UDPFS worked from mc0 and not from MMCE. The first save writes them beside the ELF. An
+        // boot, so UDPFS worked from mc0 and not from MMCE. Only those sets move, so the first save writes
+        // them beside the ELF and the boot device's own files (a wOPL name included) stay theirs. An
         // APA+exFAT hybrid keeps its own APA carry-over instead (never an unrelated card's settings).
         int missing = types & ~value;
         if (!bootHomeIsConcreteMc() && !gBootHomeHybridExfat && missing && sysCheckMC() >= 0) {
-            configSetMove(NULL);
+            configSetMoveTypes(NULL, missing);
             value |= configReadMulti(missing);
-            configSetMove(gBootDir);
+            configSetMoveTypes(gBootDir, missing);
             if (value & CONFIG_OPL)
                 return value;
         }
