@@ -63,7 +63,10 @@ bundles the newest published archive, including named betas and the moving devel
 with its GitHub SHA-256 verified at packaging time. It ships under [Neutrino](https://github.com/ps2max32/neutrino)'s
 **AFL-3.0** licence. We add one file to that folder — `config/bsd-udpfsbd.toml`, because
 Neutrino ships `udpfs_bd.irx` without a matching `-bsd` token and RiptOPL launches UDPFS as
-`-bsd=udpfsbd`. The i.LINK pair (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is
+`-bsd=udpfsbd`. For Neutrino v1.9.0-beta6 and later standard kits (which removed
+`config/i_dev9_hidden.toml` in favour of `dev9_use = "net"`), `tools/package_edition.py`
+writes `dev9_use = "net"` with `depends = ["i_bdm"]`; the RA kit's v1.8.0-based runtime keeps
+`depends = ["i_bdm", "i_dev9_hidden"]`. The i.LINK pair (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is
 Neutrino's own, unchanged. Kits built before 2026-12-05 replaced it with RiptOPL's modified pair
 (`ship/neutrino-ilink/`), and with that pair an i.LINK drive the stock pair finds was not found after a
 game's IOP reset. An i.LINK launch from a Neutrino folder that still holds the modified pair shows a note
@@ -409,9 +412,11 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
   **Files** or MMCE, so a game can refuse to install for lack of space. The other kits' Neutrino has the right size.
 - Tested on a PS2: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto the drive and plays from it. The
   installed file is identical to the data on its disc (with NULD's Neutrino and that size corrected).
-- Over the network, Neutrino hides the expansion bay from the game. With a virtual drive set, RiptOPL starts it with
-  Neutrino's own setups for this instead: `-bsd=udpfs-hdd -bsdfs=no` or `-bsd=udpbd-hdd`. An older Neutrino without them
-  doesn't hide the bay, so there the usual `-bsd=udpfs` or `-bsd=udpbd` stays.
+- Over the network, Neutrino hides the expansion bay from the game by default. From v1.9.0-beta6 on
+  (Neutrino PR #283), passing `-ata0`/`-ata1` with `-bsd=udpfs` or `-bsd=udpbd` selects `-dev9=share`
+  automatically and the old `-hdd` driver variants were removed. On earlier Neutrino builds that still ship
+  `bsd-udpfs-hdd.toml` or `bsd-udpbd-hdd.toml` (such as beta5), RiptOPL switches to `-bsd=udpfs-hdd -bsdfs=no`
+  or `-bsd=udpbd-hdd` automatically.
 
 ### Automatic `-elf=` (enabled by default)
 
@@ -508,8 +513,9 @@ effect** (OPL shows the usual restart-to-apply notice).
 - **Image** launches with **`-bsd=udpfsbd`**, a **RiptOPL-private** token for `udpfs_bd.irx`. RiptOPL auto-places `config/bsd-udpfsbd.toml` into the bundled Neutrino
   folder. The private name is deliberate — it avoids colliding with stock's `bsd-udpfs.toml` (a
   *different* driver), so the block config and the stock filesystem config coexist on one install.
-- With a [virtual hard drive](#virtual-hard-drive), **Files** launches with `-bsd=udpfs-hdd` (`bsd-udpfs-hdd.toml`)
-  instead. **Image** can't show one.
+- With a [virtual hard drive](#virtual-hard-drive), **Files** uses plain `-bsd=udpfs` on v1.9.0-beta6+
+  (where `-ata0` enables `-dev9=share` automatically) or `-bsd=udpfs-hdd` on earlier builds that ship
+  `bsd-udpfs-hdd.toml`. **Image** can't show one.
 
 ### Requirements
 
@@ -682,7 +688,9 @@ When a game's core is **Neutrino**:
 
   **Mode 10 / `-gc=0` enables FAST_READ**. In Neutrino builds containing PR #262's drive-timing
   model, FAST_READ bypasses that model. Leave it off when testing timing-sensitive titles such as Tales
-  of the Abyss.
+  of the Abyss. From v1.9.0-beta6 on (Neutrino PR #301), read-speed emulation no longer slows down
+  devices already slower than the DVD drive (USB, MX4SIO, MMCE), so they run at full device speed
+  without needing `-gc=0`.
 - **Neutrino GSM Fix** (Compatibility screen, beside Neutrino Video) — **Off / Type 1
   (GSM/OPL) / Type 2 / Type 3 / Default** — supplies the `:<comp>` half of `-gsm=<mode>:<comp>`,
   a field-flipping fix for shake/tear. The comp half is **never** emitted without a video mode (a

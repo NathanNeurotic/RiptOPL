@@ -844,8 +844,11 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
                 return true;
             if (m->state == VCD_ID_ABSENT)
                 return false;
-            if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame)
+            if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame) {
+                if (foreground && (unsigned int)(m->retryFrame - (unsigned int)guiFrameId) > 15)
+                    m->retryFrame = (unsigned int)guiFrameId + 15;
                 return true;
+            }
         }
 
         const char *queuedRoot = recover ? selectedDir : m->dir;

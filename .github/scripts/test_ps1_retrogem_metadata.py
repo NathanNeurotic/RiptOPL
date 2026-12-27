@@ -479,7 +479,13 @@ int main(void)
     assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", false));
     run();
     assert(discReads == reads);
+    // Selecting a background-deferred row caps its remaining wait to the foreground 15-frame delay.
     bgmBusy = 0;
+    assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", true));
+    guiFrameId += 16;
+    assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1 && !strcmp(lastPath, "mass0:/POPS/Lookahead.VCD"));
     // POPS partition label parser must require a leading serial, not a bracketed suffix.
     assert(vcdPopsPartitionTitleOffset("PP.SLUS_005.51.POPS.Game") == 20);
     assert(vcdPopsPartitionTitleOffset("PP.NOT_A_PS1ID.POPS.[SLUS-00551]") == 0);
