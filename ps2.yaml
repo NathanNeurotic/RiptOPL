@@ -284,6 +284,22 @@ targets:
     imports_lst: modules/network/udpfs_fhi/src/imports.lst
     exports_tab: modules/network/udpfs_fhi/src/exports.tab
 
+  # Online play over UDPFS (per game, Online Play): the game's own network stack shares the adapter that
+  # udpfs_smap drives. smap_inet stands in for the game's SMAP.IRX (INET), smap_eenet for its ENT_SMAP.IRX (EENET).
+  - name: smap_inet
+    type: iop
+    sources: [modules/network/smap_inet/src/main.c, modules/network/smap_inet/src/ioplib.c]
+    include_dirs: [modules/network/smap_inet/src, modules/network/udpfs_smap/include]
+    headers: *iop_headers
+    imports_lst: modules/network/smap_inet/src/imports.lst
+
+  - name: smap_eenet
+    type: iop
+    sources: [modules/network/smap_eenet/src/main.c, modules/network/smap_eenet/src/adapter.c, modules/network/smap_inet/src/ioplib.c]
+    include_dirs: [modules/network/smap_eenet/src, modules/network/smap_inet/src, modules/network/udpfs_smap/include]
+    headers: *iop_headers
+    imports_lst: modules/network/smap_eenet/src/imports.lst
+
   # FORK-VENDORED atad (retryable sceAtaInit). Embedded as ps2atad_irx.
   - name: ata_bd
     type: iop
@@ -654,7 +670,7 @@ targets:
     ldflags: [-fdata-sections, -ffunction-sections, "-Wl,--gc-sections", "-Wl,-zmax-page-size=128", "-Wl,-Map,opl.map", -lpadx]
     libs: [gskit, dmakit, poweroff, filexio, patches, z, mc, freetype, vux, cdvd, netman, ps2ips, audsrv-compat, vorbisfile, vorbis, ogg, pad, ds34usb_ee, ds34bt_ee, debug]
     pack: true
-    embed_irx: [isofs, bdmevent, genvmc, nbns, httpclient, imgdrv, resetspu, igrmbox, apemodpatch, cleareffects, f2techioppatch, iremsndpatch, cdvdfsv, smbinit, SMSUTILS:smsutils, SMSTCPIP:ingame_smstcpip, smap_ingame, xhdd, smap_udpbd, udpfs_smap, udpfs_ministack, udpfs_bd, udpfs_ioman, udpfs_fhi, lwnbdsvr, ps2ips_fork:ps2ips, bdm_drv:bdm, usbd_mini_fork:usbd, ata_bd:ps2atad, ps2hdd_osd:ps2hdd, hdd_cdvdman, hdd_hdpro_cdvdman, smb_cdvdman, smb2_cdvdman, nfs_cdvdman, http_cdvdman, bdm_cdvdman, bdm_ata_cdvdman, bdm_udp_cdvdman, udpfs_cdvdman, pccf_cdvdman, mmce_cdvdman, hdd_mcemu, smb_mcemu, bdm_mcemu, mmce_mcemu, usb_pademu, bt_pademu, ds34usb, ds34bt, pvrdrv:dvrdrv, dvrfile, eecore, elfldr, igrexit, smbman_ra:smbman, smb2man, nfsman, usbhdfsd, libsd, audio:audsrv, bdmfs_fatfs_fork:bdmfs_fatfs, iLinkman:iLinkman_sdk, IEEE1394_bd_mini:IEEE1394_bd_sdk, usbmass_bd_mini_fork:usbmass_bd, mx4sio_bd_mini_fork:mx4sio_bd, pccf_bd, pccf_game, hdpro_atad, poweroff, dev9:ps2dev9, ps2ip-nm:ps2ip, smap, netman, iomanx, filexio, sio2man, padman, mcman, mcserv, mmceman_fork:mmceman, mmcedrv, mmceigr, fs-osd:ps2fs, eesync-nano:eesync, udnl]
+    embed_irx: [isofs, bdmevent, genvmc, nbns, httpclient, imgdrv, resetspu, igrmbox, apemodpatch, cleareffects, f2techioppatch, iremsndpatch, cdvdfsv, smbinit, SMSUTILS:smsutils, SMSTCPIP:ingame_smstcpip, smap_ingame, xhdd, smap_udpbd, udpfs_smap, udpfs_ministack, udpfs_bd, udpfs_ioman, udpfs_fhi, smap_inet, smap_eenet, lwnbdsvr, ps2ips_fork:ps2ips, bdm_drv:bdm, usbd_mini_fork:usbd, ata_bd:ps2atad, ps2hdd_osd:ps2hdd, hdd_cdvdman, hdd_hdpro_cdvdman, smb_cdvdman, smb2_cdvdman, nfs_cdvdman, http_cdvdman, bdm_cdvdman, bdm_ata_cdvdman, bdm_udp_cdvdman, udpfs_cdvdman, pccf_cdvdman, mmce_cdvdman, hdd_mcemu, smb_mcemu, bdm_mcemu, mmce_mcemu, usb_pademu, bt_pademu, ds34usb, ds34bt, pvrdrv:dvrdrv, dvrfile, eecore, elfldr, igrexit, smbman_ra:smbman, smb2man, nfsman, usbhdfsd, libsd, audio:audsrv, bdmfs_fatfs_fork:bdmfs_fatfs, iLinkman:iLinkman_sdk, IEEE1394_bd_mini:IEEE1394_bd_sdk, usbmass_bd_mini_fork:usbmass_bd, mx4sio_bd_mini_fork:mx4sio_bd, pccf_bd, pccf_game, hdpro_atad, poweroff, dev9:ps2dev9, ps2ip-nm:ps2ip, smap, netman, iomanx, filexio, sio2man, padman, mcman, mcserv, mmceman_fork:mmceman, mmcedrv, mmceigr, fs-osd:ps2fs, eesync-nano:eesync, udnl]
 
 
   # ---- smb2probe: hardware test for the SMB2 menu freeze (tools/hwtest/smb2probe/README.md) ----

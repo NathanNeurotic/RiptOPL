@@ -76,6 +76,9 @@ enum OPL_MODULE_ID {
     OPL_MODULE_ID_UDPFS_MINISTACK,
     OPL_MODULE_ID_UDPFS_BD,
     OPL_MODULE_ID_UDPFS_FHI, // UDPFS Files: reads the ISO the menu kept open, by its server handle
+    // Online play on the UDPFS modes: the game's own network stack shares the adapter with udpfs_smap.
+    OPL_MODULE_ID_SMAP_INET,  // stands in for the game's SMAP.IRX
+    OPL_MODULE_ID_SMAP_EENET, // stands in for the game's ENT_SMAP.IRX
     OPL_MODULE_ID_COUNT
 
 };

@@ -395,6 +395,10 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             } else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
                        LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0) {
                 LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);
+                // Online play: packed only for a game that has it on, else these two do nothing. After cdvdman,
+                // whose MODLOAD hooks they add to, and before the game, whose SMAP they replace.
+                LoadOPLModule(OPL_MODULE_ID_SMAP_INET, 0, 0, NULL);
+                LoadOPLModule(OPL_MODULE_ID_SMAP_EENET, 0, 0, NULL);
             }
 #ifdef RETROACHIEVEMENTS
             else {

@@ -14,7 +14,7 @@
 #include MINISTACK_TEST_SOURCE
 #include "../../udpfs_ministack/src/ministack_arp.c"
 
-static int announces, transmits, announced_first;
+static int announces, transmits, announced_first, reserved_port;
 static arp_packet_t announcement;
 static const uint8_t mac[6] = {2, 1, 2, 3, 4, 5};
 
@@ -26,6 +26,12 @@ uint32_t ms_ip_get_ip(void)
 int SMAPGetMACAddress(uint8_t *buffer)
 {
     memcpy(buffer, mac, sizeof(mac));
+    return 0;
+}
+
+int smap_reserve_host_udp_port(uint16_t port)
+{
+    reserved_port = port;
     return 0;
 }
 
@@ -80,6 +86,8 @@ int main(void)
     static udp_packet_t pkt;
     udp_socket_t *bound = udp_bind(0xF5F6, NULL, NULL);
     udp_socket_t tty = {0, NULL, NULL};
+
+    check("a bound port is kept from the game (online play)", reserved_port == 0xF5F6);
 
     udp_packet_init(&pkt, IP_ADDR(255, 255, 255, 255), 0xF5F6);
     udp_packet_send(bound, &pkt, 6);

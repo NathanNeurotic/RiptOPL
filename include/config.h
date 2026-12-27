@@ -62,7 +62,8 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_EMBER_CONTROLLER "$EmberController" // per-game Ember controller override; 0 = inherit global
 #define CONFIG_ITEM_ILINK_ID         "$ILinkID"         // Optional native-core console identity, 16 hex digits
 #define CONFIG_ITEM_DNAS             "$DNAS"
-#define CONFIG_ITEM_RA_DISABLE       "$RADisable" // RA builds: 1 = launch this game without RetroAchievements; absent = follow the global switch
+#define CONFIG_ITEM_RA_DISABLE       "$RADisable"  // RA builds: 1 = launch this game without RetroAchievements; absent = follow the global switch
+#define CONFIG_ITEM_ONLINE_PLAY      "$OnlinePlay" // UDPFS on the OPL core: 1 = the game's own network stack shares the adapter, 0 = no adapter; absent = follow udpfs_online_play
 #define CONFIG_ITEM_CONFIGSOURCE     "$ConfigSource"
 
 #define CONFIG_ITEM_OSD_SETTINGS_LANGID "$CustomLanguageValue"
@@ -237,6 +238,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_NETWORK_PROTOCOL     "network_protocol"
 #define CONFIG_OPL_NET_START_MODE       "net_start_mode"
 #define CONFIG_OPL_NET_PROTOCOL_PICK    "net_protocol_pick" // last protocol chosen (never Off); kept while Connectivity is Off
+#define CONFIG_OPL_UDPFS_ONLINE_PLAY    "udpfs_online_play" // UDPFS games on the OPL core: online play for those that follow the global setting; default off
 #define CONFIG_OPL_UDPFS_ACCESS         "udpfs_access"      // UDPFS-specific Files(0)/IMG(1), independent of UDPBD
 #define CONFIG_OPL_SMB_DIALECT          "smb_dialect"
 #define CONFIG_OPL_SWAP_SEL_BUTTON      "swap_select_btn"

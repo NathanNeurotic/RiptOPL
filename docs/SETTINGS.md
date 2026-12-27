@@ -182,6 +182,7 @@ Protocol and Access are here too, so that the right rows can be brought up witho
 | HTTP server, HTTP port, HTTP base path | HTTP only: the catalogue server. | `http_ip`, `http_port`, `http_base_path` *(net)* |
 | Test HTTP server *(button)* | Fetches the catalogue once and reports the result. | |
 | UDPFS server | UDPFS only, optional: the IP address of your server, for a network with more than one. 0.0.0.0 (the default) takes the first to answer. It covers the menu and games on the `<OPL>` core, not games on Neutrino ([why](NEUTRINO.md#requirements)). | `udpfs_ip` *(net)* |
+| Online Play (UDPFS) | UDPFS only, experimental. Off (the default): PS2 games on the `<OPL>` core find no network adapter, as on Neutrino. On: they can use it for their own online play, with an IP address of their own in the game's network profile; it takes some IOP memory, and the In-Game Read Buffer is off for these games. A game's own **Online Play (UDPFS)** (Off, On or Default) overrides it. It does not cover games that xeRAbora launches from the PC. | `udpfs_online_play` |
 | Reconnect | Restarts the network connection with the new values. | |
 
 On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**, but the
@@ -393,7 +394,7 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
 
 * **Game settings**: Loader Core, retrOPLore settings ([RETROPLORE.md](RETROPLORE.md)), DMA Mode,
   DNAS ID (**Load From Disc** reads it from the original disc), Console i.LINK ID
-  ([CONSOLE-ILINK-ID.md](CONSOLE-ILINK-ID.md)), Custom ELF, Parental Lock, RetroAchievements Off (RA
+  ([CONSOLE-ILINK-ID.md](CONSOLE-ILINK-ID.md)), Custom ELF, Parental Lock, Online Play (UDPFS), RetroAchievements Off (RA
   editions), the compatibility modes below, Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix,
   Neutrino Filesystem and Virtual Hard Drive ([guide](NEUTRINO.md#virtual-hard-drive)).
 * **Cheats**: PS2RD Cheat Engine and its mode, PS2RD Cheat Image (a prebuilt `.img` patch) and

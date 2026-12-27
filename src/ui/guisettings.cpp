@@ -811,6 +811,8 @@ static int netConfigUpdater(int modified)
             diaSetVisible(diaNetConfig, NETCFG_UDPFS_DOT_0 + i, isUDPFS);
         for (i = 0; i < 4; i++)
             diaSetVisible(diaNetConfig, NETCFG_UDPFS_IP_0 + i, isUDPFS);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_UDPFS_ONLINE, isUDPFS);
+        diaSetVisible(diaNetConfig, NETCFG_UDPFS_ONLINE, isUDPFS);
 
         // Protocol: lock Access to Files for SMB and to IMG for UDPBD (only UDPFS offers the free
         // toggle) -- snap the value so a stale IMG left over from UDPFS can never mis-derive to
@@ -979,6 +981,7 @@ int guiShowNetConfig(void)
         diaSetInt(diaNetConfig, NETCFG_HTTP_IP_0 + i, gHttpServerIp[i]);
     for (i = 0; i < 4; ++i)
         diaSetInt(diaNetConfig, NETCFG_UDPFS_IP_0 + i, gUdpfsServerIp[i]);
+    diaSetInt(diaNetConfig, NETCFG_UDPFS_ONLINE, gUdpfsOnlinePlay);
     diaSetInt(diaNetConfig, NETCFG_HTTP_PORT, gHttpPort);
     diaSetString(diaNetConfig, NETCFG_HTTP_BASE, gHttpBasePath);
     snprintf(nfsExportEdit, sizeof(nfsExportEdit), "%s", gNfsExport);
@@ -1065,6 +1068,7 @@ reshow_network:
             diaGetInt(diaNetConfig, NETCFG_HTTP_IP_0 + i, &gHttpServerIp[i]);
         for (i = 0; i < 4; ++i)
             diaGetInt(diaNetConfig, NETCFG_UDPFS_IP_0 + i, &gUdpfsServerIp[i]);
+        diaGetInt(diaNetConfig, NETCFG_UDPFS_ONLINE, &gUdpfsOnlinePlay);
         diaGetInt(diaNetConfig, NETCFG_HTTP_PORT, &gHttpPort);
         netConfigHttpBase(gHttpBasePath);
         diaGetString(diaNetConfig, NETCFG_SHARE_NAME, gPCShareName, sizeof(gPCShareName));

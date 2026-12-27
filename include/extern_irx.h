@@ -142,6 +142,8 @@ IMPORT_BIN2C(udpfs_ministack_irx);
 IMPORT_BIN2C(udpfs_bd_irx);
 IMPORT_BIN2C(udpfs_ioman_irx);
 IMPORT_BIN2C(udpfs_fhi_irx);
+IMPORT_BIN2C(smap_inet_irx);
+IMPORT_BIN2C(smap_eenet_irx);
 
 IMPORT_BIN2C(smap_ingame_irx);
 

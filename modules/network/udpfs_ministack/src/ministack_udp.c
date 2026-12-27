@@ -26,6 +26,8 @@ udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handle
             udp_ports[i].port_src = port_src;
             udp_ports[i].handler = handler;
             udp_ports[i].handler_arg = handler_arg;
+            /* Online play: datagrams for this port are the disc's, also where the game uses the same address. */
+            smap_reserve_host_udp_port(port_src);
             return &udp_ports[i];
         }
     }

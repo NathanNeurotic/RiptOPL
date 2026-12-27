@@ -3281,3 +3281,10 @@ gui_strings:
 - comment: "Warning before a Neutrino launch: the game has a VMC in slot 2, which Neutrino does not emulate. The game uses the real memory card in slot 2."
   label: NEUTRINO_VMC_SLOT2
   string: "Neutrino cannot use a VMC in slot 2 -- launching without it."
+- comment: Settings, Network, Server (while Protocol is UDPFS), and a game's own settings (Modes page). UDPFS games on the OPL core only.
+  label: ONLINE_PLAY
+  string: Online Play (UDPFS)
+- label: HINT_ONLINE_PLAY
+  string: "Experimental. On: this game can use the network adapter for its own online play while it runs over UDPFS on the OPL core. Off: it finds no network adapter. Default follows Settings > Network > Server."
+- label: HINT_ONLINE_PLAY_GLOBAL
+  string: "Experimental. On: UDPFS games on the OPL core can use the network adapter for their own online play, which takes some IOP memory. Off: they find no network adapter. Each game can choose for itself."

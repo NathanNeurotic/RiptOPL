@@ -90,6 +90,7 @@ static int size_cdvdman_irx, size_mcemu_irx, size_IOPRP_img, size_cdvdfsv_irx, s
 static int gEnablePadEmu, gPadEmuSettings, gMMCEIGRSlot, gIgrMenu, gRATelemetry, gEnableDebug;
 static char gExitPath[64];
 static u32 gSysUdpfsBdServerIp;
+static int gSysOnlinePlay;
 
 /* What the launch put into the storage behind the modules. */
 struct Block { const char *name; const u8 *at; unsigned int size; u8 seed; };

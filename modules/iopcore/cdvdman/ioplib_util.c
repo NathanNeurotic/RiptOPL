@@ -33,6 +33,7 @@ static int (*LoadModule)(char *modpath);
 static int (*LoadStartModule)(char *modpath, int arg_len, char *args, int *modres);
 static int (*StartModule)(int id, char *modname, int arg_len, char *args, int *modres);
 static int (*LoadModuleBuffer)(void *ptr);
+static int (*LoadModuleWithOption)(const char *modpath, const void *option);
 static int (*StopModule)(int id, int arg_len, char *args, int *modres);
 static int (*UnloadModule)(int id);
 static int (*SearchModuleByName)(char *modname);
@@ -47,6 +48,7 @@ struct FakeModule
     u8 flag;
     u16 version;
     s16 returnValue; // Typical return value of module. RESIDENT END (0), NO RESIDENT END (1) or REMOVABLE END (2).
+    s16 loadError;   // If not 0, loading the module fails with this error.
 };
 
 enum FAKE_MODULE_ID {
@@ -168,6 +170,8 @@ static int Hook_LoadStartModule(char *modpath, int arg_len, char *args, int *mod
 
     mod = checkFakemodByFile(modpath, modulefake_list);
     if (mod != NULL && mod->flag) {
+        if (mod->loadError)
+            return mod->loadError;
         *modres = mod->returnValue;
         return mod->id;
     }
@@ -203,9 +207,24 @@ static int Hook_LoadModuleBuffer(void *ptr)
 
     mod = checkFakemodByName(((char *)ptr + 0x8e), modulefake_list);
     if (mod != NULL && mod->flag)
-        return mod->id;
+        return mod->loadError ? mod->loadError : mod->id;
 
     return LoadModuleBuffer(ptr);
+}
+
+//--------------------------------------------------------------
+// Capcom's LOADHIGH.IRX (Monster Hunter, Resident Evil Outbreak) loads modules with this, then starts them with StartModule.
+static int Hook_LoadModuleWithOption(const char *modpath, const void *option)
+{
+    const struct FakeModule *mod;
+
+    DPRINTF("Hook_LoadModuleWithOption() modpath = %s\n", modpath);
+
+    mod = checkFakemodByFile(modpath, modulefake_list);
+    if (mod != NULL && mod->flag)
+        return mod->loadError ? mod->loadError : mod->id;
+
+    return LoadModuleWithOption(modpath, option);
 }
 
 //--------------------------------------------------------------
@@ -247,7 +266,7 @@ static int Hook_SearchModuleByName(char *modname)
 
     mod = checkFakemodByName(modname, modulefake_list);
     if (mod != NULL && mod->flag)
-        return mod->id;
+        return (mod->loadError || mod->returnValue == 1) ? -202 : mod->id; // KE_UNKNOWN_MODULE: it did not stay
 
     return SearchModuleByName(modname);
 }
@@ -321,12 +340,30 @@ void hookMODLOAD(void)
     for (modlist = modulefake_list; modlist->fname != NULL; modlist++)
         modlist->flag &= cdvdman_settings.common.fakemodule_flags;
 
+#if defined(USE_BDM_UDP) || defined(UDPFS_DRIVER)
+    /* No Online Play: the game gets what a console without a network adapter gives it, as from Neutrino. DEV9 does
+       not stay resident, and the adapter's drivers do not load. A driver that seems to load without ever bringing
+       up an adapter leaves some games waiting for it: Star Wars Battlefront II stopped on its network screen. */
+    if (cdvdman_settings.common.fakemodule_flags & FAKE_MODULE_FLAG_NO_NET) {
+        for (modlist = modulefake_list; modlist->fname != NULL; modlist++) {
+            if (modlist->id == FAKE_MODULE_ID_DEV9)
+                modlist->returnValue = 1;
+            else if (modlist->id == FAKE_MODULE_ID_SMAP)
+                modlist->loadError = -200; // KE_LINKERR
+        }
+    }
+#endif
+
     // check modload version
     if (info.version > 0x102) {
         DPRINTF("MODLOAD supports unloading\n");
         // hook modload's ReferModuleStatus
         ReferModuleStatus = (void *)info.exports[17];
         info.exports[17] = (void *)Hook_ReferModuleStatus;
+
+        // hook modload's LoadModuleWithOption
+        LoadModuleWithOption = (void *)info.exports[19];
+        info.exports[19] = (void *)Hook_LoadModuleWithOption;
 
         // hook modload's StopModule
         StopModule = (void *)info.exports[20];

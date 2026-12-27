@@ -33,12 +33,14 @@ typedef struct _ModuleInfo
     u16 id;
     u32 gp, text_start;
 } ModuleInfo_t;
+typedef short s16;
 struct FakeModule
 {
     const char *fname;
     int id;
     int flag;
     int returnValue;
+    s16 loadError;
 };
 #define DPRINTF(args...)
 static const struct FakeModule modulefake_list[1];

@@ -407,6 +407,7 @@ extern int gNetStartMode;    // START_MODE_* -- network start row (Off/Manual/Au
 // (every consumer reads that as "no network"), so this is what the Protocol rows show then, and what
 // turning Connectivity back on restores.
 extern int gNetProtocolPick;
+extern int gUdpfsOnlinePlay; // UDPFS games on the OPL core may use the network adapter for online play (per game: $OnlinePlay)
 extern int gUdpfsAccessMode; // UDPFS Files(0)/IMG(1) preference, independent of UDPBD
 
 // SMB dialect, Network page "SMB Version" row. Only these two values ever exist: the config

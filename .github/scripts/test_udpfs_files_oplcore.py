@@ -92,7 +92,7 @@ order = ['const u32 ownerEpoch = udpfsLaunchServer(&serverBefore);',
          'mmceSendGameID(game->startup, NULL, vmcMask);',
          'host::app().deinit(NO_EXCEPTION, itemList->mode);',
          'settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;',
-         'settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;',
+         'settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP | FAKE_MODULE_FLAG_NO_NET;',
          'sysLaunchLoaderElf(filename, "UDPFS_MODE", irx_size, static_cast<void **>(irx), size_mcemu_irx, mmce_mcemu_irx, EnablePS2Logo, compatmask);']
 at = [leg.find(s) for s in order]
 check(all(a >= 0 for a in at) and at == sorted(at),

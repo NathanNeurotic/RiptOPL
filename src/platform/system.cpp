@@ -742,6 +742,13 @@ void sysSetUdpfsBdServerIp(u32 ip)
     gSysUdpfsBdServerIp = ip;
 }
 
+static int gSysOnlinePlay = 0;
+
+void sysSetOnlinePlay(int enable)
+{
+    gSysOnlinePlay = enable;
+}
+
 // The OPL-core UDPBD / UDPFS modes (UDPFS Files included). Their driver owns the SMAP adapter in game,
 // so nothing else may put a network stack on it: no SMB/RA SMAP + SMSTCPIP pair, no udptty.
 static int sysModeIsNetBlock(const char *mode_str)
@@ -1024,6 +1031,14 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         irxptr_tab[modcount].info = size_udpfs_fhi_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_FHI);
         irxptr_tab[modcount++].ptr = (void *)&udpfs_fhi_irx;
     }
+    // Online play: the shims that put the game's own network stack on udpfs_smap's adapter.
+    if (gSysOnlinePlay && (modules & (CORE_IRX_UDPFS | CORE_IRX_UDPFS_FILES))) {
+        irxptr_tab[modcount].info = size_smap_inet_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_INET);
+        irxptr_tab[modcount++].ptr = (void *)&smap_inet_irx;
+        irxptr_tab[modcount].info = size_smap_eenet_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_EENET);
+        irxptr_tab[modcount++].ptr = (void *)&smap_eenet_irx;
+    }
+    gSysOnlinePlay = 0;
 #if defined(RETROACHIEVEMENTS) || defined(PADEMU)
     if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH)) {
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);

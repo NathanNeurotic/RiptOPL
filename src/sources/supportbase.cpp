@@ -1142,6 +1142,14 @@ void SupportBase::ensureIgrUsbDrivers(int compatmask)
     }
 }
 
+int sbOnlinePlay(config_set_t *configSet)
+{
+    int online = gUdpfsOnlinePlay;
+
+    configGetInt(configSet, CONFIG_ITEM_ONLINE_PLAY, &online); // absent = follow the global setting
+    return online != 0;
+}
+
 int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman, void **cdvdman_irx, int *patchindex, int nativeLaunch)
 {
     int i;
