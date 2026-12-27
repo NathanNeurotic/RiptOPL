@@ -23,6 +23,7 @@ static int (*g_rx_callback)(uint16_t len, const uint8_t *hdr, uint16_t hdr_len) 
 /* Online play: the game's own network stack shares the adapter (smap_inet, smap_eenet). */
 static int (*g_game_rx_callback)(uint16_t len, const uint8_t *hdr, uint16_t hdr_len) = NULL;
 static int (*g_game_rx_owner)(uint16_t len, const uint8_t *hdr, uint16_t hdr_len) = NULL;
+static volatile int g_game_rx_busy = 0; /* the game callback is running, in the driver's own thread */
 static uint32_t g_host_ip = 0;
 static uint16_t g_host_udp_ports[4];
 static unsigned g_host_udp_count;
@@ -112,7 +113,19 @@ int smap_register_rx_callback(int (*cb)(uint16_t len, const uint8_t *hdr, uint16
     return 0;
 }
 
-/* Keep one EENET owner from being displaced by a second game shim. */
+/* The game's stack can stop while a frame is on its way to it: the driver's thread sleeps during DMA. Wait for the
+   callback to return, so that its owner can take down what it uses. -2: it did not return within about 100 ms. */
+static int game_rx_wait(void)
+{
+    int i;
+
+    for (i = 0; i < 1000 && g_game_rx_busy; i++)
+        DelayThread(100);
+
+    return g_game_rx_busy ? -2 : 0;
+}
+
+/* Keep one EENET owner from being displaced by a second game shim. Without a callback, waits as above. */
 int smap_register_game_rx_callback(int (*cb)(uint16_t, const uint8_t *, uint16_t))
 {
     int old;
@@ -123,7 +136,7 @@ int smap_register_game_rx_callback(int (*cb)(uint16_t, const uint8_t *, uint16_t
     }
     g_game_rx_callback = cb;
     CpuResumeIntr(old);
-    return 0;
+    return cb ? 0 : game_rx_wait();
 }
 int smap_claim_game_rx_callback(int (*cb)(uint16_t, const uint8_t *, uint16_t))
 {
@@ -151,7 +164,7 @@ int smap_release_game_rx_callback(int (*cb)(uint16_t, const uint8_t *, uint16_t)
     g_game_rx_callback = 0;
     g_game_rx_owner = 0;
     CpuResumeIntr(old);
-    return 0;
+    return game_rx_wait();
 }
 int smap_reserve_host_udp_port(uint16_t port)
 {
@@ -243,8 +256,19 @@ static void dispatch_rx_mux(uint16_t length, uint16_t hdr_len)
                                            g_game_rx_owner != 0, g_host_udp_ports, g_host_udp_count);
     if ((targets & SMAP_TO_HOST) && g_rx_callback)
         g_rx_callback(length, g_hdr_buf, hdr_len);
-    if ((targets & SMAP_TO_GAME) && g_game_rx_callback)
-        g_game_rx_callback(length, g_hdr_buf, hdr_len);
+    if (targets & SMAP_TO_GAME) {
+        int (*cb)(uint16_t, const uint8_t *, uint16_t);
+        int old;
+
+        CpuSuspendIntr(&old);
+        cb = g_game_rx_callback;
+        g_game_rx_busy = (cb != NULL);
+        CpuResumeIntr(old);
+        if (cb != NULL) {
+            cb(length, g_hdr_buf, hdr_len);
+            g_game_rx_busy = 0;
+        }
+    }
 }
 
 int HandleRxIntr(struct SmapDriverData *SmapDrivPrivData)

@@ -68,6 +68,74 @@ with tempfile.TemporaryDirectory() as tmp:
     run = subprocess.run([tmp + '/mux'], capture_output=True, text=True)
     check(run.returncode == 0, 'online_mux.h: ' + (run.stdout + run.stderr).strip())
 
+# The real registration, port and delivery code: the disc's ports are reserved as its stack binds them, and
+# removing the game's callback waits for a frame that is on its way through it.
+xfer = read('modules/network/udpfs_smap/src/xfer.c')
+udp = read('modules/network/udpfs_ministack/src/ministack_udp.c')
+RX_HARNESS = r'''
+#include <stdio.h>
+#include <stdint.h>
+#include "online_mux.h"
+static int sleeps, wake_after, frames_host, frames_game;
+static uint8_t g_hdr_buf[64];
+static void CpuSuspendIntr(int *s) { *s = 0; }
+static void CpuResumeIntr(int s) { (void)s; }
+static void DelayThread(int us);
+@STATE@
+static int (*g_rx_callback)(uint16_t len, const uint8_t *hdr, uint16_t hdr_len);
+@XFER@
+static void DelayThread(int us) { (void)us; if (++sleeps == wake_after) g_game_rx_busy = 0; }
+typedef struct udp_socket udp_socket_t;
+typedef int (*udp_port_handler)(udp_socket_t *, void *, const uint8_t *, uint16_t);
+struct udp_socket { uint16_t port_src; udp_port_handler handler; void *handler_arg; };
+@UDP@
+static int host(uint16_t n, const uint8_t *h, uint16_t m) { (void)n, (void)h, (void)m; return ++frames_host; }
+static int game(uint16_t n, const uint8_t *h, uint16_t m) { (void)n, (void)h, (void)m; frames_game += g_game_rx_busy ? 1 : 100; return 0; }
+static int other(uint16_t n, const uint8_t *h, uint16_t m) { (void)n, (void)h, (void)m; return 0; }
+#define WANT(x) do { if (!(x)) { puts(#x); return 1; } } while (0)
+int main(void)
+{
+    static const uint8_t to_disc[] = {2,2,2,2,2,2, 0,0,0,0,0,0, 8,0, 0x45,0,0,0, 0,0,0,0, 0,17,0,0, 0,0,0,0, 192,168,1,10, 0,0, 0xF5,0xF6};
+    for (unsigned i = 0; i < sizeof(to_disc); i++) g_hdr_buf[i] = to_disc[i];
+    g_rx_callback = host;
+    smap_set_host_ip(0xC0A8010Au);
+    WANT(smap_claim_game_rx_callback(game) == 0);
+    dispatch_rx_mux(60, 44);
+    WANT(frames_host == 1 && frames_game == 1); /* no port bound yet: an address both use */
+    WANT(udp_bind(0xF5F6, 0, 0) != 0);
+    dispatch_rx_mux(60, 44);
+    WANT(frames_host == 2 && frames_game == 1); /* the disc's own from here on */
+    WANT(!g_game_rx_busy);
+    WANT(smap_register_game_rx_callback(other) == -1);
+    g_game_rx_busy = 1; wake_after = 3;
+    WANT(smap_release_game_rx_callback(game) == 0 && sleeps == 3);
+    WANT(smap_register_game_rx_callback(other) == 0);
+    g_game_rx_busy = 1; sleeps = 0; wake_after = -1;
+    WANT(smap_register_game_rx_callback(0) == -2 && sleeps == 1000); /* never waits for good */
+    return 0;
+}
+'''
+
+
+def part(text, start, end):
+    at = text.index(start)
+    return text[at:text.index(end, at)]
+
+
+rx = (RX_HARNESS.replace('@STATE@', part(xfer, 'static int (*g_game_rx_callback)', '\n\n'))
+      .replace('@XFER@', part(xfer, 'static int game_rx_wait(void)', '\n/*\n * Read bytes') + part(xfer, 'static void dispatch_rx_mux(', '\nint HandleRxIntr('))
+      .replace('@UDP@', part(udp, '#define UDP_MAX_PORTS', '\nint udp_packet_send_ll(')))
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'rx.c'
+    source.write_text(rx)
+    subprocess.run(['cc', '-Wall', '-fsanitize=address,undefined', '-I', str(ROOT / 'modules/network/udpfs_smap/include'),
+                    str(source), '-o', tmp + '/rx'], check=True)
+    run = subprocess.run([tmp + '/rx'], capture_output=True, text=True)
+    check(run.returncode == 0, "xfer.c, the game's callback: " + (run.stdout + run.stderr).strip())
+inet = read('modules/network/smap_inet/src/main.c')
+check(0 <= inet.find('if (smap_register_game_rx_callback(smap_inet_rx_cb) < 0)') < inet.find('g_started = 1;'),
+      'smap_inet: a refused callback is not reported as a started adapter')
+
 # The import declarations name the slots the export table has.
 exports = re.findall(r'DECLARE_EXPORT\((\w+)\)', read('modules/network/udpfs_smap/src/exports.tab'))
 imports = re.findall(r'DECLARE_IMPORT\((\d+), (\w+)\)', read('modules/network/udpfs_smap/include/smap.h'))

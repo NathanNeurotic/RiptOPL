@@ -20,6 +20,12 @@ static int delivered, arps;
 static uint16_t to_port = PORT;
 
 int smap_transmit(void *header, uint16_t headersize, const void *data, uint16_t datasize) { return 0; }
+int smap_reserve_host_udp_port(uint16_t port)
+{
+    (void)port;
+    return 0;
+}
+
 int SMAPGetMACAddress(uint8_t *buffer)
 {
     memset(buffer, 2, 6);

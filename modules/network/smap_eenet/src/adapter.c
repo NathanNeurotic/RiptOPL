@@ -358,12 +358,13 @@ static void receive_one(void)
     d_send(0, ep.ee_in_cmd, &frame_cmd, sizeof(frame_cmd), &to_ee,
            (void *)(uintptr_t)ep.ee_buffer, (int)padded);
 }
+static int launch_failed(int result);
 static void worker(void *arg)
 {
     unsigned tick = 0;
     uint32_t old_state = 0xffffffffu, old_media = 0xffffffffu;
     uint8_t link, mode;
-    int pending, s;
+    int pending, s, quiet = 1, shared = 0;
     (void)arg;
     if (d_wait((int)desc.kind, terminated) < 0 || terminating)
         goto done;
@@ -388,6 +389,7 @@ static void worker(void *arg)
     rpc_id = thread(rpc_thread, 16);
     if (rpc_id < 0)
         goto done;
+    shared = 1;
     WaitSema(rpc_up);
     if (d_buffers(&desc, &ep) < 0 || !ep.ee_buffer || terminating)
         goto done;
@@ -424,7 +426,7 @@ done:
     terminating = 1;
     clear_queue();
     if (claimed) {
-        smap_release_game_rx_callback(receive_frame);
+        quiet = smap_release_game_rx_callback(receive_frame) == 0;
         claimed = 0;
     }
     if (tx_handler) {
@@ -446,6 +448,9 @@ done:
         d_unregister(&desc, &ep);
         registered = 0;
     }
+    /* Once the RPC server was up, the EE may know these buffers and still write to them: they stay then. */
+    if (!shared && quiet)
+        launch_failed(0);
     ExitThread();
 }
 int eent_loaded(void) { return loaded; }

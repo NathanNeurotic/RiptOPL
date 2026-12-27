@@ -103,9 +103,11 @@ static int smap_inet_start(void *priv, int flags)
 {
     (void)priv;
     (void)flags;
+    /* Refused while smap_eenet has the adapter */
+    if (smap_register_game_rx_callback(smap_inet_rx_cb) < 0)
+        return -1;
     g_started = 1;
     g_dev_ops.flags |= (sceInetDevF_Up | sceInetDevF_Running);
-    smap_register_game_rx_callback(smap_inet_rx_cb);
     if (g_dev_ops.evfid >= 0)
         SetEventFlag(g_dev_ops.evfid, sceInetDevEFP_StartDone);
     return 0;
@@ -116,7 +118,7 @@ static int smap_inet_stop(void *priv, int flags)
     (void)flags;
     g_started = 0;
     g_dev_ops.flags &= ~(sceInetDevF_Up | sceInetDevF_Running);
-    smap_register_game_rx_callback(NULL);
+    smap_register_game_rx_callback(NULL); /* returns once no frame is on its way through smap_inet_rx_cb */
     /* Drain any pending TX packets cleanly */
     if (g_netdev_pkt_deq != NULL && g_netdev_free_pkt != NULL) {
         sceInetPkt_t *pkt;
