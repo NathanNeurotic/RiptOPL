@@ -674,6 +674,7 @@ const char *configGetHomePath(void)
 }
 
 // Re-home only the given sets. The others keep their files, a wOPL name (wopl_network.cfg) included.
+// The recorded home follows, so a master read after a move is reported as loaded from there.
 void configSetMoveTypes(const char *prefix, int types)
 {
     char path[256];
@@ -691,6 +692,10 @@ void configSetMoveTypes(const char *prefix, int types)
         configBuildPath(path, sizeof(path), prefix, configFilenames[i]);
         configMove(&configFiles[i], path);
     }
+
+    // A move re-homes the settings, so the recorded home has to follow it or HTTP's per-game data
+    // keeps resolving against the place the config used to live.
+    snprintf(cfgHomePath, sizeof(cfgHomePath), "%s", prefix);
 }
 
 void configSetMove(const char *prefix)
@@ -699,11 +704,6 @@ void configSetMove(const char *prefix)
         prefix = gBaseMCDir;
 
     configSetMoveTypes(prefix, CONFIG_ALL);
-
-    // A move re-homes the settings, so the recorded home has to follow it or HTTP's per-game data
-    // keeps resolving against the place the config used to live.
-    snprintf(cfgHomePath, sizeof(cfgHomePath), "%s", prefix);
-
     configPrepareNotifications(prefix);
 }
 
