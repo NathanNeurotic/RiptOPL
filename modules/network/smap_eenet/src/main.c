@@ -12,6 +12,7 @@ IRX_ID("smap_eenet", 1, 0);
 static int (*old_loadstart)(char *, int, char *, int *);
 static int (*old_start)(int, char *, int, char *, int *);
 static int (*old_loadbuf)(void *);
+static int (*old_loadopt)(const char *, const LMWOoption *);
 static int (*old_stop)(int, int, char *, int *);
 static int (*old_unload)(int);
 static int (*old_search)(const char *);
@@ -65,6 +66,12 @@ static int hook_loadbuf(void *image)
     }
     return id;
 }
+static int hook_loadopt(const char *path, const LMWOoption *option)
+{
+    if (path_is_ent(path))
+        return VIRTUAL_ID;
+    return old_loadopt(path, option);
+}
 static int hook_stop(int id, int n, char *args, int *res)
 {
     if (id == VIRTUAL_ID) {
@@ -104,6 +111,7 @@ int _start(int argc, char *argv[])
     old_start = ioplib_hookExportEntry(lib, 8, hook_start);
     old_loadbuf = ioplib_hookExportEntry(lib, 10, hook_loadbuf);
     old_refer = ioplib_hookExportEntry(lib, 17, hook_refer);
+    old_loadopt = ioplib_hookExportEntry(lib, 19, hook_loadopt);
     old_stop = ioplib_hookExportEntry(lib, 20, hook_stop);
     old_unload = ioplib_hookExportEntry(lib, 21, hook_unload);
     old_search = ioplib_hookExportEntry(lib, 22, hook_search);
