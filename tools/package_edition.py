@@ -133,6 +133,26 @@ def stage_neutrino_companions(destination, neutrino_archive, ra=False, pin=None)
         (destination / "title.cfg").write_text(cfg, encoding="utf-8")
 
 
+def stage_udpfsbd_config(destination):
+    """Install config/bsd-udpfsbd.toml matching the bundled Neutrino's DEV9 schema.
+
+    Neutrino >= v1.9.0-beta6 removed i_dev9_hidden.toml in favour of dev9_use = "net";
+    the pinned RA runtime (v1.8.0-based) still uses i_dev9_hidden.
+    """
+    text = (ROOT / "ship/neutrino/bsd-udpfsbd.toml").read_text(encoding="utf-8")
+    config = destination / "config"
+    if not (config / "i_dev9_hidden.toml").is_file() and (config / "dev9-hide.toml").is_file():
+        replaced = text.replace(
+            'depends = ["i_bdm", "i_dev9_hidden"]',
+            'dev9_use = "net"\ndepends = ["i_bdm"]',
+            1,
+        )
+        if replaced == text:
+            raise ValueError("ship/neutrino/bsd-udpfsbd.toml no longer contains expected i_dev9_hidden dependency")
+        text = replaced
+    (config / "bsd-udpfsbd.toml").write_text(text, encoding="utf-8")
+
+
 def install_raagent(built, destination, manifest):
     """Replace only the agent after validating and extracting the entire pinned runtime."""
     agent = (built / "raagent.irx").read_bytes()
@@ -295,7 +315,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             unwrap_single_folder(kit / "neutrino")
         stage_neutrino_icon(kit / "neutrino")
         stage_neutrino_companions(kit / "neutrino", neutrino_archive, ra=options["ra"], pin=pin)
-        shutil.copyfile(ROOT / "ship/neutrino/bsd-udpfsbd.toml", kit / "neutrino/config/bsd-udpfsbd.toml")
+        stage_udpfsbd_config(kit / "neutrino")
         # i.LINK: the kit keeps Neutrino's own iLinkman.irx and IEEE1394_bd_mini.irx (stock PS2SDK builds,
         # like the pair the menu and Ember load). RiptOPL's modified pair used to replace them, and with it
         # a drive the stock pair finds was not found (FifthFox, i.LINK). Refuse to package if upstream

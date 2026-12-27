@@ -109,6 +109,27 @@ int main(int argc, char **argv)
                         subprocess.run([str(executable), editions.update_asset(edition, device=device),
                                         editions.update_asset(edition, device=device, unpacked=True)], check=True)
 
+    def test_stage_udpfsbd_config_handles_beta6_and_ra_schemas(self):
+        import package_edition as packager
+
+        shipped = (ROOT / "ship/neutrino/bsd-udpfsbd.toml").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            beta6 = Path(directory) / "beta6"
+            (beta6 / "config").mkdir(parents=True)
+            (beta6 / "config/dev9-hide.toml").write_text("name = \"DEV9 hidden\"\n", encoding="utf-8")
+            packager.stage_udpfsbd_config(beta6)
+            staged = (beta6 / "config/bsd-udpfsbd.toml").read_text(encoding="utf-8")
+            self.assertIn('dev9_use = "net"', staged)
+            self.assertIn('depends = ["i_bdm"]', staged)
+            self.assertIn('file = "udpfs_bd.irx"', staged)
+            self.assertNotIn("i_dev9_hidden", staged)
+
+            ra = Path(directory) / "ra"
+            (ra / "config").mkdir(parents=True)
+            (ra / "config/i_dev9_hidden.toml").write_text("name = \"DEV9 hidden\"\n", encoding="utf-8")
+            packager.stage_udpfsbd_config(ra)
+            self.assertEqual((ra / "config/bsd-udpfsbd.toml").read_text(encoding="utf-8"), shipped)
+
 
 if __name__ == "__main__":
     unittest.main()
