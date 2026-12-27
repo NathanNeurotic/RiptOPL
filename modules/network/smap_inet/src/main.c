@@ -60,15 +60,15 @@ static int is_smap_modname(const char *name)
 }
 static uint32_t eth_crc32(const uint8_t *addr)
 {
-    uint32_t crc = 0xFFFFFFFF;
+    uint32_t crc = 0xFFFFFFFFu;
     int i, j;
     for (i = 0; i < 6; i++) {
         uint8_t byte = addr[i];
         for (j = 0; j < 8; j++) {
-            uint32_t b = (byte ^ crc) & 1;
-            crc >>= 1;
+            uint32_t b = (crc >> 31) ^ (byte & 1u);
+            crc <<= 1;
             if (b)
-                crc ^= 0xEDB88320;
+                crc ^= 0x04C11DB7u;
             byte >>= 1;
         }
     }
@@ -189,14 +189,17 @@ static int smap_inet_control(void *priv, int code, void *ptr, int len)
         case sceInetNDCC_SET_MULTICAST_LIST: {
             uint32_t hash[4] = {0, 0, 0, 0};
             const uint8_t *addrs = (const uint8_t *)ptr;
-            int count = len / 6, i;
+            int count, i;
+            if (len < 0 || (len > 0 && ptr == NULL))
+                return -1;
+            count = len / 6;
             for (i = 0; i < count; i++) {
                 uint32_t crc = eth_crc32(&addrs[i * 6]);
-                uint32_t idx = (crc >> 26) & 0x3F;
-                hash[idx >> 4] |= (1u << (idx & 0x0F));
+                uint32_t idx = (crc >> 26) & 0x3Fu;
+                hash[3u - (idx >> 4)] |= (1u << (idx & 0x0Fu));
             }
             smap_set_multicast_hash(hash);
-            smap_set_rx_mode(SMAP_E3_RX_MCAST | SMAP_E3_RX_BCAST);
+            smap_set_rx_mode(count > 0 ? (SMAP_E3_RX_MCAST | SMAP_E3_RX_BCAST) : SMAP_E3_RX_BCAST);
             return 0;
         }
         case sceInetNDCC_GET_RX_PACKETS:

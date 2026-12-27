@@ -211,6 +211,89 @@ with tempfile.TemporaryDirectory() as tmp:
 check(0 <= inet.find('if (smap_register_game_rx_callback(smap_inet_rx_cb) < 0)') < inet.find('g_started = 1;'),
       'smap_inet: a refused callback is not reported as a started adapter')
 
+# Both shims program the same EMAC3 GROUP_HASH1..4 registers: verify INET and EENET agree with hardware bit order.
+eenet_adapter = read('modules/network/smap_eenet/src/adapter.c')
+MCAST_HARNESS = r'''
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#define sceInetNDCC_SET_MULTICAST_LIST 1
+#define SMAP_E3_RX_MCAST 1u
+#define SMAP_E3_RX_BCAST 2u
+static uint32_t inet_hash[4], inet_rx_mode;
+static void smap_set_multicast_hash(const uint32_t h[4]) { memcpy(inet_hash, h, sizeof(inet_hash)); }
+static void smap_set_rx_mode(uint32_t flags) { inet_rx_mode = flags; }
+@INET_CRC@
+static int inet_set_mcast(void *ptr, int len)
+{
+    switch (sceInetNDCC_SET_MULTICAST_LIST) {
+@INET_CASE@
+    }
+    return -1;
+}
+@EENET_MCAST@
+#define WANT(x) do { if (!(x)) { puts(#x); return 1; } } while (0)
+static int check_one(const uint8_t mac[6], const uint32_t want[4])
+{
+    uint8_t req[10];
+    int32_t one = 1;
+    uint32_t eenet_hash[4];
+    memcpy(req, &one, 4);
+    memcpy(req + 4, mac, 6);
+    WANT(inet_set_mcast((void *)mac, 6) == 0);
+    WANT(inet_rx_mode == (SMAP_E3_RX_MCAST | SMAP_E3_RX_BCAST));
+    WANT(memcmp(inet_hash, want, sizeof(inet_hash)) == 0);
+    WANT(multicast_hash(req, sizeof(req), eenet_hash) == 0);
+    WANT(memcmp(eenet_hash, want, sizeof(eenet_hash)) == 0);
+    return 0;
+}
+int main(void)
+{
+    static const uint8_t m1[6] = {0x01, 0x00, 0x5e, 0x00, 0x00, 0x01};
+    static const uint8_t m2[6] = {0x01, 0x00, 0x5e, 0x00, 0x00, 0x02};
+    static const uint8_t m3[6] = {0x01, 0x00, 0x5e, 0x7f, 0xff, 0xfa};
+    static const uint8_t m4[6] = {0x33, 0x33, 0x00, 0x00, 0x00, 0x01};
+    static const uint32_t w1[4] = {0u, 0u, 0x8000u, 0u};
+    static const uint32_t w2[4] = {0u, 0u, 0u, 0x0100u};
+    static const uint32_t w3[4] = {0u, 0x0800u, 0u, 0u};
+    static const uint32_t w4[4] = {0x4000u, 0u, 0u, 0u};
+    static const uint32_t w_both[4] = {0x4000u, 0u, 0x8000u, 0u};
+    static const uint32_t w_zero[4] = {0u, 0u, 0u, 0u};
+    uint8_t pair[12], req[16];
+    int32_t two = 2;
+    uint32_t eenet_hash[4];
+    if (check_one(m1, w1) || check_one(m2, w2) || check_one(m3, w3) || check_one(m4, w4))
+        return 1;
+    memcpy(pair, m1, 6);
+    memcpy(pair + 6, m4, 6);
+    memcpy(req, &two, 4);
+    memcpy(req + 4, pair, 12);
+    WANT(inet_set_mcast(pair, sizeof(pair)) == 0);
+    WANT(memcmp(inet_hash, w_both, sizeof(inet_hash)) == 0);
+    WANT(multicast_hash(req, sizeof(req), eenet_hash) == 0);
+    WANT(memcmp(eenet_hash, w_both, sizeof(eenet_hash)) == 0);
+    WANT(inet_set_mcast(NULL, 0) == 0);
+    WANT(memcmp(inet_hash, w_zero, sizeof(inet_hash)) == 0);
+    WANT(inet_rx_mode == SMAP_E3_RX_BCAST);
+    WANT(inet_set_mcast(NULL, 6) == -1);
+    WANT(inet_set_mcast(pair, -6) == -1);
+    return 0;
+}
+'''
+mcast = (MCAST_HARNESS.replace('@INET_CRC@', part(inet, 'static uint32_t eth_crc32(', 'static int smap_inet_rx_cb('))
+         .replace('@INET_CASE@', part(inet, 'case sceInetNDCC_SET_MULTICAST_LIST:', 'case sceInetNDCC_GET_RX_PACKETS:'))
+         .replace('@EENET_MCAST@', part(eenet_adapter, 'static int multicast_hash(', 'static int receive_frame(')))
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'mcast.c'
+    source.write_text(mcast)
+    subprocess.run(['cc', '-w', '-fsanitize=address,undefined', str(source), '-o', tmp + '/mcast'], check=True)
+    run = subprocess.run([tmp + '/mcast'], capture_output=True, text=True)
+    check(run.returncode == 0, 'smap_inet/smap_eenet multicast hash: ' + (run.stdout + run.stderr).strip())
+
+eenet_main = read('modules/network/smap_eenet/src/main.c')
+check('ioplib_hookExportEntry(lib, 19, hook_loadopt)' in eenet_main,
+      'smap_eenet: LoadModuleWithOption (export 19) is hooked')
+
 # The import declarations name the slots the export table has.
 exports = re.findall(r'DECLARE_EXPORT\((\w+)\)', read('modules/network/udpfs_smap/src/exports.tab'))
 imports = re.findall(r'DECLARE_IMPORT\((\d+), (\w+)\)', read('modules/network/udpfs_smap/include/smap.h'))
