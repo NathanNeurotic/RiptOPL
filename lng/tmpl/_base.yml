@@ -3293,3 +3293,16 @@ gui_strings:
   string: "Hide Multi-Disc Apps (Disc 2+)"
 - label: HINT_APPS_HIDE_MULTIDISC
   string: "Hide apps whose title contains Disc 2 or higher (such as extra PS1 POPSTARTER ELF discs). Only affects the Apps list."
+- comment: "Neutrino Launch Args (v1.9.0-beta6+): -dev9=hide|share picker and -log=udp toggle."
+  label: NARGS_DEV9
+  string: "DEV9 Access (-dev9)"
+- label: HINT_NARGS_DEV9
+  string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD."
+- label: NARGS_DEV9_HIDE
+  string: "Hide"
+- label: NARGS_DEV9_SHARE
+  string: "Share"
+- label: NARGS_LOG_UDP
+  string: "UDP Log (-log=udp)"
+- label: HINT_NARGS_LOG_UDP
+  string: "Sends Neutrino's boot log over UDP broadcast (port 18194) on Neutrino v1.9.0-beta6+. Uses the network adapter while active."

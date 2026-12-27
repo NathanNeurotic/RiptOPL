@@ -417,6 +417,8 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
   automatically and the old `-hdd` driver variants were removed. On earlier Neutrino builds that still ship
   `bsd-udpfs-hdd.toml` or `bsd-udpbd-hdd.toml` (such as beta5), RiptOPL switches to `-bsd=udpfs-hdd -bsdfs=no`
   or `-bsd=udpbd-hdd` automatically.
+- **DEV9 Access (`-dev9=hide|share`)** and **UDP Log (`-log=udp`)** also have dedicated rows with hints
+  inside **Neutrino Launch Args** (both global and per-game) for Neutrino v1.9.0-beta6+.
 
 ### Automatic `-elf=` (enabled by default)
 
