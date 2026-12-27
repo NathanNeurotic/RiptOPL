@@ -91,6 +91,8 @@ public:
     item_list_t *focusList = NULL;
     unsigned int focusHash = 0;
     size_t focusLen = 0;
+    // Per-mode PS1 art naming hint observed in PS1_ART_AUTO: 0 = unknown, 1 = ID hits, 2 = Name hits.
+    volatile unsigned char ps1ArtStyle[MODE_COUNT] = {};
 };
 
 #endif

@@ -62,6 +62,11 @@ typedef struct
     // cacheClearItem zeroes it with the rest of the entry.
     unsigned char nameFallback;
 
+    // 1 when a single-pass PS1 id+name load confirmed BOTH keys absent in this failEpoch,
+    // together with the alternate key that was tested alongside `key` (so a different filename
+    // or verified ID change re-probes).
+    unsigned char bothAbsent;
+    char altKey[128];
     // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
     // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
     unsigned char psbbn;
@@ -94,6 +99,10 @@ public:
     int holdsFallback(int i, int uid, const char *value) const;
     /// Mark slot `i` (if it is still the row's) as the row's name fallback.
     void markFallback(int i, int uid);
+    /// 1 when slot `i` (matching UID) confirmed both PS1 keys (`id` and `name`) absent in the current fail generation.
+    int isBothAbsent(int i, int uid, const char *id, const char *name) const;
+    /// 1 when any slot for `mode` confirmed both `id` and `name` absent in the current fail generation.
+    int hasBothAbsent(short mode, const char *id, const char *name) const;
     /// The decoded texture of any slot keyed `value`, or NULL. Never claims a slot or queues a load.
     GSTEXTURE *residentByValue(short mode, const char *value);
     /// A row that holds no live slot (a list rebuild, an ISO/VCD toggle) re-finds a slot keyed `name`
@@ -123,7 +132,7 @@ private:
     friend void cacheDropArtOnNextLoad(void);
     friend void cacheDropLoadedArt(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
-    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool);
+    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, char *, bool);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
 
     int userId_;
@@ -227,7 +236,8 @@ enum { ART_BUS_OTHER,
        ART_BUS_MX4SIO,
        ART_BUS_MMCE };
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey = false);
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey = false, char *altValue = NULL, bool primaryIsName = false);
+int cachePs1ArtStyle(int mode);
 
 /** PS1 rows: probe `id` first and fall back to `name`, through the row's single (cacheId, UID) pair.
  * Once the id is parked absent and the name owns a slot, the row stays on that slot for as long as

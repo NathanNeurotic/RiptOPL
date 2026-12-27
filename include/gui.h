@@ -242,6 +242,7 @@ void guiMarkLaunchTransitionPlayed(int played);
 bool guiLaunchTransitionPlayed(void);
 bool guiLaunchFrameHeld(void);
 void guiFadeViewContent(int fadeOut);
+void guiStartContentReveal(int frames, float startRise);
 
 /** Display the visual GameID barcode (CosmicScale scheme) for Pixel FX / RetroGEM / PS2Digital
  *  HDMI auto-profiles. No-op unless gApplyGameID is set. Call just before launching a game.

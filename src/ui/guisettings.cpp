@@ -555,16 +555,20 @@ static void guiSetAppsViewPicker(struct UIItem *ui)
 {
     diaSetEnum(ui, UICFG_APPSVIEW, guiAppsViewNames);
     diaSetInt(ui, UICFG_APPSVIEW, gAppsDisplay);
+    diaSetInt(ui, UICFG_APPS_HIDE_MULTIDISC, gAppsHideMultiDisc);
 }
 
 static int guiReadAppsViewPicker(struct UIItem *ui)
 {
     int previous = gAppsDisplay;
+    int previousHideMulti = gAppsHideMultiDisc;
 
     diaGetInt(ui, UICFG_APPSVIEW, &gAppsDisplay);
     if (gAppsDisplay < APPS_DISPLAY_MIXED || gAppsDisplay > APPS_DISPLAY_SPLIT)
         gAppsDisplay = APPS_DISPLAY_MIXED;
-    if (gAppsDisplay == previous)
+    diaGetInt(ui, UICFG_APPS_HIDE_MULTIDISC, &gAppsHideMultiDisc);
+    gAppsHideMultiDisc = gAppsHideMultiDisc ? 1 : 0;
+    if (gAppsDisplay == previous && gAppsHideMultiDisc == previousHideMulti)
         return 0;
 
     libViewMarkDirty(APP_MODE);

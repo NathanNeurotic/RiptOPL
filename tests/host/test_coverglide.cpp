@@ -26,15 +26,17 @@ int main()
     b = box(500, 300, 100, 140);
     glide_box_t c = box(600, 300, 100, 140);
     CHECK(coverGlide("Game A", 1, 0, &a) == 0x80);
-    // A (the selected game) starts at once: 22 % of the way.
-    CHECK(fabsf(a.x - (100 + 300 * 0.22f)) < 0.01f);
-    CHECK(fabsf(a.w - (50 + 50 * 0.22f)) < 0.01f);
-    // B, one step away, waits 1 frame where it was.
+    // A (the selected game) starts at once: 16 % of the way.
+    CHECK(fabsf(a.x - (100 + 300 * 0.16f)) < 0.01f);
+    CHECK(fabsf(a.w - (50 + 50 * 0.16f)) < 0.01f);
+    // B, one step away, waits 2 frames where it was.
     CHECK(coverGlide("Game B", 2, 1, &b) == 0x80);
     CHECK(b.x == 160);
-    // C fades in where it lands (after its own wave of 4 frames).
+    // C blooms in from 86% scale and +10px y after its wave of 4 frames.
     CHECK(coverGlide("Game C", 3, 2, &c) == 0);
     CHECK(c.x == 600);
+    CHECK(fabsf(c.y - 310.0f) < 0.01f);
+    CHECK(fabsf(c.w - 86.0f) < 0.01f);
 
     // Drawn twice in one frame: moves once.
     glide_box_t again = box(400, 300, 100, 140);

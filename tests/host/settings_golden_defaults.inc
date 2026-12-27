@@ -74,6 +74,7 @@ CHECK(gShowHidden == (0));
 CHECK(gApplyGameID == (0));
 CHECK(gDefaultGameView == (GAME_VIEW_BOTH));
 CHECK(gAppsDisplay == (APPS_DISPLAY_MIXED));
+CHECK(gAppsHideMultiDisc == (0));
 CHECK(gCfgTitlesInLists == (0));
 CHECK(gPs1Duplicates == (PS1_DUP_BOTH));
 CHECK(gListCfgText == (LIST_CFG_TEXT_THEME));

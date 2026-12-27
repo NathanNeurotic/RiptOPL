@@ -219,6 +219,7 @@ int gNeutrinoShowArgs;       // default-off: show the composed Neutrino argv and
 int gNeutrinoElfArg;         // default-on (settings key only, no UI): auto-emit -elf=cdrom0: on Neutrino launches
 int gDefaultGameView;
 int gAppsDisplay;
+int gAppsHideMultiDisc;
 int gCfgTitlesInLists;
 int gPs1Duplicates; // PS1_DUP_*: a game both as a POPSTARTER VCD and an Ember image shows once or twice
 int gGameTypeLabels;

@@ -34,9 +34,14 @@ typedef struct load_image_request
     signed char artArchive;
     // 1 once the picture was loaded from ART/PSBBN (Cover Art PSBBN), published into entry->psbbn
     unsigned char psbbn;
+    // 1 when `value` is the filename fallback and `altValue` is the PS1 disc ID (unindexed devices
+    // that already proved filename-keyed PS1 art).
+    unsigned char primaryIsName;
     // Trails value in the SAME allocation (NULL unless artArchive == 1), so a request costs nothing
     // extra on the common path.
     char *artArchivePath;
+    // Optional second key tried in the same worker job on ERR_BAD_FILE (PS1 Both mode).
+    char *altValue;
     char *value;
 } load_image_request_t;
 

@@ -332,7 +332,8 @@ typedef struct theme
     // 0 (the key absent, or any other number) shows them, as before the key existed. A word such as "on"
     // reads as 0 and hides them, as in RIPPS2.
     int hideListCfgText;
-    int badgeSet; // badge_set=ripps2: use RIPPS2's internal badge set on AttributeImage
+    int badgeSet;      // badge_set=ripps2: use RIPPS2's internal badge set on AttributeImage
+    int useSettingsBg; // effective use_settings_bg=1 after _desc normalization
 } theme_t;
 
 // Button glyph sets (RIPPS2 build 90, akilluminati47): the theme's own PNGs, OPL's built-in ones, or one of two
@@ -423,6 +424,9 @@ int thmSameBackdrop(const theme_elems_t *a, const theme_elems_t *b);
 // Switch to the next view the active theme offers (hold L3), Coverflow (3) and Coverflow (5) counting as
 // two stops. Returns 1 when the view changed; a step between the two Coverflow stops does not reload.
 int thmCycleView(void);
+// Serialized Hold L3 cycle: decides reload vs instant under thmSwitchSema, invokes beforeReload or
+// beforeInstant before mutating/reloading, and reports in *reloadedOut whether a reload was attempted.
+int thmCycleViewAnimated(void (*beforeReload)(void), void (*beforeInstant)(void), int *reloadedOut);
 // Reload the active theme when the Widescreen setting no longer matches the layout it was built with (only
 // for themes with SD/HD variants), or the Alternate Background setting no longer matches the pictures it was
 // built with (only for themes with alt= keys). Returns 1 when the theme was reloaded.

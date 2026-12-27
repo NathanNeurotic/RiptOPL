@@ -1358,9 +1358,9 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
-            // Both draws name art at once while the serial is unknown. Read disc IDs only for the
-            // selected game there: on UDPFS each read is many small round trips that starve art.
-            const bool requestId = selected || (idOnly && rank < ART_RANK_AHEAD && !cacheHasPendingArt());
+            // Pre-resolve visible PS1 disc IDs once art is idle on non-UDPFS devices so scrolling onto
+            // neighboring covers hits the memo immediately; UDPFS keeps selected-only in Both mode.
+            const bool requestId = selected || (rank < ART_RANK_AHEAD && !cacheHasPendingArt() && (idOnly || list->mode != UDPFS_MODE));
             const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
             if (state > 0) {
                 if (idOnly)
@@ -1374,6 +1374,10 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
                     *cacheId = -1;
                 return NULL;
             }
+            // When this device already proved GameID-named PS1 art and the selected game's disc ID is
+            // in flight on the IO worker, avoid queuing a competing filename probe on the same bus.
+            if (selected && state == 0 && cachePs1ArtStyle(list->mode) == 1)
+                return NULL;
         }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, rank);
     }

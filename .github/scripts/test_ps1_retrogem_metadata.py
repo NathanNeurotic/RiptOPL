@@ -125,6 +125,10 @@ int main(void)
     assert(vcdExtractGameId("XX.lsp99016.101", id, sizeof(id)) == 12 && !strcmp(id, "LSP99016.101"));
     assert(!vcdExtractGameId("LSP99016.10", id, sizeof(id)) && !vcdExtractGameId("LSP99016.101x", id, sizeof(id)));
     assert(vcdExtractGameId("SLPM_862.47.Metal Gear Solid", id, sizeof(id)) == 11 && !strcmp(id, "SLPM_862.47"));
+    /* Hyphenated prefix and bracketed/parenthesized serials parse with zero IO. */
+    assert(vcdExtractGameId("SLUS-00551.Crash Bandicoot", id, sizeof(id)) == 11 && !strcmp(id, "SLUS_005.51"));
+    assert(vcdExtractGameId("Final Fantasy VII (Disc 1) [SCUS-94163]", id, sizeof(id)) == 11 && !strcmp(id, "SCUS_941.63"));
+    assert(vcdExtractGameId("Metal Gear Solid (SLUS_005.94)", id, sizeof(id)) == 11 && !strcmp(id, "SLUS_005.94"));
     /* The caption keeps its zero-IO contract for well-named rows; metadata still verifies them. */
     vcdRequestDisplayId("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:");
     assert(ioCalls == 0);
@@ -476,6 +480,9 @@ int main(void)
     run();
     assert(discReads == reads);
     bgmBusy = 0;
+    // POPS partition label parser must require a leading serial, not a bracketed suffix.
+    assert(vcdPopsPartitionTitleOffset("PP.SLUS_005.51.POPS.Game") == 20);
+    assert(vcdPopsPartitionTitleOffset("PP.NOT_A_PS1ID.POPS.[SLUS-00551]") == 0);
     puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
 }
@@ -489,16 +496,25 @@ typedef struct { int unused; } GSTEXTURE;
 typedef struct item_list item_list_t;
 struct item_list { short mode = 0; };
 enum { FREE, LOADING, READY, ABSENT };
+enum { ETH_MODE = 10, UDPFS_MODE = 11, MMCE_MODE = 12, MMCE_MODE1 = 13 };
 constexpr int SLOTS = 4, EPOCH = 5;
 constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
-struct entry { char key[32]; int state, uid, nameFallback; };
+struct entry { char key[32]; char alt[32]; int state, uid, nameFallback, bothAbsent, primaryIsName; };
 static entry slots[SLOTS];
 static GSTEXTURE tex[SLOTS];
-static int nextUid = 100, claims;
+static int nextUid = 100, claims, artStyle;
 static int haveId, haveName;
 static const char *ID = "SLUS_012.34", *NAME = "Crash";
+static int cachePs1ArtStyle(int) { return artStyle; }
 struct image_cache_t {
-    int slotKeyedOther(int i, const char *value) const { return i >= 0 && i < SLOTS && strcmp(slots[i].key, value) != 0; }
+    int slotKeyedOther(int i, const char *value) const
+    {
+        if (i < 0 || i >= SLOTS)
+            return 0;
+        if (strlen(value) >= sizeof(slots[i].key))
+            return slots[i].key[0] != '\0';
+        return strcmp(slots[i].key, value) != 0;
+    }
     int holdsFallback(int i, int uid, const char *value) const
     {
         return i >= 0 && i < SLOTS && slots[i].uid == uid && slots[i].nameFallback && !strcmp(slots[i].key, value);
@@ -507,6 +523,27 @@ struct image_cache_t {
     {
         if (i >= 0 && i < SLOTS && slots[i].uid == uid)
             slots[i].nameFallback = 1;
+    }
+    int isBothAbsent(int i, int uid, const char *id, const char *name) const
+    {
+        if (i < 0 || i >= SLOTS || slots[i].uid != uid || slots[i].state != ABSENT || !slots[i].bothAbsent ||
+            !id || !id[0] || !name || !name[0] || !slots[i].key[0] || !slots[i].alt[0])
+            return 0;
+        return (!strcmp(slots[i].key, id) && !strcmp(slots[i].alt, name)) ||
+               (!strcmp(slots[i].key, name) && !strcmp(slots[i].alt, id));
+    }
+    int hasBothAbsent(short, const char *id, const char *name) const
+    {
+        if (!id || !id[0] || !name || !name[0])
+            return 0;
+        for (int i = 0; i < SLOTS; i++) {
+            if (slots[i].state != ABSENT || !slots[i].bothAbsent || !slots[i].key[0] || !slots[i].alt[0])
+                continue;
+            if ((!strcmp(slots[i].key, id) && !strcmp(slots[i].alt, name)) ||
+                (!strcmp(slots[i].key, name) && !strcmp(slots[i].alt, id)))
+                return 1;
+        }
+        return 0;
     }
     GSTEXTURE *residentByValue(short, const char *value)
     {
@@ -552,7 +589,7 @@ static int cacheBothAbsentIsCurrent(int uid, const char *id) {
 }
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
-static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *cacheId, int *uid, char *value, int rank)
+static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *list, int *cacheId, int *uid, char *value, int rank, bool = false, char *altValue = NULL, bool primaryIsName = false)
 {
     if (*cacheId == -2) {
         if (*uid == EPOCH)
@@ -585,6 +622,9 @@ static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *ca
         if (slots[i].state != FREE)
             continue;
         snprintf(slots[i].key, sizeof(slots[i].key), "%s", value);
+        snprintf(slots[i].alt, sizeof(slots[i].alt), "%s", altValue ? altValue : "");
+        slots[i].primaryIsName = primaryIsName ? 1 : 0;
+        slots[i].bothAbsent = 0;
         slots[i].state = LOADING, slots[i].uid = nextUid++;
         *cacheId = i, *uid = slots[i].uid;
         claims++;
@@ -595,9 +635,33 @@ static GSTEXTURE *cacheGetTextureEx(image_cache_t * , item_list_t *list, int *ca
 }
 static void work(void)
 {
-    for (int i = 0; i < SLOTS; i++)
-        if (slots[i].state == LOADING)
-            slots[i].state = (!strcmp(slots[i].key, ID) ? haveId : haveName) ? READY : ABSENT;
+    for (int i = 0; i < SLOTS; i++) {
+        if (slots[i].state != LOADING)
+            continue;
+        const bool ok1 = !strcmp(slots[i].key, ID) ? haveId != 0 : haveName != 0;
+        if (ok1) {
+            slots[i].state = READY;
+            if (slots[i].alt[0]) {
+                slots[i].nameFallback = slots[i].primaryIsName;
+                artStyle = slots[i].primaryIsName ? 2 : 1;
+                slots[i].alt[0] = '\0';
+            }
+            continue;
+        }
+        if (slots[i].alt[0]) {
+            const bool ok2 = !strcmp(slots[i].alt, ID) ? haveId != 0 : haveName != 0;
+            if (ok2) {
+                memcpy(slots[i].key, slots[i].alt, sizeof(slots[i].key));
+                slots[i].alt[0] = '\0';
+                slots[i].nameFallback = slots[i].primaryIsName ? 0 : 1;
+                artStyle = slots[i].nameFallback ? 2 : 1;
+                slots[i].state = READY;
+                continue;
+            }
+            slots[i].bothAbsent = (slots[i].key[0] && slots[i].alt[0]) ? 1 : 0;
+        }
+        slots[i].state = ABSENT;
+    }
 }
 @ART@
 static GSTEXTURE *frames(int *cid, int *uid, int n)
@@ -614,34 +678,50 @@ static GSTEXTURE *frames(int *cid, int *uid, int n)
     }
     return t;
 }
-static void reset(int id, int name) { memset(slots, 0, sizeof(slots)); haveId = id, haveName = name, claims = 0; }
+static void reset(int id, int name) { memset(slots, 0, sizeof(slots)); haveId = id, haveName = name, claims = 0, artStyle = 0; }
 int main(void)
 {
     int cid = -1, uid = 0;
     reset(1, 1); /* id art exists: it wins, one read */
     assert(frames(&cid, &uid, 5) == &tex[cid] && !strcmp(slots[cid].key, ID) && claims == 1);
-    reset(0, 1), cid = -1; /* no id art: the name fallback draws, and stays drawn without re-reads */
-    assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 2);
-    /* ...even once the id's absence memo is evicted (parked memos go first on a full cache): the row
-       stays on its name slot instead of re-reading the id and flashing the placeholder meanwhile */
+    reset(0, 1), cid = -1; /* no id art: single-pass fallback loads name in ONE slot claim, stays drawn */
+    assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 1);
+    /* ...even once any absence memo is evicted: the row stays on its name slot without re-reading */
     for (int i = 0; i < SLOTS; i++)
         if (slots[i].state == ABSENT)
             memset(&slots[i], 0, sizeof(slots[i]));
-    assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 2);
+    assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 1);
     /* a list rebuild re-seats the row with no slot: it takes its settled name fallback back, no id re-read */
     for (int i = 0; i < SLOTS; i++)
         if (slots[i].state == ABSENT)
             memset(&slots[i], 0, sizeof(slots[i]));
     cid = -1, uid = -1;
-    assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 2);
-    reset(0, 0), cid = -1; /* neither: both parked, nothing re-queued */
-    assert(frames(&cid, &uid, 8) == NULL && claims == 2 && cid == CACHE_ID_PS1_BOTH_ABSENT);
+    assert(frames(&cid, &uid, 8) == &tex[cid] && !strcmp(slots[cid].key, NAME) && claims == 1);
+    reset(0, 0), cid = -1; /* neither: both parked in ONE slot claim, nothing re-queued */
+    assert(frames(&cid, &uid, 8) == NULL && claims == 1 && cid == CACHE_ID_PS1_BOTH_ABSENT);
     for (int i = 0; i < SLOTS; i++) /* both memos evicted: the row's own park still holds */
         memset(&slots[i], 0, sizeof(slots[i]));
-    assert(frames(&cid, &uid, 8) == NULL && claims == 2);
+    assert(frames(&cid, &uid, 8) == NULL && claims == 1);
     reset(1, 1), cid = -1; /* name art already resident (an old row): the id still takes over */
     strcpy(slots[0].key, NAME), slots[0].state = READY, slots[0].uid = 1, cid = 0, uid = 1;
     assert(frames(&cid, &uid, 5) == &tex[cid] && !strcmp(slots[cid].key, ID));
+    /* preferName on unindexed device with a pre-existing name-only miss still probes id before parking both absent */
+    reset(1, 0), cid = -1, uid = 0, artStyle = 2;
+    strcpy(slots[0].key, NAME), slots[0].state = ABSENT, slots[0].uid = 1;
+    {
+        image_cache_t cache;
+        item_list_t list;
+        list.mode = MMCE_MODE;
+        char idBuf[16], nameBuf[16];
+        strcpy(idBuf, ID);
+        strcpy(nameBuf, NAME);
+        GSTEXTURE *t = NULL;
+        for (int f = 0; f < 6; f++) {
+            t = cacheGetTextureIdOrName(&cache, &list, &cid, &uid, idBuf, nameBuf, 0);
+            work();
+        }
+        assert(t == &tex[cid] && !strcmp(slots[cid].key, ID) && !slots[cid].nameFallback);
+    }
     puts("PASS: id-keyed cover art with a stable name fallback");
     return 0;
 }
@@ -676,7 +756,7 @@ assert 'selected && requestId && known == -2' in art_id
 assert 'if (requestId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert 'const bool selected = rank == ART_RANK_SELECTED;' in consumer
-assert 'selected || (idOnly && rank < ART_RANK_AHEAD && !cacheHasPendingArt())' in consumer
+assert 'selected || (rank < ART_RANK_AHEAD && !cacheHasPendingArt() && (idOnly || list->mode != UDPFS_MODE))' in consumer
 assert 'sizeof(id), requestId, idOnly, selected)' in consumer
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')

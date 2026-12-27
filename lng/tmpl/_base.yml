@@ -3288,3 +3288,8 @@ gui_strings:
   string: "Experimental. On: this game can use the network adapter for its own online play while it runs over UDPFS on the OPL core. Off: it finds no network adapter. Default follows Settings > Network > Server."
 - label: HINT_ONLINE_PLAY_GLOBAL
   string: "Experimental. On: UDPFS games on the OPL core can use the network adapter for their own online play, which takes some IOP memory. Off: they find no network adapter. Each game can choose for itself."
+- comment: "Library > Lists setting, On or Off. Hides apps whose title contains Disc 2 or higher."
+  label: APPS_HIDE_MULTIDISC
+  string: "Hide Multi-Disc Apps (Disc 2+)"
+- label: HINT_APPS_HIDE_MULTIDISC
+  string: "Hide apps whose title contains Disc 2 or higher (such as extra PS1 POPSTARTER ELF discs). Only affects the Apps list."

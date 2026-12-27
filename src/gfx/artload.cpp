@@ -135,7 +135,15 @@ void cacheInvalidateFailMemo(void)
     gArtW.failEpoch++;
     if (gArtW.failEpoch == 0) // 0 is the memset value in a fresh slot; never let a stale park match it
         gArtW.failEpoch = 1;
+    memset((void *)gArtW.ps1ArtStyle, 0, sizeof(gArtW.ps1ArtStyle));
     gArtW.forgetFailures();
+}
+
+int cachePs1ArtStyle(int mode)
+{
+    if (mode < 0 || mode >= MODE_COUNT)
+        return 0;
+    return (int)gArtW.ps1ArtStyle[mode];
 }
 
 
@@ -226,7 +234,11 @@ int cacheHasPendingArt(void)
 
 int ImageCache::slotKeyedOther(int i, const char *value) const
 {
-    return i >= 0 && i < count_ && strlen(value) < sizeof(content_[i].key) && strcmp(content_[i].key, value) != 0;
+    if (i < 0 || i >= count_)
+        return 0;
+    if (strlen(value) >= sizeof(content_[i].key))
+        return content_[i].key[0] != '\0';
+    return strcmp(content_[i].key, value) != 0;
 }
 
 int ImageCache::holdsFallback(int i, int uid, const char *value) const
@@ -242,6 +254,36 @@ void ImageCache::markFallback(int i, int uid)
 {
     if (i >= 0 && i < count_ && content_[i].UID == uid)
         content_[i].nameFallback = 1;
+}
+
+int ImageCache::isBothAbsent(int i, int uid, const char *id, const char *name) const
+{
+    if (i < 0 || i >= count_ || id == NULL || id[0] == '\0' || name == NULL || name[0] == '\0')
+        return 0;
+    const cache_entry_t *entry = &content_[i];
+    if (entry->UID != uid || entry->qr != NULL || entry->lastUsed != 0 || !entry->bothAbsent ||
+        entry->failEpoch != gArtW.failEpoch || entry->key[0] == '\0' || entry->altKey[0] == '\0')
+        return 0;
+    return (strcmp(entry->key, id) == 0 && strcmp(entry->altKey, name) == 0) ||
+           (strcmp(entry->key, name) == 0 && strcmp(entry->altKey, id) == 0);
+}
+
+int ImageCache::hasBothAbsent(short mode, const char *id, const char *name) const
+{
+    if (id == NULL || id[0] == '\0' || name == NULL || name[0] == '\0')
+        return 0;
+    if (strlen(id) >= sizeof(content_[0].key) || strlen(name) >= sizeof(content_[0].key))
+        return 0;
+    for (int i = 0; i < count_; i++) {
+        const cache_entry_t *entry = &content_[i];
+        if (entry->sourceMode != mode || entry->qr != NULL || entry->lastUsed != 0 || !entry->bothAbsent ||
+            entry->failEpoch != gArtW.failEpoch || entry->key[0] == '\0' || entry->altKey[0] == '\0')
+            continue;
+        if ((strcmp(entry->key, id) == 0 && strcmp(entry->altKey, name) == 0) ||
+            (strcmp(entry->key, name) == 0 && strcmp(entry->altKey, id) == 0))
+            return 1;
+    }
+    return 0;
 }
 
 GSTEXTURE *ImageCache::residentByValue(short mode, const char *value)
@@ -489,6 +531,44 @@ int cacheAbortMmceImageLoadsTimed(int ms)
     return artCancel(artOnPadBus, ms);
 }
 
+// Single key lookup: PSBBN cover (when enabled), then art TAR (when enabled), then loose PNG.
+static int artTryLoadKey(load_image_request_t *req, char *key, GSTEXTURE *staged)
+{
+    item_list_t *handler = req->list;
+    const char *artSuffix = req->cache->suffix();
+    int result = -1;
+    int fallBack = 1;
+
+    req->psbbn = 0;
+    if (gCoverArt == COVER_ART_PSBBN && req->cache->isPrefixRelative() && artSuffix != NULL && !strcmp(artSuffix, "COV")) {
+        static char psbbnSuffix[] = ART_PSBBN_SUFFIX;
+        result = gsOf(handler)->image(handler, req->cache->prefix(), 1, key, psbbnSuffix, staged, GS_PSM_CT24);
+        req->psbbn = result >= 0;
+        fallBack = result == ERR_BAD_FILE && !req->abortRequested;
+    }
+
+    // The archive decision was made on the GUI thread at enqueue (cacheResolveArtArchive). Nothing
+    // here may re-derive it: every input to that answer is support-private state a list rebuild
+    // rewrites underneath this thread.
+    if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
+        setArtStage("tar");
+        if (req->artArchive < 0)
+            result = -1; // source has a home we cannot reach -- never fall back to another device's archive
+        else if (req->artArchive > 0 && req->artArchivePath != NULL)
+            result = artTarLoadImageExact(key, req->cache->suffix(), req->artArchivePath, staged);
+        else
+            result = artTarLoadImage(key, req->cache->suffix(), staged);
+    }
+
+    // Fall through to the per-file lookup whenever the archive is off, absent, or lacks this key.
+    if (fallBack && result < 0 && !req->abortRequested) {
+        setArtStage("png");
+        result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), key, req->cache->suffix(), staged, GS_PSM_CT24);
+    }
+
+    return result;
+}
+
 // Runs on the ART THREAD, never on the GUI thread and no longer on the ioman worker. The request
 // arrives already unlinked and already counted ACTIVE by pop(), so every exit below goes through
 // artReleaseRequest exactly once.
@@ -505,37 +585,10 @@ static void cacheLoadImage(load_image_request_t *req)
         return;
     }
 
-    item_list_t *handler = req->list;
-
-    // ---- from here the request owns a device read + PNG decode ----
-    //
-    // STAGED TEXTURE. The decode lands in a GSTEXTURE this THREAD owns, and only a finished image is
-    // copied into the cache entry. Two things fall out of that and both are load-bearing:
-    //
-    //  1. GS/VRAM IS NEVER TOUCHED OFF THE GUI THREAD. cacheClearItem(item, 1) calls rmReleaseTexture
-    //     -> gsKit_TexManager_free, which mutates gsKit's VRAM allocator list while the GUI thread
-    //     may be inside gsKit_TexManager_bind on that same list. Today that call is REACHABLE from
-    //     the io worker and is saved only by an accident: the enqueue cleared the entry with
-    //     freeTxt=1 on the GUI thread first, so texture.Mem is NULL and the branch is skipped.
-    //     Staging makes it unreachable BY CONSTRUCTION -- the entry stays all-zeros for the whole
-    //     in-flight window, so the worker passes freeTxt=0 everywhere and cannot reach gsKit even if
-    //     a later edit gets it wrong.
-    //  2. A cancelled load frees its own pixels with plain texFree() and leaves the entry alone.
-    //
-    // The entry is exclusively ours for this window: while qr is set, cacheGetTexture returns NULL,
-    // cacheLookupTexture returns NULL, and the eviction scan skips the slot. Nothing on the GUI
-    // thread can read entry->texture until qr clears.
     GSTEXTURE staged;
     memset(&staged, 0, sizeof(staged));
     staged.ClutStorageMode = GS_CLUT_STORAGE_CSM1;
 
-    int result = -1;
-
-    // Time the load itself -- open, read off the device, decode -- with nothing else in the window.
-    // This is the number that separates the two remaining explanations for slow art, which no amount
-    // of reading the source can settle: if ONE cover costs a few hundred ms then the pipeline is
-    // fine and the wait is the number of images we ask for, and if it costs seconds then the cost is
-    // inside a single read on that device and the queue was never the story.
     clock_t loadStart = clock();
 
     const char *artSuffix = req->cache->suffix();
@@ -545,52 +598,19 @@ static void cacheLoadImage(load_image_request_t *req)
     texSetLoadAbortFlag(&req->abortRequested);
     artIndexSetAbortFlag(&req->abortRequested);
 
-    // Cover Art PSBBN: the game's square PSBBN Art Database picture first (ART/PSBBN/<id>), ahead of an archive's
-    // cover; a game with none there gets its Normal cover below. The source builds "<folder>/<id>_PSBBN" and
-    // texDiscoverArt reads it as "<folder>/PSBBN/<id>". Only a picture that is NOT THERE (ERR_BAD_FILE) falls back:
-    // a read fault or an abort ends the load with that result, so the cover is asked for again as any failed read is,
-    // instead of the Normal lookup's absence parking it as missing.
-    int fallBack = 1;
-    if (gCoverArt == COVER_ART_PSBBN && req->cache->isPrefixRelative() && artSuffix != NULL && !strcmp(artSuffix, "COV")) {
-        static char psbbnSuffix[] = ART_PSBBN_SUFFIX;
-        result = gsOf(handler)->image(handler, req->cache->prefix(), 1, req->value, psbbnSuffix, &staged, GS_PSM_CT24);
-        req->psbbn = result >= 0;
-        fallBack = result == ERR_BAD_FILE && !req->abortRequested;
-    }
-
-    // The archive decision was made on the GUI thread at enqueue (cacheResolveArtArchive). Nothing
-    // here may re-derive it: every input to that answer is support-private state a list rebuild
-    // rewrites underneath this thread.
-    if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
-        setArtStage("tar");
-        if (req->artArchive < 0)
-            result = -1; // source has a home we cannot reach -- never fall back to another device's archive
-        else if (req->artArchive > 0 && req->artArchivePath != NULL)
-            result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
-        else
-            result = artTarLoadImage(req->value, req->cache->suffix(), &staged);
-    }
-
-    // Fall through to the per-file lookup whenever the archive is off, absent, or lacks this key.
-    if (fallBack && result < 0 && !req->abortRequested) {
-        setArtStage("png");
-        result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), req->value, req->cache->suffix(), &staged, GS_PSM_CT24);
+    bool usedAlt = false;
+    int result = artTryLoadKey(req, req->value, &staged);
+    if (result == ERR_BAD_FILE && !req->abortRequested && req->altValue != NULL) {
+        texFree(&staged);
+        memset(&staged, 0, sizeof(staged));
+        staged.ClutStorageMode = GS_CLUT_STORAGE_CSM1;
+        usedAlt = true;
+        result = artTryLoadKey(req, req->altValue, &staged);
     }
 
     artIndexSetAbortFlag(NULL);
     texSetLoadAbortFlag(NULL);
 
-    // ABANDONED WHILE WE WERE IN THE READ. cacheEnd() gave up waiting for this thread and deinit has
-    // carried on without us -- devices are being unmounted, supports torn down, the theme freed.
-    //
-    // gArtW.shutdownAbandoned was SET by cacheEnd and read by nobody: another flag with no consumer.
-    // The cache this request points into is protected (cacheDestroyCache leaks any cache with
-    // activeRequests outstanding, which is exactly this one), but nothing protects the rest, and
-    // there is no reason whatsoever to publish a cover into a menu that no longer exists. Take the
-    // only safe action available: drop everything on the floor and let the thread die.
-    //
-    // Deliberately NOT artReleaseRequest: that walks req->cache to decrement activeRequests, and
-    // leaving that count non-zero is what keeps the leak-instead-of-free branch armed.
     if (gArtW.shutdownAbandoned) {
         texFree(&staged);
         gArtQ.release();
@@ -620,6 +640,21 @@ static void cacheLoadImage(load_image_request_t *req)
     // that is required -- there is no barrier to add.
     //
     if (result >= 0) {
+        if (req->altValue != NULL) {
+            const bool winningIsName = usedAlt ? (req->primaryIsName == 0) : (req->primaryIsName != 0);
+            if (usedAlt) {
+                const size_t keyLen = strlen(req->altValue);
+                if (keyLen < sizeof(req->entry->key))
+                    memcpy(req->entry->key, req->altValue, keyLen + 1);
+                else
+                    req->entry->key[0] = '\0';
+            }
+            req->entry->altKey[0] = '\0';
+            req->entry->nameFallback = winningIsName ? 1 : 0;
+            const int mode = req->entry->sourceMode;
+            if (mode >= 0 && mode < MODE_COUNT)
+                gArtW.ps1ArtStyle[mode] = winningIsName ? 2 : 1;
+        }
         req->entry->texture = staged;
         req->entry->psbbn = req->psbbn;
         req->entry->lastUsed = guiFrameId;
@@ -646,6 +681,7 @@ static void cacheLoadImage(load_image_request_t *req)
             return;
         }
 
+        req->entry->bothAbsent = (usedAlt && req->entry->key[0] != '\0' && req->entry->altKey[0] != '\0') ? 1 : 0;
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
     }

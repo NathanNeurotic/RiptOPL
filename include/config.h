@@ -134,6 +134,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_GLYPH_SET                  "glyph_set" // GLYPH_SET_* (themes.h); absent = the theme's
 #define CONFIG_OPL_DEFAULT_GAME_VIEW          "default_game_view"
 #define CONFIG_OPL_APPS_DISPLAY               "apps_display"
+#define CONFIG_OPL_APPS_HIDE_MULTIDISC        "apps_hide_multidisc"
 #define CONFIG_OPL_CFG_TITLES                 "cfg_titles_in_lists"
 #define CONFIG_OPL_PS1_DUPLICATES             "ps1_duplicates"   // PS1_DUP_*: VCD + Ember twins shown once or twice; default both
 #define CONFIG_OPL_GAME_TYPE_LABELS           "game_type_labels" // show [PS1]/[PS2] prefixes in game lists; default off
