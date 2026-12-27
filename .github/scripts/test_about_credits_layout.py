@@ -51,7 +51,7 @@ zackcage6 CosmicScale eliminator1403 TnA V3ditata AcidReach Aerosol Aislinn Andr
 jennyjan107-web lucaslmgv nuno6573 Volventura icyson55 classiphil seaweedflow Rmarinho01
 Wolf3s mystyq Jay-Jay-OPL pcm720 Docmine17 AdityaKumar7209 Irfanlesnar YouKnow-sys Luden shaan
 TheRealNextria AKuHAK freergam3r WizardDeliki mistys13 Pentaa555 MrSlopster matcxz
-gnaomo vruss Kev-J Immersion95 croissantpigbear""".split()
+gnaomo vruss Kev-J Immersion95 croissantpigbear masoodskio""".split()
 expected += ["Eugene Plotnikov", "Marcus R. Brown", "Eric Young", "L. Peter Deutsch", "Davood TiTaN"]
 for name in expected:
     assert name in names, name + " should be on the About page"

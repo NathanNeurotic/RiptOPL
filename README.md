@@ -44,6 +44,8 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 
 A heartfelt thank you to developers who have contributed pull requests directly to this fork. Anyone who opens a pull request against RiptOPL is featured here at the top of the README in recognition of their support for the project and solidarity with its maintainer:
 
+### [@masoodskio](https://github.com/masoodskio) (Sofian Masood)
+- **[#910](https://github.com/NathanNeurotic/RiptOPL/pull/910)** (`Online Play (UDPFS)`, merged) — contributed experimental online play for PS2 games loaded over UDPFS on the `<OPL>` core, porting `smap_inet`, `smap_eenet`, and `udpfs_smap` frame muxing from [masoodskio/neutrino](https://github.com/masoodskio/neutrino) and testing on a real PS2. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/53463c9cfcf8f5af246812f1e68556ee08f829ab)
 ### [@matcxz](https://github.com/matcxz) (Matheus Campos)
 - **[#855](https://github.com/NathanNeurotic/RiptOPL/pull/855)** (`README navigation`, merged) — added the top-level Contents guide and collapsible sections for Community Contributors, RiptOPL's additions, and Acknowledgements. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/154f3b53051f3229f3a73920343afcda3c894c6e)
 ### [@techwritescode](https://github.com/techwritescode)

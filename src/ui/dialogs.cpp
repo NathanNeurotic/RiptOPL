@@ -2466,39 +2466,43 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Marcus R. Brown - matcxz - Maximus32 - mihhru - misfire", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Marcus R. Brown - masoodskio - matcxz - Maximus32", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mistys13 - MrSlopster - mystyq - NathanNeurotic", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"mihhru - misfire - mistys13 - MrSlopster - mystyq", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"nuno6573 - Okeanos - oMrRexD - pcm720 - Pentaa555", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"NathanNeurotic - nuno6573 - Okeanos - oMrRexD - pcm720", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Polo35 - RandQalan - reprep - Rmarinho01 - sahlberg", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Pentaa555 - Polo35 - RandQalan - reprep - Rmarinho01", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"saildot4k - seaweedflow - shaan - ShaolinAssassin", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"sahlberg - saildot4k - seaweedflow - shaan", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"SP193 - techwritescode - TheRealNextria - TnA - V3ditata", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"ShaolinAssassin - SP193 - techwritescode", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Vapor - volca - Volventura - vruss - Windows10User2", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"TheRealNextria - TnA - V3ditata - Vapor - volca", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"WizardDeliki - Wolf3s - yoshi314 - YouKnow-sys", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Volventura - vruss - Windows10User2 - WizardDeliki", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zackcage6 - zero35 - zokzot", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Wolf3s - yoshi314 - YouKnow-sys - zackcage6 - zero35", -1}}},
+    {UI_BREAK},
+
+    {UI_SPACER},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"zokzot", -1}}},
     {UI_BREAK},
 
     // no buttons: any button closes the page (diaShowPage)
