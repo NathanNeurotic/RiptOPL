@@ -132,7 +132,82 @@ with tempfile.TemporaryDirectory() as tmp:
                     str(source), '-o', tmp + '/rx'], check=True)
     run = subprocess.run([tmp + '/rx'], capture_output=True, text=True)
     check(run.returncode == 0, "xfer.c, the game's callback: " + (run.stdout + run.stderr).strip())
+
+# A frame that outlasts the wait: smap_inet refuses to stop and keeps what its callback still uses, and stops once
+# the callback has returned. The module is stopped from inside the real callback, as by a thread that preempts it.
 inet = read('modules/network/smap_inet/src/main.c')
+STOP_HARNESS = r'''
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int32_t s32;
+#define _TAMTYPES_H_
+#include "netdev.h"
+#include "online_mux.h"
+#define MODULE_NO_RESIDENT_END 1
+#define SHIM_FAKE_MOD_ID 0x1F00
+static uint8_t g_hdr_buf[64];
+static int sleeps, stop_result, unload_result, queued, unregistered;
+static void CpuSuspendIntr(int *s) { *s = 0; }
+static void CpuResumeIntr(int s) { (void)s; }
+static void DelayThread(int us) { (void)us; sleeps++; }
+static void SetEventFlag(int id, u32 bits) { (void)id, (void)bits; }
+@STATE@
+static int (*g_rx_callback)(uint16_t len, const uint8_t *hdr, uint16_t hdr_len);
+@XFER@
+static int org_StopModule(int id, int n, char *a, int *r) { (void)id, (void)n, (void)a, (void)r; return -1; }
+static int org_UnloadModule(int id) { (void)id; return -1; }
+static void smap_fifo_read(uint16_t offset, void *dst, uint32_t bytes);
+@INET@
+static void smap_fifo_read(uint16_t offset, void *dst, uint32_t bytes)
+{
+    (void)offset, (void)dst, (void)bytes;
+    stop_result = Hook_StopModule(SHIM_FAKE_MOD_ID, 0, NULL, NULL);
+    unload_result = Hook_UnloadModule(SHIM_FAKE_MOD_ID);
+}
+static sceInetPkt_t packet;
+static uint8_t data[1536];
+static sceInetPkt_t *alloc_pkt(sceInetDevOps_t *o, int n) { (void)o, (void)n; packet.rp = data; return &packet; }
+static void enq(sceInetPktQ_t *q, sceInetPkt_t *p) { (void)q, (void)p; queued++; }
+static sceInetPkt_t *deq(sceInetPktQ_t *q) { (void)q; return NULL; }
+static void free_pkt(sceInetDevOps_t *o, sceInetPkt_t *p) { (void)o, (void)p; }
+static int unregister(sceInetDevOps_t *o) { (void)o; return unregistered++; }
+static int eenet(uint16_t n, const uint8_t *h, uint16_t m) { (void)n, (void)h, (void)m; return 0; }
+#define WANT(x) do { if (!(x)) { puts(#x); return 1; } } while (0)
+int main(void)
+{
+    g_netdev_alloc_pkt = alloc_pkt; g_netdev_pkt_enq = enq; g_netdev_pkt_deq = deq;
+    g_netdev_free_pkt = free_pkt; g_netdev_unregister = unregister;
+    g_dev_ops.evfid = -1; g_attached = 1;
+    memset(g_hdr_buf, 2, sizeof(g_hdr_buf));
+    WANT(smap_inet_start(NULL, 0) == 0);
+    dispatch_rx_mux(60, 44);
+    WANT(stop_result == -209 && unload_result == -210 && sleeps == 2000); /* refused, after both waits */
+    WANT(queued == 1 && unregistered == 0 && g_attached);                 /* the frame's callback could finish */
+    WANT(Hook_StopModule(SHIM_FAKE_MOD_ID, 0, NULL, NULL) == SHIM_FAKE_MOD_ID);
+    WANT(unregistered == 1 && !g_attached && g_netdev_pkt_enq == NULL);
+    g_game_rx_busy = 1;
+    WANT(smap_claim_game_rx_callback(eenet) == -1); /* not while a frame is on its way to the last owner */
+    g_game_rx_busy = 0;
+    WANT(smap_claim_game_rx_callback(eenet) == 0);
+    g_attached = 1; g_netdev_unregister = unregister;
+    WANT(smap_inet_start(NULL, 0) == -1 && smap_inet_detach() == 0); /* smap_eenet has the adapter: nothing to wait for */
+    return 0;
+}
+'''
+stop = (STOP_HARNESS.replace('@STATE@', part(xfer, 'static int (*g_game_rx_callback)', '\n\n'))
+        .replace('@XFER@', part(xfer, 'static int game_rx_wait(void)', '\n/*\n * Read bytes') + part(xfer, 'static void dispatch_rx_mux(', '\nint HandleRxIntr('))
+        .replace('@INET@', part(inet, 'typedef int (*fn_RegisterNetDevice)', '/* MODLOAD hooks */') + part(inet, '/* Virtual INET device state */', 'static int is_smap_path(') +
+                 part(inet, 'static int smap_inet_rx_cb(', 'static int smap_inet_xmit(') + part(inet, 'static int smap_inet_detach(', 'static int Hook_LoadStartModule(') +
+                 part(inet, 'static int Hook_StopModule(', 'static int Hook_SearchModuleByName(')))
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'stop.c'
+    source.write_text(stop)
+    (Path(tmp) / 'tamtypes.h').write_text('')
+    subprocess.run(['cc', '-w', '-fsanitize=address,undefined', '-I', tmp, '-I', str(ROOT / 'modules/network/smap_inet/src'),
+                    '-I', str(ROOT / 'modules/network/udpfs_smap/include'), str(source), '-o', tmp + '/stop'], check=True)
+    run = subprocess.run([tmp + '/stop'], capture_output=True, text=True)
+    check(run.returncode == 0, 'smap_inet, stopped while a frame is on its way: ' + (run.stdout + run.stderr).strip())
 check(0 <= inet.find('if (smap_register_game_rx_callback(smap_inet_rx_cb) < 0)') < inet.find('g_started = 1;'),
       'smap_inet: a refused callback is not reported as a started adapter')
 

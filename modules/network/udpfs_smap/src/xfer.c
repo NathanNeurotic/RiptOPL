@@ -144,7 +144,7 @@ int smap_claim_game_rx_callback(int (*cb)(uint16_t, const uint8_t *, uint16_t))
     if (!cb)
         return -1;
     CpuSuspendIntr(&old);
-    if (g_game_rx_callback && g_game_rx_callback != cb) {
+    if (g_game_rx_callback ? g_game_rx_callback != cb : g_game_rx_busy) {
         CpuResumeIntr(old);
         return -1;
     }
