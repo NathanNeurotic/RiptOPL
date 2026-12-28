@@ -81,7 +81,7 @@ for rel_path in (
 
 # 4. Ember loads no storage driver of its own, so an hdd0: `exit path:` is readable only if ps2hdd
 #    and PS2FS are resident when it starts (PSBBN-Definitive-Project#771). Every non-APA Ember launch
-#    calls hddPrepareEmberHandoff() right before its deinit(); the APA launch has them loaded already.
+#    calls hddPrepareEmberHandoff(emberElf) right before its deinit(); the APA launch has them loaded.
 for rel_path in (
     "src/sources/bdmlaunch.cpp",
     "src/sources/ethsupport.cpp",
@@ -93,10 +93,11 @@ for rel_path in (
         before = src[:m.start()]
         deinit_at = before.rindex("deinit(")
         statements = before[:deinit_at].rstrip().rsplit(";", 2)
-        assert "hddPrepareEmberHandoff()" in statements[-2], f"{rel_path}: hddPrepareEmberHandoff() must precede deinit()"
+        assert "hddPrepareEmberHandoff(emberElf)" in statements[-2], f"{rel_path}: hddPrepareEmberHandoff(emberElf) must precede deinit()"
 
-prepare = function_body(read("src/sources/hddsupport.cpp"), "void hddPrepareEmberHandoff(void)")
-assert "loadCoreSupportModules()" in prepare  # modules only: never mounts, never creates a data home
+prepare = function_body(read("src/sources/hddsupport.cpp"), "void hddPrepareEmberHandoff(const char *emberElf)")
+# Only when Ember's own exit path is on APA, and modules only: never mounts, never creates a data home.
+assert prepare.index("cueEmberExitPathIsApa(emberElf)") < prepare.index("loadCoreSupportModules()")
 assert "fileXioMount" not in prepare and "hddLoadSupportModules" not in prepare and "hddInspectSupportHome" not in prepare
 
 # The check itself must reject a call missing either flag.

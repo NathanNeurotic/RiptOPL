@@ -1089,7 +1089,7 @@ void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_se
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember cannot remount the card it reads the game from.
     // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
-    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
+    hddPrepareEmberHandoff(emberElf); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }

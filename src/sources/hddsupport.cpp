@@ -14,7 +14,6 @@
 #include "include/diaglog.h"
 #include "include/riptlite.h" // LITE_HAS_*: a RiptOPLite build without this device
 #include "include/hddint.h"
-#include "include/oplint.h" // gBootLaunchDir: was this ELF started from APA (hddPrepareEmberHandoff)
 #include "include/cuesupport.h" // Ember rows share the HDD PS1 list with the VCD ones
 #include "include/saveicon.h"   // saveIconPs1Directory
 #include "include/vcdsupport.h" // HDD VCD view: vcdScanDirRoot + vcd_entry_t
@@ -1488,14 +1487,12 @@ void hddReleaseSupportHome(void)
 
 // Ember reads everything, its Exit Game `exit path:` included, through the storage drivers it
 // inherits, and loads none of its own. An APA+exFAT hybrid that homes on exFAT never loads ps2hdd
-// or PS2FS (resolveApaBootHome), so an exit path back to this ELF on APA could not be read and
+// or PS2FS (resolveApaBootHome), so an exit path back to RiptOPL on APA could not be read and
 // Ember fell back to the browser, where OSDMenu MBR's HDD check can stop with its fsck error
-// (PSBBN-Definitive-Project#771). Same APA test as the self-updater; modules only, no mount.
-void hddPrepareEmberHandoff(void)
+// (PSBBN-Definitive-Project#771). Only when that exit path is on APA; modules only, no mount.
+void hddPrepareEmberHandoff(const char *emberElf)
 {
-    char partition[APA_IDMAX + 6], directory[256];
-
-    if (hddParseBootDirectory(gBootLaunchDir, partition, sizeof(partition), directory, sizeof(directory)) != 0)
+    if (!cueEmberExitPathIsApa(emberElf))
         return;
     if (hddLoadModulesReady())
         gHddSupport.loadCoreSupportModules();

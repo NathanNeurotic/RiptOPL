@@ -721,6 +721,51 @@ static int cueSettingsHaveValue(const cue_setting_t *want, int wantCount)
     return 0;
 }
 
+// Does this settings.txt text send Ember's Exit Game to an APA path (hdd0:/hdd1:)? The last
+// "exit path" line wins. Ember reads it once, console-wide: a per-game file cannot set it.
+static int cueSettingsExitPathIsApa(const char *text, int len)
+{
+    int start = 0, apa = 0;
+
+    while (text != NULL && start < len) {
+        int end = start;
+        while (end < len && text[end] != '\n')
+            end++;
+        if (cueLineSetsKey(&text[start], end - start, "exit path")) {
+            const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
+            while (v < &text[end] && (*v == ' ' || *v == '\t'))
+                v++;
+            apa = &text[end] - v >= 3 && strncasecmp(v, "hdd", 3) == 0;
+        }
+        start = end + 1;
+    }
+    return apa;
+}
+
+int cueEmberExitPathIsApa(const char *emberElf)
+{
+    const char *slash = (emberElf != NULL) ? strrchr(emberElf, '/') : NULL;
+    const char *back = (emberElf != NULL) ? strrchr(emberElf, '\\') : NULL;
+    char path[320];
+    char *text;
+    int fd, len, apa;
+
+    if (back != NULL && (slash == NULL || back > slash))
+        slash = back;
+    if (slash == NULL ||
+        snprintf(path, sizeof(path), "%.*s%s", (int)(slash - emberElf + 1), emberElf, EMBER_SETTINGS_NAME) >= (int)sizeof(path))
+        return 0;
+    fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return 0;
+    text = (char *)malloc(CUE_SETTINGS_MAX);
+    len = (text != NULL) ? read(fd, text, CUE_SETTINGS_MAX) : -1;
+    close(fd);
+    apa = len > 0 && cueSettingsExitPathIsApa(text, len);
+    free(text);
+    return apa;
+}
+
 static int cueWriteAll(int fd, const char *data, int len)
 {
     int done = 0;

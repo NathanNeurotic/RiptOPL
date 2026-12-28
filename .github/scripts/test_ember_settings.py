@@ -437,6 +437,26 @@ int main(void)
         }
     }
 
+    /* Exit Game's target decides whether the APA drivers must be left for Ember. */
+    {
+        static const struct { const char *text; int apa; } exits[] = {
+            {"exit path: hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF\n", 1},
+            {"menu: on\r\nExit Path :HDD0:__common:pfs:/OPL.ELF\r\n", 1},
+            {"exit path: mass0:/Ember/RIPT109.ELF\n", 0},
+            {"exit path:\n", 0},
+            {"# exit path: hdd0:__system:pfs:/x.elf\n", 0},
+            {"exit paths: hdd0:__system:pfs:/x.elf\n", 0},
+            {"exit path: hdd0:__system:pfs:/a.elf\nexit path: mc0:/BOOT/BOOT.ELF", 0},
+            {"display: 480p\n", 0},
+        };
+        for (unsigned i = 0; i < sizeof(exits) / sizeof(exits[0]); i++) {
+            if (cueSettingsExitPathIsApa(exits[i].text, (int)strlen(exits[i].text)) != exits[i].apa) {
+                printf("FAIL exit path case %u: [%s] should be %d\n", i, exits[i].text, exits[i].apa);
+                fails++;
+            }
+        }
+    }
+
     if (!fails)
         printf("ember settings: settings.txt rewrite keeps every line it was not asked about\n");
     return fails ? 1 : 0;
@@ -447,8 +467,9 @@ rewrite_functions = ''.join(function_text(cue_c, 'src/sources/cuesupport.cpp', s
     'static int cueLineSetsKey(',
     'static int cueRewriteSettings(',
     'static void cueWantSetting(',
+    'static int cueSettingsExitPathIsApa(',
 ))
-if rewrite_functions.count('{') >= 3:
+if rewrite_functions.count('{') >= 4:
     compile_and_run('ember_rewrite', REWRITE_HARNESS.replace('@FUNCTIONS@', rewrite_functions))
 
 # The launch path and explicit save only open a file when they have something to do there.

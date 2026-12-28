@@ -157,9 +157,9 @@ void hddInspectSupportHome(void);
 // Unmount a data home that turned out not to be needed and forget it, so nothing reports it as OPL's
 // partition. The next hddLoadSupportModules() rediscovers and mounts it as usual.
 void hddReleaseSupportHome(void);
-// Before an Ember handoff: when RiptOPL itself was started from APA, make sure ps2hdd and PS2FS are
-// resident (no mount), so Ember's Exit Game can read an hdd0: exit path through the IOP it inherits.
-void hddPrepareEmberHandoff(void);
+// Before an Ember handoff: when Ember's settings.txt sends Exit Game to an APA path, make sure ps2hdd
+// and PS2FS are resident (no mount), so Ember can read that ELF through the IOP it inherits.
+void hddPrepareEmberHandoff(const char *emberElf);
 
 // Normal APA data-home choices surfaced by Settings -> Game Sources. POPS loose files remain
 // separately owned by __common/POPS; this selector only controls OPL's regular data home.
