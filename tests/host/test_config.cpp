@@ -356,7 +356,8 @@ int main()
         configInit(failDir.c_str());
         configSetInt(configGetByType(CONFIG_OPL), "enable_write", 1);
         configSetStr(configGetByType(CONFIG_NETWORK), CONFIG_NET_PS2_IP, "192.168.1.77");
-        CHECK(configWriteMulti(CONFIG_OPL | CONFIG_NETWORK) == 0);
+        // The unchanged GAME set returns success. It must not mask either failure.
+        CHECK(configWriteMulti(CONFIG_OPL | CONFIG_NETWORK | CONFIG_GAME) == 0);
         CHECK(slurp(failDir + CONFIG_OPL_FILENAME) == "<missing>");
         CHECK(configGetByType(CONFIG_OPL)->modified());
         CHECK(configGetByType(CONFIG_NETWORK)->modified());

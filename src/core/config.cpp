@@ -1839,10 +1839,13 @@ int configWriteMulti(int types)
         }
     }
 
+    // Discovery retries use a positive count as success, including unchanged sets.
+    if (companionFailed)
+        return 0;
     if (types & CONFIG_OPL) {
-        config_set_t *master = configGetByType(CONFIG_OPL);
-        if (master != NULL && !companionFailed)
-            result += configWrite(master);
+        if (!configWrite(configGetByType(CONFIG_OPL)))
+            return 0;
+        result++;
     }
 
     return result;
