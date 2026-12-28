@@ -295,11 +295,16 @@ static int cueReadDiscListWithImage(const char *devPrefix, const char *folder, c
     if (devPrefix == NULL || !cueNameLaunchable(folder))
         return -1;
     cueBuildGamesDir(devPrefix, games, sizeof(games));
-    result = snprintf(path, sizeof(path), "%s%c%s%cdiscs.txt", games, cueSep(devPrefix), folder, cueSep(devPrefix));
+    result = snprintf(path, sizeof(path), "%s%c%s%cDiscs.txt", games, cueSep(devPrefix), folder, cueSep(devPrefix));
     if (result < 0 || result >= (int)sizeof(path))
         return -1;
     errno = 0;
     file = fopen(path, "rb");
+    if (file == NULL && errno == ENOENT) {
+        // Ember opens Discs.txt; PFS and NFS tell it from the discs.txt our guide used to name.
+        path[result - 9] = 'd';
+        file = fopen(path, "rb");
+    }
     if (file == NULL) {
         const int error = errno;
         // BDM exposes raw FatFs FRESULT values, not POSIX errno.

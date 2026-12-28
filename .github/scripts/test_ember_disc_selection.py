@@ -113,8 +113,9 @@ static int diaExecuteDialog(struct UIItem *ui,int focus,short menu,int (*update)
 static void reset(void) {
     picker=2;dialogs=errors=0;fail_alloc=fail_open=fail_read=read_error=0;
 }
+static const char *manifestName="discs.txt";
 static void manifest(const char *text) {
-    char path[1400];snprintf(path,sizeof(path),"%s/EMBER/games/Game/discs.txt",root);
+    char path[1400];snprintf(path,sizeof(path),"%s/EMBER/games/Game/%s",root,manifestName);
     if(!text) {remove(path);return;}
     FILE *f=fopen(path,"wb");assert(f);assert(fwrite(text,1,strlen(text),f)==strlen(text));fclose(f);
 }
@@ -134,6 +135,10 @@ int main(int argc,char **argv) {
     manifest("\xef\xbb\xbf" "Disc 2.cue\r\n\r\nDisc 1.cue");
     assert(cueReadDiscList(prefix,"Game",&list)==2);
     assert(!strcmp(list->names[0],"Disc 2.cue") && !strcmp(list->names[1],"Disc 1.cue"));free(list);
+    /* Ember opens Discs.txt, and PFS and NFS tell it from the discs.txt our guide used to name. */
+    manifest(NULL);manifestName="Discs.txt";manifest("Disc 2.cue\nDisc 1.cue\n");
+    assert(cueReadDiscList(prefix,"Game",&list)==2);free(list);
+    manifest(NULL);manifestName="discs.txt";
     const char *invalid[]={"", "\n\r\n", "../disc.cue\n", "mass:/disc.cue\n", "sub/disc.cue\n",
         "sub\\disc.cue\n", "image.bin\n", "Disc\t1.cue\n", "Disc 1.cue\n/escape.cue\n"};
     for(unsigned i=0;i<sizeof(invalid)/sizeof(invalid[0]);i++) {

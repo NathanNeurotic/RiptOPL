@@ -87,7 +87,7 @@
 #define CUE_NAME_LAUNCH_MAX 180 // 192 less "games/" and the NUL, with headroom
 #define CUE_MAX_DISCS       16
 
-// A game folder's discs.txt (original #1034): its CUE files in disc order. Ember Beta 2 accepts
+// A game folder's Discs.txt (original #1034): its CUE files in disc order. Ember accepts
 // <folder>/<disc file> as its game argument; the folder stays the identity for settings, artwork,
 // saves and Favorites.
 typedef struct cue_disc_list
