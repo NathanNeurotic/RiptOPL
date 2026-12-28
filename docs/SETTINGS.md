@@ -64,6 +64,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 | --- | --- | --- |
 | PS2/PS1 Game Display | Both (L3 switches), Mixed, PS2 or PS1 on each device page. See [VCD.md](VCD.md). | `default_game_view` |
 | Applications Display | How the Applications page lists apps. | `apps_display` |
+| Hide Multi-Disc Apps (Disc 2+) | Hides secondary discs such as `Game (Disc 2)` and `Game [CD 3]` from the Apps list. Off by default. Favourites stay visible. | `apps_hide_multidisc` |
 | Library | Pages: a page for each device. All Games: one list of every game. | `all_games` |
 | Show Hidden Games | Lists games you hid. | `show_hidden` |
 | Sort Games | Off, A to Z or Last played. | `autosort` |
@@ -238,7 +239,7 @@ protocol pick retain their previous SMB fallback.
 | Cover Art *(On/Off)* | Loads cover art for games. | `enable_coverart` |
 | Cover Shape | Mixed (the default) draws each cover in its own box. PS2, PS1 or APP draws every cover in that box, with the art cropped to fit. | `cover_shape` |
 | Cover Art *(Normal, PSBBN or Crop)* | Which pictures are used. Normal (the default) reads `ART/<game ID>_COV`. PSBBN reads the square pictures in `ART/PSBBN/<game ID>.png` and the Normal cover where there is none. Crop cuts the logo strip off every Normal cover. | `cover_art` |
-| PS1 Art Naming | Both (the default) shows art named after the file at once and reads the selected game's disc ID. GameID uses disc IDs only, File/Folder Name only the file or folder name. | `ps1_art_naming` |
+| PS1 Art Naming | Both (the default) prefers GameID art and falls back to the file or folder name. GameID and File/Folder Name each use only the selected naming scheme. | `ps1_art_naming` |
 | Apps Art Source | Where APPS pictures come from. App Device (default) reads them from the device each app is on. USB, HDD, SMB, UDPFS or MMCE reads every app's pictures from that device's `ART` folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is never started. With a chosen device, app pictures are read as files from its `ART` folder, not from an `art.tar` archive (HDD reads its own `ART/art.tar` first, as for games). | `apps_art_source` (0 App Device, 1 USB, 2 HDD, 3 SMB, 4 UDPFS, 5 MMCE) |
 | Disc Artwork | Shows disc art and ICO images. | `enable_discart` |
 | Logo Artwork | Shows LGO images. | `enable_logoart` |

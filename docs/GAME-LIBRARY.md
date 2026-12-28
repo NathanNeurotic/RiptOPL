@@ -162,11 +162,13 @@ HDD page offers no delete, because that would change the partition table.
   matching JPG/JPEG artwork along with PNG artwork, unless another copy of the game shares it
   (see the Delete section above).
 
-**PS1 Art Naming** (Settings → Theme & Artwork → Artwork) defaults to **Both**. Both draws artwork
-named after the POPSTARTER VCD basename or Ember folder at once, and reads a
-disc's GameID only for the selected game, so a large network library does not
-open every visible disc image. When the GameID is known, GameID artwork wins and
-filename artwork stays as the fallback. **GameID** uses disc IDs only and reads
+**PS1 Art Naming** (Settings → Theme & Artwork → Artwork) defaults to **Both**.
+When the GameID is known, RiptOPL looks for GameID artwork first, then tries
+the POPSTARTER VCD basename or Ember folder if the ID artwork is missing.
+Existing filename art stays visible while the selected game's ID loads.
+In **Both** mode, UDPFS reads a disc for its ID only on selection. Other devices
+can also look up IDs for visible games once artwork requests are idle.
+**GameID** uses disc IDs only and reads
 them for visible games. **File/Folder Name** never reads a disc for artwork.
 Existing saved choices keep their configured value. This option controls artwork
 lookup on the PS1 device lists. CFG, launch, and Favourites keep their existing
