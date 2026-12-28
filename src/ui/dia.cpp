@@ -43,8 +43,6 @@ constexpr int UI_BREAK_LEN = 600;
 // in every dialog (3x slower than asked), and picking "slow" (500 ms) gave no extra slowness at all.
 // See diaScrollDelay(); medium is unchanged, so most users see no difference.
 constexpr int DIA_SCROLL_MIN_MS = 200;
-// scroll speed (delay in ms!) when setting int value
-constexpr int DIA_INT_SET_SPEED = 100;
 
 static struct UIItem *diaSettingsShellUI;
 static const char *diaSettingsIndicator;

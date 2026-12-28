@@ -77,21 +77,6 @@ static int SmapDmaTransfer(volatile u8 *smap_regbase, void *buffer, unsigned int
     return result;
 }
 
-static inline void CopyFromFIFO(volatile u8 *smap_regbase, void *buffer, unsigned int length, u16 RxBdPtr)
-{
-    int i, result;
-
-    SMAP_REG16(SMAP_R_RXFIFO_RD_PTR) = RxBdPtr;
-
-    if ((result = SmapDmaTransfer(smap_regbase, buffer, length, DMAC_TO_MEM)) < 0) {
-        result = 0;
-    }
-
-    for (i = result; i < length; i += 4) {
-        ((u32 *)buffer)[i / 4] = SMAP_REG32(SMAP_R_RXFIFO_DATA);
-    }
-}
-
 static inline void CopyToFIFO(volatile u8 *smap_regbase, const void *buffer, unsigned int length)
 {
     int i, result;

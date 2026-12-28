@@ -1416,7 +1416,6 @@ enum gui_popsnet_read_source {
     GUI_POPSNET_READ_LOCAL = 0,
     GUI_POPSNET_READ_SMB,
 };
-static int guiPopsNetReadPending;
 static int guiPopsNetReadInFlight;
 static int guiPopsNetReadAbandoned;
 static int guiPopsNetReadSource;
@@ -1438,7 +1437,6 @@ static void guiPopsNetReadWorker(void)
         guiPopsNetReadResult = result;
     }
     guiPopsNetReadInFlight = 0;
-    guiPopsNetReadPending = 0;
 }
 
 static int guiReadPopsNet(int source, vcd_popsnet_t *out)
@@ -1457,11 +1455,9 @@ static int guiReadPopsNet(int source, vcd_popsnet_t *out)
         guiPopsNetReadSource = source;
         guiPopsNetReadResult = GUI_POPSNET_READ_ABORTED;
         guiPopsNetReadAbandoned = 0;
-        guiPopsNetReadPending = 1;
         guiPopsNetReadInFlight = 1;
         if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiPopsNetReadWorker)) != IO_OK) {
             guiPopsNetReadInFlight = 0;
-            guiPopsNetReadPending = 0;
             return GUI_POPSNET_READ_UNAVAIL;
         }
     }
