@@ -1,4 +1,5 @@
-"""The exFAT free-cluster scan steps over fully used bitmap bytes and sectors and still finds what the plain scan finds."""
+"""The exFAT free-cluster scan steps over fully used bitmap bytes and sectors and still finds what the plain scan finds,
+and the free-cluster count reads the bitmap in bulk and still counts what the plain count counts."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,6 +12,11 @@ assert 'fs->win[i] == 0xFF' in function, 'the scan must step over a fully used b
 assert 'disk_read(fs->pdrv, (BYTE*)bulk' in function, 'the scan must read ahead and step over fully used sectors'
 assert 'sync_window(fs)' in function, 'a changed window must reach the drive before the scan reads around it'
 assert 'find_bitmap' in (root / 'modules/bdm/bdmfs_fatfs/ORIGIN.txt').read_text(), 'ORIGIN.txt must list the local change'
+start = ff.index('static FRESULT count_bitmap (')
+count = ff[start:ff.index('\n}\n', start) + 3]
+assert 'disk_read(fs->pdrv, (BYTE*)bulk' in count and 'sync_window(fs)' in count, 'the count must read ahead after writing the window out'
+assert 'count_bitmap(fs, &nfree)' in ff, 'f_getfree must count the exFAT bitmap with count_bitmap'
+assert 'count_bitmap' in (root / 'modules/bdm/bdmfs_fatfs/ORIGIN.txt').read_text(), 'ORIGIN.txt must list the local change'
 
 HARNESS = r'''
 #include <stdint.h>
@@ -24,6 +30,7 @@ typedef uint32_t LBA_t;
 typedef int FRESULT;
 typedef int DRESULT;
 #define FR_OK 0
+#define FR_DISK_ERR 1
 #define RES_OK 0
 #define RES_ERROR 1
 #define FF_MAX_SS 512
@@ -34,7 +41,7 @@ typedef struct { BYTE pdrv; BYTE wflag; DWORD n_fatent; LBA_t bitbase; LBA_t win
 /* What is on the drive. The window may hold one sector that is newer than the drive (wflag). */
 static BYTE bitmap[MAXCL / 8 + 1024];
 static unsigned long requests;
-static int fail_bulk;
+static int fail_bulk, fail_at = -1;
 static FRESULT sync_window(FATFS *fs) {
     if (fs->wflag) {
         memcpy(bitmap + (size_t)(fs->winsect - fs->bitbase) * 512, fs->win, 512);
@@ -46,6 +53,7 @@ static DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sect, UINT count) {
     (void)pdrv;
     requests++;
     if (count > 1 && fail_bulk) return RES_ERROR;
+    if (fail_at >= 0 && (LBA_t)fail_at >= sect - 7 && (LBA_t)fail_at < sect - 7 + count) return RES_ERROR;
     if ((size_t)(sect - 7) * 512 + (size_t)count * 512 > sizeof(bitmap)) { printf("read past the bitmap\n"); exit(1); }
     memcpy(buff, bitmap + (size_t)(sect - 7) * 512, (size_t)count * 512);
     return RES_OK;
@@ -53,12 +61,25 @@ static DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sect, UINT count) {
 static FRESULT move_window(FATFS *fs, LBA_t sect) {
     if (sect != fs->winsect) {
         sync_window(fs);
-        if (disk_read(fs->pdrv, fs->win, sect, 1) != RES_OK) return 1;
+        if (disk_read(fs->pdrv, fs->win, sect, 1) != RES_OK) return FR_DISK_ERR;
         fs->winsect = sect;
     }
     return FR_OK;
 }
+static DWORD bulk[16 * FF_MAX_SS / 4];
 FIND_BITMAP
+COUNT_BITMAP
+/* The count as FatFs ships it: one sector per request, one bit at a time. */
+static FRESULT plain_count(FATFS *fs, DWORD *nfree) {
+    BYTE bm; UINT b, i = 0; DWORD clst = fs->n_fatent - 2; LBA_t sect = fs->bitbase; FRESULT res = FR_OK;
+    *nfree = 0;
+    do {
+        if (i == 0) { res = move_window(fs, sect++); if (res != FR_OK) break; }
+        for (b = 8, bm = ~fs->win[i]; b && clst; b--, clst--) { *nfree += bm & 1; bm >>= 1; }
+        i = (i + 1) % SS(fs);
+    } while (clst);
+    return res;
+}
 /* The scan one bit at a time, with the same restart at the wrap. */
 static DWORD plain(FATFS *fs, DWORD clst, DWORD ncl) {
     BYTE bm, bv; UINT i; DWORD val, scl, ctr;
@@ -155,6 +176,41 @@ int main(void) {
                 if (run == ncl) { printf("missed a run: n=%u clst=%u ncl=%u at=%u\n", n, clst, ncl, c); return 1; }
             }
         }
+        { /* The count, with a changed window and failing reads: what the plain count says, in fewer requests. */
+            DWORD got, want, real, c2;
+            FRESULT rgot, rwant;
+            fs.winsect = fs.bitbase + dirty_at / 8 / 512;
+            memcpy(fs.win, bitmap + (size_t)(dirty_at / 8 / 512) * 512, 512);
+            fs.wflag = 0;
+            if (t % 4 == 2) {
+                fs.win[dirty_at / 8 % 512] ^= (BYTE)(1u << (dirty_at % 8));
+                fs.wflag = 1;
+            }
+            fail_at = (t % 23 == 0) ? (int)(rnd() % ((n + 4095) / 4096)) : -1;
+            if (fail_at >= 0) { /* a sector the window already holds is not read again */
+                sync_window(&fs);
+                fs.winsect = 0xFFFFFFFF;
+            }
+            requests = 0;
+            rgot = count_bitmap(&fs, &got);
+            fast = requests;
+            sync_window(&fs);
+            fs.winsect = 0xFFFFFFFF;
+            requests = 0;
+            rwant = plain_count(&fs, &want);
+            slow = requests;
+            for (real = 0, c2 = 0; c2 < n; c2++)
+                real += !(bitmap[c2 / 8] & (1u << (c2 % 8)));
+            if (rgot != rwant || (rgot == FR_OK && (got != want || got != real)) || (rgot != FR_OK) != (fail_at >= 0)) {
+                printf("count mismatch: t=%d n=%u got=%u (%d) want=%u (%d) real=%u\n", t, n, got, rgot, want, rwant, real);
+                return 1;
+            }
+            if (!fail_bulk && fail_at < 0 && fast > slow / 16 + 1) {
+                printf("count: too many reads: n=%u fast=%lu plain=%lu\n", n, fast, slow);
+                return 1;
+            }
+            fail_at = -1;
+        }
     }
     /* The case the read-ahead is for: a full volume with its only free cluster at the end. */
     {
@@ -174,8 +230,8 @@ int main(void) {
 
 with tempfile.TemporaryDirectory() as tmp:
     src = Path(tmp) / 'scan.c'
-    src.write_text(HARNESS.replace('FIND_BITMAP', function))
+    src.write_text(HARNESS.replace('FIND_BITMAP', function).replace('COUNT_BITMAP', count))
     exe = Path(tmp) / 'scan'
     subprocess.run(['cc', '-O1', '-Wall', '-Werror', '-o', str(exe), str(src)], check=True)
     subprocess.run([str(exe)], check=True, timeout=300)
-print('exFAT bitmap scan: byte and sector steps match the plain scan; every run found is real and inside the volume')
+print('exFAT bitmap scan: byte and sector steps match the plain scan; every run found is real and inside the volume; the bulk count matches the plain count')
