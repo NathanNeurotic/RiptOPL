@@ -1368,7 +1368,7 @@ gui_strings:
 - label: EMBER_SHADING
   string: Ember Shading
 - label: HINT_EMBER_SHADING
-  string: "Ember colour depth: 15-bit, or 24-bit (experimental). Written to the launched device's EMBER/settings.txt. A per-game value overrides this."
+  string: "Ember colour depth. 15-bit: as on the PS1. 24-bit: smooth gradients. 24-bit (dark): the same, but as dark as 15-bit; made for Silent Hill. If a game slows down, go back to 15-bit. A per-game value overrides this."
 - label: EMBER_CONTROLLER
   string: Ember Controller
 - label: HINT_EMBER_CONTROLLER
@@ -1376,7 +1376,7 @@ gui_strings:
 - label: EMBER_480P_CONFIRM
   string: "Ember 480p shows no picture over composite. Use 480p?"
 - label: EMBER_SHADING_24
-  string: 24-bit (experimental)
+  string: 24-bit
 - label: EMBER_GAME_SETTINGS
   string: Ember Game Settings
 - label: HINT_EMBER_GAME_SETTING
@@ -3306,3 +3306,31 @@ gui_strings:
   string: "UDP Log (-log=udp)"
 - label: HINT_NARGS_LOG_UDP
   string: "Broadcast Neutrino's boot log on UDP port 18194 (v1.9.0-beta6+). Default follows the global setting for this game."
+- label: EMBER_DEINTERLACE
+  string: "Ember Deinterlacing"
+- label: HINT_EMBER_DEINTERLACE
+  string: "How PS1 games' 480i screens are shown when Ember Display Mode is 480p. Blend: soft and fluid. Weave: every line as drawn, but moving things comb. Progressive (Ember 0.81): sharpest; use Blend for a game that has issues with it."
+- label: EMBER_DEFLICKER
+  string: "Ember Deflicker"
+- label: HINT_EMBER_DEFLICKER
+  string: "On: takes the up-and-down flicker out of PS1 games' 480i screens and makes them a little softer. Does nothing at 480p. Needs Ember 0.81."
+- label: EMBER_SHADING_24D
+  string: "24-bit (dark)"
+- label: EMBER_MEMORY_CARD
+  string: "Ember Memory Cards"
+- label: HINT_EMBER_MEMORY_CARD
+  string: "Where PS1 games save. VMC: card files in the game's folder. PS2: the PS1 saves on your PS2 memory cards. PS1: PS1 memory cards in the slots. MMCE: the game's own PS1 card on an MMCE in PS2 mode. Needs Ember 0.81."
+- comment: "The menu that the PS1 emulator Ember opens in a running game. On, Alt and Off choose its button combination."
+  label: EMBER_MENU
+  string: "Ember Menu"
+- label: HINT_EMBER_MENU
+  string: "Buttons that open Ember's menu in a game. On: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Right, for a game that uses the others itself. Off: no menu, so no Exit Game either."
+- comment: "Settings > PS1 Games > Ember. The program that Exit Game in the menu of Ember, the PS1 emulator, starts. IGR = in-game reset, as in IGR Path."
+  label: EMBER_EXIT_PATH
+  string: "Ember IGR Path"
+- label: HINT_EMBER_EXIT_PATH
+  string: "What Exit Game in Ember's menu starts: the full path of an ELF, such as mc0:/APPS/RIPTOPL.ELF. Empty: the PS2 browser. Capitals and small letters matter on a memory card."
+- label: EMBER_DEBUG
+  string: "Ember Start-up Log"
+- label: HINT_EMBER_DEBUG
+  string: "On: Ember shows its start-up log on the TV. Useful when you report a problem."

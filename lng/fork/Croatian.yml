@@ -431,11 +431,11 @@ translations:
   EMBER_DITHER: Ember dithering
   HINT_EMBER_DITHER: Ember dithering (uključen ili isključen), zapisan u EMBER/settings.txt pokrenutog uređaja. Vrijednost po igri ima prednost.
   EMBER_SHADING: Ember sjenčanje
-  HINT_EMBER_SHADING: 'Ember dubina boja: 15-bitna ili 24-bitna (eksperimentalno). Zapisuje se u EMBER/settings.txt pokrenutog uređaja. Vrijednost po igri ima prednost.'
+  HINT_EMBER_SHADING: 'Ember dubina boja: 15-bitna ili 24-bitna. Zapisuje se u EMBER/settings.txt pokrenutog uređaja. Vrijednost po igri ima prednost.'
   EMBER_CONTROLLER: Ember kontroler
   HINT_EMBER_CONTROLLER: 'Ember način kontrolera: Auto, Analogni ili D2A. Najbolje ga je postaviti po igri (Trokut > Ember postavke igre), što ima prednost.'
   EMBER_480P_CONFIRM: Ember 480p ne prikazuje sliku preko kompozitnog kabela. Koristiti 480p?
-  EMBER_SHADING_24: 24-bitno (eksperimentalno)
+  EMBER_SHADING_24: 24-bitno
   EMBER_GAME_SETTINGS: Ember postavke igre
   HINT_EMBER_GAME_SETTING: Samo ova igra. Pritisni OK da se prije pokretanja zapiše EMBER/games/<name>/settings.txt. Netaknuto Zadano zadržava postojeću vrijednost u datoteci; vraćanje vrijednosti na Zadano uklanja njezinu zamjenu.
   EMBER_TIMING: Ember vremenski način
@@ -1161,3 +1161,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember GameID na MMCE"
   HINT_EMBER_MMCE_GAMEID: "I Ember igre šalju GameID MMCE karticama odabranima pod Pošalji GameID pri pokretanju, koje tada prelaze na memorijsku karticu te igre. Nije potrebno dok Ember sprema u vlastite datoteke kartica."
   NEUTRINO_VMC_SLOT2: "Neutrino ne može koristiti VMC u utoru 2 -- pokrećem bez njega."
+  EMBER_DEINTERLACE: "Ember deinterlacing"
+  HINT_EMBER_DEINTERLACE: "Kako se 480i slike PS1 igara prikazuju kad je Ember način prikaza 480p. Blend: meko i tečno. Weave: svaka linija kako je nacrtana, ali pokret se nazupčuje. Progressive (Ember 0.81): najoštrije; koristi Blend za igru koja s tim ima problema."
+  EMBER_DEFLICKER: "Ember filtar treperenja"
+  HINT_EMBER_DEFLICKER: "Uklj.: uklanja treperenje linija sa 480i slika PS1 igara i malo ih omekšava. Bez učinka na 480p. Treba Ember 0.81."
+  EMBER_SHADING_24D: "24-bitno (tamno)"
+  EMBER_MEMORY_CARD: "Ember memorijske kartice"
+  HINT_EMBER_MEMORY_CARD: "Gdje PS1 igre spremaju. VMC: datoteke kartica u mapi igre. PS2: PS1 spremanja na tvojim PS2 karticama. PS1: PS1 kartice u utorima. MMCE: vlastita PS1 kartica igre na MMCE-u u PS2 načinu. Treba Ember 0.81."
+  EMBER_MENU: "Ember izbornik"
+  HINT_EMBER_MENU: "Tipke koje u igri otvaraju Emberov izbornik. Uklj.: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Desno, za igru koja sama koristi drugu kombinaciju. Isklj.: nema izbornika, pa ni Exit Game."
+  EMBER_EXIT_PATH: "Ember IGR putanja"
+  HINT_EMBER_EXIT_PATH: "Što pokreće Exit Game u Emberovom izborniku: puna putanja ELF-a, npr. mc0:/APPS/RIPTOPL.ELF. Prazno: PS2 preglednik. Na memorijskim karticama razlikuju se velika i mala slova."
+  EMBER_DEBUG: "Ember zapis pokretanja"
+  HINT_EMBER_DEBUG: "Uklj.: Ember prikazuje zapis pokretanja na TV-u. Korisno kad prijavljuješ problem."

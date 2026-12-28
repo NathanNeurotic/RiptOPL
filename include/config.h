@@ -56,15 +56,22 @@ enum CONFIG_INDEX {
 #define CONFIG_ITEM_NEUTRINO_VIDEO   "$NeutrinoVideo"
 #define CONFIG_ITEM_NEUTRINO_GSMCOMP "$NeutrinoGsmComp" // -gsm ":c" field-flip half (0=off, 1-3=type); only emitted when $NeutrinoVideo is set
 #define CONFIG_ITEM_NEUTRINO_BSDFS   "$NeutrinoBsdfs"   // -bsdfs override (parity-audit #11): 0=Auto, 1=exfat, 2=hdl, 3=bd; block-backed devices only
-#define CONFIG_ITEM_EMBER_TIMING     "$EmberTiming"     // per-game Ember timing override; 0 = inherit global
-#define CONFIG_ITEM_EMBER_DITHER     "$EmberDither"     // per-game Ember dithering override; 0 = inherit global
-#define CONFIG_ITEM_EMBER_SHADING    "$EmberShading"    // per-game Ember shading override; 0 = inherit global
-#define CONFIG_ITEM_EMBER_CONTROLLER "$EmberController" // per-game Ember controller override; 0 = inherit global
-#define CONFIG_ITEM_ILINK_ID         "$ILinkID"         // Optional native-core console identity, 16 hex digits
-#define CONFIG_ITEM_DNAS             "$DNAS"
-#define CONFIG_ITEM_RA_DISABLE       "$RADisable"  // RA builds: 1 = launch this game without RetroAchievements; absent = follow the global switch
-#define CONFIG_ITEM_ONLINE_PLAY      "$OnlinePlay" // UDPFS on the OPL core: 1 = the game's own network stack shares the adapter, 0 = no adapter; absent = follow udpfs_online_play
-#define CONFIG_ITEM_CONFIGSOURCE     "$ConfigSource"
+
+// A game's own Ember settings (emberSettings, cuesupport.cpp); 0 = inherit the global one
+#define CONFIG_ITEM_EMBER_DEINTERLACE "$EmberDeinterlace"
+#define CONFIG_ITEM_EMBER_DEFLICKER   "$EmberDeflicker"
+#define CONFIG_ITEM_EMBER_SHADING     "$EmberShading"
+#define CONFIG_ITEM_EMBER_DITHER      "$EmberDither"
+#define CONFIG_ITEM_EMBER_TIMING      "$EmberTiming"
+#define CONFIG_ITEM_EMBER_CONTROLLER  "$EmberController"
+#define CONFIG_ITEM_EMBER_MEMORY_CARD "$EmberMemoryCard"
+#define CONFIG_ITEM_EMBER_MENU        "$EmberMenu"
+
+#define CONFIG_ITEM_ILINK_ID     "$ILinkID" // Optional native-core console identity, 16 hex digits
+#define CONFIG_ITEM_DNAS         "$DNAS"
+#define CONFIG_ITEM_RA_DISABLE   "$RADisable"  // RA builds: 1 = launch this game without RetroAchievements; absent = follow the global switch
+#define CONFIG_ITEM_ONLINE_PLAY  "$OnlinePlay" // UDPFS on the OPL core: 1 = the game's own network stack shares the adapter, 0 = no adapter; absent = follow udpfs_online_play
+#define CONFIG_ITEM_CONFIGSOURCE "$ConfigSource"
 
 #define CONFIG_ITEM_OSD_SETTINGS_LANGID "$CustomLanguageValue"
 #define CONFIG_ITEM_OSD_SETTINGS_SOURCE "$CustomLanguageSource"
@@ -145,13 +152,20 @@ enum CONFIG_INDEX {
 // and that set is the one already rewritten when a game launches.
 #define CONFIG_LAST_LIB_VIEW_RETAINED         "lib_view_retained"
 #define CONFIG_LAST_LIB_VIEW_MIXED            "lib_view_mixed"
-#define CONFIG_OPL_EMBER_DISPLAY              "ember_display"      // LEGACY: read once to migrate, never written
-#define CONFIG_OPL_EMBER_DISPLAY_MODE         "ember_display_mode" // EMBER_DISPLAY_*; absent = never changed here
-#define CONFIG_OPL_EMBER_TIMING               "ember_timing"       // EMBER_TIMING_*; absent = never changed here
-#define CONFIG_OPL_EMBER_DITHER               "ember_dither"       // EMBER_DITHER_*; absent = never changed here
-#define CONFIG_OPL_EMBER_SHADING              "ember_shading"      // EMBER_SHADING_*; absent = never changed here
-#define CONFIG_OPL_EMBER_CONTROLLER           "ember_controller"   // EMBER_CONTROLLER_*; absent = never changed here
-#define CONFIG_OPL_EMBER_MMCE_GAMEID          "ember_mmce_gameid"  // an Ember start sends the Game ID to the MMCE cards too; default off
+#define CONFIG_OPL_EMBER_DISPLAY              "ember_display" // LEGACY: read once to migrate, never written
+// Ember's global settings (emberSettings, cuesupport.cpp); absent = never changed here
+#define CONFIG_OPL_EMBER_DISPLAY_MODE         "ember_display_mode"
+#define CONFIG_OPL_EMBER_DEINTERLACE          "ember_deinterlace"
+#define CONFIG_OPL_EMBER_DEFLICKER            "ember_deflicker"
+#define CONFIG_OPL_EMBER_SHADING              "ember_shading"
+#define CONFIG_OPL_EMBER_DITHER               "ember_dither"
+#define CONFIG_OPL_EMBER_TIMING               "ember_timing"
+#define CONFIG_OPL_EMBER_CONTROLLER           "ember_controller"
+#define CONFIG_OPL_EMBER_MEMORY_CARD          "ember_memory_card"
+#define CONFIG_OPL_EMBER_MENU                 "ember_menu"
+#define CONFIG_OPL_EMBER_DEBUG                "ember_debug"
+#define CONFIG_OPL_EMBER_EXIT_PATH            "ember_exit_path"
+#define CONFIG_OPL_EMBER_MMCE_GAMEID          "ember_mmce_gameid" // an Ember start sends the Game ID to the MMCE cards too; default off
 #define CONFIG_OPL_VMODE                      "vmode"
 #define CONFIG_OPL_XOFF                       "xoff"
 #define CONFIG_OPL_YOFF                       "yoff"

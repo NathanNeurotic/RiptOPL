@@ -455,11 +455,11 @@ translations:
   EMBER_DITHER: Dithering của Ember
   HINT_EMBER_DITHER: Dithering của Ember (Bật hoặc Tắt), ghi vào EMBER/settings.txt trên thiết bị được chạy. Giá trị riêng của trò chơi được ưu tiên.
   EMBER_SHADING: Tô bóng của Ember
-  HINT_EMBER_SHADING: 'Độ sâu màu của Ember: 15-bit, hoặc 24-bit (thử nghiệm). Ghi vào EMBER/settings.txt trên thiết bị được chạy. Giá trị riêng của trò chơi được ưu tiên.'
+  HINT_EMBER_SHADING: 'Độ sâu màu của Ember: 15-bit, hoặc 24-bit. Ghi vào EMBER/settings.txt trên thiết bị được chạy. Giá trị riêng của trò chơi được ưu tiên.'
   EMBER_CONTROLLER: Tay cầm Ember
   HINT_EMBER_CONTROLLER: 'Chế độ tay cầm của Ember: Tự động, Analog hoặc D2A. Thường tốt nhất là đặt theo trò chơi (Tam giác > Cài đặt trò chơi Ember), cách đó được ưu tiên.'
   EMBER_480P_CONFIRM: Ember ở 480p không có hình qua composite. Dùng 480p?
-  EMBER_SHADING_24: 24-bit (thử nghiệm)
+  EMBER_SHADING_24: 24-bit
   EMBER_GAME_SETTINGS: Cài đặt trò chơi Ember
   HINT_EMBER_GAME_SETTING: Chỉ trò chơi này. Nhấn OK để ghi EMBER/games/<tên>/settings.txt trước khi chạy. Mặc định chưa đụng tới sẽ giữ giá trị có sẵn trong tệp; đổi một giá trị về Mặc định sẽ bỏ phần ghi đè của nó.
   EMBER_TIMING: Định thời Ember
@@ -1188,3 +1188,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID của Ember tới MMCE"
   HINT_EMBER_MMCE_GAMEID: "Trò chơi Ember cũng gửi GameID tới các thẻ MMCE đã chọn trong Gửi GameID khi khởi chạy, rồi thẻ chuyển sang thẻ nhớ của trò chơi đó. Không cần khi Ember vẫn lưu vào tệp thẻ riêng của nó."
   NEUTRINO_VMC_SLOT2: "Neutrino không thể dùng VMC ở khe 2 -- khởi chạy mà không có nó."
+  EMBER_DEINTERLACE: "Khử xen kẽ của Ember"
+  HINT_EMBER_DEINTERLACE: "Cách hiển thị màn hình 480i của trò chơi PS1 khi Chế độ hiển thị của Ember là 480p. Blend: mềm và mượt. Weave: từng dòng như được vẽ, nhưng vật chuyển động bị răng cưa. Progressive (Ember 0.81): sắc nét nhất; dùng Blend cho trò chơi gặp lỗi với nó."
+  EMBER_DEFLICKER: "Chống nhấp nháy của Ember"
+  HINT_EMBER_DEFLICKER: "Bật: bỏ nhấp nháy dòng ở màn hình 480i của trò chơi PS1 và làm hình mềm hơn một chút. Không có tác dụng ở 480p. Cần Ember 0.81."
+  EMBER_SHADING_24D: "24-bit (tối)"
+  EMBER_MEMORY_CARD: "Thẻ nhớ của Ember"
+  HINT_EMBER_MEMORY_CARD: "Nơi trò chơi PS1 lưu. VMC: tệp thẻ trong thư mục trò chơi. PS2: các bản lưu PS1 trên thẻ nhớ PS2 của bạn. PS1: thẻ nhớ PS1 trong khe. MMCE: thẻ PS1 riêng của trò chơi trên MMCE ở chế độ PS2. Cần Ember 0.81."
+  EMBER_MENU: "Menu của Ember"
+  HINT_EMBER_MENU: "Các nút mở menu của Ember trong trò chơi. Bật: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Phải, cho trò chơi tự dùng tổ hợp kia. Tắt: không có menu, nên cũng không có Exit Game."
+  EMBER_EXIT_PATH: "Đường dẫn IGR của Ember"
+  HINT_EMBER_EXIT_PATH: "Chương trình mà Exit Game trong menu của Ember khởi động: đường dẫn đầy đủ của một ELF, như mc0:/APPS/RIPTOPL.ELF. Trống: trình duyệt PS2. Trên thẻ nhớ có phân biệt chữ hoa chữ thường."
+  EMBER_DEBUG: "Nhật ký khởi động của Ember"
+  HINT_EMBER_DEBUG: "Bật: Ember hiện nhật ký khởi động trên TV. Hữu ích khi bạn báo lỗi."

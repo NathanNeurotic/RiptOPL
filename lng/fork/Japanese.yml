@@ -412,11 +412,11 @@ translations:
   EMBER_DITHER: Ember ディザリング
   HINT_EMBER_DITHER: Ember のディザリング（オンまたはオフ）。起動するデバイスの EMBER/settings.txt に書き込みます。ゲームごとの値がこれより優先されます。
   EMBER_SHADING: Ember シェーディング
-  HINT_EMBER_SHADING: Ember の色深度：15 ビット、または 24 ビット（実験的）。起動するデバイスの EMBER/settings.txt に書き込みます。ゲームごとの値がこれより優先されます。
+  HINT_EMBER_SHADING: Ember の色深度：15 ビット、または 24 ビット。起動するデバイスの EMBER/settings.txt に書き込みます。ゲームごとの値がこれより優先されます。
   EMBER_CONTROLLER: Ember コントローラー
   HINT_EMBER_CONTROLLER: Ember のコントローラーモード：自動、アナログ、D2A。ゲームごとの設定（三角 > Ember ゲーム設定）が優先されるので、通常はそちらで設定するのが最適です。
   EMBER_480P_CONFIRM: Ember の 480p はコンポジットでは映りません。480p を使いますか？
-  EMBER_SHADING_24: 24 ビット（実験的）
+  EMBER_SHADING_24: 24 ビット
   EMBER_GAME_SETTINGS: Ember ゲーム設定
   HINT_EMBER_GAME_SETTING: このゲームのみ。OK を押すと起動前に EMBER/games/<名前>/settings.txt に書き込みます。触っていない「既定」はファイルの既存の値を残し、値を「既定」に戻すとその上書きを取り除きます。
   EMBER_TIMING: Ember タイミング
@@ -1140,3 +1140,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember の GameID を MMCE に送信"
   HINT_EMBER_MMCE_GAMEID: "Ember のゲームも、起動時にGameIDを送信 で選んだ MMCE カードに GameID を送り、カードはそのゲームのメモリーカードに切り替わります。Ember が自分のカードファイルに保存する間は必要ありません。"
   NEUTRINO_VMC_SLOT2: "Neutrino はスロット2の VMC を使用できません -- その VMC なしで起動します。"
+  EMBER_DEINTERLACE: "Ember のインターレース解除"
+  HINT_EMBER_DEINTERLACE: "Ember の表示モードが 480p のとき、PS1 ゲームの 480i 画面をどう表示するか。Blend：なめらかで柔らかい。Weave：全ラインをそのまま表示、動く物に櫛状のずれ。Progressive（Ember 0.81）：最も鮮明。問題が出るゲームでは Blend に。"
+  EMBER_DEFLICKER: "Ember のちらつき軽減"
+  HINT_EMBER_DEFLICKER: "オン：PS1 ゲームの 480i 画面から縦のちらつきを取り除き、少し柔らかくします。480p では効果なし。Ember 0.81 が必要です。"
+  EMBER_SHADING_24D: "24 ビット（暗め）"
+  EMBER_MEMORY_CARD: "Ember のメモリーカード"
+  HINT_EMBER_MEMORY_CARD: "PS1 ゲームの保存先。VMC：ゲームのフォルダー内のカードファイル。PS2：PS2 メモリーカード上の PS1 セーブ。PS1：スロットの PS1 メモリーカード。MMCE：PS2 モードの MMCE にあるそのゲーム専用の PS1 カード。Ember 0.81 が必要です。"
+  EMBER_MENU: "Ember メニュー"
+  HINT_EMBER_MENU: "ゲーム中に Ember のメニューを開くボタン。オン：L1+L2+R1+R2+SELECT+START。Alt（Ember 0.81）：L2+R2+START+右、もう一方をゲーム自身が使う場合に。オフ：メニューなし、Exit Game も使えません。"
+  EMBER_EXIT_PATH: "Ember の IGR パス"
+  HINT_EMBER_EXIT_PATH: "Ember のメニューの Exit Game が起動するもの：ELF のフルパス、例 mc0:/APPS/RIPTOPL.ELF。空欄：PS2 ブラウザー。メモリーカードでは大文字と小文字が区別されます。"
+  EMBER_DEBUG: "Ember の起動ログ"
+  HINT_EMBER_DEBUG: "オン：Ember の起動ログをテレビに表示します。問題を報告するときに便利です。"

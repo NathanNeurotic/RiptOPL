@@ -464,11 +464,11 @@ translations:
   EMBER_DITHER: تنعيم Ember
   HINT_EMBER_DITHER: تنعيم Ember (تشغيل أو إيقاف)، يُكتب في EMBER/settings.txt على الجهاز المُشغَّل. قيمة كل لعبة لها الأولوية.
   EMBER_SHADING: تظليل Ember
-  HINT_EMBER_SHADING: 'عمق ألوان Ember: 15 بت، أو 24 بت (تجريبي). يُكتب في EMBER/settings.txt على الجهاز المُشغَّل. قيمة كل لعبة لها الأولوية.'
+  HINT_EMBER_SHADING: 'عمق ألوان Ember: 15 بت، أو 24 بت. يُكتب في EMBER/settings.txt على الجهاز المُشغَّل. قيمة كل لعبة لها الأولوية.'
   EMBER_CONTROLLER: وحدة تحكم Ember
   HINT_EMBER_CONTROLLER: 'وضع وحدة تحكم Ember: Auto أو Analog أو D2A. الأفضل عادةً ضبطه لكل لعبة (المثلث > إعدادات لعبة Ember)، وهو ما يتقدّم على هذا.'
   EMBER_480P_CONFIRM: لا يعرض Ember بدقة 480p أي صورة عبر الكابل المركّب. استخدام 480p؟
-  EMBER_SHADING_24: 24 بت (تجريبي)
+  EMBER_SHADING_24: 24 بت
   EMBER_GAME_SETTINGS: إعدادات لعبة Ember
   HINT_EMBER_GAME_SETTING: لهذه اللعبة فقط. اضغط OK لكتابة EMBER/games/<name>/settings.txt قبل التشغيل. القيمة الافتراضية غير المعدّلة تُبقي القيمة الموجودة في الملف؛ وإعادة قيمة إلى الافتراضي تزيل تجاوزها.
   EMBER_TIMING: توقيت Ember
@@ -1197,3 +1197,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID لألعاب Ember إلى MMCE"
   HINT_EMBER_MMCE_GAMEID: "ترسل ألعاب Ember أيضًا GameID إلى بطاقات MMCE المختارة في إرسال GameID عند التشغيل، فتتحول إلى بطاقة ذاكرة تلك اللعبة. غير لازم ما دام Ember يحفظ في ملفات البطاقة الخاصة به."
   NEUTRINO_VMC_SLOT2: "لا يستطيع Neutrino استخدام VMC في المنفذ 2 -- سيتم التشغيل بدونه."
+  EMBER_DEINTERLACE: "إزالة التشابك في Ember"
+  HINT_EMBER_DEINTERLACE: "كيف تظهر شاشات 480i في ألعاب PS1 عندما يكون وضع عرض Ember هو 480p. ‏Blend: ناعم وسلس. ‏Weave: كل سطر كما رُسم، لكن الحركة تتسنّن. ‏Progressive ‏(Ember 0.81): الأوضح؛ استخدم Blend للعبة تواجه مشاكل معه."
+  EMBER_DEFLICKER: "مانع الوميض في Ember"
+  HINT_EMBER_DEFLICKER: "اشغال: يزيل وميض الأسطر من شاشات 480i في ألعاب PS1 ويجعلها أنعم قليلاً. لا يفعل شيئاً مع 480p. يتطلب Ember 0.81."
+  EMBER_SHADING_24D: "24 بت (داكن)"
+  EMBER_MEMORY_CARD: "بطاقات الذاكرة في Ember"
+  HINT_EMBER_MEMORY_CARD: "أين تحفظ ألعاب PS1. ‏VMC: ملفات بطاقة في مجلد اللعبة. ‏PS2: حفظات PS1 على بطاقات PS2 لديك. ‏PS1: بطاقات PS1 في المنفذين. ‏MMCE: بطاقة PS1 الخاصة باللعبة على MMCE في وضع PS2. يتطلب Ember 0.81."
+  EMBER_MENU: "قائمة Ember"
+  HINT_EMBER_MENU: "الأزرار التي تفتح قائمة Ember داخل اللعبة. اشغال: L1+L2+R1+R2+SELECT+START. ‏Alt ‏(Ember 0.81): ‏L2+R2+START+يمين، للعبة تستخدم الأخرى بنفسها. ايقاف: لا قائمة، وبالتالي لا Exit Game."
+  EMBER_EXIT_PATH: "مسار IGR في Ember"
+  HINT_EMBER_EXIT_PATH: "ما يشغّله Exit Game في قائمة Ember: المسار الكامل لملف ELF مثل mc0:/APPS/RIPTOPL.ELF. فارغ: متصفح PS2. حالة الأحرف مهمة على بطاقات الذاكرة."
+  EMBER_DEBUG: "سجل بدء Ember"
+  HINT_EMBER_DEBUG: "اشغال: يعرض Ember سجل بدئه على التلفاز. مفيد عند الإبلاغ عن مشكلة."

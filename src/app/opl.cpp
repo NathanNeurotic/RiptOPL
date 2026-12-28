@@ -224,11 +224,9 @@ int gCfgTitlesInLists;
 int gPs1Duplicates; // PS1_DUP_*: a game both as a POPSTARTER VCD and an Ember image shows once or twice
 int gGameTypeLabels;
 int gListCfgText; // LIST_CFG_TEXT_*: the CFG Title and Description on list pages, the theme's way by default
-int gEmberDisplay;
-int gEmberTiming;
-int gEmberDither;
-int gEmberShading;
-int gEmberController;
+int gEmberSettings[EMBER_SETTING_COUNT];
+char gEmberExitPath[256];
+int gEmberExitPathSet;
 int gEmberMmceGameID;
 char gPopstarterPath[256];         // optional full path; runtime order: custom -> game device -> mc0/mc1
 int gPopstarterDevice;             // retired picker value retained in config for compatibility; runtime ignores it
@@ -1744,11 +1742,10 @@ static void setDefaults(void)
     gPopstarterRetroGemGameID = 1;
     gGameTypeLabels = 0;
     // Nothing is set until the user changes it here, so no device's settings.txt is touched until asked.
-    gEmberDisplay = EMBER_SETTING_UNSET;
-    gEmberTiming = EMBER_SETTING_UNSET;
-    gEmberDither = EMBER_SETTING_UNSET;
-    gEmberShading = EMBER_SETTING_UNSET;
-    gEmberController = EMBER_SETTING_UNSET;
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++)
+        gEmberSettings[i] = EMBER_SETTING_UNSET;
+    gEmberExitPath[0] = '\0';
+    gEmberExitPathSet = 0;
     gBdmaMode = VCD_BDMA_FAT32;
     // gBootDir is deliberately NOT reset here. main() resolves it (setBootDir, from argv[0] with a
     // getcwd fallback) BEFORE calling init(), and init() calls setDefaults() -- so clearing it here

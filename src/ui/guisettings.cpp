@@ -3614,21 +3614,87 @@ static int guiSettingsPopstarterUpdater(int modified)
     return 0;
 }
 
-// An Ember settings row after OK: the row's value if the user changed it, otherwise the setting as it
-// was. That is what keeps a setting never changed in RiptOPL UNSET -- showing Default and pressing OK
-// must not start managing a key someone may have written into settings.txt by hand.
-static int emberSettingFromRow(struct UIItem *ui, int id, int shown, int current)
+static const short emberRows[EMBER_SETTING_COUNT] = {
+    CFG_EMBER_DISPLAY, CFG_EMBER_DEINTERLACE, CFG_EMBER_DEFLICKER, CFG_EMBER_SHADING, CFG_EMBER_DITHER,
+    CFG_EMBER_TIMING, CFG_EMBER_CONTROLLER, CFG_EMBER_MEMORY_CARD, CFG_EMBER_MENU, CFG_EMBER_DEBUG};
+
+// Show Ember settings on a page that has some or all of their rows. A setting never changed in RiptOPL
+// (UNSET) shows as Default.
+static void emberSetRows(struct UIItem *ui, const int *settings)
 {
+    // One name per value in emberSettings. "480" is 480i to Ember -- it always was.
+    const char *const now[EMBER_SETTING_COUNT][EMBER_VALUES_MAX] = {
+        {_l(_STR_DEFAULT), "240p", "480i", "480p"},
+        {_l(_STR_DEFAULT), "Blend", "Weave", "Progressive"},
+        {_l(_STR_DEFAULT), _l(_STR_ON), _l(_STR_OFF)},
+        {_l(_STR_DEFAULT), "15-bit", _l(_STR_EMBER_SHADING_24), _l(_STR_EMBER_SHADING_24D)},
+        {_l(_STR_DEFAULT), _l(_STR_ON), _l(_STR_OFF)},
+        {_l(_STR_DEFAULT), _l(_STR_AUTO), "NTSC", "PAL"},
+        {_l(_STR_DEFAULT), _l(_STR_AUTO), "Analog", "D2A"},
+        {_l(_STR_DEFAULT), "VMC", "PS2", "PS1", "MMCE"},
+        {_l(_STR_DEFAULT), _l(_STR_ON), "Alt", _l(_STR_OFF)},
+        {_l(_STR_DEFAULT), _l(_STR_ON), _l(_STR_OFF)},
+    };
+    static const char *names[EMBER_SETTING_COUNT][EMBER_VALUES_MAX]; // the rows point here while they are shown
+
+    memcpy(names, now, sizeof(names));
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++) {
+        diaSetEnum(ui, emberRows[i], names[i]);
+        diaSetInt(ui, emberRows[i], settings[i] == EMBER_SETTING_UNSET ? 0 : settings[i]);
+    }
+}
+
+// An Ember row after OK: its value if the user changed it, otherwise the setting as it was. That is what
+// keeps a setting never changed in RiptOPL UNSET -- showing Default and pressing OK must not start
+// managing a key someone may have written into settings.txt by hand.
+static int emberSettingFromRow(struct UIItem *ui, int setting, int current)
+{
+    int shown = (current == EMBER_SETTING_UNSET) ? 0 : current;
     int picked = shown;
 
-    diaGetInt(ui, id, &picked);
+    diaGetInt(ui, emberRows[setting], &picked);
     return (picked != shown) ? picked : current;
 }
 
-// What an Ember row shows for a stored setting: UNSET (never changed in RiptOPL) shows as Default.
-static int emberSettingShown(int current)
+static char emberExitPathEdit[sizeof(gEmberExitPath)];
+
+int guiEmberExitPathHandler(char *text, int maxLen)
 {
-    return (current == EMBER_SETTING_UNSET) ? 0 : current;
+    if (!guiShowKeyboard(emberExitPathEdit, sizeof(emberExitPathEdit)))
+        return 0;
+    snprintf(text, maxLen, "%s", emberExitPathEdit);
+    return 1;
+}
+
+// Take over what changed on the PS1 Games page's Ember rows.
+static void emberApplyRows(struct UIItem *ui)
+{
+    int warn = 0;
+
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++) {
+        int value = emberSettingFromRow(ui, i, gEmberSettings[i]);
+
+        if (value == gEmberSettings[i])
+            continue;
+        // 480p is the one choice that can blank the screen (composite shows nothing): ask first, and
+        // keep the previous mode if the answer is no.
+        if (i == EMBER_DISPLAY && value == EMBER_DISPLAY_480P && !guiMsgBox(_l(_STR_EMBER_480P_CONFIRM), 1, NULL))
+            continue;
+        // Global Shading / Dithering / Timing / Controller go into EMBER/settings.txt and reach EVERY PS1
+        // game; some cannot take them (Arcade's Greatest Hits 1, a 2D MAME package, crashed -- FifthFox).
+        // Warn when one of these is newly set (not back to Default), pointing at the per-game menu; the
+        // choice itself is kept.
+        if (value > 0 && i >= EMBER_SHADING && i <= EMBER_CONTROLLER)
+            warn = 1;
+        gEmberSettings[i] = value;
+    }
+    if (warn)
+        guiMsgBox(_l(_STR_EMBER_GLOBAL_WARNING), 0, NULL);
+
+    if (strcmp(emberExitPathEdit, gEmberExitPath) != 0) {
+        snprintf(gEmberExitPath, sizeof(gEmberExitPath), "%s", emberExitPathEdit);
+        gEmberExitPathSet = 1;
+    }
 }
 
 // PS Emulation Settings: PS1-via-POPSTARTER launch config (optional POPSTARTER.ELF full path).
@@ -3645,39 +3711,19 @@ static int guiSettingsShowPopstarter(void)
 {
     const struct UIItem *parts[] = {diaVcdConfig, diaBdmaConfig};
     const int skipIDs[] = {VCD_BDMA_BUTTON};
-    // "480" is 480i to Ember -- it always was; this row used to call it 480p.
-    const char *emberDisplayStrs[] = {_l(_STR_DEFAULT), "240p", "480i", "480p", NULL};
-    const char *emberTimingStrs[] = {_l(_STR_DEFAULT), _l(_STR_AUTO), "NTSC", "PAL", NULL};
-    const char *emberDitherStrs[] = {_l(_STR_DEFAULT), _l(_STR_ON), _l(_STR_OFF), NULL};
-    const char *emberShadingStrs[] = {_l(_STR_DEFAULT), "15-bit", _l(_STR_EMBER_SHADING_24), NULL};
-    const char *emberControllerStrs[] = {_l(_STR_DEFAULT), _l(_STR_AUTO), "Analog", "D2A", NULL};
     struct UIItem *ui = gSettingsShell.compose(parts, 2, skipIDs, 1, -1, 1);
-    // A setting never changed in RiptOPL is UNSET and shows as Default; it only becomes stored when
-    // the user actually picks something else (see emberSettingFromRow).
-    int emberDisplayShown = emberSettingShown(gEmberDisplay);
-    int emberTimingShown = emberSettingShown(gEmberTiming);
-    int emberDitherShown = emberSettingShown(gEmberDither);
-    int emberShadingShown = emberSettingShown(gEmberShading);
-    int emberControllerShown = emberSettingShown(gEmberController);
     int result;
 
     if (ui == NULL)
         return 0;
 
-    // Ember's display mode. This MUST be set on `ui` -- the composed COPY -- not on the diaVcdConfig
-    // template it was built from: the copy is what renders and what diaGetInt reads back. Setting
-    // the template instead leaves the row on screen with no enum list and silently discards every
-    // change, which is exactly the bug this line replaced.
-    diaSetEnum(ui, CFG_EMBER_DISPLAY, emberDisplayStrs);
-    diaSetInt(ui, CFG_EMBER_DISPLAY, emberDisplayShown);
-    diaSetEnum(ui, CFG_EMBER_TIMING, emberTimingStrs);
-    diaSetInt(ui, CFG_EMBER_TIMING, emberTimingShown);
-    diaSetEnum(ui, CFG_EMBER_DITHER, emberDitherStrs);
-    diaSetInt(ui, CFG_EMBER_DITHER, emberDitherShown);
-    diaSetEnum(ui, CFG_EMBER_SHADING, emberShadingStrs);
-    diaSetInt(ui, CFG_EMBER_SHADING, emberShadingShown);
-    diaSetEnum(ui, CFG_EMBER_CONTROLLER, emberControllerStrs);
-    diaSetInt(ui, CFG_EMBER_CONTROLLER, emberControllerShown);
+    // These MUST be set on `ui` -- the composed COPY -- not on the diaVcdConfig template it was built from: the
+    // copy is what renders and what diaGetInt reads back. Setting the template instead leaves the rows on
+    // screen with no enum list and silently discards every change.
+    emberSetRows(ui, gEmberSettings);
+    snprintf(emberExitPathEdit, sizeof(emberExitPathEdit), "%s", gEmberExitPath);
+    diaSetString(ui, CFG_EMBER_EXIT_PATH, emberExitPathEdit);
+    diaSetShowDefaultWhenEmpty(ui, CFG_EMBER_EXIT_PATH, 1);
     diaSetInt(ui, CFG_EMBER_MMCE_GAMEID, gEmberMmceGameID);
 
     guiCorePathBegin(ui, CFG_POPSTARTER_PATH, popstarterPathEdit, sizeof(popstarterPathEdit), gPopstarterPath);
@@ -3699,30 +3745,11 @@ reshow_popstarter:
         goto reshow_popstarter;
     }
 
-    if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, popstarterPathEdit, gPopstarterPath)) {
+    if (result != UIID_BTN_CANCEL && result != -1 &&
+        (!gSettingsShell.leftUntouched(ui, result, popstarterPathEdit, gPopstarterPath) || strcmp(emberExitPathEdit, gEmberExitPath) != 0)) {
         gSettingsShell.markSavePending(); // an edit past a long path's preview changes no row
         diaGetInt(ui, CFG_POPSTARTER_RETROGEM_GAMEID, &gPopstarterRetroGemGameID);
-        int emberDisplay = emberSettingFromRow(ui, CFG_EMBER_DISPLAY, emberDisplayShown, gEmberDisplay);
-        // 480p is the one choice that can blank the screen (composite shows nothing): ask first, and
-        // keep the previous mode if the answer is no.
-        if (emberDisplay == EMBER_DISPLAY_480P && gEmberDisplay != EMBER_DISPLAY_480P && !guiMsgBox(_l(_STR_EMBER_480P_CONFIRM), 1, NULL))
-            emberDisplay = gEmberDisplay;
-        gEmberDisplay = emberDisplay;
-        int emberTiming = emberSettingFromRow(ui, CFG_EMBER_TIMING, emberTimingShown, gEmberTiming);
-        int emberDither = emberSettingFromRow(ui, CFG_EMBER_DITHER, emberDitherShown, gEmberDither);
-        int emberShading = emberSettingFromRow(ui, CFG_EMBER_SHADING, emberShadingShown, gEmberShading);
-        int emberController = emberSettingFromRow(ui, CFG_EMBER_CONTROLLER, emberControllerShown, gEmberController);
-        // Global Timing / Dithering / Shading / Controller go into EMBER/settings.txt and reach EVERY PS1
-        // game; some cannot take them (Arcade's Greatest Hits 1, a 2D MAME package, crashed -- FifthFox).
-        // Gageformer: only Display belongs there. Warn when one of these is newly set (not back to
-        // Default), pointing at the per-game menu; the choice itself is kept.
-        if ((emberTiming != gEmberTiming && emberTiming > 0) || (emberDither != gEmberDither && emberDither > 0) ||
-            (emberShading != gEmberShading && emberShading > 0) || (emberController != gEmberController && emberController > 0))
-            guiMsgBox(_l(_STR_EMBER_GLOBAL_WARNING), 0, NULL);
-        gEmberTiming = emberTiming;
-        gEmberDither = emberDither;
-        gEmberShading = emberShading;
-        gEmberController = emberController;
+        emberApplyRows(ui);
         diaGetInt(ui, CFG_EMBER_MMCE_GAMEID, &gEmberMmceGameID);
         snprintf(gPopstarterPath, sizeof(gPopstarterPath), "%s", popstarterPathEdit);
         // Runtime ignores the retired picker, but keeping CUSTOM in the persisted compatibility
@@ -3891,69 +3918,34 @@ void guiShowPsEmulationSettings(void)
     gSettingsShell.showFromPage(SETTINGS_POPSTARTER, 0);
 }
 
-// One per-game Ember setting from the row's CFG, or UNSET when absent / out of range.
-static int emberGameSettingGet(config_set_t *configSet, const char *key, int count)
-{
-    int value;
-
-    if (!configGetInt(configSet, key, &value) || value < 0 || value >= count)
-        return EMBER_SETTING_UNSET;
-    return value;
-}
-
-// PS1 Triangle -> Ember Game Settings. Ember accepts timing, dither, shading and controller in
-// a game's settings.txt; display is deliberately global-only. Untouched Default preserves existing
-// game values; changing a managed value back to Default removes that override before launch.
+// PS1 Triangle -> Ember Game Settings: what Ember reads from a game's own settings.txt. An untouched row
+// preserves an existing game value; changing one back to Default removes that override before launch.
 void guiShowEmberGameSettings(void)
 {
-    const char *timingStrs[] = {_l(_STR_DEFAULT), _l(_STR_AUTO), "NTSC", "PAL", NULL};
-    const char *ditherStrs[] = {_l(_STR_DEFAULT), _l(_STR_ON), _l(_STR_OFF), NULL};
-    const char *shadingStrs[] = {_l(_STR_DEFAULT), "15-bit", _l(_STR_EMBER_SHADING_24), NULL};
-    const char *controllerStrs[] = {_l(_STR_DEFAULT), _l(_STR_AUTO), "Analog", "D2A", NULL};
     config_set_t *configSet = gameMenuLoadConfig(NULL);
-    int timing, dither, shading, controller;
-    int newTiming, newDither, newShading, newController;
+    int settings[EMBER_SETTING_COUNT];
+    int i, changed = 0;
 
     if (configSet == NULL)
         return;
 
-    timing = emberGameSettingGet(configSet, CONFIG_ITEM_EMBER_TIMING, EMBER_TIMING_COUNT);
-    dither = emberGameSettingGet(configSet, CONFIG_ITEM_EMBER_DITHER, EMBER_DITHER_COUNT);
-    shading = emberGameSettingGet(configSet, CONFIG_ITEM_EMBER_SHADING, EMBER_SHADING_COUNT);
-    controller = emberGameSettingGet(configSet, CONFIG_ITEM_EMBER_CONTROLLER, EMBER_CONTROLLER_COUNT);
-
-    diaSetEnum(diaEmberGameConfig, CFG_EMBER_TIMING, timingStrs);
-    diaSetInt(diaEmberGameConfig, CFG_EMBER_TIMING, emberSettingShown(timing));
-    diaSetEnum(diaEmberGameConfig, CFG_EMBER_DITHER, ditherStrs);
-    diaSetInt(diaEmberGameConfig, CFG_EMBER_DITHER, emberSettingShown(dither));
-    diaSetEnum(diaEmberGameConfig, CFG_EMBER_SHADING, shadingStrs);
-    diaSetInt(diaEmberGameConfig, CFG_EMBER_SHADING, emberSettingShown(shading));
-    diaSetEnum(diaEmberGameConfig, CFG_EMBER_CONTROLLER, controllerStrs);
-    diaSetInt(diaEmberGameConfig, CFG_EMBER_CONTROLLER, emberSettingShown(controller));
+    for (i = 0; i < EMBER_SETTING_COUNT; i++)
+        settings[i] = (emberSettings[i].gameKey != NULL) ? cueGetSetting(configSet, emberSettings[i].gameKey, i) : EMBER_SETTING_UNSET;
+    emberSetRows(diaEmberGameConfig, settings);
 
     if (diaExecuteDialog(diaEmberGameConfig, -1, 1, NULL) != UIID_BTN_OK)
         return;
 
-    newTiming = 0;
-    newDither = 0;
-    newShading = 0;
-    newController = 0;
-    diaGetInt(diaEmberGameConfig, CFG_EMBER_TIMING, &newTiming);
-    diaGetInt(diaEmberGameConfig, CFG_EMBER_DITHER, &newDither);
-    diaGetInt(diaEmberGameConfig, CFG_EMBER_SHADING, &newShading);
-    diaGetInt(diaEmberGameConfig, CFG_EMBER_CONTROLLER, &newController);
+    for (i = 0; i < EMBER_SETTING_COUNT; i++) {
+        int value = emberSettingFromRow(diaEmberGameConfig, i, settings[i]);
 
-    // An absent CFG key is displayed as Default and stays unmanaged until a row changes. Once a row
-    // changes, store all four choices so a later return to Default can remove its per-game override.
-    if (newTiming != emberSettingShown(timing) || newDither != emberSettingShown(dither) ||
-        newShading != emberSettingShown(shading) || newController != emberSettingShown(controller)) {
-        configSetInt(configSet, CONFIG_ITEM_EMBER_TIMING, newTiming);
-        configSetInt(configSet, CONFIG_ITEM_EMBER_DITHER, newDither);
-        configSetInt(configSet, CONFIG_ITEM_EMBER_SHADING, newShading);
-        configSetInt(configSet, CONFIG_ITEM_EMBER_CONTROLLER, newController);
-        if (!menuSaveConfig()) // the normal CFG error message includes its path and errno
-            return;
+        if (value != settings[i]) {
+            configSetInt(configSet, emberSettings[i].gameKey, value);
+            changed = 1;
+        }
     }
+    if (changed && !menuSaveConfig()) // the normal CFG error message includes its path and errno
+        return;
 
     if (menuSaveEmberGameSettings(configSet))
         guiMsgBox(_l(_STR_GAME_SETTINGS_SAVED), 0, NULL);

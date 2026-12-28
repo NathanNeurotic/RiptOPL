@@ -411,11 +411,11 @@ translations:
   EMBER_DITHER: Rozptyl Ember
   HINT_EMBER_DITHER: Rozptyl (dithering) Ember (zapnuto nebo vypnuto), zapisuje se do EMBER/settings.txt na spouštěném zařízení. Hodnota pro hru má přednost.
   EMBER_SHADING: Stínování Ember
-  HINT_EMBER_SHADING: 'Barevná hloubka Ember: 15bitová, nebo 24bitová (experimentální). Zapisuje se do EMBER/settings.txt na spouštěném zařízení. Hodnota pro hru má přednost.'
+  HINT_EMBER_SHADING: 'Barevná hloubka Ember: 15bitová, nebo 24bitová. Zapisuje se do EMBER/settings.txt na spouštěném zařízení. Hodnota pro hru má přednost.'
   EMBER_CONTROLLER: Ovladač Ember
   HINT_EMBER_CONTROLLER: 'Režim ovladače Ember: Auto, Analog nebo D2A. Obvykle nejlépe nastavit pro hru (Trojúhelník > Nastavení hry Ember), což má přednost.'
   EMBER_480P_CONFIRM: Ember v 480p přes kompozit nedává obraz. Použít 480p?
-  EMBER_SHADING_24: 24bitová (experimentální)
+  EMBER_SHADING_24: 24bitová
   EMBER_GAME_SETTINGS: Nastavení hry Ember
   HINT_EMBER_GAME_SETTING: Jen tato hra. Stiskněte OK pro zápis EMBER/games/<název>/settings.txt před spuštěním. Nedotčené Výchozí ponechá existující hodnotu v souboru; vrácení hodnoty na Výchozí odstraní její přepsání.
   EMBER_TIMING: Časování Ember
@@ -1139,3 +1139,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID z Emberu do MMCE"
   HINT_EMBER_MMCE_GAMEID: "I hry v Emberu pošlou GameID kartám MMCE vybraným v Posílat GameID při spuštění a ty přepnou na paměťovou kartu té hry. Není potřeba, dokud Ember ukládá do vlastních souborů karet."
   NEUTRINO_VMC_SLOT2: "Neutrino nemůže použít VMC ve slotu 2 -- spouštím bez něj."
+  EMBER_DEINTERLACE: "Prokládání Ember"
+  HINT_EMBER_DEINTERLACE: "Jak se zobrazí obraz 480i her PS1, když je Režim zobrazení Ember 480p. Blend: měkký a plynulý. Weave: každý řádek, jak je nakreslen, ale pohyb se třepí. Progressive (Ember 0.81): nejostřejší; pokud s ním má hra potíže, použij Blend."
+  EMBER_DEFLICKER: "Filtr blikání Ember"
+  HINT_EMBER_DEFLICKER: "Zap: odstraní blikání řádků v obrazu 480i her PS1 a trochu ho změkčí. Při 480p nedělá nic. Vyžaduje Ember 0.81."
+  EMBER_SHADING_24D: "24bitová (tmavá)"
+  EMBER_MEMORY_CARD: "Paměťové karty Ember"
+  HINT_EMBER_MEMORY_CARD: "Kam hry PS1 ukládají. VMC: soubory karet ve složce hry. PS2: uložené pozice PS1 na tvých kartách PS2. PS1: karty PS1 ve slotech. MMCE: vlastní karta PS1 dané hry na MMCE v režimu PS2. Vyžaduje Ember 0.81."
+  EMBER_MENU: "Nabídka Ember"
+  HINT_EMBER_MENU: "Tlačítka, která ve hře otevřou nabídku Ember. Zap: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Vpravo, pro hru, která používá tu druhou kombinaci sama. Vyp: bez nabídky, tedy i bez Exit Game."
+  EMBER_EXIT_PATH: "Cesta k IGR pro Ember"
+  HINT_EMBER_EXIT_PATH: "Co spustí Exit Game v nabídce Ember: úplná cesta k ELF, třeba mc0:/APPS/RIPTOPL.ELF. Prázdné: prohlížeč PS2. Na paměťových kartách záleží na velikosti písmen."
+  EMBER_DEBUG: "Záznam startu Ember"
+  HINT_EMBER_DEBUG: "Zap: Ember ukáže záznam svého startu na TV. Hodí se, když hlásíš problém."

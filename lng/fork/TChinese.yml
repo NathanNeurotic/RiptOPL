@@ -422,11 +422,11 @@ translations:
   EMBER_DITHER: Ember 混色
   HINT_EMBER_DITHER: Ember 的混色（開啟或關閉），寫入啟動裝置上的 EMBER/settings.txt。個別遊戲的設定優先。
   EMBER_SHADING: Ember 著色
-  HINT_EMBER_SHADING: Ember 的色彩深度：15 位元，或 24 位元（實驗性）。寫入啟動裝置上的 EMBER/settings.txt。個別遊戲的設定優先。
+  HINT_EMBER_SHADING: Ember 的色彩深度：15 位元，或 24 位元。寫入啟動裝置上的 EMBER/settings.txt。個別遊戲的設定優先。
   EMBER_CONTROLLER: Ember 控制器
   HINT_EMBER_CONTROLLER: Ember 的控制器模式：自動、類比或 D2A。通常最好依遊戲設定（三角 > Ember 遊戲設定），它會優先。
   EMBER_480P_CONFIRM: Ember 的 480p 透過複合視訊沒有畫面。要使用 480p 嗎？
-  EMBER_SHADING_24: 24 位元（實驗性）
+  EMBER_SHADING_24: 24 位元
   EMBER_GAME_SETTINGS: Ember 遊戲設定
   HINT_EMBER_GAME_SETTING: 僅此遊戲。按 OK 會在啟動前寫入 EMBER/games/<名稱>/settings.txt。未變動的「預設」保留檔案中已有的值；把某個值改回「預設」會移除它的覆寫。
   EMBER_TIMING: Ember 時序
@@ -1150,3 +1150,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember 的 GameID 傳送到 MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ember 遊戲也會把 GameID 傳送給在 啟動時傳送 GameID 中選擇的 MMCE 卡，卡片隨後切換到該遊戲的記憶卡。只要 Ember 儲存到自己的卡片檔案，就不需要開啟。"
   NEUTRINO_VMC_SLOT2: "Neutrino 無法使用插槽 2 的 VMC -- 將不使用該 VMC 啟動。"
+  EMBER_DEINTERLACE: "Ember 去交錯"
+  HINT_EMBER_DEINTERLACE: "Ember 顯示模式為 480p 時，PS1 遊戲的 480i 畫面如何顯示。Blend：柔和流暢。Weave：保留每一行，但移動處有梳齒。Progressive（Ember 0.81）：最清晰；遊戲出問題時請用 Blend。"
+  EMBER_DEFLICKER: "Ember 防閃爍"
+  HINT_EMBER_DEFLICKER: "開啟：去除 PS1 遊戲 480i 畫面的上下閃爍，畫面會稍微變柔。480p 時無效。需要 Ember 0.81。"
+  EMBER_SHADING_24D: "24 位元（偏暗）"
+  EMBER_MEMORY_CARD: "Ember 記憶卡"
+  HINT_EMBER_MEMORY_CARD: "PS1 遊戲的存檔位置。VMC：遊戲資料夾中的卡片檔。PS2：PS2 記憶卡上的 PS1 存檔。PS1：插槽中的 PS1 記憶卡。MMCE：處於 PS2 模式的 MMCE 上該遊戲自己的 PS1 卡。需要 Ember 0.81。"
+  EMBER_MENU: "Ember 選單"
+  HINT_EMBER_MENU: "在遊戲中開啟 Ember 選單的按鍵。開啟：L1+L2+R1+R2+SELECT+START。Alt（Ember 0.81）：L2+R2+START+右，適合自己會用到另一組合的遊戲。關閉：沒有選單，也就沒有 Exit Game。"
+  EMBER_EXIT_PATH: "Ember IGR 位置"
+  HINT_EMBER_EXIT_PATH: "Ember 選單中 Exit Game 啟動的程式：ELF 的完整路徑，例如 mc0:/APPS/RIPTOPL.ELF。留空：PS2 瀏覽器。記憶卡上區分大小寫。"
+  EMBER_DEBUG: "Ember 啟動記錄"
+  HINT_EMBER_DEBUG: "開啟：Ember 在電視上顯示啟動記錄。回報問題時很有用。"
