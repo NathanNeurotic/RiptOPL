@@ -1840,17 +1840,16 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
     neutrinoArgsParse(argsBuf, &na);
     neutrinoArgsEdit = na;
 
-    static const char *neutrinoDev9Names[4];
-    neutrinoDev9Names[0] = _l(_STR_DEFAULT);
-    neutrinoDev9Names[1] = _l(_STR_NARGS_DEV9_HIDE);
-    neutrinoDev9Names[2] = _l(_STR_NARGS_DEV9_SHARE);
-    neutrinoDev9Names[3] = NULL;
+    // Omitting a per-game argument leaves the global one in effect.
+    const char *neutrinoDev9Names[] = {_l(_STR_DEFAULT), _l(_STR_NARGS_DEV9_HIDE), _l(_STR_NARGS_DEV9_SHARE), NULL};
+    const char *logNames[] = {_l(argsBuf == gNeutrinoArgs ? _STR_OFF : _STR_DEFAULT), _l(_STR_ON), NULL};
 
     diaSetInt(diaNeutrinoArgs, NARGS_QB, na.qb ? 1 : 0);
     diaSetInt(diaNeutrinoArgs, NARGS_DBC, na.dbc ? 1 : 0);
     diaSetInt(diaNeutrinoArgs, NARGS_LOGO, na.logo ? 1 : 0);
     diaSetEnum(diaNeutrinoArgs, NARGS_DEV9, neutrinoDev9Names);
     diaSetInt(diaNeutrinoArgs, NARGS_DEV9, (na.dev9 >= 0 && na.dev9 <= 2) ? na.dev9 : 0);
+    diaSetEnum(diaNeutrinoArgs, NARGS_LOG_UDP, logNames);
     diaSetInt(diaNeutrinoArgs, NARGS_LOG_UDP, na.logUdp ? 1 : 0);
     diaSetString(diaNeutrinoArgs, NARGS_CWD, na.cwd);
     diaSetString(diaNeutrinoArgs, NARGS_CFG, na.cfg);

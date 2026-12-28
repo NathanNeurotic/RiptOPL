@@ -418,7 +418,8 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
   `bsd-udpfs-hdd.toml` or `bsd-udpbd-hdd.toml` (such as beta5), RiptOPL switches to `-bsd=udpfs-hdd -bsdfs=no`
   or `-bsd=udpbd-hdd` automatically.
 - **DEV9 Access (`-dev9=hide|share`)** and **UDP Log (`-log=udp`)** also have dedicated rows with hints
-  inside **Neutrino Launch Args** (both global and per-game) for Neutrino v1.9.0-beta6+.
+  inside **Neutrino Launch Args** for Neutrino v1.9.0-beta6+. Per-game **Default** keeps the global
+  arguments. To log only selected games, leave global UDP Log **Off** and turn it **On** for those games.
 
 ### Automatic `-elf=` (enabled by default)
 

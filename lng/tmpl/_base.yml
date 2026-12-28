@@ -3305,4 +3305,4 @@ gui_strings:
 - label: NARGS_LOG_UDP
   string: "UDP Log (-log=udp)"
 - label: HINT_NARGS_LOG_UDP
-  string: "Sends Neutrino's boot log over UDP broadcast (port 18194) on Neutrino v1.9.0-beta6+. Uses the network adapter while active."
+  string: "Broadcast Neutrino's boot log on UDP port 18194 (v1.9.0-beta6+). Default follows the global setting for this game."
