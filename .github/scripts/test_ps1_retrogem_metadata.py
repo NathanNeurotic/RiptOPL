@@ -522,7 +522,7 @@ enum { FREE, LOADING, READY, ABSENT };
 enum { ETH_MODE = 10, UDPFS_MODE = 11, MMCE_MODE = 12, MMCE_MODE1 = 13 };
 constexpr int SLOTS = 4, EPOCH = 5;
 constexpr int CACHE_ID_PS1_BOTH_ABSENT = -3;
-struct entry { char key[32]; char alt[32]; int state, uid, nameFallback, bothAbsent, primaryIsName; };
+struct entry { char key[32]; char alt[32]; int state, uid, nameFallback, bothAbsent; };
 static entry slots[SLOTS];
 static GSTEXTURE tex[SLOTS];
 static int nextUid = 100, claims, artStyle;
@@ -612,7 +612,7 @@ static int cacheBothAbsentIsCurrent(int uid, const char *id) {
 }
 /* texcache.cpp's contract: fast path by (id, UID), a parked -2 honoured for this fail epoch,
    reunion by value (loading adopts, absent parks, ready returns), else claim a slot and queue. */
-static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *list, int *cacheId, int *uid, char *value, int rank, bool = false, char *altValue = NULL, bool primaryIsName = false)
+static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *list, int *cacheId, int *uid, char *value, int rank, bool = false, char *altValue = NULL)
 {
     if (*cacheId == -2) {
         if (*uid == EPOCH)
@@ -646,7 +646,6 @@ static GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *list, int *cac
             continue;
         snprintf(slots[i].key, sizeof(slots[i].key), "%s", value);
         snprintf(slots[i].alt, sizeof(slots[i].alt), "%s", altValue ? altValue : "");
-        slots[i].primaryIsName = primaryIsName ? 1 : 0;
         slots[i].bothAbsent = 0;
         slots[i].state = LOADING, slots[i].uid = nextUid++;
         *cacheId = i, *uid = slots[i].uid;
@@ -665,8 +664,8 @@ static void work(void)
         if (ok1) {
             slots[i].state = READY;
             if (slots[i].alt[0]) {
-                slots[i].nameFallback = slots[i].primaryIsName;
-                artStyle = slots[i].primaryIsName ? 2 : 1;
+                slots[i].nameFallback = 0;
+                artStyle = 1;
                 slots[i].alt[0] = '\0';
             }
             continue;
@@ -676,8 +675,8 @@ static void work(void)
             if (ok2) {
                 memcpy(slots[i].key, slots[i].alt, sizeof(slots[i].key));
                 slots[i].alt[0] = '\0';
-                slots[i].nameFallback = slots[i].primaryIsName ? 0 : 1;
-                artStyle = slots[i].nameFallback ? 2 : 1;
+                slots[i].nameFallback = 1;
+                artStyle = 2;
                 slots[i].state = READY;
                 continue;
             }

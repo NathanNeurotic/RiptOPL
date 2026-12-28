@@ -412,17 +412,21 @@ int main()
         cacheDestroyCache(cache);
     }
 
-    // Rows sharing a pending serial can have different filename art. A
-    // miss for the first pair must not hide the other row's picture.
-    {
+    // Only the row with a matching filename may display that fallback,
+    // even on a cache-only draw immediately after the worker publishes it.
+    for (int miss = 0; miss < 2; miss++) {
         resetRows();
-        strcpy(rows[0].name, "NONE");
+        strcpy(rows[miss].name, "NONE");
         strcpy(rows[1].id, rows[0].id);
         image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 3);
+        frame(cache, 0, 2);
+        Row &hit = rows[1 - miss];
+        CHECK(cacheLookupTexture(cache, &hit.cacheId, &hit.uid) != NULL);
+        CHECK(cacheLookupTexture(cache, &rows[miss].cacheId, &rows[miss].uid) == NULL);
         for (int f = 0; f < 6; f++)
             frame(cache, 0, 2);
-        CHECK(rows[0].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
-        CHECK(cache->holdsFallback(rows[1].cacheId, rows[1].uid, rows[1].name));
+        CHECK(rows[miss].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
+        CHECK(cache->holdsFallback(hit.cacheId, hit.uid, hit.name));
         cacheDestroyCache(cache);
     }
 

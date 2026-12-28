@@ -236,6 +236,8 @@ int ImageCache::slotKeyedOther(int i, const char *value) const
 {
     if (i < 0 || i >= count_)
         return 0;
+    if (content_[i].qr && content_[i].pairId[0])
+        return strcmp(content_[i].pairId, value) != 0;
     if (strlen(value) >= sizeof(content_[i].key))
         return content_[i].key[0] != '\0';
     return strcmp(content_[i].key, value) != 0;
@@ -262,7 +264,7 @@ int ImageCache::isBothAbsent(int i, int uid, const char *id, const char *name) c
         return 0;
     const cache_entry_t *entry = &content_[i];
     return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
-           entry->failEpoch == gArtW.failEpoch && !strcmp(entry->missedId, id) && !slotKeyedOther(i, name);
+           entry->failEpoch == gArtW.failEpoch && !strcmp(entry->pairId, id) && !slotKeyedOther(i, name);
 }
 
 int ImageCache::hasBothAbsent(short mode, const char *id, const char *name) const
@@ -633,20 +635,16 @@ static void cacheLoadImage(load_image_request_t *req)
     // that one. Single-core EE, so a context switch is a full sync and ordering the stores is all
     // that is required -- there is no barrier to add.
     //
+    if (req->altValue && !usedAlt) {
+        memcpy(req->entry->key, req->entry->pairId, sizeof(req->entry->pairId));
+        req->entry->pairId[0] = '\0';
+    }
     if (result >= 0) {
         if (req->altValue != NULL) {
-            const bool winningIsName = usedAlt ? (req->primaryIsName == 0) : (req->primaryIsName != 0);
-            if (usedAlt) {
-                const size_t keyLen = strlen(req->altValue);
-                if (keyLen < sizeof(req->entry->key))
-                    memcpy(req->entry->key, req->altValue, keyLen + 1);
-                else
-                    req->entry->key[0] = '\0';
-            }
-            req->entry->nameFallback = winningIsName ? 1 : 0;
+            req->entry->nameFallback = usedAlt;
             const int mode = req->entry->sourceMode;
             if (mode >= 0 && mode < MODE_COUNT)
-                gArtW.ps1ArtStyle[mode] = winningIsName ? 2 : 1;
+                gArtW.ps1ArtStyle[mode] = usedAlt ? 2 : 1;
         }
         req->entry->texture = staged;
         req->entry->psbbn = req->psbbn;
@@ -674,18 +672,6 @@ static void cacheLoadImage(load_image_request_t *req)
             return;
         }
 
-        if (usedAlt) {
-            const char *id = req->primaryIsName ? req->altValue : req->value;
-            const char *name = req->primaryIsName ? req->value : req->altValue;
-            const size_t idLen = strlen(id);
-            if (idLen < sizeof(req->entry->missedId))
-                memcpy(req->entry->missedId, id, idLen + 1);
-            const size_t nameLen = strlen(name);
-            if (nameLen < sizeof(req->entry->key))
-                memcpy(req->entry->key, name, nameLen + 1);
-            else
-                req->entry->key[0] = '\0';
-        }
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
     }

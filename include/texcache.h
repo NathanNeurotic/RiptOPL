@@ -62,9 +62,9 @@ typedef struct
     // cacheClearItem zeroes it with the rest of the entry.
     unsigned char nameFallback;
 
-    // After both PS1 probes miss, key holds the filename and this holds
-    // the serial. Other slots need no second filename buffer.
-    char missedId[16];
+    // While a PS1 pair is pending or both probes missed, key holds the
+    // filename and pairId holds the serial. A hit publishes the winning key.
+    char pairId[16];
     // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
     // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
     unsigned char psbbn;
@@ -130,7 +130,7 @@ private:
     friend void cacheDropArtOnNextLoad(void);
     friend void cacheDropLoadedArt(void);
     friend int cacheIsPsbbnArt(const GSTEXTURE *);
-    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, char *, bool);
+    friend GSTEXTURE *cacheGetTextureEx(image_cache_t *, item_list_t *, int *, int *, char *, int, bool, char *);
     friend GSTEXTURE *cacheLookupTexture(image_cache_t *, int *, int *);
 
     int userId_;
@@ -234,7 +234,7 @@ enum { ART_BUS_OTHER,
        ART_BUS_MX4SIO,
        ART_BUS_MMCE };
 int cacheRequestIsSIO2(item_list_t *list, const char *value);
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey = false, char *altValue = NULL, bool primaryIsName = false);
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey = false, char *altValue = NULL);
 int cachePs1ArtStyle(int mode);
 
 /** PS1 rows: probe `id` first and fall back to `name`, through the row's single (cacheId, UID) pair.

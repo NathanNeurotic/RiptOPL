@@ -45,13 +45,12 @@ worker = read('src/gfx/artload.cpp')
 errors = read('include/textures.h')
 functions += errors[errors.index('constexpr int ERR_BAD_FILE'):errors.index('int texLookupInternalTexId')]
 functions += '''
-struct FailedSlot { int lastUsed, failEpoch, sourceMode; char key[128], missedId[16]; };
-struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; int primaryIsName; const char *altValue; };
+struct FailedSlot { int lastUsed, failEpoch, sourceMode; };
+struct FailedRequest { FailedSlot *entry; int abortRequested, failEpoch, cache; const char *value; };
 static struct { int transientFail, paused; void noteRead(int, int, const char *, bool failed) { paused += failed; } } gArtW;
 static void cacheClearItem(FailedSlot *slot, int) { slot->lastUsed = -1; }
 static void artReleaseRequest(FailedRequest *, int) {}
 static void publishFailure(FailedRequest *req, int result) {
-    bool usedAlt = false;
 ''' + worker.split('texFree(&staged); // our own pixels', 1)[1].split('\n', 1)[1].split('\n    }\n    gArtW.noteRead(', 1)[0] + '''
 }
 '''

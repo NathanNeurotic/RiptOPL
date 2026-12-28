@@ -356,7 +356,7 @@ static void cacheWanted(cache_entry_t *entry, int rank)
     entry->lastUsed = guiFrameId;
 }
 
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey, char *altValue, bool primaryIsName)
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey, char *altValue)
 {
     int i;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
@@ -429,14 +429,18 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             for (i = 0; i < cache->count_; i++) {
                 cache_entry_t *entry = &cache->content_[i];
 
-                if (entry->sourceMode != list->mode || entry->key[0] == '\0' || strcmp(entry->key, value) != 0)
+                if (entry->sourceMode != list->mode || entry->key[0] == '\0')
                     continue;
 
-                if (entry->qr) { // already being loaded FOR US -- adopt it, do not queue a duplicate
-                    // An unkeyed filename fallback belongs exclusively to the
-                    // requesting row. Never share its UID via a matching ID.
-                    if (altValue && strlen(altValue) >= sizeof(entry->key))
+                // A pending serial can still resolve to a row-specific filename.
+                // Compare the slot's own keys, never the worker's request pointer.
+                if (entry->qr && entry->pairId[0]) {
+                    if (!altValue || strcmp(entry->pairId, value) || strcmp(entry->key, altValue))
                         continue;
+                } else if (strcmp(entry->key, value) != 0)
+                    continue;
+
+                if (entry->qr) {
                     *cacheId = i;
                     *UID = entry->UID;
                     cacheWanted(entry, rank);
@@ -548,7 +552,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         } else {
             req->altValue = NULL;
         }
-        req->primaryIsName = (altLen && primaryIsName) ? 1 : 0;
         req->failEpoch = gArtW.failEpoch; // the generation an "absent" answer would belong to
         req->abortRequested = 0;
         req->sio2 = (unsigned char)isSio2; // resolved above, on the GUI thread
@@ -563,9 +566,11 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         // Written only when the value FITS, so a hit is always a whole-string match; an over-long
         // value simply gets no key and behaves exactly as it did before rebuild-153.
         {
-            size_t keyLen = strlen(value);
+            if (altLen && valueLen < sizeof(oldestEntry->pairId))
+                memcpy(oldestEntry->pairId, value, valueLen + 1);
+            size_t keyLen = altLen ? altLen : valueLen;
             if (keyLen < sizeof(oldestEntry->key))
-                memcpy(oldestEntry->key, value, keyLen + 1);
+                memcpy(oldestEntry->key, altLen ? altValue : value, keyLen + 1);
             else
                 gArtW.keyTooLong++; // HUD: rows getting none of the reunion. See cache_entry_t.key.
         }
@@ -644,12 +649,11 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
 
     // Always probe `id` first and `name` second in the same worker job so a known GameID
     // keeps priority over filename artwork without paying a second queue round-trip.
-    char *primary = id;
     char *alt = (strcmp(id, name) != 0) ? name : NULL;
 
-    if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, primary))
+    if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, id))
         *cacheId = -1;
-    GSTEXTURE *tex = cacheGetTextureEx(cache, list, cacheId, cacheUid, primary, rank, false, alt, false);
+    GSTEXTURE *tex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank, false, alt);
     if (tex != NULL)
         return tex;
     if (*cacheId != -2) {
