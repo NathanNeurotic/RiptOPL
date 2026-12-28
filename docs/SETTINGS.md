@@ -112,7 +112,8 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 (`mmce_gameid`), Wait cycles after /ACK low (`mmce_wait_cycles`), Use timeout alarms
 (`mmce_use_alarms`) and MMCE Prefix Path (`mmce_prefix`). Each detected MMCE has its own library page.
 Choose **1** for Slot 1 (`mmce0:`), **2** for Slot 2 (`mmce1:`), **Both** or **Off** for each action.
-**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game,
+**Send GameID on Launch** selects the physical cards to notify when starting a PS2 game
+(**Both** on a fresh install, the same as **IGR Bootcard Slot(s)**),
 including direct game launches from PSBBN. Ember games send it only with **Ember GameID to
 MMCE** on ([Ember](#ember)). POPSTARTER games do not send it, because POPSTARTER loads its
 drivers from the memory card.

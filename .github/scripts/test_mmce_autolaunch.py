@@ -27,7 +27,7 @@ assert "mmceArmGameIDTransport(" not in mini
 assert mini.count("mmceLoadModules();") == 2 and "gEnableMX4SIO)\n        mmce" not in opl  # an MMCE game, or the Game ID
 table = read("src/core/settings.cpp")
 assert "gMMCEIGRSlot, LITE_HAS_MMCE_TOOLS ? 3 : 0" in table
-assert "gMMCEEnableGameID, 0" in table
+assert "gMMCEEnableGameID, LITE_HAS_MMCE_TOOLS ? 3 : 0" in table
 mmce = read("src/sources/mmcesupport.cpp")
 neutrino = read("src/platform/sysneutrino.cpp")
 history = read("src/core/OSDHistory.cpp")

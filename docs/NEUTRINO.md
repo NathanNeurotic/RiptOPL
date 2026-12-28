@@ -45,7 +45,7 @@ compatibility must be verified separately. No experimental archive is
 silently substituted.
 
 The original-disc path can send an MMCE GameID notification when the disc ID
-is available and **Send GameID on Launch** (off by default) is enabled for a
+is available and **Send GameID on Launch** (Both by default) is enabled for a
 slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
 a non-blocking warning and still notifies the card. The launch does not wait for
 the card to switch. ESR does not know the GameID until Neutrino initializes the
