@@ -898,6 +898,10 @@ static int thmIsLazyAttributeTex(unsigned int id)
         return 1;
     if (id >= PLAYERS_1 && id <= PLAYERS_4)
         return 1;
+    // The built-in theme has no MenuIcon, so its two largest pictures (usb.png and app.png, about a million
+    // pixels between them) are decoded only if something asks for them.
+    if (id == BDM_ICON || id == APP_ICON)
+        return 1;
     return 0;
 }
 
@@ -926,7 +930,7 @@ GSTEXTURE *thmGetTexture(unsigned int id)
 
     // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode, plus Korium Players)
     // are built-in ONLY (#213) and decoded lazily on first lookup (Info page), avoiding 37-41
-    // unused PNG decodes during boot and theme loads.
+    // unused PNG decodes during boot and theme loads. The built-in BDM and Apps icons likewise.
     if (gTheme->isBuiltin && !gTheme->isSplashOnly && thmIsLazyAttributeTex(id) && !gTheme->lazyTried[id]) {
         gTheme->lazyTried[id] = 1;
         thmLoadResource(txt, (int)id, NULL, GS_PSM_CT32, 1);
@@ -1720,6 +1724,8 @@ static int thmLoad(const char *themePath)
     // Customizable icons
     int customIndex = 0, customIndexCount = 0;
     for (i = BDM_ICON; i <= START_ICON; i++) {
+        if (newT->isBuiltin && thmIsLazyAttributeTex(i))
+            continue; // decoded on first use (thmGetTexture)
         if (thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault) >= 0 && i == INDEX_0)
             customIndex = 1;
     }

@@ -61,6 +61,7 @@ thm_load = extract_function(themes, "static int thmLoad(const char *themePath)")
 assert "if (themePath && newT->badgeSet)" in thm_load, "disk badge_set themes should still load badges eagerly"
 assert "if (!themePath || newT->badgeSet)" not in thm_load, "built-in attribute badges must not be eagerly decoded in thmLoad()"
 assert "if (!themePath) {\n        for (i = ELF_FORMAT;" not in thm_load, "built-in attribute badges must not be eagerly decoded in thmLoad()"
+assert "if (newT->isBuiltin && thmIsLazyAttributeTex(i))\n            continue;" in thm_load, "built-in usb.png/app.png must not be eagerly decoded in thmLoad()"
 
 # 3. Compiled host test for thmIsLazyAttributeTex + thmGetTexture
 lazy_fn = extract_function(themes, "static int thmIsLazyAttributeTex(unsigned int id)")
@@ -73,6 +74,9 @@ harness = r"""
 
 enum {
     LOAD0_ICON = 0,
+    BDM_ICON = 2,
+    USB_ICON = 3,
+    APP_ICON = 4,
     ELF_FORMAT = 10,
     VMODE_PAL = 20,
     PLAYERS_1 = 30,
@@ -151,6 +155,13 @@ int main(void)
     t.isSplashOnly = 0;
     assert(thmGetTexture(PLAYERS_1) == &t.textures[PLAYERS_1]);
     assert(loadCalls == 3);
+
+    // ...and the two large device icons the built-in theme never draws itself, but no other device icon.
+    assert(thmGetTexture(BDM_ICON) == &t.textures[BDM_ICON]);
+    assert(thmGetTexture(APP_ICON) == &t.textures[APP_ICON]);
+    assert(loadCalls == 5);
+    assert(thmGetTexture(USB_ICON) == NULL);
+    assert(loadCalls == 5);
     return 0;
 }
 """
