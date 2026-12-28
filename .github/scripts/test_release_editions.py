@@ -138,6 +138,14 @@ int main(int argc, char **argv)
             with zipfile.ZipFile(good_beta6_zip) as z:
                 packager.verify_udpfsbd_config(z)
 
+            # Keep the example in the header and remove just the active setting.
+            with zipfile.ZipFile(good_beta6_zip, "w") as z:
+                z.writestr("neutrino/config/dev9-hide.toml", "")
+                z.writestr("neutrino/config/bsd-udpfsbd.toml", staged.replace('\ndev9_use = "net"\n', '\n'))
+            with zipfile.ZipFile(good_beta6_zip) as z:
+                with self.assertRaises(ValueError):
+                    packager.verify_udpfsbd_config(z)
+
             bad_beta6_zip = Path(directory) / "bad-beta6.zip"
             with zipfile.ZipFile(bad_beta6_zip, "w") as z:
                 z.writestr("neutrino/config/dev9-hide.toml", "name = \"DEV9 hidden\"\n")

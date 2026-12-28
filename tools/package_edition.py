@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from types import SimpleNamespace
 import zipfile
 
@@ -158,13 +159,13 @@ def verify_udpfsbd_config(zipped):
     names = set(zipped.namelist())
     if "neutrino/config/bsd-udpfsbd.toml" not in names:
         raise ValueError("package is missing neutrino/config/bsd-udpfsbd.toml")
-    text = zipped.read("neutrino/config/bsd-udpfsbd.toml").decode("utf-8")
+    config = tomllib.loads(zipped.read("neutrino/config/bsd-udpfsbd.toml").decode("utf-8"))
     has_legacy = "neutrino/config/i_dev9_hidden.toml" in names
     has_beta6 = "neutrino/config/dev9-hide.toml" in names
     if not has_legacy and has_beta6:
-        if 'dev9_use = "net"' not in text or "i_dev9_hidden" in text:
+        if config.get("dev9_use") != "net" or config.get("depends") != ["i_bdm"]:
             raise ValueError("bsd-udpfsbd.toml does not match beta6+ DEV9 schema")
-    elif has_legacy and "i_dev9_hidden" not in text:
+    elif has_legacy and (config.get("depends") != ["i_bdm", "i_dev9_hidden"] or "dev9_use" in config):
         raise ValueError("bsd-udpfsbd.toml does not match legacy i_dev9_hidden schema")
 
 
