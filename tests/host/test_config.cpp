@@ -2,6 +2,7 @@
 // "key = value;"). Characterisation tests for read, write, format latch, merge and clone. These pin the
 // behaviour the planned Settings/ConfigSet rewrite must keep: files shared with wOPL/OPL-Launcher.
 #include <string>
+#include <vector>
 #include <string.h>
 #include "../../src/platform/util.cpp"
 #include "../../src/core/config.cpp"
@@ -164,6 +165,99 @@ int main()
     CHECK(num(dst, "compat") == 3);       // source wins on conflict
     CHECK(str(dst, "only_dst") == "x");   // keys only in dst survive
     CHECK(str(dst, "$Foo") == "bar baz"); // keys only in src are added
+
+    // ---- large sets (key index): same answers, order and output as the plain list walk ---------------
+    {
+        std::vector<std::pair<std::string, std::string> > model; // the list, in order
+        auto modelGet = [&](const std::string &k) -> std::string {
+            for (auto &kv : model)
+                if (kv.first == k)
+                    return kv.second;
+            return "<none>";
+        };
+        auto sameList = [&](config_set_t *set) {
+            size_t n = 0;
+            for (const config_value_t *it = set->entries(); it; it = it->next, n++)
+                if (n >= model.size() || model[n].first != it->key || model[n].second != it->val)
+                    return false;
+            return n == model.size();
+        };
+        config_set_t *big = configAlloc(CONFIG_GAME, NULL, (char *)(dir + "big.cfg").c_str());
+        unsigned int seed = 12345;
+        for (int step = 0; step < 6000; step++) {
+            seed = seed * 1103515245u + 12345u;
+            unsigned int r = (seed >> 8) % 100;
+            seed = seed * 1103515245u + 12345u;
+            std::string k = "key_" + std::to_string((seed >> 8) % 700);
+            std::string v = std::to_string(step);
+            if (r < 55) {
+                configSetStr(big, k.c_str(), v.c_str());
+                bool found = false;
+                for (auto &kv : model)
+                    if (kv.first == k) {
+                        kv.second = v;
+                        found = true;
+                        break;
+                    }
+                if (!found)
+                    model.push_back({k, v});
+            } else if (r < 65) {
+                CHECK(big->append(k.c_str(), v.c_str())); // duplicates: the first one wins lookups
+                model.push_back({k, v});
+            } else if (r < 85) {
+                CHECK(str(big, k.c_str()) == modelGet(k));
+            } else if (r < 99) {
+                CHECK(configRemoveKey(big, k.c_str()) == 1); // removes every copy
+                for (size_t i = 0; i < model.size();)
+                    if (model[i].first == k)
+                        model.erase(model.begin() + i);
+                    else
+                        i++;
+            } else if (step % 7 == 0) {
+                configClear(big);
+                model.clear();
+            }
+        }
+        CHECK(model.size() > CONFIG_INDEX_MIN_KEYS); // the run must end with an indexed set
+        CHECK(sameList(big));
+        for (int i = 0; i < 700; i++) {
+            std::string k = "key_" + std::to_string(i);
+            CHECK(str(big, k.c_str()) == modelGet(k));
+        }
+        std::string longKey(CONFIG_KEY_NAME_LEN + 4, 'x'); // stored truncated; never matches the full name
+        CHECK(configSetStr(big, longKey.c_str(), "1") != 0);
+        CHECK(str(big, longKey.c_str()) == "<none>");
+        CHECK(configRemoveKey(big, longKey.c_str()) == 1);
+        model.push_back({longKey.substr(0, CONFIG_KEY_NAME_LEN - 1), "1"});
+        CHECK(sameList(big));
+        config_set_t *bigClone = configClone(big);
+        CHECK(bigClone != NULL && sameList(bigClone));
+        for (int i = 0; i < 700; i++) {
+            std::string k = "key_" + std::to_string(i);
+            CHECK(str(bigClone, k.c_str()) == modelGet(k));
+        }
+        configFree(bigClone);
+        configFree(big);
+
+        // Removals mark slots instead of rebuilding: a set that drops below the index size keeps finding
+        // every key while the marked slots fill the table and force a rebuild.
+        config_set_t *churn = configAlloc(CONFIG_GAME, NULL, (char *)(dir + "churn.cfg").c_str());
+        for (int i = 0; i < 100; i++)
+            configSetStr(churn, ("k" + std::to_string(i)).c_str(), "v");
+        for (int round = 0; round < 400; round++) {
+            std::string k = "c" + std::to_string(round);
+            CHECK(configSetStr(churn, k.c_str(), k.c_str()) != 0);
+            CHECK(str(churn, k.c_str()) == k);
+            CHECK(configRemoveKey(churn, k.c_str()) == 1);
+            CHECK(str(churn, k.c_str()) == "<none>");
+            if (round == 10)
+                for (int i = 0; i < 90; i++)
+                    CHECK(configRemoveKey(churn, ("k" + std::to_string(i)).c_str()) == 1);
+        }
+        for (int i = 0; i < 100; i++)
+            CHECK(str(churn, ("k" + std::to_string(i)).c_str()) == (i < 90 ? "<none>" : "v"));
+        configFree(churn);
+    }
 
     // ---- VMC slot helpers ----------------------------------------------------------------------------
     char vmc[64];

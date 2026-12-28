@@ -242,6 +242,39 @@ static config_value_t *allocConfigItem(const char *key, const char *val)
     return it;
 }
 
+// Sets with fewer keys (game CFGs, network, last played) keep the plain list walk.
+#define CONFIG_INDEX_MIN_KEYS 64
+
+// The key index of a large set: an open-addressing table of list nodes, its mask in the same allocation so a
+// lookup on another thread reads table and mask from one pointer.
+struct config_index_t
+{
+    unsigned int mask;
+    config_value_t *slot[];
+};
+
+// A removed key's slot: the probe goes on past it, and it never matches (its key is never searched for:
+// lookups skip it by address).
+static config_value_t sConfigIndexRemoved;
+
+static unsigned int configKeyHash(const char *key)
+{
+    unsigned int h = 2166136261u;
+    for (size_t i = 0; i < CONFIG_KEY_NAME_LEN && key[i] != '\0'; i++)
+        h = (h ^ (unsigned char)key[i]) * 16777619u;
+    return h;
+}
+
+// Linear probing, filled in list order: the first slot that matches is the first matching list entry, so
+// duplicate keys resolve as before. A removal marks its slots, it never moves the others.
+static void configIndexPut(config_index_t *index, config_value_t *it)
+{
+    unsigned int i = configKeyHash(it->key) & index->mask;
+    while (index->slot[i] != NULL)
+        i = (i + 1) & index->mask;
+    index->slot[i] = it;
+}
+
 /// Low level key addition. Does not check for uniqueness.
 bool ConfigSet::append(const char *key, const char *val)
 {
@@ -253,11 +286,77 @@ bool ConfigSet::append(const char *key, const char *val)
     else
         tail_->next = it;
     tail_ = it;
+    indexAdd(it);
     return true;
+}
+
+void ConfigSet::indexAdd(config_value_t *it)
+{
+    count_++;
+    if (index_ != NULL && (indexUsed_ + 1) * 2 <= index_->mask + 1) {
+        indexUsed_++;
+        configIndexPut(index_, it);
+    } else if (index_ != NULL || count_ >= CONFIG_INDEX_MIN_KEYS) {
+        // Build (or double) the index at most half full. Out of memory just means the list walk.
+        unsigned int size = CONFIG_INDEX_MIN_KEYS * 4;
+        while (size < count_ * 2)
+            size *= 2;
+        indexRebuild(size);
+    }
+}
+
+// Fill a new table from the list, then swap it in: a lookup never sees a table half filled. The table it
+// replaces is kept until the next rebuild, as a lookup on another thread may still be walking it.
+void ConfigSet::indexRebuild(unsigned int size)
+{
+    config_index_t *index =
+        static_cast<config_index_t *>(calloc(1, sizeof(config_index_t) + size * sizeof(config_value_t *)));
+    indexUsed_ = 0;
+    if (index != NULL) {
+        index->mask = size - 1;
+        for (config_value_t *cur = head_; cur; cur = cur->next, indexUsed_++)
+            configIndexPut(index, cur);
+    }
+    free(indexRetired_);
+    indexRetired_ = index_;
+    index_ = index;
+}
+
+config_value_t *ConfigSet::indexFind(const config_index_t *index, const char *name)
+{
+    for (unsigned int i = configKeyHash(name) & index->mask;; i = (i + 1) & index->mask) {
+        config_value_t *val = index->slot[i];
+        if (val == NULL)
+            return NULL;
+        if (val != &sConfigIndexRemoved && strncmp(val->key, name, sizeof(val->key)) == 0)
+            return val;
+    }
+}
+
+// Mark every slot of key as removed, before its nodes are freed.
+void ConfigSet::indexRemove(const char *key)
+{
+    for (unsigned int i = configKeyHash(key) & index_->mask; index_->slot[i] != NULL; i = (i + 1) & index_->mask) {
+        config_value_t *val = index_->slot[i];
+        if (val != &sConfigIndexRemoved && strncmp(val->key, key, sizeof(val->key)) == 0)
+            index_->slot[i] = &sConfigIndexRemoved;
+    }
+}
+
+void ConfigSet::dropIndex()
+{
+    free(index_);
+    free(indexRetired_);
+    index_ = NULL;
+    indexRetired_ = NULL;
+    indexUsed_ = 0;
 }
 
 config_value_t *ConfigSet::find(const char *name) const
 {
+    const config_index_t *index = index_; // one read: another thread's rebuild swaps it
+    if (index != NULL)
+        return indexFind(index, name);
     for (config_value_t *val = head_; val; val = val->next) {
         if (strncmp(val->key, name, sizeof(val->key)) == 0)
             return val;
@@ -273,6 +372,8 @@ void ConfigSet::freeEntries()
         free(cur);
     }
     tail_ = NULL;
+    count_ = 0;
+    dropIndex();
 }
 
 bool ConfigSet::init(int type, const char *fileName, u32 uid)
@@ -281,6 +382,10 @@ bool ConfigSet::init(int type, const char *fileName, u32 uid)
     uid_ = uid;
     head_ = NULL;
     tail_ = NULL;
+    index_ = NULL;
+    indexRetired_ = NULL;
+    indexUsed_ = 0;
+    count_ = 0;
     filename_ = NULL;
     modified_ = 0;
     readMissing_ = false;
@@ -453,6 +558,11 @@ int ConfigSet::removeKey(const char *key)
 {
     if (!configKeyValidate(key))
         return 0;
+    if (index_ != NULL) {
+        if (find(key) == NULL)
+            return 1;
+        indexRemove(key);
+    }
 
     config_value_t *val = head_;
     config_value_t *prev = NULL;
@@ -467,6 +577,7 @@ int ConfigSet::removeKey(const char *key)
 
             config_value_t *next = val->next;
             free(val);
+            count_--;
             if (prev)
                 prev->next = next;
             else
