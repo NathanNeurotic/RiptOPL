@@ -20,6 +20,7 @@
 ---------------------------------------------------------------------------------------------------------------------------*/
 
 int gAudioInitialized = 0;
+static bool sAllVolumesPending = true; // audsrv (re)started since the last volume update: send them all
 
 /*--    General Audio    ------------------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------------*/
@@ -38,6 +39,7 @@ void audioInit(void)
             return;
         }
         gAudioInitialized = 1;
+        sAllVolumesPending = true;
     }
 }
 
@@ -60,7 +62,7 @@ void audioEnd(void)
     sfxResetState();
 }
 
-void audioSetVolume(void)
+void audioSetVolume(bool sfx, bool bootSnd, bool bgm)
 {
     int i;
 
@@ -68,11 +70,18 @@ void audioSetVolume(void)
         LOG("AUDIO: %s: ERROR: not initialized!\n", __FUNCTION__);
         return;
     }
+    if (sAllVolumesPending)
+        sfx = bootSnd = bgm = true;
+    sAllVolumesPending = false;
 
-    for (i = 1; i < SFX_COUNT; i++)
-        audsrv_adpcm_set_volume(i, gSFXVolume);
+    if (sfx) {
+        for (i = 1; i < SFX_COUNT; i++)
+            audsrv_adpcm_set_volume(i, gSFXVolume);
 
-    sfxSetCursorChannelsVolume(gSFXVolume);
-    audsrv_adpcm_set_volume(0, gBootSndVolume);
-    audsrv_set_volume(gBGMVolume);
+        sfxSetCursorChannelsVolume(gSFXVolume);
+    }
+    if (bootSnd)
+        audsrv_adpcm_set_volume(0, gBootSndVolume);
+    if (bgm)
+        audsrv_set_volume(gBGMVolume);
 }

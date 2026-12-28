@@ -16,7 +16,8 @@ enum SFX {
 
 void audioInit(void);
 void audioEnd(void);
-void audioSetVolume(void);
+// Applies the volumes passed as true: one audsrv RPC per channel they cover.
+void audioSetVolume(bool sfx = true, bool bootSnd = true, bool bgm = true);
 
 int sfxInit(int bootSnd);
 int sfxIsLoaded(void);
