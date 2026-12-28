@@ -25,22 +25,24 @@ static bool sAllVolumesPending = true; // audsrv (re)started since the last volu
 /*--    General Audio    ------------------------------------------------------------------------------------------------------
 -----------------------------------------------------------------------------------------------------------------------------*/
 
-void audioInit(void)
+int audioInit(void)
 {
     bgmInitLock();
     if (!gAudioInitialized) {
         if (sysLoadAudioModules() < 0) {
             LOG("AUDIO: Failed to load audio IOP modules\n");
-            return;
+            return 0;
         }
         if (audsrv_init() != 0) {
             LOG("AUDIO: Failed to initialize audsrv\n");
             LOG("AUDIO: Audsrv returned error string: %s\n", audsrv_get_error_string());
-            return;
+            return 0;
         }
         gAudioInitialized = 1;
         sAllVolumesPending = true;
+        return 1;
     }
+    return 0;
 }
 
 void audioEnd(void)

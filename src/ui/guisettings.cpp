@@ -2164,8 +2164,9 @@ static void guiSetAudioSettingsState(void)
     diaGetInt(diaAudioConfig, CFG_BOOT_SND_VOLUME, &gBootSndVolume);
     diaGetInt(diaAudioConfig, CFG_BGM_VOLUME, &gBGMVolume);
     diaGetString(diaAudioConfig, CFG_DEFAULT_BGM_PATH, gDefaultBGMPath, sizeof(gDefaultBGMPath));
+    int audioStarted = 0;
     if (gEnableSFX || gEnableBootSND || gEnableBGM) {
-        audioInit();
+        audioStarted = audioInit();
         if (gEnableSFX && !sfxIsLoaded())
             sfxInit(0);
     }
@@ -2177,7 +2178,8 @@ static void guiSetAudioSettingsState(void)
     audioSetVolume(toggled || gSFXVolume != sfxVolume, toggled || gBootSndVolume != bootSndVolume,
                    toggled || gBGMVolume != bgmVolume);
 
-    if (music && gEnableBGM && !isBgmPlaying())
+    // and when audsrv has just come up, as music cannot have started without it
+    if ((music || audioStarted) && gEnableBGM && !isBgmPlaying())
         bgmStart();
 }
 

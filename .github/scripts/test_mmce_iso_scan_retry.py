@@ -35,7 +35,9 @@ for where, needle in (('resetState', '    ulSizePrev = -2;\n    isoScanRetries =
                       ('card removal', '        slot->ps1ScanRetries = 0;\n        slot->isoScanRetries = 0;\n        slot->themesLoaded = 0;'),
                       ('Refresh/L3', '        slot->ps1ScanRetries = 0;\n        slot->isoScanRetries = 0;\n        slot->folderRetries = 0;'),
                       ('delete', 'slot->gameCount, id);\n    slot->ulSizePrev = -2;\n    slot->isoScanRetries = 0;'),
-                      ('rename', 'slot->gameCount, id, newName);\n    slot->ulSizePrev = -2;\n    slot->isoScanRetries = 0;')):
+                      ('rename', 'slot->gameCount, id, newName);\n    slot->ulSizePrev = -2;\n    slot->isoScanRetries = 0;'),
+                      # A peer slot's probe can see the removal first: the next card's first reads are not retries.
+                      ('peer-probe removal', '            ps1ScanFailed = 0;\n            ps1ScanRetries = 0;\n            isoScanRetries = 0;\n            prefix[0] = \'\\0\';')):
     if needle not in src:
         failures.append('isoScanRetries must be re-armed on %s' % where)
 

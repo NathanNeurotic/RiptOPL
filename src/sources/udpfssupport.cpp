@@ -806,11 +806,14 @@ int UdpfsSource::update(item_list_t *itemList)
     } else if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         // Neutrino cannot launch USBExtreme parts. A failed scan keeps the last-good library.
         sbListCacheFirstRead(itemList->mode, GLC_UDPFS);
+        const int isoWasScanned = gUdpfsSupport.isoScanned_;
         if (sbReadList(&gUdpfsSupport.games_, udpfsPrefix, folderGetSub(itemList->mode), NULL, &gUdpfsSupport.gameCount_) < 0) {
             gUdpfsSupport.isoScanned_ = 0;
         } else {
             reached = 1;
             gUdpfsSupport.isoScanned_ = answeredBefore;
+            if (!isoWasScanned)
+                udpfsPs1RetryPass = 0; // a CD/DVD list that reads again rebuilds APPS
         }
     }
     // Only a readable CD/DVD scan proves the server answered. A share without those folders, or the PS1

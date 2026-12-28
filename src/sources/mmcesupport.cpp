@@ -396,6 +396,10 @@ void MmceSlotState::probePresence(bool poll)
             present = 0;
             ps1Scanned = 0; // even a peer-slot presence probe must retire reuse eligibility
             ps2Scanned = 0;
+            // and the retry budgets: the next card's first reads are not retries (mmceLastPassWasRetry)
+            ps1ScanFailed = 0;
+            ps1ScanRetries = 0;
+            isoScanRetries = 0;
             prefix[0] = '\0';
         } else {
             // Still present. Rebuild prefix from CURRENT gMMCEPrefix so prefix changes apply immediately.
@@ -844,7 +848,8 @@ int MmceSource::needsUpdate(item_list_t *itemList)
         }
     }
 
-    slot->retryPass = result ? 0 : retry;
+    // bit 2: the CD/DVD list was unread when the pass started, so a pass that reads it is not spared
+    slot->retryPass = result || !retry ? 0 : retry | (slot->ulSizePrev == -2 ? 4 : 0);
     return result || retry;
 }
 
@@ -852,7 +857,7 @@ int mmceLastPassWasRetry(item_list_t *itemList)
 {
     const MmceSlotState *slot = mmceSlotStateOf(itemList);
     return slot->retryPass != 0 && slot->prefix[0] != '\0' && (!(slot->retryPass & 1) || slot->ps1ScanFailed) &&
-           (!(slot->retryPass & 2) || slot->ulSizePrev == -2);
+           (!(slot->retryPass & 6) || slot->ulSizePrev == -2);
 }
 
 int MmceSource::update(item_list_t *itemList)
