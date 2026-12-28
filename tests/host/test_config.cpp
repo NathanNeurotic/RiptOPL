@@ -362,6 +362,23 @@ int main()
         CHECK(configGetByType(CONFIG_OPL)->modified());
         CHECK(configGetByType(CONFIG_NETWORK)->modified());
         rmdir((failDir + "conf_network.cfg").c_str());
+
+        // A save that fails half way goes on at the next home, which can hold older files. What was
+        // already written at the first home must be written there too.
+        const std::string nextDir = dir + "next_home/";
+        mkdir(nextDir.c_str(), 0700);
+        writeFixture(nextDir + "conf_network.cfg", CONFIG_NET_PS2_IP "=192.168.1.1\n");
+        mkdir((failDir + CONFIG_OPL_FILENAME).c_str(), 0700); // now the main file is the blocked one
+        CHECK(configWriteMulti(CONFIG_OPL | CONFIG_NETWORK) == 0);
+        CHECK(slurp(failDir + "conf_network.cfg").find("192.168.1.77") != std::string::npos);
+        configSetMove(nextDir.c_str());
+        CHECK(configWriteMulti(CONFIG_OPL | CONFIG_NETWORK) == 2);
+        CHECK(slurp(nextDir + "conf_network.cfg").find("192.168.1.77") != std::string::npos);
+        unlink((nextDir + "conf_network.cfg").c_str());
+        unlink((nextDir + CONFIG_OPL_FILENAME).c_str());
+        rmdir(nextDir.c_str());
+        unlink((failDir + "conf_network.cfg").c_str());
+        rmdir((failDir + CONFIG_OPL_FILENAME).c_str());
         rmdir(failDir.c_str());
 
         unlink((bootDir + CONFIG_OPL_FILENAME).c_str());

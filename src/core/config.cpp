@@ -1822,8 +1822,8 @@ int configReadMulti(int types)
 
 int configWriteMulti(int types)
 {
-    int result = 0, index;
-    int companionFailed = 0;
+    int result = 0, index, pending = 0;
+    bool failed = false;
 
     // Write companion sets before CONFIG_OPL so a failed first-run migration save
     // cannot commit the master file ahead of an unpersisted network/apps set and
@@ -1831,22 +1831,31 @@ int configWriteMulti(int types)
     for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
         config_set_t *configSet = &configFiles[index];
 
-        if ((configSet->type() & types) && configSet->type() != CONFIG_OPL) {
-            int ok = configWrite(configSet);
-            result += ok;
-            if (!ok)
-                companionFailed = 1;
-        }
+        if (!(configSet->type() & types))
+            continue;
+        if (configSet->modified())
+            pending |= configSet->type();
+        if (configSet->type() == CONFIG_OPL)
+            continue;
+        if (configWrite(configSet))
+            result++;
+        else
+            failed = true;
     }
-
-    // Discovery retries use a positive count as success, including unchanged sets.
-    if (companionFailed)
-        return 0;
-    if (types & CONFIG_OPL) {
-        if (!configWrite(configGetByType(CONFIG_OPL)))
-            return 0;
-        result++;
+    if (!failed && (types & CONFIG_OPL)) {
+        if (configWrite(configGetByType(CONFIG_OPL)))
+            result++;
+        else
+            failed = true;
     }
+    if (!failed)
+        return result; // discovery takes a positive count as success, unchanged sets included
 
-    return result;
+    // Discovery goes on at another home, which can hold older files: a change written here is still to be
+    // written there.
+    for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
+        if (configFiles[index].type() & pending)
+            configFiles[index].markModified();
+    }
+    return 0;
 }
