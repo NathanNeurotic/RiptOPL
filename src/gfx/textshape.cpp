@@ -387,6 +387,10 @@ const char *txtShape(const char *in, char *out, int size, int reorder)
 
     if (in == NULL || out == NULL || size <= 0)
         return NULL;
+    for (s = in; *s && (uint8_t)*s < 0xD6; s++) // txtRtlChar's letters (from U+0590) begin with a byte from 0xD6
+        ;
+    if (!*s) // so most text ends here, and this runs for every string of every frame
+        return NULL;
     for (s = in; *s;) {
         int b = txtNext(s, &c);
         if (b <= 0)

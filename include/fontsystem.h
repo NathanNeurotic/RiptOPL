@@ -94,7 +94,9 @@ private:
     // Per-call glyph-run state shared by renderString and its helpers (RTL runs continue with it).
     struct GlyphRun
     {
-        rm_quad_t quad;
+        GSTEXTURE *txt = NULL; // the atlas of the letters collected so far
+        u64 color;
+        int count = 0; // their corners
         uint32_t codepoint, state;
         FT_Bool use_kerning;
         FT_UInt glyph_index, previous;
@@ -114,6 +116,7 @@ private:
     int glyphAtlasPlace(font_t *font, fnt_glyph_cache_entry_t *glyph);
     fnt_glyph_cache_entry_t *cacheGlyph(font_t *font, uint32_t gid);
     void updateAspectRatioLocked();
+    void flushGlyphs(GlyphRun &run);
     void renderGlyph(GlyphRun &run, fnt_glyph_cache_entry_t *glyph, int pen_x, int pen_y);
 #ifdef __RTL
     void renderSubRTL(GlyphRun &run, font_t *font, const char *startRTL, const char *string, fnt_glyph_cache_entry_t *glyph, int x, int y);

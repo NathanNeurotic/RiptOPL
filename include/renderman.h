@@ -95,7 +95,12 @@ void rmUnloadTexture(GSTEXTURE *txt);
 void rmReleaseTexture(GSTEXTURE *txt);
 
 
-void rmDrawQuad(rm_quad_t *q);
+/** One corner of a sprite for rmDrawSprites: its place on the display and in the texture, both in pixels. */
+GSPRIMUVPOINTFLAT rmCorner(const GSTEXTURE *txt, float x, float y, float u, float v);
+
+/** Draws sprites (two corners each) of one texture with alpha, in one colour: the texture is bound and the GS set up
+ * once for all of them. */
+void rmDrawSprites(GSTEXTURE *txt, u64 color, const GSPRIMUVPOINTFLAT *corners, int count);
 
 /** Queues a specified pixmap (tinted with colour) to be rendered on specified position.
  * Place and size are in 640x480 design units. A fractional value lands on the nearest display pixel below it, so

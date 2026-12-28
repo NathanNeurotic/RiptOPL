@@ -243,9 +243,32 @@ void BgmPlayer::threadMain(void *arg)
     playing_ = 0;
 }
 
+// Decodes the next piece of the track to 16-bit samples, with ov_read()'s results. ov_read() rounds each sample in double
+// precision, which the EE has only in software: that was almost half of the processor time the music took.
+static int bgmDecode(OggVorbis_File *file, int channels, char *out, int size)
+{
+    float **pcm;
+    int link;
+    const int samples = ov_read_float(file, &pcm, size / (channels * 2), &link);
+    if (samples <= 0)
+        return samples;
+
+    const int given = ov_info(file, -1)->channels; // a chained file can change it between two reads
+    for (int c = 0; c < channels; c++) {
+        const float *in = pcm[c < given ? c : 0];
+        s16 *pos = reinterpret_cast<s16 *>(out) + c;
+        for (int i = 0; i < samples; i++, pos += channels) {
+            const int value = static_cast<int>(in[i] * 32768.0f + 32768.5f); // above zero, where the cast rounds down
+            *pos = (value < 0 ? 0 : value > 65535 ? 65535 : value) - 32768;
+        }
+    }
+    return samples * channels * 2;
+}
+
 void BgmPlayer::ioThreadMain(void *arg)
 {
-    int decodeTotal, bitStream, emptyReads = 0;
+    int decodeTotal, emptyReads = 0;
+    const int channels = ov_info(vorbisFile_, -1)->channels;
 
     bgmIoThreadRunning = 1;
     do {
@@ -257,7 +280,7 @@ void BgmPlayer::ioThreadMain(void *arg)
         decodeTotal = BGM_RING_BUFFER_SIZE;
         int bufferPtr = 0;
         do {
-            int ret = ov_read(vorbisFile_, bgmBuffer_[wrPtr_] + bufferPtr, decodeTotal, 0, 2, 1, &bitStream);
+            int ret = bgmDecode(vorbisFile_, channels, bgmBuffer_[wrPtr_] + bufferPtr, decodeTotal);
             if (ret > 0) {
                 bufferPtr += ret;
                 decodeTotal -= ret;

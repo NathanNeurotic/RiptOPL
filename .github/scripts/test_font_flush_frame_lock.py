@@ -18,6 +18,9 @@ Compile the production FontSystem loaders against a stub GUI/renderer that model
  - the slow file read stays OUTSIDE the GUI lock (the splash keeps drawing while a font is read);
  - release() takes no GUI lock of its own: thmFree calls it already holding the lock.
 The "before" control strips only the fix from the same production code and must fail.
+
+Last, text goes to the GS in lists of letters. Binding the atlas and setting the GS up for every single letter took a
+third of the time the menu needs for a frame, and the covers load in the processor time that is left.
 """
 from pathlib import Path
 import re
@@ -211,4 +214,76 @@ with tempfile.TemporaryDirectory(prefix='font-flush-frame-lock-') as folder:
         if name == 'before' and before == production:
             print('FAIL: the font loaders take no FontFrameScope (GUI lock) around their atlas flush')
             sys.exit(1)
-print('PASS: font loads flush glyph atlases under the GUI lock without flipping to an empty frame; the file read stays outside it; release() does not re-lock; the before-control is caught')
+
+# Every renderString hands over its last letters before it lets go of the font.
+draws = [source[m.start():source.index('\n}\n', m.start())] for m in re.finditer(r'^int FontSystem::renderString\(', source, re.M)]
+if len(draws) != 2 or not all('    flushGlyphs(run);\n    unlock();\n    return ' in d for d in draws):
+    print('FAIL: renderString leaves letters undrawn')
+    sys.exit(1)
+letters = source[source.index('static GSPRIMUVPOINTFLAT glyphCorners['):source.index('static int fntTopAlignedBaseline(')]
+with tempfile.TemporaryDirectory(prefix='font-letter-lists-') as folder:
+    cpp, exe = Path(folder) / 'letters.cpp', Path(folder) / 'letters'
+    cpp.write_text(r'''
+#include <cassert>
+#include <cstdio>
+#include <vector>
+typedef unsigned long long u64;
+struct GSTEXTURE { int id; };
+struct GSPRIMUVPOINTFLAT { float x, y, u, v; };
+struct Drawn { GSTEXTURE *txt; u64 color; GSPRIMUVPOINTFLAT ul, br; };
+static std::vector<Drawn> drawn;
+static int lists;
+static GSPRIMUVPOINTFLAT rmCorner(const GSTEXTURE *, float x, float y, float u, float v) { return {x, y, u, v}; }
+static void rmDrawSprites(GSTEXTURE *txt, u64 color, const GSPRIMUVPOINTFLAT *corners, int count)
+{
+    assert(count > 0 && count % 2 == 0);
+    lists++;
+    for (int i = 0; i < count; i += 2)
+        drawn.push_back({txt, color, corners[i], corners[i + 1]});
+}
+struct Place { int x, y; };
+struct Atlas { GSTEXTURE surface; GSTEXTURE *texture() { return &surface; } };
+struct fnt_glyph_cache_entry_t { Place *allocation; Atlas *atlas; int ox, oy, width, height; };
+struct FontSystem {
+    struct GlyphRun { GSTEXTURE *txt = NULL; u64 color; int count = 0; };
+    void flushGlyphs(GlyphRun &run);
+    void renderGlyph(GlyphRun &run, fnt_glyph_cache_entry_t *glyph, int pen_x, int pen_y);
+};
+''' + letters + r'''
+int main()
+{
+    FontSystem fonts;
+    FontSystem::GlyphRun run;
+    Atlas first{{1}}, second{{2}};
+    Place place{100, 40};
+    fnt_glyph_cache_entry_t letter{&place, &first, 2, -9, 11, 13}, space{NULL, &first, 0, 0, 0, 0}, other{&place, &second, 0, 0, 5, 6};
+    run.color = 0x80808080;
+    fonts.flushGlyphs(run);
+    assert(lists == 0); // an empty text draws nothing
+    for (int i = 0; i < 20; i++) {
+        fonts.renderGlyph(run, &letter, i * 10, 200);
+        fonts.renderGlyph(run, &space, i * 10 + 5, 200);
+    }
+    fonts.flushGlyphs(run);
+    assert(lists == 1 && drawn.size() == 20); // a line is one list
+    for (int i = 0; i < 20; i++) {
+        const Drawn &d = drawn[i];
+        assert(d.txt == &first.surface && d.color == 0x80808080);
+        assert(d.ul.x == i * 10 + 2 && d.ul.y == 191 && d.br.x == i * 10 + 13 && d.br.y == 204);
+        assert(d.ul.u == 100 && d.ul.v == 40 && d.br.u == 111 && d.br.v == 53);
+    }
+    // Longer than the room for corners, and on into another atlas: every letter once, in its order, from its own atlas.
+    drawn.clear();
+    for (int i = 0; i < 100; i++)
+        fonts.renderGlyph(run, i < 70 ? &letter : &other, i, 0);
+    fonts.flushGlyphs(run);
+    fonts.flushGlyphs(run);
+    assert(drawn.size() == 100 && lists <= 1 + 5);
+    for (int i = 0; i < 100; i++)
+        assert(drawn[i].txt == (i < 70 ? &first : &second)->texture() && drawn[i].ul.x == (i < 70 ? i + 2 : i));
+    return 0;
+}
+''', encoding='utf-8')
+    subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(cpp), '-o', str(exe)], check=True)
+    subprocess.run([str(exe)], check=True)
+print('PASS: font loads flush glyph atlases under the GUI lock without flipping to an empty frame; the file read stays outside it; release() does not re-lock; the before-control is caught; a line of text is one list')

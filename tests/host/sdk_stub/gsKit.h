@@ -1,6 +1,7 @@
 #pragma once
 typedef struct { int Width, Height, PSM; void *Mem; int VramClut; void *Clut; int ClutPSM; int ClutStorageMode; int Filter; int Vram; } GSTEXTURE;
 typedef struct { int Width, Height; } GSGLOBAL;
+typedef struct { unsigned long long uv[2], xyz2[2]; } GSPRIMUVPOINTFLAT;
 // Constants and helpers the atlas/fntsys code needs (values only matter to the host tests).
 #define GS_PSM_CT32 0
 #define GS_PSM_CT24 1
