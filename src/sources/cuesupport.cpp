@@ -721,8 +721,23 @@ static int cueSettingsHaveValue(const cue_setting_t *want, int wantCount)
     return 0;
 }
 
-// Does this settings.txt text send Ember's Exit Game to an APA path (hdd0:/hdd1:)? The last
-// "exit path" line wins. Ember reads it once, console-wide: a per-game file cannot set it.
+// A network read may return just the data preceding an error. Never use
+// that prefix alone to choose an exit device or rewrite the settings.
+static int cueReadSettings(int fd, char *text, int limit)
+{
+    int len = 0;
+    while (len < limit) {
+        int n = read(fd, text + len, limit - len);
+        if (n < 0)
+            return -1;
+        if (n == 0)
+            break;
+        len += n;
+    }
+    return len;
+}
+
+// Ember takes the last occurrence of any of the three global exit keys.
 static int cueSettingsExitPathIsApa(const char *text, int len)
 {
     int start = 0, apa = 0;
@@ -731,7 +746,9 @@ static int cueSettingsExitPathIsApa(const char *text, int len)
         int end = start;
         while (end < len && text[end] != '\n')
             end++;
-        if (cueLineSetsKey(&text[start], end - start, "exit path")) {
+        if (cueLineSetsKey(&text[start], end - start, "exit path") ||
+            cueLineSetsKey(&text[start], end - start, "exit_path") ||
+            cueLineSetsKey(&text[start], end - start, "exitpath")) {
             const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
             while (v < &text[end] && (*v == ' ' || *v == '\t'))
                 v++;
@@ -760,7 +777,7 @@ int cueEmberExitPathIsApa(const char *emberElf)
     if (fd < 0)
         return 0;
     text = (char *)malloc(CUE_SETTINGS_MAX);
-    len = (text != NULL) ? read(fd, text, CUE_SETTINGS_MAX) : -1;
+    len = (text != NULL) ? cueReadSettings(fd, text, CUE_SETTINGS_MAX) : -1;
     close(fd);
     apa = len > 0 && cueSettingsExitPathIsApa(text, len);
     free(text);
@@ -804,7 +821,7 @@ static int cueRewriteSettingsFile(const char *path, const cue_setting_t *want, i
     fd = open(path, O_RDONLY);
     if (fd >= 0) {
         existed = 1;
-        len = read(fd, before, CUE_SETTINGS_MAX + 1);
+        len = cueReadSettings(fd, before, CUE_SETTINGS_MAX + 1);
         close(fd);
         if (len < 0) {
             LOG("[CUE] cannot read %s -- left untouched\n", path);

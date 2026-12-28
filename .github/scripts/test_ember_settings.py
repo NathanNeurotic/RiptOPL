@@ -370,8 +370,22 @@ cue_c = read('src/sources/cuesupport.cpp')
 
 REWRITE_HARNESS = r'''
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+
+#define CUE_SETTINGS_MAX 8191
+#define EMBER_SETTINGS_NAME "settings.txt"
+#define open(path, flags) 1
+#define close(fd) ((void)0)
+static int chunk, failRead;
+static int read(int fd, char *buf, int size)
+{
+    const char *parts[] = {"exit path: hdd0:__system:pfs:/x.elf\n", "exit path: mc0:/BOOT.ELF\n", ""};
+    if (chunk && failRead)
+        return -1;
+    return snprintf(buf, size, "%s", parts[chunk++]);
+}
 
 #define EMBER_SETTING_UNSET -1
 typedef struct
@@ -444,6 +458,9 @@ int main(void)
             {"menu: on\r\nExit Path :HDD0:__common:pfs:/OPL.ELF\r\n", 1},
             {"exit path: mass0:/Ember/RIPT109.ELF\n", 0},
             {"exit path: hdd1:__common:pfs:/BOOT.ELF", 1},
+            {"exit_path: hdd0:__system:pfs:/x.elf", 1},
+            {"exitpath: HDD1:__common:pfs:/x.elf", 1},
+            {"exit path: hdd0:__system:pfs:/x.elf\nexit_path: mass0:/BOOT.ELF", 0},
             {"exit path: hddbackup/BOOT.ELF\n", 0},
             {"exit path: hdd10:__common:pfs:/BOOT.ELF\n", 0},
             {"exit path: hdd0:\r\n", 0},
@@ -459,6 +476,13 @@ int main(void)
                 fails++;
             }
         }
+        for (failRead = 0; failRead <= 1; failRead++) {
+            chunk = 0;
+            if (cueEmberExitPathIsApa("mass0:/EMBER/ember.elf")) {
+                printf("FAIL classified an incomplete exit path read (error=%d)\n", failRead);
+                fails++;
+            }
+        }
     }
 
     if (!fails)
@@ -471,7 +495,9 @@ rewrite_functions = ''.join(function_text(cue_c, 'src/sources/cuesupport.cpp', s
     'static int cueLineSetsKey(',
     'static int cueRewriteSettings(',
     'static void cueWantSetting(',
+    'static int cueReadSettings(',
     'static int cueSettingsExitPathIsApa(',
+    'int cueEmberExitPathIsApa(',
 ))
 if rewrite_functions.count('{') >= 4:
     compile_and_run('ember_rewrite', REWRITE_HARNESS.replace('@FUNCTIONS@', rewrite_functions))
