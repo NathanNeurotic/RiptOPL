@@ -273,11 +273,24 @@ int main()
 
         // Explicit path reader: blank file (POPSTARTER DHCP) returns 0 without clobbering ps2_ip; valid file loads.
         const std::string sysConfIp = dir + "SYS_IPCONFIG.DAT";
+        config_set_t *net = configGetByType(CONFIG_NETWORK);
+        const std::string netPath = net->filename();
+        // Fail a refill after complete lines, as in a card removed mid-read.
+        const char rejected[] = CONFIG_NET_PS2_DHCP "=1\n" CONFIG_NET_UDPFS_IP_ADDR "=10.0.0.9\npartial";
+        file_buffer_t *broken = openFileBufferBuffer(0, rejected, sizeof(rejected) - 1);
+        CHECK(broken != NULL);
+        broken->fd = open(ipPath.c_str(), O_RDWR | O_CREAT | O_TRUNC, 0600);
+        CHECK(broken->fd >= 0 && close(broken->fd) == 0);
+        CHECK(!configReadFileBuffer(broken, net) && broken->readError);
+        closeFileBuffer(broken);
+        unlink(ipPath.c_str());
+        CHECK(num(net, CONFIG_NET_PS2_DHCP) == 1);
         {
             FILE *empty = fopen(sysConfIp.c_str(), "wb");
             fclose(empty);
             CHECK(configReadLegacyIPFrom(sysConfIp.c_str()) == 0);
             CHECK(ps2_ip[3] == 20);
+            CHECK(num(net, CONFIG_NET_PS2_DHCP) == 1); // failed seed changes nothing
         }
         {
             FILE *valid = fopen(sysConfIp.c_str(), "wb");
@@ -286,6 +299,9 @@ int main()
             CHECK(configReadLegacyIPFrom(sysConfIp.c_str()) == 1);
             CHECK(ps2_ip[3] == 79 && ps2_gateway[3] == 1);
             CHECK(str(&configFiles[CONFIG_INDEX_NETWORK], CONFIG_NET_PS2_IP) == "192.168.1.79");
+            CHECK(num(net, CONFIG_NET_PS2_DHCP) == -999);
+            CHECK(str(net, CONFIG_NET_UDPFS_IP_ADDR) == "<none>");
+            CHECK(netPath == net->filename());
         }
         unlink(sysConfIp.c_str());
     }
@@ -321,7 +337,13 @@ int main()
         CHECK(std::string(configGetHomePath()) == bootDir);
         CHECK(std::string(configGetByType(CONFIG_NETWORK)->filename()) == woplPath);
         CHECK(std::string(configGetByType(CONFIG_OPL)->filename()) == bootDir + CONFIG_OPL_FILENAME);
+        CHECK(configWriteMulti(CONFIG_OPL | CONFIG_NETWORK) == 2);
+        CHECK(slurp(bootDir + CONFIG_OPL_FILENAME).find("enable_write=1") != std::string::npos);
+        CHECK(slurp(mcDir + CONFIG_OPL_FILENAME) == "enable_write=1\n");
+        CHECK(slurp(bootDir + "conf_network.cfg") == "<missing>");
+        CHECK(slurp(woplPath) == "ps2_ip_addr = \"192.168.1.55\";\n");
 
+        unlink((bootDir + CONFIG_OPL_FILENAME).c_str());
         unlink((bootDir + "wopl_network.cfg").c_str());
         unlink((mcDir + CONFIG_OPL_FILENAME).c_str());
         rmdir(bootDir.c_str());

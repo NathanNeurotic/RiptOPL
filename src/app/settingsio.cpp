@@ -1070,18 +1070,16 @@ int tryAlternateDevice(int types)
     // gBootDir so the first save writes beside the ELF (deferred network boots keep the card home).
     if (gBootDir[0] != '\0') {
         int homeLeftOnCard = 0;
-        int initialValue = value;
-        int moved = types & ~initialValue;
+        int moved = types & ~value;
         int missing = moved;
         int preferred = preferredMcSlot();
         if (missing && preferred >= 0) {
-            int slots[2] = {preferred == 1 ? 1 : 0, preferred == 1 ? 0 : 1};
             char deferredHome[16] = {0};
             int probed = 0;
 
             for (int i = 0; i < 2 && missing; i++) {
                 char mcHome[16];
-                snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", slots[i]);
+                snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", preferred ^ i);
                 DIR *mcDir = opendir(mcHome);
                 if (mcDir == NULL)
                     continue;
@@ -1696,10 +1694,9 @@ int configReadSysConfIP(void)
     if (preferred < 0)
         return 0;
 
-    int slots[2] = {preferred == 1 ? 1 : 0, preferred == 1 ? 0 : 1};
     for (int i = 0; i < 2; i++) {
         char path[32];
-        snprintf(path, sizeof(path), "mc%d:/SYS-CONF/IPCONFIG.DAT", slots[i]);
+        snprintf(path, sizeof(path), "mc%d:/SYS-CONF/IPCONFIG.DAT", preferred ^ i);
         if (configReadLegacyIPFrom(path)) {
             LOG("CONFIG imported network address from %s\n", path);
             return 1;

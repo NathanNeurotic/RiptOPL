@@ -770,7 +770,11 @@ int configReadLegacyIPFrom(const char *path)
     if (path == NULL || path[0] == '\0')
         return 0;
 
-    int fd = openFile((char *)path, O_RDONLY);
+    // openFile resolves mc?: in place. Never let it edit the caller's path.
+    char filename[sizeof(legacyNetConfigPath)];
+    if (snprintf(filename, sizeof(filename), "%s", path) >= (int)sizeof(filename))
+        return 0;
+    int fd = openFile(filename, O_RDONLY);
     if (fd >= 0) {
         char ipconfig[256];
         // Read directly rather than seeking to SEEK_END: mmceman does not implement
@@ -799,6 +803,9 @@ int configReadLegacyIPFrom(const char *path)
         }
 
         configSet = &configFiles[CONFIG_INDEX_NETWORK];
+        // A failed network read can leave complete keys before the I/O error.
+        // Only a valid seed replaces them. Keep the selected save filename.
+        configClear(configSet);
 
         snprintf(temp, sizeof(temp), "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
         configSetStr(configSet, CONFIG_NET_PS2_IP, temp);
