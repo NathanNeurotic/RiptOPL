@@ -985,7 +985,13 @@ void menuDeferredUpdate(void *data)
         // (an apps refresh calls loadFavourites), looping forever once favNeedsUpdate fires.
         // A BDM PS1 retry pass (only the PS1 folders re-read) cannot change APPS either. Without this,
         // each retry -- up to BDM_PS1_SCAN_RETRY_MAX per device -- re-walked every device's APPS folder.
-        int ps1RetryOnly = (curMode >= BDM_MODE && curMode <= BDM_MODE_LAST && bdmLastPassWasPs1Retry(mod->support));
+        // MMCE, SMB/NFS and UDPFS retries of a list that failed to read are spared the same way while the
+        // list still fails; one that now reads still rebuilds APPS, as the device may have been unreadable
+        // when APPS last looked at it.
+        int ps1RetryOnly = (curMode >= BDM_MODE && curMode <= BDM_MODE_LAST && bdmLastPassWasPs1Retry(mod->support)) ||
+                           (isMmceMode(curMode) && mmceLastPassWasRetry(mod->support)) ||
+                           (curMode == ETH_MODE && ethLastPassWasPs1Retry()) ||
+                           (curMode == UDPFS_MODE && udpfsLastPassWasPs1Retry());
         if (curMode != APP_MODE && curMode != FAV_MODE && !viewFlip && !ps1RetryOnly) {
             gShouldAppsUpdate = 1;
 
