@@ -9,6 +9,10 @@
 === Changelog ===
 
 ==== Unreleased ====
+* Ember 0.81 (Gageformer/Ember, v0.81) is packed: real PS2, PS1 and MMCE memory cards, faster games and movies, true 480p for 480i screens and cleaner exits. If you update only RiptOPL, copy the new EMBER/ember.elf to your drives too.
+* Ember's other settings are in RiptOPL. Settings > PS1 Games > Ember gets Deinterlacing, Deflicker, 24-bit (dark) shading, Memory Cards, the Menu buttons, an IGR Path (what Exit Game starts, such as RiptOPL) and a Start-up Log. Ember Game Settings (Triangle) gets all of them that Ember reads per game. Only what you change is written; hand-written settings.txt files stay as they are.
+* Ember Game Settings stores only the rows you changed. Changing one row used to put the other three on Default, which removed their hand-written lines from the game's settings.txt.
+* Multi-disc Ember games: RiptOPL also finds the disc list as Discs.txt, the name Ember uses, on an APA hard drive or a server that tells capitals from small letters.
 * When Ember's Exit Game target points to an APA partition, RiptOPL prepares the HDD drivers before handing off to Ember. Other exit devices keep their existing launch path.
 * On MMCE and USB boots without a local master config, RiptOPL checks both memory cards for missing OPL settings. Local files keep their names and the next save goes beside the ELF. If network settings are still missing, RiptOPL can read the console's IP, netmask and gateway from `SYS-CONF/IPCONFIG.DAT`. MMCE reads no longer require a seek to the end of the file.
 * Library improvements include smoother L3 view changes, disc ID covers for all visible PS1 games instead of the selected one only (UDPFS excepted), a scrollable Manage Hidden Games list and an optional filter for secondary discs in Apps.
