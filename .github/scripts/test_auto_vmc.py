@@ -174,12 +174,13 @@ int main() {
         reset();cfg={};list.mode=FAV_MODE;mutation=change;
         assert(!guiGameAutoCreateVmc(&list,1,&cfg) && !writes && probes==1);
     }
-    for(int transport : {0,1,2,3}) {
+    for(int transport : {0,1,2,3,4}) {
         reset();cfg={};list={};probe=0;
         cfg.loader=1; // Neutrino takes the odd-size card on every transport
         if(transport==1)list.mode=UDPFS_MODE;
         if(transport==2){udpbd=true;cfg.loader=2;gDefaultCoreLoader=1;} // UDPBD on Default follows a Neutrino global
         if(transport==3){list.mode=FAV_MODE;owner.mode=UDPFS_MODE;}
+        if(transport==4)list.mode=ETH_MODE;
         assert(guiGameAutoCreateVmc(&list,1,&cfg));
         assert(writes==1 && !creates && !contiguity && !strcmp(cfg.assigned,"GROUP_0"));
     }
@@ -189,9 +190,9 @@ int main() {
     }
     reset();cfg={};list.mode=FAV_MODE;owner.mode=UDPFS_MODE;raUdpfsDefault=true;probe=4;
     assert(guiGameAutoCreateVmc(&list,1,&cfg) && writes==1 && !creates);
-    reset();cfg={};list={};list.mode=ETH_MODE;cfg.loader=1;probe=0;
+    // SMB and UDPBD with their own <OPL> key launch native, which refuses the odd-size card.
+    reset();cfg={};list={};list.mode=ETH_MODE;cfg.loader=0;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
-    // UDPBD with its own <OPL> key launches native, which refuses the odd-size card like SMB does.
     reset();cfg={};list={};udpbd=true;cfg.loader=0;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
     // UDPFS and UDPBD on Default follow the global core: <OPL> out of the box, so the same refusal.

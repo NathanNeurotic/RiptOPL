@@ -739,6 +739,30 @@ int sysNeutrinoSmbPreflight(const char *neutrinoPath, const neutrino_smb_args_t 
     return 0;
 }
 
+// Neutrino writes over SMB since ps2max32/neutrino PR #297 by matcxz. Neither its version nor its config files say
+// so, so look in the module that serves the game for the message only its write function has. Whatever cannot be read
+// or does not have it counts as read-only: a wrong yes ends the start on a black screen, or loses the saves.
+int sysNeutrinoSmbVmcWritable(const char *neutrinoPath, const char *extraArgs, const char *card)
+{
+    static const char message[] = "smb_fhi: write of";
+    const int len = sizeof(message) - 1;
+    char dir[256], path[300];
+    int size = 0, found = 0;
+
+    int fd = open(card, O_RDWR); // a read-only share: Neutrino would not get past opening the card either
+    if (fd < 0)
+        return 0;
+    close(fd);
+    if (sysNeutrinoWorkDir(neutrinoPath, extraArgs, dir, sizeof(dir)) < 0)
+        return 0;
+    snprintf(path, sizeof(path), "%s%smodules/smb_fhi.irx", dir, strchr("/\\:", dir[strlen(dir) - 1]) != NULL ? "" : "/");
+    char *irx = static_cast<char *>(readFile(path, -1, &size));
+    for (int i = 0; irx != NULL && !found && i + len <= size; i++)
+        found = !memcmp(irx + i, message, len);
+    free(irx);
+    return found;
+}
+
 static int sysNeutrinoDvrPreflight(const char *neutrinoPath, const char *extraArgs)
 {
     // This runs before teardown. DVR needs Neutrino's PSX-mode transition;
@@ -1215,8 +1239,8 @@ static bool neutrinoNoDrive; // this start goes without the drive: it was not wa
 // The virtual hard drive's files, typed in the advanced arguments. Neutrino opens them on the game's own device and ends
 // the start when it can't, after the menu is gone. So a path without a device means the game's, and a file that can't
 // work is left out and named while the menu is still there. A drive that is not there yet can be made (drivefile.cpp).
-// The internal drive can't be real and virtual at once, Neutrino only reads from SMB and NFS, and the UDPFS image mode
-// (udpfsbd) has no setup that lets the game see a drive.
+// The internal drive can't be real and virtual at once, Neutrino only reads from NFS (and from SMB before its PR #297),
+// and the UDPFS image mode (udpfsbd) has no setup that lets the game see a drive.
 static int neutrinoAppendDrive(char **argv, int argc, int argvMax, const char *deviceName, const char *path, const char *extraArgs, int checkOnly)
 {
     static const char *const flags[] = {"-ata0=", "-ata0id=", "-ata1="};

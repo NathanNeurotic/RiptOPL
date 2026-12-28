@@ -753,8 +753,6 @@ int guiGameAutoCreateVmc(item_list_t *support, int id, config_set_t *configSet)
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &loader);
     if (loader == 2)
         loader = bdmDefaultCoreForMode(backing->mode);
-    if (backing->mode == ETH_MODE)
-        loader = 0; // a game with a VMC stays on the OPL core on SMB, whatever its key (ethTryNeutrino)
     if (backing->mode == HDD_MODE && loader == 1)
         return 1;
     char assigned[32] = {}, vmc[32], progress[96];

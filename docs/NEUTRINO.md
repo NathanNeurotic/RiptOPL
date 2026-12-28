@@ -196,7 +196,7 @@ paths are no longer limited to 31 characters.
 | MMCE | ✅ | ✅ `-mc0=mmceN:/…VMC/<name>.bin` |
 | UDPFS (network boot — Files or Image) | ✅ — **Default** uses Neutrino in RA editions and follows the global **Loader Core** in other editions. Per-game **Neutrino** / **<OPL>** choices override the default. On `<OPL>`, Files reads the ISO through the in-game `udpfs_fhi` module and keeps VMCs on the server (`mmce_mcemu`, shared with MMCE). Games run this way on a PS2; a VMC has no report yet | ✅ `-mc0=udpfs:/VMC/<name>.bin` — the PC server must **not** run read-only, or saves fail. Same rule on `<OPL>`: a VMC the server will not open read-write offers the usual skip prompt |
 | UDPBD (network boot — served disk image) | ✅ — **Default** follows the global **Loader Core** (`<OPL>` unless you change it), with per-game **Neutrino** / **<OPL>** overrides (see §4). Neutrino hardware-confirmed 2026-09-26: Kingdom Hearts on PS2-Servers, with every Neutrino setting at its default (neutrino.elf found inside the served image, no per-game filesystem or args) | ⚠️ `-mc0=massN:…VMC/<name>.bin` is emitted; not yet tested on hardware |
-| SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ❌ the SMB driver is read-only: with a VMC set, the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
+| SMB / ETH | ⚠️ **experimental, needs a Neutrino build with SMB support** — **Default** follows the global **Loader Core**, with per-game **Neutrino** / **<OPL>** overrides. See [SMB through Neutrino](#smb-through-neutrino-experimental). **Not tested on hardware** | ⚠️ `-mc0=smb0:…VMC/<name>.bin`, only with a Neutrino that can write over SMB (see [SMB through Neutrino](#smb-through-neutrino-experimental)). With an older one the menu asks whether to start Neutrino with the physical memory card or go back. The core is never switched |
 | USB Extreme split images (`.ul`) | ❌ (falls back to `<OPL>`) | n/a |
 | Compressed ISO (`.zso`) | ❌ (falls back to `<OPL>`) | n/a |
 
@@ -253,9 +253,16 @@ with NTLM login and without requiring signing or encryption. For PS2-Servers, us
 its **SMBv3** card on port 445 and browse with RiptOPL's **SMB2/3** setting. That
 server card can negotiate SMB 2.1 while browsing and SMB 3.0 when Neutrino opens
 its own connection. The SMBv2 card stops at 2.1. RiptOPL warns about a browse
-port other than 445 and still starts Neutrino. If a VMC is configured, the menu
-asks whether to start Neutrino with the physical memory card or return, because
-Neutrino's SMB driver is read-only.
+port other than 445 and still starts Neutrino.
+
+**VMC:** Neutrino writes over SMB since
+[ps2max32/neutrino PR #297](https://github.com/ps2max32/neutrino/pull/297) by
+[matcxz](https://github.com/matcxz), merged after v1.9.0-beta6. With a Neutrino that has it, the VMC in slot 1 stays on
+the share and the game saves to it. Neutrino's version and config files do not say whether it can write, so RiptOPL
+looks in the `modules/smb_fhi.irx` it is about to start for the text `smb_fhi: write of`, a message that only the new
+write function has. It also opens the card for writing. If the text is not there, or the share or the card is
+read-only, the menu asks whether to start Neutrino with the physical memory card or return.
+**Not tested on hardware.**
 
 Use ASCII usernames and passwords of at most 31 characters, because usmb2 hashes password bytes rather than decoding UTF-8. OPL's **SMB Version** setting does not apply to Neutrino's connection. [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) are not
 carried on this path yet. `bsd-smb.toml` holds the SMB password in plain text, like
@@ -285,10 +292,12 @@ Each of these keeps the game on `<OPL>`, with a message:
 | Limit | Why |
 |---|---|
 | No `modules/nfs_ioman.irx`, `modules/nfs_fhi.irx` or `config/bsd-nfs.toml` | this Neutrino has no NFS support |
-| A VMC is set for the game | Neutrino's NFS modules cannot write the card |
 | `.zso` or USB Extreme (`ul.*`) images | Neutrino reads one plain ISO |
 | neutrino.elf only on the NFS export | Neutrino loads its modules after the menu's connection is closed; keep it on a memory card or USB |
 | A path or **NFS Export** too long, or holding a quote or backslash, or the addresses unknown | Neutrino's own limits |
+
+With **NFS Writes** On and a VMC set, the menu asks whether to start Neutrino with the physical memory card or return:
+Neutrino's NFS modules cannot write the card.
 
 **Not tested** with Neutrino's NFS modules, in PCSX2 or on hardware.
 
@@ -396,7 +405,8 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
 |---|---|
 | USB, MX4SIO, iLink, MMCE, UDPFS **Files**, UDPBD | Yes. A server must allow writing |
 | Internal HDD | No: a real and a virtual drive can't share the expansion bay |
-| SMB, NFS | No: Neutrino can only read from them |
+| SMB | No: RiptOPL leaves it out there. Neutrino could only read from SMB until its PR #297 |
+| NFS | No: Neutrino can only read from it |
 | UDPFS **IMG** | No: Neutrino has no setup for it |
 
 - If the game's device can't do it, or the file can't be opened, RiptOPL names the file and starts the game without the
@@ -694,10 +704,10 @@ When a game's core is **Neutrino**:
 - **Cheat** works with both kits' Neutrino: RiptOPL writes the game's codes to `riptopl-cheats.toml` in the Neutrino
   folder and passes `-cfg=riptopl-cheats`.
 - **VMC** and **Compatibility** stay available — both are honored under Neutrino. The VMC in slot 1
-  becomes a discrete `-mc0` arg on **BDM devices (USB/iLink/MX4SIO/exFAT HDD/UDPBD), MMCE and
-  UDPFS**; the one exception is **APA HDD**, where no `-mc` args can be emitted (Neutrino has no
-  APA/pfs backing store — the game boots and OPL warns that the VMC was dropped). See the VMC
-  notes below.
+  becomes a discrete `-mc0` arg on **BDM devices (USB/iLink/MX4SIO/exFAT HDD/UDPBD), MMCE, UDPFS
+  and SMB** (SMB only with a Neutrino that can write there). It can't on **APA HDD** (Neutrino has no
+  APA/pfs backing store — the game boots and OPL warns that the VMC was dropped) and on **NFS**
+  (read-only in Neutrino — the menu asks). See the VMC notes below.
 - **UDPFS games** (both Files and Image) on RA editions show **Default (Neutrino)** in **Loader Core**.
   Choose **<OPL>** for individual games that should launch without achievements.
 

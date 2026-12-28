@@ -2971,7 +2971,7 @@ gui_strings:
 - comment: SMB game set to Neutrino, but the SMB port is not 445, the only one Neutrino uses. Neutrino still starts.
   label: NEUTRINO_SMB_PORT_WARN
   string: Neutrino reaches SMB on port 445 only. Starting Neutrino anyway; if it cannot reach the share, set the game to the OPL core.
-- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which Neutrino cannot write. A yes/no question. Yes starts Neutrino without the VMC; No goes back to the menu.
+- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which this Neutrino cannot write (NFS, an older Neutrino on SMB, or a read-only share). A yes/no question. Yes starts Neutrino without the VMC; No goes back to the menu.
   label: NEUTRINO_NET_VMC_WARN
   string: Neutrino cannot write a VMC on the network share. Start Neutrino without the VMC? Saves will go to the memory card.
 - comment: Check for Updates. The release's language files were downloaded, but none of them is a language this device has. Nothing was changed.
