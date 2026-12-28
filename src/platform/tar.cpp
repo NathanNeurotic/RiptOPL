@@ -521,20 +521,10 @@ int tarClose(TarKind kind)
     return 0;
 }
 
-TarEntryBase *tarFind(TarKind kind, const char *filename)
+// The entry named filename: the whole name, the name without its folder prefix, or the last part of the name.
+static TarEntryBase *tarSearch(TarKind kind, const char *filename)
 {
-    if (s_isExact[kind])
-        tarCloseInternal(kind);
-
-    if (s_inactive[kind])
-        return NULL;
-
-    if (!s_index[kind])
-        if (tarLoadFromAnyDevice(kind) < 0)
-            return NULL;
-
     const char *queryClean = stripFolderPrefix(filename);
-
     u32 entrySize = gTarInfo[kind].entrySize;
     char *base = (char *)s_index[kind];
 
@@ -554,24 +544,26 @@ TarEntryBase *tarFind(TarKind kind, const char *filename)
     return NULL;
 }
 
+TarEntryBase *tarFind(TarKind kind, const char *filename)
+{
+    if (s_isExact[kind])
+        tarCloseInternal(kind);
+
+    if (s_inactive[kind])
+        return NULL;
+
+    if (!s_index[kind])
+        if (tarLoadFromAnyDevice(kind) < 0)
+            return NULL;
+
+    return tarSearch(kind, filename);
+}
+
 TarEntryBase *tarFindExact(TarKind kind, const char *filename)
 {
     if (!s_isExact[kind] || !s_index[kind] || s_count[kind] == 0)
         return NULL;
-    const char *queryClean = stripFolderPrefix(filename);
-    u32 entrySize = gTarInfo[kind].entrySize;
-    char *base = (char *)s_index[kind];
-    for (u32 i = 0; i < s_count[kind]; i++) {
-        char *entry = base + entrySize * i;
-        char *fname = entry + sizeof(TarEntryBase);
-        if (strcasecmp(fname, filename) == 0 || strcasecmp(fname, queryClean) == 0)
-            return (TarEntryBase *)entry;
-        const char *baseFname = strrchr(fname, '/');
-        baseFname = baseFname ? baseFname + 1 : fname;
-        if (strcasecmp(baseFname, queryClean) == 0)
-            return (TarEntryBase *)entry;
-    }
-    return NULL;
+    return tarSearch(kind, filename);
 }
 
 TarEntryBase *tarFindPrefixExact(TarKind kind, const char *prefix)
