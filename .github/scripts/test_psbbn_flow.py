@@ -421,11 +421,23 @@ static int thmSetViewLocked(int v) {
 static int thmGridShapeChanged(void) { return gTheme->grid != NULL && gTheme->gridCompact != (gGridCompact != 0); }
 @PICKS@
 @CYCLE@
+static int fades, glides;
+static void beforeChange(int reload) {
+ assert(switchDepth == 1);
+ if (reload) ++fades; else ++glides;
+}
+static int thmCycleView() {
+ int reload = -1, prev = fades;
+ int changed = thmCycleView(beforeChange, &reload);
+ assert(reload == fades - prev);
+ return changed;
+}
 int main(void) {
  // A theme that offers only Coverflow still toggles 3 and 5, with no reload.
  theme.viewMask = 1u << THM_VIEW_COVERFLOW; theme.view = THM_VIEW_COVERFLOW; gCoverflowCount = 3;
  assert(thmCycleView() == 1 && gCoverflowCount == 5 && loads == 0);
  assert(thmCycleView() == 1 && gCoverflowCount == 3 && loads == 0);
+ assert(glides == 2 && fades == 0);
  // A single-view theme without Coverflow has nothing to cycle.
  theme.viewMask = 1u << THM_VIEW_LIST; theme.view = THM_VIEW_LIST;
  assert(thmCycleView() == 0 && loads == 0);
@@ -440,9 +452,16 @@ int main(void) {
  // An abandoned load keeps the old view and its count.
  theme.viewMask = (1u << THM_VIEW_LIST) | (1u << THM_VIEW_COVERFLOW); theme.view = THM_VIEW_LIST; gCoverflowCount = 5; failLoad = 1;
  assert(thmCycleView() == 0 && theme.view == THM_VIEW_LIST && gCoverflowCount == 5 && loads == 6);
+ // A theme can advertise Grid but inherit a layout with no Grid element.
+ // There is no compact variant to fade to. Advance to the next real view.
+ failLoad = 0; theme.viewMask = (1u << THM_VIEW_GRID) | (1u << THM_VIEW_LIST);
+ theme.view = THM_VIEW_GRID; theme.grid = NULL; gGridCompact = 0;
+ assert(thmCycleView() == 1 && theme.view == THM_VIEW_LIST && loads == 7);
+ theme.viewMask = 1u << THM_VIEW_GRID; theme.view = THM_VIEW_GRID; theme.grid = NULL; gGridCompact = 0;
+ assert(thmCycleView() == 0 && loads == 7 && fades == 7);
  assert(!switchDepth);
  puts("L3 cycle: Coverflow (3)/(5) toggle without a reload, view and Grid shape changes load, a failed load keeps the count");
 }
 '''
 run('psbbn_cycle', cycle.replace('@PICKS@', picks).replace('@SEMALOCK@', SEMA_LOCK)
-    .replace('@CYCLE@', function(THEMES, 'int thmCycleView(void)')))
+    .replace('@CYCLE@', function(THEMES, 'int thmCycleView(')))

@@ -423,10 +423,8 @@ int thmIsBackdropElem(const theme_elems_t *family, const theme_element_t *elem);
 int thmSameBackdrop(const theme_elems_t *a, const theme_elems_t *b);
 // Switch to the next view the active theme offers (hold L3), Coverflow (3) and Coverflow (5) counting as
 // two stops. Returns 1 when the view changed; a step between the two Coverflow stops does not reload.
-int thmCycleView(void);
-// Serialized Hold L3 cycle: decides reload vs instant under thmSwitchSema, invokes beforeReload or
-// beforeInstant before mutating/reloading, and reports in *reloadedOut whether a reload was attempted.
-int thmCycleViewAnimated(void (*beforeReload)(void), void (*beforeInstant)(void), int *reloadedOut);
+// The callback runs under the theme lock. *reloadedOut says whether the outgoing view was faded.
+int thmCycleView(void (*beforeChange)(int reload), int *reloadedOut);
 // Reload the active theme when the Widescreen setting no longer matches the layout it was built with (only
 // for themes with SD/HD variants), or the Alternate Background setting no longer matches the pictures it was
 // built with (only for themes with alt= keys). Returns 1 when the theme was reloaded.

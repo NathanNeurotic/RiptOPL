@@ -2284,58 +2284,31 @@ int thmCanCycleView(void)
     return (gTheme->viewMask & ((1u << THM_VIEW_COVERFLOW) | (1u << THM_VIEW_GRID))) != 0;
 }
 
-int thmCycleView(void)
+int thmCycleView(void (*beforeChange)(int reload), int *reloadedOut)
 {
     raii::SemaLock lock(thmSwitchSema);
+    *reloadedOut = 0;
     if (gTheme == NULL)
         return 0;
     // Coverflow (3) and Coverflow (5) are two stops of one theme view: the count is read at draw time, so
     // moving between them needs no reload.
     int covers = gCoverflowCount, compact = gGridCompact;
     int v = thmViewCycleNext(gTheme->viewMask, gTheme->view, &covers, &compact);
-    if (v == gTheme->view && compact == gGridCompact) {
+    // A Grid view can inherit a layout with no Grid element. Skip the
+    // meaningless compact stop, otherwise Hold L3 fades to the same layout.
+    if (v == gTheme->view && !gTheme->grid && compact != gGridCompact)
+        v = thmViewCycleNext(gTheme->viewMask, v, &covers, &compact);
+    if (v == gTheme->view && (compact == gGridCompact || !gTheme->grid)) {
         if (covers == gCoverflowCount)
             return 0; // the theme offers a single view
-        gCoverflowCount = covers;
-        return 1;
-    }
-    // A new view, or Grid <-> Grid (7x2): thmSetViewLocked reloads for either.
-    int previousCovers = gCoverflowCount, previousCompact = gGridCompact;
-    gCoverflowCount = covers;
-    gGridCompact = compact;
-    if (!thmSetViewLocked(v) && (gTheme->view != v || thmGridShapeChanged())) {
-        gCoverflowCount = previousCovers; // abandoned load: the old view is still on screen
-        gGridCompact = previousCompact;
-        return 0;
-    }
-    return 1;
-}
-
-int thmCycleViewAnimated(void (*beforeReload)(void), void (*beforeInstant)(void), int *reloadedOut)
-{
-    raii::SemaLock lock(thmSwitchSema);
-    if (reloadedOut != NULL)
-        *reloadedOut = 0;
-    if (gTheme == NULL)
-        return 0;
-    // Coverflow (3) and Coverflow (5) are two stops of one theme view: the count is read at draw time, so
-    // moving between them needs no reload.
-    int covers = gCoverflowCount, compact = gGridCompact;
-    int v = thmViewCycleNext(gTheme->viewMask, gTheme->view, &covers, &compact);
-    if (v == gTheme->view && compact == gGridCompact) {
-        if (covers == gCoverflowCount)
-            return 0; // the theme offers a single view
-        if (beforeInstant != NULL)
-            beforeInstant();
+        beforeChange(0);
         gCoverflowCount = covers;
         return 1;
     }
     // Reload path: still holding thmSwitchSema so gTheme cannot be replaced between fade-out and reload.
-    // Lock order preserved: thmSwitchSema -> guiLock (taken per frame inside beforeReload).
-    if (reloadedOut != NULL)
-        *reloadedOut = 1;
-    if (beforeReload != NULL)
-        beforeReload();
+    // Lock order: thmSwitchSema -> guiLock (taken per frame during the fade).
+    *reloadedOut = 1;
+    beforeChange(1);
     int previousCovers = gCoverflowCount, previousCompact = gGridCompact;
     gCoverflowCount = covers;
     gGridCompact = compact;

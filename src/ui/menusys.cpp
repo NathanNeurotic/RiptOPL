@@ -4310,14 +4310,10 @@ static void menuL3Tap(int viewPending)
         guiShowToast(_l(_STR_L3_HOLD_FOR_THEME), L3_ICON);
 }
 
-static void menuBeforeViewReload(void)
+static void menuBeforeViewChange(int reload)
 {
-    guiFadeViewContent(1);
-    coverGlideStart();
-}
-
-static void menuBeforeViewInstant(void)
-{
+    if (reload)
+        guiFadeViewContent(1);
     coverGlideStart();
 }
 
@@ -4332,7 +4328,7 @@ static void menuCycleThemeView(void)
     const bool canFilter = support != NULL && support->enabled && selected_item->item->toggleView &&
                            libViewRingUsable(support->mode);
     int reloaded = 0;
-    if (!thmCycleViewAnimated(menuBeforeViewReload, menuBeforeViewInstant, &reloaded)) {
+    if (!thmCycleView(menuBeforeViewChange, &reloaded)) {
         if (reloaded)
             guiStartContentReveal(8, 8.0f);
         return;
