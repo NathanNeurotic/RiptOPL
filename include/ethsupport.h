@@ -147,7 +147,7 @@ private:
     base_game_info_t *ps1Games_ = NULL;
     int ps1ScanFailed_ = 0;
     int ps1ScanRetries_ = 0;
-    unsigned char ps1Rescan_ = 0; // Refresh, reconnect or a new share: scan PS1 again before an L3 flip reuses the list
+    unsigned char ps1Rescan_ = 0;    // Refresh, reconnect or a new share: scan PS1 again before an L3 flip reuses the list
     unsigned char ps1RetryPass_ = 0; // the last needsUpdate pass was only the retry of a failed PS1 scan
     unsigned char smbModuleLoaded_ = 0;
     unsigned char nfs_ = 0; // selectDriver(): which driver smbModuleLoaded_ is about
