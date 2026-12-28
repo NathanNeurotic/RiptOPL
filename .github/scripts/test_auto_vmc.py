@@ -77,6 +77,8 @@ static int bdmDefaultCoreForMode(int mode) {return raUdpfsDefault && mode==UDPFS
 static int readOnlyMode;
 static int bdmModeIsReadOnly(int m) {return m==readOnlyMode;}
 static int ethIsReadOnly() {return 0;}
+static int nfs; // the ETH page is on NFS, not SMB
+static int ethIsNfs() {return nfs;}
 static int guiIsActive() {return active;}
 static void configGetInt(config_set_t *c,int,int *out) {*out=c->loader;}
 static void configGetVMC(config_set_t *c,char *out,int,int) {strcpy(out,c->assigned);}
@@ -195,6 +197,14 @@ int main() {
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
     reset();cfg={};list={};udpbd=true;cfg.loader=0;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);
+    // Neutrino can't write over NFS: no card is made or assigned for it. The OPL core gets one there.
+    for(int probed : {-1,0,8}) {
+        reset();cfg={};list={};list.mode=ETH_MODE;nfs=1;cfg.loader=1;probe=probed;
+        assert(guiGameAutoCreateVmc(&list,1,&cfg)==1);noCard(cfg);assert(!probes && !dialogs);
+    }
+    reset();cfg={};list={};list.mode=ETH_MODE;cfg.loader=0;
+    assert(guiGameAutoCreateVmc(&list,1,&cfg) && creates==1 && writes==1);
+    nfs=0;
     // UDPFS and UDPBD on Default follow the global core: <OPL> out of the box, so the same refusal.
     reset();cfg={};list={};list.mode=UDPFS_MODE;probe=0;
     assert(guiGameAutoCreateVmc(&list,1,&cfg));noCard(cfg);

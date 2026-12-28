@@ -707,7 +707,8 @@ When a game's core is **Neutrino**:
   becomes a discrete `-mc0` arg on **BDM devices (USB/iLink/MX4SIO/exFAT HDD/UDPBD), MMCE, UDPFS
   and SMB** (SMB only with a Neutrino that can write there). It can't on **APA HDD** (Neutrino has no
   APA/pfs backing store — the game boots and OPL warns that the VMC was dropped) and on **NFS**
-  (read-only in Neutrino — the menu asks). See the VMC notes below.
+  (read-only in Neutrino — the menu asks before it starts without the VMC; with **NFS Writes** Off
+  there is no VMC anyway and it doesn't ask). See the VMC notes below.
 - **UDPFS games** (both Files and Image) on RA editions show **Default (Neutrino)** in **Loader Core**.
   Choose **<OPL>** for individual games that should launch without achievements.
 
