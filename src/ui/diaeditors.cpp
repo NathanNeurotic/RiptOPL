@@ -673,7 +673,7 @@ int diaShowColSel(unsigned char *r, unsigned char *g, unsigned char *b)
 
             u64 dcol = GS_SETREG_RGBA(cc[0], cc[1], cc[2], 0x80);
 
-            if (selc == co)
+            if ((size_t)selc == co)
                 rmDrawRect(x, y, 200, 20, GS_SETREG_RGBA(0x60, 0x60, 0x60, 0x80));
             else
                 rmDrawRect(x, y, 200, 20, GS_SETREG_RGBA(0x20, 0x20, 0x20, 0x80));

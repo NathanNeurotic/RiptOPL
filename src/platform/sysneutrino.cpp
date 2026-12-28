@@ -1453,7 +1453,7 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
              !strcmp(deviceName, "udpfs") || !strcmp(deviceName, "udpfsbd") || !strcmp(deviceName, "udpbd")) &&
             argc < argvMax &&
             !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-qb") && !neutrinoArgHasActiveFlag(extraArgs, "-qb"))
-            argv[argc++] = "-qb";
+            argv[argc++] = (char *)"-qb";
     }
 
     // Only forward -gc when at least one compat mode is set: Neutrino treats
@@ -1471,11 +1471,11 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // user's args already hold an active (non-$-disabled) copy -- one flag, emitted once.
     if (gEnableDebug && argc < argvMax &&
         !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-dbc") && !neutrinoArgHasActiveFlag(extraArgs, "-dbc"))
-        argv[argc++] = "-dbc";
+        argv[argc++] = (char *)"-dbc";
 
     if (EnablePS2Logo && argc < argvMax &&
         !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-logo") && !neutrinoArgHasActiveFlag(extraArgs, "-logo"))
-        argv[argc++] = "-logo";
+        argv[argc++] = (char *)"-logo";
 
     // Per-game Neutrino video mode (-gsm): 1=fp1 (240p), 2=fp2 (480p), 3=1080ix1 (1080i); 0/out-of-range
     // = no -gsm. Neutrino is LAST-wins on -gsm and ABORTS the boot on a malformed value, so emit exactly

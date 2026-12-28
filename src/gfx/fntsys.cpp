@@ -195,7 +195,7 @@ int FontSystem::prepareGlyphCachePage(font_t *font, int pageid)
         font->glyphCache = np;
 
         unsigned int page;
-        for (page = font->cacheMaxPageID + 1; page <= pageid; ++page)
+        for (page = font->cacheMaxPageID + 1; page <= (unsigned int)pageid; ++page)
             font->glyphCache[page] = NULL;
 
         font->cacheMaxPageID = pageid;

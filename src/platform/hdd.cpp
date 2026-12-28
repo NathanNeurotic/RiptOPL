@@ -516,7 +516,7 @@ int hddGetFileBlockInfo(const char *name, const apa_sub_t *subs, pfs_blockinfo_t
                 diagLog("HDD VMC map: LBA %u (part %u + %u) magic %08X checksum %08X sum %08X", (unsigned)lba,
                         (unsigned)stat.private_4, (unsigned)stat.private_5, (unsigned)inode->magic, (unsigned)inode->checksum, (unsigned)sum);
                 result = -EIO;
-            } else if (inode->number_data < max) {
+            } else if (inode->number_data < (u32)max) {
                 memcpy(blocks, inode->data, inode->number_data * sizeof(pfs_blockinfo_t));
                 result = inode->number_data;
             } else

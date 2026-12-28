@@ -111,7 +111,7 @@ static void *failing;
 static int sysLoadModuleBuffer(void *module, int, int, void *) { if (module == failing) return -1; loaded++; return 0; }
 
 enum { DHCP_STATE_OFF = 0, DHCP_STATE_SELECTING = 6, DHCP_STATE_BOUND = 10 };
-struct t_ip_info { struct ip4_addr ipaddr, netmask, gw; int dhcp_enabled, dhcp_status; };
+struct t_ip_info { struct ip4_addr ipaddr, netmask, gw; u32 dhcp_enabled, dhcp_status; }; // u32, as in ps2sdk tcpip.h
 static t_ip_info live;
 static struct ip4_addr liveDns;
 static int rpcReady, rpcs, applied, leaseIn;

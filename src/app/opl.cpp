@@ -1671,7 +1671,7 @@ static void setDefaults(void)
     // proof that the persistent pfs0: data home is already mounted; seeding this with "pfs0:"
     // skipped discovery/mount entirely on a fresh APA boot.
     gHDDPrefix = NULL;
-    gBaseMCDir = "mc?:OPL";
+    gBaseMCDir = (char *)"mc?:OPL";
 
 
     // Network defaults are ONE coherent set, not four independent knobs -- restoring the fork's

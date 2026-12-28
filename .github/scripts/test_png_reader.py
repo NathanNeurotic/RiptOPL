@@ -36,7 +36,7 @@ typedef uint64_t u64;
 struct GSTEXTURE { u32 Width, Height; u8 PSM, ClutPSM; u32 TBW, *Mem, *Clut, Vram, VramClut, Filter; u8 ClutStorageMode, Delayed; };
 enum { GS_PSM_CT32 = 0, GS_PSM_CT24 = 1, GS_PSM_T8 = 0x13, GS_PSM_T4 = 0x14, GS_FILTER_LINEAR = 1, GS_CLUT_STORAGE_CSM1 = 0 };
 static u32 gsKit_texture_size_ee(int w, int h, int psm) { return psm == GS_PSM_CT32 ? w * h * 4 : psm == GS_PSM_CT24 ? w * h * 3 : psm == GS_PSM_T8 ? w * h : w * h / 2; }
-static int gsKit_texture_size(int w, int h, int psm) { return gsKit_texture_size_ee(w, h, psm == GS_PSM_CT24 ? GS_PSM_CT32 : psm); }
+static u32 gsKit_texture_size(int w, int h, int psm) { return gsKit_texture_size_ee(w, h, psm == GS_PSM_CT24 ? GS_PSM_CT32 : psm); }
 static int interruptsOff;
 static void DIntr() { assert(!interruptsOff++); }
 static void EIntr() { assert(interruptsOff-- == 1); }
