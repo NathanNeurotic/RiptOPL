@@ -199,6 +199,7 @@ struct menu_item { item_list_t *userdata; };
 struct menu_list { menu_item *item; };
 struct submenu_item { int id, cache_count, *cache_id, *cache_uid, isFolder; };
 struct theme { int gameCacheCount; } themeData{1}, *gTheme = &themeData;
+static int thmItemArtPairsReady(struct submenu_item *item) { return item->cache_id != nullptr; } // rows here keep their pairs
 int gEnableArt = 1, gEnableBGArt = 1, guiInactiveFrames = 100, BG_HOLD_GRACE_FRAMES = 2;
 GSTEXTURE *cacheLookupTexture(image_cache_t *, int *slot, int *uid) {
     return *slot == 2 && *uid == 7 ? &cover : nullptr;

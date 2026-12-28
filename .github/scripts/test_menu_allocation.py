@@ -19,7 +19,6 @@ def function(signature):
 functions = "\n\n".join(function(sig) for sig in (
     "static menu_list_t *AllocMenuItem(",
     "void menuAppendItem(",
-    "void submenuRebuildCache(",
     "static submenu_list_t *submenuAllocItem(",
     "submenu_list_t *submenuAppendItem(",
     "void menuAddHint(",
@@ -56,9 +55,6 @@ typedef struct submenu_list {
     struct submenu_list *prev, *next;
     submenu_item_t item;
 } submenu_list_t;
-typedef struct { int gameCacheCount; unsigned int artGeneration; } theme_t;
-static theme_t theme;
-static theme_t *gTheme = &theme;
 static menu_list_t *menu, *selected_item;
 static int menuListSemaId = 10, semaphoreDepth;
 static int allocCount, failAt, live;
@@ -87,8 +83,6 @@ static void startFail(int at) { allocCount = 0; failAt = at; }
 int main(void) {
     menu_item_t device1 = {1, NULL}, device2 = {0, NULL};
     submenu_list_t *entries = NULL;
-    theme.gameCacheCount = 3;
-    theme.artGeneration = 5;
 
     startFail(1);
     menuAppendItem(&device1);
@@ -112,41 +106,13 @@ int main(void) {
     assert(submenuAppendItem(&entries, -1, NULL, 7, 8) == NULL);
     assert(entries == NULL && live == 0);
 
-    // The index array or UID array may fail independently.
-    for (int n = 2; n <= 3; n++) {
-        startFail(n);
-        entries = submenuAppendItem(&entries, -1, NULL, 7, 8);
-        assert(entries && entries->item.cache_id == NULL && entries->item.cache_uid == NULL);
-        assert(entries->item.cache_count == 0 && entries->item.cache_gen == 0);
-        assert(live == 1);
-        free(entries);
-        entries = NULL;
-        assert(live == 0);
-    }
-
-    // Both valid art index arrays are initialized to -1.
+    // A row is born with no art pairs: the draw path (cacheRowPairsReady) makes them for the theme
+    // it draws with, so a row that is never drawn never allocates them.
     startFail(0);
     entries = submenuAppendItem(&entries, -1, NULL, 7, 8);
-    assert(entries && live == 3);
-    assert(entries->item.cache_count == 3 && entries->item.cache_gen == 5);
-    for (int i = 0; i < 3; i++) {
-        assert(entries->item.cache_id[i] == -1 && entries->item.cache_uid[i] == -1);
-    }
-    // A theme switch on a half-allocated replacement must drop both old arrays.
-    startFail(2);
-    submenuRebuildCache(entries);
-    assert(entries->item.cache_id == NULL && entries->item.cache_uid == NULL && live == 1);
-    assert(entries->item.cache_count == 0); // never indexed past what it holds (#211)
-    startFail(1);
-    submenuRebuildCache(entries);
-    assert(entries->item.cache_id == NULL && entries->item.cache_uid == NULL && live == 1);
-    startFail(0);
-    submenuRebuildCache(entries);
-    assert(entries->item.cache_id && entries->item.cache_uid && live == 3);
-    theme.gameCacheCount = 0;
-    submenuRebuildCache(entries);
-    assert(entries->item.cache_id == NULL && entries->item.cache_uid == NULL && live == 1);
-    theme.gameCacheCount = 3;
+    assert(entries && live == 1 && allocCount == 1);
+    assert(entries->item.cache_id == NULL && entries->item.cache_uid == NULL);
+    assert(entries->item.cache_count == 0 && entries->item.cache_gen == 0);
 
     // Appending to a populated list never links a NULL successor on OOM.
     startFail(1);
@@ -155,8 +121,7 @@ int main(void) {
     startFail(0);
     submenu_list_t *next = submenuAppendItem(&entries, -1, NULL, 9, 10);
     assert(next && entries->next == next && next->prev == entries);
-    free(next->item.cache_id);
-    free(next->item.cache_uid);
+    assert(next->item.cache_id == NULL && next->item.cache_uid == NULL);
     free(next);
     free(entries);
     assert(live == 0);

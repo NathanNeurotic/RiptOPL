@@ -2701,17 +2701,6 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
 
             moduleUpdateMenuInternal(&(*oplGetModule(i)), changed, langChanged);
         }
-    } else {
-        if (changed) {
-            // Same serialization as moduleUpdateMenuInternal: never realloc the per-item art-pair
-            // arrays while the GUI thread may be drawing through them.
-            guiLock();
-            for (int i = 0; i < MODE_COUNT; i++) {
-                if ((*oplGetModule(i)).support && (*oplGetModule(i)).subMenu)
-                    submenuRebuildCache((*oplGetModule(i)).subMenu);
-            }
-            guiUnlock();
-        }
     }
 
     bgmUnMute();

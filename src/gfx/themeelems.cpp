@@ -1454,8 +1454,10 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     // cache_count, not only the theme's cache count: the fetches return before the row's pairs are grown when Art is
     // off or the art type is hidden, so right after a List -> Grid switch the row can still hold the shorter pairs of
     // the list view, and the state read below would land past them (#211).
+    // Pairs are made on first draw: a row the fetches never reached (a folder, Art off) gets them here, so the
+    // reset below still runs for it.
     if (cache == NULL || cache->userId() < 0 || gTheme == NULL || cache->userId() >= gTheme->gameCacheCount ||
-        cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
+        !thmItemArtPairsReady(item) || cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
         return texture;
 
     const item_list_t *list = (const item_list_t *)menu->item->userdata;
