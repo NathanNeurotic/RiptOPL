@@ -127,7 +127,7 @@ static clock_t ticks;
 static clock_t fakeClock() { return ticks; }
 #define clock fakeClock
 static void diagLog(const char *, ...) {}
-static int gifBusy, gifSleeps, spun;
+static int gifBusy, gifSleeps, gifNext, spun;
 static struct { operator unsigned() const { return gifBusy > 0 ? 0x100 : 0; } } gifChcr;
 #define R_EE_D2_CHCR (&gifChcr)
 static void DelayThread(int) {
@@ -160,7 +160,7 @@ static void gsKit_queue_reset(GSQUEUE *) { resets++; }
 static int gsKit_TexManager_starved() { return starved; }
 static void gsKit_TexManager_commitFrame(int completed) { commits++; lastCompleted = completed; }
 static void gsKit_set_finish(GSGLOBAL *) {}
-static void gsKit_queue_exec(GSGLOBAL *) { csr.value &= ~2ull; }
+static void gsKit_queue_exec(GSGLOBAL *) { csr.value &= ~2ull; gifBusy += gifNext; }
 static void gsKit_finish() { spun += gifBusy; }
 static void DIntr() {}
 static void EIntr() {}
@@ -202,7 +202,7 @@ int main() {
     gifBusy = 3;
     renderer.endFrame();
     CHECK(gifSleeps == 3 && flips == 2 && spun == 0);
-    gifBusy = 3;
+    gifNext = 3; // the ordinary modes send the frame here, so the wait has to come after it
     plain.endFrame();
     CHECK(gifSleeps == 6 && sleeps == 3 && spun == 0);
     if (!failures) std::printf("PASS: starved frame resets without flipping, then completes normally; the VSync wakes the thread that drew\n");
