@@ -1,5 +1,6 @@
 """The warning ratchet must see native Windows logs as well as Linux CI logs."""
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -64,6 +65,34 @@ class WarningGateTests(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn("src/core/warning_gate_probe.cpp|-Wunused-variable", result.stdout)
+
+    def test_each_compiler_keeps_its_own_baseline(self):
+        # ps2build.yml gates the LLVM build with --baseline=tools/warnings_baseline_llvm.json: a warning that
+        # baseline holds passes, one more fails, and the GCC baseline is neither read nor written.
+        key = "src/core/warning_gate_probe.cpp|-Wunused-variable"
+        line = f"{ROOT}/src/core/warning_gate_probe.cpp:1:1: warning: unused [-Wunused-variable]\n"
+        gcc_baseline = (ROOT / "tools/warnings_baseline.json").read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            log, baseline = Path(directory) / "build.log", Path(directory) / "llvm.json"
+            log.write_text(line, encoding="utf-8")
+            run = lambda *extra: subprocess.run([sys.executable, str(ROOT / "tools/warning_gate.py"), str(log), *extra,
+                                                 f"--baseline={baseline}"], capture_output=True, text=True)
+            self.assertEqual(run("--update").returncode, 0)
+            self.assertEqual(json.loads(baseline.read_text()), {key: 1})
+            self.assertEqual(run("--check").returncode, 0)
+            log.write_text(line + line.replace(":1:1:", ":2:1:"), encoding="utf-8")
+            result = run("--check")
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn(f"NEW  {key}: 1 -> 2", result.stdout)
+        self.assertEqual((ROOT / "tools/warnings_baseline.json").read_bytes(), gcc_baseline)
+
+    def test_both_baselines_are_measured_files(self):
+        for name in ("warnings_baseline.json", "warnings_baseline_llvm.json"):
+            counts = json.loads((ROOT / "tools" / name).read_text())
+            self.assertTrue(all(isinstance(n, int) and n > 0 for n in counts.values()), name)
+            self.assertTrue(all(k.split("|")[0].startswith(gate.OWN) for k in counts), name)
+        workflow = (ROOT / ".github/workflows/ps2build.yml").read_text(encoding="utf-8")
+        self.assertIn("--baseline=tools/warnings_baseline_llvm.json", workflow)
 
 
 if __name__ == "__main__":
