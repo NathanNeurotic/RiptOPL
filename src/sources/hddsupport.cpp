@@ -1492,10 +1492,12 @@ void hddReleaseSupportHome(void)
 // (PSBBN-Definitive-Project#771). Only when that exit path is on APA; modules only, no mount.
 void hddPrepareEmberHandoff(const char *emberElf)
 {
-    if (!cueEmberExitPathIsApa(emberElf))
+#if LITE_HAS_APA || LITE_HAS_BDMHDD
+    if (gHddSupport.supportModulesLoaded || !cueEmberExitPathIsApa(emberElf))
         return;
-    if (hddLoadModulesReady())
+    if (hddModulesAreLoaded() || hddLoadModulesReady())
         gHddSupport.loadCoreSupportModules();
+#endif
 }
 
 void HddSource::init(item_list_t *itemList)

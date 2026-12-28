@@ -97,7 +97,7 @@ for rel_path in (
 
 prepare = function_body(read("src/sources/hddsupport.cpp"), "void hddPrepareEmberHandoff(const char *emberElf)")
 # Only when Ember's own exit path is on APA, and modules only: never mounts, never creates a data home.
-assert prepare.index("cueEmberExitPathIsApa(emberElf)") < prepare.index("loadCoreSupportModules()")
+assert prepare.index("supportModulesLoaded") < prepare.index("cueEmberExitPathIsApa(emberElf)") < prepare.index("loadCoreSupportModules()")
 assert "fileXioMount" not in prepare and "hddLoadSupportModules" not in prepare and "hddInspectSupportHome" not in prepare
 
 # The check itself must reject a call missing either flag.

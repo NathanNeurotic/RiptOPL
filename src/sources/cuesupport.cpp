@@ -735,7 +735,8 @@ static int cueSettingsExitPathIsApa(const char *text, int len)
             const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
             while (v < &text[end] && (*v == ' ' || *v == '\t'))
                 v++;
-            apa = &text[end] - v >= 3 && strncasecmp(v, "hdd", 3) == 0;
+            apa = &text[end] - v > 5 && strncasecmp(v, "hdd", 3) == 0 &&
+                  (v[3] == '0' || v[3] == '1') && v[4] == ':' && (unsigned char)v[5] > ' ';
         }
         start = end + 1;
     }
