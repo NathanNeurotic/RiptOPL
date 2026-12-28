@@ -412,19 +412,18 @@ int main()
         cacheDestroyCache(cache);
     }
 
-    // Only the row with a matching filename may display that fallback,
-    // even on a cache-only draw immediately after the worker publishes it.
+    // Two rows with one disc ID and different filenames: only the row whose filename has art may show it.
     for (int miss = 0; miss < 2; miss++) {
         resetRows();
         strcpy(rows[miss].name, "NONE");
         strcpy(rows[1].id, rows[0].id);
         image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 3);
-        frame(cache, 0, 2);
         Row &hit = rows[1 - miss];
-        CHECK(cacheLookupTexture(cache, &hit.cacheId, &hit.uid) != NULL);
-        CHECK(cacheLookupTexture(cache, &rows[miss].cacheId, &rows[miss].uid) == NULL);
-        for (int f = 0; f < 6; f++)
+        for (int f = 0; f < 6; f++) {
             frame(cache, 0, 2);
+            CHECK(cacheLookupTexture(cache, &rows[miss].cacheId, &rows[miss].uid) == NULL);
+        }
+        CHECK(cacheLookupTexture(cache, &hit.cacheId, &hit.uid) != NULL);
         CHECK(rows[miss].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
         CHECK(cache->holdsFallback(hit.cacheId, hit.uid, hit.name));
         cacheDestroyCache(cache);
@@ -440,12 +439,33 @@ int main()
         strcpy(rows[1].name, rows[0].name);
         memcpy(rows[1].name, "NONE", 4);
         image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 2);
-        frame(cache, 0, 2);
+        for (int f = 0; f < 6; f++)
+            frame(cache, 0, 2);
         int before = gDeviceReads;
         for (int f = 0; f < 8; f++)
             CHECK(frame(cache, 0, 2) == 1);
         CHECK(rows[0].cacheId >= 0 && rows[1].cacheId == CACHE_ID_PS1_BOTH_ABSENT);
         CHECK(gDeviceReads == before);
+        cacheDestroyCache(cache);
+    }
+
+    // The rows showed their filename art before their disc IDs were known. An ID without art costs one look then;
+    // the picture that is loaded already stays, it is not read and decoded a second time.
+    {
+        resetRows();
+        guiInactiveFrames = ART_MIN_SETTLE_FRAMES;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 12);
+        for (int f = 0; f < 4; f++, drainWorker()) {
+            guiFrameId++;
+            for (int r = 0; r < 4; r++)
+                cacheGetTextureEx(cache, &source, &rows[r].cacheId, &rows[r].uid, rows[r].name, ART_RANK_VISIBLE);
+        }
+        int before = gDeviceReads;
+        for (int f = 0; f < 10; f++)
+            CHECK(frame(cache, 0, 4) == 0);
+        CHECK(gDeviceReads == before + 4);
+        for (int r = 0; r < 4; r++)
+            CHECK(cache->holdsFallback(rows[r].cacheId, rows[r].uid, rows[r].name));
         cacheDestroyCache(cache);
     }
 
@@ -823,7 +843,6 @@ int main()
             cacheGetTextureIdOrName(cache, &mmce, &rows[0].cacheId, &rows[0].uid, rows[0].id, rows[0].name, ART_RANK_VISIBLE);
         }
         CHECK(cache->holdsFallback(rows[0].cacheId, rows[0].uid, rows[0].name));
-        CHECK(cachePs1ArtStyle(MMCE_MODE) == 2);
 
         FakeSource::gIdArt = 1;
         GSTEXTURE *row1 = NULL;

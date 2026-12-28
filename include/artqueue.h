@@ -37,8 +37,6 @@ typedef struct load_image_request
     // Trails value in the SAME allocation (NULL unless artArchive == 1), so a request costs nothing
     // extra on the common path.
     char *artArchivePath;
-    // Optional second key tried in the same worker job on ERR_BAD_FILE (PS1 Both mode).
-    char *altValue;
     char *value;
 } load_image_request_t;
 

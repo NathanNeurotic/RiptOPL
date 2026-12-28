@@ -356,7 +356,7 @@ static void cacheWanted(cache_entry_t *entry, int rank)
     entry->lastUsed = guiFrameId;
 }
 
-GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey, char *altValue)
+GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cacheId, int *UID, char *value, int rank, bool keepMissKey)
 {
     int i;
     if (cache == NULL || list == NULL || cacheId == NULL || UID == NULL || value == NULL || value[0] == '\0')
@@ -429,18 +429,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             for (i = 0; i < cache->count_; i++) {
                 cache_entry_t *entry = &cache->content_[i];
 
-                if (entry->sourceMode != list->mode || entry->key[0] == '\0')
+                if (entry->sourceMode != list->mode || entry->key[0] == '\0' || strcmp(entry->key, value) != 0)
                     continue;
 
-                // A pending serial can still resolve to a row-specific filename.
-                // Compare the slot's own keys, never the worker's request pointer.
-                if (entry->qr && entry->pairId[0]) {
-                    if (!altValue || strcmp(entry->pairId, value) || strcmp(entry->key, altValue))
-                        continue;
-                } else if (strcmp(entry->key, value) != 0)
-                    continue;
-
-                if (entry->qr) {
+                if (entry->qr) { // already being loaded FOR US -- adopt it, do not queue a duplicate
                     *cacheId = i;
                     *UID = entry->UID;
                     cacheWanted(entry, rank);
@@ -511,7 +503,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         int archiveMode = 0;
         size_t archiveLen = 0;
         size_t valueLen = strlen(value);
-        size_t altLen = (altValue != NULL && altValue[0] != '\0') ? strlen(altValue) : 0;
 
         if (gEnableArtTar) {
             archiveMode = cacheResolveArtArchive(list, value, archivePath, sizeof(archivePath));
@@ -524,9 +515,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
             }
         }
 
-        const size_t totalBytes = sizeof(load_image_request_t) + valueLen + 1 +
-                                  (archiveLen ? archiveLen + 1 : 0) + (altLen ? altLen + 1 : 0);
-        load_image_request_t *req = static_cast<load_image_request_t *>(malloc(totalBytes));
+        load_image_request_t *req = static_cast<load_image_request_t *>(malloc(sizeof(load_image_request_t) + valueLen + 1 + (archiveLen ? archiveLen + 1 : 0)));
         if (!req) {
             *cacheId = -1; // nothing cleared yet at this point, so the slot is untouched
             return NULL;
@@ -534,23 +523,14 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         req->cache = cache;
         req->entry = oldestEntry;
         req->list = list;
-        char *tail = (char *)req + sizeof(load_image_request_t);
-        req->value = tail;
-        memcpy(tail, value, valueLen + 1);
-        tail += valueLen + 1;
+        req->value = (char *)req + sizeof(load_image_request_t);
+        strcpy(req->value, value);
         req->artArchive = (signed char)archiveMode;
         if (archiveLen) {
-            req->artArchivePath = tail;
-            memcpy(tail, archivePath, archiveLen + 1);
-            tail += archiveLen + 1;
+            req->artArchivePath = req->value + valueLen + 1;
+            strcpy(req->artArchivePath, archivePath);
         } else {
             req->artArchivePath = NULL;
-        }
-        if (altLen) {
-            req->altValue = tail;
-            memcpy(tail, altValue, altLen + 1);
-        } else {
-            req->altValue = NULL;
         }
         req->failEpoch = gArtW.failEpoch; // the generation an "absent" answer would belong to
         req->abortRequested = 0;
@@ -566,11 +546,9 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
         // Written only when the value FITS, so a hit is always a whole-string match; an over-long
         // value simply gets no key and behaves exactly as it did before rebuild-153.
         {
-            if (altLen && valueLen < sizeof(oldestEntry->pairId))
-                memcpy(oldestEntry->pairId, value, valueLen + 1);
-            size_t keyLen = altLen ? altLen : valueLen;
+            size_t keyLen = strlen(value);
             if (keyLen < sizeof(oldestEntry->key))
-                memcpy(oldestEntry->key, altLen ? altValue : value, keyLen + 1);
+                memcpy(oldestEntry->key, value, keyLen + 1);
             else
                 gArtW.keyTooLong++; // HUD: rows getting none of the reunion. See cache_entry_t.key.
         }
@@ -592,8 +570,7 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
 }
 
 // The id-keyed probe with the name-keyed fallback (PS1 rows: RetroGEM disc id first, row name second).
-// The row has one (cacheId, UID) pair for both values. A single worker request tries both keys back-to-back
-// so a miss on one key does not pay a second queue round-trip or evict another cover.
+// The row has one (cacheId, UID) pair for both values.
 GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int *cacheId, int *cacheUid, char *id, char *name, int rank)
 {
     // Both values asked and parked absent in this fail generation: nothing to ask, no slot held.
@@ -607,16 +584,13 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
         *cacheId = -1;
     }
 
-    // Single-pass load confirmed both keys absent for this exact (id, name) pair: promote to row-wide park immediately.
-    if (cache->isBothAbsent(*cacheId, *cacheUid, id, name) ||
-        (*cacheId < 0 && cache->hasBothAbsent(list->mode, id, name))) {
-        *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
-        *cacheUid = cacheBothAbsentUid(id);
-        return NULL;
-    }
-
     // Already settled on the name fallback: stay on it while it is resident, exactly as a resident
-    // PS2 cover is never re-asked for.
+    // PS2 cover is never re-asked for. Re-asking for the id every frame needed the id's absence memo
+    // to stay resident in a SECOND slot, and a parked memo (lastUsed 0) is the first thing any claim
+    // evicts -- so on a full cache (coverflow warming fills it, one slot per row) every PS1 row with
+    // name art re-queued its id read, drew the placeholder while it ran, and flickered back to its
+    // cover when it failed, over and over. Once the slot is evicted the row asks for the id again,
+    // which is when id art added since shows up.
     if (cache->holdsFallback(*cacheId, *cacheUid, name)) {
         GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, rank);
         if (*cacheId == -2) {
@@ -627,7 +601,10 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     }
 
     // A row reborn without its slot (every list rebuild, a device rescan, an L3 ISO/VCD toggle) takes
-    // over the name fallback a row already settled on.
+    // over the name fallback a row already settled on. Reunion by value alone would look for the id
+    // first, and the id's absence memo is gone by then (the name claim usually evicts it: lastUsed 0
+    // goes first) -- so every visible PS1 cover re-read its id off the device, and on a full cache
+    // that claim evicted a visible cover, after every rebuild.
     {
         GSTEXTURE *adopted;
         if (cache->adoptFallback(list->mode, name, cacheId, cacheUid, &adopted)) {
@@ -647,30 +624,25 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
         }
     }
 
-    // Always probe `id` first and `name` second in the same worker job so a known GameID
-    // keeps priority over filename artwork without paying a second queue round-trip.
-    char *alt = (strcmp(id, name) != 0) ? name : NULL;
-
+    // UID alone cannot tell which value owns the slot: when another value does (or an absence is
+    // parked with no value attached), let reunion-by-value find the id's own slot.
     if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, id))
         *cacheId = -1;
-    GSTEXTURE *tex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank, false, alt);
-    if (tex != NULL)
-        return tex;
+    GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank);
+    if (idTex != NULL)
+        return idTex;
     if (*cacheId != -2) {
-        // Still loading (a re-probe after the name slot was evicted, say). Keep drawing the name
+        // The id art is still loading (a re-probe after the name slot was evicted, say). Keep drawing the name
         // art the cache still holds instead of flashing the placeholder; NULL when there is none.
         return cache->residentByValue(list->mode, name);
     }
 
-    // Primary key parked absent alone (e.g. an older single-key memo slot): fall back to `alt`.
-    if (alt == NULL) {
-        *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
-        *cacheUid = cacheBothAbsentUid(id);
-        return NULL;
-    }
+    // The id art is parked absent for this fail generation. That memo belongs to the id value: set
+    // it aside so it cannot shadow the name fallback, and restore it only when the name probe left
+    // the slot untouched (a loading or resident name entry owns the slot).
     int parkId = *cacheId, parkUid = *cacheUid;
     *cacheId = -1;
-    GSTEXTURE *altTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, alt, rank);
+    GSTEXTURE *nameTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, name, rank);
     if (*cacheId == -1) {
         *cacheId = parkId;
         *cacheUid = parkUid;
@@ -680,7 +652,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     } else {
         cache->markFallback(*cacheId, *cacheUid);
     }
-    return altTex;
+    return nameTex;
 }
 
 int cacheRowPairsReady(int **ids, int **uids, int *capacity, unsigned int *rowGeneration, int count, unsigned int generation)

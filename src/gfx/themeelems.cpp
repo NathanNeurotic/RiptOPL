@@ -1374,9 +1374,6 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
                     *cacheId = -1;
                 return NULL;
             }
-            // Keep a visible thumbnail while the disc ID is pending, without a competing filename read.
-            if (selected && state == 0 && cachePs1ArtStyle(list->mode) == 1)
-                return cacheLookupTexture(cache, cacheId, cacheUid);
         }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, rank);
     }
