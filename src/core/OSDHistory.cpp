@@ -44,22 +44,25 @@ constexpr int HISTORY_MC_WAIT_MS = 2000;
 
 // The result of the libmc call just issued (submitted: its return value): 0 with *result set,
 // -ETIMEDOUT when it is still running after HISTORY_MC_WAIT_MS, -EBUSY when libmc refused it
-// (not initialised, or another call still in flight).
+// (not initialised, or another call still in flight). The wait is measured as time elapsed since the
+// start: clock_t is a 32-bit microsecond count on the EE, and a deadline taken within 2 s of its wrap
+// came out below the start, so the wait ended at once. Most calls finish within a millisecond, so the
+// first 20 looks are 1 ms apart and the rest 5 ms.
 static int HistoryMcWait(int submitted, int *result)
 {
     if (submitted != 0)
         return -EBUSY;
-    const clock_t deadline = clock() + (clock_t)HISTORY_MC_WAIT_MS * (CLOCKS_PER_SEC / 1000);
+    const clock_t start = clock();
     int cmd;
-    for (;;) {
+    for (int looks = 0;; looks++) {
         const int state = mcSync(MC_NOWAIT, &cmd, result);
         if (state == 1)
             return 0;
         if (state < 0)
             return -EBUSY;
-        if (clock() >= deadline)
+        if (clock() - start >= (clock_t)HISTORY_MC_WAIT_MS * (CLOCKS_PER_SEC / 1000))
             return -ETIMEDOUT;
-        DelayThread(5 * 1000);
+        DelayThread(looks < 20 ? 1000 : 5 * 1000);
     }
 }
 
