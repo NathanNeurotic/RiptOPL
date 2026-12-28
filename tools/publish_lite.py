@@ -23,6 +23,7 @@ from types import SimpleNamespace
 from build_edition import LITE, LITE_RA, LITES, EDITIONS, update_asset
 from lite_devices import DEVICES, device_title, elf_name, modular_network, modular_release_builds
 import xerabora
+from reproducible_zip import ReproducibleZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
@@ -187,7 +188,7 @@ def assemble(root, sha, compiler="gcc", channel="rolling", modular=None):
                                           build_description=description,
                                           underline="=" * len(f"RiptOPLite RetroAchievements {device_name}, {version}"))
                 archive = path / name.replace(".ELF", ".zip")
-                with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+                with ReproducibleZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
                     for file, data in files.items():
                         bundle.writestr(f"APPS/{folder}/{file}", data)
                     bundle.writestr(f"{folder}.psu", psu)

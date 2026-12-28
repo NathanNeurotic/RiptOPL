@@ -18,6 +18,7 @@ from build_configuration import CONFIGURATIONS, DEBUG_UPDATER
 from build_edition import (EDITIONS, LEGACY_UNPACKED, LITES, LITE, UPDATABLE, edition_display_name, git, kit_archive_name, update_asset,
                            update_channel)
 from neutrino_archive import archive_version
+from reproducible_zip import ReproducibleZipFile
 import publish_lite
 import release_table
 import xerabora
@@ -221,7 +222,7 @@ def bundle_configurations(root, expected_sha, *, editions=None, compiler=None, c
             kit = json.loads((path / "BUILD-MANIFEST.json").read_text(encoding="utf-8"))
             elf_name = "RIPTOPL-RA.ELF" if EDITIONS[edition]["ra"] else "RIPTOPL.ELF"
             archive = path / f"RIPTOPL-{name}.zip"
-            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+            with ReproducibleZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
                 folders = [(c, "RIPTOPL.ELF", "elf_sha256", c) for c in configurations]
                 if name.endswith("VARIANTS"):
                     folders += [(c, "RIPTOPL-UNPACKED.ELF", "unpacked_elf_sha256", f"{c}-unpacked")
@@ -298,7 +299,7 @@ def bundle_bug_report(root, edition, expected_sha, compiler=None, channel="rolli
         version=version, underline="=" * len("RiptOPL bug-report build, " + version), build=EDITIONS[edition]["title"],
         elf="RIPTOPL.ELF", issues=ISSUES)
     archive = path / f"RIPTOPL-{BUGREPORT}.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+    with ReproducibleZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
         write_app(bundle, "RIPTOPL-BUGREPORT.ELF", elf, manifest, EDITIONS[edition]["title"])
         bundle.writestr("README.txt", readme.replace("\n", "\r\n"))
         for name, source in BUGREPORT_LICENCES.items():

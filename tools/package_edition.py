@@ -16,6 +16,7 @@ from build_edition import EDITIONS, ROOT, edition_display_name, git, kit_archive
 from download import download
 import cheat_pack
 from neutrino_archive import archive_version
+from reproducible_zip import ReproducibleZipFile
 
 spec = importlib.util.spec_from_file_location("app_packager", ROOT / ".github/scripts/package_release_app.py")
 app = importlib.util.module_from_spec(spec)
@@ -210,7 +211,7 @@ def language_pack(destination, version):
     languages = sorted((ROOT / "lng").glob("lang_*.lng"))
     if not languages:
         raise ValueError("no lng/lang_*.lng; run tools/assets.py fetch and lang first")
-    with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as pack:
+    with ReproducibleZipFile(destination, "w", zipfile.ZIP_DEFLATED) as pack:
         for lng in languages:
             name = lng.stem[len("lang_"):]
             folder = f"{name}-{version}/"
@@ -332,7 +333,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
         manifest["kit_files"] = {p.relative_to(kit).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(kit.rglob("*")) if p.is_file()}
         (kit / "BUILD-MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         archive = out / kit_archive_name(options)
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
+        with ReproducibleZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
             for path in sorted(kit.rglob("*")):
                 if path.is_file():
                     zipped.write(path, path.relative_to(kit).as_posix())
