@@ -8,6 +8,9 @@
 #include <time.h>
 #include <kernel.h>
 #include <delaythread.h>
+#include <ee_regs.h>
+#include <gsKit.h>
+#include <gsInline.h>
 
 #include "include/opl.h"
 #include "include/renderman.h"
@@ -263,6 +266,14 @@ static void waitUpdaterVsync()
         diagLog("Update: VBLANK deadline expired; presenting completed frame");
 }
 
+// Sleep while the GS takes the frame just sent. gsKit spins there, and nothing below the menu thread, such as the
+// covers' and the music's threads, runs in that time.
+static void waitForDraw()
+{
+    while (*R_EE_D2_CHCR & 0x100) // the GIF channel's transfer
+        DelayThread(250);
+}
+
 void Renderer::endFrame(bool updaterWait)
 {
     int completed = 1;
@@ -276,6 +287,7 @@ void Renderer::endFrame(bool updaterWait)
             gsKit_queue_reset(gsGlobal->CurQueue);
             completed = 0;
         } else {
+            waitForDraw();
             gsKit_hires_flip(gsGlobal);
         }
     } else {
@@ -300,8 +312,10 @@ void Renderer::endFrame(bool updaterWait)
             }
             if (reported)
                 diagLog("Update: GS FINISH recovered");
-        } else
+        } else {
+            waitForDraw();
             gsKit_finish();
+        }
 
         if (!gsGlobal->FirstFrame) {
             if (updaterWait) {
@@ -669,6 +683,20 @@ void Renderer::drawQuad(rm_quad_t *q)
     order_++;
     if (fixedAlpha)
         gsKit_set_primalpha(gsGlobal, gDefaultAlpha, 0);
+}
+
+GSPRIMUVPOINTFLAT Renderer::corner(const GSTEXTURE *txt, float x, float y, float u, float v) const
+{
+    return {vertex_to_UV(txt, u, v), vertex_to_XYZ2(gsGlobal, x + renderXOff_, y + renderYOff_, order_)};
+}
+
+void Renderer::drawSprites(GSTEXTURE *txt, u64 color, const GSPRIMUVPOINTFLAT *corners, int count)
+{
+    gsGlobal->PrimAlphaEnable = GS_SETTING_ON;
+    gsKit_set_test(gsGlobal, GS_ATEST_ON);
+    if (gsKit_TexManager_bind(gsGlobal, txt) != GSKIT_TEXMGR_BIND_DEFERRED)
+        gskit_prim_list_sprite_texture_uv_flat_color(gsGlobal, txt, rgba_to_RGBAQ(faded(color), 0.0f), count, corners);
+    order_++;
 }
 
 // Vertical offset (px) applied to the coverflow reflection; set per-element by drawCoverFlow
@@ -1224,9 +1252,14 @@ void rmEnd(void)
     gRenderer.end();
 }
 
-void rmDrawQuad(rm_quad_t *q)
+GSPRIMUVPOINTFLAT rmCorner(const GSTEXTURE *txt, float x, float y, float u, float v)
 {
-    gRenderer.drawQuad(q);
+    return gRenderer.corner(txt, x, y, u, v);
+}
+
+void rmDrawSprites(GSTEXTURE *txt, u64 color, const GSPRIMUVPOINTFLAT *corners, int count)
+{
+    gRenderer.drawSprites(txt, color, corners, count);
 }
 
 void rmSetReflectionYOffset(int yoff)
