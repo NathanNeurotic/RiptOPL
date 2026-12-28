@@ -677,9 +677,14 @@ static void cacheLoadImage(load_image_request_t *req)
         if (usedAlt) {
             const char *id = req->primaryIsName ? req->altValue : req->value;
             const char *name = req->primaryIsName ? req->value : req->altValue;
-            if (strlen(id) < sizeof(req->entry->missedId))
-                strcpy(req->entry->missedId, id);
-            strcpy(req->entry->key, strlen(name) < sizeof(req->entry->key) ? name : "");
+            const size_t idLen = strlen(id);
+            if (idLen < sizeof(req->entry->missedId))
+                memcpy(req->entry->missedId, id, idLen + 1);
+            const size_t nameLen = strlen(name);
+            if (nameLen < sizeof(req->entry->key))
+                memcpy(req->entry->key, name, nameLen + 1);
+            else
+                req->entry->key[0] = '\0';
         }
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;

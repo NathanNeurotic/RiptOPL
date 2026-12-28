@@ -804,5 +804,35 @@ int main()
         cacheDestroyCache(cache);
     }
 
+    // A prior filename-art hit on MMCE/ETH/UDPFS must not invert GameID priority for later rows
+    // that have both GameID and filename artwork.
+    {
+        resetRows();
+        FakeSource mmce;
+        mmce.mode = MMCE_MODE;
+        guiInactiveFrames = ART_MIN_SETTLE_FRAMES;
+        gArtQ.setNavActive(false);
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 4);
+        FakeSource::gIdArt = 0;
+        for (int f = 0; f < 4; f++, drainWorker()) {
+            guiFrameId++;
+            cacheGetTextureIdOrName(cache, &mmce, &rows[0].cacheId, &rows[0].uid, rows[0].id, rows[0].name, ART_RANK_VISIBLE);
+        }
+        CHECK(cache->holdsFallback(rows[0].cacheId, rows[0].uid, rows[0].name));
+        CHECK(cachePs1ArtStyle(MMCE_MODE) == 2);
+
+        FakeSource::gIdArt = 1;
+        GSTEXTURE *row1 = NULL;
+        for (int f = 0; f < 4; f++, drainWorker()) {
+            guiFrameId++;
+            row1 = cacheGetTextureIdOrName(cache, &mmce, &rows[1].cacheId, &rows[1].uid, rows[1].id, rows[1].name, ART_RANK_VISIBLE);
+        }
+        CHECK(row1 != NULL && rows[1].cacheId >= 0);
+        CHECK(!cache->holdsFallback(rows[1].cacheId, rows[1].uid, rows[1].name));
+        CHECK(!cache->slotKeyedOther(rows[1].cacheId, rows[1].id));
+        FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
     TEST_DONE("ps1art");
 }

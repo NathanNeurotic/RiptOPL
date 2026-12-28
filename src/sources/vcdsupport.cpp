@@ -180,9 +180,10 @@ int vcdPopsPartitionTitleOffset(const char *label)
             ;
         if (i == 12)
             idLen = 12;
-    } else if (len >= 18 && isAlnum(tail[0]) && isAlnum(tail[1]) && isAlnum(tail[2]) && isAlnum(tail[3]) &&
-               tail[4] == '_' && isDigit(tail[5]) && isDigit(tail[6]) && isDigit(tail[7]) &&
-               tail[8] == '.' && isDigit(tail[9]) && isDigit(tail[10])) {
+    }
+    if (idLen == 0 && len >= 18 && isAlnum(tail[0]) && isAlnum(tail[1]) && isAlnum(tail[2]) && isAlnum(tail[3]) &&
+        tail[4] == '_' && isDigit(tail[5]) && isDigit(tail[6]) && isDigit(tail[7]) &&
+        tail[8] == '.' && isDigit(tail[9]) && isDigit(tail[10])) {
         idLen = 11;
     }
     if (idLen && tail[idLen] == '.' &&
@@ -236,14 +237,16 @@ static int vcdGameIdPrefixLen(const char *name)
             ;
         if (i == 12 && (p[12] == '\0' || p[12] == '.' || p[12] == '_' || p[12] == ' ' || p[12] == '-'))
             idLen = 12;
-    } else if (len >= 11 && isAlnum(p[0]) && isAlnum(p[1]) && isAlnum(p[2]) && isAlnum(p[3]) &&
-               p[4] == '_' && isDigit(p[5]) && isDigit(p[6]) && isDigit(p[7]) &&
-               p[8] == '.' && isDigit(p[9]) && isDigit(p[10]) &&
-               (p[11] == '\0' || p[11] == '.' || p[11] == '_' || p[11] == ' ' || p[11] == '-')) {
+    }
+    if (idLen == 0 && len >= 11 && isAlnum(p[0]) && isAlnum(p[1]) && isAlnum(p[2]) && isAlnum(p[3]) &&
+        p[4] == '_' && isDigit(p[5]) && isDigit(p[6]) && isDigit(p[7]) &&
+        p[8] == '.' && isDigit(p[9]) && isDigit(p[10]) &&
+        (p[11] == '\0' || p[11] == '.' || p[11] == '_' || p[11] == ' ' || p[11] == '-')) {
         idLen = 11;
-    } else if (len >= 10 && isAlnum(p[0]) && isAlnum(p[1]) && isAlnum(p[2]) && isAlnum(p[3]) &&
-               p[4] == '-' && isDigit(p[5]) && isDigit(p[6]) && isDigit(p[7]) && isDigit(p[8]) && isDigit(p[9]) &&
-               (p[10] == '\0' || p[10] == '.' || p[10] == '_' || p[10] == ' ' || p[10] == '-')) {
+    }
+    if (idLen == 0 && len >= 10 && isAlnum(p[0]) && isAlnum(p[1]) && isAlnum(p[2]) && isAlnum(p[3]) &&
+        p[4] == '-' && isDigit(p[5]) && isDigit(p[6]) && isDigit(p[7]) && isDigit(p[8]) && isDigit(p[9]) &&
+        (p[10] == '\0' || p[10] == '.' || p[10] == '_' || p[10] == ' ' || p[10] == '-')) {
         idLen = 10;
     }
 

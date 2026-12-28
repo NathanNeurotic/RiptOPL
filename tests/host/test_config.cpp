@@ -21,6 +21,23 @@ static std::string slurp(const std::string &path)
     fclose(f);
     return s;
 }
+static void writeFixture(const std::string &path, const char *text)
+{
+    FILE *f = fopen(path.c_str(), "wb");
+    if (!f) {
+        fprintf(stderr, "FAIL: cannot open fixture %s\n", path.c_str());
+        exit(1);
+    }
+    if (text && text[0] != '\0' && fputs(text, f) == EOF) {
+        fclose(f);
+        fprintf(stderr, "FAIL: cannot write fixture %s\n", path.c_str());
+        exit(1);
+    }
+    if (fclose(f) != 0) {
+        fprintf(stderr, "FAIL: cannot close fixture %s\n", path.c_str());
+        exit(1);
+    }
+}
 static std::string str(config_set_t *c, const char *key)
 {
     const char *v = NULL;
@@ -257,15 +274,11 @@ int main()
         memcpy(ps2_ip, liveIp, 4);
         const char *bad[] = {"192.168.1.20 255.255.255.0", "192.168.1.20 255.255.255.0 192.168.1.300", "garbage"};
         for (const char *text : bad) {
-            FILE *f = fopen(ipPath.c_str(), "wb");
-            fputs(text, f);
-            fclose(f);
+            writeFixture(ipPath, text);
             CHECK(configReadLegacyIP() == 0);
             CHECK(memcmp(ps2_ip, liveIp, 4) == 0); // live address untouched by a short or out-of-range file
         }
-        FILE *f = fopen(ipPath.c_str(), "wb");
-        fputs("192.168.1.20 255.255.255.0 192.168.1.1\r\n", f);
-        fclose(f);
+        writeFixture(ipPath, "192.168.1.20 255.255.255.0 192.168.1.1\r\n");
         CHECK(configReadLegacyIP() == 1);
         CHECK(ps2_ip[3] == 20 && ps2_netmask[0] == 255 && ps2_gateway[3] == 1);
         CHECK(str(&configFiles[CONFIG_INDEX_NETWORK], CONFIG_NET_PS2_DNS) == "192.168.1.1");
@@ -286,16 +299,13 @@ int main()
         unlink(ipPath.c_str());
         CHECK(num(net, CONFIG_NET_PS2_DHCP) == 1);
         {
-            FILE *empty = fopen(sysConfIp.c_str(), "wb");
-            fclose(empty);
+            writeFixture(sysConfIp, "");
             CHECK(configReadLegacyIPFrom(sysConfIp.c_str()) == 0);
             CHECK(ps2_ip[3] == 20);
             CHECK(num(net, CONFIG_NET_PS2_DHCP) == 1); // failed seed changes nothing
         }
         {
-            FILE *valid = fopen(sysConfIp.c_str(), "wb");
-            fputs("192.168.1.79 255.255.255.0 192.168.1.1\n", valid);
-            fclose(valid);
+            writeFixture(sysConfIp, "192.168.1.79 255.255.255.0 192.168.1.1\n");
             CHECK(configReadLegacyIPFrom(sysConfIp.c_str()) == 1);
             CHECK(ps2_ip[3] == 79 && ps2_gateway[3] == 1);
             CHECK(str(&configFiles[CONFIG_INDEX_NETWORK], CONFIG_NET_PS2_IP) == "192.168.1.79");
@@ -312,14 +322,8 @@ int main()
         const std::string mcDir = dir + "mc/";
         mkdir(bootDir.c_str(), 0700);
         mkdir(mcDir.c_str(), 0700);
-        {
-            FILE *wf = fopen((bootDir + "wopl_network.cfg").c_str(), "wb");
-            fputs("ps2_ip_addr = \"192.168.1.55\";\n", wf);
-            fclose(wf);
-            FILE *mf = fopen((mcDir + CONFIG_OPL_FILENAME).c_str(), "wb");
-            fputs("enable_write=1\n", mf);
-            fclose(mf);
-        }
+        writeFixture(bootDir + "wopl_network.cfg", "ps2_ip_addr = \"192.168.1.55\";\n");
+        writeFixture(mcDir + CONFIG_OPL_FILENAME, "enable_write=1\n");
         configEnd();
         configInit(bootDir.c_str());
         int loaded = configReadMulti(CONFIG_OPL | CONFIG_NETWORK);
@@ -342,6 +346,22 @@ int main()
         CHECK(slurp(mcDir + CONFIG_OPL_FILENAME) == "enable_write=1\n");
         CHECK(slurp(bootDir + "conf_network.cfg") == "<missing>");
         CHECK(slurp(woplPath) == "ps2_ip_addr = \"192.168.1.55\";\n");
+
+        // Companion-first ordering: if conf_network.cfg cannot be written, CONFIG_OPL must
+        // not be materialized on disk ahead of it (keeps first-run card recovery intact).
+        const std::string failDir = dir + "fail_net/";
+        mkdir(failDir.c_str(), 0700);
+        mkdir((failDir + "conf_network.cfg").c_str(), 0700); // directory blocks file open for write
+        configEnd();
+        configInit(failDir.c_str());
+        configSetInt(configGetByType(CONFIG_OPL), "enable_write", 1);
+        configSetStr(configGetByType(CONFIG_NETWORK), CONFIG_NET_PS2_IP, "192.168.1.77");
+        CHECK(configWriteMulti(CONFIG_OPL | CONFIG_NETWORK) == 0);
+        CHECK(slurp(failDir + CONFIG_OPL_FILENAME) == "<missing>");
+        CHECK(configGetByType(CONFIG_OPL)->modified());
+        CHECK(configGetByType(CONFIG_NETWORK)->modified());
+        rmdir((failDir + "conf_network.cfg").c_str());
+        rmdir(failDir.c_str());
 
         unlink((bootDir + CONFIG_OPL_FILENAME).c_str());
         unlink((bootDir + "wopl_network.cfg").c_str());

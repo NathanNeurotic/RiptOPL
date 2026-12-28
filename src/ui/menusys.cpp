@@ -3104,9 +3104,14 @@ private:
                 setuiBox(selX, selY, selW, selH, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
 
             const u64 fg = sel ? setuiLit() : setuiText();
-            rmDrawFramedRect(boxX, boxY, boxW, boxH, 2, fg, GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x00));
-            if (row.hidden && boxW > 6 && boxH > 6)
-                rmDrawRect(boxX + 3, boxY + 3, boxW - 6, boxH - 6, fg);
+            const int bw = rmWideScale(2) > 0 ? rmWideScale(2) : 1;
+            const int bh = 2;
+            rmDrawRect(boxX, boxY, boxW, bh, fg);
+            rmDrawRect(boxX, boxY + boxH - bh, boxW, bh, fg);
+            rmDrawRect(boxX, boxY + bh, bw, boxH - 2 * bh, fg);
+            rmDrawRect(boxX + boxW - bw, boxY + bh, bw, boxH - 2 * bh, fg);
+            if (row.hidden && boxW > 2 * bw + 2 && boxH > 2 * bh + 2)
+                rmDrawRect(boxX + bw + 1, boxY + bh + 1, boxW - 2 * (bw + 1), boxH - 2 * (bh + 1), fg);
 
             char label[HIDDEN_NAME_MAX + 64];
             snprintf(label, sizeof(label), "[%s] %s", row.dev, row.display);

@@ -503,6 +503,8 @@ int main(void)
     assert(discReads == reads + 2 && !strcmp(cachedOn("Flaky", PS1_ROW_VCD, "mass0:"), "SLUS_012.34"));
     // POPS partition label parser must require a leading serial, not a bracketed suffix.
     assert(vcdPopsPartitionTitleOffset("PP.SLUS_005.51.POPS.Game") == 20);
+    assert(vcdPopsPartitionTitleOffset("PP.LSP1_234.56.POPS.Game") == 20);
+    assert(vcdPopsPartitionTitleOffset("PP.LSP12345.678.POPS.Game") == 21);
     assert(vcdPopsPartitionTitleOffset("PP.NOT_A_PS1ID.POPS.[SLUS-00551]") == 0);
     puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
@@ -726,9 +728,24 @@ int main(void)
     reset(1, 1), cid = -1; /* name art already resident (an old row): the id still takes over */
     strcpy(slots[0].key, NAME), slots[0].state = READY, slots[0].uid = 1, cid = 0, uid = 1;
     assert(frames(&cid, &uid, 5) == &tex[cid] && !strcmp(slots[cid].key, ID));
-    /* preferName on unindexed device with a pre-existing name-only miss still probes id before parking both absent */
+    /* GameID keeps priority on unindexed devices even after a prior filename hit (artStyle == 2) */
     reset(1, 0), cid = -1, uid = 0, artStyle = 2;
     strcpy(slots[0].key, NAME), slots[0].state = ABSENT, slots[0].uid = 1;
+    {
+        image_cache_t cache;
+        item_list_t list;
+        list.mode = MMCE_MODE;
+        char idBuf[16], nameBuf[16];
+        strcpy(idBuf, ID);
+        strcpy(nameBuf, NAME);
+        GSTEXTURE *t = NULL;
+        for (int f = 0; f < 6; f++) {
+            t = cacheGetTextureIdOrName(&cache, &list, &cid, &uid, idBuf, nameBuf, 0);
+            work();
+        }
+        assert(t == &tex[cid] && !strcmp(slots[cid].key, ID) && !slots[cid].nameFallback);
+    }
+    reset(1, 1), cid = -1, uid = 0, artStyle = 2;
     {
         image_cache_t cache;
         item_list_t list;

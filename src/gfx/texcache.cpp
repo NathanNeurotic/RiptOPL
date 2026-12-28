@@ -642,25 +642,14 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
         }
     }
 
-    // On unindexed devices (MMCE/ETH/UDPFS), if earlier PS1 covers already proved filename-keyed art,
-    // probe `name` first and `id` second in the same worker job so misses do not pay 1.5 s per cover.
-    const bool unindexed = list->mode == MMCE_MODE || list->mode == MMCE_MODE1 ||
-                           list->mode == ETH_MODE || list->mode == UDPFS_MODE;
-    const bool preferName = unindexed && cachePs1ArtStyle(list->mode) == 2 && strcmp(id, name) != 0;
-    char *primary = preferName ? name : id;
-    char *alt = (strcmp(id, name) != 0) ? (preferName ? id : name) : NULL;
-
-    // If this row's slot already holds the id cover (e.g. a single id-named cover on a name-preferred
-    // device), stay on it directly instead of re-probing.
-    if (preferName && *cacheId >= 0 && !cache->slotKeyedOther(*cacheId, id)) {
-        GSTEXTURE *idTex = cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank);
-        if (idTex != NULL)
-            return idTex;
-    }
+    // Always probe `id` first and `name` second in the same worker job so a known GameID
+    // keeps priority over filename artwork without paying a second queue round-trip.
+    char *primary = id;
+    char *alt = (strcmp(id, name) != 0) ? name : NULL;
 
     if (*cacheId == -2 || cache->slotKeyedOther(*cacheId, primary))
         *cacheId = -1;
-    GSTEXTURE *tex = cacheGetTextureEx(cache, list, cacheId, cacheUid, primary, rank, false, alt, preferName);
+    GSTEXTURE *tex = cacheGetTextureEx(cache, list, cacheId, cacheUid, primary, rank, false, alt, false);
     if (tex != NULL)
         return tex;
     if (*cacheId != -2) {
@@ -684,7 +673,7 @@ GSTEXTURE *cacheGetTextureIdOrName(image_cache_t *cache, item_list_t *list, int 
     } else if (*cacheId == -2) {
         *cacheId = CACHE_ID_PS1_BOTH_ABSENT;
         *cacheUid = cacheBothAbsentUid(id); // the fail generation and the id that was asked
-    } else if (!preferName) {
+    } else {
         cache->markFallback(*cacheId, *cacheUid);
     }
     return altTex;

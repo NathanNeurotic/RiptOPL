@@ -153,6 +153,21 @@ def stage_udpfsbd_config(destination):
     (config / "bsd-udpfsbd.toml").write_text(text, encoding="utf-8")
 
 
+def verify_udpfsbd_config(zipped):
+    """Ensure the packaged bsd-udpfsbd.toml matches the bundled Neutrino's DEV9 schema."""
+    names = set(zipped.namelist())
+    if "neutrino/config/bsd-udpfsbd.toml" not in names:
+        raise ValueError("package is missing neutrino/config/bsd-udpfsbd.toml")
+    text = zipped.read("neutrino/config/bsd-udpfsbd.toml").decode("utf-8")
+    has_legacy = "neutrino/config/i_dev9_hidden.toml" in names
+    has_beta6 = "neutrino/config/dev9-hide.toml" in names
+    if not has_legacy and has_beta6:
+        if 'dev9_use = "net"' not in text or "i_dev9_hidden" in text:
+            raise ValueError("bsd-udpfsbd.toml does not match beta6+ DEV9 schema")
+    elif has_legacy and "i_dev9_hidden" not in text:
+        raise ValueError("bsd-udpfsbd.toml does not match legacy i_dev9_hidden schema")
+
+
 def install_raagent(built, destination, manifest):
     """Replace only the agent after validating and extracting the entire pinned runtime."""
     agent = (built / "raagent.irx").read_bytes()
@@ -358,9 +373,10 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
                     zipped.write(path, path.relative_to(kit).as_posix())
         app.verify(SimpleNamespace(zip=str(archive), source_elf=str(elf), app_name=app_name, elf_name=elf_name, ra=options["ra"],
                                   mbedtls=mbedtls))
-        # RA resources must never enter either standard kit.
-        if not options["ra"]:
-            with zipfile.ZipFile(archive) as zipped:
+        with zipfile.ZipFile(archive) as zipped:
+            verify_udpfsbd_config(zipped)
+            # RA resources must never enter either standard kit.
+            if not options["ra"]:
                 if any("raagent" in n.lower() or "orbit-ra" in n.lower() or "xerabora" in n.lower() for n in zipped.namelist()):
                     raise ValueError("RA resource leaked into a standard package")
         shutil.copyfile(kit / (app_name + ".psu"), out / (app_name + ".psu"))

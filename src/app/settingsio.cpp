@@ -1076,10 +1076,35 @@ int tryAlternateDevice(int types)
         if (missing && preferred >= 0) {
             char deferredHome[16] = {0};
             int probed = 0;
+            int firstSlot = preferred;
+
+            // Resolve the master-owning card first so its companion sets (such as
+            // conf_network.cfg saved on that card) take precedence over stale copies
+            // on the other memory card slot.
+            if (missing & CONFIG_OPL) {
+                for (int i = 0; i < 2; i++) {
+                    int slot = preferred ^ i;
+                    char mcHome[16];
+                    snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", slot);
+                    DIR *mcDir = opendir(mcHome);
+                    if (mcDir == NULL)
+                        continue;
+                    closedir(mcDir);
+                    probed = 1;
+                    configSetMoveTypes(mcHome, CONFIG_OPL);
+                    if (configReadMulti(CONFIG_OPL) & CONFIG_OPL) {
+                        firstSlot = slot;
+                        value |= CONFIG_OPL;
+                        missing &= ~CONFIG_OPL;
+                        snprintf(deferredHome, sizeof(deferredHome), "%s", mcHome);
+                        break;
+                    }
+                }
+            }
 
             for (int i = 0; i < 2 && missing; i++) {
                 char mcHome[16];
-                snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", preferred ^ i);
+                snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", firstSlot ^ i);
                 DIR *mcDir = opendir(mcHome);
                 if (mcDir == NULL)
                     continue;

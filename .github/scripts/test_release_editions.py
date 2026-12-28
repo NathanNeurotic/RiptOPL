@@ -130,6 +130,37 @@ int main(int argc, char **argv)
             packager.stage_udpfsbd_config(ra)
             self.assertEqual((ra / "config/bsd-udpfsbd.toml").read_text(encoding="utf-8"), shipped)
 
+            import zipfile
+            good_beta6_zip = Path(directory) / "good-beta6.zip"
+            with zipfile.ZipFile(good_beta6_zip, "w") as z:
+                z.writestr("neutrino/config/dev9-hide.toml", "name = \"DEV9 hidden\"\n")
+                z.writestr("neutrino/config/bsd-udpfsbd.toml", staged)
+            with zipfile.ZipFile(good_beta6_zip) as z:
+                packager.verify_udpfsbd_config(z)
+
+            bad_beta6_zip = Path(directory) / "bad-beta6.zip"
+            with zipfile.ZipFile(bad_beta6_zip, "w") as z:
+                z.writestr("neutrino/config/dev9-hide.toml", "name = \"DEV9 hidden\"\n")
+                z.writestr("neutrino/config/bsd-udpfsbd.toml", shipped)
+            with zipfile.ZipFile(bad_beta6_zip) as z:
+                with self.assertRaises(ValueError):
+                    packager.verify_udpfsbd_config(z)
+
+            good_ra_zip = Path(directory) / "good-ra.zip"
+            with zipfile.ZipFile(good_ra_zip, "w") as z:
+                z.writestr("neutrino/config/i_dev9_hidden.toml", "name = \"DEV9 hidden\"\n")
+                z.writestr("neutrino/config/bsd-udpfsbd.toml", shipped)
+            with zipfile.ZipFile(good_ra_zip) as z:
+                packager.verify_udpfsbd_config(z)
+
+            bad_ra_zip = Path(directory) / "bad-ra.zip"
+            with zipfile.ZipFile(bad_ra_zip, "w") as z:
+                z.writestr("neutrino/config/i_dev9_hidden.toml", "name = \"DEV9 hidden\"\n")
+                z.writestr("neutrino/config/bsd-udpfsbd.toml", staged)
+            with zipfile.ZipFile(bad_ra_zip) as z:
+                with self.assertRaises(ValueError):
+                    packager.verify_udpfsbd_config(z)
+
 
 if __name__ == "__main__":
     unittest.main()

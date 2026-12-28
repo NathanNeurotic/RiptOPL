@@ -1823,12 +1823,26 @@ int configReadMulti(int types)
 int configWriteMulti(int types)
 {
     int result = 0, index;
+    int companionFailed = 0;
 
+    // Write companion sets before CONFIG_OPL so a failed first-run migration save
+    // cannot commit the master file ahead of an unpersisted network/apps set and
+    // prematurely retire card recovery.
     for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
         config_set_t *configSet = &configFiles[index];
 
-        if (configSet->type() & types)
-            result += configWrite(configSet);
+        if ((configSet->type() & types) && configSet->type() != CONFIG_OPL) {
+            int ok = configWrite(configSet);
+            result += ok;
+            if (!ok)
+                companionFailed = 1;
+        }
+    }
+
+    if (types & CONFIG_OPL) {
+        config_set_t *master = configGetByType(CONFIG_OPL);
+        if (master != NULL && !companionFailed)
+            result += configWrite(master);
     }
 
     return result;
