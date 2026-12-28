@@ -137,7 +137,7 @@ static int InitPHY(struct SmapDriverData *SmapDrivPrivData)
 
     _smap_write_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMCR, SMAP_PHY_BMCR_RST);
     for (i = 0; _smap_read_phy(SmapDrivPrivData->emac3_regbase, SMAP_DsPHYTER_BMCR) & SMAP_PHY_BMCR_RST; i++) {
-        if (i <= 0) {
+        if (i >= 500) { // a PHY may take half a second (IEEE 802.3)
             M_DEBUG("smap: PHY reset error\n");
             return -1;
         }
