@@ -272,6 +272,41 @@ int main()
         unlink(ipPath.c_str());
     }
 
+    // A missing master may be imported without moving an existing wOPL network file.
+    {
+        const std::string boot = dir + "boot/", card = dir + "card/";
+        CHECK(mkdir(boot.c_str(), 0700) == 0 && mkdir(card.c_str(), 0700) == 0);
+        const std::string wopl = boot + "wopl_network.cfg";
+        FILE *wf = fopen(wopl.c_str(), "wb");
+        fputs("ps2_ip_addr = \"192.168.1.55\";\n", wf);
+        fclose(wf);
+        FILE *mf = fopen((card + CONFIG_OPL_FILENAME).c_str(), "wb");
+        fputs("enable_write=1\n", mf);
+        fclose(mf);
+        configEnd();
+        configInit(boot.c_str());
+        int types = CONFIG_OPL | CONFIG_NETWORK;
+        int missing = types & ~configReadMulti(types);
+        CHECK(missing == CONFIG_OPL);
+        configSetMoveTypes(card.c_str(), missing);
+        CHECK(configReadMulti(missing) == CONFIG_OPL);
+        configSetMoveTypes(boot.c_str(), missing);
+        CHECK(configGetLoadHome() == card && configGetHomePath() == boot);
+        CHECK(configGetByType(CONFIG_NETWORK)->filename() == wopl);
+        CHECK(configWriteMulti(types) == 2);
+        CHECK(slurp(boot + CONFIG_OPL_FILENAME).find("enable_write=1") != std::string::npos);
+        CHECK(slurp(card + CONFIG_OPL_FILENAME) == "enable_write=1\n");
+        CHECK(slurp(boot + "conf_network.cfg") == "<missing>");
+        CHECK(slurp(wopl) == "ps2_ip_addr = \"192.168.1.55\";\n");
+        unlink((boot + CONFIG_OPL_FILENAME).c_str());
+        unlink((card + CONFIG_OPL_FILENAME).c_str());
+        unlink(wopl.c_str());
+        rmdir(boot.c_str());
+        rmdir(card.c_str());
+        configEnd();
+        configInit(dir.c_str());
+    }
+
     // ---- failure modes ---------------------------------------------------------------------------------
     // Execute the real buffered reader and CFG parser with a read fault after one complete line.
     // A failed refill is not a successful EOF, and the incomplete line must not become a setting.

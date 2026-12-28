@@ -830,9 +830,9 @@ static int tryKnownBootConfigRecovery(int types)
         int missing = legacyFound[i] & types & ~CONFIG_OPL & ~value;
         if (missing == 0)
             continue;
-        configSetMove(legacyHome[i]);
+        configSetMoveTypes(legacyHome[i], missing);
         value |= configReadMulti(missing);
-        configSetMove(gBootDir);
+        configSetMoveTypes(gBootDir, missing);
     }
     return value;
 }

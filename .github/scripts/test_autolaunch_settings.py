@@ -389,9 +389,9 @@ def check_pins():
     check(known is not None and
           re.search(r'int missing = legacyFound\[i\] & types & ~CONFIG_OPL & ~value;\s*'
                     r'if \(missing == 0\)\s*continue;\s*'
-                    r'configSetMove\(legacyHome\[i\]\);\s*'
+                    r'configSetMoveTypes\(legacyHome\[i\], missing\);\s*'
                     r'value \|= configReadMulti\(missing\);\s*'
-                    r'configSetMove\(gBootDir\);\s*\}\s*return value;\s*\}\s*$', known),
+                    r'configSetMoveTypes\(gBootDir, missing\);\s*\}\s*return value;\s*\}\s*$', known),
           'tryKnownBootConfigRecovery: keep a legacy home\'s other sets the boot home lacks')
     check(retry is not None and
           re.search(r'value = tryKnownBootConfigRecovery\(types\);\s*if \(value & CONFIG_OPL\)\s*return value;\s*'
