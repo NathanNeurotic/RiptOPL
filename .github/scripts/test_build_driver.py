@@ -59,6 +59,12 @@ class BuildDriverTests(unittest.TestCase):
             ee = target.get("type") in ("ee", "ee_lib")
             self.assertEqual(target.get("cflags", []).count("-mllvm=-mips-mmi-align-disable"), int(ee), target["name"])
         self.assertTrue(any(t["name"] == "riptopl" and t["type"] == "ee" for t in definition["targets"]))
+        # GCC-only warning switches stay out of LLVM builds (clang printed "unknown warning option" for every
+        # file), and stay in the GCC build, which reads ps2.yaml as it is.
+        gcc = yaml.safe_load((ROOT / "ps2.yaml").read_text())
+        for flag in driver.GCC_ONLY_CFLAGS:
+            self.assertTrue(any(flag in t.get("cflags", []) for t in gcc["targets"]), flag)
+            self.assertFalse(any(flag in t.get("cflags", []) for t in definition["targets"]), flag)
 
     def test_both_compilers_use_original_configuration_without_overlay(self):
         with patch.object(driver.subprocess, "call", return_value=0) as run:

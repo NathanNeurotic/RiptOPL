@@ -22,14 +22,21 @@ MINIMUM_VERSION = (2026, 10, 13, 0)
 # Check for Updates hung in the first TLS record it sent; 1.0.0 to 1.0.2 lost the HDD VMC check to the same pass
 # (#610). LLVM builds compile every EE file without it. One word, so a deduplicating flag list cannot split it.
 LLVM_EE_CFLAGS = ["-mllvm=-mips-mmi-align-disable"]
+# GCC warning switches clang does not know. Clang ignores each one, but prints "unknown warning option" for every
+# file it compiles with it (270 lines per LLVM build, burying the warnings that count), so LLVM builds drop them.
+# They only turn a GCC warning off: dropping them changes no object file (the LLVM ELFs stay byte-identical).
+GCC_ONLY_CFLAGS = ("-Wno-stringop-truncation",)
 
 
 def without_mmi_align(definition):
-    """Add LLVM_EE_CFLAGS to every EE program and library of a build definition (LLVM builds only)."""
+    """Add LLVM_EE_CFLAGS to every EE program and library of a build definition, and drop GCC_ONLY_CFLAGS from
+    every target (LLVM builds only)."""
     for target in definition["targets"]:
+        flags = [v for v in target.get("cflags", []) if v not in GCC_ONLY_CFLAGS]
         if target.get("type") in ("ee", "ee_lib"):
-            flags = target.get("cflags", [])
-            target["cflags"] = [*flags, *(v for v in LLVM_EE_CFLAGS if v not in flags)]
+            flags = [*flags, *(v for v in LLVM_EE_CFLAGS if v not in flags)]
+        if flags or "cflags" in target:
+            target["cflags"] = flags
     return definition
 
 
