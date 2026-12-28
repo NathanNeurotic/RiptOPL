@@ -785,6 +785,8 @@ assert consumer.index('if (selected)\n            cacheUpdateSelectedFocus(list,
 assert 'return cacheGetTextureEx(cache, list, cacheId, cacheUid, id, rank, true);' in consumer
 assert 'cache->slotKeyedOther(*cacheId, value)' in function(texcache, 'GSTEXTURE *cacheGetTextureEx(')
 assert 'if (state > 0)' in consumer
+# On selection, keep the live filename thumbnail without adding a read while the ID is pending.
+assert 'return cacheLookupTexture(cache, cacheId, cacheUid);' in consumer.split('selected && state == 0', 1)[1]
 assert 'if (state < 0)' in consumer and 'cacheParkAbsent(cacheId, cacheUid);' in consumer
 assert '*cacheId = -1;' in consumer
 # Ember rows are noted with their device root; the scan stays string-only.

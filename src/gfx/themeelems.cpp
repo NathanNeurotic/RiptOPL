@@ -1374,10 +1374,9 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
                     *cacheId = -1;
                 return NULL;
             }
-            // When this device already proved GameID-named PS1 art and the selected game's disc ID is
-            // in flight on the IO worker, avoid queuing a competing filename probe on the same bus.
+            // Keep a visible thumbnail while the disc ID is pending, without a competing filename read.
             if (selected && state == 0 && cachePs1ArtStyle(list->mode) == 1)
-                return NULL;
+                return cacheLookupTexture(cache, cacheId, cacheUid);
         }
         return cacheGetTextureEx(cache, list, cacheId, cacheUid, startup, rank);
     }
