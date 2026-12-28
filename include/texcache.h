@@ -62,11 +62,9 @@ typedef struct
     // cacheClearItem zeroes it with the rest of the entry.
     unsigned char nameFallback;
 
-    // 1 when a single-pass PS1 id+name load confirmed BOTH keys absent in this failEpoch,
-    // together with the alternate key that was tested alongside `key` (so a different filename
-    // or verified ID change re-probes).
-    unsigned char bothAbsent;
-    char altKey[128];
+    // After both PS1 probes miss, key holds the filename and this holds
+    // the serial. Other slots need no second filename buffer.
+    char missedId[16];
     // 1 when the picture is a PSBBN Art Database one (Cover Art PSBBN: ART/PSBBN/<id>): square key art with no logo
     // strip, which Cover Shape crops to the box without a logo trim (cacheIsPsbbnArt).
     unsigned char psbbn;

@@ -433,6 +433,10 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                     continue;
 
                 if (entry->qr) { // already being loaded FOR US -- adopt it, do not queue a duplicate
+                    // An unkeyed filename fallback belongs exclusively to the
+                    // requesting row. Never share its UID via a matching ID.
+                    if (altValue && strlen(altValue) >= sizeof(entry->key))
+                        continue;
                     *cacheId = i;
                     *UID = entry->UID;
                     cacheWanted(entry, rank);
@@ -564,8 +568,6 @@ GSTEXTURE *cacheGetTextureEx(image_cache_t *cache, item_list_t *list, int *cache
                 memcpy(oldestEntry->key, value, keyLen + 1);
             else
                 gArtW.keyTooLong++; // HUD: rows getting none of the reunion. See cache_entry_t.key.
-            if (altLen > 0 && altLen < sizeof(oldestEntry->altKey))
-                memcpy(oldestEntry->altKey, altValue, altLen + 1);
         }
 
         cacheWanted(oldestEntry, rank);

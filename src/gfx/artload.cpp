@@ -247,7 +247,7 @@ int ImageCache::holdsFallback(int i, int uid, const char *value) const
         return 0;
 
     const cache_entry_t *entry = &content_[i];
-    return entry->UID == uid && entry->nameFallback && strcmp(entry->key, value) == 0;
+    return entry->UID == uid && entry->nameFallback && !slotKeyedOther(i, value);
 }
 
 void ImageCache::markFallback(int i, int uid)
@@ -261,26 +261,20 @@ int ImageCache::isBothAbsent(int i, int uid, const char *id, const char *name) c
     if (i < 0 || i >= count_ || id == NULL || id[0] == '\0' || name == NULL || name[0] == '\0')
         return 0;
     const cache_entry_t *entry = &content_[i];
-    if (entry->UID != uid || entry->qr != NULL || entry->lastUsed != 0 || !entry->bothAbsent ||
-        entry->failEpoch != gArtW.failEpoch || entry->key[0] == '\0' || entry->altKey[0] == '\0')
-        return 0;
-    return (strcmp(entry->key, id) == 0 && strcmp(entry->altKey, name) == 0) ||
-           (strcmp(entry->key, name) == 0 && strcmp(entry->altKey, id) == 0);
+    return entry->UID == uid && entry->qr == NULL && entry->lastUsed == 0 &&
+           entry->failEpoch == gArtW.failEpoch && !strcmp(entry->missedId, id) && !slotKeyedOther(i, name);
 }
 
 int ImageCache::hasBothAbsent(short mode, const char *id, const char *name) const
 {
     if (id == NULL || id[0] == '\0' || name == NULL || name[0] == '\0')
         return 0;
-    if (strlen(id) >= sizeof(content_[0].key) || strlen(name) >= sizeof(content_[0].key))
+    // A filename too long for key can only be recognized by its original UID.
+    if (strlen(name) >= sizeof(content_[0].key))
         return 0;
     for (int i = 0; i < count_; i++) {
         const cache_entry_t *entry = &content_[i];
-        if (entry->sourceMode != mode || entry->qr != NULL || entry->lastUsed != 0 || !entry->bothAbsent ||
-            entry->failEpoch != gArtW.failEpoch || entry->key[0] == '\0' || entry->altKey[0] == '\0')
-            continue;
-        if ((strcmp(entry->key, id) == 0 && strcmp(entry->altKey, name) == 0) ||
-            (strcmp(entry->key, name) == 0 && strcmp(entry->altKey, id) == 0))
+        if (entry->sourceMode == mode && isBothAbsent(i, entry->UID, id, name))
             return 1;
     }
     return 0;
@@ -649,7 +643,6 @@ static void cacheLoadImage(load_image_request_t *req)
                 else
                     req->entry->key[0] = '\0';
             }
-            req->entry->altKey[0] = '\0';
             req->entry->nameFallback = winningIsName ? 1 : 0;
             const int mode = req->entry->sourceMode;
             if (mode >= 0 && mode < MODE_COUNT)
@@ -681,7 +674,13 @@ static void cacheLoadImage(load_image_request_t *req)
             return;
         }
 
-        req->entry->bothAbsent = (usedAlt && req->entry->key[0] != '\0' && req->entry->altKey[0] != '\0') ? 1 : 0;
+        if (usedAlt) {
+            const char *id = req->primaryIsName ? req->altValue : req->value;
+            const char *name = req->primaryIsName ? req->value : req->altValue;
+            if (strlen(id) < sizeof(req->entry->missedId))
+                strcpy(req->entry->missedId, id);
+            strcpy(req->entry->key, strlen(name) < sizeof(req->entry->key) ? name : "");
+        }
         req->entry->lastUsed = 0;
         req->entry->failEpoch = req->failEpoch;
     }
