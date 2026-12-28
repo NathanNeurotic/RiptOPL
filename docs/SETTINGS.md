@@ -424,7 +424,9 @@ All of these sit in RiptOPL's settings home: the folder RiptOPL was started from
 System → General → Custom Settings Path moved it (`config.path` beside the ELF, and a copy on the
 memory card for network boots, records where). A first start with no settings reads, without
 writing, an older home on the same device: a sibling `APP_RIPTOPL` folder for variant builds,
-then `<device>:/OPL`, then the device root. The next save writes beside the ELF.
+then `<device>:/OPL`, then the device root. Started from a USB, MMCE or other drive, it then reads
+what is still missing from `mc0:/OPL` and `mc1:/OPL` (an APA + exFAT hybrid keeps its APA
+carry-over instead). The next save writes beside the ELF.
 
 | File | Holds | Written when |
 | --- | --- | --- |
@@ -446,9 +448,11 @@ get a `*_cache.bin` index beside them.
 
 `IPCONFIG.DAT` and `SYS-CONF`:
 
-* `IPCONFIG.DAT` is read only while there is no `conf_network.cfg` to load: RiptOPL looks for it
-  in its own settings home, not in `SYS-CONF`. Once RiptOPL saves `conf_network.cfg` and can read
-  it, a later edit to `IPCONFIG.DAT` no longer reaches RiptOPL's network settings.
+* `IPCONFIG.DAT` is read only while there is no `conf_network.cfg` to load: RiptOPL checks its own
+  settings home first, and if no network config was found anywhere else it falls back read-only to
+  `mc0:/SYS-CONF/IPCONFIG.DAT` and `mc1:/SYS-CONF/IPCONFIG.DAT`. Once RiptOPL saves
+  `conf_network.cfg` and can read it, a later edit to `IPCONFIG.DAT` no longer reaches RiptOPL's
+  network settings.
 * Deleting `conf_network.cfg` makes RiptOPL read `IPCONFIG.DAT` again on the next start. Keep a
   copy first: every other key in it (server, share, user, protocol, port) goes back to its default.
 * The PS1 Games rows write POPSTARTER's own `SYS-CONF` files (see the
