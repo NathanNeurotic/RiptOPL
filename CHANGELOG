@@ -9,6 +9,7 @@
 === Changelog ===
 
 ==== Unreleased ====
+* When Ember's Exit Game target points to an APA partition, RiptOPL prepares the HDD drivers before handing off to Ember. Other exit devices keep their existing launch path.
 * On MMCE and USB boots without a local master config, RiptOPL checks both memory cards for missing OPL settings. Local files keep their names and the next save goes beside the ELF. If network settings are still missing, RiptOPL can read the console's IP, netmask and gateway from `SYS-CONF/IPCONFIG.DAT`. MMCE reads no longer require a seek to the end of the file.
 * Library improvements include smoother L3 view changes, fewer repeated PS1 cover lookups, a scrollable Manage Hidden Games list and an optional filter for secondary discs in Apps.
 * Neutrino launch settings now include DEV9 access and UDP logging. Standard kits use the Neutrino v1.9.0-beta6 `dev9_use = "net"` setting for UDPFS. RetroAchievements kits keep NULD's pinned runtime and `i_dev9_hidden` configuration.
