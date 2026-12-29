@@ -4,8 +4,9 @@ Runs the actual sysNeutrinoSmbPreflight against a fake filesystem: it must refus
 SMB modules or bsd-smb.toml, write this game's network and login into every module arg of the stock file
 (TOML-escaped), leave comments and other strings alone, refuse a file missing an arg that matters, and
 not rewrite a file that already holds the values. With an export it does the same for bsd-nfs.toml, writing
-export= and no login. sysNeutrinoSmbVmcWritable must say yes only to a Neutrino that writes over SMB
-(ps2max32/neutrino PR #297 by matcxz) and a card that opens for writing: a wrong yes loses the player's saves.
+export= and no login. With a typed -cwd= it must do all of this in that folder, not beside neutrino.elf.
+sysNeutrinoSmbVmcWritable must say yes only to a Neutrino that writes over SMB (ps2max32/neutrino PR #297 by
+matcxz) and a card that opens for writing: a wrong yes loses the player's saves.
 Then runs the launch leg's VMC step and checks the leg's wiring for both.
 """
 from pathlib import Path
@@ -36,12 +37,12 @@ functions = "\n".join([
     block("#define NEUTRINO_SMB_MOD_MINISTACK", "} neutrino_smb_key_t;", source),
     function("static int sysTomlEscape("),
     function("static int sysTomlRewriteSmbArgs("),
-    function("int sysNeutrinoSmbPreflight("),
     function("int getFileSize(", util),
     function("int openFile(", util),
     function("void *readFile(", util),
     function("static int neutrinoArgActiveValue("),
     function("int sysNeutrinoWorkDir("),
+    function("int sysNeutrinoSmbPreflight("),
     function("int sysNeutrinoSmbVmcWritable("),
 ])
 smb_header = block("#define NEUTRINO_SMB_USER_MAX", "} neutrino_smb_args_t;", header)
@@ -177,6 +178,15 @@ static void install(const char *toml, bool modules) {
     if (toml) files[TOML] = toml;
     if (modules) { files["mass0:/neutrino/modules/smb_ioman.irx"] = "x"; files["mass0:/neutrino/modules/smb_fhi.irx"] = "x"; }
 }
+// A whole Neutrino in a folder, with its stock file and modules for "smb" or "nfs".
+static void kit(const std::string &dir, const std::string &share, const char *toml) {
+    files[dir + "config/bsd-" + share + ".toml"] = toml;
+    files[dir + "modules/" + share + "_ioman.irx"] = files[dir + "modules/" + share + "_fhi.irx"] = "x";
+}
+// No -cwd= typed, as in most of the checks.
+static int sysNeutrinoSmbPreflight(const char *elf, const neutrino_smb_args_t *a, const char *nfsExport) {
+    return sysNeutrinoSmbPreflight(elf, "", a, nfsExport);
+}
 static int count(const std::string &s, const char *needle) {
     int n = 0; for (size_t p = s.find(needle); p != std::string::npos; p = s.find(needle, p + 1)) n++; return n;
 }
@@ -250,6 +260,8 @@ int main() {
     install(R"(@STOCK@)", true);
     check(sysNeutrinoSmbPreflight(ELF, &c, nullptr) == -2, "a control character in the login: refused");
     check(sysNeutrinoSmbPreflight("neutrino.elf", &a, nullptr) == -1, "flat path: no folder to look in");
+    kit("pfs0:", "smb", R"(@STOCK@)"); kit("pfs0:/", "smb", R"(@STOCK@)");
+    check(sysNeutrinoSmbPreflight("pfs0:neutrino.elf", &a, nullptr) == -1, "flat path on a device: no folder to look in");
 
     // NFS: bsd-nfs.toml, nfs_ioman/nfs_fhi, export= in place of the login.
     static const char *NFS_TOML = "mass0:/neutrino/config/bsd-nfs.toml";
@@ -286,6 +298,27 @@ int main() {
     install((std::string(R"(@STOCK@)") + "[[module]]\nfile = \"smb_fhi.irx\"\nargs = [\"export=keep\"]\n").c_str(), true);
     check(sysNeutrinoSmbPreflight(ELF, &a, nullptr) == 0 && files[TOML].find("\"export=keep\"") != std::string::npos,
           "SMB: export= is not an SMB arg");
+
+    // Neutrino changes into a typed -cwd= before it reads any setup, so the settings belong into that folder's file.
+    static const struct { const char *share, *toml, *nfsExport, *value; } shares[] = {
+        {"smb", R"(@STOCK@)", nullptr, "\"share=GAMES\""}, {"nfs", R"(@NFS_STOCK@)", "/games", "\"export=/games\""}};
+    static const struct { const char *everyGame, *thisGame, *dir; } typed[] = {
+        {"", "-gc=0 -cwd=mass1:/n", "mass1:/n/"}, {"-cwd=mass1:/n/", "", "mass1:/n/"}, {"-cwd=mass2:/x", "-cwd=mass1:", "mass1:/"}};
+    for (const auto &s : shares) {
+        for (const auto &t : typed) {
+            const std::string what = std::string(s.share) + " \"" + t.everyGame + "\" \"" + t.thisGame + "\": ";
+            const std::string file = std::string("config/bsd-") + s.share + ".toml";
+            strcpy(gNeutrinoArgs, t.everyGame);
+            files.clear();
+            kit("mass0:/neutrino/", s.share, s.toml);
+            check(sysNeutrinoSmbPreflight(ELF, t.thisGame, &a, s.nfsExport) == -1, (what + "no Neutrino there: no support").c_str());
+            kit(t.dir, s.share, s.toml);
+            check(sysNeutrinoSmbPreflight(ELF, t.thisGame, &a, s.nfsExport) == 0 && count(files[t.dir + file], s.value) == 2,
+                  (what + "that folder's file takes the values").c_str());
+            check(files["mass0:/neutrino/" + file] == s.toml, (what + "the file beside neutrino.elf stays as it was").c_str());
+        }
+    }
+    gNeutrinoArgs[0] = '\0';
 
     // A VMC on the share. The text is what smb_fhi.irx carries, compiled from v1.9.0-beta6 and from PR #297.
     static const char *CARD = "smb0:GAMES\\VMC/Save 1.bin", *FHI = "mass0:/neutrino/modules/smb_fhi.irx";
@@ -442,8 +475,8 @@ native = re.search(r'configGetVMC\(configSet, vmc_name, sizeof\(vmc_name\), vmc_
 if native is None or "if (vmc_name[0] && (itemList->flags & MODE_FLAG_READ_ONLY))" not in native.group(1) \
         or "vmc_name[0] = '\\0';" not in native.group(1):
     failures.append("EthSource::launch: a VMC named for a game is dropped before sysCheckVMC while NFS Writes is Off")
-if "sysNeutrinoSmbPreflight(neutrinoPath, &smb, nfs ? nfsExport : NULL)" not in leg:
-    failures.append("ethTryNeutrino: the NFS leg preflights bsd-nfs.toml with the export")
+if "sysNeutrinoSmbPreflight(neutrinoPath, neutrinoExtraArgs, &smb, nfs ? nfsExport : NULL)" not in leg:
+    failures.append("ethTryNeutrino: the preflight gets the game's Neutrino arguments, and the export for NFS")
 # Execute the launch policy with missing, explicit and legacy Default keys.
 policy = function("static int ethSmbNeutrinoRequested(", eth)
 policy_program = r'''#include <cassert>
@@ -469,8 +502,9 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["g++", "-std=c++17", "-Wall", "-Werror", str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 # The VMC step has messages about Neutrino ("cannot use a VMC in slot 2"), so it waits until Neutrino is certain.
-order = ["sbResolveNeutrinoPath(NULL)", "sysNeutrinoSmbPreflight(", "sysNeutrinoPreflight(driver", "NEUTRINO_SMB_PORT",
-         "sbBuildVmcNeutrinoArgs(", "_STR_NEUTRINO_NET_VMC_WARN", "sbPrepare(", "sbUnprepare(", "deinitEx(", "sysLaunchNeutrino(driver"]
+order = ["sbResolveNeutrinoPath(NULL)", "CONFIG_ITEM_NEUTRINO_ARGS", "sysNeutrinoSmbPreflight(", "sysNeutrinoPreflight(driver",
+         "NEUTRINO_SMB_PORT", "sbBuildVmcNeutrinoArgs(", "_STR_NEUTRINO_NET_VMC_WARN", "sbPrepare(", "sbUnprepare(", "deinitEx(",
+         "sysLaunchNeutrino(driver"]
 positions = [leg.find(m) for m in order]
 if -1 in positions or positions != sorted(positions):
     failures.append("ethTryNeutrino: every fallback check comes before sbPrepare, and the hand-off last (%r)" % positions)

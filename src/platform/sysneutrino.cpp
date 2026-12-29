@@ -622,13 +622,19 @@ static int sysTomlRewriteSmbArgs(const char *in, int len, char *out, int outSize
     return n;
 }
 
-int sysNeutrinoSmbPreflight(const char *neutrinoPath, const neutrino_smb_args_t *args, const char *nfsExport)
+int sysNeutrinoSmbPreflight(const char *neutrinoPath, const char *extraArgs, const neutrino_smb_args_t *args, const char *nfsExport)
 {
     static char toml[4096];
     static char updated[4096 + 512];
-    char path[320];
+    char dir[256], path[320];
     int fd, len;
 
+    // With a typed -cwd= (NULL: only then) Neutrino reads its setup in that folder, not beside neutrino.elf.
+    if (sysNeutrinoWorkDir(NULL, extraArgs, dir, sizeof(dir) - 1) == 0) {
+        if (strchr("/\\", dir[strlen(dir) - 1]) == NULL)
+            strcat(dir, "/"); // it may lack its last slash
+        neutrinoPath = dir;
+    }
     const char *slash = sysLastPathSeparator(neutrinoPath);
     if (slash == NULL || args == NULL)
         return -1; // a flat custom path: no folder to find config/ and modules/ in
