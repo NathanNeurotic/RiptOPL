@@ -1003,7 +1003,7 @@ translations:
   MODE10: "Modo 10"
   HINT_MODE10: "Só Neutrino -- lecturas rápidas do disco (-gc=0). Pode axudar a xogos que van a tiróns ou cargan amodo"
   SHOW_CLOCK: "Reloxo no menú principal"
-  HINT_SHOW_CLOCK: "Amosa a data e a hora no menú principal. Usa a zona horaria de Data e hora. Os temas colócalo cun elemento DateTimeText."
+  HINT_SHOW_CLOCK: "Amosa a data e a hora no menú principal. Usa a zona horaria de Data e hora. Os temas colócano cun elemento DateTimeText."
   SHOW_CLOCK_MENUS: "Reloxo"
   HINT_SHOW_CLOCK_MENUS: "Amosa a hora no menú Start, e a data e a hora no menú principal onde as coloque o tema (DateTimeText). Usa a zona de Data e hora."
   LANG_CACHE_ASK: "Gardar unha copia local deste idioma para usalo sen rede?"

@@ -1149,7 +1149,7 @@ translations:
   HINT_ONLINE_PLAY: "实验性。开启：此游戏在其通过 UDPFS 在 OPL 核心上运行时，可使用网络适配器进行自己的在线游戏。关闭：找不到网络适配器。默认遵循 设置 > 网络 > 服务器。"
   HINT_ONLINE_PLAY_GLOBAL: "实验性。开启：OPL 核心上的 UDPFS 游戏可使用网络适配器进行自己的在线游戏，会占用一些 IOP 内存。关闭：找不到网络适配器。每款游戏可自行选择。"
   APPS_HIDE_MULTIDISC: "隐藏多碟应用 (Disc 2+)"
-  HINT_APPS_HIDE_MULTIDISC: "隐藏标题包含 Disc 2 或更高位数的应用（例如 POPSTARTER 的额外 PS1 ELF 光碟）。仅影响应用列表。"
+  HINT_APPS_HIDE_MULTIDISC: "隐藏标题包含 Disc 2 或更高编号的应用（例如 POPSTARTER 的额外 PS1 ELF 光碟）。仅影响应用列表。"
   NARGS_DEV9: "DEV9 访问 (-dev9)"
   HINT_NARGS_DEV9: "控制游戏在 Neutrino v1.9.0-beta6+ 中看到 DEV9（HDD 和网络）的哪些内容。默认：隐藏（或与虚拟 HDD 共享）。共享：允许内部 HDD 游戏使用网络，或网络游戏使用 HDD。"
   NARGS_DEV9_HIDE: "隐藏"

@@ -1183,7 +1183,7 @@ translations:
   NARGS_DEV9_HIDE: "Itago"
   NARGS_DEV9_SHARE: "Ibahin"
   NARGS_LOG_UDP: "UDP Log (-log=udp)"
-  HINT_NARGS_LOG_UDP: "Mipalato sa boot log sa Neutrino sa UDP port 18194 (v1.9.0-beta6+). Ang default mosunod sa global nga setting para niini nga dula."
+  HINT_NARGS_LOG_UDP: "Mopadala ang boot log sa Neutrino sa UDP port 18194 (v1.9.0-beta6+). Ang default mosunod sa global nga setting para niini nga dula."
   EMBER_DEINTERLACE: "Ember deinterlacing"
   HINT_EMBER_DEINTERLACE: "Giunsa pagpakita ang 480i nga screen sa mga dulang PS1 kung ang Display Mode sa Ember kay 480p. Blend: humok ug hapsay. Weave: matag linya sumala sa pagdrowing, apan magngipon ang naglihok. Progressive (Ember 0.81): labing klaro; gamita ang Blend sa dulang adunay problema niini."
   EMBER_DEFLICKER: "Ember deflicker"

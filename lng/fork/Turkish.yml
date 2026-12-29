@@ -1080,7 +1080,7 @@ translations:
   MODE10: "Mod 10"
   HINT_MODE10: "Yalnızca Neutrino -- hızlı disk okuma (-gc=0). Takılan veya yavaş yüklenen oyunlara yardımcı olabilir"
   SHOW_CLOCK: "Ana menü saati"
-  HINT_SHOW_CLOCK: "Ana menüde tarih ve saati gösterir. Tarih ve saatın saat dilimini kullanır. Temalar bunu DateTimeText öğesiyle yerleştirir."
+  HINT_SHOW_CLOCK: "Ana menüde tarih ve saati gösterir. Tarih ve saatin saat dilimini kullanır. Temalar bunu DateTimeText öğesiyle yerleştirir."
   SHOW_CLOCK_MENUS: "Saat"
   HINT_SHOW_CLOCK_MENUS: "Start menüsünde saati, ana menüde ise temanın yerleştirdiği yerde (DateTimeText) tarih ve saati gösterir. Tarih ve saat bölümündeki saat dilimini kullanır."
   LANG_CACHE_ASK: "Ağ olmadan kullanmak için bu dilin yerel bir kopyası tutulsun mu?"
