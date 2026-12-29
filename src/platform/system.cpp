@@ -1378,8 +1378,7 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector)
     // Every POPSTARTER route depends on the selector remaining target argv[0]. The stock SDK
     // partition loader replaces it with the ELF load path; use the argv-preserving loader
     // uniformly. POPSTARTER performs its own IOP reset and device discovery from the selector.
-    if (sysLoadELFKeepIOP(popstarterElf, "", 1, argv) < 0)
-        LOG("[POPS] keep-IOP handoff failed for %s\n", popstarterElf);
+    sysLoadELFKeepIOP(popstarterElf, "", 1, argv);
 }
 
 // Hand off to an external ember.elf to boot a PS1 CUE title. Contract in include/system.h.
@@ -1420,8 +1419,7 @@ void sysLaunchEmber(const char *emberElf, const char *gameFolder)
     // The kernel argv budget (15 strings / 256-byte pool, counting the child loader's own argv[0])
     // is enforced inside sysLoadELFKeepIOP, which refuses rather than truncating. Callers keep the
     // game name under CUE_NAME_LAUNCH_MAX so a refusal here means a pathological device path.
-    if (sysLoadELFKeepIOP(emberElf, "", argc, argv) < 0)
-        LOG("[EMBER] keep-IOP handoff failed for %s\n", emberElf);
+    sysLoadELFKeepIOP(emberElf, "", argc, argv);
 }
 
 #ifdef IGR_OVERLAY

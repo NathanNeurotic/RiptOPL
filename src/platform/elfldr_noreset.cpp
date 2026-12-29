@@ -25,6 +25,7 @@
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h> // fileXioOpen/fileXioDopen: the probe's second opinion (the child's own route)
 #include <delaythread.h> // DelayThread: the probe's bounded settle retry
+#include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -297,7 +298,11 @@ int sysLoadELFAppFallback(const char *filename, const char *fallback, const char
     return sysLoadELFCommon(filename, partition, argc, argv, resetIop, cleanupHdd, fallback);
 }
 
-int sysLoadELFKeepIOP(const char *filename, const char *partition, int argc, char *argv[])
+// The callers have torn the menu down, so a refused handoff must not come back: the launch screen would stay up
+// for good. The loader can be gone by now, as on a memory card that has switched to the game's own card.
+void sysLoadELFKeepIOP(const char *filename, const char *partition, int argc, char *argv[])
 {
-    return sysLoadELF(filename, partition, argc, argv, 0);
+    sysLoadELF(filename, partition, argc, argv, 0);
+    LOG("[ELFLDR] keep-IOP handoff refused for %s\n", filename);
+    exit(0);
 }

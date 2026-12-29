@@ -13,6 +13,9 @@ the first failed open(). The child loads the target through fileXio, not newlib,
 This compiles probeTargetOnce, probeDeviceRootOpens and probeTarget from src/platform/elfldr_noreset.c on the
 host with open/fileXio/DelayThread replaced by a scripted device, and checks each outcome, the time
 it costs and the diagnostic code it reports.
+
+A refused handoff must not come back either: every caller has torn the menu down by then, and a return left the
+launch screen standing for good (Neutrino on a memory card that had switched to the game's own card).
 """
 from pathlib import Path
 import re
@@ -91,8 +94,19 @@ if call < 0 or call > common.find('launchDiagMark(10)'):
 if re.search(r'open\(filename, O_RDONLY\)', common):
     failures.append('sysLoadELFCommon: a bare open() probe is back -- it refuses what the child could load')
 
+# The menu is gone at every handoff, so each one that is refused has to leave the program.
+keep_iop = re.search(r'^\w+ sysLoadELFKeepIOP\(', source, re.M)
+functions += function_text(keep_iop.group(0)) if keep_iop else ''
+for path in sorted((root / 'src').rglob('*.cpp')):
+    text = path.read_text(encoding='utf-8').replace('\r\n', '\n')
+    for call in re.finditer(r'\n +(?:if \()?sysLoadELFApp(?:Fallback)?\(', text):
+        if not re.search(r'\b(?:exit\(0\)|LoadExecPS2\()', '\n'.join(text[call.start() + 1:].split('\n')[:9])):
+            failures.append('%s:%d: a refused handoff returns into the torn-down menu' %
+                            (path.relative_to(root).as_posix(), text.count('\n', 0, call.start()) + 2))
+
 HARNESS = r'''
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define LOG(...) ((void)0)
@@ -116,6 +130,11 @@ static int fileXioDclose(int fd) { (void)fd; return 0; }
 static void DelayThread(int us) { delayedUs += us; }
 static void launchDiagHold(int stage, int ms) { (void)ms; held = stage; }
 static void launchDiagRefuse(int code) { refused = code; }
+static int sysLoadELF(const char *filename, const char *partition, int argc, char *argv[], int resetIop)
+{
+    (void)filename; (void)partition; (void)argc; (void)argv; (void)resetIop;
+    return -1; /* refused */
+}
 
 @FUNCTIONS@
 
@@ -140,8 +159,12 @@ static void run(const char *name, const char *path, int openFrom, int xioFrom, i
     }
 }
 
-int main(void)
+int main(int argc, char *argv[])
 {
+    if (argc > 1) {
+        sysLoadELFKeepIOP("mc0:/gone.elf", "", argc, argv);
+        return 3; /* came back */
+    }
     const long step = PROBE_RETRY_US, all = (long)PROBE_RETRIES * PROBE_RETRY_US;
 
     run("first open works", "mmce0:/NEUTRINO/neutrino.elf", 1, 0, 1, 1, 0, 0, 0, 0, NULL);
@@ -182,14 +205,15 @@ def run_harness():
             lines = [line for line in result.stdout.splitlines() if line]
             # A crash prints nothing: never let a dead harness read as a pass.
             failures.extend(lines or ['harness exited %d with no result:\n%s' % (result.returncode, result.stderr)])
+        if subprocess.run([str(exe), 'refused'], capture_output=True).returncode != 0:
+            failures.append('sysLoadELFKeepIOP: a refused handoff returns into the torn-down menu')
 
 
-if not failures:
-    run_harness()
+run_harness()
 
 if failures:
     print('Handoff probe checks FAILED:')
     for failure in failures:
         print(' - ' + failure)
     sys.exit(1)
-print('handoff probe: 9 device scenarios, retry budget and call site OK')
+print('handoff probe: 9 device scenarios, retry budget, call site and refusal OK')

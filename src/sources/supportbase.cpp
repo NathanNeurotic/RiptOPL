@@ -3662,7 +3662,5 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
     host::app().deinitEx(sbNeutrinoDeinitException(elf), mode >= 0 ? mode : IO_MODE_SELECTED_ALL_SPARE, mode);
     sysLaunchNeutrino(driver, "", NULL, 0, esr ? 0 : gPS2Logo,
                       elf, "", gNeutrinoVideoDefault, gNeutrinoGsmCompDefault, 0, -1, NULL);
-    // A failed external handoff cannot return to the already-deinitialized menu.
-    LoadExecPS2("rom0:OSDSYS", 0, NULL);
     return 0;
 }

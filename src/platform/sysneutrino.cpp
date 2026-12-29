@@ -1659,8 +1659,7 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     }
 #endif
     sysClearLowWords(startup);
-    if (sysLoadELFKeepIOP(neutrinoPath, "", argc, argv) < 0)
-        LOG("[NEUTRINO] keep-IOP handoff failed for %s\n", neutrinoPath);
+    sysLoadELFKeepIOP(neutrinoPath, "", argc, argv);
     return 0;
 }
 

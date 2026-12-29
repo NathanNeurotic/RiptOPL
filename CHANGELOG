@@ -9,6 +9,7 @@
 === Changelog ===
 
 ==== Unreleased ====
+* A game start that cannot hand over any more goes to the PS2 browser. It used to stay on the game's start screen until the console was reset: with Neutrino on a memory card that had just switched to the game's own card, for example. Applies to Neutrino, POPSTARTER, Ember and retrOPLore; Apps already did this.
 * When Ember's Exit Game target points to an APA partition, RiptOPL prepares the HDD drivers before handing off to Ember. Other exit devices keep their existing launch path.
 * On MMCE and USB boots without a local master config, RiptOPL checks both memory cards for missing OPL settings. Local files keep their names and the next save goes beside the ELF. If network settings are still missing, RiptOPL can read the console's IP, netmask and gateway from `SYS-CONF/IPCONFIG.DAT`. MMCE reads no longer require a seek to the end of the file.
 * Library improvements include smoother L3 view changes, disc ID covers for all visible PS1 games instead of the selected one only (UDPFS excepted), a scrollable Manage Hidden Games list and an optional filter for secondary discs in Apps.
