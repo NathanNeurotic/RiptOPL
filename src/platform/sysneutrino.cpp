@@ -905,15 +905,15 @@ static void sysFormatNeutrinoArgv(char *out, int outSize, int argc, char *const 
 static char sysNeutrinoCheatArg[24];     // "-cfg=riptopl-cheats", or "" for no cheats
 static char sysNeutrinoCheatStartup[32]; // the game that file was written for
 
-// The value of the last ACTIVE `flag` (a key prefix such as "-cwd=") in the global then the per-game
-// args, read the way Neutrino reads them: last one wins, a $-prefixed token is switched off and --b
-// ends the options in each scope. 1 = found.
+// Last active value in argv order. Neutrino scans the whole argv for -cwd= before parsing options.
+// appendArgTokens puts both ELF tails after both sets of options, global first in each pair.
 static int neutrinoArgActiveValue(const char *extraArgs, const char *flag, char *out, int outSize)
 {
     const char *sources[2] = {gNeutrinoArgs, extraArgs};
     int flen = (int)strlen(flag), found = 0;
 
     for (int s = 0; s < 2; s++) {
+        int priority = 1;
         for (const char *p = sources[s]; p != NULL && *p != '\0';) {
             while (*p == ' ' || *p == '\t')
                 p++;
@@ -921,16 +921,19 @@ static int neutrinoArgActiveValue(const char *extraArgs, const char *flag, char 
             while (*end != '\0' && *end != ' ' && *end != '\t')
                 end++;
             int len = (int)(end - p);
-            if (len == 3 && !strncmp(p, "--b", 3))
-                break;
-            if (len > flen && !strncmp(p, flag, flen)) {
+            if (len == 3 && !strncmp(p, "--b", 3)) {
+                if (strcmp(flag, "-cwd="))
+                    break;
+                priority = 2;
+            }
+            if (priority >= found && len > flen && !strncmp(p, flag, flen)) {
                 snprintf(out, outSize, "%.*s", len - flen, p + flen);
-                found = 1;
+                found = priority;
             }
             p = end;
         }
     }
-    return found;
+    return found != 0;
 }
 
 // The port emulated by -mcN and the physical slot holding the VMC file can differ.

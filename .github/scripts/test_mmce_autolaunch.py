@@ -210,7 +210,8 @@ int main() {
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-cwd=mass0:/");
     check({3, 1, 1}, 3, 1, 3, 0, nullptr, 0, nullptr); // native ignores Neutrino args
     gNeutrinoArgs = "$-mc0=off --b -mc1=tail";
-    check({3, 1, 1}, 3, 1, 3, 0, elf, 0, "-elf=foo-mc0=bar --b -cwd=mc0:/");
+    // Neutrino still changes directory after --b, but does not parse -mc1 there.
+    check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-elf=foo-mc0=bar --b -cwd=mc0:/");
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/b.bin");
     check({3, 1, 1}, 3, 1, 0, 1, elf, 0, "-mc1=mass0:/b.bin");
     check({3, 1, 1}, 3, 1, 0, 0, "mc1:/neutrino.elf", 0, "-cwd=mc0:/");
