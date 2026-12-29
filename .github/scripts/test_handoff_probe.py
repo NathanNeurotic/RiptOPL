@@ -29,10 +29,10 @@ header = (root / 'include/launchdiag.h').read_text(encoding='utf-8').replace('\r
 failures = []
 
 
-def function_text(signature):
+def function_text(signature, source=source):
     match = re.search(r'^' + re.escape(signature) + r'[^;{]*\)\s*\{', source, re.M)
     if match is None:
-        failures.append('src/platform/elfldr_noreset.c: %s...) not found' % signature)
+        failures.append('%s...) not found' % signature)
         return ''
     end = source.index('\n}', match.start())
     return source[match.start():end] + '\n}\n'
@@ -97,6 +97,7 @@ if re.search(r'open\(filename, O_RDONLY\)', common):
 # The menu is gone at every handoff, so each one that is refused has to leave the program.
 keep_iop = re.search(r'^\w+ sysLoadELFKeepIOP\(', source, re.M)
 functions += function_text(keep_iop.group(0)) if keep_iop else ''
+functions += function_text('void sysLaunchNeutrino(', (root / 'src/platform/sysneutrino.cpp').read_text(encoding='utf-8').replace('\r\n', '\n'))
 for path in sorted((root / 'src').rglob('*.cpp')):
     text = path.read_text(encoding='utf-8').replace('\r\n', '\n')
     for call in re.finditer(r'\n +(?:if \()?sysLoadELFApp(?:Fallback)?\(', text):
@@ -135,6 +136,9 @@ static int sysLoadELF(const char *filename, const char *partition, int argc, cha
     (void)filename; (void)partition; (void)argc; (void)argv; (void)resetIop;
     return -1; /* refused */
 }
+#define diagLog(...) ((void)0)
+#define sysRunNeutrinoLaunch(...) sysLoadELF("", "", 0, NULL, 0) /* refused before the handoff */
+typedef void neutrino_vmc_args_t;
 
 @FUNCTIONS@
 
@@ -162,7 +166,10 @@ static void run(const char *name, const char *path, int openFrom, int xioFrom, i
 int main(int argc, char *argv[])
 {
     if (argc > 1) {
-        sysLoadELFKeepIOP("mc0:/gone.elf", "", argc, argv);
+        if (!strcmp(argv[1], "sysLoadELFKeepIOP"))
+            sysLoadELFKeepIOP("mc0:/gone.elf", "", argc, argv);
+        else
+            sysLaunchNeutrino("usb", "", "", 0, 0, "mc0:/gone.elf", "", 0, 0, 0, 0, NULL);
         return 3; /* came back */
     }
     const long step = PROBE_RETRY_US, all = (long)PROBE_RETRIES * PROBE_RETRY_US;
@@ -205,8 +212,9 @@ def run_harness():
             lines = [line for line in result.stdout.splitlines() if line]
             # A crash prints nothing: never let a dead harness read as a pass.
             failures.extend(lines or ['harness exited %d with no result:\n%s' % (result.returncode, result.stderr)])
-        if subprocess.run([str(exe), 'refused'], capture_output=True).returncode != 0:
-            failures.append('sysLoadELFKeepIOP: a refused handoff returns into the torn-down menu')
+        for name in ('sysLoadELFKeepIOP', 'sysLaunchNeutrino'):
+            if subprocess.run([str(exe), name], capture_output=True).returncode != 0:
+                failures.append('%s: a refused handoff returns into the torn-down menu' % name)
 
 
 run_harness()

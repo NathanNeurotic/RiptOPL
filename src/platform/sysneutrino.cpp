@@ -1702,7 +1702,8 @@ void sysLaunchNeutrino(const char *driver, const char *path, const char *startup
 {
     diagLog("launch: Neutrino %s, %s %s (%s)", neutrinoPath != NULL ? neutrinoPath : "?", driver != NULL ? driver : "?",
             path != NULL ? path : "?", startup != NULL ? startup : "?");
-    sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 0);
+    if (sysRunNeutrinoLaunch(driver, path, startup, compatmask, EnablePS2Logo, neutrinoPath, extraArgs, neutrinoVideo, neutrinoGsmComp, neutrinoBsdfs, bdDevNr, vmcArgs, 0) < 0)
+        exit(0); // refused after the teardown: no menu to go back to
 }
 
 
