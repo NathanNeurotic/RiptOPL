@@ -3901,7 +3901,7 @@ static void menuLettersInput(void)
             letterRuns = false;
         // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
         const uint32_t wait = std::max(200, 500 - gScrollSpeed * 200) * (CLOCKS_PER_SEC / 1000);
-        const bool runOn = letterRuns && (uint32_t)clock() - (uint32_t)letterTime >= wait;
+        const bool runOn = letterRuns && getKeyHeld(letterKey) && (uint32_t)clock() - (uint32_t)letterTime >= wait;
         if (runOn)
             letterTime = clock();
         const int dir = back ? -1 : on ? 1 : runOn ? (letterKey == KEY_L1 ? -1 : 1) : 0;

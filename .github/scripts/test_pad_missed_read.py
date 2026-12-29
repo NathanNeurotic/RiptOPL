@@ -85,6 +85,7 @@ functions = ''.join(function_text(pad, sig) for sig in (
     'int PadManager::keyPressed(',
 )) + ''.join(function_text(pad, sig, optional=True) for sig in (
     # The ANALOG lock (test_pad_mode_lock.py covers it); optional so --ref still runs older sources.
+    'int PadManager::keyHeld(',
     'void PadManager::lockRequested(',
     'void PadManager::lockCheck(',
     'int PadManager::lockRelock(',

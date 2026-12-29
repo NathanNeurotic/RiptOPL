@@ -46,10 +46,9 @@ silently substituted.
 
 The original-disc path can send an MMCE GameID notification when the disc ID
 is available and **Send GameID on Launch** (Both by default) is enabled for a
-slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
-a non-blocking warning and still notifies the card. The launch does not wait for
-the card to switch. ESR does not know the GameID until Neutrino initializes the
-disc.
+slot. Unavailable or VMC-assigned cards are skipped, and so is the card that
+holds Neutrino, with a notice. The launch does not wait for the card to
+switch. ESR does not know the GameID until Neutrino initializes the disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
 
@@ -258,8 +257,8 @@ The server must offer the **SMB 3.0** dialect (usmb2 asks for no other) on **TCP
 with NTLM login and without requiring signing or encryption. For PS2-Servers, use
 its **SMBv3** card on port 445 and browse with RiptOPL's **SMB2/3** setting. That
 server card can negotiate SMB 2.1 while browsing and SMB 3.0 when Neutrino opens
-its own connection. The SMBv2 card stops at 2.1. RiptOPL warns about a browse
-port other than 445 and still starts Neutrino.
+its own connection. The SMBv2 card stops at 2.1. With a browse port
+other than 445 RiptOPL asks before it starts Neutrino.
 
 **VMC:** Neutrino writes over SMB since
 [ps2max32/neutrino PR #297](https://github.com/ps2max32/neutrino/pull/297) by

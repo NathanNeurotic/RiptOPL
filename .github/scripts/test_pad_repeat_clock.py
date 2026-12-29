@@ -62,6 +62,7 @@ functions = ''.join(function_text(pad, sig) for sig in (
     'int PadManager::key(',
     'int PadManager::keyOn(',
     'int PadManager::keyPressed(',
+    'int PadManager::keyHeld(',
 ))
 
 # readPads must take its elapsed time from the wrap-safe clock and hand it to the repeat counters.
@@ -112,6 +113,7 @@ public:
     int key(int id);
     int keyOn(int id);
     int keyPressed(int id);
+    int keyHeld(int id);
     int keyDelay(int id, int repeat);
     u32 pollElapsedMs(void);
     void advanceRepeatTimers(u32 elapsedMs);

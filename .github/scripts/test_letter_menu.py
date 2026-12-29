@@ -1,7 +1,8 @@
 """The letter menu (hold L1 / R1 in a sorted list): how fast it runs, where letting go lands, and when it does not open.
 
 Compiles the real menuLettersOpen, menuLettersInput and menuRenderMain's refresh of src/ui/menusys.cpp on the host.
-The letters run at Scrolling Speed, five a second at most (issue 927: they were too fast to stop on the right one).
+The letters run at Scrolling Speed, five a second at most (issue 927: they were too fast to stop on the right one),
+and stand still while the pad does not answer: the button may have been let go.
 Letting go lands on the first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset
 by GUI_OP_SORT and by both ways to clear a list), the list stays where it is, because the row numbers kept for the letters
 are the old list's. A refresh comes after the page is drawn or, from the I/O thread, before.
@@ -40,13 +41,14 @@ struct submenu_list_t { struct { bool isFolder, lastPlayed; } item; std::string 
 struct menu_item_t { void *userdata; submenu_list_t *submenu, *current, *pagestart; unsigned int page_gen; } page;
 struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
 struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
-static bool held;
+static bool held, missed; // missed: the pad gave no answer, and what it last reported still counts as pressed
 static int pressed = -1, gScrollSpeed = 1;
 static clock_t now;
 #define clock() now
 static bool libViewSorted(int) { return true; }
 static const char *submenuSortText(const submenu_list_t *row, item_list_t *) { return row->title.c_str(); }
 static int getKeyPressed(int) { return held; }
+static int getKeyHeld(int) { return held && !missed; }
 static int getKey(int key) { return key == pressed; }
 static void sfxPlay(int) {}
 static void menuFillPage() {}
@@ -124,6 +126,18 @@ int main()
         assert(letterSel == letters3s[gScrollSpeed] - 1);
         letterCount = 0;
     }
+
+    show(alphabet, 0);
+    gScrollSpeed = 2;
+    assert(menuLettersOpen(KEY_R1));
+    hold(KEY_R1, 190);
+    missed = true;
+    hold(KEY_R1, 100);
+    assert(letterSel == 0); // the button may be up already
+    missed = false;
+    hold(KEY_R1, 10);
+    assert(letterSel == 1); // it was not
+    letterCount = 0;
 
     std::vector<std::string> titles; // 256 letters: Cyrillic and what follows it, two bytes each
     for (int i = 0; i < 256; i++)
