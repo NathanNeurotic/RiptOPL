@@ -30,8 +30,8 @@ def struct(name):
     return match.group(0)
 
 
-start = SOURCE.index('static inline void cdvd_readee(void *buf)\n{')
-readee = SOURCE[start:SOURCE.index('\n}\n', start) + 3]
+start = SOURCE.index('static void cdvd_readwait(')
+readee = SOURCE[start:SOURCE.index('\n}\n', SOURCE.index('static inline void cdvd_readee(void *buf)\n{')) + 3]
 sectors = re.search(r'#define CDVDMAN_FS_SECTORS (\d+)', OPL_H).group(1)
 
 HARNESS = r'''
@@ -44,7 +44,7 @@ typedef uint16_t u16;
 typedef uint32_t u32;
 typedef struct { u8 trycount, spindlctrl, datapattern, pad; } sceCdRMode;
 enum { SCECdSecS2048, SCECdSecS2328, SCECdSecS2340 };
-enum { SCECdErNO = 0, SCECdErABRT = 1, SCECdErREADCF = 0xfd, CDSC_SET_ERROR = 1 };
+enum { SCECdErNO = 0, SCECdErABRT = 1 };
 #define CDVDMAN_FS_SECTORS @SECTORS@
 
 /* EE memory and its data cache. Only the window the test reads into exists. */
@@ -92,7 +92,6 @@ static u8 iop_buffer[(CDVDMAN_FS_SECTORS + 1) * 2048];
 static u8 *cdvdfsv_buf = iop_buffer;
 static void sceCdDiskReady(int mode) { (void)mode; }
 static int sceCdGetError(void) { return SCECdErNO; }
-static void sceCdSC(int code, int *param) { (void)code; (void)param; }
 static void sceCdSync(int mode) { (void)mode; }
 static int sceCdRead(u32 lsn, u32 count, void *buf, sceCdRMode *mode)
 {

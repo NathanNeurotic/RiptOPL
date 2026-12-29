@@ -84,7 +84,8 @@ typedef struct
 {
     int err;
     u8 status; // SCECdvdDriveState
-    struct SteamingData StreamingData[2]; // the IOP's and the EE's, see streaming.c
+    // The IOP's stream and the EE's, see streaming.c.
+    struct SteamingData StreamingData[2];
     int intr_ef;
     int disc_type_reg; // SCECdvdMediaType
     u32 cdread_lba;
