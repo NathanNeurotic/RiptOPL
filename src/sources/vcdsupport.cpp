@@ -1361,13 +1361,13 @@ int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *new
     char newPath[512];
     size_t oldLen;
 
-    if (dirPath == NULL || oldName == NULL || !vcdValidRenameName(oldName) || !vcdValidRenameName(newName))
-        return -1;
+    if (dirPath == NULL || !vcdValidRenameName(oldName) || !vcdValidRenameName(newName))
+        return _STR_FM_ERR_NAME;
 
     oldLen = strlen(oldName);
     dir = opendir(dirPath);
     if (dir == NULL)
-        return -1;
+        return _STR_FM_ERR_READ;
 
     oldFile[0] = '\0';
     while ((de = readdir(dir)) != NULL) {
@@ -1380,27 +1380,23 @@ int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *new
     closedir(dir);
 
     if (oldFile[0] == '\0')
-        return -1;
-    if (snprintf(newFile, sizeof(newFile), "%s%s", newName, oldFile + oldLen) >= (int)sizeof(newFile))
-        return -1;
-    if (vcdJoinDirFile(oldPath, sizeof(oldPath), dirPath, oldFile) < 0 ||
+        return _STR_FM_ERR_READ;
+    if (snprintf(newFile, sizeof(newFile), "%s%s", newName, oldFile + oldLen) >= (int)sizeof(newFile) ||
+        vcdJoinDirFile(oldPath, sizeof(oldPath), dirPath, oldFile) < 0 ||
         vcdJoinDirFile(newPath, sizeof(newPath), dirPath, newFile) < 0)
-        return -1;
+        return _STR_FM_ERR_NAME;
 
-    if (rename(oldPath, newPath) != 0) {
-        LOG("VCD rename failed: %s -> %s (%d)\n", oldPath, newPath, errno);
-        return -1;
-    }
-
-    gVcdSupport.invalidateGameIds();
-    return 0;
+    const int why = sbRenameFile(oldPath, newPath);
+    if (why == 0)
+        gVcdSupport.invalidateGameIds();
+    return why;
 }
 
 int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder)
 {
     char dirPath[256];
     if (!vcdBuildPopsDir(devPrefix, folder, dirPath, sizeof(dirPath)))
-        return -1;
+        return _STR_FM_ERR_READ;
     return vcdRenameFileInDir(dirPath, oldName, newName);
 }
 

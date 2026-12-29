@@ -94,7 +94,7 @@ for at in [m.start() for m in re.finditer(r'\bhddBlockIo\s*\(\s*\)', code)]:  # 
         'each hddBlockIo() is checked and a failure returns at once: ' + line.strip()
 
 CALLERS = {
-    'void HddSupport::renameVcd(': ('cueRenameGame(', 'vcdRenameFileInDir('),
+    'int HddSupport::renameVcd(': ('cueRenameGame(', 'vcdRenameFileInDir('),
     'int HddSource::saveCueSettings(': ('cueSaveGameSettings(',),
     'void HddSource::launchVcd(': ('hddDoLaunchEmber(', 'hddDoLaunchVcd('),
     'static void hddDoLaunchEmber(': ('fileXioMount(', 'deinit(', 'sysLaunchEmber('),

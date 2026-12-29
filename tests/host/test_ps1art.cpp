@@ -115,7 +115,6 @@ public:
     char *name(item_list_t *, int) override { return NULL; }
     int nameLength(item_list_t *, int) override { return 0; }
     char *startup(item_list_t *, int) override { return NULL; }
-    void rename(item_list_t *, int, char *) override {}
     void launch(item_list_t *, int, config_set_t *) override {}
     config_set_t *config(item_list_t *, int) override { return NULL; }
     void cleanUp(item_list_t *, int) override {}

@@ -227,6 +227,7 @@ typedef struct
     int favourited;
     int isFolder;
     char text[256];
+    char title[CFG_TITLE_MAX]; // the CFG title the row shows instead of text, or ""
 } menu_row_t;
 
 // Caller holds guiLock.
@@ -252,6 +253,7 @@ static int menuRowCopy(menu_row_t *row)
         row->favourited = item->favourited;
         row->isFolder = item->isFolder;
         snprintf(row->text, sizeof(row->text), "%s", item->text != NULL ? item->text : "");
+        snprintf(row->title, sizeof(row->title), "%s", cfgTitleForRow(row->support, row->id) != NULL ? cfgTitleSortName(row->support, row->id, "") : "");
         ok = 1;
     }
     guiUnlock();
@@ -333,21 +335,42 @@ static void menuRenameGame(submenu_list_t **submenu)
             if (!menuRowBeginEdit(&row)) // the name length comes from the device's list
                 return;
             int nameLength = gsOf(support)->nameLength(support, row.id);
+            const bool renames = gsOf(support)->renames(support, row.id);
             menuRowEndEdit();
+            // Rename changes what the row shows: its CFG title, or else the name of its file. With titles in the lists,
+            // a game whose file cannot get another name gets a title instead.
+            const bool titled = row.title[0] != '\0' || (gCfgTitlesInLists && !renames);
+            const char *shown = row.title[0] != '\0' ? row.title : row.text;
+            if (titled)
+                nameLength = CFG_TITLE_MAX;
+            else if (!renames) {
+                guiMsgBox(_l(_STR_RENAME_UNSUPPORTED), 0, NULL);
+                return;
+            }
             if (nameLength <= 0)
                 return;
             char newName[nameLength];
             memset(newName, 0, nameLength);
-            strncpy(newName, row.text, nameLength - 1);
+            strncpy(newName, shown, nameLength - 1);
             if (guiShowKeyboard(newName, nameLength)) {
                 menuCloseItemMenu(submenu);
 
                 // Only rename the file if the name changed; trying to rename a file with a file name that hasn't changed can cause the file
                 // to be deleted on certain file systems.
-                if (strcmp(newName, row.text) != 0 && menuRowBeginEdit(&row)) {
-                    gsOf(support)->rename(support, row.id, newName);
+                if (strcmp(newName, shown) != 0 && menuRowBeginEdit(&row)) {
+                    const int why = newName[0] == '\0' ? _STR_FM_ERR_NAME : titled ? cfgTitleRename(support, row.id, newName) :
+                                                                                     gsOf(support)->rename(support, row.id, newName);
                     menuRowEndEdit();
+                    if (titled) {
+                        menuInvalidateConfig(); // read before the change: saving the game's settings would bring the old title back
+                        libViewMarkDirty(support->mode);
+                    }
                     ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode);
+                    if (why != 0) {
+                        char text[ISO_GAME_NAME_MAX + 256];
+                        snprintf(text, sizeof(text), _l(_STR_FM_FAILED), newName, _l(why));
+                        guiMsgBox(text, 0, NULL);
+                    }
                 }
             }
         }
@@ -1805,12 +1828,12 @@ void menuInitGameMenu(item_list_t *support)
     submenuAppendItem(&gameMenu, -1, NULL, GAME_TEST_CHANGES, _STR_TEST);
     submenuAppendItem(&gameMenu, -1, NULL, GAME_REMOVE_CHANGES, _STR_REMOVE_ALL_SETTINGS);
     if (gEnableWrite) {
-        // Offer only what the page can do. Favorites keeps both so it can explain why not. The APA
-        // HDD page neither renames nor deletes PS2 games: both would edit the partition table.
+        // Offer only what the page can do; Rename and Favorites explain why not. The APA HDD page
+        // does not delete PS2 games: that would edit the partition table.
         // A read-only server would only seem to rename or delete (YAOPL 9f556b55).
         int fav = support != NULL && support->mode == FAV_MODE;
         int readOnly = support != NULL && !fav && (support->flags & MODE_FLAG_READ_ONLY);
-        if (fav || (support != NULL && support->mode != HDD_MODE && !readOnly))
+        if (fav || (support != NULL && !readOnly))
             submenuAppendItem(&gameMenu, -1, NULL, GAME_RENAME_GAME, _STR_RENAME);
         if (fav || (support != NULL && gsOf(support)->hasDelete() && !readOnly))
             submenuAppendItem(&gameMenu, -1, NULL, GAME_DELETE_GAME, _STR_DELETE);
@@ -1855,7 +1878,7 @@ void menuInitVcdMenu(int isEmber, int readOnly)
     // Both write to the game's device, which a read-only server would only seem to keep.
     if (isEmber && !readOnly)
         submenuAppendItem(&appMenu, -1, NULL, APP_EMBER_GAME_SETTINGS, _STR_EMBER_GAME_SETTINGS);
-    if (!readOnly)
+    if (gEnableWrite && !readOnly)
         submenuAppendItem(&appMenu, -1, NULL, APP_RENAME, _STR_RENAME);
     int hidden;
     if (menuHiddenState(&hidden))

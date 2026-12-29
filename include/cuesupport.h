@@ -220,8 +220,7 @@ const char *cueImageFormat(u8 image);
 
 // Rename an Ember game by renaming its FOLDER under EMBER/games/. The folder name IS the identity
 // -- launch argument, art key, config key -- so this is the exact peer of vcdRenameFile, which
-// renames the .VCD file. Returns 0 on success, -1 otherwise (bad name, folder absent, or the
-// filesystem refusing a directory rename). Nothing is moved on failure.
+// renames the .VCD file. Returns 0, or the text (_STR_*) that says why not. Nothing is moved then.
 int cueRenameGame(const char *devPrefix, const char *oldName, const char *newName);
 
 // Fill a base_game_info_t list from EMBER/games/ only. This deliberately separate public entry

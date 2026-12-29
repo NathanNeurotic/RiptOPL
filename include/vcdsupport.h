@@ -124,7 +124,7 @@ const char *vcdDisplayNameForRow(item_list_t *itemList, int id, const char *text
 int vcdFillGameList(const char *devPrefix, base_game_info_t **outGames, int knownPops = -1);
 // Rename one VCD in a device's POPS/ directory. The old entry is matched with the exact filename
 // spelling returned by the scan, so case-sensitive PFS/SMB filesystems retain their extension case.
-// Returns 0 on success; no list ownership is changed here.
+// Returns 0, or the text (_STR_*) that says why not; no list ownership is changed here.
 int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder = 0);
 // Compose the exact POPS/POPS0..9 directory for a scanned row. No device IO.
 int vcdBuildPopsDir(const char *root, int folder, char *out, int outSize);

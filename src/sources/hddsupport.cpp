@@ -359,7 +359,8 @@ public:
     char *name(item_list_t *itemList, int id) override;
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    bool renames(item_list_t *itemList, int id) override;
+    int rename(item_list_t *itemList, int id, char *newName) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     config_set_t *config(item_list_t *itemList, int id) override;
@@ -2221,66 +2222,51 @@ char *HddSource::startup(item_list_t *itemList, int id)
                                                          gHddSupport.activeHdl(id)->startup;
 }
 
-void HddSupport::renameVcd(int id, const char *newName)
+// The loader writes only inside PFS partitions, never to the APA table: a loose VCD or an Ember folder is renamed
+// within its partition, but a one-game PP.* install IS its partition label, which only an APA header write could change.
+bool HddSupport::vcdRenames(int id) const
 {
-    char oldName[VCD_NAME_MAX];
-    char part[APA_IDMAX + 1];
-    int renamed = 0, isEmber = 0, isApaLabel = 0;
+    return vcdGames != NULL && vcdParts != NULL && id >= 0 && id < vcdGameCount &&
+           (cueIsCueEntry(&vcdGames[id]) || vcdPopsPartitionTitleOffset(vcdParts[id]) <= 0);
+}
 
-    // The loader writes only inside PFS partitions, never to the APA table: a loose VCD or an Ember
-    // folder is renamed within its partition, but a one-game PP.* install IS its partition label.
-    // The list builder owns pfs1: and the backing arrays on the IO worker. Block it before copying
-    // the selected storage identity and before temporarily mounting a pooled POPS partition RW.
+int HddSupport::renameVcd(int id, const char *newName)
+{
+    char mountSrc[APA_IDMAX + 6];
+    int why = _STR_FM_ERR_READ;
+
+    // The list builder owns pfs1: and the backing arrays on the IO worker. Block it before reading the
+    // selected storage identity and before temporarily mounting its partition RW on the scan slot.
     if (!hddBlockIo())
-        return;
-    if (vcdGames != NULL && vcdParts != NULL && id >= 0 && id < vcdGameCount) {
-        snprintf(oldName, sizeof(oldName), "%s", vcdGames[id].name);
-        snprintf(part, sizeof(part), "%s", vcdParts[id]);
-        isEmber = cueIsCueEntry(&vcdGames[id]);
+        return 0; // it has told the user
+    if (vcdRenames(id)) {
+        const base_game_info_t *game = &vcdGames[id];
 
-        if (isEmber) {
-            // An Ember title IS its folder, on the partition the scan recorded. Mount that partition
-            // RW on the scan slot, exactly as the pooled-VCD branch below does for a loose file.
-            char mountSrc[APA_IDMAX + 6];
-
-            snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
+        snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", vcdParts[id]);
+        fileXioUmount("pfs1:");
+        if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR) == 0) {
+            why = cueIsCueEntry(game) ? cueRenameGame(hddEmberRoot(false), game->name, newName) : vcdRenameFileInDir("pfs1:/", game->name, newName);
             fileXioUmount("pfs1:");
-            if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR) == 0) {
-                renamed = (cueRenameGame(hddEmberRoot(false), oldName, newName) == 0);
-                fileXioUmount("pfs1:");
-            }
-        } else if (vcdPopsPartitionTitleOffset(part) > 0) {
-            // One-game PP.* POPS installs boot from their partition label, so only an APA header
-            // write could rename them. Say so instead of doing it.
-            isApaLabel = 1;
-        } else {
-            char mountSrc[APA_IDMAX + 6];
-
-            snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
-            fileXioUmount("pfs1:");
-            if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR) == 0) {
-                renamed = (vcdRenameFileInDir("pfs1:/", oldName, newName) == 0);
-                fileXioUmount("pfs1:");
-            }
         }
     }
     ioBlockOps(0);
 
-    if (isApaLabel)
-        host::ui().msgBox(_l(_STR_HDD_PARTITION_RENAME_UNSUPPORTED), 0, NULL);
-
-    if (renamed) {
+    if (why == 0) {
         vcdInvalidateGameIds();
         invalidateVcdCache();
     }
+    return why;
 }
 
-void HddSource::rename(item_list_t *itemList, int id, char *newName)
+// An HDL game's name lives in its partition's HDL header, outside any PFS filesystem, and the loader never writes there.
+bool HddSource::renames(item_list_t *itemList, int id)
 {
-    // PS1 titles only. An HDL game's name lives in its partition's HDL header, outside any PFS
-    // filesystem, and the loader never writes there (the game menu offers no Rename on this page).
-    if (rowView(itemList, id) == LIB_VIEW_PS1)
-        gHddSupport.renameVcd(sourceId(itemList, id), newName);
+    return rowView(itemList, id) == LIB_VIEW_PS1 && gHddSupport.vcdRenames(sourceId(itemList, id));
+}
+
+int HddSource::rename(item_list_t *itemList, int id, char *newName)
+{
+    return renames(itemList, id) ? gHddSupport.renameVcd(sourceId(itemList, id), newName) : _STR_FM_ERR_READ;
 }
 
 int HddSupport::findVcdByName(const char *vcdName)

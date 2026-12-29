@@ -279,7 +279,7 @@ public:
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    bool renames(item_list_t *, int) override { return false; } // UDPFS has no such request (udpfs_ioman.c)
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
@@ -868,22 +868,6 @@ void UdpfsSource::deleteGame(item_list_t *itemList, int id)
     sbSetBrowseSub(folderGetSub(itemList->mode)); // delete inside the current subfolder, not the root
     id = sourceId(itemList, id);
     sbDelete(&gUdpfsSupport.games_, udpfsPrefix, "/", gUdpfsSupport.gameCount_, id);
-    gUdpfsSupport.invalidateIsoScan();
-}
-
-void UdpfsSource::rename(item_list_t *itemList, int id, char *newName)
-{
-    if (rowView(itemList, id) == LIB_VIEW_PS1) {
-        base_game_info_t *game = gUdpfsSupport.activeGame(itemList, id);
-        if (game != &gUdpfsSupport.emptyGame_ && cueIsCueEntry(game) && cueRenameGame(udpfsPrefix, game->name, newName) == 0)
-            host::library().markDirty(itemList->mode); // the already-queued menu update must re-scan EMBER/games
-        return;
-    }
-    if (gUdpfsSupport.activeGame(itemList, id) == &gUdpfsSupport.emptyGame_)
-        return;
-    id = sourceId(itemList, id);
-    sbSetBrowseSub(folderGetSub(itemList->mode)); // rename inside the current subfolder, not the root
-    sbRename(&gUdpfsSupport.games_, udpfsPrefix, "/", gUdpfsSupport.gameCount_, id, newName);
     gUdpfsSupport.invalidateIsoScan();
 }
 

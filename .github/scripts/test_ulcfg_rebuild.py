@@ -1,4 +1,4 @@
-"""Deleting or renaming a USBLD game must never lose the other games' ul.cfg entries or split a game.
+"""Deleting or renaming a game must never lose another game, a ul.cfg entry or a part, and a refusal has a reason.
 
 sbRebuildULCfg used to fopen ul.cfg with "wb" -- truncating every USBLD game's entry -- and ignore
 fwrite and fclose, so a full device or a removed stick left a short or empty list. sbRename ignored
@@ -15,7 +15,9 @@ host over a temporary folder, with fwrite, fclose and rename failures injected, 
   ul.cfg.new lists; a ul.cfg that can be neither replaced nor removed keeps the old list;
 - a rename whose second part fails puts the first part back and keeps the old name and ul.cfg;
 - a rename whose ul.cfg rewrite fails puts every part back and keeps the old name;
-- a ul.cfg that ends in the middle of an entry, or cannot be read, stays as it is, and its games too (#870).
+- a ul.cfg that ends in the middle of an entry, or cannot be read, stays as it is, and its games too (#870);
+- a name that is taken keeps both games (PFS and NFS replace the file otherwise), a slash moves nothing to another
+  folder, a name can change its capitals, and each refusal says why (#937).
 """
 from pathlib import Path
 import re
@@ -28,7 +30,7 @@ source = (root / 'src/sources/supportbase.cpp').read_text(encoding='utf-8')
 header = (root / 'include/supportbase.h').read_text(encoding='utf-8')
 start = source.index('static int sbWriteULCfg(')
 start = source.rindex('\n\n', 0, start)
-end = source.index('\n}\n', source.index('void sbRename(')) + 3
+end = source.index('\n}\n', source.index('int sbRename(')) + 3
 span = source[start:end]
 types = header[header.index('#define UL_GAME_NAME_MAX'):header.index('int isValidIsoName')]
 
@@ -36,8 +38,12 @@ HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <errno.h>
 #include <unistd.h>
 #include <sys/stat.h>
+enum { _STR_FM_ERR_EXISTS = 1, _STR_FM_ERR_NAME, _STR_FM_ERR_READ, _STR_FM_ERR_WRITE };
+#define diagLog(...) ((void)0)
 typedef unsigned char u8;
 typedef unsigned int u32;
 #define SCECdPS2CD 0x12
@@ -98,7 +104,7 @@ int main(int argc, char **argv)
     snprintf(cfg, sizeof(cfg), "%sul.cfg", dir);
     for (int size = 3 * entry + 40; size >= -1; size -= 3 * entry + 41) { // with 40 bytes of a fourth game, then gone
         if (size > 0 ? truncate(cfg, size) : unlink(cfg)) return 1;
-        sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
+        CHECK(sbRename(&list, dir, "/", 3, 0, (char *)"Omega") == _STR_FM_ERR_READ, "a ul.cfg that is not whole is the reason given");
         sbDelete(&list, dir, "/", 3, 0);
         partName(path, &games[0], "Alpha", 1);
         CHECK(strcmp(games[0].name, "Alpha") == 0 && fileSize(path) == 1 && fileSize("ul.cfg") == size && fileSize("ul.cfg.new") < 0,
@@ -106,24 +112,24 @@ int main(int argc, char **argv)
     }
     sbRebuildULCfg(&list, dir, 3, -1);
     renames = 0; failRenameAt = 1;
-    sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
-    CHECK(strcmp(games[0].name, "Alpha") == 0, "a failed part rename keeps the old name");
+    int why = sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
+    CHECK(why == _STR_FM_ERR_WRITE && strcmp(games[0].name, "Alpha") == 0, "a failed part rename keeps the old name");
     for (int part = 0; part < 2; part++) {
         partName(path, &games[0], "Alpha", part); partName(other, &games[0], "Omega", part);
         CHECK(fileSize(path) == 1 && fileSize(other) < 0, "every part is back under the old name");
     }
     renames = 0; failRenameAt = -1; failWrite = 1; // parts rename, then the ul.cfg write fails
-    sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
+    why = sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
     failWrite = 0;
-    CHECK(strcmp(games[0].name, "Alpha") == 0 && fileSize("ul.cfg") == 3 * entry, "a failed ul.cfg rewrite keeps the old name and list");
+    CHECK(why == _STR_FM_ERR_WRITE && strcmp(games[0].name, "Alpha") == 0 && fileSize("ul.cfg") == 3 * entry, "a failed ul.cfg rewrite keeps the old name and list");
     for (int part = 0; part < 2; part++) {
         partName(path, &games[0], "Alpha", part);
         CHECK(fileSize(path) == 1, "a failed ul.cfg rewrite puts the parts back");
     }
     renames = 0;
-    sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
+    why = sbRename(&list, dir, "/", 3, 0, (char *)"Omega");
     partName(path, &games[0], "Omega", 1);
-    CHECK(strcmp(games[0].name, "Omega") == 0 && fileSize(path) == 1 && fileSize("ul.cfg") == 3 * entry, "a clean rename renames every part and rewrites ul.cfg");
+    CHECK(why == 0 && strcmp(games[0].name, "Omega") == 0 && fileSize(path) == 1 && fileSize("ul.cfg") == 3 * entry, "a clean rename renames every part and rewrites ul.cfg");
     renames = 0; failRenameAt = 2; failRenameAlso = 3; // parts rename; both ul.cfg.new renames fail
     sbRename(&list, dir, "/", 3, 0, (char *)"Delta");
     failRenameAt = failRenameAlso = -1;
@@ -143,13 +149,37 @@ int main(int argc, char **argv)
     partName(path, &games[0], "Sigma", 1); partName(other, &games[0], "Kappa", 1);
     CHECK(strcmp(games[0].name, "Sigma") == 0 && fileSize(path) == 1 && fileSize(other) < 0 && fileSize("ul.cfg") == 3 * entry && fileSize("ul.cfg.new") < 0,
           "a ul.cfg that cannot be removed keeps the old list, and the parts go back");
+
+    // Plain image files.
+    char at[sizeof(dir) + 16];
+    snprintf(at, sizeof(at), "%sDVD", dir); mkdir(at, 0755);
+    snprintf(at, sizeof(at), "%sDVD/Sub", dir); mkdir(at, 0755);
+    base_game_info_t image;
+    memset(&image, 0, sizeof(image));
+    strcpy(image.name, "Alpha"); strcpy(image.extension, ".iso"); image.parts = 1; image.format = GAME_FORMAT_ISO;
+    list = &image;
+    touch("DVD/Alpha.iso");
+    snprintf(at, sizeof(at), "%sDVD/Beta.iso", dir);
+    FILE *beta = fopen(at, "wb"); fputs("beta", beta); fclose(beta);
+    CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"Beta") == _STR_FM_ERR_EXISTS && fileSize("DVD/Alpha.iso") == 1 && fileSize("DVD/Beta.iso") == 4,
+          "a taken name keeps both games");
+    CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"Sub/Alpha") == _STR_FM_ERR_NAME && sbRename(&list, dir, "/", 1, 0, (char *)"Sub\\Alpha") == _STR_FM_ERR_NAME &&
+          fileSize("DVD/Alpha.iso") == 1, "a name does not lead to another folder");
+    renames = 0; failRenameAt = 0;
+    CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"Alpha: One") == _STR_FM_ERR_NAME, "a drive that refuses a colon: the name is the reason");
+    renames = 0;
+    CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"One") == _STR_FM_ERR_WRITE && fileSize("DVD/Alpha.iso") == 1, "a drive that refuses a plain name: writing is the reason");
+    failRenameAt = -1;
+    CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"ALPHA") == 0 && fileSize("DVD/ALPHA.iso") == 1 && fileSize("DVD/Alpha.iso") < 0, "a name can change its capitals");
+    strcpy(image.name, "ALPHA");
+    CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"Alpha: One") == 0 && fileSize("DVD/Alpha: One.iso") == 1, "a server that takes a colon keeps taking it");
     return failures != 0;
 }
 '''
 
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
-    data = work / 'device'
+    data = work / 'mass0:'
     data.mkdir()
     program = HARNESS.replace('@TYPES@', types).replace('@SPAN@', span)
     (work / 'harness.cpp').write_text(program, encoding='utf-8')
@@ -158,4 +188,4 @@ with tempfile.TemporaryDirectory() as directory:
     sys.stdout.write(result.stdout)
     if result.returncode != 0:
         sys.exit(1)
-print('PASS: ul.cfg is replaced only by a complete list, and a failed rename leaves the game whole')
+print('PASS: ul.cfg is replaced only by a complete list, and a refused rename says why and leaves every game whole')

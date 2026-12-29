@@ -95,7 +95,9 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 void sbUnprepare(void *pCommon);
 void sbCreatePath(const base_game_info_t *game, char *path, const char *prefix, const char *sep, int part);
 void sbDelete(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id);
-void sbRename(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id, char *newname);
+// Rename a file or folder / a game of the list. 0, or the text (_STR_*) that says why it keeps its name.
+int sbRenameFile(const char *from, const char *to);
+int sbRename(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id, char *newname);
 config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const char *sep);
 // As sbPopulateConfig, but the game's CFG is kept in cfgDir (ending in a separator) when cfgDir is set: the
 // game's device is read-only. With nothing saved there yet, the CFG on the device is read and saved to cfgDir.

@@ -1,8 +1,9 @@
 """Optional CFG Titles in game lists (#918): display only, off by default, read on the I/O thread.
 
 With "Show CFG Titles in Game Lists" on, the list keeps each available UTF-8 Title. Rows show and
-sort by that title; identity (item.text, startup, file name, Favorites, art, rename, launch) is never
-touched. Off (the default) reads nothing. src/ui/cfgtitle.cpp is compiled against stubs.
+sort by that title; identity (item.text, startup, file name, Favorites, art, launch) is never touched.
+Rename gives the game a new Title there (#937). Off (the default) reads nothing. src/ui/cfgtitle.cpp is
+compiled against stubs.
 """
 import re
 import os
@@ -92,6 +93,20 @@ static int configGetStr(config_set_t *c, const char *key, const char **out) {
     assert(!strcmp(key, "Title")); *out = c->title; return c->title != NULL;
 }
 static void configFree(config_set_t *c) { (void)c; configFrees++; }
+enum { _STR_FM_ERR_NAME = 1, _STR_FM_ERR_READ, _STR_FM_ERR_WRITE };
+static int configWrites;
+static bool configFull; // the device takes no write
+static std::string onDisk;
+static void configSetStr(config_set_t *c, const char *key, const char *value) { assert(!strcmp(key, "Title")); c->title = value; }
+static int configWrite(config_set_t *c)
+{
+    ++configWrites;
+    if (configFull)
+        return 0;
+    onDisk = c->title;
+    titles[c - configs] = onDisk.c_str();
+    return 1;
+}
 static config_set_t titleConfigs[2];
 static const char *nameTitle, *serialTitle;
 static const char *idValue = "SLUS_012.34";
@@ -286,6 +301,30 @@ int main(void)
     assert(!cfgTitleClean("\xf0\x80\x80\x80", clean, sizeof(clean)));
     assert(!cfgTitleClean("a\xc2\x85" "b", clean, sizeof(clean)));
     assert(cfgTitleClean("Caf\xc3\xa9", clean, sizeof(clean)));
+
+    /* rename: the Title in the game's CFG changes, trimmed. The list built again after it has the new one before any
+       CFG is read. A refused name or write changes nothing. */
+    assert(cfgTitleRename(&bdm, 1, "  Kingdom Hearts II ") == 0 && onDisk == "Kingdom Hearts II");
+    configReads = 0;
+    cfgTitleForget(&bdm);
+    cfgTitlePrefill(&bdm, 4, false);
+    assert(configReads == 0 && !strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts II"));
+    drain(gCfgTitles, &bdm, 4);
+    assert(!strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts II"));
+    configWrites = 0;
+    assert(cfgTitleRename(&bdm, 1, "") == _STR_FM_ERR_NAME && cfgTitleRename(&bdm, 1, "  ") == _STR_FM_ERR_NAME && configWrites == 0);
+    configFull = true;
+    assert(cfgTitleRename(&bdm, 1, "Lost") == _STR_FM_ERR_WRITE && configWrites == 1 && onDisk == "Kingdom Hearts II");
+    configFull = false;
+    runTitles(gCfgTitles, &bdm, 4);
+    assert(!strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts II"));
+    assert(cfgTitleRename(&bdm, 2, "Third") == 0); /* no Title before */
+    cfgTitleForget(&bdm);
+    cfgTitlePrefill(&bdm, 4, false);
+    assert(!strcmp(cfgTitleDisplayName(&bdm, 2, names[2]), "Third"));
+    titles[1] = "  Kingdom Hearts  ";
+    titles[2] = "";
+    runTitles(gCfgTitles, &bdm, 4);
 
     /* off_is_immediate: switching off shows file names at once, before any rebuild. */
     gCfgTitlesInLists = 0;

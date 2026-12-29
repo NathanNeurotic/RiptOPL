@@ -305,7 +305,6 @@ assert "GameSource::CAP_LAUNCH_VCD" in udpfs and "!ps1GameListNeedsRetry()" in u
 assert "sbIsSameSize(udpfsPrefix" not in udpfs and "ulSizePrev_" not in udpfs
 assert "gUdpfsSupport.isoScanned_ = answeredBefore;" in udpfs
 assert "gUdpfsSupport.invalidateIsoScan();" in function(udpfs, "void UdpfsSource::deleteGame(")
-assert "gUdpfsSupport.invalidateIsoScan();" in function(udpfs, "void UdpfsSource::rename(")
 
 provenance = json.loads(read("ship/POPS/UDPFS-NOTICES/PROVENANCE.json"))
 assert provenance["archive_sha256"] == "cd87f94b6981ff7435193ced699d30a0ba4345dfb9acfa25f996b95b93df52fd"

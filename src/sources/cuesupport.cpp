@@ -1171,35 +1171,24 @@ int cueRenameGame(const char *devPrefix, const char *oldName, const char *newNam
 
     // The NEW name has to satisfy Ember's argument rules, or the rename would succeed on disk and
     // leave behind a row that can never be launched.
-    if (devPrefix == NULL || oldName == NULL || newName == NULL)
-        return -1;
     if (!cueNameLaunchable(oldName) || !cueNameLaunchable(newName))
-        return -1;
-    if (!strcmp(oldName, newName))
-        return 0;
+        return _STR_FM_ERR_NAME;
 
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0')
-        return -1;
-    if (snprintf(oldPath, sizeof(oldPath), "%s%c%s", gamesDir, cueSep(devPrefix), oldName) >= (int)sizeof(oldPath))
-        return -1;
-    if (snprintf(newPath, sizeof(newPath), "%s%c%s", gamesDir, cueSep(devPrefix), newName) >= (int)sizeof(newPath))
-        return -1;
+        return _STR_FM_ERR_READ;
+    if (snprintf(oldPath, sizeof(oldPath), "%s%c%s", gamesDir, cueSep(devPrefix), oldName) >= (int)sizeof(oldPath) ||
+        snprintf(newPath, sizeof(newPath), "%s%c%s", gamesDir, cueSep(devPrefix), newName) >= (int)sizeof(newPath))
+        return _STR_FM_ERR_NAME;
 
-    // Refuse to clobber an existing folder. rename() over a non-empty directory is not portable
-    // across the filesystems here, and silently merging two libraries would be worse than refusing.
-    probe = opendir(newPath);
-    if (probe != NULL) {
+    // Refuse to clobber an existing folder, also on a device that answers no stat for one. rename() over a non-empty
+    // directory is not portable across the filesystems here, and silently merging two libraries would be worse than
+    // refusing. In other capitals it can be this folder itself.
+    if (strcasecmp(oldName, newName) != 0 && (probe = opendir(newPath)) != NULL) {
         closedir(probe);
-        LOG("[CUE] rename refused, target exists: %s\n", newPath);
-        return -1;
+        return _STR_FM_ERR_EXISTS;
     }
-
-    if (rename(oldPath, newPath) != 0) {
-        LOG("[CUE] rename failed: %s -> %s (%d)\n", oldPath, newPath, errno);
-        return -1;
-    }
-    return 0;
+    return sbRenameFile(oldPath, newPath);
 }
 
 const char *cueImageFormat(u8 image)

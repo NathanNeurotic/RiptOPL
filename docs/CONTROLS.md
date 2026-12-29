@@ -72,7 +72,8 @@ letter, a held L1 or R1 keeps turning pages.
 
 **Triangle** adapts to what is selected. On a PS2 title it opens per-game settings; on a PS1 title it
 opens the VCD menu, which offers **Global PS Emulation Settings** (straight to the global PS
-emulation settings page, because the PS2 per-game options do not apply to PS1 games) and **Rename**;
+emulation settings page, because the PS2 per-game options do not apply to PS1 games) and, with **Write
+Operations** on, **Rename**;
 on an entry in Apps it opens the app menu. Folder rows have no settings screen, so Triangle does
 nothing on them.
 

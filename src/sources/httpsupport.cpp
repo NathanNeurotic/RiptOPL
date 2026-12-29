@@ -509,7 +509,7 @@ class HttpSource : public GameSource
 {
 public:
     HttpSource()
-        : GameSource(HTTP_MODE, 0, 0, MENU_MIN_INACTIVE_FRAMES, HTTP_MODE_UPDATE_DELAY, 0)
+        : GameSource(HTTP_MODE, 0, 0, MENU_MIN_INACTIVE_FRAMES, HTTP_MODE_UPDATE_DELAY, GameSource::OMIT_DELETE)
     {
     }
 
@@ -524,8 +524,7 @@ public:
     char * name(item_list_t *itemList, int id) override;
     int nameLength(item_list_t *itemList, int id) override;
     char * startup(item_list_t *itemList, int id) override;
-    void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    bool renames(item_list_t *, int) override { return false; } // the catalog is the server's, and this profile only reads
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     config_set_t * config(item_list_t *itemList, int id) override;
     int image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm) override;
@@ -661,21 +660,6 @@ char * HttpSource::startup(item_list_t *itemList, int id)
         return NULL;
 
     return gHttpSupport.games()[id].startup;
-}
-
-// The catalog is the server's, and this profile is read-only. Both are deliberately inert rather
-// than silently doing nothing somewhere the user cannot see.
-void HttpSource::deleteGame(item_list_t *itemList, int id)
-{
-    (void)itemList;
-    (void)id;
-}
-
-void HttpSource::rename(item_list_t *itemList, int id, char *newName)
-{
-    (void)itemList;
-    (void)id;
-    (void)newName;
 }
 
 // Read `length` bytes at `offset` of a catalog image into `buffer`, over one short-lived

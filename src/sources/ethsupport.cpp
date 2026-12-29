@@ -280,7 +280,7 @@ public:
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    int rename(item_list_t *itemList, int id, char *newName) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
@@ -1180,24 +1180,27 @@ void EthSource::deleteGame(item_list_t *itemList, int id)
     gEthSupport.ulSizePrev() = -2;
 }
 
-void EthSource::rename(item_list_t *itemList, int id, char *newName)
+int EthSource::rename(item_list_t *itemList, int id, char *newName)
 {
+    int why = _STR_FM_ERR_READ;
+
     if (rowView(itemList, id) == LIB_VIEW_PS1) {
         base_game_info_t *game = gEthSupport.gameForView(itemList, id);
 
         // Rename through the row's OWN core: an Ember title is a FOLDER under EMBER/games/, a
         // POPSTARTER title is a .VCD file in POPS/. Renaming one as the other silently fails.
-        if (game != NULL &&
-            (cueIsCueEntry(game) ? cueRenameGame(gEthSupport.ps1Prefix(), game->name, newName) : vcdRenameFile(gEthSupport.prefix(), game->name, newName, game->vcdFolder)) == 0) {
-            // ETH otherwise treats its VCD list as toggle-only; consume this on the already queued
-            // deferred update so the renamed POPS/ directory is scanned again.
+        if (game != NULL)
+            why = cueIsCueEntry(game) ? cueRenameGame(gEthSupport.ps1Prefix(), game->name, newName) : vcdRenameFile(gEthSupport.prefix(), game->name, newName, game->vcdFolder);
+        // ETH otherwise treats its VCD list as toggle-only; consume this on the already queued
+        // deferred update so the renamed POPS/ directory is scanned again.
+        if (why == 0)
             host::library().markDirty(itemList->mode);
-        }
-        return;
+        return why;
     }
     id = sourceId(itemList, id);
-    sbRename(&gEthSupport.games(), gEthSupport.prefix(), "\\", gEthSupport.gameCount(), id, newName);
+    why = sbRename(&gEthSupport.games(), gEthSupport.prefix(), "\\", gEthSupport.gameCount(), id, newName);
     gEthSupport.ulSizePrev() = -2;
+    return why;
 }
 
 // Launch a PS1/.VCD entry BY NAME via POPSTARTER over SMB (view-independent entry point: the in-view
