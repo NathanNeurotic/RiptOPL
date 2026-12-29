@@ -461,6 +461,13 @@ enum UI_ITEMS {
     // Network page, UDPFS: online play for all of its games (gUdpfsOnlinePlay). Appended last so no earlier id moves.
     NETCFG_LBL_UDPFS_ONLINE,
     NETCFG_UDPFS_ONLINE,
+    // PS1 Games page and Ember Game Settings: the rest of Ember's settings.txt. Appended last so no earlier id moves.
+    CFG_EMBER_DEINTERLACE,
+    CFG_EMBER_DEFLICKER,
+    CFG_EMBER_MEMORY_CARD,
+    CFG_EMBER_MENU,
+    CFG_EMBER_DEBUG,
+    CFG_EMBER_EXIT_PATH,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

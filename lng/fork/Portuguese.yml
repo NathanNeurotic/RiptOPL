@@ -415,11 +415,11 @@ translations:
   EMBER_DITHER: Pontilhado do Ember
   HINT_EMBER_DITHER: Pontilhado do Ember (ligado ou desligado), gravado em EMBER/settings.txt da unidade de início. Um valor por jogo tem prioridade.
   EMBER_SHADING: Sombreamento do Ember
-  HINT_EMBER_SHADING: 'Profundidade de cor do Ember: 15 bits, ou 24 bits (experimental). Gravada em EMBER/settings.txt da unidade de início. Um valor por jogo tem prioridade.'
+  HINT_EMBER_SHADING: 'Profundidade de cor do Ember: 15 bits, ou 24 bits. Gravada em EMBER/settings.txt da unidade de início. Um valor por jogo tem prioridade.'
   EMBER_CONTROLLER: A comar do Ember
   HINT_EMBER_CONTROLLER: 'Modo de comando do Ember: Auto, Analógico ou D2A. Normalmente é melhor ajustar por jogo (Triângulo > Definições de jogo do Ember), que tem prioridade.'
   EMBER_480P_CONFIRM: O Ember em 480p não mostra imagem pelo cabo composto. Usar 480p?
-  EMBER_SHADING_24: 24 bits (experimental)
+  EMBER_SHADING_24: 24 bits
   EMBER_GAME_SETTINGS: Definições de jogo do Ember
   HINT_EMBER_GAME_SETTING: Só este jogo. Prima OK para gravar EMBER/games/<nome>/settings.txt antes de iniciar. Um Padrão não alterado mantém o valor do ficheiro; voltar um valor para Padrão remove o ajuste próprio.
   EMBER_TIMING: Sincronia do Ember
@@ -1145,3 +1145,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID do Ember para MMCE"
   HINT_EMBER_MMCE_GAMEID: "Os jogos do Ember também enviam o seu GameID aos cartões MMCE escolhidos em Enviar GameID ao Lançar, que mudam então para o cartão de memória desse jogo. Não é preciso enquanto o Ember guardar nos seus próprios ficheiros de cartão."
   NEUTRINO_VMC_SLOT2: "O Neutrino não consegue usar um VMC no slot 2 -- a iniciar sem ele."
+  EMBER_DEINTERLACE: "Desentrelaçamento do Ember"
+  HINT_EMBER_DEINTERLACE: "Como são mostrados os ecrãs 480i dos jogos PS1 quando o Modo de imagem do Ember é 480p. Blend: suave e fluido. Weave: cada linha tal como é, mas o movimento serrilha. Progressive (Ember 0.81): o mais nítido; usa Blend num jogo que tenha problemas."
+  EMBER_DEFLICKER: "Anticintilação do Ember"
+  HINT_EMBER_DEFLICKER: "Ativ.: tira a cintilação das linhas dos ecrãs 480i dos jogos PS1 e suaviza-os um pouco. Não faz nada a 480p. Requer Ember 0.81."
+  EMBER_SHADING_24D: "24 bits (escuro)"
+  EMBER_MEMORY_CARD: "Cartões de memória do Ember"
+  HINT_EMBER_MEMORY_CARD: "Onde os jogos PS1 gravam. VMC: ficheiros de cartão na pasta do jogo. PS2: as gravações PS1 nos teus cartões PS2. PS1: cartões PS1 nas ranhuras. MMCE: o cartão PS1 do próprio jogo num MMCE em modo PS2. Requer Ember 0.81."
+  EMBER_MENU: "Menu do Ember"
+  HINT_EMBER_MENU: "Botões que abrem o menu do Ember no jogo. Ativ.: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Direita, para um jogo que já usa a outra combinação. Desactiv.: sem menu, logo sem Exit Game."
+  EMBER_EXIT_PATH: "Caminho IGR do Ember"
+  HINT_EMBER_EXIT_PATH: "O que o Exit Game do menu do Ember inicia: o caminho completo de um ELF, como mc0:/APPS/RIPTOPL.ELF. Vazio: o navegador da PS2. Nos cartões de memória contam as maiúsculas e minúsculas."
+  EMBER_DEBUG: "Registo de arranque do Ember"
+  HINT_EMBER_DEBUG: "Ativ.: o Ember mostra o registo de arranque na TV. Útil ao comunicar um problema."

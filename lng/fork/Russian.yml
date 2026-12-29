@@ -412,11 +412,11 @@ translations:
   EMBER_DITHER: Дизеринг Ember
   HINT_EMBER_DITHER: Дизеринг Ember (вкл. или выкл.), записывается в EMBER/settings.txt накопителя запуска. Значение для отдельной игры важнее.
   EMBER_SHADING: Цветность Ember
-  HINT_EMBER_SHADING: 'Глубина цвета Ember: 15 бит или 24 бита (экспериментально). Записывается в EMBER/settings.txt накопителя запуска. Значение для отдельной игры важнее.'
+  HINT_EMBER_SHADING: 'Глубина цвета Ember: 15 бит или 24 бита. Записывается в EMBER/settings.txt накопителя запуска. Значение для отдельной игры важнее.'
   EMBER_CONTROLLER: Контроллер Ember
   HINT_EMBER_CONTROLLER: 'Режим контроллера Ember: Авто, Аналог или D2A. Обычно лучше задавать для каждой игры (Треугольник > Настройки игры Ember), это важнее.'
   EMBER_480P_CONFIRM: Ember в 480p не показывает картинку через композит. Использовать 480p?
-  EMBER_SHADING_24: 24 бита (экспериментально)
+  EMBER_SHADING_24: 24 бита
   EMBER_GAME_SETTINGS: Настройки игры Ember
   HINT_EMBER_GAME_SETTING: Только эта игра. Нажмите OK, чтобы записать EMBER/games/<имя>/settings.txt перед запуском. Нетронутое «По умолчанию» оставляет значение из файла; возврат значения к «По умолчанию» убирает его переопределение.
   EMBER_TIMING: Тайминг Ember
@@ -1140,3 +1140,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID из Ember для MMCE"
   HINT_EMBER_MMCE_GAMEID: "Игры Ember тоже отправляют свой GameID картам MMCE, выбранным в Отправлять GameID при запуске, и те переключаются на карту памяти этой игры. Не нужно, пока Ember сохраняет в собственные файлы карт."
   NEUTRINO_VMC_SLOT2: "Neutrino не может использовать VMC в слоте 2 -- запуск без него."
+  EMBER_DEINTERLACE: "Деинтерлейсинг Ember"
+  HINT_EMBER_DEINTERLACE: "Как показываются экраны 480i игр PS1, когда Режим вывода Ember - 480p. Blend: мягко и плавно. Weave: каждая строка как есть, но движение расслаивается. Progressive (Ember 0.81): самый чёткий; для игры, у которой с ним проблемы, выберите Blend."
+  EMBER_DEFLICKER: "Фильтр мерцания Ember"
+  HINT_EMBER_DEFLICKER: "Вкл: убирает мерцание строк с экранов 480i игр PS1 и немного их смягчает. При 480p ничего не делает. Нужен Ember 0.81."
+  EMBER_SHADING_24D: "24 бита (тёмный)"
+  EMBER_MEMORY_CARD: "Карты памяти Ember"
+  HINT_EMBER_MEMORY_CARD: "Куда сохраняют игры PS1. VMC: файлы карт в папке игры. PS2: сохранения PS1 на ваших картах PS2. PS1: карты PS1 в слотах. MMCE: собственная карта PS1 этой игры на MMCE в режиме PS2. Нужен Ember 0.81."
+  EMBER_MENU: "Меню Ember"
+  HINT_EMBER_MENU: "Кнопки, открывающие меню Ember в игре. Вкл: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Вправо, для игры, которая сама использует другое сочетание. Выкл: нет меню, а значит, и Exit Game."
+  EMBER_EXIT_PATH: "Путь IGR для Ember"
+  HINT_EMBER_EXIT_PATH: "Что запускает Exit Game в меню Ember: полный путь к ELF, например mc0:/APPS/RIPTOPL.ELF. Пусто: браузер PS2. На картах памяти важен регистр букв."
+  EMBER_DEBUG: "Журнал запуска Ember"
+  HINT_EMBER_DEBUG: "Вкл: Ember показывает журнал запуска на экране. Полезно, когда вы сообщаете о проблеме."

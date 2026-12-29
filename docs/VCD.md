@@ -10,9 +10,9 @@ no per-page emulator switch.
 
 ## Selecting an Ember starting disc
 
-For an Ember game with several CUE files in the same game folder, add `discs.txt`
+For an Ember game with several CUE files in the same game folder, add `Discs.txt`
 beside them. For example, put these contents in
-`EMBER/games/Final Fantasy VII/discs.txt`, in disc order:
+`EMBER/games/Final Fantasy VII/Discs.txt`, in disc order:
 
 ```text
 Final Fantasy VII (Disc 1).cue
@@ -23,7 +23,7 @@ Final Fantasy VII (Disc 3).cue
 When you launch the title, RiptOPL reads this file and offers a starting-disc picker.
 Choosing the second entry passes `Final Fantasy VII/Final Fantasy VII (Disc 2).cue`
 as Ember's game argument. Back cancels the launch. One listed disc launches directly.
-Without `discs.txt`, the existing folder launch is unchanged.
+Without a list, the existing folder launch is unchanged.
 
 Use up to 16 plain filenames: no quotes, comments, device paths or subdirectories.
 Spaces in filenames are preserved. LF/CRLF, a UTF-8 BOM and empty lines are accepted;
@@ -32,15 +32,14 @@ CUE, or overlong argument is reported before handoff. The file is read only at l
 with no additional scan-time metadata or cache. Settings, saves, artwork and Favorites
 continue to use the original game folder.
 
-This uses Ember Beta 2's documented `folder/disc-file` argument. RiptOPL only selects
-the starting file; Ember's build determines its in-game swapping behavior. The public
-README documents explicit file selection but does not currently specify `discs.txt`'s
-in-game mapping. Use the matching Ember build when testing that behavior.
+RiptOPL only selects the starting disc. Ember reads the same list for **Disc Control** in its menu, where you
+change discs. Keep the capital D: RiptOPL also finds `discs.txt`, but on an APA hard drive or a server that tells
+capitals from small letters, Ember doesn't.
 
 ## RetroGEM / PSBBN disc IDs for artwork and titles
 
 Each PS1 row also has a disc ID: the serial in the image's `SYSTEM.CNF` (for Ember, disc 1:
-the first `discs.txt` entry, else the CUE Ember would pick). It is the same ID the RetroGEM
+the first entry of its disc list, else the CUE Ember would pick). It is the same ID the RetroGEM
 barcode reports at launch. A well-named row (`SLUS_012.34.Crash.VCD`) gives a provisional ID
 for free, and the image is read once per session in the background to confirm it.
 
@@ -287,11 +286,12 @@ Inside `EMBER/`:
 | --- | --- |
 | `ember.elf` | Ember itself, shipped in the release's `EMBER/` folder |
 | `bios.bin` | **your own** 512 KB PS1 BIOS; never shipped |
-| `settings.txt` | Ember's global settings; RiptOPL writes the first five rows of Settings → PS1 Games → Ember here |
+| `settings.txt` | Ember's global settings; RiptOPL writes what you change under Settings → PS1 Games → Ember here |
 | `games/<Game Name>/` | one folder per game holding its `*.cue`, `*.exe` or `*.bin` (one level only, no subfolders). The folder name is the title and the settings key; artwork tries the [disc ID](#retrogem--psbbn-disc-ids-for-artwork-and-titles) first, then the folder name |
-| `games/<Game Name>/discs.txt` | optional: the CUE files of a multi-disc game, in disc order |
+| `games/<Game Name>/Discs.txt` | optional: the CUE files of a multi-disc game, in disc order |
 | `games/<Game Name>/settings.txt` | per-game Ember settings, written by **Ember Game Settings** |
-| `games/<Game Name>/MC1.vmc`, `MC2.vmc` | the game's memory cards, created by Ember, so the device must be writable |
+| `games/<Game Name>/MC1.vmc`, `MC2.vmc` | the game's memory cards, created by Ember, so the device must be writable. Not used while **Ember Memory Cards** is PS2, PS1 or MMCE |
+| `games/<Game Name>/SharedMC.txt`, `Cheats.txt` | optional, written by hand: share another game's cards, and GameShark codes for Ember's own menu; see [Ember's README](https://github.com/Gageformer/Ember#readme) |
 
 A folder with no `.cue`, `.exe` or `.bin` at its top level is not listed, and neither is a folder name longer
 than 160 bytes. CF (PC CARD) does not list PS1 games.

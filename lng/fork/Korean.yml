@@ -412,11 +412,11 @@ translations:
   EMBER_DITHER: Ember 디더링
   HINT_EMBER_DITHER: Ember 디더링(켜기 또는 끄기). 실행하는 장치의 EMBER/settings.txt에 씁니다. 게임별 값이 이것보다 우선합니다.
   EMBER_SHADING: Ember 셰이딩
-  HINT_EMBER_SHADING: 'Ember 색 깊이: 15비트 또는 24비트(실험적). 실행하는 장치의 EMBER/settings.txt에 씁니다. 게임별 값이 이것보다 우선합니다.'
+  HINT_EMBER_SHADING: 'Ember 색 깊이: 15비트 또는 24비트. 실행하는 장치의 EMBER/settings.txt에 씁니다. 게임별 값이 이것보다 우선합니다.'
   EMBER_CONTROLLER: Ember 컨트롤러
   HINT_EMBER_CONTROLLER: 'Ember 컨트롤러 모드: 자동, 아날로그, D2A. 보통은 게임별로 정하는 것이 가장 좋으며(세모 > Ember 게임 설정) 그쪽이 우선합니다.'
   EMBER_480P_CONFIRM: Ember의 480p는 컴포지트로는 화면이 나오지 않습니다. 480p를 쓸까요?
-  EMBER_SHADING_24: 24비트 (실험적)
+  EMBER_SHADING_24: 24비트
   EMBER_GAME_SETTINGS: Ember 게임 설정
   HINT_EMBER_GAME_SETTING: 이 게임만. OK를 누르면 실행 전에 EMBER/games/<이름>/settings.txt에 씁니다. 건드리지 않은 기본값은 파일의 기존 값을 유지하고, 값을 기본값으로 되돌리면 그 덮어쓰기를 없앱니다.
   EMBER_TIMING: Ember 타이밍
@@ -1140,3 +1140,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember GameID를 MMCE로 전송"
   HINT_EMBER_MMCE_GAMEID: "Ember 게임도 실행 시 GameID 전송에서 고른 MMCE 카드로 GameID를 보내고, 카드는 그 게임의 메모리 카드로 바뀝니다. Ember가 자체 카드 파일에 저장하는 동안에는 필요 없습니다."
   NEUTRINO_VMC_SLOT2: "Neutrino는 슬롯 2의 VMC를 사용할 수 없습니다 -- 그 VMC 없이 실행합니다."
+  EMBER_DEINTERLACE: "Ember 디인터레이스"
+  HINT_EMBER_DEINTERLACE: "Ember 표시 모드가 480p일 때 PS1 게임의 480i 화면을 보여 주는 방법. Blend: 부드럽고 자연스러움. Weave: 모든 줄을 그대로, 움직이면 빗살 무늬. Progressive(Ember 0.81): 가장 선명. 문제가 있는 게임은 Blend로."
+  EMBER_DEFLICKER: "Ember 깜박임 제거"
+  HINT_EMBER_DEFLICKER: "켜기: PS1 게임의 480i 화면에서 줄 깜박임을 없애고 조금 부드럽게 합니다. 480p에서는 효과가 없습니다. Ember 0.81이 필요합니다."
+  EMBER_SHADING_24D: "24비트 (어둡게)"
+  EMBER_MEMORY_CARD: "Ember 메모리 카드"
+  HINT_EMBER_MEMORY_CARD: "PS1 게임이 저장하는 곳. VMC: 게임 폴더의 카드 파일. PS2: PS2 메모리 카드에 있는 PS1 세이브. PS1: 슬롯의 PS1 메모리 카드. MMCE: PS2 모드 MMCE에 있는 그 게임의 PS1 카드. Ember 0.81이 필요합니다."
+  EMBER_MENU: "Ember 메뉴"
+  HINT_EMBER_MENU: "게임 중 Ember 메뉴를 여는 버튼. 켜기: L1+L2+R1+R2+SELECT+START. Alt(Ember 0.81): L2+R2+START+오른쪽, 다른 조합을 게임이 쓰는 경우. 끄기: 메뉴가 없으므로 Exit Game도 없습니다."
+  EMBER_EXIT_PATH: "Ember IGR 경로"
+  HINT_EMBER_EXIT_PATH: "Ember 메뉴의 Exit Game이 실행하는 것: mc0:/APPS/RIPTOPL.ELF 같은 ELF의 전체 경로. 비움: PS2 브라우저. 메모리 카드에서는 대문자와 소문자를 구분합니다."
+  EMBER_DEBUG: "Ember 시작 로그"
+  HINT_EMBER_DEBUG: "켜기: Ember가 시작 로그를 TV에 보여 줍니다. 문제를 알릴 때 유용합니다."

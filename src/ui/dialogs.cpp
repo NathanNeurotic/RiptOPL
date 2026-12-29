@@ -23,6 +23,7 @@ static struct UIString diaStr_NETCFG_POPS_SMB_SHARE __attribute__((unused)) = {}
 static struct UIString diaStr_NETCFG_POPS_SMB_USER __attribute__((unused)) = {};
 static struct UIString diaStr_NETCFG_POPS_SMB_PASS __attribute__((unused)) = {};
 static struct UIString diaStr_CFG_EXITTO __attribute__((unused)) = {};
+static struct UIString diaStr_CFG_EMBER_EXIT_PATH __attribute__((unused)) = {};
 static struct UIString diaStr_CFG_CUSTOMCFGPATH __attribute__((unused)) = {};
 static struct UIString diaStr_CFG_POPSTARTER_PATH __attribute__((unused)) = {};
 static struct UIString diaStr_CFG_MMCEPREFIX __attribute__((unused)) = {};
@@ -710,21 +711,33 @@ struct UIItem diaVcdConfig[] = {
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_DISPLAY, 1, 1, _STR_HINT_EMBER_DISPLAY, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_TIMING}}},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DEINTERLACE}}},
     {UI_SPACER},
-    {UI_ENUM, CFG_EMBER_TIMING, 1, 1, _STR_HINT_EMBER_TIMING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, CFG_EMBER_DEINTERLACE, 1, 1, _STR_HINT_EMBER_DEINTERLACE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DITHER}}},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DEFLICKER}}},
     {UI_SPACER},
-    {UI_ENUM, CFG_EMBER_DITHER, 1, 1, _STR_HINT_EMBER_DITHER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, CFG_EMBER_DEFLICKER, 1, 1, _STR_HINT_EMBER_DEFLICKER, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_SHADING}}},
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_SHADING, 1, 1, _STR_HINT_EMBER_SHADING, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DITHER}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_DITHER, 1, 1, _STR_HINT_EMBER_DITHER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_TIMING}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_TIMING, 1, 1, _STR_HINT_EMBER_TIMING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_CONTROLLER}}},
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_CONTROLLER, 1, 1, _STR_HINT_EMBER_CONTROLLER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MEMORY_CARD}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_MEMORY_CARD, 1, 1, _STR_HINT_EMBER_MEMORY_CARD, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #if LITE_HAS_MMCE_TOOLS
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MMCE_GAMEID}}},
@@ -732,6 +745,18 @@ struct UIItem diaVcdConfig[] = {
     {UI_BOOL, CFG_EMBER_MMCE_GAMEID, 1, 1, _STR_HINT_EMBER_MMCE_GAMEID, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 #endif
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MENU}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_MENU, 1, 1, _STR_HINT_EMBER_MENU, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_EXIT_PATH}}},
+    {UI_SPACER},
+    {UI_STRING, CFG_EMBER_EXIT_PATH, 1, 1, _STR_HINT_EMBER_EXIT_PATH, 0, 0, DIA_STRING(diaStr_CFG_EMBER_EXIT_PATH, &guiEmberExitPathHandler)},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DEBUG}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_DEBUG, 1, 1, _STR_HINT_EMBER_DEBUG, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
 
 
     // Legacy sub-pages remain callable outside the Settings shell; the peer page skips this row
@@ -845,28 +870,43 @@ struct UIItem diaVcdUsbMode[] = {
     {UI_TERMINATOR}};
 
 // Ember Game Settings (PS1 Triangle menu, Ember rows only): every setting Ember accepts in a
-// game's own settings.txt. Display remains global-only. Default means inherit the global Ember value;
-// confirming the dialog stores that inheritance explicitly in the game's CFG so launch removes the
-// corresponding per-game key.
+// game's own settings.txt. Default means inherit the global Ember value: a row changed back to it is
+// stored in the game's CFG as such, so that launch removes the per-game key.
 struct UIItem diaEmberGameConfig[] = {
     {UI_HEADER, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_EMBER_GAME_SETTINGS}}},
     {UI_SPLITTER},
 
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_TIMING}}},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DEINTERLACE}}},
     {UI_SPACER},
-    {UI_ENUM, CFG_EMBER_TIMING, 1, 1, _STR_HINT_EMBER_GAME_SETTING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, CFG_EMBER_DEINTERLACE, 1, 1, _STR_HINT_EMBER_DEINTERLACE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
-    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DITHER}}},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DEFLICKER}}},
     {UI_SPACER},
-    {UI_ENUM, CFG_EMBER_DITHER, 1, 1, _STR_HINT_EMBER_GAME_SETTING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, CFG_EMBER_DEFLICKER, 1, 1, _STR_HINT_EMBER_DEFLICKER, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_SHADING}}},
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_SHADING, 1, 1, _STR_HINT_EMBER_GAME_SETTING, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_DITHER}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_DITHER, 1, 1, _STR_HINT_EMBER_GAME_SETTING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_TIMING}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_TIMING, 1, 1, _STR_HINT_EMBER_GAME_SETTING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_CONTROLLER}}},
     {UI_SPACER},
     {UI_ENUM, CFG_EMBER_CONTROLLER, 1, 1, _STR_HINT_EMBER_GAME_SETTING, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MEMORY_CARD}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_MEMORY_CARD, 1, 1, _STR_HINT_EMBER_MEMORY_CARD, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_EMBER_MENU}}},
+    {UI_SPACER},
+    {UI_ENUM, CFG_EMBER_MENU, 1, 1, _STR_HINT_EMBER_MENU, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_OK, 0, 1, 1, -1, 0, 0, {.label = {NULL, _STR_OK}}},

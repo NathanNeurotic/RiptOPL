@@ -887,61 +887,41 @@ RetroGEM game-ID parity and `settings.txt` display passthrough remain separate c
 
 ---
 
-## Part 10 — Ember Beta 2 settings (updated 2026-09-28)
+## Part 10 — Ember settings (Ember 0.81, updated 2026-12-28)
 
-The current [Ember](https://github.com/Gageformer/Ember) Beta 2 contract, confirmed by [Gageformer](https://github.com/Gageformer) and reflected in Ember's README, has five
-global keys. Four of them may also be overridden per game. RiptOPL mirrors that model instead of
-inventing a second settings scheme.
+[Ember 0.81](https://github.com/Gageformer/Ember/releases/tag/v0.81)'s README lists eleven keys. Eight of them may also
+be set per game. RiptOPL mirrors that model instead of inventing a second settings scheme.
 
-### What Ember reads
+| Key | Values (default first) | Also per game | Main config key | Game CFG key |
+|---|---|---|---|---|
+| `display` | `480` (= **480i**), `240`, `480p` | no | `ember_display_mode` | |
+| `deinterlace` | `blend`, `weave`, `progressive` | yes | `ember_deinterlace` | `$EmberDeinterlace` |
+| `deflicker` | `off`, `on` | yes | `ember_deflicker` | `$EmberDeflicker` |
+| `shading` | `15`, `24`, `24d` | yes | `ember_shading` | `$EmberShading` |
+| `dither` | `on`, `off` | yes | `ember_dither` | `$EmberDither` |
+| `timing` | `auto`, `ntsc`, `pal` | yes | `ember_timing` | `$EmberTiming` |
+| `controller` | `auto`, `analog`, `d2a` | yes | `ember_controller` | `$EmberController` |
+| `memory card` | `vmc`, `ps2`, `ps1`, `mmce` | yes | `ember_memory_card` | `$EmberMemoryCard` |
+| `menu` | `on`, `alt`, `off` | yes | `ember_menu` | `$EmberMenu` |
+| `debug` | `off`, `on` | no | `ember_debug` | |
+| `exit path` | empty (PS2 browser) or the full path of an ELF | no | `ember_exit_path` | |
 
-| Key | Values (default first) | Main `EMBER/settings.txt` | `EMBER/games/<Name>/settings.txt` |
-|---|---|---|---|
-| `display` | `480` (= **480i**), `240`, `480p` | yes | no |
-| `timing` | `auto`, `ntsc`, `pal` | yes | yes |
-| `dither` | `on`, `off` | yes | yes |
-| `shading` | `15`, `24` (experimental) | yes | yes |
-| `controller` | `auto`, `analog`, `d2a` | yes | yes |
+### One table
 
-Per-game values override the main file. If a per-game key is absent, Ember uses the global value.
-Display is intentionally global-only. Timing exists because not every PAL game correctly accounts for
-performance speed: Auto follows the disc region, NTSC forces 60 Hz and PAL forces 50 Hz.
+`emberSettings` in `src/sources/cuesupport.cpp` holds each key with its config keys and its values. Loading, saving,
+writing `settings.txt`, both pages and Drive Status loop over it, so a new key or value of Ember's is one line there, a
+row (`emberSetRows`, `dialogs.cpp`, `navPs1Ember`) and its texts. RiptOPL stores a choice as its place in the table's list,
+so new values go at the end. `exit path` is free text and handled beside the table.
 
-### RiptOPL global behavior
+### Behavior
 
-**PS Emulation Settings** exposes:
-
-* Display: `Default / 240p / 480i / 480p`
-* Timing: `Default / Auto / NTSC / PAL`
-* Dithering: `Default / On / Off`
-* Shading: `Default / 15-bit / 24-bit (experimental)`
-* Controller: `Default / Auto / Analog / D2A`
-
-Global settings retain the changed-only rule used by the first Ember settings implementation. A row
-never changed in RiptOPL does not touch a hand-written main `EMBER/settings.txt`. Selecting a value
-starts managing that key; changing it back to Default removes the key. Choosing 480p still asks for
-confirmation because composite output shows no picture.
-
-The main-config keys are `ember_display_mode`, `ember_timing`, `ember_dither`,
-`ember_shading` and `ember_controller`. Out-of-range values load as unset. The old
-`ember_display` migration remains unchanged.
-
-### RiptOPL per-game behavior
-
-**Triangle → Ember Game Settings** is shown only on Ember rows and exposes Timing, Dithering, Shading
-and Controller. Display remains global-only.
-
-For the per-game editor, **Default means inherit global**. Confirming the dialog stores value 0 in the
-game CFG. At launch, `cueApplySettings()` interprets that as removal of the corresponding key from
-`EMBER/games/<Name>/settings.txt`, allowing Ember's global value to apply. A non-Default value is
-written as the per-game override.
-
-Per-game CFG keys:
-
-* `$EmberTiming`: 0 Default, 1 Auto, 2 NTSC, 3 PAL
-* `$EmberDither`: 0 Default, 1 On, 2 Off
-* `$EmberShading`: 0 Default, 1 15-bit, 2 24-bit
-* `$EmberController`: 0 Default, 1 Auto, 2 Analog, 3 D2A
+* A setting never changed in RiptOPL is unset: it has no config key and its line in a hand-written `settings.txt` is not
+  touched. Changing it back to Default stores 0, and the next launch removes the line. Out-of-range values load as unset.
+* On a game's page, Default means inherit the global value. Only the rows changed there are stored.
+* Ember takes the last of `exit path`, `exit_path` and `exitpath`, so writing or clearing the path removes all three.
+* 480p asks first, because composite shows no picture. Changing Shading, Dithering, Timing or Controller for every game
+  shows a warning, because some games cannot take them.
+* The old `ember_display` key is migrated once and dropped.
 
 The CFG remains keyed by the full Ember folder name, including from Favourites. Saving uses the normal
 per-game `menuSaveConfig()` path; a failed write reports the standard path/errno error.
@@ -950,21 +930,19 @@ per-game `menuSaveConfig()` path; a failed write reports the standard path/errno
 
 All Ember launch backends call `cueApplySettings(prefix, name, configSet)`. The writer preserves
 comments and unknown keys, only rewrites managed keys, skips unchanged writes, and restores the
-original file after a failed truncating write. The global list now contains five settings; the
-per-game list contains the four keys Ember actually accepts there.
+original file after a failed truncating write.
 
 ### Validation
 
-`.github/scripts/test_ember_settings.py` covers global load/save, enum wiring, the per-game editor,
-the settings.txt rewriter and no-I/O guards. Hardware validation should specifically confirm:
+`.github/scripts/test_ember_settings.py` compares the table with Ember's documented keys and with the packed `ember.elf`,
+and covers load/save, the settings.txt rewriter, both pages and the no-I/O guards. Hardware validation should confirm:
 
-1. Global Timing persists and produces Auto/NTSC/PAL behavior.
-2. Per-game Timing, Dithering, Shading and Controller persist after reopening the editor.
-3. A per-game non-Default value overrides global.
-4. Returning a per-game row to Default removes that game-file key and restores global inheritance.
-5. The same CFG is edited from a Favourites entry.
+1. A global value and a per-game value reach Ember, and the per-game one wins.
+2. Returning a row to Default removes its key and restores the inherited value.
+3. Exit Game starts the program under Ember IGR Path.
+4. Each Ember Memory Cards mode saves where it says.
 
 ### Out of scope (follow-ups)
 
-`SharedMC.txt` (one game using another folder's cards), the new `<folder>/<disc file>` argument for
-multi-disc games, and showing a file's current values inside the menus.
+`SharedMC.txt` (one game using another folder's cards), `Cheats.txt`, and showing a file's current values inside
+the menus.
