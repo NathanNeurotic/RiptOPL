@@ -363,11 +363,13 @@ Loading artwork does not automatically remove JPEG files. However, deleting a ga
 matching JPG/JPEG artwork along with PNG artwork, unless another copy of the game shares it
 (see the Delete section above).</li>
 </ul>
-<p><strong>PS1 Art Naming</strong> (Settings → Theme &amp; Artwork → Artwork) defaults to <strong>Both</strong>. Both draws artwork
-named after the POPSTARTER VCD basename or Ember folder at once, and reads a
-disc's GameID only for the selected game, so a large network library does not
-open every visible disc image. When the GameID is known, GameID artwork wins and
-filename artwork stays as the fallback. <strong>GameID</strong> uses disc IDs only and reads
+<p><strong>PS1 Art Naming</strong> (Settings → Theme &amp; Artwork → Artwork) defaults to <strong>Both</strong>.
+When the GameID is known, RiptOPL looks for GameID artwork first, then tries
+the POPSTARTER VCD basename or Ember folder if the ID artwork is missing.
+Existing filename art stays visible while the selected game's ID loads.
+In <strong>Both</strong> mode, UDPFS reads a disc for its ID only on selection. Other devices
+can also look up IDs for visible games once artwork requests are idle.
+<strong>GameID</strong> uses disc IDs only and reads
 them for visible games. <strong>File/Folder Name</strong> never reads a disc for artwork.
 Existing saved choices keep their configured value. This option controls artwork
 lookup on the PS1 device lists. CFG, launch, and Favourites keep their existing
