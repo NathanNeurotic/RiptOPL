@@ -175,7 +175,10 @@ Neutrino while receiving its per-game card switch, with no proactive card-switch
 Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different:
 a GameID or history-triggered switch can replace that memory-card view. RiptOPL shows a non-blocking
 warning rather than suppressing history or GameID; move Neutrino to `mmceN:` or another device (or
-disable GameID) if the launch fails. A launch that finds no `neutrino.elf` any more ends in the PS2 browser.
+disable GameID) if the launch fails.
+
+A launch that finds no `neutrino.elf` any more, because its card has switched for example, ends in the
+PS2 browser.
 
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.
