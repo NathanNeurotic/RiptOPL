@@ -455,8 +455,8 @@ folder; apps normally use their own `title.cfg` now. RiptOPL does not create it.
 
 Per-game settings are `CFG/<game ID>.cfg` on the game's own device. When that device is read
 only, they go in a `CFG/` folder in the settings home instead, the folder that holds the files
-above: a memory card or a USB drive. Back that folder up with the rest.
-`ART/art.tar`, `CFG/cfg.tar`, `CHT/cht.tar` and `PATCHES/patches.tar`
+above: a memory card or a USB drive. Back that folder up with the rest. They are always files of
+their own, never read from an archive. `ART/art.tar`, `CHT/cht.tar` and `PATCHES/patches.tar`
 get a `*_cache.bin` index beside them.
 
 `IPCONFIG.DAT` and `SYS-CONF`:

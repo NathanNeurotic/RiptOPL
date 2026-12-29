@@ -1,4 +1,4 @@
-// tar: art/cfg/cht archive index built from a real (synthetic) ustar file, the on-disk index cache,
+// tar: art/cht/patches archive index built from a real (synthetic) ustar file, the on-disk index cache,
 // concatenated archives, directories, oversize entries and name normalisation.
 #include <fcntl.h>
 #include <stdlib.h>
@@ -96,9 +96,6 @@ int main()
     CHECK(tarFindExact(TAR_KIND_ART, "ART") == NULL);                  // directories are not entries
     CHECK(tarFindExact(TAR_KIND_ART, "nope.png") == NULL);
     CHECK(tarFindExact(TAR_KIND_ART, "SLUS_999.99_SCR.png") != NULL);  // member after the mid-file EOF marker
-    TarEntryBase *p = tarFindPrefixExact(TAR_KIND_ART, "slus_203.70_");
-    CHECK(p != NULL);
-    CHECK(tarFindPrefixExact(TAR_KIND_ART, "SLES_") == NULL);
 
     // lseek64() fails on mc0:/mc1:, while the 32-bit call works. Re-scan and read
     // with that failure injected so every archive seek uses seekAny64().
@@ -288,19 +285,14 @@ int main()
     CHECK(tarClose(TAR_KIND_ART) == 0);
     CHECK(tarLoadFile(TAR_KIND_ART, emptyTar.c_str()) != 0);
 
-    // CFG kind uses its own (smaller) entry layout.
-    write_file(dir + "cfg.tar", put("CFG/SLUS_203.70.cfg", cfg) + eof());
-    CHECK(tarLoadFile(TAR_KIND_CFG, (dir + "cfg.tar").c_str()) == 0);
-    TarEntryBase *c = tarFindExact(TAR_KIND_CFG, "SLUS_203.70.cfg");
-    CHECK(c != NULL);
-    char out[64] = {0};
-    CHECK(c && tarRead(TAR_KIND_CFG, c, out, sizeof(out)) == cfg.size());
-    CHECK_STR(out, cfg.c_str());
-
-    // CHT and PATCHES keep their own entry layouts and remain readable.
+    // CHT (a smaller entry) and PATCHES keep their own entry layouts and remain readable.
     write_file(dir + "cht.tar", put("CHT/SLUS_203.70.cht", "cheat") + eof());
     CHECK(tarLoadFile(TAR_KIND_CHT, (dir + "cht.tar").c_str()) == 0);
-    CHECK(tarFindExact(TAR_KIND_CHT, "SLUS_203.70.cht") != NULL);
+    TarEntryBase *c = tarFindExact(TAR_KIND_CHT, "SLUS_203.70.cht");
+    CHECK(c != NULL);
+    char out[64] = {0};
+    CHECK(c && tarRead(TAR_KIND_CHT, c, out, sizeof(out)) == 5);
+    CHECK_STR(out, "cheat");
     write_file(dir + "patches.tar", put("PATCHES/SLUS_203.70_12345678.pnach", "patch") + eof());
     CHECK(tarLoadFile(TAR_KIND_PATCHES, (dir + "patches.tar").c_str()) == 0);
     CHECK(tarFindExact(TAR_KIND_PATCHES, "SLUS_203.70_12345678.pnach") != NULL);
@@ -371,7 +363,7 @@ int main()
     CHECK(stat((dir + "thm_cache.bin").c_str(), &st) != 0 && stat((dir + "_cache.bin").c_str(), &st) != 0); // no sidecar
     CHECK(g_semaDepth[0] == 0); // every lookup released the lock
 
-    tarClose(TAR_KIND_ART); tarClose(TAR_KIND_CFG); tarClose(TAR_KIND_CHT); tarClose(TAR_KIND_THM);
+    tarClose(TAR_KIND_ART); tarClose(TAR_KIND_CHT); tarClose(TAR_KIND_THM);
     std::string rm = "rm -rf " + std::string(dirbuf);
     (void)!system(rm.c_str());
     TEST_DONE("tar");
