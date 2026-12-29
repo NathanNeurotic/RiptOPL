@@ -721,6 +721,69 @@ static int cueSettingsHaveValue(const cue_setting_t *want, int wantCount)
     return 0;
 }
 
+// A network read may return just the data preceding an error. Never use
+// that prefix alone to choose an exit device or rewrite the settings.
+static int cueReadSettings(int fd, char *text, int limit)
+{
+    int len = 0;
+    while (len < limit) {
+        int n = read(fd, text + len, limit - len);
+        if (n < 0)
+            return -1;
+        if (n == 0)
+            break;
+        len += n;
+    }
+    return len;
+}
+
+// Ember takes the last occurrence of any of the three global exit keys.
+static int cueSettingsExitPathIsApa(const char *text, int len)
+{
+    int start = 0, apa = 0;
+
+    while (text != NULL && start < len) {
+        int end = start;
+        while (end < len && text[end] != '\n')
+            end++;
+        if (cueLineSetsKey(&text[start], end - start, "exit path") ||
+            cueLineSetsKey(&text[start], end - start, "exit_path") ||
+            cueLineSetsKey(&text[start], end - start, "exitpath")) {
+            const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
+            while (v < &text[end] && (*v == ' ' || *v == '\t'))
+                v++;
+            apa = &text[end] - v > 5 && strncasecmp(v, "hdd", 3) == 0 &&
+                  (v[3] == '0' || v[3] == '1') && v[4] == ':' && (unsigned char)v[5] > ' ';
+        }
+        start = end + 1;
+    }
+    return apa;
+}
+
+int cueEmberExitPathIsApa(const char *emberElf)
+{
+    const char *slash = (emberElf != NULL) ? strrchr(emberElf, '/') : NULL;
+    const char *back = (emberElf != NULL) ? strrchr(emberElf, '\\') : NULL;
+    char path[320];
+    char *text;
+    int fd, len, apa;
+
+    if (back != NULL && (slash == NULL || back > slash))
+        slash = back;
+    if (slash == NULL ||
+        snprintf(path, sizeof(path), "%.*s%s", (int)(slash - emberElf + 1), emberElf, EMBER_SETTINGS_NAME) >= (int)sizeof(path))
+        return 0;
+    fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return 0;
+    text = (char *)malloc(CUE_SETTINGS_MAX);
+    len = (text != NULL) ? cueReadSettings(fd, text, CUE_SETTINGS_MAX) : -1;
+    close(fd);
+    apa = len > 0 && cueSettingsExitPathIsApa(text, len);
+    free(text);
+    return apa;
+}
+
 static int cueWriteAll(int fd, const char *data, int len)
 {
     int done = 0;
@@ -758,7 +821,7 @@ static int cueRewriteSettingsFile(const char *path, const cue_setting_t *want, i
     fd = open(path, O_RDONLY);
     if (fd >= 0) {
         existed = 1;
-        len = read(fd, before, CUE_SETTINGS_MAX + 1);
+        len = cueReadSettings(fd, before, CUE_SETTINGS_MAX + 1);
         close(fd);
         if (len < 0) {
             LOG("[CUE] cannot read %s -- left untouched\n", path);

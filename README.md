@@ -118,7 +118,7 @@ Review the LICENSE file for further details.<br>
 ![PS1 Cores](https://img.shields.io/badge/PS1%20Cores-POPStarter%20%C2%B7%20Ember-2ea043?style=flat&labelColor=0b3d18)
 ![RetroAchievements](https://img.shields.io/badge/RetroAchievements-experimental-orange?style=flat&labelColor=7a3e00)
 
-[![Discord](https://img.shields.io/discord/1275875800318476381?style=flat&logo=Discord)](https://tinyurl.com/PS2SPACE)
+[![Discord](https://img.shields.io/discord/1554284908183167087?style=flat&logo=Discord)](https://tinyurl.com/PS2BUGG)
 [![Documentation](https://img.shields.io/badge/Documentation-RiptOPL-skyblue?style=flat&logo=githubpages&logoColor=white&labelColor=navy)](https://nathanneurotic.github.io/RiptOPL/)
 
 ## See RiptOPL

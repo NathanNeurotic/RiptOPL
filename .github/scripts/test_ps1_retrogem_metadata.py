@@ -125,6 +125,10 @@ int main(void)
     assert(vcdExtractGameId("XX.lsp99016.101", id, sizeof(id)) == 12 && !strcmp(id, "LSP99016.101"));
     assert(!vcdExtractGameId("LSP99016.10", id, sizeof(id)) && !vcdExtractGameId("LSP99016.101x", id, sizeof(id)));
     assert(vcdExtractGameId("SLPM_862.47.Metal Gear Solid", id, sizeof(id)) == 11 && !strcmp(id, "SLPM_862.47"));
+    /* Hyphenated prefix and bracketed/parenthesized serials parse with zero IO. */
+    assert(vcdExtractGameId("SLUS-00551.Crash Bandicoot", id, sizeof(id)) == 11 && !strcmp(id, "SLUS_005.51"));
+    assert(vcdExtractGameId("Final Fantasy VII (Disc 1) [SCUS-94163]", id, sizeof(id)) == 11 && !strcmp(id, "SCUS_941.63"));
+    assert(vcdExtractGameId("Metal Gear Solid (SLUS_005.94)", id, sizeof(id)) == 11 && !strcmp(id, "SLUS_005.94"));
     /* The caption keeps its zero-IO contract for well-named rows; metadata still verifies them. */
     vcdRequestDisplayId("SLUS_999.99.Crash", PS1_ROW_VCD, "mass0:");
     assert(ioCalls == 0);
@@ -475,7 +479,33 @@ int main(void)
     assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", false));
     run();
     assert(discReads == reads);
+    // Selecting a background-deferred row caps its remaining wait to the foreground 15-frame delay.
     bgmBusy = 0;
+    assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", true));
+    guiFrameId += 16;
+    assert(gVcdSupport.requestRowId("Lookahead", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1 && !strcmp(lastPath, "mass0:/POPS/Lookahead.VCD"));
+    // Read-failure backoff (120 frames) must not be shortened by foreground requests.
+    gVcdSupport.noteScanDir("Flaky", "mass0:/POPS");
+    vcdDisc[0] = '\0';
+    reads = discReads;
+    assert(gVcdSupport.requestRowId("Flaky", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 1);
+    guiFrameId += 30;
+    assert(gVcdSupport.requestRowId("Flaky", PS1_ROW_VCD, 1, "mass0:", true));
+    assert(queued == NULL && discReads == reads + 1);
+    strcpy(vcdDisc, "SLUS-01234");
+    guiFrameId += 95;
+    assert(gVcdSupport.requestRowId("Flaky", PS1_ROW_VCD, 1, "mass0:", true));
+    run();
+    assert(discReads == reads + 2 && !strcmp(cachedOn("Flaky", PS1_ROW_VCD, "mass0:"), "SLUS_012.34"));
+    // POPS partition label parser must require a leading serial, not a bracketed suffix.
+    assert(vcdPopsPartitionTitleOffset("PP.SLUS_005.51.POPS.Game") == 20);
+    assert(vcdPopsPartitionTitleOffset("PP.LSP1_234.56.POPS.Game") == 20);
+    assert(vcdPopsPartitionTitleOffset("PP.LSP12345.678.POPS.Game") == 21);
+    assert(vcdPopsPartitionTitleOffset("PP.NOT_A_PS1ID.POPS.[SLUS-00551]") == 0);
     puts("PASS: bounded selected-row recovery, exact numbered directories, APA identity, and invalidation");
     return 0;
 }
@@ -676,7 +706,7 @@ assert 'selected && requestId && known == -2' in art_id
 assert 'if (requestId && (known == 0 || (!idOnly && known > 0)))' in art_id and 'vcdRequestDisplayId(' not in art_id
 consumer = function(elems, 'GSTEXTURE *getGameImageTextureEx(')
 assert 'const bool selected = rank == ART_RANK_SELECTED;' in consumer
-assert 'selected || (idOnly && rank < ART_RANK_AHEAD && !cacheHasPendingArt())' in consumer
+assert 'selected || (rank < ART_RANK_AHEAD && !cacheHasPendingArt() && (idOnly || list->mode != UDPFS_MODE))' in consumer
 assert 'sizeof(id), requestId, idOnly, selected)' in consumer
 assert consumer.index('ps1ArtId(') < consumer.index('cacheGetTextureIdOrName(') < consumer.rindex('cacheGetTextureEx(')
 assert consumer.index('gPs1ArtNaming != PS1_ART_NAME') < consumer.index('ps1ArtId(')

@@ -50,6 +50,9 @@ bool ScreenManager::inMain() const
 
 void ScreenManager::setCurrent(int screen)
 {
+    revealFrames_ = 0;
+    revealIndex_ = 0;
+    revealRise_ = 0.0f;
     current_ = &screenHandlers[screen];
 }
 
@@ -58,6 +61,9 @@ void ScreenManager::switchTo(int screen)
     // Only initiate the transition once or else we could get stuck in an infinite loop.
     if (target_ != nullptr)
         return;
+    revealFrames_ = 0;
+    revealIndex_ = 0;
+    revealRise_ = 0.0f;
     sfxPlay(SFX_TRANSITION);
     if (screen == GUI_SCREEN_MENU)
         menuStartOpening();
@@ -119,9 +125,15 @@ void ScreenManager::show(const PlasmaBackground &plasma)
             target_ = nullptr;
         }
     } else {
-        if (held_ < 0x80) {
+        if (held_ < 0x80 || heldRise_ != 0.0f) {
             fade_ = held_;
-            rise_ = 0.0f;
+            rise_ = heldRise_;
+        } else if (revealFrames_ > 0) {
+            const float t = plasma.ease((float)(++revealIndex_) / revealFrames_);
+            fade_ = (u8)(t * 0x80);
+            rise_ = revealRise_ * (1.0f - t);
+            if (revealIndex_ >= revealFrames_)
+                revealFrames_ = 0;
         }
         // render with the set screen handler
         current()->renderScreen();
@@ -155,4 +167,9 @@ void guiSwitchScreen(int target)
 u8 guiContentFade(float *rise)
 {
     return gScreens.contentFade(rise);
+}
+
+void guiStartContentReveal(int frames, float startRise)
+{
+    gScreens.startContentReveal(frames, startRise);
 }
