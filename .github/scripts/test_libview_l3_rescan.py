@@ -103,6 +103,7 @@ static int libViewStageAdvance(int mode) {
     staged = 1; pending = 1; record('D'); dirty++; return 1;
 }
 static void sfxPlay(int sound) { (void)sound; }
+static void menuNotifyLibViewStart(int mode) { (void)mode; }
 static int libViewPendingTarget(int mode) { (void)mode; return target; }
 static const char *_l(int id) { caption = id; return "caption"; }
 static void guiShowToast(const char *s, int icon) {

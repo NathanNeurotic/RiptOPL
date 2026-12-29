@@ -190,10 +190,14 @@ struct config_value_t {
     char key[32], val[64];
     config_value_t *next;
 };
+struct config_index_t;
 class ConfigSet {
     config_value_t *head_{nullptr}, *tail_{nullptr};
+    config_index_t *index_{nullptr};
     int modified_{0};
     static int fail;
+    void indexAdd(config_value_t *it) { (void)it; }
+    static config_value_t *indexFind(const config_index_t *index, const char *name) { (void)index; (void)name; return nullptr; }
     static config_value_t item;
     static int configKeyValidate(const char *key) { (void)key; return 1; }
     static config_value_t *allocConfigItem(const char *key, const char *val) {

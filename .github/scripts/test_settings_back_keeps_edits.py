@@ -246,7 +246,7 @@ if re.search(r'if \(isShellResult\(result\)\)\s*\{[^}]*savePending_ = 1;', page_
 # A long path edited past its 31-character preview changes no row: those pages mark the save themselves.
 for sig, guard in (('static int guiSettingsShowGeneral(', 'exitPathEdit, gExitPath)) {'),
                    ('static int guiSettingsShowLaunch(', 'neutrinoPathEdit, gNeutrinoPath)) {'),
-                   ('static int guiSettingsShowPopstarter(', 'popstarterPathEdit, gPopstarterPath)) {')):
+                   ('static int guiSettingsShowPopstarter(', 'strcmp(emberExitPathEdit, gEmberExitPath) != 0)) {')):
     body = function_text(gui_c, 'src/ui/guisettings.cpp', sig)
     if body and not re.search(re.escape(guard) + r'\s*gSettingsShell\.markSavePending\(\);', body):
         failures.append('%s...): its apply block must mark the save pending (long path edits)' % sig)
@@ -272,7 +272,8 @@ DEVICE_PAGES = {
     'static int guiSettingsShowSources(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, NULL, NULL))',
     'int guiShowNetConfig(': 'if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||',
     'static int guiSettingsShowLaunch(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, neutrinoPathEdit, gNeutrinoPath))',
-    'static int guiSettingsShowPopstarter(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.leftUntouched(ui, result, popstarterPathEdit, gPopstarterPath))',
+    # Two long paths: POPSTARTER's and Ember's.
+    'static int guiSettingsShowPopstarter(': '(!gSettingsShell.leftUntouched(ui, result, popstarterPathEdit, gPopstarterPath) || strcmp(emberExitPathEdit, gEmberExitPath) != 0)) {',
     # Interface and Theme re-apply the theme and restart the sounds: a tab only looked at must not (the layout
     # leaves a page for every tab and category the cursor passes).
     'static int guiSettingsShowInterface(': 'if (result != UIID_BTN_CANCEL && result != -1 && !gSettingsShell.looked(ui, result))',

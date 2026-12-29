@@ -701,33 +701,32 @@ void FontSystem::updateAspectRatioLocked(void)
     }
 }
 
+// A line's letters, two corners each, go to the GS as one list. Binding the atlas and setting the GS up for every single
+// letter took a third of the time a list page needs to draw, and the covers load in what is left of it.
+static GSPRIMUVPOINTFLAT glyphCorners[2 * 32]; // under the font lock
+
+void FontSystem::flushGlyphs(GlyphRun &run)
+{
+    if (run.count > 0)
+        rmDrawSprites(run.txt, run.color, glyphCorners, run.count);
+    run.count = 0;
+}
+
 void FontSystem::renderGlyph(GlyphRun &run, fnt_glyph_cache_entry_t *glyph, int pen_x, int pen_y)
 {
     // only if glyph has atlas placement
-    if (glyph->allocation) {
-        /* TODO: Ineffective on many parts:
-         * 1. Usage of floats for UV - fixed point should suffice (and is used internally by GS for UV)
-         *
-         * 2. GS_SETREG_TEX0 for every run.quad - why? gsKit should only set texture if demanded
-         *    We should prepare a special fnt render method that would step over most of the
-         *    performance problems under - beginning with rmSetupQuad and continuing into gsKit
-         *    - this method would handle the preparation of the quads and GS upload itself,
-         *    without the use of prim_quad_texture and rmSetupQuad...
-         */
-        run.quad.ul.x = pen_x + glyph->ox;
-        run.quad.ul.y = pen_y + glyph->oy;
-        run.quad.ul.u = glyph->allocation->x;
-        run.quad.ul.v = glyph->allocation->y;
+    if (!glyph->allocation)
+        return;
 
-        run.quad.br.x = run.quad.ul.x + glyph->width;
-        run.quad.br.y = run.quad.ul.y + glyph->height;
-        run.quad.br.u = run.quad.ul.u + glyph->width;
-        run.quad.br.v = run.quad.ul.v + glyph->height;
+    GSTEXTURE *txt = glyph->atlas->texture();
+    if (txt != run.txt || run.count == 2 * 32)
+        flushGlyphs(run);
+    run.txt = txt;
 
-        run.quad.txt = glyph->atlas->texture();
-
-        rmDrawQuad(&run.quad);
-    }
+    const int x = pen_x + glyph->ox, y = pen_y + glyph->oy;
+    const int u = glyph->allocation->x, v = glyph->allocation->y;
+    glyphCorners[run.count++] = rmCorner(txt, x, y, u, v);
+    glyphCorners[run.count++] = rmCorner(txt, x + glyph->width, y + glyph->height, u + glyph->width, v + glyph->height);
 }
 
 static int fntTopAlignedBaseline(int fontSize)
@@ -795,7 +794,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
         y += fntTopAlignedBaseline(fontSize);
     }
 
-    run.quad.color = colour;
+    run.color = colour;
 
     // Arabic and Persian (RIPPS2 build 104): their letters joined and each line laid out right to left, then drawn
     // from the left like any other text. Measured above from the same joined letters, so a centred line stays centred.
@@ -860,6 +859,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
         pen_x += glyph->shx >> 6;
     }
 
+    flushGlyphs(run);
     unlock();
     return rmUnScaleX(pen_x);
 }
@@ -936,7 +936,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
         y += fntTopAlignedBaseline(fontSize);
     }
 
-    run.quad.color = colour;
+    run.color = colour;
 
     int pen_x = x;
     int xmax = x + width;
@@ -1014,6 +1014,7 @@ int FontSystem::renderString(int id, int x, int y, short aligned, size_t width, 
         renderSubRTL(run, font, startRTL, string, glyphRTL, pen_xRTL, y);
     }
 
+    flushGlyphs(run);
     unlock();
     return rmUnScaleX(pen_x);
 }

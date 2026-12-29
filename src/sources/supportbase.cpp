@@ -2931,6 +2931,12 @@ void neutrinoArgsParse(const char *in, neutrino_args_t *na)
             na->dbc = 1;
         } else if (strcmp(tok, "-logo") == 0) {
             na->logo = 1;
+        } else if (strcmp(tok, "-dev9=hide") == 0) {
+            na->dev9 = 1;
+        } else if (strcmp(tok, "-dev9=share") == 0) {
+            na->dev9 = 2;
+        } else if (strcmp(tok, "-log=udp") == 0) {
+            na->logUdp = 1;
         } else if (strncmp(tok, "-cwd=", 5) == 0) {
             snprintf(na->cwd, sizeof(na->cwd), "%s", tok + 5);
         } else if (strncmp(tok, "-cfg=", 5) == 0) {
@@ -2962,6 +2968,12 @@ int neutrinoArgsAssemble(const neutrino_args_t *na, char *out, int outSize)
         ok &= naAppend(out, outSize, "-dbc");
     if (na->logo)
         ok &= naAppend(out, outSize, "-logo");
+    if (na->dev9 == 1)
+        ok &= naAppend(out, outSize, "-dev9=hide");
+    else if (na->dev9 == 2)
+        ok &= naAppend(out, outSize, "-dev9=share");
+    if (na->logUdp)
+        ok &= naAppend(out, outSize, "-log=udp");
     if (na->cwd[0])
         ok &= naAppendKV(out, outSize, "-cwd=", na->cwd);
     if (na->cfg[0])

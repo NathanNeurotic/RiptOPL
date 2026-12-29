@@ -228,7 +228,11 @@ DEFERRED_HARNESS = r'''
 #define FAV_MODE 11
 #define MODE_COUNT 12
 #define BDM_MODE 2
-#define BDM_MODE_LAST 9
+#define BDM_MODE_LAST 7
+#define ETH_MODE 8
+#define UDPFS_MODE 9
+#define MMCE_MODE 1
+static int isMmceMode(int mode) { return mode == MMCE_MODE; }
 
 typedef struct item_list item_list_t;
 struct item_list { short mode; int enabled; };
@@ -243,8 +247,11 @@ static int needs, pendingView, appsQueued, favLoads, rebuilds;
 static int needsUpdate(item_list_t *l) { (void)l; return needs; }
 static void updateMenuFromGameList(opl_io_module_t *m) { (void)m; rebuilds++; pendingView = 0; }
 static int libViewPending(int mode) { (void)mode; return pendingView; }
-static int ps1RetryPass; /* the BDM pass that just ran was only the PS1 retry */
+static int ps1RetryPass; /* the pass that just ran only read again a list that still fails */
 static int bdmLastPassWasPs1Retry(const item_list_t *l) { (void)l; return ps1RetryPass; }
+static int mmceLastPassWasRetry(item_list_t *l) { (void)l; return ps1RetryPass; }
+static int ethLastPassWasPs1Retry(void) { return ps1RetryPass; }
+static int udpfsLastPassWasPs1Retry(void) { return ps1RetryPass; }
 static int ioPutRequestUnlessWaiting(int type, void *data) { if (type == IO_MENU_UPDATE_DEFFERED && data == &list_support[APP_MODE].support->mode) appsQueued++; return 0; }
 #define ioPutRequest ioPutRequestUnlessWaiting /* either spelling counts as queuing (--baseline runs) */
 static void loadFavourites(void) { favLoads++; }
@@ -260,6 +267,7 @@ static void libViewFinishPending(int mode) { (void)mode; pendingView = 0; }
 @DEFERRED@
 
 static item_list_t bdm = {2, 1}, apps = {APP_MODE, 1}, fav = {FAV_MODE, 1};
+static item_list_t mmce = {MMCE_MODE, 1}, eth = {ETH_MODE, 1}, udpfs = {UDPFS_MODE, 1}, hdd = {0, 1};
 
 static int run(item_list_t *l, int need, int flip)
 {
@@ -273,6 +281,8 @@ int main(void)
     int failed = 0;
     gsStub.needsUpdate = needsUpdate;
     list_support[2].support = &bdm; list_support[APP_MODE].support = &apps; list_support[FAV_MODE].support = &fav;
+    list_support[MMCE_MODE].support = &mmce; list_support[ETH_MODE].support = &eth;
+    list_support[UDPFS_MODE].support = &udpfs; list_support[0].support = &hdd;
 
     run(&bdm, 1, 0); /* a device page rebuilt for a real reason (connect, SELECT, rescan) */
     if (rebuilds != 1 || appsQueued != 1 || !gShouldAppsUpdate || favLoads != 1) {
@@ -289,6 +299,21 @@ int main(void)
         printf("FAIL PS1 retry: rebuilds %d apps %d flag %d fav %d (want 1 0 0 1)\n", rebuilds, appsQueued, gShouldAppsUpdate, favLoads);
         failed = 1;
     }
+    item_list_t *retrying[] = {&mmce, &eth, &udpfs};
+    for (int i = 0; i < 3; i++) { /* MMCE, SMB/NFS and UDPFS: a retry of a list that still fails */
+        ps1RetryPass = 1; run(retrying[i], 1, 0); ps1RetryPass = 0;
+        if (rebuilds != 1 || appsQueued != 0 || gShouldAppsUpdate || favLoads != 1) {
+            printf("FAIL mode %d retry: rebuilds %d apps %d flag %d fav %d (want 1 0 0 1)\n", retrying[i]->mode, rebuilds, appsQueued, gShouldAppsUpdate, favLoads);
+            failed = 1;
+        }
+        run(retrying[i], 1, 0); /* the same page rebuilt for any other reason still rebuilds APPS */
+        if (appsQueued != 1 || !gShouldAppsUpdate || favLoads != 1) {
+            printf("FAIL mode %d rebuild: apps %d flag %d fav %d (want 1 1 1)\n", retrying[i]->mode, appsQueued, gShouldAppsUpdate, favLoads);
+            failed = 1;
+        }
+    }
+    ps1RetryPass = 1; run(&hdd, 1, 0); ps1RetryPass = 0; /* only the pages that report a retry pass are spared */
+    if (appsQueued != 1 || !gShouldAppsUpdate) { printf("FAIL a page with no retry report skipped APPS\n"); failed = 1; }
     run(&apps, 1, 0); /* APPS itself never re-queues APPS */
     if (appsQueued != 0) { printf("FAIL APPS rebuild queued another APPS rebuild\n"); failed = 1; }
     run(&fav, 1, 0);  /* FAV never re-syncs itself */
@@ -300,7 +325,7 @@ int main(void)
     }
     if (deferredUnlocked || guiLocks) { printf("FAIL deferred ops ran without the GUI lock (%d) or left it held (%d)\n", deferredUnlocked, guiLocks); failed = 1; }
     if (!failed)
-        printf("io queue: an L3 flip and a BDM PS1 retry skip the APPS rebuild, keep the Favourites re-sync\n");
+        printf("io queue: an L3 flip and a BDM, MMCE, SMB or UDPFS retry skip the APPS rebuild, keep the Favourites re-sync\n");
     return failed;
 }
 '''

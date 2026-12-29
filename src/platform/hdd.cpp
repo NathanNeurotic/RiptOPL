@@ -422,25 +422,6 @@ static int hddCollectPartitionsMulti(hdd_pops_list_t *lists[2], int (*keeps[2])(
     return counts[0];
 }
 
-static int hddCollectPartitions(hdd_pops_list_t *list, int (*keep)(const char *))
-{
-    hdd_pops_list_t *lists[2] = {list, NULL};
-    int (*keeps[2])(const char *) = {keep, NULL};
-    return hddCollectPartitionsMulti(lists, keeps);
-}
-
-//-------------------------------------------------------------------------
-int hddGetPopsPartitionList(hdd_pops_list_t *list)
-{
-    return hddCollectPartitions(list, hddIsPopsCandidateName);
-}
-
-//-------------------------------------------------------------------------
-int hddGetEmberPartitionList(hdd_pops_list_t *list)
-{
-    return hddCollectPartitions(list, hddIsEmberContainerName);
-}
-
 //-------------------------------------------------------------------------
 int hddGetPs1PartitionLists(hdd_pops_list_t *pops, hdd_pops_list_t *ember)
 {

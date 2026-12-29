@@ -437,11 +437,11 @@ translations:
   EMBER_DITHER: Dithering Ember
   HINT_EMBER_DITHER: Dithering Ember (Nyala atau Mati), ditulis ke EMBER/settings.txt di perangkat yang diluncurkan. Nilai per game lebih diutamakan.
   EMBER_SHADING: Shading Ember
-  HINT_EMBER_SHADING: 'Kedalaman warna Ember: 15-bit, atau 24-bit (eksperimental). Ditulis ke EMBER/settings.txt di perangkat yang diluncurkan. Nilai per game lebih diutamakan.'
+  HINT_EMBER_SHADING: 'Kedalaman warna Ember: 15-bit, atau 24-bit. Ditulis ke EMBER/settings.txt di perangkat yang diluncurkan. Nilai per game lebih diutamakan.'
   EMBER_CONTROLLER: Kontroler Ember
   HINT_EMBER_CONTROLLER: 'Mode kontroler Ember: Otomatis, Analog, atau D2A. Biasanya paling baik diatur per game (Segitiga > Pengaturan Game Ember), yang lebih diutamakan.'
   EMBER_480P_CONFIRM: Ember 480p tidak menampilkan gambar lewat komposit. Pakai 480p?
-  EMBER_SHADING_24: 24-bit (eksperimental)
+  EMBER_SHADING_24: 24-bit
   EMBER_GAME_SETTINGS: Pengaturan Game Ember
   HINT_EMBER_GAME_SETTING: Hanya game ini. Tekan OK untuk menulis EMBER/games/<nama>/settings.txt sebelum peluncuran. Bawaan yang tidak disentuh mempertahankan nilai yang sudah ada di file; mengubah nilai kembali ke Bawaan menghapus penimpaannya.
   EMBER_TIMING: Timing Ember
@@ -1159,6 +1159,19 @@ translations:
   HINT_NEUTRINO_HDD: "Memberi game ini hard drive PS2, untuk sedikit game yang memakainya: file HDD/hdd0.img di perangkat tempat game itu berada. Jika tidak ada, RiptOPL menawarkan untuk membuatnya (tidak di MMCE). Tidak bisa di HDD internal, SMB, atau NFS."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
+  EMBER_DEINTERLACE: "Deinterlacing Ember"
+  HINT_EMBER_DEINTERLACE: "Cara layar 480i game PS1 ditampilkan saat Mode tampilan Ember 480p. Blend: lembut dan mulus. Weave: tiap garis apa adanya, tetapi gerakan jadi bergerigi. Progressive (Ember 0.81): paling tajam; pakai Blend untuk game yang bermasalah dengannya."
+  EMBER_DEFLICKER: "Anti-kedip Ember"
+  HINT_EMBER_DEFLICKER: "Hidup: menghilangkan kedipan garis di layar 480i game PS1 dan membuatnya sedikit lebih lembut. Tidak berpengaruh di 480p. Perlu Ember 0.81."
+  EMBER_SHADING_24D: "24-bit (gelap)"
+  EMBER_MEMORY_CARD: "Memory card Ember"
+  HINT_EMBER_MEMORY_CARD: "Tempat game PS1 menyimpan. VMC: file kartu di folder game. PS2: simpanan PS1 di memory card PS2 Anda. PS1: memory card PS1 di slot. MMCE: kartu PS1 milik game itu di MMCE dalam mode PS2. Perlu Ember 0.81."
+  EMBER_MENU: "Menu Ember"
+  HINT_EMBER_MENU: "Tombol yang membuka menu Ember dalam game. Hidup: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Kanan, untuk game yang memakai kombinasi lainnya. Mati: tanpa menu, jadi tanpa Exit Game."
+  EMBER_EXIT_PATH: "Path IGR Ember"
+  HINT_EMBER_EXIT_PATH: "Yang dijalankan Exit Game di menu Ember: path lengkap sebuah ELF, misalnya mc0:/APPS/RIPTOPL.ELF. Kosong: browser PS2. Huruf besar dan kecil dibedakan di memory card."
+  EMBER_DEBUG: "Log awal Ember"
+  HINT_EMBER_DEBUG: "Hidup: Ember menampilkan log awalnya di TV. Berguna saat melaporkan masalah."
 overrides:
   ERROR_SAVING_SETTINGS: Error menyimpan pengaturan!
   SETTINGS: Pengaturan

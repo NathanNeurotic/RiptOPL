@@ -64,6 +64,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 | --- | --- | --- |
 | PS2/PS1 Game Display | Both (L3 switches), Mixed, PS2 or PS1 on each device page. See [VCD.md](VCD.md). | `default_game_view` |
 | Applications Display | How the Applications page lists apps. | `apps_display` |
+| Hide Multi-Disc Apps (Disc 2+) | Hides secondary discs such as `Game (Disc 2)` and `Game [CD 3]` from the Apps list. Off by default. Favourites stay visible. | `apps_hide_multidisc` |
 | Library | Pages: a page for each device. All Games: one list of every game. | `all_games` |
 | Show Hidden Games | Lists games you hid. | `show_hidden` |
 | Sort Games | Off, A to Z or Last played. | `autosort` |
@@ -238,7 +239,7 @@ protocol pick retain their previous SMB fallback.
 | Cover Art *(On/Off)* | Loads cover art for games. | `enable_coverart` |
 | Cover Shape | Mixed (the default) draws each cover in its own box. PS2, PS1 or APP draws every cover in that box, with the art cropped to fit. | `cover_shape` |
 | Cover Art *(Normal, PSBBN or Crop)* | Which pictures are used. Normal (the default) reads `ART/<game ID>_COV`. PSBBN reads the square pictures in `ART/PSBBN/<game ID>.png` and the Normal cover where there is none. Crop cuts the logo strip off every Normal cover. | `cover_art` |
-| PS1 Art Naming | Both (the default) shows art named after the file at once and reads the selected game's disc ID. GameID uses disc IDs only, File/Folder Name only the file or folder name. | `ps1_art_naming` |
+| PS1 Art Naming | Both (the default) prefers GameID art and falls back to the file or folder name. GameID and File/Folder Name each use only the selected naming scheme. | `ps1_art_naming` |
 | Apps Art Source | Where APPS pictures come from. App Device (default) reads them from the device each app is on. USB, HDD, SMB, UDPFS or MMCE reads every app's pictures from that device's `ART` folder, and starts that device the first time they are needed if its start mode is Manual. A device that is Off is never started. With a chosen device, app pictures are read as files from its `ART` folder, not from an `art.tar` archive (HDD reads its own `ART/art.tar` first, as for games). | `apps_art_source` (0 App Device, 1 USB, 2 HDD, 3 SMB, 4 UDPFS, 5 MMCE) |
 | Disc Artwork | Shows disc art and ICO images. | `enable_discart` |
 | Logo Artwork | Shows LGO images. | `enable_logoart` |
@@ -317,8 +318,18 @@ protocol pick retain their previous SMB fallback.
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| Ember Display Mode, Ember Timing, Ember Dithering, Ember Shading, Ember Controller | Global Ember defaults. A game's own Ember settings can override Timing, Dithering, Shading and Controller; Display Mode is global only. | `ember_display_mode`, `ember_timing`, `ember_dither`, `ember_shading`, `ember_controller` |
-| Ember GameID to MMCE | Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Not needed while Ember saves to its own card files. | `ember_mmce_gameid` |
+| Ember Display Mode | 240p, 480i or 480p (component or HDMI only). Global only. | `ember_display_mode` |
+| Ember Deinterlacing | How a game's 480i screens are shown at 480p: Blend, Weave or Progressive. | `ember_deinterlace` |
+| Ember Deflicker | On: calmer, slightly softer 480i screens. Does nothing at 480p. | `ember_deflicker` |
+| Ember Shading, Ember Dithering, Ember Timing, Ember Controller | Colour depth (15-bit, 24-bit, 24-bit dark), dithering, video timing (Auto, NTSC, PAL) and controller mode (Auto, Analog, D2A). | `ember_shading`, `ember_dither`, `ember_timing`, `ember_controller` |
+| Ember Memory Cards | Where PS1 games save. VMC: files in the game's folder. PS2: the PS1 saves on your PS2 memory cards. PS1: PS1 memory cards in the slots. MMCE: the game's own PS1 card on an MMCE in PS2 mode (PS1 GameID on, sd2psXtd 1.4.0 or newer). | `ember_memory_card` |
+| Ember Menu | Buttons that open Ember's menu in a game. On: L1+L2+R1+R2+SELECT+START. Alt: L2+R2+START+Right. Off: no menu, so no Exit Game. | `ember_menu` |
+| Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF. Empty: the PS2 browser. Global only. | `ember_exit_path` |
+| Ember Start-up Log | On: Ember shows its start-up log on the TV, for a problem report. Global only. | `ember_debug` |
+| Ember GameID to MMCE | RiptOPL's own setting, global only. Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with Ember Memory Cards on PS2; not needed with VMC or MMCE. | `ember_mmce_gameid` |
+
+Every row but the global ones is also in a game's own **Ember Game Settings** (Triangle), where Default means the global
+setting. RiptOPL writes only what you changed to Ember's `settings.txt`, at the next launch.
 
 ### Drivers
 
@@ -424,7 +435,9 @@ All of these sit in RiptOPL's settings home: the folder RiptOPL was started from
 System → General → Custom Settings Path moved it (`config.path` beside the ELF, and a copy on the
 memory card for network boots, records where). A first start with no settings reads, without
 writing, an older home on the same device: a sibling `APP_RIPTOPL` folder for variant builds,
-then `<device>:/OPL`, then the device root. The next save writes beside the ELF.
+then `<device>:/OPL`, then the device root. Started from a USB, MMCE or other drive, it then reads
+what is still missing from `mc0:/OPL` and `mc1:/OPL` (an APA + exFAT hybrid keeps its APA
+carry-over instead). The next save writes beside the ELF.
 
 | File | Holds | Written when |
 | --- | --- | --- |
@@ -446,9 +459,11 @@ get a `*_cache.bin` index beside them.
 
 `IPCONFIG.DAT` and `SYS-CONF`:
 
-* `IPCONFIG.DAT` is read only while there is no `conf_network.cfg` to load: RiptOPL looks for it
-  in its own settings home, not in `SYS-CONF`. Once RiptOPL saves `conf_network.cfg` and can read
-  it, a later edit to `IPCONFIG.DAT` no longer reaches RiptOPL's network settings.
+* `IPCONFIG.DAT` is read only while there is no `conf_network.cfg` to load: RiptOPL checks its own
+  settings home first, and if no network config was found anywhere else it falls back read-only to
+  `mc0:/SYS-CONF/IPCONFIG.DAT` and `mc1:/SYS-CONF/IPCONFIG.DAT`. Once RiptOPL saves
+  `conf_network.cfg` and can read it, a later edit to `IPCONFIG.DAT` no longer reaches RiptOPL's
+  network settings.
 * Deleting `conf_network.cfg` makes RiptOPL read `IPCONFIG.DAT` again on the next start. Keep a
   copy first: every other key in it (server, share, user, protocol, port) goes back to its default.
 * The PS1 Games rows write POPSTARTER's own `SYS-CONF` files (see the

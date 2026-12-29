@@ -59,6 +59,9 @@ int ethIsNfs(void);
 int ethIsReadOnly(void);
 // 1 when the ETH page lists games: an NFS export, or a chosen SMB share. 0 while it is a share picker.
 int ethShareChosen(void);
+// 1 when the pass just run on the SMB/NFS page only read the failed PS1 list again, and it still failed
+// on a share that is still up: it cannot have changed APPS (menuDeferredUpdate).
+int ethLastPassWasPs1Retry(void);
 
 // The SMB-over-Ethernet session (src/sources/ethsupport.cpp): the smb0: base device and game prefix,
 // the SMB filesystem-driver latch, the reconnect-in-flight flag and the ISO/PS1 backing lists the ETH
@@ -96,6 +99,7 @@ public:
     int &ps1ScanFailed() { return ps1ScanFailed_; }
     int &ps1ScanRetries() { return ps1ScanRetries_; }
     unsigned char &ps1Rescan() { return ps1Rescan_; }
+    unsigned char &ps1RetryPass() { return ps1RetryPass_; }
 
     // Session predicates and the public cross-module entry points (bodies; the ethXxx free
     // functions in ethsupport.cpp forward here).
@@ -143,7 +147,8 @@ private:
     base_game_info_t *ps1Games_ = NULL;
     int ps1ScanFailed_ = 0;
     int ps1ScanRetries_ = 0;
-    unsigned char ps1Rescan_ = 0; // Refresh, reconnect or a new share: scan PS1 again before an L3 flip reuses the list
+    unsigned char ps1Rescan_ = 0;    // Refresh, reconnect or a new share: scan PS1 again before an L3 flip reuses the list
+    unsigned char ps1RetryPass_ = 0; // the last needsUpdate pass was only the retry of a failed PS1 scan
     unsigned char smbModuleLoaded_ = 0;
     unsigned char nfs_ = 0; // selectDriver(): which driver smbModuleLoaded_ is about
     int smbNegotiatedDialect_ = 0;

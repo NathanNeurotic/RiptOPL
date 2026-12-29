@@ -433,11 +433,11 @@ translations:
   EMBER_DITHER: Dithering i Ember
   HINT_EMBER_DITHER: Dithering i Ember (ndezur ose fikur), i shkruar në EMBER/settings.txt të pajisjes së nisur. Një vlerë për lojë ka përparësi.
   EMBER_SHADING: Hijëzimi i Ember
-  HINT_EMBER_SHADING: 'Thellësia e ngjyrave e Ember: 15-bit, ose 24-bit (eksperimentale). Shkruhet në EMBER/settings.txt të pajisjes së nisur. Një vlerë për lojë ka përparësi.'
+  HINT_EMBER_SHADING: 'Thellësia e ngjyrave e Ember: 15-bit, ose 24-bit. Shkruhet në EMBER/settings.txt të pajisjes së nisur. Një vlerë për lojë ka përparësi.'
   EMBER_CONTROLLER: Kontrolluesi i Ember
   HINT_EMBER_CONTROLLER: 'Mënyra e kontrolluesit të Ember: Auto, Analog ose D2A. Zakonisht më mirë për çdo lojë (Trekëndëshi > Cilësimet e lojës Ember), që ka përparësi mbi këtë.'
   EMBER_480P_CONFIRM: Ember në 480p nuk shfaq figurë përmes kabllit kompozit. Të përdoret 480p?
-  EMBER_SHADING_24: 24-bit (eksperimentale)
+  EMBER_SHADING_24: 24-bit
   EMBER_GAME_SETTINGS: Cilësimet e lojës Ember
   HINT_EMBER_GAME_SETTING: Vetëm kjo lojë. Shtyp OK për të shkruar EMBER/games/<name>/settings.txt para nisjes. Një Parazgjedhje e paprekur mban vlerën ekzistuese të skedarit; kthimi i një vlere në Parazgjedhje heq zëvendësimin e saj.
   EMBER_TIMING: Koha e Ember
@@ -1163,3 +1163,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID e Ember te MMCE"
   HINT_EMBER_MMCE_GAMEID: "Edhe lojërat Ember ua dërgojnë GameID-në kartave MMCE të zgjedhura te Dërgo GameID në nisje, që atëherë kalojnë te karta e memories së asaj loje. Nuk duhet sa kohë që Ember ruan në skedarët e vet të kartës."
   NEUTRINO_VMC_SLOT2: "Neutrino nuk mund të përdorë një VMC në folenë 2 -- po niset pa të."
+  EMBER_DEINTERLACE: "Deinterlacing i Ember"
+  HINT_EMBER_DEINTERLACE: "Si shfaqen pamjet 480i të lojërave PS1 kur Modaliteti i pamjes i Ember është 480p. Blend: e butë dhe e rrjedhshme. Weave: çdo rresht siç vizatohet, por gjërat në lëvizje dhëmbëzohen. Progressive (Ember 0.81): më e qarta; përdor Blend për një lojë që ka probleme me të."
+  EMBER_DEFLICKER: "Filtri i dridhjes i Ember"
+  HINT_EMBER_DEFLICKER: "Ndezur: heq dridhjen vertikale nga pamjet 480i të lojërave PS1 dhe i bën pak më të buta. Nuk bën asgjë në 480p. Kërkon Ember 0.81."
+  EMBER_SHADING_24D: "24-bit (e errët)"
+  EMBER_MEMORY_CARD: "Kartat e memories të Ember"
+  HINT_EMBER_MEMORY_CARD: "Ku ruajnë lojërat PS1. VMC: skedarë karte në dosjen e lojës. PS2: ruajtjet PS1 në kartat e tua PS2. PS1: karta memorie PS1 në fole. MMCE: karta PS1 e vetë lojës në një MMCE në modalitetin PS2. Kërkon Ember 0.81."
+  EMBER_MENU: "Menyja e Ember"
+  HINT_EMBER_MENU: "Butonat që hapin menynë e Ember në lojë. Ndezur: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Djathtas, për një lojë që i përdor vetë të tjerët. Fikur: pa meny, pra as Exit Game."
+  EMBER_EXIT_PATH: "Shtegu IGR i Ember"
+  HINT_EMBER_EXIT_PATH: "Çfarë nis Exit Game në menynë e Ember: shtegu i plotë i një ELF, si mc0:/APPS/RIPTOPL.ELF. Bosh: shfletuesi i PS2. Në kartat e memories shkronjat e mëdha dhe të vogla kanë rëndësi."
+  EMBER_DEBUG: "Regjistri i nisjes i Ember"
+  HINT_EMBER_DEBUG: "Ndezur: Ember e shfaq regjistrin e nisjes në TV. I dobishëm kur raporton një problem."

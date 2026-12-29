@@ -139,7 +139,6 @@ void menuInitVcdMenu(int isEmber, int readOnly); // isEmber: the row launches th
 
 void menuAppendItem(menu_item_t *item);
 
-void submenuRebuildCache(submenu_list_t *submenu);
 submenu_list_t *submenuAppendItem(submenu_list_t **submenu, int icon_id, char *text, int id, int text_id);
 void submenuDestroy(submenu_list_t **submenu);
 void submenuSort(submenu_list_t **submenu, int mode);
@@ -173,6 +172,7 @@ void menuRenderMenu();
 int menuStartRows(const char **names, unsigned char *group, int max, int *sel);
 // The Start menu is about to be shown (ScreenManager::switchTo): its panel slides in.
 void menuStartOpening(void);
+void menuNotifyLibViewStart(int mode);
 void menuRenderInfo();
 void menuRenderGameMenu();
 void menuRenderAppMenu();

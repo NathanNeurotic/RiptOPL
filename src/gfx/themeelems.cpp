@@ -1358,9 +1358,9 @@ GSTEXTURE *getGameImageTextureEx(image_cache_t *cache, void *support, struct sub
         if (gPs1ArtNaming != PS1_ART_NAME && list->mode != FAV_MODE && list->mode != APP_MODE &&
             libListRowView(list, item->id) == LIB_VIEW_PS1) {
             const bool idOnly = gPs1ArtNaming == PS1_ART_ID;
-            // Both draws name art at once while the serial is unknown. Read disc IDs only for the
-            // selected game there: on UDPFS each read is many small round trips that starve art.
-            const bool requestId = selected || (idOnly && rank < ART_RANK_AHEAD && !cacheHasPendingArt());
+            // Pre-resolve visible PS1 disc IDs once art is idle on non-UDPFS devices so scrolling onto
+            // neighboring covers hits the memo immediately; UDPFS keeps selected-only in Both mode.
+            const bool requestId = selected || (rank < ART_RANK_AHEAD && !cacheHasPendingArt() && (idOnly || list->mode != UDPFS_MODE));
             const int state = gsOf(list)->ps1ArtId(list, item->id, startup, id, sizeof(id), requestId, idOnly, selected);
             if (state > 0) {
                 if (idOnly)
@@ -1454,8 +1454,17 @@ static GSTEXTURE *holdLastBackground(mutable_image_t *gameImage, struct menu_lis
     // cache_count, not only the theme's cache count: the fetches return before the row's pairs are grown when Art is
     // off or the art type is hidden, so right after a List -> Grid switch the row can still hold the shorter pairs of
     // the list view, and the state read below would land past them (#211).
-    if (cache == NULL || cache->userId() < 0 || gTheme == NULL || cache->userId() >= gTheme->gameCacheCount ||
-        cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
+    if (cache == NULL || cache->userId() < 0 || gTheme == NULL || cache->userId() >= gTheme->gameCacheCount)
+        return texture;
+    // Nothing is coming for a folder or with the art off: the kept entry is dropped (below too) before the row's pairs
+    // are asked for, as those are made on first draw and a row the fetches never reached may have none.
+    if (texture == NULL &&
+        (!gEnableArt || item->isFolder || (cache->suffix() != NULL && strcmp(cache->suffix(), "BG") == 0 && !gEnableBGArt))) {
+        gameImage->lastCacheId = -1;
+        gameImage->lastUid = -1;
+        return texture;
+    }
+    if (!thmItemArtPairsReady(item) || cache->userId() >= item->cache_count || item->cache_id == NULL || item->cache_uid == NULL)
         return texture;
 
     const item_list_t *list = (const item_list_t *)menu->item->userdata;

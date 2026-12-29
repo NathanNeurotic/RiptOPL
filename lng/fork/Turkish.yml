@@ -417,11 +417,11 @@ translations:
   EMBER_DITHER: Ember Titreklemesi
   HINT_EMBER_DITHER: Ember titreklemesi (Açık veya Kapalı), başlatılan cihazın EMBER/settings.txt dosyasına yazılır. Oyuna özel bir değer bunu geçersiz kılar.
   EMBER_SHADING: Ember Gölgelendirme
-  HINT_EMBER_SHADING: 'Ember renk derinliği: 15 bit veya 24 bit (deneysel). Başlatılan cihazın EMBER/settings.txt dosyasına yazılır. Oyuna özel bir değer bunu geçersiz kılar.'
+  HINT_EMBER_SHADING: 'Ember renk derinliği: 15 bit veya 24 bit. Başlatılan cihazın EMBER/settings.txt dosyasına yazılır. Oyuna özel bir değer bunu geçersiz kılar.'
   EMBER_CONTROLLER: Ember Denetleyicisi
   HINT_EMBER_CONTROLLER: 'Ember denetleyici modu: Otomatik, Analog veya D2A. Genellikle en iyisi oyuna özel ayarlamaktır (Üçgen > Ember Oyun Ayarları), o bunu geçersiz kılar.'
   EMBER_480P_CONFIRM: Ember 480p kompozit üzerinden görüntü vermez. 480p kullanılsın mı?
-  EMBER_SHADING_24: 24 bit (deneysel)
+  EMBER_SHADING_24: 24 bit
   EMBER_GAME_SETTINGS: Ember Oyun Ayarları
   HINT_EMBER_GAME_SETTING: Yalnızca bu oyun. Başlatmadan önce EMBER/games/<ad>/settings.txt dosyasını yazmak için OK'e basın. Dokunulmamış bir Varsayılan dosyadaki mevcut değeri korur; bir değeri Varsayılan'a geri almak onun geçersiz kılmasını kaldırır.
   EMBER_TIMING: Ember Zamanlaması
@@ -1145,3 +1145,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember GameID'sini MMCE'ye gönder"
   HINT_EMBER_MMCE_GAMEID: "Ember oyunları da GameID'lerini Başlatırken GameID gönder altında seçilen MMCE kartlarına gönderir, kartlar da o oyunun hafıza kartına geçer. Ember kendi kart dosyalarına kaydettiği sürece gerekmez."
   NEUTRINO_VMC_SLOT2: "Neutrino 2. yuvada VMC kullanamaz -- o VMC olmadan başlatılıyor."
+  EMBER_DEINTERLACE: "Ember geçmeli tarama giderme"
+  HINT_EMBER_DEINTERLACE: "Ember görüntü modu 480p iken PS1 oyunlarının 480i ekranları nasıl gösterilir. Blend: yumuşak ve akıcı. Weave: her satır olduğu gibi, ama hareket taraklanır. Progressive (Ember 0.81): en keskin; bununla sorun yaşayan oyunda Blend kullan."
+  EMBER_DEFLICKER: "Ember titreme filtresi"
+  HINT_EMBER_DEFLICKER: "Açık: PS1 oyunlarının 480i ekranlarındaki satır titremesini giderir ve biraz yumuşatır. 480p'de etkisi yok. Ember 0.81 gerekir."
+  EMBER_SHADING_24D: "24 bit (koyu)"
+  EMBER_MEMORY_CARD: "Ember hafıza kartları"
+  HINT_EMBER_MEMORY_CARD: "PS1 oyunları nereye kaydeder. VMC: oyunun klasöründeki kart dosyaları. PS2: PS2 hafıza kartlarındaki PS1 kayıtları. PS1: yuvalardaki PS1 hafıza kartları. MMCE: PS2 modundaki bir MMCE'de oyunun kendi PS1 kartı. Ember 0.81 gerekir."
+  EMBER_MENU: "Ember menüsü"
+  HINT_EMBER_MENU: "Oyunda Ember menüsünü açan tuşlar. Açık: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Sağ, diğerlerini kendisi kullanan oyun için. Kapalı: menü yok, yani Exit Game de yok."
+  EMBER_EXIT_PATH: "Ember IGR yolu"
+  HINT_EMBER_EXIT_PATH: "Ember menüsündeki Exit Game'in başlattığı program: bir ELF'in tam yolu, örneğin mc0:/APPS/RIPTOPL.ELF. Boş: PS2 tarayıcısı. Hafıza kartlarında büyük ve küçük harf fark eder."
+  EMBER_DEBUG: "Ember başlangıç günlüğü"
+  HINT_EMBER_DEBUG: "Açık: Ember başlangıç günlüğünü TV'de gösterir. Sorun bildirirken işe yarar."

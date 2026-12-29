@@ -480,11 +480,11 @@ translations:
   EMBER_DITHER: Ember dithering
   HINT_EMBER_DITHER: Ember dithering (ເປີດ ຫຼື ປິດ), ຂຽນໄວ້ໃນ EMBER/settings.txt ຂອງອຸປະກອນທີ່ເລີ່ມ. ຄ່າຂອງແຕ່ລະເກມ ມີສິດກ່ອນ.
   EMBER_SHADING: ການແຮເງົາ Ember
-  HINT_EMBER_SHADING: 'ຄວາມເລິກສີ Ember: 15-bit, ຫຼື 24-bit (ທົດລອງ). ຂຽນໄວ້ໃນ EMBER/settings.txt ຂອງອຸປະກອນທີ່ເລີ່ມ. ຄ່າຂອງແຕ່ລະເກມ ມີສິດກ່ອນ.'
+  HINT_EMBER_SHADING: 'ຄວາມເລິກສີ Ember: 15-bit, ຫຼື 24-bit. ຂຽນໄວ້ໃນ EMBER/settings.txt ຂອງອຸປະກອນທີ່ເລີ່ມ. ຄ່າຂອງແຕ່ລະເກມ ມີສິດກ່ອນ.'
   EMBER_CONTROLLER: ຈອຍ Ember
   HINT_EMBER_CONTROLLER: 'ໂໝດຈອຍ Ember: Auto, Analog ຫຼື D2A. ປົກກະຕິ ຕັ້ງແຕ່ລະເກມ ດີທີ່ສຸດ (ສາມຫຼ່ຽມ > ການຕັ້ງຄ່າເກມ Ember), ເຊິ່ງມີສິດກ່ອນອັນນີ້.'
   EMBER_480P_CONFIRM: Ember 480p ບໍ່ສະແດງພາບ ຜ່ານສາຍ composite. ໃຊ້ 480p ບໍ?
-  EMBER_SHADING_24: 24-bit (ທົດລອງ)
+  EMBER_SHADING_24: 24-bit
   EMBER_GAME_SETTINGS: ການຕັ້ງຄ່າເກມ Ember
   HINT_EMBER_GAME_SETTING: ເກມນີ້ເທົ່ານັ້ນ. ກົດ OK ເພື່ອຂຽນ EMBER/games/<name>/settings.txt ກ່ອນເລີ່ມ. ຄ່າເລີ່ມຕົ້ນ ທີ່ບໍ່ໄດ້ແຕະ ເກັບຄ່າທີ່ມີໃນໄຟລ໌ໄວ້; ປ່ຽນຄ່າກັບເປັນ ຄ່າເລີ່ມຕົ້ນ ຈະເອົາການແທນທີ່ ຂອງມັນອອກ.
   EMBER_TIMING: ຈັງຫວະ Ember
@@ -1213,3 +1213,16 @@ translations:
   EMBER_MMCE_GAMEID: "GameID ຂອງ Ember ໄປ MMCE"
   HINT_EMBER_MMCE_GAMEID: "ເກມ Ember ກໍສົ່ງ GameID ໄປຍັງບັດ MMCE ທີ່ເລືອກໄວ້ໃນ ສົ່ງ GameID ຕອນເປີດເກມ, ແລ້ວບັດຈະປ່ຽນໄປ ເມມໂມຣີກາດ ຂອງເກມນັ້ນ. ບໍ່ຈຳເປັນ ຕາບໃດທີ່ Ember ບັນທຶກໃສ່ໄຟລ໌ບັດຂອງມັນເອງ."
   NEUTRINO_VMC_SLOT2: "Neutrino ບໍ່ສາມາດໃຊ້ VMC ໃນຊ່ອງ 2 -- ຈະເປີດໂດຍບໍ່ໃຊ້ມັນ."
+  EMBER_DEINTERLACE: "Deinterlacing ຂອງ Ember"
+  HINT_EMBER_DEINTERLACE: "ວິທີສະແດງຈໍ 480i ຂອງເກມ PS1 ເມື່ອໂໝດການສະແດງຜົນຂອງ Ember ເປັນ 480p. Blend: ນຸ້ມ ແລະ ລຽບ. Weave: ທຸກເສັ້ນຕາມທີ່ແຕ້ມ ແຕ່ສິ່ງທີ່ເຄື່ອນໄຫວເປັນແຂ້ວ. Progressive (Ember 0.81): ຄົມຊັດສຸດ; ໃຊ້ Blend ກັບເກມທີ່ມີບັນຫາ."
+  EMBER_DEFLICKER: "ຕົວກອງກະພິບຂອງ Ember"
+  HINT_EMBER_DEFLICKER: "ເປີດ: ເອົາການກະພິບອອກຈາກຈໍ 480i ຂອງເກມ PS1 ແລະ ເຮັດໃຫ້ນຸ້ມຂຶ້ນໜ້ອຍໜຶ່ງ. ບໍ່ມີຜົນທີ່ 480p. ຕ້ອງການ Ember 0.81."
+  EMBER_SHADING_24D: "24-bit (ມືດ)"
+  EMBER_MEMORY_CARD: "Memory card ຂອງ Ember"
+  HINT_EMBER_MEMORY_CARD: "ບ່ອນທີ່ເກມ PS1 ບັນທຶກ. VMC: ໄຟລ໌ card ໃນໂຟນເດີເກມ. PS2: ບັນທຶກ PS1 ໃນ memory card PS2 ຂອງທ່ານ. PS1: memory card PS1 ໃນຊ່ອງສຽບ. MMCE: card PS1 ຂອງເກມນັ້ນໃນ MMCE ໂໝດ PS2. ຕ້ອງການ Ember 0.81."
+  EMBER_MENU: "ເມນູ Ember"
+  HINT_EMBER_MENU: "ປຸ່ມທີ່ເປີດເມນູຂອງ Ember ໃນເກມ. ເປີດ: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+ຂວາ, ສຳລັບເກມທີ່ໃຊ້ປຸ່ມອື່ນເອງ. ປິດ: ບໍ່ມີເມນູ, ບໍ່ມີ Exit Game."
+  EMBER_EXIT_PATH: "Ember IGR path"
+  HINT_EMBER_EXIT_PATH: "ສິ່ງທີ່ Exit Game ໃນເມນູ Ember ເປີດ: path ເຕັມຂອງ ELF ເຊັ່ນ mc0:/APPS/RIPTOPL.ELF. ວ່າງ: browser ຂອງ PS2. ຕົວພິມໃຫຍ່ ແລະ ນ້ອຍມີຄວາມໝາຍໃນ memory card."
+  EMBER_DEBUG: "ບັນທຶກການເລີ່ມຂອງ Ember"
+  HINT_EMBER_DEBUG: "ເປີດ: Ember ສະແດງບັນທຶກການເລີ່ມໃນ TV. ມີປະໂຫຍດເມື່ອລາຍງານບັນຫາ."

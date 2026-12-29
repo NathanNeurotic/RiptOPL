@@ -98,10 +98,19 @@ public:
 private:
     config_value_t *find(const char *name) const;
     void freeEntries();
+    void indexAdd(config_value_t *it);
+    void indexRebuild(unsigned int size);
+    static config_value_t *indexFind(const struct config_index_t *index, const char *name);
+    void indexRemove(const char *key);
+    void dropIndex();
 
     int type_ = 0;
     config_value_t *head_ = NULL;
     config_value_t *tail_ = NULL;
+    struct config_index_t *index_ = NULL;        // key hash index for large sets; NULL: find walks the list
+    struct config_index_t *indexRetired_ = NULL; // the table index_ replaced, freed at the next rebuild
+    unsigned int indexUsed_ = 0;                 // slots filled in index_, removed ones included
+    unsigned int count_ = 0;
     char *filename_ = NULL;
     int modified_ = 0;
     bool readMissing_ = false; // only a confirmed missing-file result, never a failed read

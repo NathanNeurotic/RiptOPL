@@ -23,6 +23,9 @@ struct MmceSlotState
     unsigned char ps2Scanned = 0; // CD/DVD list still current, so an L3 switch back can reuse it
     unsigned char ps1ScanFailed = 0;
     unsigned char ps1ScanRetries = 0;
+    // What the last needsUpdate pass was started for, when only failed lists were read again: bit 0 the
+    // PS1 list, bit 1 the CD/DVD list. 0 for any other pass (mmceLastPassWasRetry).
+    unsigned char retryPass = 0;
     time_t modifiedCDPrev = 0;
     time_t modifiedDVDPrev = 0;
     int gameCount = 0;

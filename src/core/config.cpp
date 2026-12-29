@@ -242,6 +242,39 @@ static config_value_t *allocConfigItem(const char *key, const char *val)
     return it;
 }
 
+// Sets with fewer keys (game CFGs, network, last played) keep the plain list walk.
+#define CONFIG_INDEX_MIN_KEYS 64
+
+// The key index of a large set: an open-addressing table of list nodes, its mask in the same allocation so a
+// lookup on another thread reads table and mask from one pointer.
+struct config_index_t
+{
+    unsigned int mask;
+    config_value_t *slot[];
+};
+
+// A removed key's slot: the probe goes on past it, and it never matches (its key is never searched for:
+// lookups skip it by address).
+static config_value_t sConfigIndexRemoved;
+
+static unsigned int configKeyHash(const char *key)
+{
+    unsigned int h = 2166136261u;
+    for (size_t i = 0; i < CONFIG_KEY_NAME_LEN && key[i] != '\0'; i++)
+        h = (h ^ (unsigned char)key[i]) * 16777619u;
+    return h;
+}
+
+// Linear probing, filled in list order: the first slot that matches is the first matching list entry, so
+// duplicate keys resolve as before. A removal marks its slots, it never moves the others.
+static void configIndexPut(config_index_t *index, config_value_t *it)
+{
+    unsigned int i = configKeyHash(it->key) & index->mask;
+    while (index->slot[i] != NULL)
+        i = (i + 1) & index->mask;
+    index->slot[i] = it;
+}
+
 /// Low level key addition. Does not check for uniqueness.
 bool ConfigSet::append(const char *key, const char *val)
 {
@@ -253,11 +286,77 @@ bool ConfigSet::append(const char *key, const char *val)
     else
         tail_->next = it;
     tail_ = it;
+    indexAdd(it);
     return true;
+}
+
+void ConfigSet::indexAdd(config_value_t *it)
+{
+    count_++;
+    if (index_ != NULL && (indexUsed_ + 1) * 2 <= index_->mask + 1) {
+        indexUsed_++;
+        configIndexPut(index_, it);
+    } else if (index_ != NULL || count_ >= CONFIG_INDEX_MIN_KEYS) {
+        // Build (or double) the index at most half full. Out of memory just means the list walk.
+        unsigned int size = CONFIG_INDEX_MIN_KEYS * 4;
+        while (size < count_ * 2)
+            size *= 2;
+        indexRebuild(size);
+    }
+}
+
+// Fill a new table from the list, then swap it in: a lookup never sees a table half filled. The table it
+// replaces is kept until the next rebuild, as a lookup on another thread may still be walking it.
+void ConfigSet::indexRebuild(unsigned int size)
+{
+    config_index_t *index =
+        static_cast<config_index_t *>(calloc(1, sizeof(config_index_t) + size * sizeof(config_value_t *)));
+    indexUsed_ = 0;
+    if (index != NULL) {
+        index->mask = size - 1;
+        for (config_value_t *cur = head_; cur; cur = cur->next, indexUsed_++)
+            configIndexPut(index, cur);
+    }
+    free(indexRetired_);
+    indexRetired_ = index_;
+    index_ = index;
+}
+
+config_value_t *ConfigSet::indexFind(const config_index_t *index, const char *name)
+{
+    for (unsigned int i = configKeyHash(name) & index->mask;; i = (i + 1) & index->mask) {
+        config_value_t *val = index->slot[i];
+        if (val == NULL)
+            return NULL;
+        if (val != &sConfigIndexRemoved && strncmp(val->key, name, sizeof(val->key)) == 0)
+            return val;
+    }
+}
+
+// Mark every slot of key as removed, before its nodes are freed.
+void ConfigSet::indexRemove(const char *key)
+{
+    for (unsigned int i = configKeyHash(key) & index_->mask; index_->slot[i] != NULL; i = (i + 1) & index_->mask) {
+        config_value_t *val = index_->slot[i];
+        if (val != &sConfigIndexRemoved && strncmp(val->key, key, sizeof(val->key)) == 0)
+            index_->slot[i] = &sConfigIndexRemoved;
+    }
+}
+
+void ConfigSet::dropIndex()
+{
+    free(index_);
+    free(indexRetired_);
+    index_ = NULL;
+    indexRetired_ = NULL;
+    indexUsed_ = 0;
 }
 
 config_value_t *ConfigSet::find(const char *name) const
 {
+    const config_index_t *index = index_; // one read: another thread's rebuild swaps it
+    if (index != NULL)
+        return indexFind(index, name);
     for (config_value_t *val = head_; val; val = val->next) {
         if (strncmp(val->key, name, sizeof(val->key)) == 0)
             return val;
@@ -273,6 +372,8 @@ void ConfigSet::freeEntries()
         free(cur);
     }
     tail_ = NULL;
+    count_ = 0;
+    dropIndex();
 }
 
 bool ConfigSet::init(int type, const char *fileName, u32 uid)
@@ -281,6 +382,10 @@ bool ConfigSet::init(int type, const char *fileName, u32 uid)
     uid_ = uid;
     head_ = NULL;
     tail_ = NULL;
+    index_ = NULL;
+    indexRetired_ = NULL;
+    indexUsed_ = 0;
+    count_ = 0;
     filename_ = NULL;
     modified_ = 0;
     readMissing_ = false;
@@ -453,6 +558,11 @@ int ConfigSet::removeKey(const char *key)
 {
     if (!configKeyValidate(key))
         return 0;
+    if (index_ != NULL) {
+        if (find(key) == NULL)
+            return 1;
+        indexRemove(key);
+    }
 
     config_value_t *val = head_;
     config_value_t *prev = NULL;
@@ -467,6 +577,7 @@ int ConfigSet::removeKey(const char *key)
 
             config_value_t *next = val->next;
             free(val);
+            count_--;
             if (prev)
                 prev->next = next;
             else
@@ -673,7 +784,10 @@ const char *configGetHomePath(void)
     return cfgHomePath;
 }
 
-void configSetMove(const char *prefix)
+// Re-home only the given sets so files already read from the boot device (including wOPL's
+// wopl_network.cfg / wopl_global_game.cfg) keep their paths. The recorded home follows so
+// configReadMulti records cfgLoadHome from the directory actually read.
+void configSetMoveTypes(const char *prefix, int types)
 {
     char path[256];
     int i;
@@ -681,9 +795,12 @@ void configSetMove(const char *prefix)
     if (!prefix)
         prefix = gBaseMCDir;
 
-    configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
+    if (types & CONFIG_NETWORK)
+        configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
 
     for (i = 0; i < CONFIG_INDEX_COUNT; i++) {
+        if (!(configFiles[i].type() & types))
+            continue;
         configBuildPath(path, sizeof(path), prefix, configFilenames[i]);
         configMove(&configFiles[i], path);
     }
@@ -691,7 +808,14 @@ void configSetMove(const char *prefix)
     // A move re-homes the settings, so the recorded home has to follow it or HTTP's per-game data
     // keeps resolving against the place the config used to live.
     snprintf(cfgHomePath, sizeof(cfgHomePath), "%s", prefix);
+}
 
+void configSetMove(const char *prefix)
+{
+    if (!prefix)
+        prefix = gBaseMCDir;
+
+    configSetMoveTypes(prefix, CONFIG_ALL);
     configPrepareNotifications(prefix);
 }
 
@@ -749,26 +873,28 @@ config_set_t *configGetByType(int type)
     return NULL;
 }
 
-static int configReadLegacyIP(void)
+int configReadLegacyIPFrom(const char *path)
 {
     config_set_t *configSet;
     char temp[16];
 
-    int fd = openFile(legacyNetConfigPath, O_RDONLY);
+    if (path == NULL || path[0] == '\0')
+        return 0;
+
+    // openFile resolves mc?: in place. Never let it edit the caller's path.
+    char filename[sizeof(legacyNetConfigPath)];
+    if (snprintf(filename, sizeof(filename), "%s", path) >= (int)sizeof(filename))
+        return 0;
+    int fd = openFile(filename, O_RDONLY);
     if (fd >= 0) {
         char ipconfig[256];
-        int size = getFileSize(fd);
-        // Bound the read to the stack buffer: the file size is untrusted and a
-        // file larger than ipconfig[] would otherwise smash the stack.
-        if (size < 0)
-            size = 0;
-        if (size >= (int)sizeof(ipconfig))
-            size = sizeof(ipconfig) - 1;
-        int rd = read(fd, ipconfig, size);
-        if (rd < 0)
-            rd = 0;
-        ipconfig[rd] = '\0';
+        // Read directly rather than seeking to SEEK_END: mmceman does not implement
+        // lseek(SEEK_END) and returns <= 0, which previously clamped size to 0 on MMCE.
+        int rd = read(fd, ipconfig, sizeof(ipconfig) - 1);
         close(fd);
+        if (rd <= 0)
+            return 0;
+        ipconfig[rd] = '\0';
 
         // Parse into locals and commit only a complete, in-range set: a short or malformed file must
         // not leave the live ps2_ip/netmask/gateway half-overwritten.
@@ -788,6 +914,9 @@ static int configReadLegacyIP(void)
         }
 
         configSet = &configFiles[CONFIG_INDEX_NETWORK];
+        // A failed network read can leave complete keys before the I/O error.
+        // Only a valid seed replaces them. Keep the selected save filename.
+        configClear(configSet);
 
         snprintf(temp, sizeof(temp), "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
         configSetStr(configSet, CONFIG_NET_PS2_IP, temp);
@@ -802,6 +931,11 @@ static int configReadLegacyIP(void)
     }
 
     return 0;
+}
+
+static int configReadLegacyIP(void)
+{
+    return configReadLegacyIPFrom(legacyNetConfigPath);
 }
 
 // Defined further down with the key table; the reader below needs the wOPL->ours direction.
@@ -1799,14 +1933,40 @@ int configReadMulti(int types)
 
 int configWriteMulti(int types)
 {
-    int result = 0, index;
+    int result = 0, index, pending = 0;
+    bool failed = false;
 
+    // Write companion sets before CONFIG_OPL so a failed first-run migration save
+    // cannot commit the master file ahead of an unpersisted network/apps set and
+    // prematurely retire card recovery.
     for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
         config_set_t *configSet = &configFiles[index];
 
-        if (configSet->type() & types)
-            result += configWrite(configSet);
+        if (!(configSet->type() & types))
+            continue;
+        if (configSet->modified())
+            pending |= configSet->type();
+        if (configSet->type() == CONFIG_OPL)
+            continue;
+        if (configWrite(configSet))
+            result++;
+        else
+            failed = true;
     }
+    if (!failed && (types & CONFIG_OPL)) {
+        if (configWrite(configGetByType(CONFIG_OPL)))
+            result++;
+        else
+            failed = true;
+    }
+    if (!failed)
+        return result; // discovery takes a positive count as success, unchanged sets included
 
-    return result;
+    // Discovery goes on at another home, which can hold older files: a change written here is still to be
+    // written there.
+    for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
+        if (configFiles[index].type() & pending)
+            configFiles[index].markModified();
+    }
+    return 0;
 }

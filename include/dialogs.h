@@ -279,6 +279,8 @@ enum UI_ITEMS {
     NARGS_EXTRA,
     NARGS_DBC,
     NARGS_LOGO,
+    NARGS_DEV9,
+    NARGS_LOG_UDP,
 
     COMPAT_DMA = 100,
     COMPAT_ALTSTARTUP,
@@ -361,6 +363,7 @@ enum UI_ITEMS {
     UICFG_COVER_ART,
     UICFG_PS1_ART_NAMING,
     UICFG_APPS_ART_SOURCE,
+    UICFG_APPS_HIDE_MULTIDISC,
     UICFG_SEL_COLOR, // Selection: Colored, Cursor, Highlight -- kept in SEL_STYLE_* bit order
     UICFG_SEL_CURSOR,
     UICFG_SEL_HIGHLIGHT,
@@ -458,6 +461,13 @@ enum UI_ITEMS {
     // Network page, UDPFS: online play for all of its games (gUdpfsOnlinePlay). Appended last so no earlier id moves.
     NETCFG_LBL_UDPFS_ONLINE,
     NETCFG_UDPFS_ONLINE,
+    // PS1 Games page and Ember Game Settings: the rest of Ember's settings.txt. Appended last so no earlier id moves.
+    CFG_EMBER_DEINTERLACE,
+    CFG_EMBER_DEFLICKER,
+    CFG_EMBER_MEMORY_CARD,
+    CFG_EMBER_MENU,
+    CFG_EMBER_DEBUG,
+    CFG_EMBER_EXIT_PATH,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

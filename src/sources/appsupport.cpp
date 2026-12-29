@@ -42,6 +42,63 @@ static int appTitleIsPs1Elf(const char *title)
     return 0;
 }
 
+static int appIsAlnum(char c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+}
+
+int appTitleIsSecondaryDisc(const char *title)
+{
+    if (title == NULL || title[0] == '\0')
+        return 0;
+
+    static const struct
+    {
+        const char *word;
+        int requireBracket;
+    } tokens[] = {
+        {"disc", 0},
+        {"disk", 0},
+        {"cd", 1},
+    };
+    for (unsigned t = 0; t < sizeof(tokens) / sizeof(tokens[0]); t++) {
+        const size_t wlen = strlen(tokens[t].word);
+        for (const char *p = title; *p != '\0'; p++) {
+            if (tokens[t].requireBracket) {
+                if (p == title || (p[-1] != '(' && p[-1] != '['))
+                    continue;
+            } else if (p != title && appIsAlnum(p[-1])) {
+                continue;
+            }
+            if (strncasecmp(p, tokens[t].word, wlen) != 0)
+                continue;
+            const char *d = p + wlen;
+            if (!tokens[t].requireBracket && *d != ' ' && *d != '#' && *d != '_' && *d != '-' && *d != '.')
+                continue;
+            while (*d == ' ' || *d == '_' || *d == '-' || *d == '.')
+                d++;
+            if (*d == '#') {
+                d++;
+                while (*d == ' ')
+                    d++;
+            }
+            if (*d < '0' || *d > '9')
+                continue;
+            int num = 0;
+            while (*d >= '0' && *d <= '9') {
+                if (num < 1000)
+                    num = num * 10 + (*d - '0');
+                d++;
+            }
+            if (*d != '\0' && appIsAlnum(*d))
+                continue;
+            if (num >= 2)
+                return 1;
+        }
+    }
+    return 0;
+}
+
 int AppSource::appVisibleToMaster(item_list_t *itemList, int id)
 {
     // Favorites owns a shallow forced-view proxy and stores master discovery ids, not whichever
@@ -67,6 +124,8 @@ int AppSource::appRebuildVisibleList(void)
 
     view = host::library().viewActive(APP_MODE);
     for (i = 0; i < appItemCount; i++) {
+        if (gAppsHideMultiDisc && appTitleIsSecondaryDisc(appsList[i].title))
+            continue;
         int tagged = appTitleIsPs1Elf(appsList[i].title);
         if (view == LIB_VIEW_MIXED || (view == LIB_VIEW_PS1_ELF && tagged) || (view == LIB_VIEW_ISO && !tagged))
             appVisibleIds[appVisibleCount++] = i;

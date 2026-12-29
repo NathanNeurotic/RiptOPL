@@ -143,13 +143,14 @@ void guiDrawSubMenuHints(void);
 void guiShowAbout();
 void guiShowSettings(void);
 void guiShowPsEmulationSettings(void); // PS1 Triangle shortcut to the global PS emulation page
-void guiShowEmberGameSettings(void);   // PS1 Triangle, Ember rows: timing/dither/shading/controller
+void guiShowEmberGameSettings(void);   // PS1 Triangle, Ember rows: what Ember reads per game
 // Settings-layout category pages (rebuild step 06)
 void guiShowColorsConfig(void);
 int guiDrawBGSettings(void);
 int guiNeutrinoPathHandler(char *text, int maxLen);
 int guiPopstarterPathHandler(char *text, int maxLen);
 int guiExitPathHandler(char *text, int maxLen);
+int guiEmberExitPathHandler(char *text, int maxLen);
 int guiNfsExportHandler(char *text, int maxLen);
 int guiNfsEmberExportHandler(char *text, int maxLen);
 int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize); // 1 when the saved args changed
@@ -242,6 +243,7 @@ void guiMarkLaunchTransitionPlayed(int played);
 bool guiLaunchTransitionPlayed(void);
 bool guiLaunchFrameHeld(void);
 void guiFadeViewContent(int fadeOut);
+void guiStartContentReveal(int frames, float startRise);
 
 /** Display the visual GameID barcode (CosmicScale scheme) for Pixel FX / RetroGEM / PS2Digital
  *  HDMI auto-profiles. No-op unless gApplyGameID is set. Call just before launching a game.

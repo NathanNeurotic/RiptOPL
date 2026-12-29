@@ -219,15 +219,14 @@ int gNeutrinoShowArgs;       // default-off: show the composed Neutrino argv and
 int gNeutrinoElfArg;         // default-on (settings key only, no UI): auto-emit -elf=cdrom0: on Neutrino launches
 int gDefaultGameView;
 int gAppsDisplay;
+int gAppsHideMultiDisc;
 int gCfgTitlesInLists;
 int gPs1Duplicates; // PS1_DUP_*: a game both as a POPSTARTER VCD and an Ember image shows once or twice
 int gGameTypeLabels;
 int gListCfgText; // LIST_CFG_TEXT_*: the CFG Title and Description on list pages, the theme's way by default
-int gEmberDisplay;
-int gEmberTiming;
-int gEmberDither;
-int gEmberShading;
-int gEmberController;
+int gEmberSettings[EMBER_SETTING_COUNT];
+char gEmberExitPath[256];
+int gEmberExitPathSet;
 int gEmberMmceGameID;
 char gPopstarterPath[256];         // optional full path; runtime order: custom -> game device -> mc0/mc1
 int gPopstarterDevice;             // retired picker value retained in config for compatibility; runtime ignores it
@@ -432,20 +431,10 @@ void moduleUpdateMenuInternal(opl_io_module_t *mod, int themeChanged, int langCh
 
     menuHintsUnlock();
 
-    // refresh Cache
-    if (themeChanged) {
-        if (mod->subMenu) {
-            // Serialize the per-item cache_id/cache_uid array reallocation with rendering: this runs
-            // on the IO thread during a mid-session theme reload while the GUI thread draws the
-            // carousel THROUGH those arrays (read + write on enqueue). Unserialized, a draw racing
-            // the free()+malloc() wrote a fresh (index, uid) pair through a freed pointer into a
-            // NEIGHBOUR's reallocated array -- the permanent wrong-cover mapping.
-            guiLock();
-            submenuRebuildCache(mod->subMenu);
-            guiUnlock();
-        }
+    // The rows' art pairs need nothing here: a new theme load has a new artGeneration, and the draw
+    // path (cacheRowPairsReady) resets or grows a row's pairs the first time it draws it.
+    if (themeChanged)
         guiCheckNotifications(themeChanged, 0);
-    }
 }
 
 
@@ -995,7 +984,13 @@ void menuDeferredUpdate(void *data)
         // (an apps refresh calls loadFavourites), looping forever once favNeedsUpdate fires.
         // A BDM PS1 retry pass (only the PS1 folders re-read) cannot change APPS either. Without this,
         // each retry -- up to BDM_PS1_SCAN_RETRY_MAX per device -- re-walked every device's APPS folder.
-        int ps1RetryOnly = (curMode >= BDM_MODE && curMode <= BDM_MODE_LAST && bdmLastPassWasPs1Retry(mod->support));
+        // MMCE, SMB/NFS and UDPFS retries of a list that failed to read are spared the same way while the
+        // list still fails; one that now reads still rebuilds APPS, as the device may have been unreadable
+        // when APPS last looked at it.
+        int ps1RetryOnly = (curMode >= BDM_MODE && curMode <= BDM_MODE_LAST && bdmLastPassWasPs1Retry(mod->support)) ||
+                           (isMmceMode(curMode) && mmceLastPassWasRetry(mod->support)) ||
+                           (curMode == ETH_MODE && ethLastPassWasPs1Retry()) ||
+                           (curMode == UDPFS_MODE && udpfsLastPassWasPs1Retry());
         if (curMode != APP_MODE && curMode != FAV_MODE && !viewFlip && !ps1RetryOnly) {
             gShouldAppsUpdate = 1;
 
@@ -1743,11 +1738,10 @@ static void setDefaults(void)
     gPopstarterRetroGemGameID = 1;
     gGameTypeLabels = 0;
     // Nothing is set until the user changes it here, so no device's settings.txt is touched until asked.
-    gEmberDisplay = EMBER_SETTING_UNSET;
-    gEmberTiming = EMBER_SETTING_UNSET;
-    gEmberDither = EMBER_SETTING_UNSET;
-    gEmberShading = EMBER_SETTING_UNSET;
-    gEmberController = EMBER_SETTING_UNSET;
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++)
+        gEmberSettings[i] = EMBER_SETTING_UNSET;
+    gEmberExitPath[0] = '\0';
+    gEmberExitPathSet = 0;
     gBdmaMode = VCD_BDMA_FAT32;
     // gBootDir is deliberately NOT reset here. main() resolves it (setBootDir, from argv[0] with a
     // getcwd fallback) BEFORE calling init(), and init() calls setDefaults() -- so clearing it here
@@ -2194,6 +2188,8 @@ void miniInit(int mode, int ataOnly)
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.
+    if (!(ret & CONFIG_NETWORK) && configReadSysConfIP())
+        ret |= CONFIG_NETWORK;
     if (ret & CONFIG_NETWORK)
         configReadNetwork(configGetByType(CONFIG_NETWORK));
 #ifdef __OPLDIAG

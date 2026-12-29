@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from types import SimpleNamespace
 import zipfile
 
@@ -132,6 +133,41 @@ def stage_neutrino_companions(destination, neutrino_archive, ra=False, pin=None)
             "Source": source,
         })
         (destination / "title.cfg").write_text(cfg, encoding="utf-8")
+
+
+def stage_udpfsbd_config(destination):
+    """Install config/bsd-udpfsbd.toml matching the bundled Neutrino's DEV9 schema.
+
+    Neutrino >= v1.9.0-beta6 removed i_dev9_hidden.toml in favour of dev9_use = "net";
+    the pinned RA runtime (v1.8.0-based) still uses i_dev9_hidden.
+    """
+    text = (ROOT / "ship/neutrino/bsd-udpfsbd.toml").read_text(encoding="utf-8")
+    config = destination / "config"
+    if not (config / "i_dev9_hidden.toml").is_file() and (config / "dev9-hide.toml").is_file():
+        replaced = text.replace(
+            'depends = ["i_bdm", "i_dev9_hidden"]',
+            'dev9_use = "net"\ndepends = ["i_bdm"]',
+            1,
+        )
+        if replaced == text:
+            raise ValueError("ship/neutrino/bsd-udpfsbd.toml no longer contains expected i_dev9_hidden dependency")
+        text = replaced
+    (config / "bsd-udpfsbd.toml").write_text(text, encoding="utf-8")
+
+
+def verify_udpfsbd_config(zipped):
+    """Ensure the packaged bsd-udpfsbd.toml matches the bundled Neutrino's DEV9 schema."""
+    names = set(zipped.namelist())
+    if "neutrino/config/bsd-udpfsbd.toml" not in names:
+        raise ValueError("package is missing neutrino/config/bsd-udpfsbd.toml")
+    config = tomllib.loads(zipped.read("neutrino/config/bsd-udpfsbd.toml").decode("utf-8"))
+    has_legacy = "neutrino/config/i_dev9_hidden.toml" in names
+    has_beta6 = "neutrino/config/dev9-hide.toml" in names
+    if not has_legacy and has_beta6:
+        if config.get("dev9_use") != "net" or config.get("depends") != ["i_bdm"]:
+            raise ValueError("bsd-udpfsbd.toml does not match beta6+ DEV9 schema")
+    elif has_legacy and (config.get("depends") != ["i_bdm", "i_dev9_hidden"] or "dev9_use" in config):
+        raise ValueError("bsd-udpfsbd.toml does not match legacy i_dev9_hidden schema")
 
 
 def install_raagent(built, destination, manifest):
@@ -296,7 +332,7 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             unwrap_single_folder(kit / "neutrino")
         stage_neutrino_icon(kit / "neutrino")
         stage_neutrino_companions(kit / "neutrino", neutrino_archive, ra=options["ra"], pin=pin)
-        shutil.copyfile(ROOT / "ship/neutrino/bsd-udpfsbd.toml", kit / "neutrino/config/bsd-udpfsbd.toml")
+        stage_udpfsbd_config(kit / "neutrino")
         # i.LINK: the kit keeps Neutrino's own iLinkman.irx and IEEE1394_bd_mini.irx (stock PS2SDK builds,
         # like the pair the menu and Ember load). RiptOPL's modified pair used to replace them, and with it
         # a drive the stock pair finds was not found (FifthFox, i.LINK). Refuse to package if upstream
@@ -339,9 +375,10 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
                     zipped.write(path, path.relative_to(kit).as_posix())
         app.verify(SimpleNamespace(zip=str(archive), source_elf=str(elf), app_name=app_name, elf_name=elf_name, ra=options["ra"],
                                   mbedtls=mbedtls))
-        # RA resources must never enter either standard kit.
-        if not options["ra"]:
-            with zipfile.ZipFile(archive) as zipped:
+        with zipfile.ZipFile(archive) as zipped:
+            verify_udpfsbd_config(zipped)
+            # RA resources must never enter either standard kit.
+            if not options["ra"]:
                 if any("raagent" in n.lower() or "orbit-ra" in n.lower() or "xerabora" in n.lower() for n in zipped.namelist()):
                     raise ValueError("RA resource leaked into a standard package")
         shutil.copyfile(kit / (app_name + ".psu"), out / (app_name + ".psu"))

@@ -422,11 +422,11 @@ translations:
   EMBER_DITHER: Ember-Dithering
   HINT_EMBER_DITHER: Embers Dithering (an oder aus), geschrieben in EMBER/settings.txt des Startlaufwerks. Ein Wert pro Spiel hat Vorrang.
   EMBER_SHADING: Ember-Schattierung
-  HINT_EMBER_SHADING: 'Embers Farbtiefe: 15 Bit oder 24 Bit (experimentell). Geschrieben in EMBER/settings.txt des Startlaufwerks. Ein Wert pro Spiel hat Vorrang.'
+  HINT_EMBER_SHADING: 'Embers Farbtiefe: 15 Bit oder 24 Bit. Geschrieben in EMBER/settings.txt des Startlaufwerks. Ein Wert pro Spiel hat Vorrang.'
   EMBER_CONTROLLER: Ember-Controller
   HINT_EMBER_CONTROLLER: 'Embers Controller-Modus: Auto, Analog oder D2A. Meist besser pro Spiel einstellen (Dreieck > Ember-Spieleinstellungen), was Vorrang hat.'
   EMBER_480P_CONFIRM: Ember in 480p zeigt über Composite kein Bild. 480p verwenden?
-  EMBER_SHADING_24: 24 Bit (experimentell)
+  EMBER_SHADING_24: 24 Bit
   EMBER_GAME_SETTINGS: Ember-Spieleinstellungen
   HINT_EMBER_GAME_SETTING: Nur dieses Spiel. Drücke OK, um vor dem Start EMBER/games/<name>/settings.txt zu schreiben. Ein unberührter Standard behält einen vorhandenen Dateiwert; einen Wert auf Standard zurückzustellen entfernt seine Überschreibung.
   EMBER_TIMING: Ember-Timing
@@ -1143,3 +1143,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember-GameID an MMCE"
   HINT_EMBER_MMCE_GAMEID: "Auch Ember-Spiele senden ihre GameID an die MMCE-Karten, die unter GameID beim Start senden gewählt sind, und die wechseln dann zur Speicherkarte dieses Spiels. Nicht nötig, solange Ember in eigene Kartendateien speichert."
   NEUTRINO_VMC_SLOT2: "Neutrino kann in Slot 2 keine VMC verwenden -- Start ohne."
+  EMBER_DEINTERLACE: "Ember-Deinterlacing"
+  HINT_EMBER_DEINTERLACE: "Wie 480i-Bilder von PS1-Spielen gezeigt werden, wenn der Ember-Anzeigemodus 480p ist. Blend: weich und flüssig. Weave: jede Zeile wie gezeichnet, aber Bewegtes franst aus. Progressive (Ember 0.81): am schärfsten; nimm Blend, wenn ein Spiel damit Probleme hat."
+  EMBER_DEFLICKER: "Ember-Flimmerfilter"
+  HINT_EMBER_DEFLICKER: "Ein: nimmt 480i-Bildern von PS1-Spielen das Zeilenflimmern und macht sie etwas weicher. Ohne Wirkung bei 480p. Braucht Ember 0.81."
+  EMBER_SHADING_24D: "24 Bit (dunkel)"
+  EMBER_MEMORY_CARD: "Ember-Memory-Cards"
+  HINT_EMBER_MEMORY_CARD: "Wo PS1-Spiele speichern. VMC: Kartendateien im Ordner des Spiels. PS2: die PS1-Spielstände auf deinen PS2-Memory-Cards. PS1: PS1-Memory-Cards in den Steckplätzen. MMCE: die eigene PS1-Karte des Spiels auf einer MMCE im PS2-Modus. Braucht Ember 0.81."
+  EMBER_MENU: "Ember-Menü"
+  HINT_EMBER_MENU: "Tasten für Embers Menü im Spiel. Ein: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Rechts, für ein Spiel, das die andere Kombination selbst nutzt. Aus: kein Menü, also auch kein Exit Game."
+  EMBER_EXIT_PATH: "Ember-IGR-Pfad"
+  HINT_EMBER_EXIT_PATH: "Was Exit Game in Embers Menü startet: der volle Pfad einer ELF, etwa mc0:/APPS/RIPTOPL.ELF. Leer: der PS2-Browser. Auf Memory Cards zählen Groß- und Kleinbuchstaben."
+  EMBER_DEBUG: "Ember-Startprotokoll"
+  HINT_EMBER_DEBUG: "Ein: Ember zeigt sein Startprotokoll auf dem Fernseher. Nützlich, wenn du ein Problem meldest."

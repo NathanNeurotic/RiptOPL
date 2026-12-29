@@ -226,7 +226,11 @@ int cacheHasPendingArt(void)
 
 int ImageCache::slotKeyedOther(int i, const char *value) const
 {
-    return i >= 0 && i < count_ && strlen(value) < sizeof(content_[i].key) && strcmp(content_[i].key, value) != 0;
+    if (i < 0 || i >= count_)
+        return 0;
+    if (strlen(value) >= sizeof(content_[i].key))
+        return content_[i].key[0] != '\0'; // too long to be stored: such a value's own slot has no key
+    return strcmp(content_[i].key, value) != 0;
 }
 
 int ImageCache::holdsFallback(int i, int uid, const char *value) const
@@ -235,7 +239,7 @@ int ImageCache::holdsFallback(int i, int uid, const char *value) const
         return 0;
 
     const cache_entry_t *entry = &content_[i];
-    return entry->UID == uid && entry->nameFallback && strcmp(entry->key, value) == 0;
+    return entry->UID == uid && entry->nameFallback && !slotKeyedOther(i, value);
 }
 
 void ImageCache::markFallback(int i, int uid)

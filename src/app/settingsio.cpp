@@ -830,9 +830,9 @@ static int tryKnownBootConfigRecovery(int types)
         int missing = legacyFound[i] & types & ~CONFIG_OPL & ~value;
         if (missing == 0)
             continue;
-        configSetMove(legacyHome[i]);
+        configSetMoveTypes(legacyHome[i], missing);
         value |= configReadMulti(missing);
-        configSetMove(gBootDir);
+        configSetMoveTypes(gBootDir, missing);
     }
     return value;
 }
@@ -978,7 +978,7 @@ static int resolveApaBootHome(void);
 int tryAlternateDevice(int types)
 {
     char redirectPath[64];
-    int value;
+    int value = 0;
     DIR *dir;
 
     // APA has one deterministic ownership chain. If the first boot-time mount missed while the
@@ -1045,89 +1045,94 @@ int tryAlternateDevice(int types)
     }
 
     // A missing file on a known local boot is an ordinary first-run state, not a signal to scan all
-    // supported storage. Limit migration reads to the boot device's own conventional legacy homes:
-    // same MC slot, the resolved BDM device, or the corresponding MMCE card. This is deliberately
-    // before the broad legacy hunt below, whose USB module wait and MMCE probing are unacceptable
-    // on a known device that simply has no config yet.
+    // supported storage. Limit same-device migration reads to the boot device's own conventional
+    // legacy homes, skipping the broad USB/MMCE scan below. Concrete MC boots already probed their
+    // own card, and APA+exFAT hybrids keep their APA carry-over; other known BDM/MMCE boots fall
+    // through to the single read-only mc?:OPL fallback below so settings made on a memory card carry
+    // over on the first boot and self-migrate beside the ELF on the next save.
     if (bootHomeIsConcreteMc() || bootHomeIsKnownBdm() || bootHomeIsKnownMmce()) {
         value = tryKnownBootConfigRecovery(types);
+        if ((value & CONFIG_OPL) || bootHomeIsConcreteMc() || gBootHomeHybridExfat) {
+            if (!(value & CONFIG_OPL))
+                showCfgPopup = 0;
+            return value;
+        }
+    } else {
+        // Bare, deferred-network, and otherwise unclassified boots retain the bounded read-only
+        // recovery chain. These have no verified local settings owner to prefer.
+        value = tryMissingConfigPathRecovery(types);
         if (value & CONFIG_OPL)
             return value;
-
-        showCfgPopup = 0;
-        return value; // the home's other sets, re-read after the recovery miss
     }
 
-    // Bare, deferred-network, and otherwise unclassified boots retain the bounded read-only
-    // recovery chain. These have no verified local settings owner to prefer.
-    value = tryMissingConfigPathRecovery(types);
-    if (value & CONFIG_OPL)
-        return value;
-
-    // If OPL was booted from a valid CWD/boot directory (gBootDir is set, e.g. "mc0:/OPL" or "mc0:"),
-    // settings are strictly homed to gBootDir. Never probe alternate devices (mass0:/hdd0:) or hijack
-    // the save location away from CWD/Memory Card.
+    // Non-MC boots with a boot directory (BDM, MMCE, deferred network, host:, etc.): read-only
+    // fallback to mc0:/OPL and mc1:/OPL for sets the boot home lacks, then move those sets back to
+    // gBootDir so the first save writes beside the ELF (deferred network boots keep the card home).
     if (gBootDir[0] != '\0') {
-        // LEGACY READ-ONLY FALLBACK. Every build before the CWD doctrine -- ours and official alike
-        // -- homed settings at mc?:OPL, so every existing install's config lives THERE, not beside
-        // the ELF. Without this, upgrading silently reset every user to defaults (reported from
-        // hardware as "it didn't read my settings" and "everything is slow like it used to be" --
-        // stock art delay and scroll speed are literally the old feel). The user's setup did not
-        // change; we moved where we look, so we keep looking in the old place too.
-        //
-        // READ ONLY, and only the mc?:OPL home -- never other devices (that hijack is what the
-        // strict homing exists to prevent). The home is moved straight back to the boot dir, so
-        // the very first save writes the config BESIDE THE ELF and this fallback goes quiet for
-        // good: read-old, write-new, self-migrating. The load toast names the boot device rather
-        // than the card on the one boot that reads legacy -- the save-location toast telling the
-        // truth matters more, and after the first save the two agree anyway.
         int homeLeftOnCard = 0;
-        if (sysCheckMC() >= 0) {
-            char concreteMcHome[16];
-            if (!strncmp(gBootDir, "mc0:", 4) || !strncmp(gBootDir, "mc1:", 4)) {
-                snprintf(concreteMcHome, sizeof(concreteMcHome), "mc%c:/OPL", gBootDir[2]);
-                configSetMove(concreteMcHome); // MC boot: legacy fallback stays on the booted slot
-            } else {
-                configSetMove(NULL); // non-MC boot: retain the historical mc?:OPL selection
-            }
-            value = configReadMulti(types);
+        int moved = types & ~value;
+        int missing = moved;
+        int preferred = preferredMcSlot();
+        if (missing && preferred >= 0) {
+            char deferredHome[16] = {0};
+            int probed = 0;
+            int firstSlot = preferred;
 
-            // SELF-MIGRATION IS WRONG WHEN THE BOOT DEVICE CANNOT BE READ AT BOOT. The move-back
-            // below is what makes this fallback self-retiring on a BDM boot: read the old card copy
-            // once, write the next save beside the ELF, never look at the card again. On a network
-            // boot it does the opposite of what it promises -- the read above SUCCEEDS (the card is
-            // readable with no network at all), and then the home is moved onto a share that cannot
-            // be mounted until the config has already been read. The next save goes there, the next
-            // boot cannot see it, and the card copy it falls back to is now stale. That is precisely
-            // the "settings save but never load back" report from network booters.
-            //
-            // So for a deferred-home boot the card KEEPS the home: it is the only place that is both
-            // writable and readable at boot time, and configSetMove(NULL) has already pointed the
-            // notifications there too. Nothing new is written and no card is touched that was not
-            // already serving this config -- sysCheckMC() gated the whole branch.
-            if (gBootHomeDeferred)
+            // Resolve the master-owning card first so its companion sets (such as
+            // conf_network.cfg saved on that card) take precedence over stale copies
+            // on the other memory card slot.
+            if (missing & CONFIG_OPL) {
+                for (int i = 0; i < 2; i++) {
+                    int slot = preferred ^ i;
+                    char mcHome[16];
+                    snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", slot);
+                    DIR *mcDir = opendir(mcHome);
+                    if (mcDir == NULL)
+                        continue;
+                    closedir(mcDir);
+                    probed = 1;
+                    configSetMoveTypes(mcHome, CONFIG_OPL);
+                    if (configReadMulti(CONFIG_OPL) & CONFIG_OPL) {
+                        firstSlot = slot;
+                        value |= CONFIG_OPL;
+                        missing &= ~CONFIG_OPL;
+                        snprintf(deferredHome, sizeof(deferredHome), "%s", mcHome);
+                        break;
+                    }
+                }
+            }
+
+            for (int i = 0; i < 2 && missing; i++) {
+                char mcHome[16];
+                snprintf(mcHome, sizeof(mcHome), "mc%d:/OPL", firstSlot ^ i);
+                DIR *mcDir = opendir(mcHome);
+                if (mcDir == NULL)
+                    continue;
+                closedir(mcDir);
+                probed = 1;
+                configSetMoveTypes(mcHome, missing);
+                int got = configReadMulti(missing);
+                if (got) {
+                    value |= got;
+                    missing &= ~got;
+                    if (deferredHome[0] == '\0' || (got & CONFIG_OPL))
+                        snprintf(deferredHome, sizeof(deferredHome), "%s", mcHome);
+                }
+            }
+
+            if (gBootHomeDeferred) {
+                configSetMove(deferredHome[0] != '\0' ? deferredHome : NULL);
                 homeLeftOnCard = 1;
-            else if (sameConcreteMcSlot(gBootDir, concreteMcHome)) {
-                configSetMove(concreteMcHome); // MC legacy config remains at the exact discovered home
-                // configSetMove already made the exact MC1/MC0 home the notification/save owner.
-                // Do not overwrite that with a compact/root boot CWD below: failure reporting must
-                // name the same directory that configWriteMulti will actually use.
-                homeLeftOnCard = 1;
-            } else
-                configSetMove(gBootDir); // home (and notifications) back on the boot dir: saves self-migrate
+            } else if (probed) {
+                configSetMoveTypes(gBootDir, moved);
+            }
 
             if (value & CONFIG_OPL)
                 return value;
         }
-        // Only re-point at the boot dir if the home is actually still there. When the card kept it
-        // above, saying "boot dir" would make the save-location toast name a device that is not the
-        // save location -- and a truthful toast is the entire point of this call.
         if (!homeLeftOnCard)
             configPrepareNotifications(gBootDir);
         showCfgPopup = 0;
-        // The card read above can still fill other sets with no master beside them (a deferred
-        // network boot's conf_network.cfg, say). They are loaded either way; returning 0 hid them,
-        // so the caller never applied the network settings and the next save overwrote them.
         return value;
     }
 
@@ -1565,52 +1570,34 @@ void resolveBootDirToMass(void)
     }
 }
 
-// One Ember setting's stored value, or EMBER_SETTING_UNSET when the key is absent or out of range. An
-// out-of-range value (hand-edited, or from a later build) must not be written into anyone's file.
-static int emberSettingGet(config_set_t *config, const char *key, int count)
-{
-    int value;
-
-    if (!configGetInt(config, key, &value) || value < 0 || value >= count)
-        return EMBER_SETTING_UNSET;
-    return value;
-}
-
-// Store one Ember setting only once the user has changed it here; unset means no key at all.
-static void emberSettingSet(config_set_t *config, const char *key, int value)
-{
-    if (value == EMBER_SETTING_UNSET)
-        configRemoveKey(config, key);
-    else
-        configSetInt(config, key, value);
-}
-
 static void emberLoadSettings(config_set_t *configOPL)
 {
     int present;
 
-    gEmberDisplay = emberSettingGet(configOPL, CONFIG_OPL_EMBER_DISPLAY_MODE, EMBER_DISPLAY_COUNT);
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++)
+        gEmberSettings[i] = cueGetSetting(configOPL, emberSettings[i].configKey, i);
     // One-time migration from the old key, only while the new one is absent. The old key was written
     // on EVERY save whether or not anyone touched the row, so its 0 cannot be told apart from "never
     // set" and reads as unset. 1 (240) and 2 (480 -- which was always 480i to Ember) were chosen by the
     // user and carry over unchanged, so nobody's picture changes. emberSaveSettings drops the old key.
     if (!configGetInt(configOPL, CONFIG_OPL_EMBER_DISPLAY_MODE, &present)) {
-        int legacy = emberSettingGet(configOPL, CONFIG_OPL_EMBER_DISPLAY, EMBER_DISPLAY_480 + 1);
-        gEmberDisplay = (legacy > EMBER_DISPLAY_DEFAULT) ? legacy : EMBER_SETTING_UNSET;
+        int legacy = cueGetSetting(configOPL, CONFIG_OPL_EMBER_DISPLAY, EMBER_DISPLAY);
+        gEmberSettings[EMBER_DISPLAY] = (legacy > 0 && legacy < EMBER_DISPLAY_480P) ? legacy : EMBER_SETTING_UNSET;
     }
-    gEmberTiming = emberSettingGet(configOPL, CONFIG_OPL_EMBER_TIMING, EMBER_TIMING_COUNT);
-    gEmberDither = emberSettingGet(configOPL, CONFIG_OPL_EMBER_DITHER, EMBER_DITHER_COUNT);
-    gEmberShading = emberSettingGet(configOPL, CONFIG_OPL_EMBER_SHADING, EMBER_SHADING_COUNT);
-    gEmberController = emberSettingGet(configOPL, CONFIG_OPL_EMBER_CONTROLLER, EMBER_CONTROLLER_COUNT);
+    gEmberExitPathSet = configGetStrCopy(configOPL, CONFIG_OPL_EMBER_EXIT_PATH, gEmberExitPath, sizeof(gEmberExitPath));
 }
 
+// A setting never changed here has no key at all.
 static void emberSaveSettings(config_set_t *configOPL)
 {
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_DISPLAY_MODE, gEmberDisplay);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_TIMING, gEmberTiming);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_DITHER, gEmberDither);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_SHADING, gEmberShading);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_CONTROLLER, gEmberController);
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++) {
+        if (gEmberSettings[i] == EMBER_SETTING_UNSET)
+            configRemoveKey(configOPL, emberSettings[i].configKey);
+        else
+            configSetInt(configOPL, emberSettings[i].configKey, gEmberSettings[i]);
+    }
+    if (gEmberExitPathSet)
+        configSetStr(configOPL, CONFIG_OPL_EMBER_EXIT_PATH, gEmberExitPath);
     configRemoveKey(configOPL, CONFIG_OPL_EMBER_DISPLAY); // migrated on load; never written again
 }
 
@@ -1702,6 +1689,27 @@ void configReadRA(config_set_t *configOPL)
 #else
     (void)configOPL;
 #endif
+}
+
+// Last-resort read-only IP seed from mc?:/SYS-CONF/IPCONFIG.DAT (used by FMCB, wLaunchELF,
+// Launchstation and POPSTARTER) when no conf_network.cfg or local IPCONFIG.DAT was loaded.
+// Never changes the settings home or writes to SYS-CONF; the next Save writes conf_network.cfg
+// at the active settings home.
+int configReadSysConfIP(void)
+{
+    int preferred = preferredMcSlot();
+    if (preferred < 0)
+        return 0;
+
+    for (int i = 0; i < 2; i++) {
+        char path[32];
+        snprintf(path, sizeof(path), "mc%d:/SYS-CONF/IPCONFIG.DAT", preferred ^ i);
+        if (configReadLegacyIPFrom(path)) {
+            LOG("CONFIG imported network address from %s\n", path);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 void _loadConfig()
@@ -1832,6 +1840,7 @@ void _loadConfig()
                 gDefaultGameView = GAME_VIEW_BOTH;
             if (gAppsDisplay < APPS_DISPLAY_MIXED || gAppsDisplay > APPS_DISPLAY_SPLIT)
                 gAppsDisplay = APPS_DISPLAY_MIXED;
+            gAppsHideMultiDisc = gAppsHideMultiDisc ? 1 : 0;
             if (gAppsArtSource < APPS_ART_SRC_APP || gAppsArtSource >= APPS_ART_SRC_COUNT)
                 gAppsArtSource = APPS_ART_SRC_APP;
             // Where the user left each L3 page last session. Read from the LAST set (the same
@@ -2100,6 +2109,8 @@ void _loadConfig()
         if (!(result & CONFIG_NETWORK) && !(lscstatus & CONFIG_OPL)) {
             result = tryAlternateDevice(lscstatus);
         }
+        if (!(result & CONFIG_NETWORK) && configReadSysConfIP())
+            result |= CONFIG_NETWORK;
 
         if (result & CONFIG_NETWORK)
             configReadNetwork(configGetByType(CONFIG_NETWORK));
@@ -2246,14 +2257,7 @@ static int trySaveAlternateDevice(int types)
     return 0;
 }
 
-// configWriteMulti SUMS per-set results, and configWrite returns 1 for an UNMODIFIED set without
-// touching the disk -- so a failed write of the master settings can hide behind untouched sibling
-// sets and the save reports success ("Settings saved" toast, no retry). Concretely: OPL modified and
-// failing returns 0, NETWORK and GAME untouched return 1 each, the sum is 2, and 2 > 0 reads as
-// success. configWrite clears a set's modified flag only when its write actually succeeded, and
-// _saveConfig configSet*s every set it means to save (marking it modified) -- so any REQUESTED set
-// still marked modified after the write IS a failed write. Returns 0 in that case, the raw sum
-// otherwise.
+// Also verify that no requested set remains dirty after a successful write.
 static int configWriteChecked(int types)
 {
     int result = configWriteMulti(types);
@@ -2700,17 +2704,6 @@ void applyConfig(int themeID, int langID, int skipDeviceRefresh)
                 continue;
 
             moduleUpdateMenuInternal(&(*oplGetModule(i)), changed, langChanged);
-        }
-    } else {
-        if (changed) {
-            // Same serialization as moduleUpdateMenuInternal: never realloc the per-item art-pair
-            // arrays while the GUI thread may be drawing through them.
-            guiLock();
-            for (int i = 0; i < MODE_COUNT; i++) {
-                if ((*oplGetModule(i)).support && (*oplGetModule(i)).subMenu)
-                    submenuRebuildCache((*oplGetModule(i)).subMenu);
-            }
-            guiUnlock();
         }
     }
 

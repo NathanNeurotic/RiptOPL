@@ -43,6 +43,7 @@ struct menu_item { void *userdata; };
 struct menu_list { menu_item *item; };
 struct submenu_item { int cache_count, *cache_id, *cache_uid, id; bool isFolder; };
 static struct Theme { int gameCacheCount; } theme = {1}, *gTheme = &theme;
+static int thmItemArtPairsReady(struct submenu_item *item) { return item->cache_id != nullptr; } // rows here keep their pairs
 static bool gEnableArt = true, gEnableBGArt = true;
 static int guiInactiveFrames, BG_HOLD_GRACE_FRAMES = 30;
 static GSTEXTURE old = {&old};

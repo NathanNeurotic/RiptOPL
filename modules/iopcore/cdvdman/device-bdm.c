@@ -19,7 +19,6 @@ char atad_inited = 0;
 
 extern struct cdvdman_settings_bdm cdvdman_settings;
 static struct block_device *g_bd = NULL;
-static u32 g_bd_sectors_per_sector = 4;
 static int bdm_io_sema;
 
 extern struct irx_export_table _exp_bdm;
@@ -103,7 +102,6 @@ void bdm_connect_bd(struct block_device *bd)
     if (g_bd == NULL && bdm_matches_launch_device(bd)) {
         DPRINTF("attaching to %s%dp%d\n", bd->name, bd->devNr, bd->parNr);
         g_bd = bd;
-        g_bd_sectors_per_sector = (2048 / bd->sectorSize);
         // Free usage of block device
         SignalSema(bdm_io_sema);
     }

@@ -295,11 +295,16 @@ static int cueReadDiscListWithImage(const char *devPrefix, const char *folder, c
     if (devPrefix == NULL || !cueNameLaunchable(folder))
         return -1;
     cueBuildGamesDir(devPrefix, games, sizeof(games));
-    result = snprintf(path, sizeof(path), "%s%c%s%cdiscs.txt", games, cueSep(devPrefix), folder, cueSep(devPrefix));
+    result = snprintf(path, sizeof(path), "%s%c%s%cDiscs.txt", games, cueSep(devPrefix), folder, cueSep(devPrefix));
     if (result < 0 || result >= (int)sizeof(path))
         return -1;
     errno = 0;
     file = fopen(path, "rb");
+    if (file == NULL && errno == ENOENT) {
+        // Ember opens Discs.txt; PFS and NFS tell it from the discs.txt our guide used to name.
+        path[result - 9] = 'd';
+        file = fopen(path, "rb");
+    }
     if (file == NULL) {
         const int error = errno;
         // BDM exposes raw FatFs FRESULT values, not POSIX errno.
@@ -698,15 +703,38 @@ static int cueRewriteSettings(const char *before, int len, const cue_setting_t *
     return out;
 }
 
-static void cueWantSetting(cue_setting_t *list, int *count, const char *key, int setting, const char *const *values, int valueCount)
+// Ember's own spellings, and the order the choices are saved in: a value keeps its place.
+const ember_setting_t emberSettings[EMBER_SETTING_COUNT] = {
+    {"display", CONFIG_OPL_EMBER_DISPLAY_MODE, NULL, {NULL, "240", "480", "480p"}},
+    {"deinterlace", CONFIG_OPL_EMBER_DEINTERLACE, CONFIG_ITEM_EMBER_DEINTERLACE, {NULL, "blend", "weave", "progressive"}},
+    {"deflicker", CONFIG_OPL_EMBER_DEFLICKER, CONFIG_ITEM_EMBER_DEFLICKER, {NULL, "on", "off"}},
+    {"shading", CONFIG_OPL_EMBER_SHADING, CONFIG_ITEM_EMBER_SHADING, {NULL, "15", "24", "24d"}},
+    {"dither", CONFIG_OPL_EMBER_DITHER, CONFIG_ITEM_EMBER_DITHER, {NULL, "on", "off"}},
+    {"timing", CONFIG_OPL_EMBER_TIMING, CONFIG_ITEM_EMBER_TIMING, {NULL, "auto", "ntsc", "pal"}},
+    {"controller", CONFIG_OPL_EMBER_CONTROLLER, CONFIG_ITEM_EMBER_CONTROLLER, {NULL, "auto", "analog", "d2a"}},
+    {"memory card", CONFIG_OPL_EMBER_MEMORY_CARD, CONFIG_ITEM_EMBER_MEMORY_CARD, {NULL, "vmc", "ps2", "ps1", "mmce"}},
+    {"menu", CONFIG_OPL_EMBER_MENU, CONFIG_ITEM_EMBER_MENU, {NULL, "on", "alt", "off"}},
+    {"debug", CONFIG_OPL_EMBER_DEBUG, NULL, {NULL, "on", "off"}},
+};
+
+// An out-of-range value (hand-edited, or from a later build) must not be written into anyone's file.
+int cueGetSetting(config_set_t *configSet, const char *configKey, int setting)
 {
-    if (list == NULL || count == NULL || key == NULL || values == NULL)
-        return;
-    if (setting < 0 || setting >= valueCount)
+    const char *const *values = emberSettings[setting].values;
+    int value;
+
+    if (!configGetInt(configSet, configKey, &value) || value < 0 || value >= EMBER_VALUES_MAX || (value > 0 && values[value] == NULL))
+        return EMBER_SETTING_UNSET;
+    return value;
+}
+
+static void cueWantSetting(cue_setting_t *list, int *count, int setting, int value)
+{
+    if (value == EMBER_SETTING_UNSET)
         return;
 
-    list[*count].key = key;
-    list[*count].value = (setting == 0) ? NULL : values[setting];
+    list[*count].key = emberSettings[setting].key;
+    list[*count].value = emberSettings[setting].values[value];
     (*count)++;
 }
 
@@ -719,6 +747,69 @@ static int cueSettingsHaveValue(const cue_setting_t *want, int wantCount)
             return 1;
     }
     return 0;
+}
+
+// A network read may return just the data preceding an error. Never use
+// that prefix alone to choose an exit device or rewrite the settings.
+static int cueReadSettings(int fd, char *text, int limit)
+{
+    int len = 0;
+    while (len < limit) {
+        int n = read(fd, text + len, limit - len);
+        if (n < 0)
+            return -1;
+        if (n == 0)
+            break;
+        len += n;
+    }
+    return len;
+}
+
+// Ember takes the last occurrence of any of the three global exit keys.
+static int cueSettingsExitPathIsApa(const char *text, int len)
+{
+    int start = 0, apa = 0;
+
+    while (text != NULL && start < len) {
+        int end = start;
+        while (end < len && text[end] != '\n')
+            end++;
+        if (cueLineSetsKey(&text[start], end - start, "exit path") ||
+            cueLineSetsKey(&text[start], end - start, "exit_path") ||
+            cueLineSetsKey(&text[start], end - start, "exitpath")) {
+            const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
+            while (v < &text[end] && (*v == ' ' || *v == '\t'))
+                v++;
+            apa = &text[end] - v > 5 && strncasecmp(v, "hdd", 3) == 0 &&
+                  (v[3] == '0' || v[3] == '1') && v[4] == ':' && (unsigned char)v[5] > ' ';
+        }
+        start = end + 1;
+    }
+    return apa;
+}
+
+int cueEmberExitPathIsApa(const char *emberElf)
+{
+    const char *slash = (emberElf != NULL) ? strrchr(emberElf, '/') : NULL;
+    const char *back = (emberElf != NULL) ? strrchr(emberElf, '\\') : NULL;
+    char path[320];
+    char *text;
+    int fd, len, apa;
+
+    if (back != NULL && (slash == NULL || back > slash))
+        slash = back;
+    if (slash == NULL ||
+        snprintf(path, sizeof(path), "%.*s%s", (int)(slash - emberElf + 1), emberElf, EMBER_SETTINGS_NAME) >= (int)sizeof(path))
+        return 0;
+    fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return 0;
+    text = (char *)malloc(CUE_SETTINGS_MAX);
+    len = (text != NULL) ? cueReadSettings(fd, text, CUE_SETTINGS_MAX) : -1;
+    close(fd);
+    apa = len > 0 && cueSettingsExitPathIsApa(text, len);
+    free(text);
+    return apa;
 }
 
 static int cueWriteAll(int fd, const char *data, int len)
@@ -758,7 +849,7 @@ static int cueRewriteSettingsFile(const char *path, const cue_setting_t *want, i
     fd = open(path, O_RDONLY);
     if (fd >= 0) {
         existed = 1;
-        len = read(fd, before, CUE_SETTINGS_MAX + 1);
+        len = cueReadSettings(fd, before, CUE_SETTINGS_MAX + 1);
         close(fd);
         if (len < 0) {
             LOG("[CUE] cannot read %s -- left untouched\n", path);
@@ -847,13 +938,9 @@ static int cueRewriteSettingsFile(const char *path, const cue_setting_t *want, i
 
 int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *configSet)
 {
-    static const char *const timingValues[] = {NULL, "auto", "ntsc", "pal"};
-    static const char *const ditherValues[] = {NULL, "on", "off"};
-    static const char *const shadingValues[] = {NULL, "15", "24"};
-    static const char *const controllerValues[] = {NULL, "auto", "analog", "d2a"};
-    cue_setting_t game[4];
+    cue_setting_t game[EMBER_SETTING_COUNT];
     int nGame = 0;
-    int value, n;
+    int i, n;
     char path[768];
     char sep;
 
@@ -861,14 +948,10 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
         !cueNameLaunchable(name) || configSet == NULL)
         return 0;
 
-    if (configGetInt(configSet, CONFIG_ITEM_EMBER_TIMING, &value))
-        cueWantSetting(game, &nGame, "timing", value, timingValues, EMBER_TIMING_COUNT);
-    if (configGetInt(configSet, CONFIG_ITEM_EMBER_DITHER, &value))
-        cueWantSetting(game, &nGame, "dither", value, ditherValues, EMBER_DITHER_COUNT);
-    if (configGetInt(configSet, CONFIG_ITEM_EMBER_SHADING, &value))
-        cueWantSetting(game, &nGame, "shading", value, shadingValues, EMBER_SHADING_COUNT);
-    if (configGetInt(configSet, CONFIG_ITEM_EMBER_CONTROLLER, &value))
-        cueWantSetting(game, &nGame, "controller", value, controllerValues, EMBER_CONTROLLER_COUNT);
+    for (i = 0; i < EMBER_SETTING_COUNT; i++) {
+        if (emberSettings[i].gameKey != NULL)
+            cueWantSetting(game, &nGame, i, cueGetSetting(configSet, emberSettings[i].gameKey, i));
+    }
     if (nGame == 0)
         return 1;
 
@@ -884,24 +967,24 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
 
 void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet)
 {
-    static const char *const displayValues[] = {NULL, "240", "480", "480p"};
-    static const char *const timingValues[] = {NULL, "auto", "ntsc", "pal"};
-    static const char *const ditherValues[] = {NULL, "on", "off"};
-    static const char *const shadingValues[] = {NULL, "15", "24"};
-    static const char *const controllerValues[] = {NULL, "auto", "analog", "d2a"};
-    cue_setting_t global[5];
+    cue_setting_t global[EMBER_SETTING_COUNT + 3];
     int nGlobal = 0;
-    int n;
+    int i, n;
     char path[768];
 
     if (devPrefix == NULL)
         return;
 
-    cueWantSetting(global, &nGlobal, "display", gEmberDisplay, displayValues, EMBER_DISPLAY_COUNT);
-    cueWantSetting(global, &nGlobal, "timing", gEmberTiming, timingValues, EMBER_TIMING_COUNT);
-    cueWantSetting(global, &nGlobal, "dither", gEmberDither, ditherValues, EMBER_DITHER_COUNT);
-    cueWantSetting(global, &nGlobal, "shading", gEmberShading, shadingValues, EMBER_SHADING_COUNT);
-    cueWantSetting(global, &nGlobal, "controller", gEmberController, controllerValues, EMBER_CONTROLLER_COUNT);
+    for (i = 0; i < EMBER_SETTING_COUNT; i++)
+        cueWantSetting(global, &nGlobal, i, gEmberSettings[i]);
+    if (gEmberExitPathSet) {
+        // Ember takes the last of three spellings, so the other two go with it.
+        static const char *const exitKeys[] = {"exit_path", "exitpath", "exit path"};
+        for (i = 0; i < 3; i++) {
+            global[nGlobal].key = exitKeys[i];
+            global[nGlobal++].value = (i == 2 && gEmberExitPath[0] != '\0') ? gEmberExitPath : NULL;
+        }
+    }
 
     if (nGlobal > 0) {
         n = snprintf(path, sizeof(path), "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), EMBER_SETTINGS_NAME);

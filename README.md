@@ -118,7 +118,7 @@ Review the LICENSE file for further details.<br>
 ![PS1 Cores](https://img.shields.io/badge/PS1%20Cores-POPStarter%20%C2%B7%20Ember-2ea043?style=flat&labelColor=0b3d18)
 ![RetroAchievements](https://img.shields.io/badge/RetroAchievements-experimental-orange?style=flat&labelColor=7a3e00)
 
-[![Discord](https://img.shields.io/discord/1275875800318476381?style=flat&logo=Discord)](https://tinyurl.com/PS2SPACE)
+[![Discord](https://img.shields.io/discord/1554284908183167087?style=flat&logo=Discord)](https://tinyurl.com/PS2BUGG)
 [![Documentation](https://img.shields.io/badge/Documentation-RiptOPL-skyblue?style=flat&logo=githubpages&logoColor=white&labelColor=navy)](https://nathanneurotic.github.io/RiptOPL/)
 
 ## See RiptOPL
@@ -212,7 +212,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 | USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino uses a card in slot 1 only, on the game's device |
 | iLink | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; not every drive works with every core, see [iLink](#usbmmcemx4sioilink) |
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
-| SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; on Neutrino a game with a VMC asks whether to use the physical memory card instead |
+| SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; Neutrino uses a card in slot 1 only, and an older Neutrino that cannot write over SMB asks whether to use the physical memory card instead |
 | NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
 | UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
 | HTTP | OPL | ISO listed in `games.csv`; compressed images refuse to launch | No VMC; use physical memory cards |
@@ -396,7 +396,7 @@ This build layers several features on top of upstream OPL:
   memory cards and `settings.txt` are written straight through it.
 
   **Credit and licence — [Ember](https://github.com/Gageformer/Ember) is created by [Gageformer](https://github.com/Gageformer). The
-  kit carries [Ember 0.8](https://github.com/Gageformer/Ember/releases/tag/v0.8) with Gageformer's later fix for leaving a game ([Ember #170](https://github.com/Gageformer/Ember/issues/170)).**
+  kit carries [Ember 0.81](https://github.com/Gageformer/Ember/releases/tag/v0.81).**
   The repository shortcut ships as `EMBER/Ember Official Webpage.url`. Ember is an
   independent PS1 emulator written from scratch for the PS2. It is bundled unmodified under the **Ember
   Licence 1.0**, which ships in the release package as `EMBER/LICENSE.txt` and governs
@@ -405,23 +405,35 @@ This build layers several features on top of upstream OPL:
   supply your own, from hardware and media you lawfully own. Please report Ember problems to *us*
   first rather than to Gageformer: the launching is ours.
 
-  **Ember settings.** **Settings → PS1 Games → Ember** has five rows for Ember: *Ember Display Mode*
-  (**Default** / **240p** / **480i** / **480p**), *Ember Timing* (**Default** / **Auto** / **NTSC** /
-  **PAL**), *Ember Dithering* (**Default** / **On** / **Off**), *Ember Shading* (**Default** /
-  **15-bit** / **24-bit (experimental)**) and *Ember Controller* (**Default** / **Auto** / **Analog** /
-  **D2A**). At launch RiptOPL updates `<device>:/EMBER/settings.txt` on the game's device. **480p**
-  needs component or HDMI (composite shows no picture), so picking it asks first. Global rows remain
-  changed-only: a row never changed in RiptOPL leaves a hand-written key alone; changing it back to
-  **Default** removes that global key. Unknown lines and comments are preserved. A sixth row is RiptOPL's
-  own: *Ember GameID to MMCE* (**Off** by default) makes an Ember start send the GameID to the MMCE cards
-  chosen under **Send GameID on Launch**. It isn't needed while Ember saves to its own card files.
+  **Ember settings.** **Settings → PS1 Games → Ember** has a row for every key of Ember's `settings.txt`.
+  **Triangle → Ember Game Settings** on an Ember title has the ones Ember also reads per game:
 
-  **Per game:** on an Ember title, **Triangle → Ember Game Settings** exposes *Timing*, *Dithering*,
-  *Shading* and *Controller*. Ember reads those four keys from
-  `EMBER/games/<Folder Name>/settings.txt`; *Display* remains global-only. The choices are stored in
-  `CFG/<Folder Name>.cfg` and applied at launch. **Default means inherit the global Ember setting**:
-  RiptOPL removes that game's corresponding key; any non-Default value overrides the global one. On
-  a Favourites entry the same source-game CFG is edited.
+  | Row | Choices besides **Default** | Per game |
+  |---|---|---|
+  | *Ember Display Mode* | **240p**, **480i**, **480p** (component or HDMI only, so picking it asks first) | no |
+  | *Ember Deinterlacing* | **Blend**, **Weave**, **Progressive**: how a game's 480i screens are shown at 480p | yes |
+  | *Ember Deflicker* | **On**, **Off**: calmer, slightly softer 480i screens; does nothing at 480p | yes |
+  | *Ember Shading* | **15-bit**, **24-bit**, **24-bit (dark)** (made for Silent Hill) | yes |
+  | *Ember Dithering* | **On**, **Off** | yes |
+  | *Ember Timing* | **Auto**, **NTSC**, **PAL** | yes |
+  | *Ember Controller* | **Auto**, **Analog**, **D2A** | yes |
+  | *Ember Memory Cards* | **VMC** (files in the game's folder), **PS2** (PS1 saves on PS2 cards), **PS1** (PS1 cards in the slots), **MMCE** (the game's own PS1 card on an MMCE) | yes |
+  | *Ember Menu* | **On** (L1+L2+R1+R2+SELECT+START), **Alt** (L2+R2+START+Right), **Off** | yes |
+  | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF`; empty is the PS2 browser | no |
+  | *Ember Start-up Log* | **On**, **Off**: for problem reports | no |
+
+  Launching a game writes the rows you changed to `<device>:/EMBER/settings.txt` and
+  `EMBER/games/<Folder Name>/settings.txt` on its device. A row never changed in RiptOPL leaves a
+  hand-written key alone, changing one back to **Default** removes its key, and unknown lines and comments
+  stay. For a game, **Default means inherit the global Ember setting**. Its choices are kept in
+  `CFG/<Folder Name>.cfg`; a Favourites entry edits the same file.
+
+  **Progressive**, *Deflicker*, **Alt** and *Memory Cards* need Ember 0.81, so update an older `ember.elf`
+  on your drive.
+
+  *Ember GameID to MMCE* (**Off** by default) is RiptOPL's own: an Ember start sends the GameID to the MMCE
+  cards chosen under **Send GameID on Launch**, which switches them to the game's PS2 card. That fits
+  *Ember Memory Cards* = **PS2**. With **MMCE**, Ember picks the game's PS1 card itself.
 
 
 - **Alternate POPSTARTER builds:** the release package ships
@@ -677,10 +689,11 @@ The number in a menu error names the step that failed:
 
 - **Video intros can stutter over SMB**, because SMB2 sends many small packets; gameplay runs normally. The same video from
   HDD, USB or UDPFS does not.
-- **On the Neutrino core** a game opens its own SMB 3.0 connection on port **445**, through a read-only driver by
+- **On the Neutrino core** a game opens its own SMB 3.0 connection on port **445**, through a driver by
   [Ronnie Sahlberg](https://github.com/sahlberg) ([usmb2](https://github.com/sahlberg/usmb2)); **SMB Version** does not apply to
-  it. The server must offer SMB 3.0, as PS2-Servers' SMBv3 card does. A game with a VMC asks whether to use the physical memory
-  card instead. See [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental).
+  it. The server must offer SMB 3.0, as PS2-Servers' SMBv3 card does. A VMC in slot 1 works when your Neutrino can write over
+  SMB, which [matcxz](https://github.com/matcxz) added after v1.9.0-beta6; with an older one a game with a VMC asks whether to
+  use the physical memory card instead. See [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental).
 - **Ember Share** (optional, empty by default) names a second share on the same server that holds the `EMBER/` folder for PS1
   games, with an `ART/` folder for their covers and music. RiptOPL opens it with the same user and password, so one page lists
   the PS2 and POPSTARTER games of **Share** and the Ember games of this one. **ETH Prefix Path** applies to **Share** only.

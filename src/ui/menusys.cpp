@@ -2095,42 +2095,6 @@ void menuResetPageStarts(void)
     }
 }
 
-void submenuRebuildCache(submenu_list_t *submenu)
-{
-    while (submenu) {
-        int *newId = NULL;
-        int *newUid = NULL;
-        int count = gTheme != NULL ? gTheme->gameCacheCount : 0;
-
-        if (count > 0 && (size_t)count <= (size_t)-1 / sizeof(int)) {
-            size_t bytes = (size_t)count * sizeof(int);
-            newId = static_cast<int *>(malloc(bytes));
-            if (newId != NULL)
-                newUid = static_cast<int *>(malloc(bytes));
-            if (newId != NULL && newUid != NULL) {
-                memset(newId, -1, bytes);
-                memset(newUid, -1, bytes);
-            } else {
-                // A half-allocated pair cannot be indexed safely by the renderer.
-                free(newId);
-                free(newUid);
-                newId = NULL;
-                newUid = NULL;
-            }
-        }
-
-        // Drop arrays from the previous theme size even after allocation failure:
-        // retaining them could let the new theme index beyond their old capacity.
-        free(submenu->item.cache_id);
-        free(submenu->item.cache_uid);
-        submenu->item.cache_id = newId;
-        submenu->item.cache_uid = newUid;
-        submenu->item.cache_count = newId != NULL ? count : 0;
-        submenu->item.cache_gen = newId != NULL ? gTheme->artGeneration : 0;
-        submenu = submenu->next;
-    }
-}
-
 // True once the global menu list contains a registered device/mode tab (returns menu != NULL).
 // initSupport uses the FALSE case to spot "user enabled the FIRST tab from the start menu",
 // where nothing would otherwise take them to it (#254).
@@ -2163,7 +2127,6 @@ static submenu_list_t *submenuAllocItem(int icon_id, char *text, int id, int tex
     it->item.raBadged = 0;
     it->item.raText = NULL;
 #endif
-    submenuRebuildCache(it);
 
     return it;
 }
@@ -3068,43 +3031,70 @@ private:
         guiShow();
         setuiMessageFrame(SETUI_MSG_PLASMA);
 
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 44, ALIGN_HCENTER, 0, 0,
+        const int frameX = 50;
+        const int frameY = 75;
+        const int frameW = gGuiScreenWidth - 100;
+        const int frameH = 336;
+
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 28, ALIGN_CENTER, 0, 0,
                         _l(_STR_MANAGE_HIDDEN_GAMES), setuiText());
 
         char subtitle[64];
         snprintf(subtitle, sizeof(subtitle), _l(_STR_HIDDEN_MANAGER_COUNT), hiddenCount_, count_);
-        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 68, ALIGN_HCENTER, 0, 0, subtitle, setuiDim());
+        fntRenderString(gTheme->fonts[0], gGuiScreenWidth >> 1, 52, ALIGN_CENTER, 0, 0, subtitle, setuiDim());
 
-        const int rowStep = 26;
-        const int startY = 98;
-        const int boxX = 44;
-        const int boxW = rmWideScale(18);
+        const int rowStep = 28;
+        const int listH = VISIBLE * rowStep;
+        const int startY = frameY + (frameH - listH) / 2;
+        const int selX = frameX + 10;
+        const int selW = frameW - 20;
+        const int selH = rowStep - 2;
+        const int boxW = rmWideScale(16);
         const int boxH = 16;
-        const int textX = boxX + boxW + 12;
+        const int boxX = selX + 10;
+        const int textX = boxX + boxW + 10;
+        const int textRoom = (selX + selW - 10) - textX;
 
         for (int n = 0; n < VISIBLE && (offset_ + n) < count_; n++) {
             const int idx = offset_ + n;
             const hidden_manager_row_t &row = rows_[idx];
             const bool sel = (idx == selected_);
-            const int y = startY + n * rowStep;
+            const int selY = startY + n * rowStep + 1;
+            const int cy = selY + selH / 2;
+            const int boxY = cy - boxH / 2;
 
             if (sel)
-                rmDrawRect(boxX - 10, y - 2, gGuiScreenWidth - 2 * (boxX - 10), rowStep - 2, setuiInk(0x28));
+                setuiBox(selX, selY, selW, selH, setuiAccent(0x30 + setuiPulse()), setuiAccent(0x60));
 
-            rmDrawFramedRect(boxX, y + 1, boxW, boxH, 2, sel ? setuiLit() : setuiText(),
-                             row.hidden ? setuiLit() : GS_SETREG_RGBA(0x00, 0x00, 0x00, 0x00));
+            const u64 fg = sel ? setuiLit() : setuiText();
+            const int bw = rmWideScale(2) > 0 ? rmWideScale(2) : 1;
+            const int bh = 2;
+            rmDrawRect(boxX, boxY, boxW, bh, fg);
+            rmDrawRect(boxX, boxY + boxH - bh, boxW, bh, fg);
+            rmDrawRect(boxX, boxY + bh, bw, boxH - 2 * bh, fg);
+            rmDrawRect(boxX + boxW - bw, boxY + bh, bw, boxH - 2 * bh, fg);
+            if (row.hidden && boxW > 2 * bw + 2 && boxH > 2 * bh + 2)
+                rmDrawRect(boxX + bw + 1, boxY + bh + 1, boxW - 2 * (bw + 1), boxH - 2 * (bh + 1), fg);
 
             char label[HIDDEN_NAME_MAX + 64];
             snprintf(label, sizeof(label), "[%s] %s", row.dev, row.display);
-            fntRenderStringFit(gTheme->fonts[0], textX, y, ALIGN_NONE, gGuiScreenWidth - 44 - textX,
-                               label, sel ? setuiLit() : setuiText(), sel);
+            fntRenderStringFit(gTheme->fonts[0], textX, cy, ALIGN_VCENTER, textRoom, label, fg, sel);
+        }
+
+        if (count_ > VISIBLE) {
+            const int trackX = frameX + frameW - 6;
+            const int thumbH = (listH * VISIBLE) / count_ < 16 ? 16 : (listH * VISIBLE) / count_;
+            const int maxOffset = count_ - VISIBLE;
+            const int thumbY = startY + ((listH - thumbH) * offset_) / maxOffset;
+            rmDrawRect(trackX, startY, 3, listH, setuiInk(0x18));
+            rmDrawRect(trackX, thumbY, 3, thumbH, setuiAccent(0x58));
         }
 
         const int confIcon = (gSelectButton == KEY_CIRCLE) ? CIRCLE_ICON : CROSS_ICON;
         const int backIcon = (gSelectButton == KEY_CIRCLE) ? CROSS_ICON : CIRCLE_ICON;
-        guiDrawIconAndText(confIcon, _STR_HIDDEN_MANAGER_TOGGLE, gTheme->fonts[0], 56, 417, gTheme->textColor);
-        guiDrawIconAndText(START_ICON, _STR_HIDDEN_MANAGER_SAVE, gTheme->fonts[0], 270, 417, gTheme->textColor);
-        guiDrawIconAndText(backIcon, _STR_BACK, gTheme->fonts[0], 484, 417, gTheme->textColor);
+        int hints[3] = {_STR_HIDDEN_MANAGER_TOGGLE, _STR_HIDDEN_MANAGER_SAVE, _STR_BACK};
+        int icons[3] = {confIcon, START_ICON, backIcon};
+        setuiHints(3, hints, icons, 0);
     }
 
     int finish() override
@@ -3534,6 +3524,75 @@ static config_set_t *menuConfigForRow(item_list_t *list, const submenu_list_t *r
     return itemConfig;
 }
 
+// Non-blocking Tap L3 library-view transition (PS2 <-> PS1 <-> Mixed, Apps <-> PS1ELF, Favs ring).
+// Phase 1 dims & slightly lifts outgoing content while the IO worker rebuilds the list; Phase 2 smoothly
+// fades & rises the new list into place once libViewPending clears.
+static int menuLibTransMode = -1;
+static int menuLibTransPhase = 0; // 0 = idle, 1 = waiting/outgoing, 2 = incoming reveal
+static int menuLibTransFrame = 0;
+static u8 menuLibFrameFade = 0x80;
+static float menuLibFrameRise = 0.0f;
+
+void menuNotifyLibViewStart(int mode)
+{
+    menuLibTransMode = mode;
+    menuLibTransPhase = 1;
+    menuLibTransFrame = 0;
+}
+
+static void menuLibTransReset(void)
+{
+    menuLibTransMode = -1;
+    menuLibTransPhase = 0;
+    menuLibTransFrame = 0;
+    menuLibFrameFade = 0x80;
+    menuLibFrameRise = 0.0f;
+}
+
+static void menuLibTransTick(const item_list_t *list, u8 *outFade, float *outRise)
+{
+    *outFade = 0x80;
+    *outRise = 0.0f;
+    if (menuLibTransPhase == 0)
+        return;
+    if (list == NULL || list->mode != menuLibTransMode) {
+        menuLibTransReset();
+        return;
+    }
+
+    constexpr int OUT_FRAMES = 7;
+    constexpr int IN_FRAMES = 10;
+    constexpr int HOLD_ALPHA = 0x28;
+
+    if (menuLibTransPhase == 1) {
+        if (!libViewPending(list->mode)) {
+            menuLibTransPhase = 2;
+            menuLibTransFrame = 0;
+        } else {
+            if (menuLibTransFrame < OUT_FRAMES)
+                menuLibTransFrame++;
+            const float u = (float)menuLibTransFrame / OUT_FRAMES;
+            const float t = u * u * (3.0f - 2.0f * u);
+            *outFade = (u8)(0x80 - (int)((0x80 - HOLD_ALPHA) * t));
+            *outRise = -8.0f * t;
+            return;
+        }
+    }
+
+    if (menuLibTransPhase == 2) {
+        menuLibTransFrame++;
+        if (menuLibTransFrame >= IN_FRAMES) {
+            menuLibTransReset();
+            return;
+        }
+        const float u = (float)menuLibTransFrame / IN_FRAMES;
+        const float inv = 1.0f - u;
+        const float t = 1.0f - inv * inv * inv; // cubic ease-out
+        *outFade = (u8)(HOLD_ALPHA + (int)((0x80 - HOLD_ALPHA) * t));
+        *outRise = 12.0f * (1.0f - t);
+    }
+}
+
 static void menuRenderElements(theme_elems_t *elems, bool info = false)
 {
     // selected_item can't be NULL here as we only allow to switch to "Main" rendering when there is at least one device activated
@@ -3610,8 +3669,13 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
     // A content fade (guiContentFade) covers what is in front of the background, not the background.
     float rise;
-    const u8 fade = guiContentFade(&rise);
-    int backdrop = fade < 0x80;
+    u8 fade = guiContentFade(&rise);
+    if (!info && (menuLibFrameFade < 0x80 || menuLibFrameRise != 0.0f)) {
+        if (menuLibFrameFade < fade)
+            fade = menuLibFrameFade;
+        rise += menuLibFrameRise;
+    }
+    int backdrop = fade < 0x80 || rise != 0.0f;
 
     WaitSema(menuSemaId);
 
@@ -3628,7 +3692,7 @@ static void menuRenderElements(theme_elems_t *elems, bool info = false)
 
         elem = elem->next;
     }
-    if (fade < 0x80)
+    if (fade < 0x80 || rise != 0.0f)
         rmSetFade(0x80, 0.0f);
     SignalSema(menuSemaId);
 }
@@ -3873,6 +3937,7 @@ void menuRenderMain(void)
 {
     coverGlideFrame();
     item_list_t *list = static_cast<item_list_t *>(selected_item->item->userdata);
+    menuLibTransTick(list, &menuLibFrameFade, &menuLibFrameRise);
     theme_elems_t *kindElems = menuGetMainElems(list);
 
     if (kindElems == &gTheme->favsVcdMainElems || kindElems == &gTheme->favsAppsMainElems) {
@@ -4213,6 +4278,13 @@ static void menuL3Tap(int viewPending)
         guiShowToast(_l(_STR_L3_HOLD_FOR_THEME), L3_ICON);
 }
 
+static void menuBeforeViewChange(int reload)
+{
+    if (reload)
+        guiFadeViewContent(1);
+    coverGlideStart();
+}
+
 // Hold L3: the next layout of the theme. Its covers fly from where they were to their new places (coverglide.h).
 static void menuCycleThemeView(void)
 {
@@ -4223,14 +4295,15 @@ static void menuCycleThemeView(void)
         return;
     const bool canFilter = support != NULL && support->enabled && selected_item->item->toggleView &&
                            libViewRingUsable(support->mode);
-    guiFadeViewContent(1);
-    coverGlideStart();
-    if (!thmCycleView()) {
-        guiFadeViewContent(0);
+    int reloaded = 0;
+    if (!thmCycleView(menuBeforeViewChange, &reloaded)) {
+        if (reloaded)
+            guiStartContentReveal(8, 8.0f);
         return;
     }
     menuViewSwitched = 1; // the list of the new view is resolved by the next menuRenderMain
-    guiFadeViewContent(0);
+    if (reloaded)
+        guiStartContentReveal(12, 14.0f);
     if (canFilter)
         guiShowToast(_l(_STR_L3_TAP_FOR_FILTER), L3_ICON);
 }

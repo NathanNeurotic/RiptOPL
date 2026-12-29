@@ -1486,6 +1486,21 @@ void hddReleaseSupportHome(void)
     gHddSupport.oplHomeAutoPlus = 0;
 }
 
+// Ember reads everything, its Exit Game `exit path:` included, through the storage drivers it
+// inherits, and loads none of its own. An APA+exFAT hybrid that homes on exFAT never loads ps2hdd
+// or PS2FS (resolveApaBootHome), so an exit path back to RiptOPL on APA could not be read and
+// Ember fell back to the browser, where OSDMenu MBR's HDD check can stop with its fsck error
+// (PSBBN-Definitive-Project#771). Only when that exit path is on APA; modules only, no mount.
+void hddPrepareEmberHandoff(const char *emberElf)
+{
+#if LITE_HAS_APA || LITE_HAS_BDMHDD
+    if (gHddSupport.supportModulesLoaded || !cueEmberExitPathIsApa(emberElf))
+        return;
+    if (hddModulesAreLoaded() || hddLoadModulesReady())
+        gHddSupport.loadCoreSupportModules();
+#endif
+}
+
 void HddSource::init(item_list_t *itemList)
 {
     LOG("HDDSUPPORT Init\n");

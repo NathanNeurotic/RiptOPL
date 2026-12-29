@@ -320,6 +320,7 @@ void itemExecToggleView(struct menu_item *curMenu)
     folderReset(support->mode);
     if (!libViewStageAdvance(support->mode))
         return;
+    menuNotifyLibViewStart(support->mode);
 
     // libViewStageAdvance already marks this page dirty, including at the device root.
     // Do not mark it as an explicit refresh: a completed source may reuse its PS1 rows.
