@@ -7,9 +7,17 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run in progress (pushes to branches run to the end).
+concurrency:
+  group: ps2build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # the image every other workflow pins: the host Python and cc stay the same
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +29,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Set up the SDK
         uses: ./.github/actions/ps2build-sdk
         with:
@@ -29,6 +38,9 @@ jobs:
       - name: Assets (translations, lwNBD, embedded blobs, version)
         run: tools/assets.py all
       - name: Host tests (source checks, HTTP parsers, ASan/UBSan unit tests)
+        # They run on the host and never use the PS2 compilers, so one leg runs them: the LLVM leg ran the
+        # same suite a second time.
+        if: matrix.toolchain == 'gcc'
         run: tools/run_tests.sh -k
       - name: Build
         shell: bash   # -o pipefail, so a failed build is not masked by tee
@@ -42,10 +54,21 @@ jobs:
         # when a module in the build still holds an address outside itself.
         run: python3 tools/check_irx_addresses.py build
       - name: Warning baseline (no new warnings)
-        # The existing baseline was measured with GCC. LLVM has distinct
-        # diagnostics; keep its build mandatory without inventing a baseline.
-        if: matrix.toolchain == 'gcc'
-        run: tools/warning_gate.py build.log --check
+        # Clang names its warnings differently from GCC, so each compiler has its own measured baseline:
+        # tools/warnings_baseline.json (GCC) and tools/warnings_baseline_llvm.json (LLVM).
+        run: tools/warning_gate.py build.log --check ${{ matrix.toolchain == 'llvm' && '--baseline=tools/warnings_baseline_llvm.json' || '' }}
+      - name: Reproducible build (a second build in another folder gives the same bytes)
+        # Every ELF and IRX of a build must depend only on the source and the pinned SDK: not on the clock,
+        # the build folder or the order files are found in. A rebuild in a second folder must match the
+        # first byte for byte; any difference fails here, with the files that differ.
+        shell: bash
+        run: |
+          repro="$RUNNER_TEMP/build-repro" sums="$RUNNER_TEMP/first.sha256"
+          python3 tools/build.py --out-dir "$repro" > "$repro.log" 2>&1 || { tail -50 "$repro.log"; exit 1; }
+          (cd build/bin && find . -type f | LC_ALL=C sort | xargs sha256sum) > "$sums"
+          (cd "$repro/bin" && sha256sum -c --quiet "$sums")
+          (cd "$repro/bin" && find . -type f | LC_ALL=C sort) | diff <(cut -c67- "$sums") -
+          echo "$(wc -l < "$sums") files rebuilt byte-identical"
       - name: Coupling gate (no new upward dependencies between layers)
         run: tools/analyze_coupling.py --check
       - name: Put the usmb2 licence and the credits beside the loader

@@ -915,6 +915,7 @@ static int cueRewriteSettingsFile(const char *path, const cue_setting_t *want, i
                 close(fd);
                 LOG("[CUE] write failed on %s -- original %s\n", path,
                     restored ? "restored" : "COULD NOT be restored");
+                (void)restored; // the restore runs either way; only a LOG build reports it
             } else {
                 LOG("[CUE] write failed on %s -- original COULD NOT be restored\n", path);
             }

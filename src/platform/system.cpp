@@ -821,7 +821,7 @@ static unsigned int addIopPatch(const char *mode_str, const char *startup, irxpt
 
 typedef struct
 {
-    char *game;
+    const char *game;
     void *addr;
 } modStorageSetting_t;
 
@@ -1786,7 +1786,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
     struct EECoreConfig_t *config = NULL;
     u32 *core_ptr = (u32 *)&eecore_irx;
 
-    for (i = 0; i < size_eecore_irx / 4; i++) {
+    for (i = 0; (unsigned int)i < size_eecore_irx / 4; i++) {
         if (core_ptr[0] == EE_CORE_MAGIC_0 && core_ptr[1] == EE_CORE_MAGIC_1) {
             config = (struct EECoreConfig_t *)core_ptr;
             break;
@@ -1914,7 +1914,7 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
         int fd = 0;
         if ((fd = open("rom0:PS2LOGO", O_RDONLY)) >= 0) {
             close(fd);
-            argv[argc] = "rom0:PS2LOGO";
+            argv[argc] = (char *)"rom0:PS2LOGO";
             argc++;
         }
     }

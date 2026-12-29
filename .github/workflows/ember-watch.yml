@@ -36,7 +36,7 @@ jobs:
       EMBER_ASSET_AFTER: "2026-12-03T03:58:23Z" # Exit Test 2 bundle
     steps:
       - name: Checkout rebuild/main
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: rebuild/main
           fetch-depth: 0

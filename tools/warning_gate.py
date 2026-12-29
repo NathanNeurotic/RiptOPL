@@ -5,6 +5,9 @@
     tools/warning_gate.py build.log               summary by warning flag and by file
     tools/warning_gate.py build.log --check       fail if any (file, flag) count exceeds the baseline
     tools/warning_gate.py build.log --update      rewrite tools/warnings_baseline.json
+    --baseline=FILE                               use FILE instead (CI keeps the LLVM build's own,
+                                                  tools/warnings_baseline_llvm.json: clang names its warnings
+                                                  differently, so one compiler's counts cannot gate the other)
 
 Only warnings in this repository's own code are counted (src/, ee_core/, elfldr/, modules/, include/);
 SDK headers, the downloaded lwNBD tree and the pinned mmceman tree are ignored. Counts are per
@@ -56,8 +59,11 @@ def parse(path):
     return counts
 
 def main():
+    global BASELINE
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args: sys.exit(__doc__)
+    for a in sys.argv[1:]:
+        if a.startswith("--baseline="): BASELINE = os.path.abspath(a.split("=", 1)[1])
     counts = parse(args[0])
     byflag = collections.Counter(); byfile = collections.Counter()
     for k, n in counts.items():
@@ -72,6 +78,11 @@ def main():
         better = sum(base.get(k, 0) - counts.get(k, 0) for k in base if counts.get(k, 0) < base[k])
         for k, (b, n) in sorted(worse.items()): print(f"NEW  {k}: {b} -> {n}")
         print(f"{sum(counts.values())} warnings (baseline {sum(base.values())}); {len(worse)} regressions, {better} fixed")
+        if better and not worse:
+            # Not a failure (a fix must never turn CI red), but a lowered count left in the baseline lets the
+            # same number of warnings come back unnoticed: lower it in the same change.
+            print(f"tighten the baseline: tools/warning_gate.py {args[0]} --update"
+                  + ("" if BASELINE.endswith(os.sep + "warnings_baseline.json") else f" --baseline={os.path.relpath(BASELINE, ROOT)}"))
         sys.exit(1 if worse else 0)
     print(f"{sum(counts.values())} warnings in {len(byfile)} files")
     for flag, n in byflag.most_common(): print(f"  {n:4d} {flag}")
