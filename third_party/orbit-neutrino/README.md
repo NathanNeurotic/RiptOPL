@@ -108,8 +108,12 @@ watch list of the full 1,216 bytes: 50 snapshots a second, 0.1 % of the frames m
 listener stood in for xeRAbora, so an unlock has not been seen, and NULD's unlock box did not show in this game.
 
 v1.9.0-beta6 on the same console and with the same listener: Jackie Chan Adventures from UDPFS Files for 8 minutes, 6 of
-23,200 snapshots missing, and Kingdom Hearts (SLUS_203.70) from a USB drive for 9 minutes, none of 33,020 missing. In
-both, the listener's test unlock reached the agent, the controller worked and the in-game reset left the game at once.
-Kingdom Hearts stood still near the end of its opening film, without tracking too: its films need more speed than USB has
-on a PS2 ([Neutrino issue 302](https://github.com/ps2max32/neutrino/issues/302)). Hit & Run from USB stayed black: this
-PS2 has an MX4SIO adapter in slot 2, see [docs/MX4SIO.md](../../docs/MX4SIO.md).
+23,200 snapshots missing, then with the finished kit for 5 minutes, none of 14,100 missing; Kingdom Hearts (SLUS_203.70)
+from a USB drive for 9 minutes, none of 33,020 missing. Each time the listener's test unlock reached the agent, the
+controller worked and the in-game reset left the game at once.
+
+Three games did not run from USB there. Kingdom Hearts freezes in its opening film, with and without tracking, and on
+RiptOPL's own core from a second drive of the same model too: the drive stops answering after three to six minutes of
+reading without a pause, and no restart by software brought it back. Dirge of Cerberus (SLUS_214.19) stayed black at the
+start once, from the first drive; not repeated. Hit & Run stays black: this PS2 has an MX4SIO adapter in slot 2, see
+[docs/MX4SIO.md](../../docs/MX4SIO.md).
