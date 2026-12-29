@@ -174,7 +174,7 @@ typedef struct
     int qb;           // -qb (quick-boot)
     int dbc;          // -dbc (debug colors)
     int logo;         // -logo (PS2 logo)
-    int dev9;         // 0=default (omit), 1=-dev9=hide, 2=-dev9=share (Neutrino v1.9.0-beta6+)
+    int dev9;         // 0=default (omit), 1=-dev9=hide, 2=-dev9=share (Neutrino v1.9.0-beta6+), 3=-dev9=online (masoodskio's)
     int logUdp;       // -log=udp (Neutrino v1.9.0-beta6+)
     char cwd[256];    // -cwd=
     char cfg[256];    // -cfg=

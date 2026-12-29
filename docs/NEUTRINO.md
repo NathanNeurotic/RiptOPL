@@ -433,9 +433,25 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
   automatically and the old `-hdd` driver variants were removed. On earlier Neutrino builds that still ship
   `bsd-udpfs-hdd.toml` or `bsd-udpbd-hdd.toml` (such as beta5), RiptOPL switches to `-bsd=udpfs-hdd -bsdfs=no`
   or `-bsd=udpbd-hdd` automatically.
-- **DEV9 Access (`-dev9=hide|share`)** and **UDP Log (`-log=udp`)** also have dedicated rows with hints
+- **DEV9 Access (`-dev9=hide|share|online`)** and **UDP Log (`-log=udp`)** also have dedicated rows with hints
   inside **Neutrino Launch Args** for Neutrino v1.9.0-beta6+. Per-game **Default** keeps the global
   arguments. To log only selected games, leave global UDP Log **Off** and turn it **On** for those games.
+
+### Online play over UDPFS (experimental)
+
+With **DEV9 Access** on **Online**, a game that runs over UDPFS can use the network adapter for its own online
+play. This needs [masoodskio's Neutrino](https://github.com/masoodskio/neutrino/releases) (v1.8.0-online.6 or
+newer), a fork that has the drivers for it. RiptOPL does not come with it, and official Neutrino stops with an
+error when it gets `-dev9=online`.
+
+1. Copy that Neutrino's folder to your device and choose its `neutrino.elf` as **Neutrino Path** in
+   **Settings → PS2 Games → Neutrino**.
+2. Set **DEV9 Access** to **Online** in the game's Neutrino Launch Args. The same row in the global Launch Args
+   switches it on for every game, also for those that never go online.
+3. In the game's own network setup, give the PS2 a **different** IP address than the one in **Settings →
+   Network**: Neutrino keeps using that one to read the game.
+
+RiptOPL's own core has an experimental online play of its own for UDPFS: **Online Play (UDPFS)**.
 
 ### Automatic `-elf=` (enabled by default)
 

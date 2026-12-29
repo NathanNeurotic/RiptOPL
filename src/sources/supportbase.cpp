@@ -2956,6 +2956,8 @@ void neutrinoArgsParse(const char *in, neutrino_args_t *na)
             na->dev9 = 1;
         } else if (strcmp(tok, "-dev9=share") == 0) {
             na->dev9 = 2;
+        } else if (strcmp(tok, "-dev9=online") == 0) {
+            na->dev9 = 3;
         } else if (strcmp(tok, "-log=udp") == 0) {
             na->logUdp = 1;
         } else if (strncmp(tok, "-cwd=", 5) == 0) {
@@ -2993,6 +2995,8 @@ int neutrinoArgsAssemble(const neutrino_args_t *na, char *out, int outSize)
         ok &= naAppend(out, outSize, "-dev9=hide");
     else if (na->dev9 == 2)
         ok &= naAppend(out, outSize, "-dev9=share");
+    else if (na->dev9 == 3)
+        ok &= naAppend(out, outSize, "-dev9=online");
     if (na->logUdp)
         ok &= naAppend(out, outSize, "-log=udp");
     if (na->cwd[0])
