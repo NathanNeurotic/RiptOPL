@@ -15,9 +15,9 @@ translations:
   MODE7: Modo 7
   ENABLEIMAGE: Imagen de trucos PS2RD
   HINT_ENABLEIMAGE: Aplica un parche .img precompilado de PS2RD a tu juego.
-  UDPBD_GAMES: UDPBD Games
+  UDPBD_GAMES: Juegos UDPBD
   MMCE: MMCE
-  MMCE_GAMES: MMCE Games
+  MMCE_GAMES: Juegos MMCE
   MMCEMODE: Modo de inicio MMCE
   MMCE_PREFIX: Ruta de prefijo MMCE
   MMCE_SLOT: Ranura MMCE
@@ -129,7 +129,7 @@ translations:
   "DEBUG": "Colores de depuración"
   "COVERART": "Carátula"
   "IP_ADDRESS_TYPE_DHCP": "DHCP"
-  "PORT": "Port"
+  "PORT": "Puerto"
   "ADDR_TYPE_IP": "IP"
   "ADDR_TYPE_NETBIOS": "NetBIOS"
   "ENABLE_WRITE": "Operaciones de escritura"
@@ -585,7 +585,7 @@ translations:
   CAD_ONE_GAME: '%d juego en la cuenta'
   CAD_PAIR: Inicia sesión en Caduceus y empareja ART/CADUCEUS.KEY en tu recurso compartido SMB.
   CAD_PAIR_UDPFS: No se puede contactar con Caduceus. Empareja ART/CADUCEUS.KEY en la carpeta que comparte PS2-Servers y pon la IP del compañero RA.
-  CAD_POINTS: '%d pts  |  %s'
+  CAD_POINTS: '%d puntos  |  %s'
   CAD_PROGRESS: '%d / %d conseguidos  |  %s'
   CAD_UDPFS_IMG: 'El navegador de Caduceus necesita SMB o UDPFS Archivos: UDPFS IMG no tiene carpeta compartida para su clave.'
   CAD_UNKNOWN_GAME: Este juego no está en el catálogo de Caduceus. Actualiza el catálogo en el PC.
@@ -1073,6 +1073,8 @@ translations:
   HINT_SHOW_TEMPERATURE: "Muestra la temperatura de la consola (sensor del controlador CD/DVD) en el menú Start y donde el tema la coloque. Algunas consolas no la indican."
   MODE10: "Modo 10"
   HINT_MODE10: "Solo Neutrino -- lecturas de disco rápidas (-gc=0). Puede ayudar a juegos que van a tirones o cargan lento"
+  SHOW_CLOCK: "Reloj en el menú principal"
+  HINT_SHOW_CLOCK: "Muestra la fecha y la hora en el menú principal. Usa la zona de Fecha y hora. Los temas lo colocan con un elemento DateTimeText."
   SHOW_CLOCK_MENUS: "Reloj"
   HINT_SHOW_CLOCK_MENUS: "Muestra la hora en el menú Start, y la fecha y la hora en el menú principal donde el tema las coloque (DateTimeText). Usa la zona de Fecha y hora."
   LANG_CACHE_ASK: "¿Guardar una copia local de este idioma para usarlo sin conexión?"
@@ -1085,6 +1087,8 @@ translations:
   HINT_PANEL_OPACITY: "Lo sólidos que son los recuadros detrás de menús y listas. Más bajo deja ver el fondo."
   POPS_UDPFS_NET_ERR_IO: "Error al escribir la configuración de red UDPFS de POPSTARTER en la tarjeta de memoria."
   LAUNCH_NEUTRINO_DISC: "Iniciar disco con Neutrino"
+  DISC_NEUTRINO: "Neutrino"
+  DISC_NEUTRINO_ESR: "Neutrino (ESR)"
   DISC_NEUTRINO_MISSING: "No se encontró Neutrino. Instala el paquete completo o pon la Ruta del ELF de Neutrino."
   DISC_ESR_RUNTIME: "Faltan archivos de ESR. Instala el paquete completo y actualizado de Neutrino, con los tres módulos ESR."
   DISC_NEUTRINO_ARGS: "Los argumentos del disco chocan con el modo óptico o son demasiado largos. Revisa Configuración principal > Juegos de PS2 > Neutrino."
@@ -1139,6 +1143,17 @@ translations:
   EMBER_MMCE_GAMEID: "GameID de Ember a MMCE"
   HINT_EMBER_MMCE_GAMEID: "Los juegos de Ember también envían su GameID a las tarjetas MMCE elegidas en Enviar GameID al iniciar, que cambian entonces a la tarjeta de memoria de ese juego. No hace falta mientras Ember guarde en sus propios archivos de tarjeta."
   NEUTRINO_VMC_SLOT2: "Neutrino no puede usar una VMC en la ranura 2 -- se inicia sin ella."
+  ONLINE_PLAY: "Juego en línea (UDPFS)"
+  HINT_ONLINE_PLAY: "Experimental. Activado: este juego puede usar el adaptador de red para su propio juego en línea mientras se ejecuta sobre UDPFS con el núcleo OPL. Desactivado: no encuentra ningún adaptador de red. Por defecto sigue Configuración principal > Red > Servidor."
+  HINT_ONLINE_PLAY_GLOBAL: "Experimental. Activado: los juegos UDPFS con el núcleo OPL pueden usar el adaptador de red para su propio juego en línea, lo que consume algo de memoria del IOP. Desactivado: no encuentran ningún adaptador de red. Cada juego puede elegir por sí mismo."
+  APPS_HIDE_MULTIDISC: "Ocultar aplicaciones multidisco (disco 2+)"
+  HINT_APPS_HIDE_MULTIDISC: "Oculta las aplicaciones cuyo título contiene Disco 2 o un disco superior (como los discos extra ELF de PS1 de POPSTARTER). Solo afecta a la lista de aplicaciones."
+  NARGS_DEV9: "Acceso DEV9 (-dev9)"
+  HINT_NARGS_DEV9: "Controla lo que el juego ve de DEV9 (HDD y red) en Neutrino v1.9.0-beta6+. Por defecto: ocultar (o compartir con un HDD virtual). Compartir: permite que un juego de HDD interno use la red o que un juego de red use el HDD."
+  NARGS_DEV9_HIDE: "Ocultar"
+  NARGS_DEV9_SHARE: "Compartir"
+  NARGS_LOG_UDP: "Registro UDP (-log=udp)"
+  HINT_NARGS_LOG_UDP: "Difunde el registro de inicio de Neutrino por UDP en el puerto 18194 (v1.9.0-beta6+). Por defecto sigue el ajuste global de este juego."
   EMBER_DEINTERLACE: "Desentrelazado de Ember"
   HINT_EMBER_DEINTERLACE: "Cómo se ven las pantallas 480i de los juegos de PS1 cuando el Modo de imagen de Ember es 480p. Blend: suave y fluido. Weave: cada línea tal cual, pero el movimiento se dentea. Progressive (Ember 0.81): lo más nítido; usa Blend si un juego tiene problemas."
   EMBER_DEFLICKER: "Antiparpadeo de Ember"
