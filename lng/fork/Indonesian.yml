@@ -127,12 +127,10 @@ translations:
   "MENU": "Menu"
   "APPS": "Aplikasi"
   "DEBUG": "Warna Debug"
-  "COVERART": "Gambar Sampul"
   "IP_ADDRESS_TYPE_DHCP": "DHCP"
   "PORT": "Port"
   "ADDR_TYPE_IP": "IP"
   "ADDR_TYPE_NETBIOS": "NetBIOS"
-  "ENABLE_WRITE": "Operasi Tulis"
   "MODE1": "Mode 1"
   "MODE2": "Mode 2"
   "MODE3": "Mode 3"
@@ -1099,6 +1097,8 @@ translations:
   HINT_SHOW_TEMPERATURE: "Menampilkan suhu konsol (sensor pengendali CD/DVD) di menu Start dan di tempat yang diatur tema. Beberapa konsol tidak melaporkannya."
   MODE10: "Mode 10"
   HINT_MODE10: "Hanya Neutrino -- pembacaan disc cepat (-gc=0). Dapat membantu game yang tersendat atau lambat dimuat"
+  SHOW_CLOCK: "Jam di Menu Utama"
+  HINT_SHOW_CLOCK: "Menampilkan tanggal dan jam di menu utama. Menggunakan zona waktu dari Tanggal dan Jam. Tema menempatkannya dengan elemen DateTimeText."
   SHOW_CLOCK_MENUS: "Jam"
   HINT_SHOW_CLOCK_MENUS: "Menampilkan jam di menu Start, serta tanggal dan jam di menu utama di tempat yang diatur tema (DateTimeText). Memakai zona dari Tanggal dan waktu."
   LANG_CACHE_ASK: "Simpan salinan lokal bahasa ini untuk dipakai tanpa jaringan?"
@@ -1110,6 +1110,8 @@ translations:
   PANEL_OPACITY: "Kepekatan kotak menu"
   HINT_PANEL_OPACITY: "Seberapa pekat kotak di belakang menu dan daftar. Nilai rendah membuat latar terlihat."
   POPS_UDPFS_NET_ERR_IO: "Kesalahan saat menulis pengaturan jaringan UDPFS POPSTARTER ke kartu memori."
+  DISC_NEUTRINO: "Neutrino"
+  DISC_NEUTRINO_ESR: "Neutrino (ESR)"
   LAUNCH_NEUTRINO_DISC: "Luncurkan disc dengan Neutrino"
   DISC_NEUTRINO_MISSING: "Neutrino tidak ditemukan. Pasang paket lengkap atau atur Path ELF Neutrino."
   DISC_ESR_RUNTIME: "Berkas ESR tidak lengkap. Pasang paket Neutrino terbaru yang lengkap, termasuk ketiga modul ESR."
@@ -1157,8 +1159,17 @@ translations:
   NEUTRINO_DRIVE_LEFT_OUT: "Game dimulai tanpa file HDD virtual ini. File itu harus berada di perangkat yang sama dengan game, dan perangkat itu tidak boleh HDD internal, SMB, atau NFS."
   NEUTRINO_HDD: "HDD Virtual"
   HINT_NEUTRINO_HDD: "Memberi game ini hard drive PS2, untuk sedikit game yang memakainya: file HDD/hdd0.img di perangkat tempat game itu berada. Jika tidak ada, RiptOPL menawarkan untuk membuatnya (tidak di MMCE). Tidak bisa di HDD internal, SMB, atau NFS."
-# Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
-# OPL language pack strings too; see lng/README.md.
+  ONLINE_PLAY: "Main Online (UDPFS)"
+  HINT_ONLINE_PLAY: "Eksperimental. Aktif: game ini dapat menggunakan adaptor jaringan untuk main online-nya sendiri saat berjalan melalui UDPFS di inti OPL. Nonaktif: tidak menemukan adaptor jaringan. Default mengikuti Pengaturan > Jaringan > Server."
+  HINT_ONLINE_PLAY_GLOBAL: "Eksperimental. Aktif: game UDPFS di inti OPL dapat menggunakan adaptor jaringan untuk main online mereka sendiri, yang memakai sebagian memori IOP. Nonaktif: tidak menemukan adaptor jaringan. Setiap game dapat memilih sendiri."
+  APPS_HIDE_MULTIDISC: "Sembunyikan Aplikasi Multi-Disk (Disc 2+)"
+  HINT_APPS_HIDE_MULTIDISC: "Menyembunyikan aplikasi yang judulnya mengandung Disc 2 atau lebih tinggi (seperti disk ELF PS1 tambahan POPSTARTER). Hanya memengaruhi daftar Aplikasi."
+  NARGS_DEV9: "Akses DEV9 (-dev9)"
+  HINT_NARGS_DEV9: "Mengontrol apa yang dilihat game dari DEV9 (HDD dan jaringan) di Neutrino v1.9.0-beta6+. Default: sembunyikan (atau bagikan dengan HDD virtual). Bagikan: mengizinkan game HDD internal memakai jaringan, atau game jaringan memakai HDD."
+  NARGS_DEV9_HIDE: "Sembunyikan"
+  NARGS_DEV9_SHARE: "Bagikan"
+  NARGS_LOG_UDP: "Log UDP (-log=udp)"
+  HINT_NARGS_LOG_UDP: "Mengirim log boot Neutrino di port UDP 18194 (v1.9.0-beta6+). Default mengikuti pengaturan global untuk game ini."
   EMBER_DEINTERLACE: "Deinterlacing Ember"
   HINT_EMBER_DEINTERLACE: "Cara layar 480i game PS1 ditampilkan saat Mode tampilan Ember 480p. Blend: lembut dan mulus. Weave: tiap garis apa adanya, tetapi gerakan jadi bergerigi. Progressive (Ember 0.81): paling tajam; pakai Blend untuk game yang bermasalah dengannya."
   EMBER_DEFLICKER: "Anti-kedip Ember"
@@ -1172,6 +1183,8 @@ translations:
   HINT_EMBER_EXIT_PATH: "Yang dijalankan Exit Game di menu Ember: path lengkap sebuah ELF, misalnya mc0:/APPS/RIPTOPL.ELF. Kosong: browser PS2. Huruf besar dan kecil dibedakan di memory card."
   EMBER_DEBUG: "Log awal Ember"
   HINT_EMBER_DEBUG: "Hidup: Ember menampilkan log awalnya di TV. Berguna saat melaporkan masalah."
+# Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
+# OPL language pack strings too; see lng/README.md.
 overrides:
   ERROR_SAVING_SETTINGS: Error menyimpan pengaturan!
   SETTINGS: Pengaturan
