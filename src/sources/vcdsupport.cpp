@@ -2953,9 +2953,8 @@ int vcdWritePopsUdpfsNet(const vcd_pops_udpfs_t *cfg)
                       cfg->ps2Ip[0], cfg->ps2Ip[1], cfg->ps2Ip[2], cfg->ps2Ip[3],
                       cfg->mask[0], cfg->mask[1], cfg->mask[2], cfg->mask[3],
                       cfg->gateway[0], cfg->gateway[1], cfg->gateway[2], cfg->gateway[3]);
-    // An empty server file explicitly selects discovery and shadows lower cards.
-    len[1] = vcdUdpfsAddress(cfg->server) == 0 ? 0 :
-                                                 snprintf(buf[1], sizeof(buf[1]), "%d.%d.%d.%d\n", cfg->server[0], cfg->server[1], cfg->server[2], cfg->server[3]);
+    // 0.0.0.0 selects discovery. An empty file would not: the driver skips it and takes the other card's server.
+    len[1] = snprintf(buf[1], sizeof(buf[1]), "%d.%d.%d.%d\n", cfg->server[0], cfg->server[1], cfg->server[2], cfg->server[3]);
     for (int i = 0; i < 2; i++) {
         oldSize[i] = vcdReadNetFile(paths[i], oldData[i], sizeof(oldData[i]));
         if (oldSize[i] < -1)

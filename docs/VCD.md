@@ -427,7 +427,7 @@ RetroGEM barcode; name the file `SLUS_123.45.Title.cue` if you want the ID shown
 | Optional file in the game's POPS folder | MC destination | Contents |
 | --- | --- | --- |
 | `IPCONFIG.DAT` | `mc?:/SYS-CONF/IPCONFIG.DAT` | PS2 IP, netmask, optional gateway |
-| `UDPFSCONFIG.DAT` | `mc?:/SYS-CONF/UDPFSCONFIG.DAT` | Server IP; absent/empty selects discovery |
+| `UDPFSCONFIG.DAT` | `mc?:/SYS-CONF/UDPFSCONFIG.DAT` | Server IP. `0.0.0.0`, or no file on either card, selects discovery; an empty file is skipped, so the other card's counts |
 
 Edit the supplied DAT examples for your LAN. Before launch, each file is checked
 independently: an existing copy on either MC is preserved; a missing file is
