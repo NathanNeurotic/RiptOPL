@@ -2160,6 +2160,13 @@ int guiDrawBGSettings(void)
 
 static void guiSetAudioSettingsState(void)
 {
+    // One row changes per call: send audsrv only the volume that moved, and look for music only
+    // when the music switch or its path did (a volume arrow must not retry a missing track).
+    const int sfx = gEnableSFX, bootSnd = gEnableBootSND, bgm = gEnableBGM;
+    const int sfxVolume = gSFXVolume, bootSndVolume = gBootSndVolume, bgmVolume = gBGMVolume;
+    char bgmPath[sizeof(gDefaultBGMPath)];
+    memcpy(bgmPath, gDefaultBGMPath, sizeof(bgmPath));
+
     diaGetInt(diaAudioConfig, CFG_SFX, &gEnableSFX);
     diaGetInt(diaAudioConfig, CFG_BOOT_SND, &gEnableBootSND);
     diaGetInt(diaAudioConfig, CFG_BGM, &gEnableBGM);
@@ -2167,15 +2174,22 @@ static void guiSetAudioSettingsState(void)
     diaGetInt(diaAudioConfig, CFG_BOOT_SND_VOLUME, &gBootSndVolume);
     diaGetInt(diaAudioConfig, CFG_BGM_VOLUME, &gBGMVolume);
     diaGetString(diaAudioConfig, CFG_DEFAULT_BGM_PATH, gDefaultBGMPath, sizeof(gDefaultBGMPath));
+    int audioStarted = 0;
     if (gEnableSFX || gEnableBootSND || gEnableBGM) {
-        audioInit();
+        audioStarted = audioInit();
         if (gEnableSFX && !sfxIsLoaded())
             sfxInit(0);
     }
-    bgmInvalidateDefault();
-    audioSetVolume();
+    const bool music = gEnableBGM != bgm || strcmp(gDefaultBGMPath, bgmPath) != 0;
+    if (music)
+        bgmInvalidateDefault();
+    // A switch changed: every volume is sent (audioSetVolume also sends them all after an audsrv start).
+    const bool toggled = gEnableSFX != sfx || gEnableBootSND != bootSnd || gEnableBGM != bgm;
+    audioSetVolume(toggled || gSFXVolume != sfxVolume, toggled || gBootSndVolume != bootSndVolume,
+                   toggled || gBGMVolume != bgmVolume);
 
-    if (gEnableBGM && !isBgmPlaying())
+    // and when audsrv has just come up, as music cannot have started without it
+    if ((music || audioStarted) && gEnableBGM && !isBgmPlaying())
         bgmStart();
 }
 

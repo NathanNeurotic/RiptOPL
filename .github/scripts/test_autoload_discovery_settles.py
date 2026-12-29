@@ -20,8 +20,13 @@ program = r"""
 #include <string.h>
 static int gEnableMX4SIO, mx4sioModLoaded, iUSBModLoaded, bdmAutoLaunch;
 static int mx4sioSecondProbeDone, usbSecondProbeDone;
-static int slept_us, refreshes, scans, ready, usb_ready_at, opens, closes;
+static int slept_us, refreshes, scans, ready, usb_ready_at, opens, closes, loaded_before_us;
+typedef unsigned int u32;
+typedef unsigned long long u64;
 #define BDM_TYPE_SDC 1
+#define kBUSCLK 147456000
+static u64 iUSBModLoadedAt;
+static u64 GetTimerSystemTime(void) { return (u64)(slept_us + loaded_before_us) * (kBUSCLK / 1000) / 1000; }
 static int bdmGetDeviceRootByType(int type, char *root, unsigned int size) {
     assert(type == BDM_TYPE_SDC && size >= 8);
     (void)root;
@@ -42,7 +47,9 @@ static void run(void) {
 int main(int argc, char **argv) {
     ready = argc > 1;
     usb_ready_at = !ready ? -1 : !strcmp(argv[1], "late") ? 900000 : 0;
-    int expected_delay = !ready ? 2600000 : usb_ready_at ? usb_ready_at : 600000;
+    /* "early": USBMASS_BD loaded 700 ms before this pass (the boot resolver), so no floor is left */
+    loaded_before_us = ready && !strcmp(argv[1], "early") ? 700000 : 0;
+    int expected_delay = !ready ? 2600000 : usb_ready_at ? usb_ready_at : loaded_before_us ? 0 : 600000;
     int expected_opens = !ready ? 20 : usb_ready_at / 100000 + 1;
     int expected_refreshes = ready ? 1 : 2;
     gEnableMX4SIO = mx4sioModLoaded = iUSBModLoaded = bdmAutoLaunch = 1;
@@ -66,5 +73,5 @@ with tempfile.TemporaryDirectory() as temp:
     exe = Path(temp) / "settles.exe"
     cfile.write_text(program, encoding="utf-8")
     subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Wextra", "-Werror", str(cfile), "-o", str(exe)], check=True, timeout=30)
-    for args in ([], ["ready"], ["late"]):
+    for args in ([], ["ready"], ["late"], ["early"]):
         subprocess.run([str(exe), *args], check=True, timeout=10)

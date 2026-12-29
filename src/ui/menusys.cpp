@@ -2095,42 +2095,6 @@ void menuResetPageStarts(void)
     }
 }
 
-void submenuRebuildCache(submenu_list_t *submenu)
-{
-    while (submenu) {
-        int *newId = NULL;
-        int *newUid = NULL;
-        int count = gTheme != NULL ? gTheme->gameCacheCount : 0;
-
-        if (count > 0 && (size_t)count <= (size_t)-1 / sizeof(int)) {
-            size_t bytes = (size_t)count * sizeof(int);
-            newId = static_cast<int *>(malloc(bytes));
-            if (newId != NULL)
-                newUid = static_cast<int *>(malloc(bytes));
-            if (newId != NULL && newUid != NULL) {
-                memset(newId, -1, bytes);
-                memset(newUid, -1, bytes);
-            } else {
-                // A half-allocated pair cannot be indexed safely by the renderer.
-                free(newId);
-                free(newUid);
-                newId = NULL;
-                newUid = NULL;
-            }
-        }
-
-        // Drop arrays from the previous theme size even after allocation failure:
-        // retaining them could let the new theme index beyond their old capacity.
-        free(submenu->item.cache_id);
-        free(submenu->item.cache_uid);
-        submenu->item.cache_id = newId;
-        submenu->item.cache_uid = newUid;
-        submenu->item.cache_count = newId != NULL ? count : 0;
-        submenu->item.cache_gen = newId != NULL ? gTheme->artGeneration : 0;
-        submenu = submenu->next;
-    }
-}
-
 // True once the global menu list contains a registered device/mode tab (returns menu != NULL).
 // initSupport uses the FALSE case to spot "user enabled the FIRST tab from the start menu",
 // where nothing would otherwise take them to it (#254).
@@ -2163,7 +2127,6 @@ static submenu_list_t *submenuAllocItem(int icon_id, char *text, int id, int tex
     it->item.raBadged = 0;
     it->item.raText = NULL;
 #endif
-    submenuRebuildCache(it);
 
     return it;
 }

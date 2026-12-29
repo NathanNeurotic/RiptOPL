@@ -404,6 +404,10 @@ void MmceSlotState::probePresence(bool poll)
             present = 0;
             ps1Scanned = 0; // even a peer-slot presence probe must retire reuse eligibility
             ps2Scanned = 0;
+            // and the retry budgets: the next card's first reads are not retries (mmceLastPassWasRetry)
+            ps1ScanFailed = 0;
+            ps1ScanRetries = 0;
+            isoScanRetries = 0;
             prefix[0] = '\0';
         } else {
             // Still present. Rebuild prefix from CURRENT gMMCEPrefix so prefix changes apply immediately.
@@ -708,8 +712,10 @@ int MmceSource::needsUpdate(item_list_t *itemList)
 {
     MmceSlotState *slot = mmceSlotStateOf(itemList);
     char path[256];
-    int result = 0;
+    int result = 0, retry = 0; // retry: a list that failed to read is read again (bits as retryPass)
     struct stat st;
+
+    slot->retryPass = 0;
 
     slot->probePresence(true);
     if (slot->slotIndex == 0) {
@@ -775,10 +781,12 @@ int MmceSource::needsUpdate(item_list_t *itemList)
         if (slot->ps1ScanFailed && slot->ps1ScanRetries < MMCE_VCD_SCAN_RETRY_MAX) {
             slot->ps1ScanRetries++;
             itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
-            result = 1;
+            retry |= 1;
         }
-        if (host::library().viewActive(itemList->mode) == LIB_VIEW_PS1)
-            return result;
+        if (host::library().viewActive(itemList->mode) == LIB_VIEW_PS1) {
+            slot->retryPass = result ? 0 : retry;
+            return result || retry;
+        }
     }
     /* A Favourites-triggered retry can be queued while this page shows ISO. */
     if (slot->ps1ScanFailed && slot->ps1ScanRetries < MMCE_VCD_SCAN_RETRY_MAX &&
@@ -786,7 +794,7 @@ int MmceSource::needsUpdate(item_list_t *itemList)
         host::library().viewActive(itemList->mode) != LIB_VIEW_MIXED) {
         slot->ps1ScanRetries++;
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
-        result = 1;
+        retry |= 1;
     }
 
     // A card whose ISO list has not been read yet is rescanned, but only so many times: with CD and
@@ -799,8 +807,10 @@ int MmceSource::needsUpdate(item_list_t *itemList)
     else {
         itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         if (slot->isoScanRetries < MMCE_VCD_SCAN_RETRY_MAX) {
-            slot->isoScanRetries++;
-            result = 1;
+            if (slot->isoScanRetries++ > 0)
+                retry |= 2; // the first one is the card's first read since it came in or was changed
+            else
+                result = 1;
         }
     }
 
@@ -846,7 +856,16 @@ int MmceSource::needsUpdate(item_list_t *itemList)
         }
     }
 
-    return result;
+    // bit 2: the CD/DVD list was unread when the pass started, so a pass that reads it is not spared
+    slot->retryPass = result || !retry ? 0 : retry | (slot->ulSizePrev == -2 ? 4 : 0);
+    return result || retry;
+}
+
+int mmceLastPassWasRetry(item_list_t *itemList)
+{
+    const MmceSlotState *slot = mmceSlotStateOf(itemList);
+    return slot->retryPass != 0 && slot->prefix[0] != '\0' && (!(slot->retryPass & 1) || slot->ps1ScanFailed) &&
+           (!(slot->retryPass & 6) || slot->ulSizePrev == -2);
 }
 
 int MmceSource::update(item_list_t *itemList)

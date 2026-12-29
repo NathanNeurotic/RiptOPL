@@ -934,6 +934,7 @@ int EthSource::needsUpdate(item_list_t *itemList)
     int result;
 
     result = 0;
+    gEthSupport.ps1RetryPass() = 0;
 
     // Explicit refresh/view changes re-arm recovery; failed background scans keep their budget.
     // A requested rebuild still records the CD/DVD folder times below. Returning before that left them
@@ -947,6 +948,7 @@ int EthSource::needsUpdate(item_list_t *itemList)
                gEthSupport.ps1ScanRetries() < ETH_PS1_SCAN_RETRY_MAX &&
                (host::library().listViewActive(itemList) == LIB_VIEW_PS1 || host::library().listViewActive(itemList) == LIB_VIEW_MIXED)) {
         gEthSupport.ps1ScanRetries()++;
+        gEthSupport.ps1RetryPass() = 1;
         return 1;
     } else if (gEthSupport.shareChosen() && (host::library().listViewActive(itemList) == LIB_VIEW_PS1))
         return 0;
@@ -979,6 +981,11 @@ int EthSource::needsUpdate(item_list_t *itemList)
     }
 
     return result;
+}
+
+int ethLastPassWasPs1Retry(void)
+{
+    return gEthSupport.ps1RetryPass() && gNetworkStartup == 0 && gEthSupport.ps1ScanFailed();
 }
 
 int EthSource::update(item_list_t *itemList)

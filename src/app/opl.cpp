@@ -433,20 +433,10 @@ void moduleUpdateMenuInternal(opl_io_module_t *mod, int themeChanged, int langCh
 
     menuHintsUnlock();
 
-    // refresh Cache
-    if (themeChanged) {
-        if (mod->subMenu) {
-            // Serialize the per-item cache_id/cache_uid array reallocation with rendering: this runs
-            // on the IO thread during a mid-session theme reload while the GUI thread draws the
-            // carousel THROUGH those arrays (read + write on enqueue). Unserialized, a draw racing
-            // the free()+malloc() wrote a fresh (index, uid) pair through a freed pointer into a
-            // NEIGHBOUR's reallocated array -- the permanent wrong-cover mapping.
-            guiLock();
-            submenuRebuildCache(mod->subMenu);
-            guiUnlock();
-        }
+    // The rows' art pairs need nothing here: a new theme load has a new artGeneration, and the draw
+    // path (cacheRowPairsReady) resets or grows a row's pairs the first time it draws it.
+    if (themeChanged)
         guiCheckNotifications(themeChanged, 0);
-    }
 }
 
 
@@ -996,7 +986,13 @@ void menuDeferredUpdate(void *data)
         // (an apps refresh calls loadFavourites), looping forever once favNeedsUpdate fires.
         // A BDM PS1 retry pass (only the PS1 folders re-read) cannot change APPS either. Without this,
         // each retry -- up to BDM_PS1_SCAN_RETRY_MAX per device -- re-walked every device's APPS folder.
-        int ps1RetryOnly = (curMode >= BDM_MODE && curMode <= BDM_MODE_LAST && bdmLastPassWasPs1Retry(mod->support));
+        // MMCE, SMB/NFS and UDPFS retries of a list that failed to read are spared the same way while the
+        // list still fails; one that now reads still rebuilds APPS, as the device may have been unreadable
+        // when APPS last looked at it.
+        int ps1RetryOnly = (curMode >= BDM_MODE && curMode <= BDM_MODE_LAST && bdmLastPassWasPs1Retry(mod->support)) ||
+                           (isMmceMode(curMode) && mmceLastPassWasRetry(mod->support)) ||
+                           (curMode == ETH_MODE && ethLastPassWasPs1Retry()) ||
+                           (curMode == UDPFS_MODE && udpfsLastPassWasPs1Retry());
         if (curMode != APP_MODE && curMode != FAV_MODE && !viewFlip && !ps1RetryOnly) {
             gShouldAppsUpdate = 1;
 

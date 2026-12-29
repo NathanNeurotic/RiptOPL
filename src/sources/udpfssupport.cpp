@@ -64,6 +64,7 @@ static int udpfsThemesScanned = 0;    // THM is registered once per active UDPFS
 static int udpfsLanguagesScanned = 0; // LNG uses the shared registry once its directory becomes readable
 static int udpfsPs1Scanned = 0;       // a PS1-view scan has reached the server this session; see udpfsNeedsUpdate
 static int udpfsPs1ScanRetries = 0;
+static int udpfsPs1RetryPass = 0;      // the last needsUpdate pass was only the retry of a failed PS1 scan
 constexpr int UDPFS_PS1_SCAN_RETRY_MAX = 15;
 // The share's spelling of ART: a case-sensitive server keeps "art" and "ART" apart. Resolved once per
 // session by udpfsDiscoverArtFolder, never per image.
@@ -665,6 +666,8 @@ int UdpfsSource::needsUpdate(item_list_t *itemList)
 {
     int result = 0;
 
+    udpfsPs1RetryPass = 0;
+
     // The initial update shares its root walk with folder setup. Later retries must
     // precede view-specific early returns, including the remembered PS1/Ember page.
     if (gUdpfsSupport.foldersCreated_)
@@ -698,11 +701,15 @@ int UdpfsSource::needsUpdate(item_list_t *itemList)
     // restored onto a remembered PS1 view (Remember Last Played on an Ember title) otherwise returned
     // here forever and stayed blank until the user toggled L3 (TwistedZeon, 09-29). MMCE and BDM
     // build that first list the same way (mmcePs1Scanned; bdmNeedsUpdate's connect pass).
+    // A spent retry means an answered scan already failed: a pass of the two lines below then reads only
+    // the PS1 list again. The first scan (no retry spent yet) is not one.
+    udpfsPs1RetryPass = udpfsPs1ScanRetries > 0;
     if (host::library().listViewActive(itemList) == LIB_VIEW_PS1)
         return !udpfsPs1Scanned && udpfsPs1ScanRetries < UDPFS_PS1_SCAN_RETRY_MAX;
     if (host::library().listViewActive(itemList) == LIB_VIEW_MIXED && !udpfsPs1Scanned &&
         udpfsPs1ScanRetries < UDPFS_PS1_SCAN_RETRY_MAX)
         return 1;
+    udpfsPs1RetryPass = 0;
 
     if (!gUdpfsSupport.isoScanned_)
         result = 1;
@@ -734,6 +741,11 @@ int UdpfsSource::needsUpdate(item_list_t *itemList)
     }
 
     return result;
+}
+
+int udpfsLastPassWasPs1Retry(void)
+{
+    return udpfsPs1RetryPass && udpfsIomanModLoaded && !udpfsPs1Scanned && !udpfsWaitingForServer;
 }
 
 int UdpfsSource::update(item_list_t *itemList)
@@ -795,11 +807,14 @@ int UdpfsSource::update(item_list_t *itemList)
     } else if (view == LIB_VIEW_ISO || view == LIB_VIEW_MIXED) {
         // Neutrino cannot launch USBExtreme parts. A failed scan keeps the last-good library.
         sbListCacheFirstRead(itemList->mode, GLC_UDPFS);
+        const int isoWasScanned = gUdpfsSupport.isoScanned_;
         if (sbReadList(&gUdpfsSupport.games_, udpfsPrefix, folderGetSub(itemList->mode), NULL, &gUdpfsSupport.gameCount_) < 0) {
             gUdpfsSupport.isoScanned_ = 0;
         } else {
             reached = 1;
             gUdpfsSupport.isoScanned_ = answeredBefore;
+            if (!isoWasScanned)
+                udpfsPs1RetryPass = 0; // a CD/DVD list that reads again rebuilds APPS
         }
     }
     // Only a readable CD/DVD scan proves the server answered. A share without those folders, or the PS1

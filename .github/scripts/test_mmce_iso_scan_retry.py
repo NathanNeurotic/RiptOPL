@@ -35,7 +35,9 @@ for where, needle in (('resetState', '    ulSizePrev = -2;\n    isoScanRetries =
                       ('card removal', '        slot->ps1ScanRetries = 0;\n        slot->isoScanRetries = 0;\n        slot->themesLoaded = 0;'),
                       ('Refresh/L3', '        slot->ps1ScanRetries = 0;\n        slot->isoScanRetries = 0;\n        slot->folderRetries = 0;'),
                       ('delete', 'slot->gameCount, id);\n    slot->ulSizePrev = -2;\n    slot->isoScanRetries = 0;'),
-                      ('rename', 'slot->gameCount, id, newName);\n    slot->ulSizePrev = -2;\n    slot->isoScanRetries = 0;')):
+                      ('rename', 'slot->gameCount, id, newName);\n    slot->ulSizePrev = -2;\n    slot->isoScanRetries = 0;'),
+                      # A peer slot's probe can see the removal first: the next card's first reads are not retries.
+                      ('peer-probe removal', '            ps1ScanFailed = 0;\n            ps1ScanRetries = 0;\n            isoScanRetries = 0;\n            prefix[0] = \'\\0\';')):
     if needle not in src:
         failures.append('isoScanRetries must be re-armed on %s' % where)
 
@@ -45,20 +47,26 @@ constexpr int MMCE_VCD_SCAN_RETRY_MAX = 15;
 #define MMCE_MODE_UPDATE_DELAY 0
 struct Slot { int ulSizePrev; unsigned char isoScanRetries; };
 struct List { int updateDelay; };
+static int lastRetry; // the pass was only a retry (Apps is not rebuilt for one): 2 for the ISO list
 static int poll(Slot *slot, List *itemList)
 {
-    int result = 0;
+    int result = 0, retry = 0;
 @BLOCK@
-    return result;
+    lastRetry = result ? 0 : retry;
+    return result || retry;
 }
 int main(void)
 {
     int bad = 0;
     Slot s = {-2, 0};
     List l = {-1};
-    int rescans = 0;
-    for (int i = 0; i < 100; i++)
+    int rescans = 0, retries = 0;
+    for (int i = 0; i < 100; i++) {
         rescans += poll(&s, &l);
+        retries += lastRetry == 2;
+        if (i == 0 && lastRetry) { printf("FAIL: the first read of a card counted as a retry (it must rebuild Apps)\n"); bad = 1; }
+    }
+    if (retries != MMCE_VCD_SCAN_RETRY_MAX - 1) { printf("FAIL: %d of the rescans were retries, want %d\n", retries, MMCE_VCD_SCAN_RETRY_MAX - 1); bad = 1; }
     if (rescans != MMCE_VCD_SCAN_RETRY_MAX) { printf("FAIL: an unreadable card was rescanned %d times in 100 polls, want %d\n", rescans, MMCE_VCD_SCAN_RETRY_MAX); bad = 1; }
     // Past the budget the card is still polled (folder dates, removal), it just stops rebuilding.
     l.updateDelay = -1;

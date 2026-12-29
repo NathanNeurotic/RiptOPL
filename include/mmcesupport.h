@@ -22,6 +22,9 @@ typedef struct
 item_list_t *mmceGetObject(int initOnly);
 item_list_t *mmceGetSlotObject(int slot, int initOnly);
 int mmceEnsurePs1List(item_list_t *itemList);
+// 1 when the pass just run on this MMCE page only read again lists that had failed to read, and they
+// still failed on a card that is still in: it cannot have changed APPS (menuDeferredUpdate).
+int mmceLastPassWasRetry(item_list_t *itemList);
 void mmceEnumerateDevices(int forceReinit);
 // Manual page activation queues the potentially blocking module load and card probe on the IO
 // worker instead of running them on the menu thread.
