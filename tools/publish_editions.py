@@ -435,10 +435,9 @@ def included_neutrino(options, neutrino):
     pin = json.loads(ORBIT_PIN.read_text(encoding="utf-8"))
     if neutrino != Path(pin["asset"]).stem:
         raise ValueError(f"RA kit carries {neutrino}, not the pinned NULD {pin['asset']}")
-    owner = pin["repository"].split("/", 1)[0]
     return (f"Included build: {neutrino} -- [NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}]"
-            f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']}) by [{owner}](https://github.com/{owner}), "
-            "based on Neutrino v1.8.0; it replaces upstream Neutrino in the RA kits.\n\n")
+            f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']}) by [danielnuld](https://github.com/danielnuld), "
+            f"based on Neutrino {pin['neutrino']}; it replaces upstream Neutrino in the RA kits. {pin.get('note', '')}".rstrip() + "\n\n")
 
 
 def channel_assets(edition, channel="rolling"):

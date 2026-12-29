@@ -778,7 +778,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Awalan menaruh "RA " sebelum nama. Akhiran menaruh " [RA]" sesudahnya. Keduanya menjaga urutan abjad.
   HINT_SMB_PORT: 'Port SMB PC. Windows, Samba, dan NAS memakai 445. PS2 Servers: port yang ditampilkan kartunya. Pilih, lalu tekan Segitiga untuk mengetik angkanya.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Peluncuran DVR memilih backend-nya sendiri. Hapus -bsd= dan -bsdfs= dari argumen Neutrino global dan per game.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino tidak melacak pencapaian untuk game HDD (HD Loader). Meluncurkan tanpa pencapaian. Core OPL melacaknya.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino tidak melacak pencapaian untuk game HDD (HD Loader), SMB, NFS. Meluncurkan tanpa pencapaian. Core OPL melacaknya.
   MMCE_GAMEID_CARD_WAIT: MMCE sedang menyiapkan memory card game ini (%d dtk). Game mulai saat selesai; START memulainya sekarang.
   POPS_FILES_MISSING: 'POPSTARTER memerlukan berkas POPS milik Sony dan ini hilang: %s (di %s%s). Tanpanya game menampilkan layar hitam. Tetap luncurkan?'
   SORT_AZ: A ke Z

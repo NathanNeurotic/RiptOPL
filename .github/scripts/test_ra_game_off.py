@@ -28,7 +28,7 @@ def function(source, signature):
 gated = {
     "src/sources/bdmlaunch.cpp": ["sbLoadWatchList(", "sbNeutrinoPrepareRA(", "raPopsPrepare("],
     "src/sources/hddsupport.cpp": ["sbLoadWatchList(", "sbNeutrinoPrepareRA("],
-    "src/sources/ethsupport.cpp": ["sbLoadWatchList("],
+    "src/sources/ethsupport.cpp": ["sbLoadWatchList(", "sbNeutrinoPrepareRA("],
     "src/sources/httpsupport.cpp": ["sbLoadWatchList("],
     "src/sources/udpfssupport.cpp": ["sbNeutrinoPrepareRA("],
     "src/sources/mmcesupport.cpp": ["sbLoadWatchList(", "sbNeutrinoPrepareRA("],

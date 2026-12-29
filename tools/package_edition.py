@@ -139,7 +139,7 @@ def stage_udpfsbd_config(destination):
     """Install config/bsd-udpfsbd.toml matching the bundled Neutrino's DEV9 schema.
 
     Neutrino >= v1.9.0-beta6 removed i_dev9_hidden.toml in favour of dev9_use = "net";
-    the pinned RA runtime (v1.8.0-based) still uses i_dev9_hidden.
+    an older pinned RA runtime still uses i_dev9_hidden.
     """
     text = (ROOT / "ship/neutrino/bsd-udpfsbd.toml").read_text(encoding="utf-8")
     config = destination / "config"
@@ -203,6 +203,8 @@ def stage_orbit(archive, destination, pin):
             raise ValueError(f"missing ORBIT runtime entry: {name}")
     if b"-ra=<file>" not in payload["neutrino.elf"]:
         raise ValueError("ORBIT loader lacks the expected RA handoff")
+    if payload.get("version.txt", b"").decode().strip() != pin["neutrino"]:
+        raise ValueError("ORBIT runtime is not built on the pinned Neutrino " + pin["neutrino"])
     for name, data in payload.items():
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -218,12 +220,12 @@ def stage_orbit(archive, destination, pin):
     (destination / "RA-EDITION-NEUTRINO.txt").write_text(
         "THIS neutrino/ FOLDER BELONGS TO THE RIPTOPL RETROACHIEVEMENTS EDITION.\n"
         "\n"
-        f"It is NULD's (formerly ORBIT) RA-Neutrino {pin['tag']}: Neutrino v1.8.0 with the achievement agent\n"
+        f"It is NULD's (formerly ORBIT) RA-Neutrino {pin['tag']}: Neutrino {pin['neutrino']} with the achievement agent\n"
         "(raagent.irx) adapted by RiptOPL for RAI1 and the original NULD i.LINK pair. It is NOT the standard RiptOPL Neutrino:\n"
         "keep this folder with the RA loader (APPS/APP_RIPTOPL-RA) and the standard one with the standard loader.\n"
         "\n"
         "Every Neutrino launch in the RA edition uses this runtime, so upstream changes made\n"
-        "after Neutrino v1.8.0 (including Neutrino cheats) are not available here.\n"
+        f"after Neutrino {pin['neutrino']} are not available here. {pin.get('note', '')}\n"
         "\n"
         f"NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}: https://github.com/{pin['repository']}/releases/tag/{pin['tag']}\n", encoding="utf-8")
 

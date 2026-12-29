@@ -752,7 +752,7 @@ translations:
   RA_BADGE_SUFFIX: Sufijo
   HINT_RA_BADGE_SUFFIX: Prefijo pone "RA " antes del nombre. Sufijo pone " [RA]" después. Ambos mantienen el orden alfabético.
   HINT_SMB_PORT: 'El puerto SMB del PC. Windows, Samba y un NAS usan 445. PS2 Servers: el puerto que muestra su tarjeta. Selecciónalo y pulsa Triángulo para escribir el número.'
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino no registra logros en juegos del HDD (HD Loader). Iniciando sin logros. El núcleo OPL sí los registra.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino no registra logros en juegos del HDD (HD Loader), SMB, NFS. Iniciando sin logros. El núcleo OPL sí los registra.
   MMCE_GAMEID_CARD_WAIT: La MMCE está preparando la Memory Card de este juego (%d s). El juego empieza cuando termine; START lo inicia ya.
   POPS_FILES_MISSING: 'POPSTARTER necesita los archivos POPS de Sony y faltan estos: %s (en %s%s). Sin ellos el juego muestra una pantalla negra. ¿Iniciar de todos modos?'
   SORT_AZ: De la A a la Z

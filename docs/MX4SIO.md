@@ -66,6 +66,9 @@ slot 2.
 
 The hook sits in `sio2man`. A game whose controller driver works the SIO2 by itself (`sio2d`,
 `dbcman`) goes past it, and a game started with Neutrino runs without it.
+*Hit & Run* stayed black on a PS2 with the adapter in slot 2 when started with the
+RetroAchievements kit's Neutrino beta 6. The multitap response is a possible cause.
+RiptOPL's own core has the workaround described above.
 
 ## Verification boundary
 

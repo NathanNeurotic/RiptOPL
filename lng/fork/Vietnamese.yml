@@ -801,7 +801,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Tiền tố đặt "RA " trước tên. Hậu tố đặt " [RA]" sau tên. Cả hai giữ thứ tự chữ cái.
   HINT_SMB_PORT: 'Cổng SMB của máy tính. Windows, Samba và NAS dùng 445. PS2 Servers: cổng hiện trên thẻ của nó. Chọn mục này, rồi nhấn Tam giác để nhập số.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Khởi chạy DVR tự chọn backend. Hãy bỏ -bsd= và -bsdfs= khỏi tham số Neutrino chung và riêng từng game.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino không theo dõi thành tích cho game HDD (HD Loader). Khởi chạy không có thành tích. Lõi OPL có theo dõi.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino không theo dõi thành tích cho game HDD (HD Loader), SMB, NFS. Khởi chạy không có thành tích. Lõi OPL có theo dõi.
   MMCE_GAMEID_CARD_WAIT: MMCE đang chuẩn bị thẻ nhớ cho game này (%d giây). Game bắt đầu khi xong; START để bắt đầu ngay.
   POPS_FILES_MISSING: 'POPSTARTER cần các tệp POPS của Sony và đang thiếu: %s (trong %s%s). Không có chúng game sẽ hiện màn hình đen. Vẫn khởi chạy?'
   SORT_AZ: A đến Z

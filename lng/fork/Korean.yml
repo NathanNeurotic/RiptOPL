@@ -753,7 +753,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: 앞에 붙이기는 이름 앞에 "RA "를, 뒤에 붙이기는 뒤에 " [RA]"를 붙입니다. 둘 다 가나다/알파벳 순서를 유지합니다.
   HINT_SMB_PORT: PC의 SMB 포트입니다. Windows, Samba, NAS는 445를 씁니다. PS2 Servers는 카드에 표시된 포트입니다. 선택 후 세모를 눌러 숫자를 입력하세요.
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR 실행은 백엔드를 스스로 고릅니다. Neutrino의 공통 및 게임별 인수에서 -bsd=와 -bsdfs=를 제거하세요.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino는 HDD(HD Loader) 게임의 업적을 기록하지 않습니다. 업적 없이 실행합니다. OPL 코어는 기록합니다.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino는 HDD(HD Loader), SMB, NFS 게임의 업적을 기록하지 않습니다. 업적 없이 실행합니다. OPL 코어는 기록합니다.
   MMCE_GAMEID_CARD_WAIT: MMCE가 이 게임의 메모리 카드를 준비하는 중입니다(%d초). 끝나면 게임이 시작되며, START로 지금 시작합니다.
   POPS_FILES_MISSING: 'POPSTARTER에는 소니의 POPS 파일이 필요한데 다음이 없습니다: %s(%s%s 안). 없으면 검은 화면만 나옵니다. 그래도 실행할까요?'
   SORT_AZ: A부터 Z

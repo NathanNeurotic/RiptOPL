@@ -752,7 +752,7 @@ translations:
   RA_BADGE_SUFFIX: Suffixe
   HINT_RA_BADGE_SUFFIX: Préfixe met "RA " avant le nom. Suffixe met " [RA]" après. Les deux gardent l'ordre alphabétique.
   HINT_SMB_PORT: 'Le port SMB du PC. Windows, Samba et un NAS utilisent 445. PS2 Servers : le port affiché sur sa carte. Sélectionnez-le puis appuyez sur Triangle pour saisir le numéro.'
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne suit pas les succès des jeux HDD (HD Loader). Lancement sans succès. Le cœur OPL les suit.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne suit pas les succès des jeux HDD (HD Loader), SMB, NFS. Lancement sans succès. Le cœur OPL les suit.
   MMCE_GAMEID_CARD_WAIT: La MMCE prépare la carte mémoire de ce jeu (%d s). Le jeu démarre ensuite ; START le lance tout de suite.
   POPS_FILES_MISSING: 'POPSTARTER a besoin des fichiers POPS de Sony et ceux-ci manquent : %s (dans %s%s). Sans eux le jeu affiche un écran noir. Lancer quand même ?'
   SORT_AZ: De A à Z

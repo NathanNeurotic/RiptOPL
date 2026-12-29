@@ -782,7 +782,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Ang Una magbutang ug "RA " sa unahan sa ngalan. Ang Ulahi magbutang ug " [RA]" sa ulahi niini. Pareho nga magpabilin ang alphabetical nga han-ay.
   HINT_SMB_PORT: 'Ang SMB port sa PC. Windows, Samba ug NAS naggamit ug 445. PS2 Servers: ang port nga gipakita sa card niini. Pilia kini, dayon pindota ang Triangle aron i-type ang numero.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Ang DVR launch mopili sa kaugalingong backend. Tangtanga ang -bsd= ug -bsdfs= sa global ug per-game nga Neutrino arguments.
-  RA_NEUTRINO_HDL_UNTRACKED: Ang Neutrino dili mosubay sa achievements para sa HDD (HD Loader) nga dula. Mag-launch nga walay achievements. Ang OPL core mosubay niini.
+  RA_NEUTRINO_HDL_UNTRACKED: Ang Neutrino dili mosubay sa achievements para sa HDD (HD Loader), SMB, NFS nga dula. Mag-launch nga walay achievements. Ang OPL core mosubay niini.
   MMCE_GAMEID_CARD_WAIT: Giandam sa MMCE ang memory card niini nga dula (%d s). Magsugod ang dula kung mahuman; ang START magsugod niini karon.
   POPS_FILES_MISSING: 'Kinahanglan sa POPSTARTER ang POPS files sa Sony ug kini nawala: %s (sa %s%s). Kung wala kini, itom nga screen ang dula. I-launch gihapon?'
   SORT_AZ: A hangtod Z

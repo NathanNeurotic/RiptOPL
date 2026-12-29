@@ -826,7 +826,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: ໜ້າຊື່ ໃສ່ "RA " ກ່ອນຊື່. ທ້າຍຊື່ ໃສ່ " [RA]" ຫຼັງຊື່. ທັງສອງຮັກສາລຳດັບຕາມຕົວອັກສອນ.
   HINT_SMB_PORT: 'ພອດ SMB ຂອງຄອມພິວເຕີ. Windows, Samba ແລະ NAS ໃຊ້ 445. PS2 Servers: ພອດທີ່ສະແດງໃນບັດຂອງມັນ. ເລືອກແລ້ວກົດສາມຫຼ່ຽມເພື່ອພິມຕົວເລກ.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: ການເປີດຈາກ DVR ເລືອກແບັກເອັນເອງ. ເອົາ -bsd= ແລະ -bsdfs= ອອກຈາກຄ່າ Neutrino ທົ່ວໄປ ແລະ ຂອງແຕ່ລະເກມ.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ບໍ່ຕິດຕາມຜົນງານສຳລັບເກມໃນຮາດດິດ (HD Loader). ເປີດໂດຍບໍ່ມີຜົນງານ. ແກນ OPL ຕິດຕາມໄດ້.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ບໍ່ຕິດຕາມຜົນງານສຳລັບເກມໃນຮາດດິດ (HD Loader), SMB, NFS. ເປີດໂດຍບໍ່ມີຜົນງານ. ແກນ OPL ຕິດຕາມໄດ້.
   MMCE_GAMEID_CARD_WAIT: MMCE ກຳລັງກຽມບັດຄວາມຈຳຂອງເກມນີ້ (%d ວິ). ເກມຈະເລີ່ມເມື່ອສຳເລັດ; START ເລີ່ມດຽວນີ້.
   POPS_FILES_MISSING: 'POPSTARTER ຕ້ອງການໄຟລ໌ POPS ຂອງ Sony ແລະ ຂາດໄຟລ໌ເຫຼົ່ານີ້: %s (ໃນ %s%s). ຖ້າບໍ່ມີ ເກມຈະສະແດງໜ້າຈໍດຳ. ເປີດຢູ່ບໍ?'
   SORT_AZ: A ຫາ Z

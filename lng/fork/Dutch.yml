@@ -820,7 +820,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Voorvoegsel zet "RA " voor de naam. Achtervoegsel zet " [RA]" erachter. Beide houden de alfabetische volgorde.
   HINT_SMB_PORT: 'De SMB-poort van de pc. Windows, Samba en een NAS gebruiken 445. PS2 Servers: de poort die zijn kaart toont. Selecteer hem en druk op Driehoek om het nummer te typen.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Een DVR-start kiest zijn eigen backend. Verwijder -bsd= en -bsdfs= uit de algemene en per-game Neutrino-argumenten.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino volgt geen prestaties voor HDD-games (HD Loader). Starten zonder prestaties. De OPL-core volgt ze wel.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino volgt geen prestaties voor HDD-games (HD Loader), SMB, NFS. Starten zonder prestaties. De OPL-core volgt ze wel.
   MMCE_GAMEID_CARD_WAIT: De MMCE maakt de memory card van deze game klaar (%d s). De game start als dat klaar is; START start hem nu.
   POPS_FILES_MISSING: 'POPSTARTER heeft de POPS-bestanden van Sony nodig en deze ontbreken: %s (in %s%s). Zonder deze toont de game een zwart scherm. Toch starten?'
   SORT_AZ: A tot Z

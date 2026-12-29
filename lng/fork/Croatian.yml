@@ -774,7 +774,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Prefiks stavlja "RA " ispred naziva. Sufiks stavlja " [RA]" iza njega. Oba zadržavaju abecedni redoslijed.
   HINT_SMB_PORT: 'SMB priključak računala. Windows, Samba i NAS koriste 445. PS2 Servers: priključak koji prikazuje njegova kartica. Odaberite ga, zatim pritisnite Trokut za unos broja.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR pokretanje bira vlastiti pozadinski sustav. Uklonite -bsd= i -bsdfs= iz globalnih argumenata Neutrina i argumenata po igri.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne prati postignuća za HDD (HD Loader) igre. Pokretanje bez postignuća. OPL jezgra ih prati.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne prati postignuća za HDD (HD Loader), SMB, NFS igre. Pokretanje bez postignuća. OPL jezgra ih prati.
   MMCE_GAMEID_CARD_WAIT: MMCE priprema memorijsku karticu ove igre (%d s). Igra se pokreće kada završi; START je pokreće odmah.
   POPS_FILES_MISSING: 'POPSTARTER treba Sonyjeve POPS datoteke, a ove nedostaju: %s (u %s%s). Bez njih igra prikazuje crni zaslon. Ipak pokrenuti?'
   SORT_AZ: Od A do Ž

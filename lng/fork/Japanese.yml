@@ -753,7 +753,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: 前に付けるは名前の前に"RA "を、後に付けるは後に" [RA]"を付けます。どちらも五十音・アルファベット順を保ちます。
   HINT_SMB_PORT: PCのSMBポートです。Windows、Samba、NASは445。PS2 Serversはカードに表示されるポート。選んで△を押すと数字を入力できます。
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVRからの起動はバックエンドを自動で選びます。Neutrinoの共通引数とゲーム別引数から-bsd=と-bsdfs=を外してください。
-  RA_NEUTRINO_HDL_UNTRACKED: NeutrinoはHDD（HD Loader）のゲームの実績を記録しません。実績なしで起動します。OPLコアなら記録します。
+  RA_NEUTRINO_HDL_UNTRACKED: NeutrinoはHDD（HD Loader）、SMB、NFSのゲームの実績を記録しません。実績なしで起動します。OPLコアなら記録します。
   MMCE_GAMEID_CARD_WAIT: MMCEがこのゲームのメモリーカードを準備しています（%d秒）。完了するとゲームが始まります。STARTで今すぐ始めます。
   POPS_FILES_MISSING: POPSTARTERにはソニーのPOPSファイルが必要ですが、次がありません：%s（%s%s内）。ないと黒い画面になります。それでも起動しますか？
   SORT_AZ: AからZ

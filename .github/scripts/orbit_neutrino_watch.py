@@ -9,8 +9,9 @@ NULD releases often change only its launcher (v1.3 did): the neutrino/ folder Ri
 byte-identical. This watch therefore compares the neutrino/ payload itself, not the tag:
 
   check   newest stable release against the pin -> status "current", "new" or "unverified"
-  update  pinned and newest archives side by side -> status "launcher-only" (nothing to do) or
-          "updated" (release.json and the docs that link the release rewritten, commit message written)
+  update  pinned and newest archives side by side -> status "launcher-only" (nothing to do), "older-base"
+          (built on an older Neutrino than the pinned one: nothing to do either) or "updated" (release.json
+          and the docs that link the release rewritten, commit message written)
 
 "update" refuses (non-zero exit, nothing written) when the new archive does not match GitHub's digest,
 when stage_orbit (the packer's own checks: required files, -ra= handoff, safe paths) rejects it, or when
@@ -25,6 +26,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PIN = ROOT / "third_party/orbit-neutrino/release.json"
@@ -95,6 +97,16 @@ def payload(archive, pin):
                 and p.relative_to(destination).as_posix() not in GENERATED}
 
 
+def neutrino_version(archive):
+    """The Neutrino an archive is built on, from its neutrino/version.txt: v1.9.0-beta5, v1.8.0-61-g7be8de2."""
+    with zipfile.ZipFile(archive) as source:
+        return next((source.read(n).decode().strip() for n in source.namelist() if n.endswith("/neutrino/version.txt")), "")
+
+
+def major_minor(version):
+    return [int(number) for number in re.findall(r"\d+", version)[:2]]
+
+
 def agent_snapshot_bytes(source):
     """The agent's values-per-packet limit from raagent/src/main.c, or None if it cannot be read."""
     defines = dict(re.findall(r"^\s*#define\s+(PAYLOAD|AGENT_BYTES)\s+([^/\n]+?)\s*(?://.*)?$", source, re.M))
@@ -107,10 +119,10 @@ def agent_snapshot_bytes(source):
     return None
 
 
-def new_pin(release, pin, asset, sha256, commit):
-    updated = dict(pin)
+def new_pin(release, pin, asset, sha256, commit, neutrino):
+    updated = {key: value for key, value in pin.items() if key != "note"}  # about a runtime we built ourselves
     updated.update({"repository": release_repository(release, pin["repository"]), "tag": release["tag_name"],
-                    "source_commit": commit, "asset": asset["name"], "sha256": sha256})
+                    "source_commit": commit, "asset": asset["name"], "sha256": sha256, "neutrino": neutrino})
     return updated
 
 
@@ -158,7 +170,11 @@ def update(release, pin, old_archive, new_archive, agent_source, commit, root=RO
         raise SystemExit("Downloaded " + asset["name"] + " is " + sha256 + ", but GitHub says " + digest_of(asset) + ".")
     if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
         raise SystemExit("No commit for tag " + release.get("tag_name", "?") + "; cannot pin its source.")
-    candidate = new_pin(release, pin, asset, sha256, commit)
+    neutrino = neutrino_version(new_archive)
+    if major_minor(neutrino) < major_minor(pin["neutrino"]):
+        return "older-base", (release["tag_name"] + " is built on Neutrino " + neutrino + ", older than the pinned "
+                              + pin["neutrino"] + ". Pin kept."), []
+    candidate = new_pin(release, pin, asset, sha256, commit, neutrino)
     try:
         before = payload(Path(old_archive), pin)
         after = payload(Path(new_archive), candidate)

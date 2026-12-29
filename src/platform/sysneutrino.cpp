@@ -1174,6 +1174,16 @@ static int sysNeutrinoRAWrite(const char *path, const void *data, int size)
     return 0;
 }
 
+static bool sysNeutrinoHasConfig(const char *config, const char *name)
+{
+    char path[340];
+    snprintf(path, sizeof(path), "%s%s.toml", config, name);
+    int fd = open(path, O_RDONLY);
+    if (fd >= 0)
+        close(fd);
+    return fd >= 0;
+}
+
 int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char *extraArgs, int networkGame, int hddGame,
                       const unsigned char *ip, const unsigned char *peer, const void *watch, int size, const char *imageHash)
 {
@@ -1206,28 +1216,23 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
     // A -bsd= of the user's own comes after ours and wins (Neutrino keeps the last), so its DEV9 stays.
     // A kit without bsd-ata-net.toml keeps the hidden DEV9 and -bsd=ata, as before.
     // A game elsewhere needs the same sharing to see its virtual hard drive (-ata0=).
+    // Neutrino v1.9.0-beta6 has other files (dev9-share.toml) and chooses the DEV9 of an HDD game itself.
+    const bool beta6 = sysNeutrinoHasConfig(config, "dev9-share");
     char drive[4];
     const bool driveGame = !hddGame && !networkGame && neutrinoArgActiveValue(extraArgs, "-ata0=", drive, sizeof(drive)) &&
                            strcmp(drive, "no");
-    hddGame = hddGame && !networkGame && !neutrinoArgHasActiveFlag(gNeutrinoArgs, "-bsd=") &&
-              !neutrinoArgHasActiveFlag(extraArgs, "-bsd=");
-    if (hddGame) {
-        snprintf(path, sizeof(path), "%sbsd-ata-net.toml", config);
-        int fd = open(path, O_RDONLY);
-        if (fd < 0)
-            hddGame = 0;
-        else
-            close(fd);
-    }
+    hddGame = hddGame && !networkGame &&
+              (beta6 || (!neutrinoArgHasActiveFlag(gNeutrinoArgs, "-bsd=") && !neutrinoArgHasActiveFlag(extraArgs, "-bsd=") &&
+                         sysNeutrinoHasConfig(config, "bsd-ata-net")));
     const bool shared = hddGame || driveGame;
-    const char *dev9 = "\"i_dev9_hidden\"";
-    if (networkGame)
+    const char *dev9 = shared ? "\"i_dev9_ns\"" : "\"i_dev9_hidden\"";
+    if (beta6)
+        dev9 = shared ? "\"dev9-share\"" : "\"dev9-hide\"";
+    if (networkGame || (beta6 && hddGame))
         dev9 = "";
-    else if (shared)
-        dev9 = "\"i_dev9_ns\"";
     len = snprintf(text, sizeof(text), "# Written by RiptOPL for an RA launch through ORBIT Neutrino. Safe to delete.\n"
                                        "name = \"RiptOPL RA\"\ndepends = [%s%s%s%s%s]\n",
-                   dev9, userCfg[0] && !networkGame ? ", " : "", userCfg[0] ? "\"" : "", userCfg, userCfg[0] ? "\"" : "");
+                   dev9, userCfg[0] && dev9[0] ? ", " : "", userCfg[0] ? "\"" : "", userCfg, userCfg[0] ? "\"" : "");
     if (shared)
         len += snprintf(text + len, sizeof(text) - len,
                         "[[fake]]\nfile = \"ENT_SMAP.IRX\"\nname = \"ent_smap\"\nversion = 0x021f\nloadrv = 0\nstartrv = 2\n"
@@ -1248,9 +1253,11 @@ int sysNeutrinoHandRA(const char *startup, const char *neutrinoPath, const char 
         return -1;
     if (snprintf(path, sizeof(path), "%sript-ra.toml", config) >= (int)sizeof(path) || sysNeutrinoRAWrite(path, text, len) < 0)
         return -1;
-    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=%sript-ra.wl", config);
+    // Relative to the folder Neutrino runs in: a start has 256 bytes for all its arguments, and the in-game reset's are
+    // the first to be left out.
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=%sript-ra.wl", config + strlen(dir));
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "%s", startup);
-    sysNeutrinoRAHddGame = hddGame;
+    sysNeutrinoRAHddGame = hddGame && !beta6;
     return 0;
 }
 #endif

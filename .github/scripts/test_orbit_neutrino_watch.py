@@ -74,7 +74,7 @@ class OrbitUpdateTests(unittest.TestCase):
         self.old = self.archive("old.zip")
         self.pin = dict(json.loads(watch.PIN.read_text()), sha256=hashlib.sha256(self.old.read_bytes()).hexdigest())
 
-    def archive(self, name, elf=b"ELF -ra=<file>", launcher=b"launcher", agent=None):
+    def archive(self, name, elf=b"ELF -ra=<file>", launcher=b"launcher", agent=None, neutrino=None):
         path = self.dir / name
         files = {n: b"payload " + n.encode() for n in (
             "modules/ee_core.elf", "modules/raagent.irx", "modules/IEEE1394_bd_mini.irx", "modules/iLinkman.irx",
@@ -82,6 +82,7 @@ class OrbitUpdateTests(unittest.TestCase):
         if agent is not None:
             files["modules/raagent.irx"] = agent
         files["neutrino.elf"] = elf
+        files["version.txt"] = (neutrino or json.loads(watch.PIN.read_text())["neutrino"]).encode() + b"\n"
         with zipfile.ZipFile(path, "w") as z:
             for member, data in files.items():
                 z.writestr("NULD/neutrino/" + member, data)
@@ -113,14 +114,26 @@ class OrbitUpdateTests(unittest.TestCase):
         self.assertIn("byte-identical", message)
         self.assertEqual(self.snapshot(), before)
 
+    def test_older_neutrino_keeps_the_pin(self):
+        before = self.snapshot()
+        self.pin["neutrino"] = "v1.9.0-beta5"
+        for older in ("v1.8.0-61-g7be8de2", "unknown"):
+            status, message, touched = self.update(self.archive("new.zip", elf=b"ELF v2 -ra=<file>", neutrino=older))
+            self.assertEqual((status, touched), ("older-base", []), older)
+            self.assertIn("Pin kept", message)
+        self.assertEqual(self.snapshot(), before)
+
     def test_changed_runtime_moves_the_pin_and_links(self):
-        new = self.archive("new.zip", elf=b"ELF v2 -ra=<file>")
+        self.pin["note"] = "Built by us."
+        new = self.archive("new.zip", elf=b"ELF v2 -ra=<file>", neutrino="v1.10.0")
         status, message, touched = self.update(new)
         self.assertEqual(status, "updated")
         pin = json.loads((self.root / "third_party/orbit-neutrino/release.json").read_text())
         self.assertEqual((pin["tag"], pin["asset"], pin["source_commit"], pin["sha256"]),
                          ("v9.9", "NULD-v9.9.zip", COMMIT, hashlib.sha256(new.read_bytes()).hexdigest()))
         self.assertEqual(pin["snapshot_bytes_max"], self.pin["snapshot_bytes_max"])
+        self.assertEqual(pin["neutrino"], "v1.10.0")
+        self.assertNotIn("note", pin)  # it was about our own build
         self.assertIn("- neutrino.elf", message)
         self.assertNotIn("raagent", message)
         old_url = "https://github.com/" + self.pin["repository"] + "/releases/tag/" + self.pin["tag"]
