@@ -77,6 +77,7 @@ functions = ''.join(function_text(cue, 'src/sources/cuesupport.cpp', sig) for si
     'static int cueEntryIsGame(',
     'int cueScanDir(',
 ))
+functions += function_text(read('src/sources/hddsupport.cpp'), 'src/sources/hddsupport.cpp', 'static const char *hddEmberRoot(')
 
 # cueNameIsDiscImage matches against the same extension table the scan uses -- extract it verbatim
 # so the fixture can never drift from what Ember accepts.
@@ -171,9 +172,27 @@ static int fake_stat(const char *path, struct stat *st)
     st->st_mode = strstr(path,"/file_") ? S_IFREG : S_IFDIR;
     return 0;
 }
+static const char *apaGames;           /* the games folder on the mounted APA partition */
+static int apaError;
+typedef struct { int unused; } iox_stat_t;
+static int fileXioGetStat(const char *path, iox_stat_t *st)
+{
+    (void)st;
+    return apaError ? -EIO : apaGames != NULL && strstr(apaGames, "/EMBER/") && !strcmp(path + 4, ":/EMBER") ? 0 : -ENOENT;
+}
 static DIR *opendir(const char *path)
 {
     size_t n = strlen(GAMES_PATH);
+    if (!strncmp(path, "pfs1:", 5)) {
+        errno = apaError ? EIO : strstr(path, "/file_") ? ENOTDIR : ENOENT;
+        if (apaError || apaGames == NULL || strncmp(path, apaGames, strlen(apaGames)) || strstr(path, "/file_"))
+            return NULL;
+        DIR *found = strcmp(path, apaGames) ? &probeDir : &gamesDir;
+        memset(found, 0, sizeof(*found));
+        found->isGames = found == &gamesDir;
+        found->hasImage = strstr(path, "/empty_") == NULL;
+        return found;
+    }
     if (!strcmp(path, GAMES_PATH) || !strcmp(path, "mmce0:/EMBER/games")) {
         if (!gamesOpens) {
             errno = gamesErrno;
@@ -311,6 +330,25 @@ int main(void)
         fails++;
     }
     free(large);
+    /* Issue 842: an __.EMBER partition holds an EMBER folder, or is that folder itself. */
+    gameNames = games;
+    const struct { const char *games; int error, want; const char *scan, *live; } apa[] = {
+        {"pfs1:/EMBER/games", 0, 2, "pfs1:/", "pfs0:/"},
+        {"pfs1:/games", 0, 2, "pfs1:", "pfs0:"},
+        {NULL, 0, 0, "pfs1:", "pfs0:"},
+        {"pfs1:/games", 1, -1, "pfs1:/", "pfs0:/"}, /* an unreadable partition keeps the last list */
+    };
+    for (size_t i = 0; i < sizeof(apa) / sizeof(apa[0]); i++) {
+        cue_entry_t *list = NULL;
+        apaGames = apa[i].games;
+        apaError = apa[i].error;
+        int got = cueScanDir(hddEmberRoot(0), &list);
+        if (got != apa[i].want || strcmp(hddEmberRoot(0), apa[i].scan) || strcmp(hddEmberRoot(1), apa[i].live)) {
+            printf("FAIL APA row %d: got %d, roots %s and %s\n", (int)i, got, hddEmberRoot(0), hddEmberRoot(1));
+            fails++;
+        }
+        free(list);
+    }
     return fails ? 1 : 0;
 }
 '''
@@ -370,6 +408,8 @@ int main(void)
     CHECK(!strcmp(shown, "100% sure %s\nmass0:/x"), "the translated label is text, never a format");
     hddShowEmberMissing(7, "hdd0:__.EMBER", "pfs0:/EMBER/ember.elf");
     CHECK(!strcmp(shown, "MSG7\nhdd0:__.EMBER/EMBER/ember.elf"), "the HDD names the partition, not pfs0:");
+    hddShowEmberMissing(7, "hdd0:__.EMBER0", "pfs0:/ember.elf");
+    CHECK(!strcmp(shown, "MSG7\nhdd0:__.EMBER0/ember.elf"), "a partition that is the Ember folder itself");
     vcdDescribePopstarterLookup("mass0:/", out, sizeof(out));
     snprintf(shown, sizeof(shown), "%s", out);
     CHECK(!strcmp(out, "mass0:/POPS/POPSTARTER.ELF"), "POPSTARTER is looked for in the device's POPS folder");

@@ -453,7 +453,7 @@ typedef struct
 
 static char mainFile[2048], gameFile[2048], gamePath[768];
 static int mainWrites, gameWrites, writeResult;
-static const char *cueEmberFolder(void) { return "EMBER"; }
+static const char *cueEmberFolder(const char *prefix) { (void)prefix; return "EMBER"; }
 static char cueSep(const char *prefix) { (void)prefix; return '/'; }
 static int cueRewriteSettings(const char *before, int len, const cue_setting_t *want, int wantCount, char *after, int afterSize);
 static int cueRewriteSettingsFile(const char *path, const cue_setting_t *want, int count)

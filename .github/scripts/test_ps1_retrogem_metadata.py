@@ -79,7 +79,7 @@ static char lastPath[640];
 static int retrogemGetVcdGameID(const char *path, char *out, int size) { discReads++; snprintf(lastPath, sizeof(lastPath), "%s", path); snprintf(out, size, "%s", vcdDisc); return vcdDisc[0] != '\0'; }
 static int retrogemGetPs1ImageGameID(const char *path, char *out, int size) { discReads++; snprintf(lastPath, sizeof(lastPath), "%s", path); snprintf(out, size, "%s", cueDisc); return cueDisc[0] != '\0'; }
 /* Disc 1 per discs.txt; the real resolver is executed by test_retrogem_ember.py. */
-static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out, int size) { cueReads++; snprintf(out, size, "%sEMBER/games/%s/Disc 1.cue", dev, name); return 1; }
+static int cueResolveFirstDiscImage(const char *dev, const char *name, char *out, int size) { cueReads++; snprintf(out, size, "%s%s/games/%s/Disc 1.cue", dev, dev[strlen(dev) - 1] == ':' ? "" : "EMBER", name); return 1; }
 static int mountCalls, unmountCalls, mountBusy;
 static char lastMount[64];
 static char gOPLPart[64];
@@ -100,6 +100,11 @@ static int fileXioUmount(const char *slot) {
 @SKIP@
 @EXTRACT@
 @PPLABEL@
+static int emberMissing; // the partition itself is the Ember folder
+typedef struct { int unused; } iox_stat_t;
+constexpr int ENOENT = 2;
+static int fileXioGetStat(const char *path, iox_stat_t *) { assert(!strcmp(path + 4, ":/EMBER")); return emberMissing ? -ENOENT : 0; }
+@HDDROOT@
 @HDDREAD@
 @CLASS@
 VcdSupport gVcdSupport;
@@ -417,9 +422,15 @@ int main(void)
     assert(hddReadPs1RowId(gOPLPart, "Ember Game", PS1_ROW_CUE, id, sizeof(id)));
     assert(!strcmp(lastPath, "pfs0:/EMBER/games/Ember Game/Disc 1.cue"));
     assert(mountCalls == 3 && unmountCalls == 2);
+    emberMissing = 1;
+    assert(hddReadPs1RowId(gOPLPart, "Ember Game", PS1_ROW_CUE, id, sizeof(id)));
+    assert(!strcmp(lastPath, "pfs0:/games/Ember Game/Disc 1.cue"));
+    assert(hddReadPs1RowId("hdd0:__.EMBER2", "Ember Game", PS1_ROW_CUE, id, sizeof(id)));
+    assert(!strcmp(lastPath, "pfs1:/games/Ember Game/Disc 1.cue") && mountCalls == 4 && unmountCalls == 3);
+    emberMissing = 0;
     vcdDisc[0] = '\0';
     assert(!hddReadPs1RowId("hdd0:__.POPS4", "Unreadable", PS1_ROW_VCD, id, sizeof(id)));
-    assert(mountCalls == 4 && unmountCalls == 3);
+    assert(mountCalls == 5 && unmountCalls == 4);
     strcpy(vcdDisc, "SLUS-01234");
     gHDDPrefix = NULL;
     // Equal names on different sources are ambiguous until one source is removed.
@@ -683,6 +694,7 @@ with tempfile.TemporaryDirectory() as directory:
         ('memo', MEMO_HARNESS.replace('@ROWS@', row_enum).replace('@SKIP@', skip).replace('@EXTRACT@', extract)
                  .replace('@PPLABEL@', function(vcd, 'int vcdPopsPartitionTitleOffset('))
                  .replace('@HDDREAD@', function(hdd, 'int hddReadPs1RowId('))
+                 .replace('@HDDROOT@', function(hdd, 'static const char *hddEmberRoot('))
                  .replace('@CLASS@', klass).replace('@MEMO@', memo)),
         ('art', ART_HARNESS.replace('@ART@', function(texcache, 'GSTEXTURE *cacheGetTextureIdOrName('))),
     ):

@@ -50,12 +50,11 @@ static char cueSep(const char *devPrefix)
     return (n > 0 && devPrefix[n - 1] == '\\') ? '\\' : '/';
 }
 
-static const char *cueEmberFolder(void)
+// The folder NAME is not part of Ember's contract, the ember.elf's DIRECTORY is. An APA mount without
+// its slash is an __.EMBER partition that is this folder itself: pfs1:/ember.elf, pfs1:/games/.
+static const char *cueEmberFolder(const char *devPrefix)
 {
-    // A configurable folder name can arrive later as a setting. Resolving it through this accessor
-    // from the start keeps that change to one line and keeps every caller honest about the fact
-    // that the folder NAME is not part of Ember's contract -- the ember.elf's DIRECTORY is.
-    return EMBER_FOLDER_DEFAULT;
+    return !strcmp(devPrefix, "pfs0:") || !strcmp(devPrefix, "pfs1:") ? "" : EMBER_FOLDER_DEFAULT;
 }
 
 // Shared body for the two file probes: compose "<devPrefix><folder><sep><file>" and open() it.
@@ -66,7 +65,7 @@ static int cueResolveEmberFile(const char *devPrefix, const char *fileName, char
     if (out == NULL || outSize <= 0 || devPrefix == NULL || fileName == NULL)
         return 0;
 
-    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), fileName);
+    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(devPrefix), cueSep(devPrefix), fileName);
 
     fd = open(out, O_RDONLY);
     if (fd < 0)
@@ -94,7 +93,7 @@ static void cueBuildGamesDir(const char *devPrefix, char *out, int outSize)
         return;
     }
 
-    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), EMBER_GAMES_FOLDER);
+    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(devPrefix), cueSep(devPrefix), EMBER_GAMES_FOLDER);
 }
 
 int cueNameLaunchable(const char *name)
@@ -136,7 +135,7 @@ int saveIconPs1Directory(const char *root, const char *name, int ember, char *ou
         strchr(name, ':') != NULL || !strcmp(name, ".") || !strcmp(name, "..") ||
         (ember && !cueNameLaunchable(name)))
         return 0;
-    if (strlen(root) + strlen(cueEmberFolder()) + strlen("/games") >= sizeof(base))
+    if (strlen(root) + strlen(cueEmberFolder(root)) + strlen("/games") >= sizeof(base))
         return 0;
     if (ember)
         cueBuildGamesDir(root, base, sizeof(base));
@@ -956,7 +955,7 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
         return 1;
 
     sep = cueSep(devPrefix);
-    n = snprintf(path, sizeof(path), "%s%s%c%s%c%s%c%s", devPrefix, cueEmberFolder(), sep,
+    n = snprintf(path, sizeof(path), "%s%s%c%s%c%s%c%s", devPrefix, cueEmberFolder(devPrefix), sep,
                  EMBER_GAMES_FOLDER, sep, name, sep, EMBER_SETTINGS_NAME);
     if (n <= 0 || n >= (int)sizeof(path)) {
         LOG("[CUE] Ember game settings path is too long -- per-game settings left untouched\n");
@@ -987,7 +986,7 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
     }
 
     if (nGlobal > 0) {
-        n = snprintf(path, sizeof(path), "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), EMBER_SETTINGS_NAME);
+        n = snprintf(path, sizeof(path), "%s%s%c%s", devPrefix, cueEmberFolder(devPrefix), cueSep(devPrefix), EMBER_SETTINGS_NAME);
         if (n > 0 && n < (int)sizeof(path))
             cueRewriteSettingsFile(path, global, nGlobal);
         else

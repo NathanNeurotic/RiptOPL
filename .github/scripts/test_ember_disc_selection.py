@@ -221,7 +221,7 @@ LEGS = (
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root'),
     ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.ps1Prefix()'),
     ('src/sources/udpfssupport.cpp', 'void UdpfsSource::launchCue(', 'udpfsPrefix'),
-    ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/"'),
+    ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', 'root'),
 )
 for path, signature, prefix in LEGS:
     body = function(path, signature)

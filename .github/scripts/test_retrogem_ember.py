@@ -242,7 +242,7 @@ for path, signature, prefix in (
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root, cueName'),
     ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.ps1Prefix(), cueName'),
     ('src/sources/udpfssupport.cpp', 'void UdpfsSource::launchCue(', 'udpfsPrefix, cueName'),
-    ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/", name'),
+    ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', 'root, name'),
 ):
     body = function((ROOT / path).read_text(), signature)
     at = body.index('cueSendGameID(%s);' % prefix)
