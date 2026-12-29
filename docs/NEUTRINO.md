@@ -172,10 +172,10 @@ A custom Neutrino path on the MMCE **mass-storage surface** (`mmceN:`) remains a
 switches its emulated memory-card GameID, so a cross-device HDD/USB game can still use MMCE-hosted
 Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
 
-Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different:
-a GameID or history-triggered switch can replace that memory-card view. RiptOPL shows a non-blocking
-warning rather than suppressing history or GameID; move Neutrino to `mmceN:` or another device (or
-disable GameID) if the launch fails.
+Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different: a switch would
+take away the files Neutrino still has to load. RiptOPL leaves that card as it is and says so, and the
+game saves to the card that holds Neutrino. Move Neutrino to `mmceN:` or another device to get the
+game's own card. A card that switches by itself when the PS2 history file changes can still do so.
 
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.

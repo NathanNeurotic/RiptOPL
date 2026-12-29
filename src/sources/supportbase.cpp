@@ -3575,33 +3575,10 @@ void sbAutoLaunchCheckRA(const char *path, const char *name, const char *ext, co
 }
 #endif
 
-// Physical memory card paths may disappear when MMCE switches cards.
-static int sbPathOnCard(const char *path)
+void sbNeutrinoAddHistory(const char *startup)
 {
-    if (!strncmp(path, "mc0:", 4))
-        return MMCE_GAMEID_SLOT0;
-    if (!strncmp(path, "mc1:", 4))
-        return MMCE_GAMEID_SLOT1;
-    return !strncmp(path, "mc:", 3) ? MMCE_GAMEID_BOTH : 0;
-}
-
-void sbNeutrinoAddHistory(const char *startup, const char *neutrinoPath, const char *extraArgs)
-{
-    if (startup == NULL || startup[0] == '\0')
-        return;
-
-    // Warn before history or GameID can trigger a switch. Never suppress either notification.
-    if (neutrinoPath != NULL && gMMCEEnableGameID && !gAutoLaunchGame && !gAutoLaunchBDMGame) {
-        int mcMask, mmceMask;
-        sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
-        mcMask |= sbPathOnCard(neutrinoPath);
-        char workDir[256];
-        if (sysNeutrinoWorkDir(neutrinoPath, extraArgs, workDir, sizeof(workDir)) == 0)
-            mcMask |= sbPathOnCard(workDir);
-        if (mcMask & gMMCEEnableGameID)
-            host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_CARD_WARNING), 6);
-    }
-    sysAddHistoryRecord(startup);
+    if (startup != NULL && startup[0] != '\0')
+        sysAddHistoryRecord(startup);
 }
 
 void sysNeutrinoWarnPadEmu(config_set_t *configSet)
@@ -3654,7 +3631,7 @@ int sbLaunchDiscNeutrino(int (*progress)(void), bool esr)
 
     const int mode = host::app().pathToMode(elf);
     if (!esr && gameid[0] != '\0') {
-        sbNeutrinoAddHistory(gameid, elf, "");
+        sbNeutrinoAddHistory(gameid);
         mmceSendGameID(gameid, elf, 0, "");
     }
     // Keep the loader's mount, not a fictitious ISO/game device. For MC/host

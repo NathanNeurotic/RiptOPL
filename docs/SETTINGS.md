@@ -122,8 +122,9 @@ drivers from the memory card.
 reset. **Load MMCE BootCard** in the Start menu does that right away, for the same
 cards, or for both while **IGR Bootcard Slot(s)** is **Off**. A Neutrino software VMC reserves
 its slot and suppresses the direct GameID command for that slot. This includes
-active `-mc0=` and `-mc1=` paths in Extra Args. A loader or working directory
-(`-cwd=`) on `mc0:` or `mc1:` does not: RiptOPL shows a warning and sends the ID.
+active `-mc0=` and `-mc1=` paths in Extra Args. A card whose own `mc0:` or `mc1:` holds
+Neutrino, its working directory (`-cwd=`) or a VMC file is not switched either: Neutrino
+still has to load them. RiptOPL shows a message then.
 
 The Pixel FX GameID barcode controls display profiles. Some cards also detect games
 by watching the PS2 history file on the first formatted card. That can switch a card

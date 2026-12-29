@@ -547,7 +547,7 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (gLaunchDiag)
         launchDiagMark(3);
 
-    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    sbNeutrinoAddHistory(game->startup);
     // MMCE cross-device GameID
     mmceSendGameID(game->startup, neutrinoPath,
                    (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
