@@ -85,7 +85,7 @@ typedef struct neutrino_smb_args
 // in the stock shape, or could not be written. No toast: the SMB leg falls back to the OPL core.
 // With nfsExport (Network Protocol NFS, ps2max32/neutrino PR #240): the same for config/bsd-nfs.toml
 // and nfs_ioman.irx / nfs_fhi.irx, which take export= in place of the login; args' login is unused.
-// All of these are looked for in the folder Neutrino runs in: a typed -cwd=, else the one of neutrino.elf.
+// Check the active -cwd= directory unless teardown would drop its PFS mount. Otherwise check beside neutrino.elf.
 int sysNeutrinoSmbPreflight(const char *neutrinoPath, const char *extraArgs, const neutrino_smb_args_t *args, const char *nfsExport);
 // 1 = Neutrino can save to this VMC on the SMB share: it writes over SMB, and the card opens for writing.
 int sysNeutrinoSmbVmcWritable(const char *neutrinoPath, const char *extraArgs, const char *card);

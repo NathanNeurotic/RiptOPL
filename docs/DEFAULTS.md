@@ -43,7 +43,7 @@ Settings row, the page it is on and the key it is saved under, see
 | GameID barcode | PS1 half On, PS2 half Off (shown as *On (POPSTARTER only)*) | Settings → Display → Screen |
 | Send GameID on Launch (MMCE) | Both: a PS2 game's start tells an SD2PSX or MemCard PRO2 in either slot which game it is, so the card switches to that game's memory card. A slot with no MMCE is skipped. A saved choice is kept | Settings → Devices → Start modes → MMCE Settings |
 | Ember GameID to MMCE | Off (an Ember start leaves the MMCE card as it is) | Settings → PS1 Games → Ember |
-| Ember IGR Path | Empty (Exit Game goes to the PS2 browser) | Settings → PS1 Games → Ember |
+| Ember IGR Path | Empty (Exit Game goes to the PS2 browser, unless Ember's own `settings.txt` names a program) | Settings → PS1 Games → Ember |
 | The other Ember rows | Default (RiptOPL writes nothing to Ember's `settings.txt`) | Settings → PS1 Games → Ember |
 
 Background music still needs a playable configured/default track. An enabled

@@ -278,15 +278,18 @@ static const char *sysLastPathSeparator(const char *path)
     return slash;
 }
 
-// The path whose folder holds the files Neutrino reads: a typed -cwd=, with its last slash, else `neutrinoPath`.
+// The path whose folder holds the files Neutrino reads: a typed -cwd= with its last separator, else `neutrinoPath`.
+// A typed one without a device does not count, nor one on PFS alone: only a loader on PFS keeps that mount.
 static const char *sysNeutrinoFilesPath(const char *neutrinoPath, const char *extraArgs)
 {
     static char dir[256];
 
-    if (sysNeutrinoWorkDir(NULL, extraArgs, dir, sizeof(dir) - 1) < 0) // NULL: only a typed one
+    if (sysNeutrinoWorkDir(NULL, extraArgs, dir, sizeof(dir) - 1) < 0 || strchr(dir, ':') == NULL ||
+        (!strncasecmp(dir, "pfs", 3) && strncasecmp(neutrinoPath, "pfs", 3)))
         return neutrinoPath;
-    if (strchr("/\\", dir[strlen(dir) - 1]) == NULL)
-        strcat(dir, "/");
+    const char *slash = sysLastPathSeparator(dir);
+    if (slash == NULL || slash[1] != '\0')
+        strcat(dir, slash && *slash == '\\' ? "\\" : "/");
     return dir;
 }
 

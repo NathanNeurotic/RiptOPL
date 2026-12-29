@@ -251,6 +251,8 @@ int main(void)
     failures += syncedIn("mc0:/NEUTRINO/neutrino.elf");
     failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img -cwd=mass1:/n", "-bsd=udpfs-hdd -bsdfs=no ");
     failures += syncedIn("mass1:/n/"); /* the folder Neutrino reads the file from */
+    failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img -cwd=pfs0:/n", "-bsd=udpfs-hdd -bsdfs=no ");
+    failures += syncedIn("mc0:/NEUTRINO/neutrino.elf");
     failures += setup("udpfs", udpfs, "", "-bsd=udpfs ");
     failures += setup("udpfs", udpfs, "-ata0=HDD/gone.img", "-bsd=udpfs ");
     failures += setup("udp", usb, "-ata0=HDD/hdd0.img", "-bsd=udpbd-hdd ");

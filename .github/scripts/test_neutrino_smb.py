@@ -319,6 +319,20 @@ int main() {
             check(files["mass0:/neutrino/" + file] == s.toml, (what + "the file beside neutrino.elf stays as it was").c_str());
         }
     }
+    // The internal drive is unmounted before a loader on another device opens its files.
+    for (const auto &s : shares) {
+        const std::string file = std::string("config/bsd-") + s.share + ".toml";
+        files.clear();
+        kit("pfs0:/n/", s.share, s.toml);
+        strcpy(gNeutrinoArgs, "-cwd=pfs0:/n");
+        check(sysNeutrinoSmbPreflight(ELF, "", &a, s.nfsExport) == -1, "PFS alone cannot make an external loader eligible");
+        kit("mass0:/neutrino/", s.share, s.toml);
+        check(sysNeutrinoSmbPreflight(ELF, "", &a, s.nfsExport) == 0 &&
+              count(files["mass0:/neutrino/" + file], s.value) == 2 && files["pfs0:/n/" + file] == s.toml,
+              "keep the ELF-side check when PFS will be unmounted");
+        check(sysNeutrinoSmbPreflight("pfs0:/bin/neutrino.elf", "", &a, s.nfsExport) == 0 &&
+              count(files["pfs0:/n/" + file], s.value) == 2, "a PFS loader keeps the mount");
+    }
     gNeutrinoArgs[0] = '\0';
 
     // A VMC on the share. The text is what smb_fhi.irx carries, compiled from v1.9.0-beta6 and from PR #297.
