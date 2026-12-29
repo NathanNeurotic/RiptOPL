@@ -55,6 +55,7 @@
 
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>              // fileXioInit, fileXioExit, fileXioDevctl
+#include <io_common.h>                // FIO_MT_RDONLY
 #include <usbhdfsd-common.h>          // USBMASS_IOCTL_GET_LBA / _CHECK_CHAIN -- VMC contiguity probe
 #include "include/ps2sdkapi_compat.h" // ps2sdk_get_iop_fd -- the ioctls above take the IOP-side fd
 
@@ -1381,6 +1382,17 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector)
     sysLoadELFKeepIOP(popstarterElf, "", 1, argv);
 }
 
+// Ember opens its exit path as it stands and mounts nothing, so hdd0:<partition>:pfs:/<file> never opens there
+// (PSBBN-Definitive-Project#771). settings.txt says pfs1:/<file> instead, and sysLaunchEmber leaves the partition
+// mounted on that slot. 1 = the exit path set in RiptOPL is one of those; part and file may be NULL.
+int sysEmberExitOnApa(char *part, int partSize, char *file, int fileSize)
+{
+    int mode;
+
+    return gEmberExitPathSet && igrParseHddPath(gEmberExitPath, &mode, part, partSize, file, fileSize, NULL, 0) == 0 &&
+           mode == IGR_HDD_MODE_APA;
+}
+
 // Hand off to an external ember.elf to boot a PS1 CUE title. Contract in include/system.h.
 //
 // The keep-IOP loader is MANDATORY here, not a preference. ember.elf carries sceSifInitRpc,
@@ -1398,6 +1410,7 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector)
 // selector relies on.
 void sysLaunchEmber(const char *emberElf, const char *gameFolder)
 {
+    char exitPart[5 + APA_IDMAX + 1];
     char *argv[2];
     int argc = 0;
 
@@ -1415,6 +1428,13 @@ void sysLaunchEmber(const char *emberElf, const char *gameFolder)
 
     LOG("[EMBER] elf=%s game=%s\n", emberElf, (argc > 1) ? argv[1] : "(none)");
     diagLog("launch: Ember %s, game %s", emberElf, (argc > 1) ? argv[1] : "(none)");
+
+    // Exit Game to an APA partition (sysEmberExitOnApa): deinit() has let go of pfs1:, and nothing else uses it any more.
+    if (sysEmberExitOnApa(exitPart, sizeof(exitPart), NULL, 0)) {
+        fileXioUmount("pfs1:");
+        if (fileXioMount("pfs1:", exitPart, FIO_MT_RDONLY) < 0)
+            diagLog("launch: %s does not mount, so Ember exits to the browser", exitPart);
+    }
 
     // The kernel argv budget (15 strings / 256-byte pool, counting the child loader's own argv[0])
     // is enforced inside sysLoadELFKeepIOP, which refuses rather than truncating. Callers keep the

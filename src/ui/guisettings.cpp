@@ -7,6 +7,7 @@
 // Settings screens (the guiShow*Config family and the Settings shell). Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/oplint.h" // gBootElfName
 #include "include/setui.h"
 #include "include/cfgtitle.h"
 #include "include/plasma.h"
@@ -3670,9 +3671,21 @@ static char emberExitPathEdit[sizeof(gEmberExitPath)];
 
 int guiEmberExitPathHandler(char *text, int maxLen)
 {
-    if (!guiShowKeyboard(emberExitPathEdit, sizeof(emberExitPathEdit)))
+    char path[sizeof(emberExitPathEdit)];
+
+    snprintf(path, sizeof(path), "%s", emberExitPathEdit);
+    // Nothing set: start from the way back to this RiptOPL. A start from pfsN: does not say which partition that was.
+    if (path[0] == '\0' && gBootElfName[0] != '\0' && strncmp(gBootLaunchDir, "pfs", 3) != 0) {
+        const char *dir = strncmp(gBootLaunchDir, "hdd", 3) == 0 ? gBootLaunchDir : gBootDir;
+        size_t len = strlen(dir);
+        const char *slash = len > 0 && dir[len - 1] != ':' && dir[len - 1] != '/' ? "/" : "";
+        if (snprintf(path, sizeof(path), "%s%s%s", dir, slash, gBootElfName) >= (int)sizeof(path))
+            path[0] = '\0';
+    }
+    if (!guiShowKeyboard(path, sizeof(path)))
         return 0;
-    snprintf(text, maxLen, "%s", emberExitPathEdit);
+    memcpy(emberExitPathEdit, path, sizeof(path));
+    snprintf(text, maxLen, "%s", path);
     return 1;
 }
 

@@ -444,8 +444,8 @@ play. This needs [masoodskio's Neutrino](https://github.com/masoodskio/neutrino/
 newer), a fork that has the drivers for it. RiptOPL does not come with it, and official Neutrino stops with an
 error when it gets `-dev9=online`.
 
-1. Copy that Neutrino's folder to your device and choose its `neutrino.elf` as **Neutrino Path** in
-   **Settings → PS2 Games → Neutrino**.
+1. Copy that Neutrino's folder to your device and enter the full path of its `neutrino.elf` as **Neutrino
+   Path** in **Settings → PS2 Games → Neutrino**.
 2. Set **DEV9 Access** to **Online** in the game's Neutrino Launch Args. The same row in the global Launch Args
    switches it on for every game, also for those that never go online.
 3. In the game's own network setup, give the PS2 a **different** IP address than the one in **Settings →

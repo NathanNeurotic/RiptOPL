@@ -337,7 +337,7 @@ REWRITE_HARNESS = r'''
 static int chunk, failRead;
 static int read(int fd, char *buf, int size)
 {
-    const char *parts[] = {"exit path: hdd0:__system:pfs:/x.elf\n", "exit path: mc0:/BOOT.ELF\n", ""};
+    const char *parts[] = {"menu: on\n", "debug: on\n", ""};
     if (chunk && failRead)
         return -1;
     return snprintf(buf, size, "%s", parts[chunk++]);
@@ -387,37 +387,15 @@ int main(void)
         fails++;
     }
 
-    /* Exit Game's target decides whether the APA drivers must be left for Ember. */
-    {
-        static const struct { const char *text; int apa; } exits[] = {
-            {"exit path: hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF\n", 1},
-            {"menu: on\r\nExit Path :HDD0:__common:pfs:/OPL.ELF\r\n", 1},
-            {"exit path: mass0:/Ember/RIPT109.ELF\n", 0},
-            {"exit path: hdd1:__common:pfs:/BOOT.ELF", 1},
-            {"exit_path: hdd0:__system:pfs:/x.elf", 1},
-            {"exitpath: HDD1:__common:pfs:/x.elf", 1},
-            {"exit path: hdd0:__system:pfs:/x.elf\nexit_path: mass0:/BOOT.ELF", 0},
-            {"exit path: hddbackup/BOOT.ELF\n", 0},
-            {"exit path: hdd10:__common:pfs:/BOOT.ELF\n", 0},
-            {"exit path: hdd0:\r\n", 0},
-            {"exit path:\n", 0},
-            {"# exit path: hdd0:__system:pfs:/x.elf\n", 0},
-            {"exit paths: hdd0:__system:pfs:/x.elf\n", 0},
-            {"exit path: hdd0:__system:pfs:/a.elf\nexit path: mc0:/BOOT/BOOT.ELF", 0},
-            {"display: 480p\n", 0},
-        };
-        for (unsigned i = 0; i < sizeof(exits) / sizeof(exits[0]); i++) {
-            if (cueSettingsExitPathIsApa(exits[i].text, (int)strlen(exits[i].text)) != exits[i].apa) {
-                printf("FAIL exit path case %u: [%s] should be %d\n", i, exits[i].text, exits[i].apa);
-                fails++;
-            }
-        }
-        for (failRead = 0; failRead <= 1; failRead++) {
-            chunk = 0;
-            if (cueEmberExitPathIsApa("mass0:/EMBER/ember.elf")) {
-                printf("FAIL classified an incomplete exit path read (error=%d)\n", failRead);
-                fails++;
-            }
+    /* A network read may come in parts; one that breaks off is no file to rewrite. */
+    for (failRead = 0; failRead <= 1; failRead++) {
+        char text[64] = "";
+        int len;
+        chunk = 0;
+        len = cueReadSettings(1, text, sizeof(text) - 1);
+        if (failRead ? len != -1 : (len != 19 || strcmp(text, "menu: on\ndebug: on\n") != 0)) {
+            printf("FAIL reading in parts (error=%d): %d [%s]\n", failRead, len, text);
+            fails++;
         }
     }
 
@@ -431,8 +409,6 @@ rewrite_functions = ''.join(function_text(cue_c, 'src/sources/cuesupport.cpp', s
     'static int cueLineSetsKey(',
     'static int cueRewriteSettings(',
     'static int cueReadSettings(',
-    'static int cueSettingsExitPathIsApa(',
-    'int cueEmberExitPathIsApa(',
 ))
 if rewrite_functions.count('{') >= 4:
     compile_and_run('ember_rewrite', REWRITE_HARNESS.replace('@FUNCTIONS@', rewrite_functions))
@@ -441,6 +417,7 @@ if rewrite_functions.count('{') >= 4:
 
 WRITER_HARNESS = TABLE + r'''
 #include <strings.h>
+#include "@ROOT@/include/igrexit_path.h"
 #define EMBER_GAMES_FOLDER "games"
 #define EMBER_SETTINGS_NAME "settings.txt"
 #define LOG(...) ((void)0)
@@ -547,10 +524,26 @@ int main(void)
     reset("# mine\nexit_path: mass:/OLD.ELF\nmenu: off\nExitPath : mc1:/X.ELF\nexit path:mc0:/Y.ELF\n", "");
     cueApplySettings("mass0:/", "Game", &cfg);
     CHECK("an exit path never set here is not touched", mainWrites == 0);
-    strcpy(gEmberExitPath, "hdd0:__common:pfs:/My Apps/RIPTOPL.ELF");
+    strcpy(gEmberExitPath, "mass0:/My Apps/RIPTOPL.ELF");
     gEmberExitPathSet = 1;
     cueApplySettings("mass0:/", "Game", &cfg);
-    files("the exit path replaces every spelling", "# mine\nmenu: off\nexit path:hdd0:__common:pfs:/My Apps/RIPTOPL.ELF\n", "");
+    files("the exit path replaces every spelling", "# mine\nmenu: off\nexit path:mass0:/My Apps/RIPTOPL.ELF\n", "");
+    /* Ember opens the text as it stands, so for APA it names the slot RiptOPL leaves the partition on. */
+    {
+        static const char *const apa[][2] = {
+            {"hdd0:__system:pfs:/launcher/RIPTOPL-RA-UNPAKT.ELF", "pfs1:/launcher/RIPTOPL-RA-UNPAKT.ELF"},
+            {"HDD0:/__common/My Apps/OPL.ELF", "pfs1:/My Apps/OPL.ELF"},
+            {"hdd0:__common", "hdd0:__common"}, /* no file: kept as typed */
+            {"mc0:/BOOT/BOOT.ELF", "mc0:/BOOT/BOOT.ELF"},
+        };
+        for (int i = 0; i < 4; i++) {
+            char want[320];
+            strcpy(gEmberExitPath, apa[i][0]);
+            snprintf(want, sizeof(want), "# mine\nmenu: off\nexit path:%s\n", apa[i][1]);
+            cueApplySettings("mass0:/", "Game", &cfg);
+            files(apa[i][0], want, "");
+        }
+    }
     gEmberExitPath[0] = '\0';
     cueApplySettings("mass0:/", "Game", &cfg);
     files("a cleared exit path is taken out", "# mine\nmenu: off\n", "");
@@ -576,9 +569,10 @@ int main(void)
 writer_functions = ''.join(function_text(cue_c, 'src/sources/cuesupport.cpp', sig) for sig in (
     'int cueNameLaunchable(', 'static int cueLineSetsKey(', 'static int cueRewriteSettings(', 'static void cueWantSetting(',
     'int cueSaveGameSettings(', 'void cueApplySettings('))
+writer_functions = function_text(read('src/platform/system.cpp'), 'src/platform/system.cpp', 'int sysEmberExitOnApa(') + writer_functions
 name_max = piece(cuesupport_h, 'include/cuesupport.h', r'^#define CUE_NAME_LAUNCH_MAX \d+')
 if not failures:
-    compile_and_run('ember_writer', WRITER_HARNESS.replace('@DEFINES@', name_max).replace('@FUNCTIONS@', writer_functions))
+    compile_and_run('ember_writer', WRITER_HARNESS.replace('@ROOT@', root.as_posix()).replace('@DEFINES@', name_max).replace('@FUNCTIONS@', writer_functions))
 
 # Every way to start an Ember game brings the settings up to date first.
 for rel in ('src/sources/bdmlaunch.cpp', 'src/sources/ethsupport.cpp', 'src/sources/hddsupport.cpp',
@@ -623,6 +617,16 @@ static int diaExecuteDialog(struct UIItem *ui, int id, int x, void *updater) { (
 static int menuSaveConfig(void) { cfgSaves++; return cfgSaveResult; }
 static int menuSaveEmberGameSettings(config_set_t *c) { (void)c; fileSaves++; return 1; }
 static char emberExitPathEdit[sizeof(gEmberExitPath)];
+static char gBootDir[256], gBootLaunchDir[256], gBootElfName[64];
+static char keyboardShows[256];
+static const char *typed; /* NULL: left with Circle */
+static int guiShowKeyboard(char *value, int size)
+{
+    snprintf(keyboardShows, sizeof(keyboardShows), "%s", value);
+    if (typed != NULL)
+        snprintf(value, size, "%s", typed);
+    return typed != NULL;
+}
 
 @FUNCTIONS@
 
@@ -683,6 +687,31 @@ int main(void)
     emberApplyRows(mainPage);
     CHECK("an emptied one stays managed, so Ember's key goes", gEmberExitPathSet && gEmberExitPath[0] == '\0');
 
+    /* Its keyboard starts from the way back to this RiptOPL while nothing is set. */
+    {
+        static const char *const own[][4] = {
+            {"hdd0:__system:pfs:/launcher", "mass0:/", "RIPTOPL.ELF", "hdd0:__system:pfs:/launcher/RIPTOPL.ELF"},
+            {"mass:/APPS", "mass0:/APPS", "RIPTOPL.ELF", "mass0:/APPS/RIPTOPL.ELF"},
+            {"mc0:", "mc0:", "RIPTOPL.ELF", "mc0:RIPTOPL.ELF"},
+            {"pfs1:/launcher", "mass0:/", "RIPTOPL.ELF", ""}, /* back from Ember: the partition is unknown */
+            {"", "", "", ""},
+        };
+        char text[32];
+        for (int i = 0; i < 5; i++) {
+            strcpy(gBootLaunchDir, own[i][0]);
+            strcpy(gBootDir, own[i][1]);
+            strcpy(gBootElfName, own[i][2]);
+            typed = NULL;
+            CHECK("Circle leaves the path empty", !guiEmberExitPathHandler(text, sizeof(text)) && emberExitPathEdit[0] == '\0');
+            CHECK(own[i][0], strcmp(keyboardShows, own[i][3]) == 0);
+        }
+        typed = "mc0:/APPS/LAUNCHSTATION.ELF";
+        CHECK("a path is taken over", guiEmberExitPathHandler(text, sizeof(text)) && strcmp(emberExitPathEdit, typed) == 0 && strcmp(text, typed) == 0);
+        strcpy(gBootElfName, "RIPTOPL.ELF");
+        typed = NULL;
+        CHECK("a set path is shown as it is", !guiEmberExitPathHandler(text, sizeof(text)) && strcmp(keyboardShows, "mc0:/APPS/LAUNCHSTATION.ELF") == 0);
+    }
+
     /* The per-game page. */
     guiShowEmberGameSettings();
     CHECK("OK on an untouched game stores nothing", cfgKeys(&game) == 0 && cfgSaves == 0);
@@ -708,6 +737,7 @@ int main(void)
 page_functions = (piece(gui_c, 'src/ui/guisettings.cpp', r'^static const short emberRows\[.*?\};') +
                   ''.join(function_text(gui_c, 'src/ui/guisettings.cpp', sig) for sig in (
                       'static void emberSetRows(', 'static int emberSettingFromRow(', 'static void emberApplyRows(',
+                      'int guiEmberExitPathHandler(',
                       'void guiShowEmberGameSettings(')))
 row_ids = sorted(set(re.findall(r'\bCFG_EMBER_\w+', page_functions)))
 if not failures:

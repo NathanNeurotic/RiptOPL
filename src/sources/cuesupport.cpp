@@ -748,8 +748,8 @@ static int cueSettingsHaveValue(const cue_setting_t *want, int wantCount)
     return 0;
 }
 
-// A network read may return just the data preceding an error. Never use
-// that prefix alone to choose an exit device or rewrite the settings.
+// A network read may return just the data preceding an error. Never
+// rewrite the settings from that prefix alone.
 static int cueReadSettings(int fd, char *text, int limit)
 {
     int len = 0;
@@ -762,53 +762,6 @@ static int cueReadSettings(int fd, char *text, int limit)
         len += n;
     }
     return len;
-}
-
-// Ember takes the last occurrence of any of the three global exit keys.
-static int cueSettingsExitPathIsApa(const char *text, int len)
-{
-    int start = 0, apa = 0;
-
-    while (text != NULL && start < len) {
-        int end = start;
-        while (end < len && text[end] != '\n')
-            end++;
-        if (cueLineSetsKey(&text[start], end - start, "exit path") ||
-            cueLineSetsKey(&text[start], end - start, "exit_path") ||
-            cueLineSetsKey(&text[start], end - start, "exitpath")) {
-            const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
-            while (v < &text[end] && (*v == ' ' || *v == '\t'))
-                v++;
-            apa = &text[end] - v > 5 && strncasecmp(v, "hdd", 3) == 0 &&
-                  (v[3] == '0' || v[3] == '1') && v[4] == ':' && (unsigned char)v[5] > ' ';
-        }
-        start = end + 1;
-    }
-    return apa;
-}
-
-int cueEmberExitPathIsApa(const char *emberElf)
-{
-    const char *slash = (emberElf != NULL) ? strrchr(emberElf, '/') : NULL;
-    const char *back = (emberElf != NULL) ? strrchr(emberElf, '\\') : NULL;
-    char path[320];
-    char *text;
-    int fd, len, apa;
-
-    if (back != NULL && (slash == NULL || back > slash))
-        slash = back;
-    if (slash == NULL ||
-        snprintf(path, sizeof(path), "%.*s%s", (int)(slash - emberElf + 1), emberElf, EMBER_SETTINGS_NAME) >= (int)sizeof(path))
-        return 0;
-    fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return 0;
-    text = (char *)malloc(CUE_SETTINGS_MAX);
-    len = (text != NULL) ? cueReadSettings(fd, text, CUE_SETTINGS_MAX) : -1;
-    close(fd);
-    apa = len > 0 && cueSettingsExitPathIsApa(text, len);
-    free(text);
-    return apa;
 }
 
 static int cueWriteAll(int fd, const char *data, int len)
@@ -969,7 +922,7 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
     cue_setting_t global[EMBER_SETTING_COUNT + 3];
     int nGlobal = 0;
     int i, n;
-    char path[768];
+    char path[768], exitPath[5 + sizeof(gEmberExitPath)];
 
     if (devPrefix == NULL)
         return;
@@ -979,9 +932,13 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
     if (gEmberExitPathSet) {
         // Ember takes the last of three spellings, so the other two go with it.
         static const char *const exitKeys[] = {"exit_path", "exitpath", "exit path"};
+        if (sysEmberExitOnApa(NULL, 0, &exitPath[5], sizeof(exitPath) - 5))
+            memcpy(exitPath, "pfs1:", 5);
+        else
+            snprintf(exitPath, sizeof(exitPath), "%s", gEmberExitPath);
         for (i = 0; i < 3; i++) {
             global[nGlobal].key = exitKeys[i];
-            global[nGlobal++].value = (i == 2 && gEmberExitPath[0] != '\0') ? gEmberExitPath : NULL;
+            global[nGlobal++].value = (i == 2 && exitPath[0] != '\0') ? exitPath : NULL;
         }
     }
 

@@ -1303,7 +1303,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
     // UNMOUNT_EXCEPTION is load-bearing: Ember reads its game through the SMB or NFS mount that is
     // live right now, so that mount must survive the teardown. KEEPIOP_EXCEPTION keeps the IOP pad
     // RPC alive instead of calling padEnd() on a keep-IOP handoff.
-    hddPrepareEmberHandoff(emberElf); // an hdd0: exit path needs APA drivers Ember can inherit
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }

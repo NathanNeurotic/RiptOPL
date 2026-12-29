@@ -919,6 +919,10 @@ so new values go at the end. `exit path` is free text and handled beside the tab
   touched. Changing it back to Default stores 0, and the next launch removes the line. Out-of-range values load as unset.
 * On a game's page, Default means inherit the global value. Only the rows changed there are stored.
 * Ember takes the last of `exit path`, `exit_path` and `exitpath`, so writing or clearing the path removes all three.
+* Ember opens the exit path as it stands and mounts nothing, so `hdd0:<partition>:pfs:/<file>` never opens there, in 0.80
+  and 0.81 alike. For a path set in RiptOPL on an APA partition, `settings.txt` gets `pfs1:/<file>`, and RiptOPL leaves
+  that partition mounted on `pfs1:`, read-only, when it starts Ember. The same path written into `settings.txt` by hand
+  ends in the PS2 browser.
 * 480p asks first, because composite shows no picture. Changing Shading, Dithering, Timing or Controller for every game
   shows a warning, because some games cannot take them.
 * The old `ember_display` key is migrated once and dropped.

@@ -128,8 +128,6 @@ typedef struct
 extern const ember_setting_t emberSettings[];
 // The choice a config set holds, or EMBER_SETTING_UNSET without one.
 int cueGetSetting(config_set_t *configSet, const char *configKey, int setting);
-// 1 when the settings.txt beside this ember.elf sends Exit Game to an APA (hdd0:/hdd1:) path.
-int cueEmberExitPathIsApa(const char *emberElf);
 
 // The extension stamped into base_game_info_t for an Ember row. This is the ROW-KIND discriminator
 // that makes one merged PS1 list possible: a .VCD row launches through POPSTARTER, a .CUE row

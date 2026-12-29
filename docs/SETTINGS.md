@@ -326,7 +326,7 @@ protocol pick retain their previous SMB fallback.
 | Ember Shading, Ember Dithering, Ember Timing, Ember Controller | Colour depth (15-bit, 24-bit, 24-bit dark), dithering, video timing (Auto, NTSC, PAL) and controller mode (Auto, Analog, D2A). | `ember_shading`, `ember_dither`, `ember_timing`, `ember_controller` |
 | Ember Memory Cards | Where PS1 games save. VMC: files in the game's folder. PS2: the PS1 saves on your PS2 memory cards. PS1: PS1 memory cards in the slots. MMCE: the game's own PS1 card on an MMCE in PS2 mode (PS1 GameID on, sd2psXtd 1.4.0 or newer). | `ember_memory_card` |
 | Ember Menu | Buttons that open Ember's menu in a game. On: L1+L2+R1+R2+SELECT+START. Alt: L2+R2+START+Right. Off: no menu, so no Exit Game. | `ember_menu` |
-| Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF. Empty: the PS2 browser. Global only. | `ember_exit_path` |
+| Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF, on an APA hard drive as `hdd0:__common:pfs:/RIPTOPL.ELF`. Empty: the PS2 browser; the keyboard then starts with RiptOPL's own path. Global only. | `ember_exit_path` |
 | Ember Start-up Log | On: Ember shows its start-up log on the TV, for a problem report. Global only. | `ember_debug` |
 | Ember GameID to MMCE | RiptOPL's own setting, global only. Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with Ember Memory Cards on PS2; not needed with VMC or MMCE. | `ember_mmce_gameid` |
 
