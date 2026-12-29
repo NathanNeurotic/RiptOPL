@@ -3,6 +3,7 @@
 mcman_open2 only truncates an existing file in its O_CREAT branch. See
 ps2dev/ps2sdk iop/memorycard/mcman/src/ps2mc_fio.c and original OPL #1010/#1011.
 Short reads, new rewrites and rollback; test_neutrino_toml_repair.py covers torn tails.
+With a typed -cwd= Neutrino reads the file in that folder, so sysNeutrinoPreflight must have that one rewritten.
 """
 from pathlib import Path
 import subprocess
@@ -20,7 +21,9 @@ def function(signature):
 
 
 functions = "\n".join(function(s) for s in (
-    "static const char *sysLastPathSeparator(", "static int sysTomlTornTailCut(", "static int sysSyncNeutrinoUdpfsToml("))
+    "static const char *sysLastPathSeparator(", "static int sysTomlTornTailCut(", "static int sysSyncNeutrinoUdpfsToml(",
+    "static const char *getDeviceName(", "static int neutrinoEffectiveBsdfs(", "static int neutrinoArgActiveValue(",
+    "int sysNeutrinoWorkDir(", "static const char *sysNeutrinoFilesPath(", "int sysNeutrinoPreflight("))
 program = r'''
 #include <cassert>
 #include <cstdio>
@@ -33,6 +36,13 @@ program = r'''
 #define O_TRUNC 0x0400
 #define LOG(...) ((void)0)
 #define NEUTRINO_TOML_TORN_TAIL_MAX 32
+#define NET_BOOT_UDPFS 2
+enum { _STR_NEUTRINO_DEV_UNSUPPORTED, _STR_NEUTRINO_BD_NO_DEVICE_NUMBER, _STR_NEUTRINO_TOML_SYNC_FAILED };
+namespace host { struct Ui { void warningId(int, int) {} }; static Ui ui() { return Ui(); } }
+static char gNeutrinoArgs[256];
+static int netProtocol;
+static int bdmGetLoadedNetProtocol() { return netProtocol; }
+static int sysNeutrinoDvrPreflight(const char *, const char *) { return 0; }
 static int ps2_ip[4];
 static std::string bytes, openedPath;
 static bool mc, live;
@@ -138,7 +148,24 @@ int main() {
         reset(original, card);
         assert(sync("neutrino.elf", "udpfs") == 0 && opens == 0 && bytes == original);
     }
-    puts("PASS: C++ Neutrino TOML shrink/grow, no-op, paths, descriptor zero and rollback (MC/FAT)");
+    const struct { const char *driver; int protocol; const char *device; } legs[] = {
+        {"udpfs", 0, "udpfs"}, {"udp", NET_BOOT_UDPFS, "udpfsbd"}, {"udp", 0, "udpbd"}};
+    const struct { const char *global, *game, *folder; } typed[] = {
+        {"", "", "mc0:/neutrino/"}, {"", "$-cwd=mass1:/n --b -cwd=mass1:/n", "mc0:/neutrino/"},
+        {"-cwd=mass1:/n/", "", "mass1:/n/"}, {"", "-gc=0 -cwd=mass1:/n", "mass1:/n/"},
+        {"-cwd=mass2:/x", "-cwd=mass1:", "mass1:/"},
+        {"-cwd=mass1:/n", "-cwd=PFS0:/n", "mc0:/neutrino/"}};
+    for (const auto &leg : legs) {
+        for (const auto &t : typed) {
+            reset(config("192.168.100.123"), false);
+            netProtocol = leg.protocol;
+            strcpy(gNeutrinoArgs, t.global);
+            assert(sysNeutrinoPreflight(leg.driver, "mc0:/neutrino/neutrino.elf", 0, t.game, -1) == 0);
+            assert(bytes == config("10.0.0.5"));
+            assert(openedPath == std::string(t.folder) + "config/bsd-" + leg.device + ".toml");
+        }
+    }
+    puts("PASS: C++ Neutrino TOML shrink/grow, no-op, paths, typed -cwd=, descriptor zero and rollback (MC/FAT)");
 }
 '''.replace("@FUNCTIONS@", functions)
 

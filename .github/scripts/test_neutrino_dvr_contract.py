@@ -21,6 +21,7 @@ def function(signature):
 functions = "\n\n".join(function(s) for s in (
     "static const char *getDeviceName(", "static int neutrinoArgHasActiveFlag(",
     "static int neutrinoEffectiveBsdfs(", "static const char *sysLastPathSeparator(",
+    "static int neutrinoArgActiveValue(", "int sysNeutrinoWorkDir(", "static const char *sysNeutrinoFilesPath(",
     "static int sysNeutrinoDvrPreflight(", "int sysNeutrinoPreflight(",
 ))
 harness = r'''
@@ -94,8 +95,15 @@ int main() {
     for (auto m: {"dvrdrv.irx", "dvrfile.irx", "dvrfile_fhi.irx"})
         files.insert(std::string(R"(mc0:\NEUTRINO\modules\)")+m);
     assert(preflight(nullptr,R"(mc0:\NEUTRINO\neutrino.elf)")==0 && closes==4);
+    assert(preflight(R"(-cwd=mc0:\NEUTRINO)", "mass1:/bin/neutrino.elf")==0 && closes==8);
     reset(); std::string longPath="mc0:/"+std::string(400,'a')+"/neutrino.elf";
     assert(preflight(nullptr,longPath.c_str())<0 && opened.empty() && missing==1);
+    // With a typed -cwd= Neutrino reads its files in that folder, not beside neutrino.elf.
+    reset("mass1:/n/"); assert(preflight("-cwd=mass1:/n")==0 && closes==4);
+    reset("mass1:/n/"); strcpy(gNeutrinoArgs,"-cwd=mass1:/n/"); assert(preflight()==0 && closes==4);
+    reset(); assert(preflight("-cwd=mass1:/n")<0 && missing==1 && missingPath=="mass1:/n/bsd-dvr.toml");
+    reset(); assert(preflight("$-cwd=mass1:/n")==0 && closes==4);
+    reset(); assert(preflight("-cwd=pfs0:/n")==0 && closes==4);
     reset(); assert(sysNeutrinoPreflight("dvr",nullptr,0,nullptr,-1)<0 && opened.empty());
     // Standard paths neither inspect DVR files nor gain a new device-number requirement.
     reset(); assert(sysNeutrinoPreflight("usb","mass0:/neutrino.elf",0,nullptr,-1)==0 && opened.empty());

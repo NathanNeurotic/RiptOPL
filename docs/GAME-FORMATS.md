@@ -109,7 +109,7 @@ is repaired on a PC.
 ## PS1 images use separate cores
 
 POPSTARTER uses `.VCD` images. Ember uses game folders and CUE-based disc
-selection, with optional `discs.txt` for multiple discs. PS2 image compression
+selection, with optional `Discs.txt` for multiple discs. PS2 image compression
 support does not change those requirements. Follow the [PS1 guide](VCD.md)
 for preparation, device restrictions and core-specific setup.
 
