@@ -75,4 +75,11 @@ enum CDIOC_CODE {
 #define CDSC_OPL_SHUTDOWN     0x00000001 //Shutdown OPL
 #define CDSC_GET_FREEZE_DIAG  0xFFFFFFEF //INGAMEDIAG flavour only: get the in-game freeze record (freeze_diag.h).
 
+// The EE's stream (streaming.c). req: the EE's stream command as CDVDFSV gets it (lsn or buffer size, sectors or
+// number of banks, buffer, command). Returns CDVDFSV's answer.
+extern int cdvdman_StreamEE(const u32 *req);
+#define cdvdstm_IMPORTS_start DECLARE_IMPORT_TABLE(cdvdstm, 1, 1)
+#define I_cdvdman_StreamEE    DECLARE_IMPORT(4, cdvdman_StreamEE)
+#define cdvdstm_IMPORTS_end   END_IMPORT_TABLE
+
 #endif

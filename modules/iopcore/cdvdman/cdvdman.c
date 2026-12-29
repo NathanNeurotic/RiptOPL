@@ -102,8 +102,8 @@ static int cdrom_rthread_sema;
    waits. */
 enum {
     CDREAD_JOB_GAME = 0, // the game's sceCdRead: completion goes to the game's sceCdCallback
-    CDREAD_JOB_STREAM,   // a stream fill (cdvdman_StreamRead)
     CDREAD_JOB_SYNC,     // cdvdman_SyncRead: the caller waits for the data and completes the read itself
+    CDREAD_JOB_STREAM,   // a stream fill (cdvdman_StreamRead), + the stream's number
 };
 #define CDREAD_THREAD_PRIORITY 0x0f
 
@@ -116,7 +116,6 @@ static int cdvdman_scmdsema;
 int cdvdman_searchfilesema;
 static int cdvdman_ReadingThreadID;
 
-static StmCallback_t Stm0Callback = NULL;
 static iop_sys_clock_t gCallbackSysClock;
 
 // buffers
@@ -850,10 +849,10 @@ int cdvdman_AsyncRead(u32 lsn, u32 sectors, u16 sector_size, void *buf)
     return cdvdman_QueueRead(lsn, sectors, sector_size, buf, CDREAD_JOB_GAME);
 }
 
-// A stream fill (streaming.c): its completion goes to the stream channel's callback.
-int cdvdman_StreamRead(u32 lsn, u32 sectors, u16 sector_size, void *buf)
+// A stream fill (streaming.c): its completion goes to its stream.
+int cdvdman_StreamRead(int stream, u32 lsn, u32 sectors, void *buf)
 {
-    return cdvdman_QueueRead(lsn, sectors, sector_size, buf, CDREAD_JOB_STREAM);
+    return cdvdman_QueueRead(lsn, sectors, 2048, buf, CDREAD_JOB_STREAM + stream);
 }
 
 /* Compatibility Mode 2: the data is there when sceCdRead returns, and the game's callback follows the return.
@@ -1123,7 +1122,7 @@ static void cdvdman_signal_read_end_intr(void)
 static void cdvdman_cdread_Thread(void *args)
 {
     while (1) {
-        int for_stream, failed;
+        int stream, failed;
 
         WaitSema(cdrom_rthread_sema);
 
@@ -1136,8 +1135,9 @@ static void cdvdman_cdread_Thread(void *args)
             continue;
         }
 
-        // Set with the drive lock held, so it still describes this read: the next one cannot be queued before it ends.
-        for_stream = cdread_job == CDREAD_JOB_STREAM;
+        /* Which stream this fill is for, below 0 for none. Set with the drive lock held, so it still describes this
+           read: the next one cannot be queued before it ends. */
+        stream = cdread_job - CDREAD_JOB_STREAM;
 
         /* The read's own result, not cdvdman_stat.err: a game read or sceCdStRead can change that one meanwhile. */
         failed = (cdvdman_read(cdvdman_stat.cdread_lba, cdvdman_stat.cdread_sectors, cdvdman_stat.sector_size, cdvdman_stat.cdread_buf) == SCECdErREAD);
@@ -1148,27 +1148,19 @@ static void cdvdman_cdread_Thread(void *args)
             continue;
         }
 
-        /* This streaming callback is not compatible with the original SONY stream channel 0 (IOP) callback's design.
-       The original is run from the interrupt handler, but we want it to run
-       from a threaded environment because our interrupt is emulated. */
-        if (for_stream && Stm0Callback != NULL) {
+        // Sony's modules go on with a stream from the interrupt handler. Here this thread does: our interrupt is emulated.
+        if (stream >= 0 && cdvdman_StreamFilled(stream, failed)) {
             cdvdman_signal_read_end();
-
-            /* Check that the streaming callback was not cleared, as this pointer may get changed between function calls.
-               As per the original semantics, once it is cleared, then it should not be called. */
-            if (Stm0Callback != NULL)
-                Stm0Callback(failed);
+            if (!failed)
+                cdvdman_StreamRefill(stream);
         } else {
-            /* A game read gets the game's callback even while a stream is open. Before, the stream callback took it
-               instead (StmCallback's "BUG!" note), so a game waiting on sceCdCallback for that read never heard back. */
+            // A game read gets the game's callback even while a stream is open.
             cdvdman_cb_event(SCECdFuncRead);
 
-            /* A stream fill refused while the game held the drive restarts now rather than at its retry alarm.
-               Not through Stm0Callback: once the drive is free, the retry alarm can queue a fill before this line,
-               and StmCallback would count that fill as done before it is read. If the game's callback is still
-               pending, the drive is not free yet: the fill is refused again and keeps its alarm. */
-            if (!for_stream && Stm0Callback != NULL)
-                cdvdman_StreamRefill();
+            /* A stream fill refused while the game held the drive restarts now rather than at its retry alarm. If the
+               game's callback is still pending, the drive is not free yet: the fill is refused again and keeps its
+               alarm. */
+            cdvdman_StreamRefill(1);
         }
     }
 }
@@ -1300,12 +1292,6 @@ int _start(int argc, char **argv)
     cdvdman_initDiskType();
 
     return MODULE_RESIDENT_END;
-}
-
-//-------------------------------------------------------------------------
-void SetStm0Callback(StmCallback_t callback)
-{
-    Stm0Callback = callback;
 }
 
 //-------------------------------------------------------------------------
