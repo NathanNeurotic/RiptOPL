@@ -158,7 +158,9 @@ that differ are listed as warnings, since the loader already shows English for t
 
 The fork overlays were backfilled from the original project's `lng_fork/` translations, only for
 labels whose English text is identical here and only where an overlay lacked the label. Galician
-and Serbian now have overlays too. These are machine-assisted and still need speaker review.
+and Serbian now have overlays too. These are machine-assisted and still need speaker review. The
+Spanish fork overlay (`lng/fork/Spanish.yml`) was completed and verified on real PS2 hardware by
+[Rob1ts](https://github.com/Rob1ts) ([#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)).
 
 For **UDPFS Files**, language files on the PC belong directly in the served root's `LNG/` folder
 (any case), e.g. `LNG/lang_Portuguese.lng`, with its font beside it. RiptOPL registers that folder

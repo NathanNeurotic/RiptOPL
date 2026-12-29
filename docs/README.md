@@ -51,7 +51,7 @@ Use the references below for implementation details, exact limits and contributo
 
 ## Credits
 
-See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneurotic.github.io/RiptOPL/credits.html) for upstream contributors and community testers, including [Rmarinho01](https://github.com/Rmarinho01) for startup and USB exFAT/BGM regression reports ([#592](https://github.com/NathanNeurotic/RiptOPL/issues/592), [#591](https://github.com/NathanNeurotic/RiptOPL/issues/591)).
+See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneurotic.github.io/RiptOPL/credits.html) for upstream contributors and community testers, including [Rmarinho01](https://github.com/Rmarinho01) for startup and USB exFAT/BGM regression reports ([#592](https://github.com/NathanNeurotic/RiptOPL/issues/592), [#591](https://github.com/NathanNeurotic/RiptOPL/issues/591)) and [Rob1ts](https://github.com/Rob1ts) for completing the Spanish fork overlay translation ([#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)).
 
 ## Migration and history
 

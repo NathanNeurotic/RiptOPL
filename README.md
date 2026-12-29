@@ -44,6 +44,8 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 
 A heartfelt thank you to developers who have contributed pull requests directly to this fork. Anyone who opens a pull request against RiptOPL is featured here at the top of the README in recognition of their support for the project and solidarity with its maintainer:
 
+### [@Rob1ts](https://github.com/Rob1ts)
+- **[#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)** (`Spanish translation`, merged): completed the Spanish fork overlay (`lng/fork/Spanish.yml`), adding 15 missing fork labels, translating four remaining English entries, and verifying the regenerated `lang_Spanish.lng` on real PS2 hardware. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/053a1c06bb4dee0329eadbb1132b1b70f770937b)
 ### [@masoodskio](https://github.com/masoodskio) (Sofian Masood)
 - **[#910](https://github.com/NathanNeurotic/RiptOPL/pull/910)** (`Online Play (UDPFS)`, merged) — contributed experimental online play for PS2 games loaded over UDPFS on the `<OPL>` core, porting `smap_inet`, `smap_eenet`, and `udpfs_smap` frame muxing from [masoodskio/neutrino](https://github.com/masoodskio/neutrino) and testing on a real PS2. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/53463c9cfcf8f5af246812f1e68556ee08f829ab)
 ### [@matcxz](https://github.com/matcxz) (Matheus Campos)
@@ -1129,6 +1131,9 @@ With special and sincere thanks to:
   [PFS2 HDD Manager](https://github.com/GDX-X/PFS2-HDD-Manager).
 - **Ronaldo Marinho** — for the **game launch transition** idea: the cover expands and fades straight
   into the game, with only the theme's loading icon in the corner instead of a "Please wait" page.
+- **[Rob1ts](https://github.com/Rob1ts)** completed the Spanish fork overlay translation
+  (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)) and verified
+  the regenerated language file on real PS2 hardware.
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
   contributor across OPL's long history.
 
