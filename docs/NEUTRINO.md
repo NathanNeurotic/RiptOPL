@@ -46,8 +46,8 @@ silently substituted.
 
 The original-disc path can send an MMCE GameID notification when the disc ID
 is available and **Send GameID on Launch** (Both by default) is enabled for a
-slot. Unavailable or VMC-assigned cards are skipped, and so is the card that
-holds Neutrino, with a notice. The launch does not wait for the card to
+slot. Unavailable or VMC-assigned cards are skipped, and so is a card that
+holds Neutrino on its `mcN:` side. The launch does not wait for the card to
 switch. ESR does not know the GameID until Neutrino initializes the disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
@@ -172,9 +172,10 @@ switches its emulated memory-card GameID, so a cross-device HDD/USB game can sti
 Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
 
 Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different: a switch would
-take away the files Neutrino still has to load. RiptOPL leaves that card as it is and says so, and the
-game saves to the card that holds Neutrino. Move Neutrino to `mmceN:` or another device to get the
-game's own card. A card that switches by itself when the PS2 history file changes can still do so.
+take away the files Neutrino still has to load. RiptOPL leaves that card as it is. With a VMC in that
+slot the game saves to the VMC as usual. Without one it saves to the card that holds Neutrino, and the
+menu says so: move Neutrino to `mmceN:` or another device to get the game's own card. A card that
+switches by itself when the PS2 history file changes can still do so.
 
 A launch that finds no `neutrino.elf` any more, because its card has switched for example, ends in the
 PS2 browser.
