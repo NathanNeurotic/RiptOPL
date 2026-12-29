@@ -235,7 +235,7 @@ read reports success — never block a launch on a failed probe.
 | USB / MX4SIO / iLink / exFAT-ATA (BDM) | `massN:/` — the device **root**, not `gBDMPrefix` |
 | MMCE | `mmceN:/` |
 | SMB / ETH | the share root |
-| APA / PFS HDD | `hdd0:__.EMBER[0-9]?` — a partition of its own, mounted on `pfs0:` and **kept mounted** across the handoff. Self-contained: `EMBER/ember.elf`, `EMBER/bios.bin` and `EMBER/games/` all start at the partition root. |
+| APA / PFS HDD | `hdd0:__.EMBER[0-9]?` — a partition of its own, mounted on `pfs0:` and **kept mounted** across the handoff. Self-contained: `ember.elf`, `bios.bin` and `games/` sit at the partition root (Ember's own layout), or in an `EMBER/` folder there; the folder wins when both exist. |
 | UDPFS Files | the served filesystem root (`udpfs:`); PS1 enumeration is Ember-only |
 | UDPFS IMG / UDPBD | the live `massN:` network block-device root; PS1 enumeration is Ember-only |
 

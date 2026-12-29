@@ -278,9 +278,9 @@ IOP, so it needs no BDMA equip and no memory-card driver pair on any device.
 | USB / MMCE / MX4SIO / iLink / exFAT HDD | an **`EMBER`** folder at the device root, beside `POPS` |
 | SMB / NFS / UDPFS Files | an **`EMBER`** folder in the share's (or export's) game folder, beside `CD`/`DVD`. NFS lists Ember games only |
 | UDPBD / UDPFS IMG | an **`EMBER`** folder at the served disk image's root, even when a BDM prefix puts `CD`/`DVD` in a subfolder. These two list Ember games only |
-| Internal HDD (APA/PFS) | an exact **`__.EMBER`**, `__.EMBER0` … `__.EMBER9` partition holding an `EMBER` folder |
+| Internal HDD (APA/PFS) | an exact **`__.EMBER`**, `__.EMBER0` … `__.EMBER9` partition: the files below go straight into it, or into an `EMBER` folder there. Capitals count, and each partition needs its own `ember.elf` and `bios.bin`. `__common` is not searched |
 
-Inside `EMBER/`:
+Inside `EMBER/`, or the APA partition:
 
 | Item | What it is |
 | --- | --- |

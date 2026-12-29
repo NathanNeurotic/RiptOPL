@@ -30,7 +30,7 @@ Each source builds its own library; the limits of the PS1 cores are independent.
 | Filesystem PS1, both cores supported | No separate fixed title-count cap | Both independently scanned libraries are merged, subject to available memory. |
 | APA/PFS internal HDD: PS2 (HDLoader) | No fixed title-count cap in the normal scanner | Enumerates installed HDL game partitions; available RAM, disk space and APA partition constraints still apply. |
 | APA/PFS internal HDD: POPSTARTER | No fixed title-count cap | Eleven exact containers: `__.POPS` and `__.POPS0`–`__.POPS9`. Supported one-game PP-POPS partitions, when enabled, contribute their own rows separately. |
-| APA/PFS internal HDD: Ember | No fixed title-count cap | Eleven exact containers: `__.EMBER` and `__.EMBER0`–`__.EMBER9`; each holds its own Ember library. |
+| APA/PFS internal HDD: Ember | No fixed title-count cap | Eleven exact containers: `__.EMBER` and `__.EMBER0`–`__.EMBER9`; each holds its own Ember library, at its root or in an `EMBER` folder. |
 | HTTP: PS2 | 2,048 catalog rows **and 256 KiB (262,144 bytes)** | Both bounds apply to a single `games.csv`; an over-limit catalog is rejected, not clipped. |
 | DESR DVR ISO view (experimental) | 128 ISO files total | Across the scanned DVR partitions and directories; exceeding the cap rejects the incomplete scan. |
 | Applications / PS1 ELF applications | No fixed title-count cap identified in the normal app list builder | Allocated dynamically, subject to memory and application discovery rules. |
