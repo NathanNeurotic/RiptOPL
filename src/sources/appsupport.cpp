@@ -1317,7 +1317,7 @@ void AppSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
             host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, mode); // keep THIS device mounted and pad RPC live: Ember cannot remount it
             sysLaunchEmber(filename, emberGame);
-            return; // reached only when the handoff itself failed; OPL is already torn down
+            return;
         }
 #endif
 

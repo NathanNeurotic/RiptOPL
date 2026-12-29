@@ -177,6 +177,9 @@ take away the files Neutrino still has to load. RiptOPL leaves that card as it i
 game saves to the card that holds Neutrino. Move Neutrino to `mmceN:` or another device to get the
 game's own card. A card that switches by itself when the PS2 history file changes can still do so.
 
+A launch that finds no `neutrino.elf` any more, because its card has switched for example, ends in the
+PS2 browser.
+
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.
 

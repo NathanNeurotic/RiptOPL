@@ -102,5 +102,6 @@ void retroploreLaunch(config_set_t *config, int profile, const char *prefix, int
     }
     // The child reads the external ELF through the preserved mount, then resets
     // the IOP before retrOPLore initializes its own storage drivers.
-    sysLoadELFApp(path, "", args.argc, args.argv, 1, 0);
+    if (sysLoadELFApp(path, "", args.argc, args.argv, 1, 0) < 0)
+        exit(0); // the menu is already torn down
 }
