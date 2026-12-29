@@ -74,9 +74,9 @@ static void publishMmce(void) {
     assert(result == slot->ps1GameCount);
 }
 static int retryMmce(void) {
-    int result = 0;
+    int result = 0, retry = 0;
 ''' + retry + '''
-    return result;
+    return result || retry;
 }
 ''' + r'''
 int main(void) {

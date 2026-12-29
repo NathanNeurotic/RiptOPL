@@ -86,7 +86,7 @@ static void publishEth() {
 @PUBLISH@
 }
 static int udpfsPs1Scanned;
-static int udpfsPs1ScanRetries, udpfsWaitingForServer, serverAnswers = 1;
+static int udpfsPs1ScanRetries, udpfsPs1RetryPass, udpfsWaitingForServer, serverAnswers = 1;
 @UDP_LIMIT@
 static int folderDirty;
 static int folderConsumeDirty(int) { int value = folderDirty; folderDirty = 0; return value; }

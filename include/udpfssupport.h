@@ -71,6 +71,9 @@ extern UdpfsSupport gUdpfsSupport;
 void udpfsIopWasReset(void);         // forget the module latches after an in-menu IOP reset
 int udpfsGetModulesLoaded(void);     // 1 if the UDPFS ioman NIC stack is loaded (SMB/UDPBD must not load on top).
 int udpfsServerIpNeedsRestart(void); // 1 if udpfs_ioman is resident with a different server IP filter than gUdpfsServerIp
+// 1 when the pass just run on the UDPFS page only read the failed PS1 list again, and it still failed
+// with the server still answering: it cannot have changed APPS (menuDeferredUpdate).
+int udpfsLastPassWasPs1Retry(void);
 // Explicit-loader helper: synchronously load the UDPFS filesystem stack and wait briefly for the
 // server-backed root to answer. Fails closed if SMB/UDPBD already owns the NIC.
 int udpfsEnsureReady(u32 timeoutMs);

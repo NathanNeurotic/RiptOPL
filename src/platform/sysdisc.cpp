@@ -135,10 +135,10 @@ static int sysDiscProbeWait(int (*progress)(void))
 // `cancelled` is set when the user abandoned the wait; `type` is then whatever the drive last said.
 static int sysDiscSettle(int (*progress)(void), int budgetMs, int *cancelled)
 {
-    clock_t deadline = clock() + (clock_t)budgetMs * (CLOCKS_PER_SEC / 1000);
+    const clock_t start = clock(); // elapsed, not a deadline: clock_t wraps (32-bit microseconds)
     int type = sceCdGetDiskType();
 
-    while (type == SCECdDETCT && clock() < deadline) {
+    while (type == SCECdDETCT && clock() - start < (clock_t)budgetMs * (CLOCKS_PER_SEC / 1000)) {
         if (sysDiscProbeWait(progress)) {
             *cancelled = 1;
             break;
@@ -164,7 +164,6 @@ static int sysDiscMediaType(int (*progress)(void))
     // below, just ~4 s later.
     if (type == SCECdNODISC) {
         int spin = 0;
-        clock_t deadline;
         u32 traychk = 0;
         int tr = sceCdTrayReq(SCECdTrayClose, &traychk);
         (void)tr; // only read by LOG (a no-op in release builds)
@@ -179,10 +178,9 @@ static int sysDiscMediaType(int (*progress)(void))
            so selecting Launch Disc with no disc in the tray sat there for up to 24 seconds with a
            frozen UI. That is issue #465's "extended read/poll loop", and the nesting was the whole
            of it: each layer was individually bounded, and the PRODUCT was not. */
-        deadline = clock() + (clock_t)SYS_DISC_REDETECT_MS * (CLOCKS_PER_SEC / 1000);
-        clock_t nodiscDeadline = clock() + (clock_t)SYS_DISC_NODISC_MS * (CLOCKS_PER_SEC / 1000);
+        const clock_t start = clock();
         int sawDetct = 0;
-        while (clock() < deadline) {
+        while (clock() - start < (clock_t)SYS_DISC_REDETECT_MS * (CLOCKS_PER_SEC / 1000)) {
             spin++;
             type = sceCdGetDiskType();
             if (type != SCECdNODISC && type != SCECdDETCT)
@@ -191,7 +189,7 @@ static int sysDiscMediaType(int (*progress)(void))
                 sawDetct = 1; // the drive is working on something -- it has earned the full budget
             // Nothing to identify: unbroken NODISC past the shorter cap is an empty tray, and the
             // remaining budget buys only dead time. See SYS_DISC_NODISC_MS.
-            if (!sawDetct && clock() >= nodiscDeadline)
+            if (!sawDetct && clock() - start >= (clock_t)SYS_DISC_NODISC_MS * (CLOCKS_PER_SEC / 1000))
                 break;
             if (sysDiscProbeWait(progress)) {
                 cancelled = 1;

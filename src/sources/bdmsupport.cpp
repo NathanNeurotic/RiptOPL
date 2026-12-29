@@ -48,6 +48,7 @@
 #include <sys/stat.h> // mkdir() -- create the config folder before a BDM save probe
 
 int iUSBModLoaded = 0;
+u64 iUSBModLoadedAt; // GetTimerSystemTime() when USBMASS_BD last loaded
 int iLinkModLoaded = 0;
 int iLinkManModLoaded = 0;
 int ieee1394ModLoaded = 0;
@@ -1344,6 +1345,7 @@ static int bdmLoadUsbMassBd(void)
     bdmDiagBootStageEnd("USBMASS_BD", result);
     if (result >= 0) {
         iUSBModLoaded = 1;
+        iUSBModLoadedAt = GetTimerSystemTime();
         return 0;
     }
     return -1;
@@ -1642,9 +1644,12 @@ void bdmLoadBlockDeviceModules(void)
             int dir = fileXioDopen("usb0:/");
             if (dir >= 0) {
                 fileXioDclose(dir);
-                // Preserve the short window for a second USB volume to enumerate.
-                if (waited < 600)
-                    DelayThread((600 - waited) * 1000);
+                // Preserve the short window for a second USB volume to enumerate, counted from the
+                // driver load: a stick the boot resolver or the transports above already gave that long
+                // is not made to wait it again.
+                u32 upMs = (u32)((GetTimerSystemTime() - iUSBModLoadedAt) / (kBUSCLK / 1000));
+                if (upMs < 600)
+                    DelayThread((600 - upMs) * 1000);
                 break;
             }
             DelayThread(100 * 1000);

@@ -613,8 +613,10 @@ int bdmEnsureTransportLoaded(int bdmType)
 {
     switch (bdmType) {
         case BDM_TYPE_USB:
-            if (!iUSBModLoaded && bdmLoadOptionalModule("USBMASS_BD", &usbmass_bd_irx, size_usbmass_bd_irx) >= 0)
+            if (!iUSBModLoaded && bdmLoadOptionalModule("USBMASS_BD", &usbmass_bd_irx, size_usbmass_bd_irx) >= 0) {
                 iUSBModLoaded = 1;
+                iUSBModLoadedAt = GetTimerSystemTime();
+            }
             return iUSBModLoaded;
         case BDM_TYPE_SDC:
             // Not on a host: boot; see the MX4SIO gate in bdmLoadBlockDeviceModules.

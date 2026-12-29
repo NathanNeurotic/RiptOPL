@@ -29,6 +29,7 @@ extern int hddModLoaded;
 extern int iLinkManModLoaded;
 extern int iLinkModLoaded;
 extern int iUSBModLoaded;
+extern u64 iUSBModLoadedAt;
 extern int ieee1394ModLoaded;
 extern int mx4sioModLoaded;
 extern int pccfModLoaded;

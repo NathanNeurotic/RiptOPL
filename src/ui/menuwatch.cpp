@@ -228,7 +228,7 @@ static int buildReport(int stalledFor, int frameAge, int frame)
 // wait (mcSync(MC_WAIT)) never returns if the IOP stops answering.
 static int mcWaitBounded(int ms, int *result)
 {
-    clock_t end = clock() + (clock_t)ms * (CLOCKS_PER_SEC / 1000);
+    const clock_t start = clock(); // elapsed, not a deadline: clock_t wraps (32-bit microseconds)
     int cmd;
 
     for (;;) {
@@ -237,7 +237,7 @@ static int mcWaitBounded(int ms, int *result)
             return 0;
         if (st < 0) // nothing pending: the call was refused
             return -1;
-        if (clock() >= end)
+        if (clock() - start >= (clock_t)ms * (CLOCKS_PER_SEC / 1000))
             return -2;
         DelayThread(5 * 1000);
     }
