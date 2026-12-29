@@ -543,13 +543,23 @@ share, user and password.</li>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>Ember Display Mode</td><td>Default / 240p / 480i / 480p</td><td>Output mode Ember uses, written to <code>settings.txt</code> in the launching device's <code>EMBER</code> folder. <em>480p</em> needs component or HDMI (composite shows no picture), so choosing it asks first. RiptOPL used to label 480i as "480p"; it has always written 480i.</td></tr>
-<tr><td>Ember Timing</td><td>Default / Auto / NTSC / PAL</td><td>Ember's timing standard, written to the same <code>settings.txt</code>.</td></tr>
-<tr><td>Ember Dithering</td><td>Default / On / Off</td><td>Ember's dithering, written to the same <code>settings.txt</code>.</td></tr>
-<tr><td>Ember Shading</td><td>Default / 15-bit / 24-bit (experimental)</td><td>Ember's colour depth, written to the same <code>settings.txt</code>. 24-bit is experimental and can cause issues in some games.</td></tr>
-<tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td>Ember's controller mode, written to the same <code>settings.txt</code>. Usually best set per game with <b>Triangle &rarr; Ember Game Settings</b>, which overrides this row. For the five rows up to here, <em>Default</em> leaves a hand-written value alone, and changing a row back to <em>Default</em> removes it. See <a href="ps1-vcd.html#ember">Ember</a>.</td></tr>
-<tr><td>Ember GameID to MMCE</td><td>Off / On</td><td>Off by default. On, an Ember start also sends the Game ID to the MMCE cards chosen under <a href="#mmce-settings">Send GameID on Launch</a>, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Not needed while Ember saves to its own card files.</td></tr>
+<tr><td>Ember Deinterlacing</td><td>Default / Blend / Weave / Progressive</td><td>How 480i screens are shown while <em>Ember Display Mode</em> is 480p. <em>Blend</em> is soft and fluid, <em>Weave</em> shows every line as drawn but moving things comb, <em>Progressive</em> is the sharpest. Use Blend for a game that has issues with Progressive.</td></tr>
+<tr><td>Ember Deflicker</td><td>Default / On / Off</td><td><em>On</em> takes the line flicker out of 480i screens and makes them slightly softer. Does nothing at 480p.</td></tr>
+<tr><td>Ember Shading</td><td>Default / 15-bit / 24-bit / 24-bit (dark)</td><td>Colour depth. <em>15-bit</em> is what the PS1 shows, <em>24-bit</em> gives smooth gradients, <em>24-bit (dark)</em> is the same but as dark as 15-bit, made for Silent Hill. If a game slows down, go back to 15-bit.</td></tr>
+<tr><td>Ember Dithering</td><td>Default / On / Off</td><td>The PS1's own dithering.</td></tr>
+<tr><td>Ember Timing</td><td>Default / Auto / NTSC / PAL</td><td><em>Auto</em> follows the disc region, NTSC forces 60 Hz and PAL 50 Hz.</td></tr>
+<tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td><em>Auto</em> starts with ANALOG off, like a real DualShock; <em>Analog</em> starts with it on; <em>D2A</em> makes the left stick the d-pad, for games without analog support.</td></tr>
+<tr><td>Ember Memory Cards</td><td>Default / VMC / PS2 / PS1 / MMCE</td><td>Where PS1 games save. <em>VMC</em>: card files in the game's folder. <em>PS2</em>: the PS1 saves on your PS2 memory cards. <em>PS1</em>: PS1 memory cards in the slots. <em>MMCE</em>: the game's own PS1 card on an MMCE in PS2 mode.</td></tr>
+<tr><td>Ember GameID to MMCE</td><td>Off / On</td><td>Off by default. On, an Ember start also sends the Game ID to the MMCE cards chosen under <a href="#mmce-settings">Send GameID on Launch</a>, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with <em>Ember Memory Cards</em> on PS2; not needed with VMC or MMCE.</td></tr>
+<tr><td>Ember Menu</td><td>Default / On / Alt / Off</td><td>The buttons that open Ember's menu in a game. <em>On</em>: L1 + L2 + R1 + R2 + Select + Start. <em>Alt</em>: L2 + R2 + Start + Right, for a game that uses the others itself. <em>Off</em>: no menu, so no Exit Game either.</td></tr>
+<tr><td>Ember IGR Path</td><td>Path</td><td>What Exit Game in Ember's menu starts: the full path of an ELF, such as <code>mc0:/APPS/RIPTOPL.ELF</code>. Empty means the PS2 browser. Capitals matter on memory cards.</td></tr>
+<tr><td>Ember Start-up Log</td><td>Default / On / Off</td><td><em>On</em> shows Ember's start-up log on the TV. Useful when you report a problem.</td></tr>
 </tbody>
 </table>
+<p>All rows but <em>Ember GameID to MMCE</em> go into Ember's <code>settings.txt</code> on the launching device. <em>Default</em>
+leaves a hand-written value alone, and changing a row back to <em>Default</em> removes it. Shading, Dithering, Timing and
+Controller are usually best set for one game with <b>Triangle &rarr; Ember Game Settings</b>, which overrides the rows here.
+Progressive, Deflicker, Alt and Memory Cards need Ember 0.81. See <a href="ps1-vcd.html#ember">Ember</a>.</p>
 
 <h3 id="ps1-drivers">Drivers</h3>
 <table data-sortable>
