@@ -196,7 +196,7 @@ offer = r"""
 #include <string.h>
 enum { UICFG_LANG = 1, LAUNCH_OSD_DEFAULTS_BUTTON, UIID_BTN_CANCEL, UIID_BTN_OK, DIA_RESULT_INDEX, CONFIG_OPL,
        _STR_LANG_CACHE_ASK, _STR_LANG_CACHE_FONT_ASK, _STR_LANG_CACHE_FAILED, _STR_LANG_CACHE_FONT_MISSING,
-       _STR_ERR_LOADING_LANGFILE, LNG_CACHE_FAILED, LNG_CACHE_OK, LNG_CACHE_FONT_MISSING };
+       _STR_ERR_LOADING_LANGFILE, LNG_CACHE_FAILED, LNG_CACHE_OK, LNG_CACHE_FONT_MISSING, KEY_RIGHT = 100 };
 #define CONFIG_OPL_LANGUAGE "language_text"
 struct UIItem {};
 struct config_set_t {};
@@ -217,8 +217,11 @@ static const char **guiCopyNameList(const char **) { return names; } static void
 static int lngGetGuiValue() { return active; } static void lngHoldPick() {}
 static void diaSetEnum(UIItem *, int, const char **) {} static void diaSetInt(UIItem *, int, int v) { picked = v; }
 static void diaGetInt(UIItem *, int, int *v) { *v = picked; }
-static int pick = -1, confirm; // what the visit does: step to a language (or step back), press Cross on it
+// What the visit does: step from the category list into the rows, step to a language (or step back), press Cross on it.
+static int enter, pick = -1, confirm;
 static int diaExecuteDialog(UIItem *, int, int, int (*updater)(int)) {
+    key = 0; updater(0);
+    if (enter) { key = enter; updater(0); }
     if (pick >= 0) { picked = pick; key = 0; updater(1); }
     if (confirm) { key = 2; updater(0); }
     return UIID_BTN_OK;
@@ -234,19 +237,22 @@ static int lngKeepLocalCopy(int, int) { copied++; return LNG_CACHE_OK; }
 static int _l(int id) { return id; }
 static int guiMsgBox(int text, int, void *) { asked += text == _STR_LANG_CACHE_ASK; return answer; }
 """ + page + r"""
-static int visit(int to, int press) { asked = 0; pick = to; confirm = press; guiSettingsShowLanguage(); return asked; }
+static int visit(int in, int to, int press) {
+    asked = 0; enter = in; pick = to; confirm = press; guiSettingsShowLanguage(); return asked;
+}
 int main() {
-    // A language saved long ago and read from a server was never offered a copy: leaving the page offers it, once.
+    // A language saved long ago and read from a server was never offered a copy: a visit to the page offers it, once.
     active = 1; answer = 0;
-    assert(visit(-1, 0) == 1 && copied == 0);
-    assert(visit(-1, 0) == 0);              // declined: a plain visit does not ask again
-    assert(visit(1, 1) == 1);               // picking it again does
+    assert(visit(0, -1, 0) == 0);              // only passed in the category list: no question
+    assert(visit(KEY_RIGHT, -1, 0) == 1 && copied == 0);
+    assert(visit(2, -1, 0) == 0);              // declined: a plain visit does not ask again
+    assert(visit(2, 1, 1) == 1);               // picking it again does
     answer = 1;
-    assert(visit(2, 1) == 1 && active == 2 && copied == 1); // so does a new one
+    assert(visit(2, 2, 1) == 1 && active == 2 && copied == 1); // so does a new one
     local = 1;
-    assert(visit(1, 1) == 0 && visit(-1, 0) == 0);          // a language that is kept already is never asked about
+    assert(visit(2, 1, 1) == 0 && visit(2, -1, 0) == 0);       // a language that is kept already is never asked about
     local = 0;
-    assert(visit(0, 1) == 0 && active == 0);                // nor is English
+    assert(visit(2, 0, 1) == 0 && active == 0);                // nor is English
     return 0;
 }
 """

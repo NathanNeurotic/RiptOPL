@@ -2898,9 +2898,12 @@ static int guiSettingsShowGeneral(void)
 // still reports it as modified.
 static int guiLanguagePickPending;  // the picker stepped since it took focus
 static int guiLanguagePickAccepted; // a step was confirmed on this visit
+static int guiLanguagePageEntered;  // the visit went into the rows: the category list only passed by otherwise
 
 static int guiSettingsLanguageUpdater(int modified)
 {
+    if (getKeyOn(guiConfirmKey()) || getKeyOn(KEY_RIGHT))
+        guiLanguagePageEntered = 1;
     if (getKeyOn(guiCancelKey()))
         guiLanguagePickPending = 0;
     else if (modified)
@@ -2936,6 +2939,7 @@ static int guiSettingsShowLanguage(void)
     gSettingsShell.beginDialog(ui);
     guiLanguagePickPending = 0;
     guiLanguagePickAccepted = 0;
+    guiLanguagePageEntered = 0;
 
 reshow_language:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
@@ -2971,10 +2975,11 @@ reshow_language:
             }
         }
         // Offer the copy after a pick, and once in a session without one: a language that was saved before there
-        // was an offer is never picked again, and falls back to English when its server is off (#772).
+        // was an offer is never picked again, and falls back to English when its server is off (#772). Passing the
+        // page in the category list is no visit.
         static int offered;
         const int offer = langID > 0 && lngGetGuiValue() == langID && lngNeedsLocalCopy(langID) &&
-                          (langID != previousID || guiLanguagePickAccepted || !offered);
+                          (langID != previousID || guiLanguagePickAccepted || (guiLanguagePageEntered && !offered));
         if (offer)
             offered = 1;
         if (offer && guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
