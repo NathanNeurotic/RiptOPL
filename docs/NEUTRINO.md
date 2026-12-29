@@ -174,8 +174,8 @@ Neutrino while receiving its per-game card switch, with no proactive card-switch
 Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different: a switch would
 take away the files Neutrino still has to load. RiptOPL leaves that card as it is. With a VMC in that
 slot the game saves to the VMC as usual. Without one it saves to the card that holds Neutrino, and the
-menu says so: move Neutrino to `mmceN:` or another device to get the game's own card. A card that
-switches by itself when the PS2 history file changes can still do so.
+menu shows that the GameID was skipped. To get the game's own card, move Neutrino to `mmceN:` or another
+device. A card that switches by itself when the PS2 history file changes can still do so.
 
 A launch that finds no `neutrino.elf` any more, because its card has switched for example, ends in the
 PS2 browser.
@@ -259,7 +259,8 @@ with NTLM login and without requiring signing or encryption. For PS2-Servers, us
 its **SMBv3** card on port 445 and browse with RiptOPL's **SMB2/3** setting. That
 server card can negotiate SMB 2.1 while browsing and SMB 3.0 when Neutrino opens
 its own connection. The SMBv2 card stops at 2.1. With a browse port
-other than 445 RiptOPL asks before it starts Neutrino.
+other than 445 RiptOPL asks before it starts Neutrino. An autolaunch has no menu
+to ask in: it warns and starts.
 
 **VMC:** Neutrino writes over SMB since
 [ps2max32/neutrino PR #297](https://github.com/ps2max32/neutrino/pull/297) by
