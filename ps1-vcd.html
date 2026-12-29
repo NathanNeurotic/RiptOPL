@@ -270,14 +270,14 @@ the ones Ember also reads for a single game:</p>
     <tr><td><b>Ember Dithering</b></td><td>On / Off</td><td><code>dither</code></td><td>Yes</td></tr>
     <tr><td><b>Ember Timing</b></td><td>Auto / NTSC / PAL. <em>Auto</em> follows the disc region; NTSC forces 60 Hz and PAL 50 Hz</td><td><code>timing</code></td><td>Yes</td></tr>
     <tr><td><b>Ember Controller</b></td><td>Auto / Analog / D2A</td><td><code>controller</code></td><td>Yes</td></tr>
-    <tr><td><b>Ember Memory Cards</b></td><td>VMC / PS2 / PS1 / MMCE. Card files in the game's folder, the PS1 saves on your PS2 memory cards, PS1 memory cards in the slots, or the game's own PS1 card on an MMCE in PS2 mode</td><td><code>memory card</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Memory Cards</b></td><td>VMC / PS2 / PS1 / MMCE. Card files in the game's folder, the PS1 saves on your PS2 memory cards, PS1 memory cards in the slots, or the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer</td><td><code>memory card</code></td><td>Yes</td></tr>
     <tr><td><b>Ember Menu</b></td><td>On / Alt / Off. On is L1 + L2 + R1 + R2 + Select + Start, Alt is L2 + R2 + Start + Right. Off also means no Exit Game</td><td><code>menu</code></td><td>Yes</td></tr>
     <tr><td><b>Ember IGR Path</b></td><td>The program Exit Game starts, such as <code>mc0:/APPS/RIPTOPL.ELF</code>. Empty: the PS2 browser</td><td><code>exit path</code></td><td>No</td></tr>
     <tr><td><b>Ember Start-up Log</b></td><td>On / Off. For problem reports</td><td><code>debug</code></td><td>No</td></tr>
   </tbody>
 </table>
 
-<p>Progressive, Deflicker, Alt and Memory Cards need <a href="https://github.com/Gageformer/Ember/releases/tag/v0.81">Ember 0.81</a>.
+<p>Progressive, Deflicker, Alt, Memory Cards and a Menu setting for a single game need <a href="https://github.com/Gageformer/Ember/releases/tag/v0.81">Ember 0.81</a>.
 If you update only RiptOPL, copy the new <code>EMBER/ember.elf</code> to your drives too.</p>
 
 <p>The global rows go into <code>&lt;device&gt;:/EMBER/settings.txt</code>, a game's own into
