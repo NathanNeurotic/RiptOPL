@@ -79,7 +79,6 @@ static s32 sysLoadModuleLock = -1;
 static s32 sysDev9BusLock = -1;
 static int sysPccfOwned;
 
-constexpr int ELF_MAGIC = 0x464c457f;
 constexpr int ELF_PT_LOAD = 1;
 
 typedef struct
