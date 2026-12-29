@@ -442,7 +442,7 @@ translations:
   VMC_CREATE_FAILED: VMC nešlo vytvořit. Zkontrolujte zařízení, spojení a právo zápisu. Stávající uložené pozice nebyly nahrazeny.
   UDPFS_IP_CONFLICT: Jiné zařízení ve vaší síti používá IP adresu tohoto PS2, takže odpovědi serveru UDPFS jdou jemu. V Síťových nastaveních nastavte PS2 jinou IP.
   CFG_TITLES: Zobrazit názvy z CFG v seznamech her
-  HINT_CFG_TITLES: Zobrazí Název z CFG každé hry místo názvu souboru a řadí podle něj. Při obnovení seznamu čte každý CFG, takže se seznamy načítají pomaleji. Jen zobrazení.
+  HINT_CFG_TITLES: Zobrazí Název z CFG každé hry místo názvu souboru a řadí podle něj. Při obnovení seznamu čte každý CFG, takže se seznamy načítají pomaleji. Přejmenování pak mění tento název, ne soubor.
   PARENLOCK_GAME: Rodičovský zámek
   PARENLOCK_GAME_HINT: Pro spuštění této hry vyžadovat heslo rodičovského zámku.
   PARENLOCK_GAME_NO_PASSWORD: Nastavte heslo rodičovského zámku, jinak tato hra nebude zamčená.
@@ -1149,7 +1149,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Skrýt aplikace s více disky (Disk 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Skryje aplikace, jejichž název obsahuje Disc 2 nebo vyšší (jako další PS1 POPSTARTER ELF disky). Ovlivňuje pouze seznam aplikací."
   NARGS_DEV9: "Přístup DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Řídí, co hra vidí z DEV9 (HDD a síť) v Neutrino v1.9.0-beta6+. Výchozí: skryt (nebo sdílet s virtuálním HDD). Sdílet: dovolí interní HDD hře používat síť nebo síťové hře používat HDD."
+  HINT_NARGS_DEV9: "Řídí, co hra vidí z DEV9 (HDD a síť) v Neutrino v1.9.0-beta6+. Výchozí: skryt (nebo sdílet s virtuálním HDD). Sdílet: dovolí interní HDD hře používat síť nebo síťové hře používat HDD. Online: hra přes UDPFS může hrát i online; potřebuje Neutrino od masoodskio, ostatní se zastaví s chybou."
   NARGS_DEV9_HIDE: "Skryt"
   NARGS_DEV9_SHARE: "Sdílet"
   NARGS_LOG_UDP: "UDP záznam (-log=udp)"
@@ -1167,3 +1167,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Co spustí Exit Game v nabídce Ember: úplná cesta k ELF, třeba mc0:/APPS/RIPTOPL.ELF. Prázdné: prohlížeč PS2. Na paměťových kartách záleží na velikosti písmen."
   EMBER_DEBUG: "Záznam startu Ember"
   HINT_EMBER_DEBUG: "Zap: Ember ukáže záznam svého startu na TV. Hodí se, když hlásíš problém."
+  RENAME_UNSUPPORTED: "Tuto hru odsud nelze přejmenovat. Zapněte \"Zobrazit názvy z CFG v seznamech her\" a dejte jí místo toho název."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Hra nebyla spuštěna: server UDPFS neodpovídá."

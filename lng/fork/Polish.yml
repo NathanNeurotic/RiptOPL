@@ -450,7 +450,7 @@ translations:
   VMC_CREATE_FAILED: Nie udało się utworzyć VMC. Sprawdź urządzenie, połączenie i prawo zapisu. Istniejące zapisy nie zostały zastąpione.
   UDPFS_IP_CONFLICT: Inne urządzenie w twojej sieci używa adresu IP tej PS2, więc odpowiedzi serwera UDPFS trafiają do niego. Ustaw inny IP PS2 w Ustawieniach sieci.
   CFG_TITLES: Pokaż tytuły CFG na listach gier
-  HINT_CFG_TITLES: Pokazuje Tytuł z CFG każdej gry zamiast nazwy pliku i sortuje według niego. Czyta każdy CFG przy odświeżaniu listy, więc listy wczytują się wolniej. Tylko wyświetlanie.
+  HINT_CFG_TITLES: Pokazuje Tytuł z CFG każdej gry zamiast nazwy pliku i sortuje według niego. Czyta każdy CFG przy odświeżaniu listy, więc listy wczytują się wolniej. Zmiana nazwy zmienia wtedy ten tytuł, a nie plik.
   PARENLOCK_GAME: Blokada rodzicielska
   PARENLOCK_GAME_HINT: Wymagaj hasła blokady rodzicielskiej, aby uruchomić tę grę.
   PARENLOCK_GAME_NO_PASSWORD: Ustaw hasło blokady rodzicielskiej, inaczej ta gra nie będzie zablokowana.
@@ -1157,7 +1157,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Ukryj aplikacje wielodyskowe (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Ukrywa aplikacje, których tytuł zawiera Disc 2 lub wyższy (jak dodatkowe dyski PS1 POPSTARTER ELF). Dotyczy tylko listy aplikacji."
   NARGS_DEV9: "Dostęp DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Steruje tym, co gra widzi z DEV9 (HDD i sieć) w Neutrino v1.9.0-beta6+. Domyślnie: ukryj (lub udostępnij z wirtualnym HDD). Udostępnij: pozwala grze HDD wewnętrznej użyć sieci lub grze sieciowej użyć HDD."
+  HINT_NARGS_DEV9: "Steruje tym, co gra widzi z DEV9 (HDD i sieć) w Neutrino v1.9.0-beta6+. Domyślnie: ukryj (lub udostępnij z wirtualnym HDD). Udostępnij: pozwala grze HDD wewnętrznej użyć sieci lub grze sieciowej użyć HDD. Online: gra przez UDPFS może też grać online; wymaga Neutrino od masoodskio, inne zatrzymują się z błędem."
   NARGS_DEV9_HIDE: "Ukryj"
   NARGS_DEV9_SHARE: "Udostępnij"
   NARGS_LOG_UDP: "Dziennik UDP (-log=udp)"
@@ -1175,3 +1175,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Co uruchamia Exit Game w menu Ember: pełna ścieżka pliku ELF, np. mc0:/APPS/RIPTOPL.ELF. Puste: przeglądarka PS2. Na kartach pamięci wielkość liter ma znaczenie."
   EMBER_DEBUG: "Dziennik startu Ember"
   HINT_EMBER_DEBUG: "Włącz: Ember pokazuje dziennik startu na telewizorze. Przydatne przy zgłaszaniu problemu."
+  RENAME_UNSUPPORTED: "Nie można stąd zmienić nazwy tej gry. Włącz \"Pokaż tytuły CFG na listach gier\", aby zamiast tego nadać jej tytuł."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Gra nie została uruchomiona: serwer UDPFS nie odpowiada."

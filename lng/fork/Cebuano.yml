@@ -469,7 +469,7 @@ translations:
   VMC_CREATE_FAILED: Dili mahimo ang VMC. Susiha ang device, koneksyon ug write access. Wala nailisan ang anaa nang mga save.
   UDPFS_IP_CONFLICT: Adunay laing device sa imong network nga naggamit sa IP address niining PS2, mao nga didto moadto ang mga tubag sa UDPFS server. Pag-set og laing PS2 IP sa Network Settings.
   CFG_TITLES: Ipakita ang mga CFG title sa lista sa dula
-  HINT_CFG_TITLES: Ipakita ang Title gikan sa CFG sa matag dula puli sa ngalan sa file niini, ug han-ayon pinaagi niini. Basahon ang matag CFG kung mo-refresh ang lista, mao nga mas hinay mo-load. Pagpakita ra.
+  HINT_CFG_TITLES: Ipakita ang Title gikan sa CFG sa matag dula puli sa ngalan sa file niini, ug han-ayon pinaagi niini. Basahon ang matag CFG kung mo-refresh ang lista, mao nga mas hinay mo-load. Ang pag-ilis sa ngalan mag-usab niini nga title, dili sa file.
   LOGOART: Logo artwork
   HINT_LOGOART: Ipakita ang logo sa dula (<ID>_LGO) kung gigamit kini sa tema. Itago usab sa Off ang default nga hulagway niini, apan tipigan ang mga cover, disc art ug background.
   PARENLOCK_GAME: Parental Lock
@@ -1179,7 +1179,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Itago ang Multi-Disc Apps (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Igitago ang mga app nga ang titulo adunay Disc 2 o mas taas (sama sa dugang nga PS1 POPSTARTER ELF disc). Ang Apps list ra ang maapektuhan."
   NARGS_DEV9: "DEV9 Access (-dev9)"
-  HINT_NARGS_DEV9: "Ikontrol ang nakita sa dula gikan sa DEV9 (HDD ug network) sa Neutrino v1.9.0-beta6+. Default: itago (o ipakigbahin sa usa ka virtual HDD). Share: tugot ang usa ka internal HDD game nga makagamit sa network, o ang usa ka network game nga makagamit sa HDD."
+  HINT_NARGS_DEV9: "Ikontrol ang nakita sa dula gikan sa DEV9 (HDD ug network) sa Neutrino v1.9.0-beta6+. Default: itago (o ipakigbahin sa usa ka virtual HDD). Share: tugot ang usa ka internal HDD game nga makagamit sa network, o ang usa ka network game nga makagamit sa HDD. Online: ang usa ka UDPFS game makadula usab online; kinahanglan ang Neutrino ni masoodskio, ang uban mohunong nga adunay error."
   NARGS_DEV9_HIDE: "Itago"
   NARGS_DEV9_SHARE: "Ibahin"
   NARGS_LOG_UDP: "UDP Log (-log=udp)"
@@ -1197,3 +1197,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Unsay sugdan sa Exit Game sa menu sa Ember: ang tibuok path sa ELF, sama sa mc0:/APPS/RIPTOPL.ELF. Walay sulod: ang PS2 browser. Importante ang dagko ug gagmay nga letra sa memory card."
   EMBER_DEBUG: "Ember start-up log"
   HINT_EMBER_DEBUG: "Gibuksan: ipakita sa Ember ang start-up log niini sa TV. Mapuslanon kung mag-report og problema."
+  RENAME_UNSUPPORTED: "Dili mailisan ang ngalan niining dulaa gikan dinhi. I-on ang \"Ipakita ang mga CFG title sa lista sa dula\" aron mahatagan kini og title."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Wala masugdi ang dula: wala motubag ang UDPFS server."

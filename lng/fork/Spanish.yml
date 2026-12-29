@@ -319,7 +319,7 @@ translations:
   LOGOART: "Logotipos de juegos"
   HINT_LOGOART: "Muestra el logotipo del juego (<ID>_LGO) si el tema lo utiliza. Desactivarlo también oculta su imagen predeterminada; las carátulas, discos y fondos no cambian."
   CFG_TITLES: Mostrar títulos del CFG en las listas de juegos
-  HINT_CFG_TITLES: Muestra el título del CFG de cada juego en lugar del nombre del archivo y ordena por él. Lee todos los CFG al actualizar la lista, por lo que tarda más en cargar. Solo afecta a la visualización.
+  HINT_CFG_TITLES: Muestra el título del CFG de cada juego en lugar del nombre del archivo y ordena por él. Lee todos los CFG al actualizar la lista, por lo que tarda más en cargar. Renombrar cambia entonces este título, no el archivo.
   PARENLOCK_GAME: Bloqueo parental
   PARENLOCK_GAME_HINT: Solicitar la contraseña del bloqueo parental para iniciar este juego.
   PARENLOCK_GAME_NO_PASSWORD: Establece una contraseña de bloqueo parental; de lo contrario, este juego no quedará bloqueado.
@@ -1149,9 +1149,11 @@ translations:
   APPS_HIDE_MULTIDISC: "Ocultar aplicaciones multidisco (disco 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Oculta las aplicaciones cuyo título contiene Disc 2 o un disco superior (como los discos extra ELF de PS1 de POPSTARTER). Solo afecta a la lista de aplicaciones."
   NARGS_DEV9: "Acceso DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Controla lo que el juego ve de DEV9 (HDD y red) en Neutrino v1.9.0-beta6+. Por defecto: ocultar (o compartir con un HDD virtual). Compartir: permite que un juego de HDD interno use la red o que un juego de red use el HDD."
+  HINT_NARGS_DEV9: "Controla lo que el juego ve de DEV9 (HDD y red) en Neutrino v1.9.0-beta6+. Por defecto: ocultar (o compartir con un HDD virtual). Compartir: permite que un juego de HDD interno use la red o que un juego de red use el HDD. En línea: un juego por UDPFS también puede jugar en línea; necesita el Neutrino de masoodskio, los demás se detienen con un error."
   NARGS_DEV9_HIDE: "Ocultar"
   NARGS_DEV9_SHARE: "Compartir"
+  NARGS_DEV9_ONLINE: "En línea"
+  UDPFS_NO_ANSWER: "El juego no se inició: el servidor UDPFS no responde."
   NARGS_LOG_UDP: "Registro UDP (-log=udp)"
   HINT_NARGS_LOG_UDP: "Difunde el registro de inicio de Neutrino por UDP en el puerto 18194 (v1.9.0-beta6+). Por defecto sigue el ajuste global de este juego."
   EMBER_DEINTERLACE: "Desentrelazado de Ember"
@@ -1167,3 +1169,4 @@ translations:
   HINT_EMBER_EXIT_PATH: "Lo que inicia Exit Game en el menú de Ember: la ruta completa de un ELF, como mc0:/APPS/RIPTOPL.ELF. Vacío: el navegador de PS2. En las tarjetas de memoria importan las mayúsculas y minúsculas."
   EMBER_DEBUG: "Registro de inicio de Ember"
   HINT_EMBER_DEBUG: "Activado: Ember muestra su registro de inicio en la TV. Útil cuando informas de un problema."
+  RENAME_UNSUPPORTED: "Este juego no se puede renombrar desde aquí. Activa \"Mostrar títulos del CFG en las listas de juegos\" para ponerle un título en su lugar."

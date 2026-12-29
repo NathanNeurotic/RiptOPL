@@ -507,7 +507,7 @@ translations:
   VMC_CREATE_FAILED: Kon de VMC niet maken. Controleer het apparaat, de verbinding en de schrijftoegang. Bestaande saves zijn niet vervangen.
   UDPFS_IP_CONFLICT: Een ander apparaat in je netwerk gebruikt het IP-adres van deze PS2, dus de antwoorden van de UDPFS-server gaan daarheen. Stel een ander PS2-IP in bij Netwerkinstellingen.
   CFG_TITLES: CFG-titels in gamelijsten tonen
-  HINT_CFG_TITLES: Toont de titel uit de CFG van elke game in plaats van de bestandsnaam, en sorteert erop. Leest elke CFG als een lijst vernieuwt, dus lijsten laden langzamer. Alleen weergave.
+  HINT_CFG_TITLES: Toont de titel uit de CFG van elke game in plaats van de bestandsnaam, en sorteert erop. Leest elke CFG als een lijst vernieuwt, dus lijsten laden langzamer. Wijzig naam verandert dan deze titel, niet het bestand.
   PARENLOCK_GAME: Ouderlijk slot
   PARENLOCK_GAME_HINT: Vraag het wachtwoord van het ouderlijk slot om deze game te starten.
   PARENLOCK_GAME_NO_PASSWORD: Stel een wachtwoord voor het ouderlijk slot in, anders wordt deze game niet vergrendeld.
@@ -1217,7 +1217,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Verberg multi-disk-apps (Disk 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Verbergt apps waarvan de titel Disc 2 of hoger bevat (zoals extra PS1 POPSTARTER ELF-schijven). Beïnvloedt alleen de appslijst."
   NARGS_DEV9: "DEV9-toegang (-dev9)"
-  HINT_NARGS_DEV9: "Bepaalt wat het spel van DEV9 (HDD en netwerk) ziet in Neutrino v1.9.0-beta6+. Standaard: verberg (of deel met een virtuele HDD). Delen: laat een intern HDD-spel het netwerk gebruiken, of een netwerkspel de HDD."
+  HINT_NARGS_DEV9: "Bepaalt wat het spel van DEV9 (HDD en netwerk) ziet in Neutrino v1.9.0-beta6+. Standaard: verberg (of deel met een virtuele HDD). Delen: laat een intern HDD-spel het netwerk gebruiken, of een netwerkspel de HDD. Online: een UDPFS-spel kan ook online spelen; vereist de Neutrino van masoodskio, de andere stoppen met een fout."
   NARGS_DEV9_HIDE: "Verberg"
   NARGS_DEV9_SHARE: "Delen"
   NARGS_LOG_UDP: "UDP-log (-log=udp)"
@@ -1235,3 +1235,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Wat Exit Game in Embers menu start: het volledige pad van een ELF, zoals mc0:/APPS/RIPTOPL.ELF. Leeg: de PS2-browser. Hoofdletters en kleine letters tellen op geheugenkaarten."
   EMBER_DEBUG: "Ember-opstartlog"
   HINT_EMBER_DEBUG: "Aan: Ember toont zijn opstartlog op de tv. Handig als je een probleem meldt."
+  RENAME_UNSUPPORTED: "Deze game kan hier niet worden hernoemd. Zet \"CFG-titels in gamelijsten tonen\" aan om hem in plaats daarvan een titel te geven."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "De game is niet gestart: de UDPFS-server antwoordt niet."

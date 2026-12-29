@@ -466,7 +466,7 @@ translations:
   VMC_CREATE_FAILED: Tidak bisa membuat VMC. Periksa perangkat, koneksi, dan izin tulis. Simpanan yang ada tidak diganti.
   UDPFS_IP_CONFLICT: Perangkat lain di jaringanmu memakai alamat IP PS2 ini, jadi jawaban server UDPFS sampai ke sana. Atur IP PS2 yang berbeda di Pengaturan Jaringan.
   CFG_TITLES: Tampilkan Judul CFG di Daftar Game
-  HINT_CFG_TITLES: Menampilkan Judul dari CFG setiap game alih-alih nama filenya, dan mengurutkan berdasarkan itu. Membaca setiap CFG saat daftar disegarkan, jadi daftar dimuat lebih lambat. Hanya tampilan.
+  HINT_CFG_TITLES: Menampilkan Judul dari CFG setiap game alih-alih nama filenya, dan mengurutkan berdasarkan itu. Membaca setiap CFG saat daftar disegarkan, jadi daftar dimuat lebih lambat. Ubah nama lalu mengubah judul ini, bukan filenya.
   PARENLOCK_GAME: Kunci Orang Tua
   PARENLOCK_GAME_HINT: Minta kata sandi kunci orang tua untuk menjalankan game ini.
   PARENLOCK_GAME_NO_PASSWORD: Atur kata sandi kunci orang tua, kalau tidak game ini tidak akan terkunci.
@@ -1165,7 +1165,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Sembunyikan Aplikasi Multi-Disk (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Menyembunyikan aplikasi yang judulnya mengandung Disc 2 atau lebih tinggi (seperti disk ELF PS1 tambahan POPSTARTER). Hanya memengaruhi daftar Aplikasi."
   NARGS_DEV9: "Akses DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Mengontrol apa yang dilihat game dari DEV9 (HDD dan jaringan) di Neutrino v1.9.0-beta6+. Default: sembunyikan (atau bagikan dengan HDD virtual). Bagikan: mengizinkan game HDD internal memakai jaringan, atau game jaringan memakai HDD."
+  HINT_NARGS_DEV9: "Mengontrol apa yang dilihat game dari DEV9 (HDD dan jaringan) di Neutrino v1.9.0-beta6+. Default: sembunyikan (atau bagikan dengan HDD virtual). Bagikan: mengizinkan game HDD internal memakai jaringan, atau game jaringan memakai HDD. Online: game UDPFS juga bisa bermain online; perlu Neutrino milik masoodskio, yang lain berhenti dengan error."
   NARGS_DEV9_HIDE: "Sembunyikan"
   NARGS_DEV9_SHARE: "Bagikan"
   NARGS_LOG_UDP: "Log UDP (-log=udp)"
@@ -1183,6 +1183,9 @@ translations:
   HINT_EMBER_EXIT_PATH: "Yang dijalankan Exit Game di menu Ember: path lengkap sebuah ELF, misalnya mc0:/APPS/RIPTOPL.ELF. Kosong: browser PS2. Huruf besar dan kecil dibedakan di memory card."
   EMBER_DEBUG: "Log awal Ember"
   HINT_EMBER_DEBUG: "Hidup: Ember menampilkan log awalnya di TV. Berguna saat melaporkan masalah."
+  RENAME_UNSUPPORTED: "Nama game ini tidak dapat diubah dari sini. Aktifkan \"Tampilkan Judul CFG di Daftar Game\" untuk memberinya judul."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Game tidak dimulai: server UDPFS tidak menjawab."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
 overrides:

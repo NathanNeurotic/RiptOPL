@@ -464,7 +464,7 @@ translations:
   VMC_CREATE_FAILED: Kunde inte skapa VMC:n. Kontrollera enheten, anslutningen och skrivbehörigheten. Befintliga sparfiler ersattes inte.
   UDPFS_IP_CONFLICT: En annan enhet i ditt nätverk använder den här PS2:ns IP-adress, så UDPFS-serverns svar går till den. Ange en annan PS2-IP i nätverksinställningarna.
   CFG_TITLES: Visa CFG-titlar i spellistor
-  HINT_CFG_TITLES: Visar titeln från varje spels CFG i stället för filnamnet och sorterar efter den. Läser varje CFG när en lista uppdateras, så listor laddas långsammare. Bara visning.
+  HINT_CFG_TITLES: Visar titeln från varje spels CFG i stället för filnamnet och sorterar efter den. Läser varje CFG när en lista uppdateras, så listor laddas långsammare. Byt namn ändrar då den här titeln, inte filen.
   PARENLOCK_GAME: Föräldralås
   PARENLOCK_GAME_HINT: Kräv föräldralåsets lösenord för att starta det här spelet.
   PARENLOCK_GAME_NO_PASSWORD: Ange ett lösenord för föräldralåset, annars låses inte det här spelet.
@@ -1171,7 +1171,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Dölj multi-disk-appar (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Döljer appar vars titel innehåller Disc 2 eller högre (som extra PS1 POPSTARTER ELF-diskar). Påverkar bara applistan."
   NARGS_DEV9: "DEV9-åtkomst (-dev9)"
-  HINT_NARGS_DEV9: "Styr vad spelet ser av DEV9 (HDD och nätverk) i Neutrino v1.9.0-beta6+. Standard: dölj (eller dela med en virtuell HDD). Dela: låter ett internt HDD-spel använda nätverket eller ett nätverksspel använda HDD:n."
+  HINT_NARGS_DEV9: "Styr vad spelet ser av DEV9 (HDD och nätverk) i Neutrino v1.9.0-beta6+. Standard: dölj (eller dela med en virtuell HDD). Dela: låter ett internt HDD-spel använda nätverket eller ett nätverksspel använda HDD:n. Online: ett UDPFS-spel kan också spela online; kräver masoodskios Neutrino, de andra stannar med ett fel."
   NARGS_DEV9_HIDE: "Dölj"
   NARGS_DEV9_SHARE: "Dela"
   NARGS_LOG_UDP: "UDP-logg (-log=udp)"
@@ -1189,3 +1189,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Vad Exit Game i Embers meny startar: hela sökvägen till en ELF, till exempel mc0:/APPS/RIPTOPL.ELF. Tomt: PS2-bläddraren. Stora och små bokstäver spelar roll på minneskort."
   EMBER_DEBUG: "Ember-startlogg"
   HINT_EMBER_DEBUG: "På: Ember visar sin startlogg på TV:n. Bra när du rapporterar ett problem."
+  RENAME_UNSUPPORTED: "Det här spelet kan inte byta namn härifrån. Slå på \"Visa CFG-titlar i spellistor\" för att ge det en titel i stället."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Spelet startades inte: UDPFS-servern svarar inte."

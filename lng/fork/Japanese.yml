@@ -443,7 +443,7 @@ translations:
   VMC_CREATE_FAILED: VMC を作成できませんでした。デバイス、接続、書き込み権限を確認してください。既存のセーブデータは置き換えていません。
   UDPFS_IP_CONFLICT: ネットワーク上の別の機器がこの PS2 の IP アドレスを使っているため、UDPFS サーバーの応答はそちらへ行きます。ネットワーク設定で PS2 に別の IP を設定してください。
   CFG_TITLES: ゲームリストに CFG のタイトルを表示
-  HINT_CFG_TITLES: ファイル名の代わりに各ゲームの CFG のタイトルを表示し、それで並べます。リストの更新時にすべての CFG を読むので、読み込みが遅くなります。表示のみ。
+  HINT_CFG_TITLES: ファイル名の代わりに各ゲームの CFG のタイトルを表示し、それで並べます。リストの更新時にすべての CFG を読むので、読み込みが遅くなります。「名前を変更」で変わるのはファイルではなくこのタイトルです。
   PARENLOCK_GAME: ペアレンタルロック
   PARENLOCK_GAME_HINT: このゲームを起動するのにペアレンタルロックのパスワードを求めます。
   PARENLOCK_GAME_NO_PASSWORD: ペアレンタルロックのパスワードを設定してください。設定しないとこのゲームはロックされません。
@@ -1150,7 +1150,7 @@ translations:
   APPS_HIDE_MULTIDISC: "マルチディスクアプリを隠す (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "タイトルに Disc 2 以上を含むアプリを隠します（POPSTARTER の追加 PS1 ELF ディスクなど）。アプリ一覧にのみ影響します。"
   NARGS_DEV9: "DEV9 アクセス (-dev9)"
-  HINT_NARGS_DEV9: "Neutrino v1.9.0-beta6+ でゲームが DEV9（HDD とネットワーク）から何が見えるかを制御します。既定：非表示（または仮想 HDD と共有）。共有：内部 HDD ゲームがネットワークを使えるか、ネットワークゲームが HDD を使えるようにします。"
+  HINT_NARGS_DEV9: "Neutrino v1.9.0-beta6+ でゲームが DEV9（HDD とネットワーク）から何が見えるかを制御します。既定：非表示（または仮想 HDD と共有）。共有：内部 HDD ゲームがネットワークを使えるか、ネットワークゲームが HDD を使えるようにします。オンライン：UDPFS のゲームがオンラインプレイもできます。masoodskio の Neutrino が必要で、他の Neutrino はエラーで停止します。"
   NARGS_DEV9_HIDE: "非表示"
   NARGS_DEV9_SHARE: "共有"
   NARGS_LOG_UDP: "UDP ログ (-log=udp)"
@@ -1168,3 +1168,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Ember のメニューの Exit Game が起動するもの：ELF のフルパス、例 mc0:/APPS/RIPTOPL.ELF。空欄：PS2 ブラウザー。メモリーカードでは大文字と小文字が区別されます。"
   EMBER_DEBUG: "Ember の起動ログ"
   HINT_EMBER_DEBUG: "オン：Ember の起動ログをテレビに表示します。問題を報告するときに便利です。"
+  RENAME_UNSUPPORTED: "このゲームの名前はここでは変更できません。「ゲームリストに CFG のタイトルを表示」をオンにすると、代わりにタイトルを付けられます。"
+  NARGS_DEV9_ONLINE: "オンライン"
+  UDPFS_NO_ANSWER: "ゲームを起動しませんでした: UDPFS サーバーが応答しません。"

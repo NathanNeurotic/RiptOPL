@@ -253,7 +253,8 @@ Contributor:
 
   - Rob1ts - completed the Spanish fork overlay translation (`lng/fork/Spanish.yml`, PR #938),
     adding 15 missing fork labels, translating four remaining English entries, and verifying
-    the regenerated `lang_Spanish.lng` on real PS2 hardware.
+    the regenerated `lang_Spanish.lng` on real PS2 hardware. Then added the 15 labels to the
+    31 other language overlays (PR #941).
 
 SDK and toolchain:
 

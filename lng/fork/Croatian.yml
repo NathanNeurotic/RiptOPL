@@ -462,7 +462,7 @@ translations:
   VMC_CREATE_FAILED: VMC se nije mogao stvoriti. Provjeri uređaj, vezu i pristup za pisanje. Postojeće spremljene igre nisu zamijenjene.
   UDPFS_IP_CONFLICT: Drugi uređaj na tvojoj mreži koristi IP adresu ove konzole PS2, pa odgovori UDPFS poslužitelja idu njemu. Postavi drugu PS2 IP adresu u mrežnim postavkama.
   CFG_TITLES: Prikaži CFG naslove u popisima igara
-  HINT_CFG_TITLES: Prikazuje naslov iz CFG-a svake igre umjesto naziva datoteke i razvrstava po njemu. Čita svaki CFG kad se popis osvježava, pa se popisi sporije učitavaju. Samo prikaz.
+  HINT_CFG_TITLES: Prikazuje naslov iz CFG-a svake igre umjesto naziva datoteke i razvrstava po njemu. Čita svaki CFG kad se popis osvježava, pa se popisi sporije učitavaju. Preimenovanje tada mijenja taj naslov, a ne datoteku.
   LOGOART: Slika logotipa
   HINT_LOGOART: Prikazuje logo igre (<ID>_LGO) kad ga tema koristi. Isključeno skriva i njegovu zadanu sliku, ali zadržava omote, slike diskova i pozadine.
   PARENLOCK_GAME: Roditeljska zaštita
@@ -1171,7 +1171,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Sakrij aplikacije s više diskova (Disk 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Sakriva aplikacije čiji naslov sadrži Disc 2 ili više (poput dodatnih PS1 POPSTARTER ELF diskova). Utječe samo na popis aplikacija."
   NARGS_DEV9: "DEV9 pristup (-dev9)"
-  HINT_NARGS_DEV9: "Upravlja što igra vidi od DEV9 (HDD i mreža) u Neutrino v1.9.0-beta6+. Zadano: sakrij (ili podijeli s virtualnim HDD-om). Dijeli: dopušta internoj HDD igri korištenje mreže ili mrežnoj igri korištenje HDD-a."
+  HINT_NARGS_DEV9: "Upravlja što igra vidi od DEV9 (HDD i mreža) u Neutrino v1.9.0-beta6+. Zadano: sakrij (ili podijeli s virtualnim HDD-om). Dijeli: dopušta internoj HDD igri korištenje mreže ili mrežnoj igri korištenje HDD-a. Online: igra preko UDPFS-a može igrati i online; potreban je masoodskiov Neutrino, ostali se zaustavljaju s greškom."
   NARGS_DEV9_HIDE: "Sakrij"
   NARGS_DEV9_SHARE: "Dijeli"
   NARGS_LOG_UDP: "UDP zapisnik (-log=udp)"
@@ -1189,3 +1189,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Što pokreće Exit Game u Emberovom izborniku: puna putanja ELF-a, npr. mc0:/APPS/RIPTOPL.ELF. Prazno: PS2 preglednik. Na memorijskim karticama razlikuju se velika i mala slova."
   EMBER_DEBUG: "Ember zapis pokretanja"
   HINT_EMBER_DEBUG: "Uklj.: Ember prikazuje zapis pokretanja na TV-u. Korisno kad prijavljuješ problem."
+  RENAME_UNSUPPORTED: "Ova se igra odavde ne može preimenovati. Uključi \"Prikaži CFG naslove u popisima igara\" da joj umjesto toga daš naslov."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Igra nije pokrenuta: UDPFS poslužitelj ne odgovara."

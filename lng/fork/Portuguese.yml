@@ -446,7 +446,7 @@ translations:
   VMC_CREATE_FAILED: Não foi possível criar a VMC. Verifique a unidade, a conexão e a permissão de gravação. Os saves existentes não foram substituídos.
   UDPFS_IP_CONFLICT: Outro aparelho da sua rede está usando o IP deste PS2, então as respostas do servidor UDPFS vão para ele. Defina outro IP para o PS2 em Definições de rede.
   CFG_TITLES: Mostrar títulos do CFG nas listas de jogos
-  HINT_CFG_TITLES: Mostra o título do CFG de cada jogo em vez do nome do ficheiro, e ordena por ele. Lê todo CFG ao atualizar uma lista, então as listas carregam mais devagar. Só visual.
+  HINT_CFG_TITLES: Mostra o título do CFG de cada jogo em vez do nome do ficheiro, e ordena por ele. Lê todo CFG ao atualizar uma lista, então as listas carregam mais devagar. Renomear altera então este título, não o ficheiro.
   PARENLOCK_GAME: Controlo parental
   PARENLOCK_GAME_HINT: Pedir a palavra-passe do controlo parental para iniciar este jogo.
   PARENLOCK_GAME_NO_PASSWORD: Defina uma palavra-passe de controlo parental, senão este jogo não será bloqueado.
@@ -1155,7 +1155,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Ocultar apps multi-disco (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Oculta apps cujo título contém Disc 2 ou superior (como discos ELF PS1 extra do POPSTARTER). Afeta apenas a lista de apps."
   NARGS_DEV9: "Acesso DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Controla o que o jogo vê de DEV9 (HDD e rede) no Neutrino v1.9.0-beta6+. Por omissão: ocultar (ou partilhar com um HDD virtual). Partilhar: permite a um jogo de HDD interno usar a rede, ou a um jogo de rede usar o HDD."
+  HINT_NARGS_DEV9: "Controla o que o jogo vê de DEV9 (HDD e rede) no Neutrino v1.9.0-beta6+. Por omissão: ocultar (ou partilhar com um HDD virtual). Partilhar: permite a um jogo de HDD interno usar a rede, ou a um jogo de rede usar o HDD. Online: um jogo por UDPFS também pode jogar online; precisa do Neutrino de masoodskio, os outros param com um erro."
   NARGS_DEV9_HIDE: "Ocultar"
   NARGS_DEV9_SHARE: "Partilhar"
   NARGS_LOG_UDP: "Registo UDP (-log=udp)"
@@ -1173,3 +1173,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "O que o Exit Game do menu do Ember inicia: o caminho completo de um ELF, como mc0:/APPS/RIPTOPL.ELF. Vazio: o navegador da PS2. Nos cartões de memória contam as maiúsculas e minúsculas."
   EMBER_DEBUG: "Registo de arranque do Ember"
   HINT_EMBER_DEBUG: "Ativ.: o Ember mostra o registo de arranque na TV. Útil ao comunicar um problema."
+  RENAME_UNSUPPORTED: "Este jogo não pode ser renomeado a partir daqui. Ative \"Mostrar títulos do CFG nas listas de jogos\" para lhe dar um título."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "O jogo não foi iniciado: o servidor UDPFS não responde."

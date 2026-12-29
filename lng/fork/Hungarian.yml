@@ -451,7 +451,7 @@ translations:
   VMC_CREATE_FAILED: A VMC-t nem sikerült létrehozni. Ellenőrizd az eszközt, a kapcsolatot és az írási jogot. A meglévő mentések nem lettek lecserélve.
   UDPFS_IP_CONFLICT: A hálózatodon egy másik eszköz használja ennek a PS2-nek az IP-címét, így az UDPFS szerver válaszai oda mennek. Állíts be másik PS2 IP-t a Hálózati beállításokban.
   CFG_TITLES: CFG címek mutatása a játéklistákban
-  HINT_CFG_TITLES: A fájlnév helyett minden játék CFG-jéből a Címet mutatja, és aszerint rendez. Lista frissítésekor minden CFG-t beolvas, így a listák lassabban töltenek be. Csak megjelenítés.
+  HINT_CFG_TITLES: A fájlnév helyett minden játék CFG-jéből a Címet mutatja, és aszerint rendez. Lista frissítésekor minden CFG-t beolvas, így a listák lassabban töltenek be. Az Átnevezés ilyenkor ezt a címet módosítja, nem a fájlt.
   LOGOART: Logóképek
   HINT_LOGOART: Megmutatja a játék logóját (<ID>_LGO), ha a téma használja. Kikapcsolva az alapértelmezett képét is elrejti, de a borítókat, lemezképeket és háttereket megtartja.
   PARENLOCK_GAME: Szülői zár
@@ -1160,7 +1160,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Többlemezes alkalmazások elrejtése (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Elrejti azokat az alkalmazásokat, amelyek címe Disc 2-t vagy annál magasabbat tartalmaz (például a PS1 POPSTARTER ELF extra lemezeit). Csak az alkalmazáslistát érinti."
   NARGS_DEV9: "DEV9 hozzáférés (-dev9)"
-  HINT_NARGS_DEV9: "Kontrollálja, hogy a játék mit lát a DEV9-ből (HDD és hálózat) a Neutrino v1.9.0-beta6+-ban. Alapértelmezett: elrejtése (vagy megosztás egy virtuális HDD-del). Megosztás: lehetővé teszi, hogy belső HDD játék használja a hálózatot, vagy hálózatos játék a HDD-t."
+  HINT_NARGS_DEV9: "Kontrollálja, hogy a játék mit lát a DEV9-ből (HDD és hálózat) a Neutrino v1.9.0-beta6+-ban. Alapértelmezett: elrejtése (vagy megosztás egy virtuális HDD-del). Megosztás: lehetővé teszi, hogy belső HDD játék használja a hálózatot, vagy hálózatos játék a HDD-t. Online: egy UDPFS játék online is játszhat; masoodskio Neutrinója kell hozzá, a többi hibával leáll."
   NARGS_DEV9_HIDE: "Elrejtés"
   NARGS_DEV9_SHARE: "Megosztás"
   NARGS_LOG_UDP: "UDP napló (-log=udp)"
@@ -1178,3 +1178,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Mit indít az Exit Game az Ember menüjében: egy ELF teljes útvonala, például mc0:/APPS/RIPTOPL.ELF. Üres: a PS2 böngésző. Memóriakártyán számítanak a kis- és nagybetűk."
   EMBER_DEBUG: "Ember indítási napló"
   HINT_EMBER_DEBUG: "Be: az Ember a tévén mutatja az indítási naplóját. Hasznos, ha hibát jelentesz."
+  RENAME_UNSUPPORTED: "Ez a játék innen nem nevezhető át. A \"CFG címek mutatása a játéklistákban\" bekapcsolásával címet adhatsz neki helyette."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "A játék nem indult el: az UDPFS szerver nem válaszol."

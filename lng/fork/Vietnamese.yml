@@ -486,7 +486,7 @@ translations:
   VMC_CREATE_FAILED: Không tạo được VMC. Hãy kiểm tra thiết bị, kết nối và quyền ghi. Bản lưu có sẵn không bị thay.
   UDPFS_IP_CONFLICT: Một thiết bị khác trong mạng đang dùng địa chỉ IP của PS2 này, nên phản hồi của máy chủ UDPFS đi tới nó. Hãy đặt IP khác cho PS2 trong Cài đặt mạng.
   CFG_TITLES: Hiện tiêu đề CFG trong danh sách trò chơi
-  HINT_CFG_TITLES: Hiện Tiêu đề trong CFG của mỗi trò chơi thay cho tên tệp, và sắp xếp theo nó. Đọc mọi CFG khi làm mới danh sách, nên danh sách nạp chậm hơn. Chỉ ảnh hưởng hiển thị.
+  HINT_CFG_TITLES: Hiện Tiêu đề trong CFG của mỗi trò chơi thay cho tên tệp, và sắp xếp theo nó. Đọc mọi CFG khi làm mới danh sách, nên danh sách nạp chậm hơn. Khi đó Đổi tên sẽ đổi tiêu đề này, không đổi tệp.
   LOGOART: Ảnh logo
   HINT_LOGOART: Hiện logo của trò chơi (<ID>_LGO) khi chủ đề dùng nó. Tắt cũng ẩn hình mặc định của nó, nhưng giữ ảnh bìa, ảnh đĩa và ảnh nền.
   PARENLOCK_GAME: Khóa phụ huynh
@@ -1198,7 +1198,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Ẩn ứng dụng đa đĩa (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Ẩn các ứng dụng mà tiêu đề chứa Disc 2 hoặc cao hơn (như đĩa ELF PS1 thêm của POPSTARTER). Chỉ ảnh hưởng danh sách ứng dụng."
   NARGS_DEV9: "Truy cập DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Điều khiển trò chơi thấy gì từ DEV9 (HDD và mạng) trong Neutrino v1.9.0-beta6+. Mặc định: ẩn (hoặc chia sẻ với HDD ảo). Chia sẻ: cho phép trò HDD nội bộ dùng mạng, hoặc trò mạng dùng HDD."
+  HINT_NARGS_DEV9: "Điều khiển trò chơi thấy gì từ DEV9 (HDD và mạng) trong Neutrino v1.9.0-beta6+. Mặc định: ẩn (hoặc chia sẻ với HDD ảo). Chia sẻ: cho phép trò HDD nội bộ dùng mạng, hoặc trò mạng dùng HDD. Trực tuyến: trò chơi UDPFS cũng có thể chơi trực tuyến; cần Neutrino của masoodskio, các bản khác dừng lại với lỗi."
   NARGS_DEV9_HIDE: "Ẩn"
   NARGS_DEV9_SHARE: "Chia sẻ"
   NARGS_LOG_UDP: "Nhật ký UDP (-log=udp)"
@@ -1216,3 +1216,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Chương trình mà Exit Game trong menu của Ember khởi động: đường dẫn đầy đủ của một ELF, như mc0:/APPS/RIPTOPL.ELF. Trống: trình duyệt PS2. Trên thẻ nhớ có phân biệt chữ hoa chữ thường."
   EMBER_DEBUG: "Nhật ký khởi động của Ember"
   HINT_EMBER_DEBUG: "Bật: Ember hiện nhật ký khởi động trên TV. Hữu ích khi bạn báo lỗi."
+  RENAME_UNSUPPORTED: "Không thể đổi tên trò chơi này từ đây. Bật \"Hiện tiêu đề CFG trong danh sách trò chơi\" để đặt tiêu đề cho nó."
+  NARGS_DEV9_ONLINE: "Trực tuyến"
+  UDPFS_NO_ANSWER: "Game chưa được chạy: máy chủ UDPFS không trả lời."

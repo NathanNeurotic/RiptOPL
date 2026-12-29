@@ -319,7 +319,7 @@ translations:
   LOGOART: "Logos dos jogos"
   HINT_LOGOART: "Mostra o logo do jogo (<ID>_LGO) quando o tema o utiliza. Desativar também oculta a imagem padrão, sem alterar capas, discos ou planos de fundo."
   CFG_TITLES: Mostrar títulos do CFG nas listas de jogos
-  HINT_CFG_TITLES: Mostra o título do CFG de cada jogo no lugar do nome do arquivo e ordena por esse título. Lê todos os CFGs a cada atualização, tornando o carregamento mais lento. Apenas visualização.
+  HINT_CFG_TITLES: Mostra o título do CFG de cada jogo no lugar do nome do arquivo e ordena por esse título. Lê todos os CFGs a cada atualização, tornando o carregamento mais lento. Renomear altera então esse título, não o arquivo.
   PARENLOCK_GAME: Controle dos pais
   PARENLOCK_GAME_HINT: Exigir a senha do controle dos pais para iniciar este jogo.
   PARENLOCK_GAME_NO_PASSWORD: Defina uma senha de controle dos pais; caso contrário, este jogo não ficará bloqueado.
@@ -1153,7 +1153,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Ocultar apps multi-disco (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Oculta apps cujo título contém Disc 2 ou superior (como discos ELF PS1 extras do POPSTARTER). Afeta apenas a lista de apps."
   NARGS_DEV9: "Acesso DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Controla o que o jogo vê de DEV9 (HDD e rede) no Neutrino v1.9.0-beta6+. Por padrão: ocultar (ou compartilhar com um HDD virtual). Compartilhar: permite a um jogo de HDD interno usar a rede, ou a um jogo de rede usar o HDD."
+  HINT_NARGS_DEV9: "Controla o que o jogo vê de DEV9 (HDD e rede) no Neutrino v1.9.0-beta6+. Por padrão: ocultar (ou compartilhar com um HDD virtual). Compartilhar: permite a um jogo de HDD interno usar a rede, ou a um jogo de rede usar o HDD. Online: um jogo por UDPFS também pode jogar online; precisa do Neutrino de masoodskio, os outros param com um erro."
   NARGS_DEV9_HIDE: "Ocultar"
   NARGS_DEV9_SHARE: "Compartilhar"
   NARGS_LOG_UDP: "Log UDP (-log=udp)"
@@ -1171,3 +1171,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "O que o Exit Game do menu do Ember inicia: o caminho completo de um ELF, como mc0:/APPS/RIPTOPL.ELF. Vazio: o navegador do PS2. Maiúsculas e minúsculas contam nos memory cards."
   EMBER_DEBUG: "Log de inicialização do Ember"
   HINT_EMBER_DEBUG: "ON: o Ember mostra seu log de inicialização na TV. Útil ao relatar um problema."
+  RENAME_UNSUPPORTED: "Este jogo não pode ser renomeado daqui. Ative \"Mostrar títulos do CFG nas listas de jogos\" para dar um título a ele."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "O jogo não foi iniciado: o servidor UDPFS não responde."

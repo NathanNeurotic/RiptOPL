@@ -464,7 +464,7 @@ translations:
   VMC_CREATE_FAILED: VMC nuk u krijua dot. Kontrollo pajisjen, lidhjen dhe qasjen e shkrimit. Ruajtjet ekzistuese nuk u zëvendësuan.
   UDPFS_IP_CONFLICT: Një pajisje tjetër në rrjetin tënd po përdor adresën IP të kësaj PS2, ndaj përgjigjet e serverit UDPFS shkojnë tek ajo. Vendos një IP tjetër për PS2 te Cilësimet e rrjetit.
   CFG_TITLES: Shfaq titujt CFG në listat e lojërave
-  HINT_CFG_TITLES: Shfaq titullin nga CFG e çdo loje në vend të emrit të skedarit, dhe rendit sipas tij. Lexon çdo CFG kur rifreskohet një listë, ndaj listat ngarkohen më ngadalë. Vetëm për shfaqje.
+  HINT_CFG_TITLES: Shfaq titullin nga CFG e çdo loje në vend të emrit të skedarit, dhe rendit sipas tij. Lexon çdo CFG kur rifreskohet një listë, ndaj listat ngarkohen më ngadalë. Riemërtimi ndryshon atëherë këtë titull, jo skedarin.
   LOGOART: Imazhi i logos
   HINT_LOGOART: Shfaq logon e një loje (<ID>_LGO) kur tema e përdor. Fikur fsheh edhe imazhin e saj të parazgjedhur, por mban kopertinat, imazhet e disqeve dhe sfondet.
   PARENLOCK_GAME: Kyçi prindëror
@@ -1173,7 +1173,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Fshih aplikacionet me shumë disqe (Disk 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Fsheh aplikacionet që titulli i tyre përmban Disc 2 ose më lart (si disqet shtesë ELF të PS1 POPSTARTER). Ndikon vetëm në listën e aplikacioneve."
   NARGS_DEV9: "Qasja DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Kontrollon se çfarë sheh loja e DEV9 (HDD dhe rrjet) në Neutrino v1.9.0-beta6+. E parazgjedhura: fshih (ose ndaj me një HDD virtual). Ndaj: lejon një lojë HDD të brendshëm të përdorë rrjetin, ose një lojë rrjeti të përdorë HDD-n."
+  HINT_NARGS_DEV9: "Kontrollon se çfarë sheh loja e DEV9 (HDD dhe rrjet) në Neutrino v1.9.0-beta6+. E parazgjedhura: fshih (ose ndaj me një HDD virtual). Ndaj: lejon një lojë HDD të brendshëm të përdorë rrjetin, ose një lojë rrjeti të përdorë HDD-n. Online: një lojë UDPFS mund të luajë edhe në internet; kërkon Neutrino-n e masoodskio, versionet e tjera ndalen me një gabim."
   NARGS_DEV9_HIDE: "Fshih"
   NARGS_DEV9_SHARE: "Ndaj"
   NARGS_LOG_UDP: "Regjistri UDP (-log=udp)"
@@ -1191,3 +1191,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Çfarë nis Exit Game në menynë e Ember: shtegu i plotë i një ELF, si mc0:/APPS/RIPTOPL.ELF. Bosh: shfletuesi i PS2. Në kartat e memories shkronjat e mëdha dhe të vogla kanë rëndësi."
   EMBER_DEBUG: "Regjistri i nisjes i Ember"
   HINT_EMBER_DEBUG: "Ndezur: Ember e shfaq regjistrin e nisjes në TV. I dobishëm kur raporton një problem."
+  RENAME_UNSUPPORTED: "Kjo lojë nuk mund të riemërtohet nga këtu. Aktivizo \"Shfaq titujt CFG në listat e lojërave\" për t'i dhënë një titull."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Loja nuk u nis: serveri UDPFS nuk përgjigjet."

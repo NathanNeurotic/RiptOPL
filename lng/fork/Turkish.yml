@@ -448,7 +448,7 @@ translations:
   VMC_CREATE_FAILED: VMC oluşturulamadı. Cihazı, bağlantıyı ve yazma erişimini kontrol edin. Mevcut kayıtlar değiştirilmedi.
   UDPFS_IP_CONFLICT: Ağınızdaki başka bir cihaz bu PS2'nin IP adresini kullanıyor, bu yüzden UDPFS sunucusunun yanıtları ona gidiyor. Ağ Ayarları'nda farklı bir PS2 IP'si ayarlayın.
   CFG_TITLES: Oyun Listelerinde CFG Başlıklarını Göster
-  HINT_CFG_TITLES: Dosya adı yerine her oyunun CFG'sindeki Başlığı gösterir ve ona göre sıralar. Bir liste yenilendiğinde her CFG'yi okur, bu yüzden listeler daha yavaş yüklenir. Yalnızca görünüm.
+  HINT_CFG_TITLES: Dosya adı yerine her oyunun CFG'sindeki Başlığı gösterir ve ona göre sıralar. Bir liste yenilendiğinde her CFG'yi okur, bu yüzden listeler daha yavaş yüklenir. Adlandır o zaman dosyayı değil, bu başlığı değiştirir.
   PARENLOCK_GAME: Ebeveyn Kilidi
   PARENLOCK_GAME_HINT: Bu oyunu başlatmak için ebeveyn kilidi parolasını iste.
   PARENLOCK_GAME_NO_PASSWORD: Bir ebeveyn kilidi parolası ayarlayın, yoksa bu oyun kilitlenmez.
@@ -1155,7 +1155,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Çok diskli uygulamaları gizle (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Başlığında Disc 2 veya daha yüksek olan uygulamaları gizler (örneğin POPSTARTER'in ekstra PS1 ELF diskleri). Yalnızca Uygulamalar listesini etkiler."
   NARGS_DEV9: "DEV9 erişimi (-dev9)"
-  HINT_NARGS_DEV9: "Neutrino v1.9.0-beta6+ içinde oyunun DEV9'dan (HDD ve ağ) neyi görebileceğini denetler. Varsayılan: gizle (veya sanal bir HDD ile paylaş). Paylaş: dahili bir HDD oyununun ağı veya ağ oyununun HDD'yi kullanmasına izin verir."
+  HINT_NARGS_DEV9: "Neutrino v1.9.0-beta6+ içinde oyunun DEV9'dan (HDD ve ağ) neyi görebileceğini denetler. Varsayılan: gizle (veya sanal bir HDD ile paylaş). Paylaş: dahili bir HDD oyununun ağı veya ağ oyununun HDD'yi kullanmasına izin verir. Çevrimiçi: bir UDPFS oyunu çevrimiçi de oynayabilir; masoodskio'nun Neutrino'su gerekir, diğerleri hatayla durur."
   NARGS_DEV9_HIDE: "Gizle"
   NARGS_DEV9_SHARE: "Paylaş"
   NARGS_LOG_UDP: "UDP günlüğü (-log=udp)"
@@ -1173,3 +1173,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Ember menüsündeki Exit Game'in başlattığı program: bir ELF'in tam yolu, örneğin mc0:/APPS/RIPTOPL.ELF. Boş: PS2 tarayıcısı. Hafıza kartlarında büyük ve küçük harf fark eder."
   EMBER_DEBUG: "Ember başlangıç günlüğü"
   HINT_EMBER_DEBUG: "Açık: Ember başlangıç günlüğünü TV'de gösterir. Sorun bildirirken işe yarar."
+  RENAME_UNSUPPORTED: "Bu oyun buradan yeniden adlandırılamaz. Bunun yerine bir başlık vermek için \"Oyun Listelerinde CFG Başlıklarını Göster\" ayarını açın."
+  NARGS_DEV9_ONLINE: "Çevrimiçi"
+  UDPFS_NO_ANSWER: "Oyun başlatılmadı: UDPFS sunucusu yanıt vermiyor."

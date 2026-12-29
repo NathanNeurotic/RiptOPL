@@ -482,7 +482,7 @@ translations:
   VMC_CREATE_FAILED: Hindi magawa ang VMC. Tingnan ang device, koneksyon at write access. Hindi napalitan ang mga umiiral na save.
   UDPFS_IP_CONFLICT: May ibang device sa iyong network na gumagamit ng IP address ng PS2 na ito, kaya doon napupunta ang mga sagot ng UDPFS server. Magtakda ng ibang PS2 IP sa Network Settings.
   CFG_TITLES: Ipakita ang mga CFG title sa listahan ng laro
-  HINT_CFG_TITLES: Ipinapakita ang Title mula sa CFG ng bawat laro sa halip na ang pangalan ng file nito, at doon nag-aayos. Binabasa ang bawat CFG kapag nagre-refresh ang listahan, kaya mas mabagal mag-load. Pagpapakita lang.
+  HINT_CFG_TITLES: Ipinapakita ang Title mula sa CFG ng bawat laro sa halip na ang pangalan ng file nito, at doon nag-aayos. Binabasa ang bawat CFG kapag nagre-refresh ang listahan, kaya mas mabagal mag-load. Ang title na ito ang pinapalitan ng Palitan ang pangalan, hindi ang file.
   PARENLOCK_GAME: Parental Lock
   PARENLOCK_GAME_HINT: Kailangan ang parental lock password para simulan ang larong ito.
   PARENLOCK_GAME_NO_PASSWORD: Magtakda ng parental lock password, kung hindi ay hindi mala-lock ang larong ito.
@@ -1189,7 +1189,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Itago ang Multi-Disc Apps (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Itinatago ang mga app na ang pamagat ay naglalaman ng Disc 2 o mas mataas (tulad ng karagdagang PS1 POPSTARTER ELF disc). Ang listahan ng Apps lamang ang apektado."
   NARGS_DEV9: "DEV9 Access (-dev9)"
-  HINT_NARGS_DEV9: "Kinokontrol kung ano ang nakikita ng laro sa DEV9 (HDD at network) sa Neutrino v1.9.0-beta6+. Default: itago (o ibahagi sa isang virtual HDD). Share: pinahihintulutan ang isang internal HDD game na gumamit ng network, o ang isang network game na gumamit ng HDD."
+  HINT_NARGS_DEV9: "Kinokontrol kung ano ang nakikita ng laro sa DEV9 (HDD at network) sa Neutrino v1.9.0-beta6+. Default: itago (o ibahagi sa isang virtual HDD). Share: pinahihintulutan ang isang internal HDD game na gumamit ng network, o ang isang network game na gumamit ng HDD. Online: ang isang UDPFS game ay makakapaglaro rin online; kailangan ang Neutrino ni masoodskio, ang iba ay humihinto nang may error."
   NARGS_DEV9_HIDE: "Itago"
   NARGS_DEV9_SHARE: "Ibahagi"
   NARGS_LOG_UDP: "UDP Log (-log=udp)"
@@ -1207,3 +1207,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Kung ano ang sisimulan ng Exit Game sa menu ng Ember: ang buong path ng ELF, tulad ng mc0:/APPS/RIPTOPL.ELF. Walang laman: ang PS2 browser. Mahalaga ang malaki at maliit na titik sa memory card."
   EMBER_DEBUG: "Ember start-up log"
   HINT_EMBER_DEBUG: "Naka-on: ipinapakita ng Ember ang start-up log nito sa TV. Kapaki-pakinabang kapag nag-uulat ng problema."
+  RENAME_UNSUPPORTED: "Hindi mapapalitan ang pangalan ng larong ito mula rito. I-on ang \"Ipakita ang mga CFG title sa listahan ng laro\" para mabigyan ito ng title."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Hindi sinimulan ang laro: hindi sumasagot ang UDPFS server."

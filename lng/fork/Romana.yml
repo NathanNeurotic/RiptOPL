@@ -496,7 +496,7 @@ translations:
   VMC_CREATE_FAILED: VMC-ul nu a putut fi creat. Verifică dispozitivul, conexiunea și dreptul de scriere. Salvările existente nu au fost înlocuite.
   UDPFS_IP_CONFLICT: Alt dispozitiv din rețeaua ta folosește adresa IP a acestui PS2, așa că răspunsurile serverului UDPFS ajung la el. Setează alt IP pentru PS2 în Setări de rețea.
   CFG_TITLES: Arată titlurile CFG în listele de jocuri
-  HINT_CFG_TITLES: Arată Titlul din CFG-ul fiecărui joc în locul numelui fișierului și sortează după el. Citește fiecare CFG când se reîmprospătează o listă, așa că listele se încarcă mai încet. Doar afișare.
+  HINT_CFG_TITLES: Arată Titlul din CFG-ul fiecărui joc în locul numelui fișierului și sortează după el. Citește fiecare CFG când se reîmprospătează o listă, așa că listele se încarcă mai încet. Redenumirea schimbă atunci acest titlu, nu fișierul.
   LOGOART: Imagini siglă
   HINT_LOGOART: Arată sigla unui joc (<ID>_LGO) când tema o folosește. Oprit ascunde și imaginea ei implicită, dar păstrează coperțile, imaginile de disc și fundalurile.
   PARENLOCK_GAME: Control parental
@@ -1208,7 +1208,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Ascunde aplicații multi-disc (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Ascunde aplicațiile al căror titlu conține Disc 2 sau mai mult (ca discurile ELF PS1 suplimentare POPSTARTER). Afectează doar lista de aplicații."
   NARGS_DEV9: "Acces DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Controlează ce vede jocul din DEV9 (HDD și rețea) în Neutrino v1.9.0-beta6+. Implicit: ascunde (sau împarte cu un HDD virtual). Împărțire: permite unui joc HDD intern să folosească rețeaua sau unui joc de rețea să folosească HDD-ul."
+  HINT_NARGS_DEV9: "Controlează ce vede jocul din DEV9 (HDD și rețea) în Neutrino v1.9.0-beta6+. Implicit: ascunde (sau împarte cu un HDD virtual). Împărțire: permite unui joc HDD intern să folosească rețeaua sau unui joc de rețea să folosească HDD-ul. Online: un joc prin UDPFS poate juca și online; are nevoie de Neutrino de la masoodskio, celelalte se opresc cu o eroare."
   NARGS_DEV9_HIDE: "Ascunde"
   NARGS_DEV9_SHARE: "Împărțire"
   NARGS_LOG_UDP: "Jurnal UDP (-log=udp)"
@@ -1226,3 +1226,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Ce pornește Exit Game din meniul Ember: calea completă a unui ELF, ca mc0:/APPS/RIPTOPL.ELF. Gol: browserul PS2. Pe cardurile de memorie contează literele mari și mici."
   EMBER_DEBUG: "Jurnal de pornire Ember"
   HINT_EMBER_DEBUG: "Pornit: Ember își arată jurnalul de pornire pe TV. Util când raportezi o problemă."
+  RENAME_UNSUPPORTED: "Acest joc nu poate fi redenumit de aici. Activează \"Arată titlurile CFG în listele de jocuri\" ca să îi dai în schimb un titlu."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Jocul nu a fost pornit: serverul UDPFS nu răspunde."

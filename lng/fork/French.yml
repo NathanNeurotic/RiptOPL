@@ -319,7 +319,7 @@ translations:
   LOGOART: "Logos des jeux"
   HINT_LOGOART: "Affiche le logo du jeu (<ID>_LGO) si le thème l'utilise. Le désactiver masque aussi l'image par défaut, sans changer les jaquettes, disques ni arrière-plans."
   CFG_TITLES: Afficher les titres des CFG dans les listes de jeux
-  HINT_CFG_TITLES: Affiche le titre du CFG de chaque jeu à la place du nom de fichier et trie selon ce titre. Lit tous les CFG à chaque actualisation, ce qui ralentit le chargement des listes. Affichage uniquement.
+  HINT_CFG_TITLES: Affiche le titre du CFG de chaque jeu à la place du nom de fichier et trie selon ce titre. Lit tous les CFG à chaque actualisation, ce qui ralentit le chargement des listes. Renommer modifie alors ce titre, pas le fichier.
   PARENLOCK_GAME: Contrôle parental
   PARENLOCK_GAME_HINT: Exiger le mot de passe du contrôle parental pour lancer ce jeu.
   PARENLOCK_GAME_NO_PASSWORD: Définissez un mot de passe de contrôle parental, sinon ce jeu ne sera pas verrouillé.
@@ -1149,7 +1149,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Masquer les applis multi-disques (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Masque les applis dont le titre contient Disc 2 ou plus (comme les disques ELF PS1 supplémentaires de POPSTARTER). Ne concerne que la liste des applis."
   NARGS_DEV9: "Accès DEV9 (-dev9)"
-  HINT_NARGS_DEV9: "Contrôle ce que le jeu voit de DEV9 (HDD et réseau) dans Neutrino v1.9.0-beta6+. Par défaut : masquer (ou partager avec un HDD virtuel). Partager : permet à un jeu HDD interne d'utiliser le réseau, ou à un jeu réseau d'utiliser le HDD."
+  HINT_NARGS_DEV9: "Contrôle ce que le jeu voit de DEV9 (HDD et réseau) dans Neutrino v1.9.0-beta6+. Par défaut : masquer (ou partager avec un HDD virtuel). Partager : permet à un jeu HDD interne d'utiliser le réseau, ou à un jeu réseau d'utiliser le HDD. En ligne : un jeu UDPFS peut aussi jouer en ligne ; nécessite le Neutrino de masoodskio, les autres s'arrêtent avec une erreur."
   NARGS_DEV9_HIDE: "Masquer"
   NARGS_DEV9_SHARE: "Partager"
   NARGS_LOG_UDP: "Journal UDP (-log=udp)"
@@ -1167,3 +1167,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Ce que lance Exit Game dans le menu d'Ember : le chemin complet d'un ELF, comme mc0:/APPS/RIPTOPL.ELF. Vide : le navigateur PS2. Majuscules et minuscules comptent sur les cartes mémoire."
   EMBER_DEBUG: "Journal de démarrage Ember"
   HINT_EMBER_DEBUG: "ON : Ember affiche son journal de démarrage sur le téléviseur. Utile pour signaler un problème."
+  RENAME_UNSUPPORTED: "Ce jeu ne peut pas être renommé d'ici. Activez \"Afficher les titres des CFG dans les listes de jeux\" pour lui donner un titre à la place."
+  NARGS_DEV9_ONLINE: "En ligne"
+  UDPFS_NO_ANSWER: "Le jeu n'a pas été lancé : le serveur UDPFS ne répond pas."

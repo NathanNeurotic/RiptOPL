@@ -444,7 +444,7 @@ translations:
   VMC_CREATE_FAILED: 无法创建 VMC。请检查设备、连接和写入权限。已有存档未被替换。
   UDPFS_IP_CONFLICT: 你网络中的另一台设备正在使用这台 PS2 的 IP 地址，所以 UDPFS 服务器的应答发给了它。请在网络设置中给 PS2 设置其他 IP。
   CFG_TITLES: 在游戏列表中显示 CFG 标题
-  HINT_CFG_TITLES: 显示每个游戏 CFG 中的标题而不是文件名，并按它排序。刷新列表时会读取每个 CFG，所以列表加载更慢。仅影响显示。
+  HINT_CFG_TITLES: 显示每个游戏 CFG 中的标题而不是文件名，并按它排序。刷新列表时会读取每个 CFG，所以列表加载更慢。此时重命名修改的是这个标题，而不是文件。
   PARENLOCK_GAME: 家长锁
   PARENLOCK_GAME_HINT: 启动这个游戏时需要家长锁密码。
   PARENLOCK_GAME_NO_PASSWORD: 请设置家长锁密码，否则这个游戏不会被锁定。
@@ -1151,7 +1151,7 @@ translations:
   APPS_HIDE_MULTIDISC: "隐藏多碟应用 (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "隐藏标题包含 Disc 2 或更高编号的应用（例如 POPSTARTER 的额外 PS1 ELF 光碟）。仅影响应用列表。"
   NARGS_DEV9: "DEV9 访问 (-dev9)"
-  HINT_NARGS_DEV9: "控制游戏在 Neutrino v1.9.0-beta6+ 中看到 DEV9（HDD 和网络）的哪些内容。默认：隐藏（或与虚拟 HDD 共享）。共享：允许内部 HDD 游戏使用网络，或网络游戏使用 HDD。"
+  HINT_NARGS_DEV9: "控制游戏在 Neutrino v1.9.0-beta6+ 中看到 DEV9（HDD 和网络）的哪些内容。默认：隐藏（或与虚拟 HDD 共享）。共享：允许内部 HDD 游戏使用网络，或网络游戏使用 HDD。在线：UDPFS 游戏也可以联机游玩；需要 masoodskio 的 Neutrino，其他版本会报错停止。"
   NARGS_DEV9_HIDE: "隐藏"
   NARGS_DEV9_SHARE: "共享"
   NARGS_LOG_UDP: "UDP 日志 (-log=udp)"
@@ -1169,3 +1169,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Ember 菜单中 Exit Game 启动的程序：ELF 的完整路径，例如 mc0:/APPS/RIPTOPL.ELF。留空：PS2 浏览器。记忆卡上区分大小写。"
   EMBER_DEBUG: "Ember 启动日志"
   HINT_EMBER_DEBUG: "开启：Ember 在电视上显示启动日志。报告问题时很有用。"
+  RENAME_UNSUPPORTED: "无法在此重命名这个游戏。开启“在游戏列表中显示 CFG 标题”，即可改为给它设置标题。"
+  NARGS_DEV9_ONLINE: "在线"
+  UDPFS_NO_ANSWER: "游戏未启动：UDPFS 服务器没有响应。"

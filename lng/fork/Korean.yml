@@ -443,7 +443,7 @@ translations:
   VMC_CREATE_FAILED: VMC를 만들 수 없었습니다. 장치, 연결, 쓰기 권한을 확인하세요. 기존 세이브는 교체하지 않았습니다.
   UDPFS_IP_CONFLICT: 네트워크의 다른 기기가 이 PS2의 IP 주소를 쓰고 있어서 UDPFS 서버의 응답이 그쪽으로 갑니다. 네트워크 설정에서 PS2에 다른 IP를 정하세요.
   CFG_TITLES: 게임 목록에 CFG 제목 표시
-  HINT_CFG_TITLES: 파일 이름 대신 각 게임 CFG의 제목을 보여 주고 그것으로 정렬합니다. 목록을 새로 고칠 때 모든 CFG를 읽으므로 목록을 불러오는 속도가 느려집니다. 표시만 바뀝니다.
+  HINT_CFG_TITLES: 파일 이름 대신 각 게임 CFG의 제목을 보여 주고 그것으로 정렬합니다. 목록을 새로 고칠 때 모든 CFG를 읽으므로 목록을 불러오는 속도가 느려집니다. 이때 이름변경은 파일이 아니라 이 제목을 바꿉니다.
   PARENLOCK_GAME: 보호자 잠금
   PARENLOCK_GAME_HINT: 이 게임을 시작할 때 보호자 잠금 비밀번호를 요구합니다.
   PARENLOCK_GAME_NO_PASSWORD: 보호자 잠금 비밀번호를 정하세요. 정하지 않으면 이 게임은 잠기지 않습니다.
@@ -1150,7 +1150,7 @@ translations:
   APPS_HIDE_MULTIDISC: "다중 디스크 앱 숨기기 (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "제목에 Disc 2 이상이 포함된 앱을 숨깁니다(예: POPSTARTER의 추가 PS1 ELF 디스크). 앱 목록에만 영향을 줍니다."
   NARGS_DEV9: "DEV9 액세스 (-dev9)"
-  HINT_NARGS_DEV9: "Neutrino v1.9.0-beta6+에서 게임이 DEV9(HDD와 네트워크)로부터 무엇을 보는지 제어합니다. 기본값: 숨기기(또는 가상 HDD와 공유). 공유: 내부 HDD 게임이 네트워크를 쓰거나 네트워크 게임이 HDD를 쓸 수 있게 합니다."
+  HINT_NARGS_DEV9: "Neutrino v1.9.0-beta6+에서 게임이 DEV9(HDD와 네트워크)로부터 무엇을 보는지 제어합니다. 기본값: 숨기기(또는 가상 HDD와 공유). 공유: 내부 HDD 게임이 네트워크를 쓰거나 네트워크 게임이 HDD를 쓸 수 있게 합니다. 온라인: UDPFS 게임이 온라인 플레이도 할 수 있습니다. masoodskio의 Neutrino가 필요하며, 다른 것은 오류로 멈춥니다."
   NARGS_DEV9_HIDE: "숨기기"
   NARGS_DEV9_SHARE: "공유"
   NARGS_LOG_UDP: "UDP 로그 (-log=udp)"
@@ -1168,3 +1168,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Ember 메뉴의 Exit Game이 실행하는 것: mc0:/APPS/RIPTOPL.ELF 같은 ELF의 전체 경로. 비움: PS2 브라우저. 메모리 카드에서는 대문자와 소문자를 구분합니다."
   EMBER_DEBUG: "Ember 시작 로그"
   HINT_EMBER_DEBUG: "켜기: Ember가 시작 로그를 TV에 보여 줍니다. 문제를 알릴 때 유용합니다."
+  RENAME_UNSUPPORTED: "이 게임은 여기서 이름을 바꿀 수 없습니다. \"게임 목록에 CFG 제목 표시\"를 켜면 대신 제목을 붙일 수 있습니다."
+  NARGS_DEV9_ONLINE: "온라인"
+  UDPFS_NO_ANSWER: "게임을 시작하지 않았습니다: UDPFS 서버가 응답하지 않습니다."

@@ -319,7 +319,7 @@ translations:
   LOGOART: "Spielelogos"
   HINT_LOGOART: "Zeigt das Spielelogo (<ID>_LGO), wenn das Theme es verwendet. Ausblendung entfernt auch das Standardbild; Cover, Disc-Art und Hintergründe bleiben erhalten."
   CFG_TITLES: CFG-Titel in Spielelisten anzeigen
-  HINT_CFG_TITLES: Zeigt statt des Dateinamens den Titel aus der CFG jedes Spiels an und sortiert danach. Liest bei jeder Listenaktualisierung sämtliche CFG-Dateien, wodurch das Laden länger dauert. Nur Anzeige.
+  HINT_CFG_TITLES: Zeigt statt des Dateinamens den Titel aus der CFG jedes Spiels an und sortiert danach. Liest bei jeder Listenaktualisierung sämtliche CFG-Dateien, wodurch das Laden länger dauert. Umbenennen ändert dann diesen Titel, nicht die Datei.
   PARENLOCK_GAME: Kindersicherung
   PARENLOCK_GAME_HINT: Zum Starten dieses Spiels das Passwort der Kindersicherung verlangen.
   PARENLOCK_GAME_NO_PASSWORD: Lege ein Passwort für die Kindersicherung fest, sonst wird dieses Spiel nicht gesperrt.
@@ -1153,7 +1153,7 @@ translations:
   APPS_HIDE_MULTIDISC: "Apps mit mehreren Discs ausblenden (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Blendet Apps aus, deren Titel Disc 2 oder höher enthält (wie zusätzliche PS1-POPSTARTER-ELF-Datenträger). Betrifft nur die Apps-Liste."
   NARGS_DEV9: "DEV9-Zugriff (-dev9)"
-  HINT_NARGS_DEV9: "Steuert, was das Spiel von DEV9 (HDD und Netzwerk) in Neutrino v1.9.0-beta6+ sieht. Standard: ausblenden (oder mit einer virtuellen HDD teilen). Teilen: erlaubt einem internen HDD-Spiel die Netzwerk- oder einem Netzwerkspiel die HDD-Nutzung."
+  HINT_NARGS_DEV9: "Steuert, was das Spiel von DEV9 (HDD und Netzwerk) in Neutrino v1.9.0-beta6+ sieht. Standard: ausblenden (oder mit einer virtuellen HDD teilen). Teilen: erlaubt einem internen HDD-Spiel die Netzwerk- oder einem Netzwerkspiel die HDD-Nutzung. Online: Ein UDPFS-Spiel kann auch online spielen; braucht Neutrino von masoodskio, die anderen brechen mit einem Fehler ab."
   NARGS_DEV9_HIDE: "Ausblenden"
   NARGS_DEV9_SHARE: "Teilen"
   NARGS_LOG_UDP: "UDP-Protokoll (-log=udp)"
@@ -1171,3 +1171,6 @@ translations:
   HINT_EMBER_EXIT_PATH: "Was Exit Game in Embers Menü startet: der volle Pfad einer ELF, etwa mc0:/APPS/RIPTOPL.ELF. Leer: der PS2-Browser. Auf Memory Cards zählen Groß- und Kleinbuchstaben."
   EMBER_DEBUG: "Ember-Startprotokoll"
   HINT_EMBER_DEBUG: "Ein: Ember zeigt sein Startprotokoll auf dem Fernseher. Nützlich, wenn du ein Problem meldest."
+  RENAME_UNSUPPORTED: "Dieses Spiel lässt sich hier nicht umbenennen. Schalte \"CFG-Titel in Spielelisten anzeigen\" ein, um ihm stattdessen einen Titel zu geben."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Das Spiel wurde nicht gestartet: Der UDPFS-Server antwortet nicht."
