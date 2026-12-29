@@ -14,9 +14,9 @@ handling; native OPL requires a supported size. This option never resizes or
 reformats an existing file. Assigned cards and disabled
 slots remain unchanged. Slot 2 is untouched.
 
-Apps and PS1 rows are skipped. HTTP has no writable VMC backend, and internal
-APA HDD games under Neutrino have no supported VMC path, so those are skipped
-too. Favorites resolve the owning source before applying this policy.
+Both cores skip apps, PS1 games, HTTP and read-only sources, including NFS
+with NFS Writes off. Neutrino also skips internal APA HDD games and all NFS
+games, even with NFS Writes on. Favorites use the original game's source.
 The core that runs the game (its own Loader Core, or the default for its source) also governs VMC checks and warnings.
 The VMC configuration dialogs resolve the effective launch core for the selected
 title, ensuring games launching through Neutrino suppress native mcemu fragmentation

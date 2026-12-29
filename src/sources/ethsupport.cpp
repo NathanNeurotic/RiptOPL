@@ -1403,7 +1403,9 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
 
     // Before any preparation: this Neutrino build must carry the SMB (NFS) modules, and bsd-smb.toml
     // (bsd-nfs.toml) must take this game's values. Either miss leaves the OPL core to run the game.
-    result = sysNeutrinoSmbPreflight(neutrinoPath, &smb, nfs ? nfsExport : NULL);
+    char neutrinoExtraArgs[256] = "";
+    configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
+    result = sysNeutrinoSmbPreflight(neutrinoPath, neutrinoExtraArgs, &smb, nfs ? nfsExport : NULL);
     if (result < 0) {
         host::ui().warning(_l(result == -2 ? _STR_NEUTRINO_TOML_SYNC_FAILED : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), NEUTRINO_FALLBACK_WARNING);
         return 0;
@@ -1427,8 +1429,6 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     // (nfs_ioman/nfs_fhi are read-only). Then the player chooses: start Neutrino without the VMC, or go back to the
     // menu. The core is never switched. With no menu to ask (autolaunch) it starts. With NFS Writes Off there is
     // no VMC to keep.
-    char neutrinoExtraArgs[256] = "";
-    configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
     if (itemList->flags & MODE_FLAG_READ_ONLY)
         LOG("[NEUTRINO] VMC not used: NFS Writes is Off\n");
     else
