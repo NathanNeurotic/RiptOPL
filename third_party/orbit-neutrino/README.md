@@ -106,3 +106,10 @@ the binaries, so `pointer_chains` stays as reviewed until someone changes it by 
 **On a PS2** (SCPH-39001), v1.9.0-beta5 ran Jackie Chan Adventures (SCES_524.12) from UDPFS Files for over an hour with a
 watch list of the full 1,216 bytes: 50 snapshots a second, 0.1 % of the frames missing, the controller working. A test
 listener stood in for xeRAbora, so an unlock has not been seen, and NULD's unlock box did not show in this game.
+
+v1.9.0-beta6 on the same console and with the same listener: Jackie Chan Adventures from UDPFS Files for 8 minutes, 6 of
+23,200 snapshots missing, and Kingdom Hearts (SLUS_203.70) from a USB drive for 9 minutes, none of 33,020 missing. In
+both, the listener's test unlock reached the agent, the controller worked and the in-game reset left the game at once.
+Kingdom Hearts stood still near the end of its opening film, without tracking too: its films need more speed than USB has
+on a PS2 ([Neutrino issue 302](https://github.com/ps2max32/neutrino/issues/302)). Hit & Run from USB stayed black: this
+PS2 has an MX4SIO adapter in slot 2, see [docs/MX4SIO.md](../../docs/MX4SIO.md).

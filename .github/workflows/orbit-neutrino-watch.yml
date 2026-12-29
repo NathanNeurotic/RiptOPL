@@ -8,7 +8,8 @@ name: NULD Neutrino RA Watch
 #
 # NULD often releases launcher-only changes (v1.3): the neutrino/ folder the RA kits ship is unchanged. So
 # on a new release this downloads the pinned and the new archive and compares that folder file by file
-# (.github/scripts/orbit_neutrino_watch.py). Launcher-only: nothing happens. Changed: the new archive must
+# (.github/scripts/orbit_neutrino_watch.py). Launcher-only, or built on an older Neutrino than the pinned one
+# (so our own build stays until NULD has caught up): nothing happens. Changed: the new archive must
 # match GitHub's digest, pass the packer's own checks and keep the snapshot limit RiptOPL hard-codes; then
 # the pin and the docs that link the release are updated, the RA tests run, the change is committed to
 # rebuild/main and the three-edition Rolling Release is started (a GITHUB_TOKEN push starts no workflow on

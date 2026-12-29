@@ -163,8 +163,9 @@ Telemetry lives inside OPL's own loader core, which only exists for launches OPL
 | MMCE | yes; a game that fills the I/O processor's memory can stay black when tracked (Hit & Run does) |
 | Physical PS2 disc, **RA: launch disc** | implemented; **not hardware-tested** |
 | HTTP | local watch-list loading is wired into OPL-core launch; combined HTTP/RA operation is not hardware-validated, and it shares the ETH/SMB risk below |
-| Neutrino core (`$CoreLoader`) | RA kit's NULD (formerly ORBIT) runtime only (below); **hardware-tested over UDPFS Files**. Other Neutrino launch paths remain unverified. |
-| UDPFS Files → NULD | Default core; **hardware-tested** on SCPH-90010 with Persona 3 FES (SLUS_216.21 undub), xeRAbora v2.5.0: LIVE showed the console and set active; 2,712 snapshots, 2 skipped (#850). The current runtime (v1.9.0-beta5) on SCPH-39001 with Jackie Chan Adventures (SCES_524.12) and a test listener in place of xeRAbora: 193,113 snapshots in 64 minutes, 211 frames missing. An unlock has not been confirmed on either. |
+| Neutrino core (`$CoreLoader`) | RA kit's NULD (formerly ORBIT) runtime only (below); **hardware-tested over UDPFS Files and from USB**. Other Neutrino launch paths remain unverified. |
+| UDPFS Files → NULD | Default core; **hardware-tested** on SCPH-90010 with Persona 3 FES (SLUS_216.21 undub), xeRAbora v2.5.0: LIVE showed the console and set active; 2,712 snapshots, 2 skipped (#850). v1.9.0-beta5 on SCPH-39001 with Jackie Chan Adventures (SCES_524.12) and a test listener in place of xeRAbora: 193,113 snapshots in 64 minutes, 211 frames missing. The current runtime (v1.9.0-beta6), same console, game and listener: 23,200 snapshots in 8 minutes, 6 missing; the listener's test unlock reached the agent. An unlock with xeRAbora itself has not been confirmed. |
+| USB → NULD | **hardware-tested** with v1.9.0-beta6 on SCPH-39001 with Kingdom Hearts (SLUS_203.70) and the same test listener: 33,020 snapshots in 9 minutes, none missing; the test unlock reached the agent. The game itself stood still near the end of its opening film, without tracking too: its films need more speed than USB has. |
 | UDPFS Image → NULD | Uses the RA kit's NULD runtime by default; **not hardware-tested**. |
 | UDPFS Files/Image → `<OPL>` | The optional OPL-core path uses the shared UDPFS ministack (`raudp_ms.irx`) for RA telemetry and network gamepad; telemetry **hardware-tested** with UDPFS Files |
 | UDPBD on `<OPL>` | **no** telemetry: OPL's RA module cannot share the adapter with the UDPBD driver |
@@ -212,7 +213,7 @@ console unlock cards, and remote reset is not provided by this runtime**; unlock
 NULD v1.2.14 can show an unlock box and pause the game for about 2.5 s when the client sends `RAU1`; RiptOPL
 hands over no titles for it, and client support for `RAU1` is unverified. **The `RAU1` unlock-box/pause
 behavior remains untested on hardware.** The base NULD telemetry path is hardware-confirmed over UDPFS Files
-in #850; see the launch-path table above. HD Loader, SMB and NFS games start on Neutrino without achievements, and
+(#850) and from USB; see the launch-path table above. HD Loader, SMB and NFS games start on Neutrino without achievements, and
 RiptOPL says so; the OPL core tracks them.
 
 ### Do not expect a game with achievements to run from a network share
