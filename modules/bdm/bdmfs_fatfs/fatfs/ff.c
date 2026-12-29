@@ -1314,6 +1314,10 @@ static FRESULT put_fat (	/* FR_OK(0):succeeded, !=0:error */
 /* exFAT: Accessing FAT and Allocation Bitmap                            */
 /*-----------------------------------------------------------------------*/
 
+/* RiptOPL: read-ahead for the bitmap scans below. One buffer for every volume: all calls into this
+   file are made under the driver's single lock (src/fs_driver.c _fs_lock). */
+static DWORD bulk[16 * FF_MAX_SS / 4];
+
 /*--------------------------------------*/
 /* Find a contiguous free cluster block */
 /*--------------------------------------*/
@@ -1327,10 +1331,7 @@ static DWORD find_bitmap (	/* 0:Not found, 2..:Cluster block found, 0xFFFFFFFF:D
 	BYTE bm, bv;
 	UINT i;
 	DWORD val, scl, ctr;
-	/* RiptOPL: see the block at the top of the loop. One buffer for every volume: all calls into
-	   this file are made under the driver's single lock (src/fs_driver.c _fs_lock). */
-	static DWORD bulk[16 * FF_MAX_SS / 4];
-	UINT hold = 0, n, k, w;
+	UINT hold = 0, n, k, w;	/* RiptOPL: see the block at the top of the loop */
 	DWORD lim;
 
 
@@ -1401,6 +1402,49 @@ static DWORD find_bitmap (	/* 0:Not found, 2..:Cluster block found, 0xFFFFFFFF:D
 			bm = 1;
 		} while (++i < SS(fs));
 	}
+}
+
+
+/*-----------------------------------------------*/
+/* RiptOPL: count the free clusters in the bitmap */
+/*-----------------------------------------------*/
+
+/* Up to 16 sectors per request and a nibble at a time. One sector per request and one bit at a time
+   held the IOP for seconds on a large volume. The window is written out first, as the reads bypass
+   it; a failed read-ahead falls back to the window for that sector, so only a sector that cannot be
+   read is an error. Same count as the plain scan. */
+static FRESULT count_bitmap (
+	FATFS* fs,		/* Filesystem object */
+	DWORD* nfree	/* Number of free clusters */
+)
+{
+	static const BYTE clear[16] = {4, 3, 3, 2, 3, 2, 2, 1, 3, 2, 2, 1, 2, 1, 1, 0};	/* Clear bits in a nibble */
+	const BYTE* p;
+	DWORD clst = fs->n_fatent - 2;	/* Clusters left to count */
+	LBA_t sect = fs->bitbase;
+	UINT n, i, b;
+	FRESULT res = sync_window(fs);
+
+	*nfree = 0;
+	while (res == FR_OK && clst) {
+		n = (clst + 8 * SS(fs) - 1) / (8 * SS(fs));
+		if (n > 16) n = 16;
+		p = (const BYTE*)bulk;
+		if (disk_read(fs->pdrv, (BYTE*)bulk, sect, n) != RES_OK) {
+			res = move_window(fs, sect);
+			p = fs->win; n = 1;
+		}
+		sect += n;
+		for (i = 0; res == FR_OK && i < n * SS(fs) && clst; i++) {
+			b = p[i];
+			if (clst < 8) {	/* The bits past the last cluster are not clusters */
+				b = (b | 0xFF << clst) & 0xFF; clst = 8;
+			}
+			*nfree += clear[b & 15] + clear[b >> 4];
+			clst -= 8;
+		}
+	}
+	return res;
 }
 
 
@@ -5045,23 +5089,7 @@ FRESULT f_getfree (
 			} else {
 #if FF_FS_EXFAT
 				if (fs->fs_type == FS_EXFAT) {	/* exFAT: Scan allocation bitmap */
-					BYTE bm;
-					UINT b;
-
-					clst = fs->n_fatent - 2;	/* Number of clusters */
-					sect = fs->bitbase;			/* Bitmap sector */
-					i = 0;						/* Offset in the sector */
-					do {	/* Counts numbuer of clear bits (free clusters) in the bitmap */
-						if (i == 0) {	/* New sector? */
-							res = move_window(fs, sect++);
-							if (res != FR_OK) break;
-						}
-						for (b = 8, bm = ~fs->win[i]; b && clst; b--, clst--) {	/* Count clear bits in a byte */
-							nfree += bm & 1;
-							bm >>= 1;
-						}
-						i = (i + 1) % SS(fs);	/* Next byte */
-					} while (clst);
+					res = count_bitmap(fs, &nfree);	/* RiptOPL */
 				} else
 #endif
 				{	/* FAT16/32: Scan WORD/DWORD FAT entries */

@@ -79,5 +79,10 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
 12. src/fs_driver.c fs_read/fs_dread: a failed read, and a folder that cannot be read to its end, return the negated
    FRESULT, as the other calls do. Both returned 0, so half a folder looked like the whole. Test:
    test_bdmfs_read_errors.py.
+13. fatfs/ff.c count_bitmap (f_getfree on exFAT, Drive Status): the free-cluster count reads up to 16
+   bitmap sectors per request, shares find_bitmap's read-ahead buffer (now at file scope, so no more
+   IOP memory) and counts a nibble at a time. One sector per request and one bit at a time held the
+   IOP for seconds on a large volume. The window is written out first, and a failed read-ahead falls
+   back to the window for that sector. Same count as the plain scan. Tests: test_exfat_bitmap_scan.py.
 
 The sources keep their upstream formatting (.clang-format-ignore) so they diff cleanly against the pins.
