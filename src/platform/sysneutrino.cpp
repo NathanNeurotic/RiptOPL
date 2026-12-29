@@ -278,6 +278,18 @@ static const char *sysLastPathSeparator(const char *path)
     return slash;
 }
 
+// The path whose folder holds the files Neutrino reads: a typed -cwd=, with its last slash, else `neutrinoPath`.
+static const char *sysNeutrinoFilesPath(const char *neutrinoPath, const char *extraArgs)
+{
+    static char dir[256];
+
+    if (sysNeutrinoWorkDir(NULL, extraArgs, dir, sizeof(dir) - 1) < 0) // NULL: only a typed one
+        return neutrinoPath;
+    if (strchr("/\\", dir[strlen(dir) - 1]) == NULL)
+        strcat(dir, "/");
+    return dir;
+}
+
 // The most a torn tail can be: one shortened ip loses at most 8 characters (15 down to 7), and a
 // card may have been through a few such rewrites before this fix.
 #define NEUTRINO_TOML_TORN_TAIL_MAX 32
@@ -626,15 +638,10 @@ int sysNeutrinoSmbPreflight(const char *neutrinoPath, const char *extraArgs, con
 {
     static char toml[4096];
     static char updated[4096 + 512];
-    char dir[256], path[320];
+    char path[320];
     int fd, len;
 
-    // With a typed -cwd= (NULL: only then) Neutrino reads its setup in that folder, not beside neutrino.elf.
-    if (sysNeutrinoWorkDir(NULL, extraArgs, dir, sizeof(dir) - 1) == 0) {
-        if (strchr("/\\", dir[strlen(dir) - 1]) == NULL)
-            strcat(dir, "/"); // it may lack its last slash
-        neutrinoPath = dir;
-    }
+    neutrinoPath = sysNeutrinoFilesPath(neutrinoPath, extraArgs);
     const char *slash = sysLastPathSeparator(neutrinoPath);
     if (slash == NULL || args == NULL)
         return -1; // a flat custom path: no folder to find config/ and modules/ in
@@ -820,7 +827,7 @@ static int sysNeutrinoDvrPreflight(const char *neutrinoPath, const char *extraAr
 // been torn down, so a failure is "stay in the menu", not a post-teardown black screen. Returns
 // 0 = proceed; <0 = the Neutrino leg cannot run (a toast was shown): the caller aborts, or on a local
 // BDM device falls back to the native core. neutrinoBsdfs/extraArgs/bdDevNr are what the leg will
-// pass to sysLaunchNeutrino (0 / NULL / -1 for legs without a block device).
+// pass to sysLaunchNeutrino (0 / -1 for legs without a block device, NULL args where no check here reads them).
 int sysNeutrinoPreflight(const char *driver, const char *neutrinoPath, int neutrinoBsdfs, const char *extraArgs, int bdDevNr)
 {
     if (driver == NULL || neutrinoPath == NULL)
@@ -833,6 +840,7 @@ int sysNeutrinoPreflight(const char *driver, const char *neutrinoPath, int neutr
         return -1;
     }
 
+    neutrinoPath = sysNeutrinoFilesPath(neutrinoPath, extraArgs);
     if (!strcmp(deviceName, "dvr") && sysNeutrinoDvrPreflight(neutrinoPath, extraArgs) < 0)
         return -1;
 
@@ -1598,7 +1606,7 @@ static int sysRunNeutrinoLaunch(const char *driver, const char *path, const char
     // not. A Neutrino without those files shares the bay by itself.
     const int fileServer = !strcmp(deviceName, "udpfs");
     if (argc > withoutDrive && argc < argvMax && (fileServer || !strcmp(deviceName, "udpbd")) &&
-        sysSyncNeutrinoUdpfsToml(neutrinoPath, fileServer ? "udpfs-hdd" : "udpbd-hdd") == 0) {
+        sysSyncNeutrinoUdpfsToml(sysNeutrinoFilesPath(neutrinoPath, extraArgs), fileServer ? "udpfs-hdd" : "udpbd-hdd") == 0) {
         static char noFs[] = "-bsdfs=no"; // Neutrino only knows by itself that plain "udpfs" has no file system layer
         snprintf(bsd, sizeof(bsd), "-bsd=%s-hdd", deviceName);
         if (fileServer)

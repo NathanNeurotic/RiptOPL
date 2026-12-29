@@ -60,6 +60,9 @@ if 'int fsOverride = neutrinoEffectiveBsdfs(deviceName, neutrinoBsdfs, extraArgs
 bdm = ''.join((root / p).read_text(encoding='utf-8') for p in ('src/sources/bdmsupport.cpp', 'src/sources/bdmlaunch.cpp')).replace('\r\n', '\n')
 if 'sysNeutrinoPreflight(bdmCurrentDriver, neutrinoPath, neutrinoBsdfs, neutrinoExtraArgs, bdmDevNr)' not in bdm:
     failures.append('bdmTryNeutrinoLaunch: the preflight must get neutrinoBsdfs, the per-game args and bdmDevNr')
+if 'sysNeutrinoPreflight("udpfs", neutrinoPath, 0, neutrinoExtraArgs, -1)' not in \
+        (root / 'src/sources/udpfssupport.cpp').read_text(encoding='utf-8'):
+    failures.append('udpfsLaunchGame: the preflight must get the per-game args')
 
 HARNESS = r'''
 #include <stdio.h>
@@ -77,6 +80,7 @@ static int bdmGetLoadedNetProtocol(void) { return 0; }
 static const char *_l(int id) { lastWarning = id; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
 static int sysSyncNeutrinoUdpfsToml(const char *path, const char *dev) { (void)path; (void)dev; return 0; }
+static const char *sysNeutrinoFilesPath(const char *path, const char *args) { (void)args; return path; }
 // DVR companion IO has its own actual-method harness; existing transports never call it.
 static int sysNeutrinoDvrPreflight(const char *path, const char *args) { (void)path; (void)args; return 0; }
 
@@ -112,6 +116,7 @@ int main(void)
     scenario("an unknown driver is unsupported",         "nope", 0,   "",             NULL,              -1,   1, 1);
     scenario("smb leg (no block device)",                "smb",  0,   "",             NULL,              -1,   0, 0);
     scenario("typed bd on smb (no fs layer)",            "smb",  0,   "",             "-bsdfs=bd",       -1,   0, 0);
+    scenario("typed bd on udpfs (no fs layer)",          "udpfs", 0,  "",             "-bsdfs=bd",       -1,   0, 0);
     /* bd typed into the args (CodeRabbit on #762) */
     scenario("typed per-game bd, picker Auto",           "usb",  0,   "",             "-bsdfs=bd",       -1,   1, 3);
     scenario("typed global bd, picker Auto",             "usb",  0,   "-bsdfs=bd",    NULL,              -1,   1, 3);
@@ -206,4 +211,4 @@ if failures:
     for failure in failures:
         print(' - ' + failure)
     sys.exit(1)
-print('neutrino bsdfs: 28 preflight scenarios + 8 argv checks OK (bd without device number refused before teardown; per-game options survive global --b)')
+print('neutrino bsdfs: 31 preflight scenarios + 8 argv checks OK (bd without device number refused before teardown; per-game options survive global --b)')

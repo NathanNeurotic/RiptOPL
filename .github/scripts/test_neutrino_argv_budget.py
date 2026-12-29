@@ -38,6 +38,8 @@ functions = "\n\n".join(function(sig) for sig in (
     "static int neutrinoAppendDrive(",
     "static int neutrinoEffectiveBsdfs(",
     "static const char *sysLastPathSeparator(",
+    "int sysNeutrinoWorkDir(",
+    "static const char *sysNeutrinoFilesPath(",
     "static void sysFormatNeutrinoArgv(",
     "static int sysNeutrinoConfirmArgv(",
     "static int sysRunNeutrinoLaunch(",
@@ -93,7 +95,12 @@ static int sysNeutrinoRARuntime(const char *p, const char *a) { (void)p; (void)a
 static char lastArgs[14][256];
 static int netProtocol, hddSetups = 1; /* this Neutrino has the bsd-*-hdd.toml files */
 static int bdmGetLoadedNetProtocol(void) { return netProtocol; }
-static int sysSyncNeutrinoUdpfsToml(const char *, const char *name) { return hddSetups && strstr(name, "-hdd") ? 0 : -1; }
+static char syncedPath[256];
+static int sysSyncNeutrinoUdpfsToml(const char *path, const char *name)
+{
+    snprintf(syncedPath, sizeof(syncedPath), "%s", path);
+    return hddSetups && strstr(name, "-hdd") ? 0 : -1;
+}
 static int convertCompatmaskToModes(int mask, char *out, int size) { return mask > 0 ? snprintf(out, size, "%d", mask) : (out[0] = 0); }
 static const char *_l(int id) { lastWarning = id; raWarnings += id == _STR_RA_NEUTRINO_UNTRACKED; return ""; }
 static void guiWarning(const char *msg, int secs) { (void)msg; (void)secs; }
@@ -209,6 +216,15 @@ static int setup(const char *driver, const char *path, const char *game, const c
     return 1;
 }
 
+/* The path whose folder the last launch looked in for a "-hdd" setup file. */
+static int syncedIn(const char *want)
+{
+    if (!strcmp(syncedPath, want))
+        return 0;
+    printf("FAIL -hdd setup file: looked for by '%s', want '%s'\n", syncedPath, want);
+    return 1;
+}
+
 #ifdef RETROACHIEVEMENTS
 /* The in-game reset's arguments of one launch, typed ones included: the preflight, then the real handoff. */
 static int reset(const char *driver, int modes, const char *game, const char *want)
@@ -232,6 +248,9 @@ int main(void)
     const char *usb = "mass0:/DVD/Game.iso", *udpfs = "udpfs:/DVD/Game.iso";
     failures += drive("udpfs", udpfs, "", "-ata0=HDD/hdd0.img", "-ata0=udpfs:/HDD/hdd0.img ", "");
     failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img", "-bsd=udpfs-hdd -bsdfs=no ");
+    failures += syncedIn("mc0:/NEUTRINO/neutrino.elf");
+    failures += setup("udpfs", udpfs, "-ata0=HDD/hdd0.img -cwd=mass1:/n", "-bsd=udpfs-hdd -bsdfs=no ");
+    failures += syncedIn("mass1:/n/"); /* the folder Neutrino reads the file from */
     failures += setup("udpfs", udpfs, "", "-bsd=udpfs ");
     failures += setup("udpfs", udpfs, "-ata0=HDD/gone.img", "-bsd=udpfs ");
     failures += setup("udp", usb, "-ata0=HDD/hdd0.img", "-bsd=udpbd-hdd ");

@@ -42,6 +42,7 @@ functions = "\n".join([
     function("void *readFile(", util),
     function("static int neutrinoArgActiveValue("),
     function("int sysNeutrinoWorkDir("),
+    function("static const char *sysNeutrinoFilesPath("),
     function("int sysNeutrinoSmbPreflight("),
     function("int sysNeutrinoSmbVmcWritable("),
 ])
