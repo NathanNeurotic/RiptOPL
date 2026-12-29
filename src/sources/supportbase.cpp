@@ -270,7 +270,7 @@ static int updateISOGameList(const char *path, const struct game_cache_list *cac
             // for position. Any difference in count, or at any position, means rewrite it. (This
             // is what the old nested loop computed: its inner loop compared the same pair,
             // cache->games[i], cache->count times, and read past the cache when games were added.)
-            if (count != cache->count) {
+            if ((unsigned int)count != cache->count) {
                 LOG("updateISOGameList: game count changed.\n");
                 modified = 1;
             } else {
@@ -308,7 +308,7 @@ static int updateISOGameList(const char *path, const struct game_cache_list *cac
 
             file = fopen(filename, "wb");
             if (file != NULL) {
-                result = fwrite(list, sizeof(base_game_info_t), count, file) == count ? 0 : EIO;
+                result = fwrite(list, sizeof(base_game_info_t), count, file) == (size_t)count ? 0 : EIO;
 
                 fclose(file);
 
@@ -833,7 +833,7 @@ int sbProbeISO9660(const char *path, base_game_info_t *game, u32 layer1_offset, 
                     result = 0;
                 }
             } else if (imageBytes == 0 || (u64)layer1_offset * 2048 + sizeof(buffer) <= imageBytes) {
-                if (lseek64(fd, (u64)layer1_offset * 2048, SEEK_SET) == (u64)layer1_offset * 2048) {
+                if ((u64)lseek64(fd, (u64)layer1_offset * 2048, SEEK_SET) == (u64)layer1_offset * 2048) {
                     if ((read(fd, buffer, sizeof(buffer)) == sizeof(buffer)) &&
                         ((buffer[0x00] == 1) && (!strncmp(&buffer[0x01], "CD001", 5)))) {
                         result = 0;

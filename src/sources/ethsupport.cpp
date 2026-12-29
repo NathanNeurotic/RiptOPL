@@ -1164,7 +1164,7 @@ char *EthSource::startup(item_list_t *itemList, int id)
 {
     base_game_info_t *game = gEthSupport.gameForView(itemList, id);
     if (game == NULL)
-        return "";
+        return (char *)"";
     // VCD view keys per-game data (CFG/art) off the VCD filename, not a disc ID (see sbPopulateConfig).
     if (rowView(itemList, id) == LIB_VIEW_PS1)
         return game->name;

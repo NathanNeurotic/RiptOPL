@@ -13,6 +13,7 @@ Use the references below for implementation details, exact limits and contributo
 | --- | --- |
 | Choose an edition, configuration or package | [Release reference](../ROLLING_RELEASE.md) · [Build configurations](BUILD-CONFIGURATIONS.md) · [RiptOPLite modular loaders](RIPTOPLITE.md) |
 | Test a PR artifact or collect freeze diagnostics | [Test builds](TEST-BUILDS.md) |
+| Rebuild a release ELF byte for byte, or check the warning gates | [Reproducible builds](REPRODUCIBLE-BUILDS.md) |
 | Understand defaults and saved settings | [Fresh-start defaults](DEFAULTS.md) |
 | Find which Settings page holds a setting, and its saved key | [Where every setting lives](SETTINGS.md) |
 | Diagnose setup or a failed launch | [Setup questions](SETUP-QUESTIONS.md) · [Troubleshooting](https://nathanneurotic.github.io/RiptOPL/troubleshooting.html) |

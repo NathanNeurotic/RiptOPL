@@ -86,7 +86,7 @@ int ps2cnfGetBootFile(const char *path, char *bootfile)
     if (size >= CNF_LEN_MAX)
         size = CNF_LEN_MAX - 1;
 
-    if (fread(system_cnf, 1, size, fd) != size) {
+    if (fread(system_cnf, 1, size, fd) != (size_t)size) {
         fclose(fd);
         LOG("Can't read %s\n", path);
         return EIO;

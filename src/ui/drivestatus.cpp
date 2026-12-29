@@ -26,6 +26,7 @@
 #include "include/config.h"
 #include "include/sound.h"
 #include "include/bdmsupport.h"
+#include "include/cuesupport.h"
 #include "include/hddsupport.h"
 #include "include/iosupport.h"
 #include "include/diaglog.h"
@@ -35,7 +36,7 @@
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
 
 #define DS_LINE_SIZE         256
-#define DS_SUMMARY_LINES     8
+#define DS_SUMMARY_LINES     (EMBER_SETTING_COUNT + 3) // the Ember page is the longest
 #define DS_SUMMARY_LINE_SIZE 288
 
 enum {
@@ -222,11 +223,6 @@ static void dsCaptureSummary(void)
     const char *const protocols[] = {"Off", "SMB", "UDPFS (files)", "UDPFS (image)", "UDPBD", "HTTP", "NFS"};
     const char *const neutrinoVideo[] = {"Off", "240p", "480p", "1080i x1", "1080i x2", "1080i x3"};
     const char *const neutrinoGsm[] = {"Off", "Type 1 (GSM/OPL)", "Type 2", "Type 3"};
-    const char *const emberDisplay[] = {"Ember default", "240p", "480i", "480p"};
-    const char *const emberTiming[] = {"Ember default", "Auto", "NTSC", "PAL"};
-    const char *const emberDither[] = {"Ember default", "On", "Off"};
-    const char *const emberShading[] = {"Ember default", "15-bit", "24-bit"};
-    const char *const emberController[] = {"Ember default", "Auto", "Analog", "D2A"};
     char romver[15] = {0};
     u32 missed = 0, empty = 0;
     int fd = open("rom0:ROMVER", O_RDONLY);
@@ -259,15 +255,13 @@ static void dsCaptureSummary(void)
     dsSet(DS_NEUTRINO, 5, "Show launch arguments: %s", dsOnOff(gNeutrinoShowArgs));
     dsSet(DS_NEUTRINO, 6, "Extra launch arguments: %s", gNeutrinoArgs[0] ? "Configured" : "None");
 
-    // Unset and explicitly Default both pass the choice through to Ember.
-    dsSet(DS_EMBER, 0, "Display: %s", dsOption(emberDisplay, gEmberDisplay == EMBER_SETTING_UNSET ? 0 : gEmberDisplay));
-    dsSet(DS_EMBER, 1, "Timing: %s", dsOption(emberTiming, gEmberTiming == EMBER_SETTING_UNSET ? 0 : gEmberTiming));
-    dsSet(DS_EMBER, 2, "Dither: %s", dsOption(emberDither, gEmberDither == EMBER_SETTING_UNSET ? 0 : gEmberDither));
-    dsSet(DS_EMBER, 3, "Shading: %s", dsOption(emberShading, gEmberShading == EMBER_SETTING_UNSET ? 0 : gEmberShading));
-    dsSet(DS_EMBER, 4, "Controller: %s", dsOption(emberController, gEmberController == EMBER_SETTING_UNSET ? 0 : gEmberController));
+    // As Ember's settings.txt spells them. Unset and explicitly Default both pass the choice through to Ember.
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++)
+        dsSet(DS_EMBER, i, "%s: %s", emberSettings[i].key, gEmberSettings[i] > 0 ? emberSettings[i].values[gEmberSettings[i]] : "Ember default");
+    dsSet(DS_EMBER, EMBER_SETTING_COUNT, "exit path: %s", gEmberExitPath[0] ? gEmberExitPath : "Ember default");
     // Report the configured path, not the resolved ELF: a missing custom file falls back to the game device, then MC.
-    dsSet(DS_EMBER, 5, "POPSTARTER configured path: %s", gPopstarterPath[0] ? gPopstarterPath : "None (automatic)");
-    dsSet(DS_EMBER, 6, "POPSTARTER fallback: game device, then memory card");
+    dsSet(DS_EMBER, EMBER_SETTING_COUNT + 1, "POPSTARTER configured path: %s", gPopstarterPath[0] ? gPopstarterPath : "None (automatic)");
+    dsSet(DS_EMBER, EMBER_SETTING_COUNT + 2, "POPSTARTER fallback: game device, then memory card");
 }
 
 static const char *dsRow(int section, int index)

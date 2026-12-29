@@ -276,46 +276,26 @@ extern int gListCfgText;
 // (cueApplySettings). Each one is EMBER_SETTING_UNSET until the user CHANGES it in RiptOPL: an unset
 // setting is never written or removed, so a settings.txt somebody wrote by hand keeps working.
 // Changing one back to its Default (0) removes that key again, so Ember's own default applies.
-// The values index the menu rows directly; see docs/EMBER-INTEGRATION-PLAN.md, Part 10.
+// emberSettings (cuesupport.cpp) has each one's key and values; see docs/EMBER-INTEGRATION-PLAN.md, Part 10.
 #define EMBER_SETTING_UNSET -1
+#define EMBER_DISPLAY_480P  3 // gEmberSettings[EMBER_DISPLAY]; the older ember_display key only knew 1 and 2
 enum {
-    EMBER_DISPLAY_DEFAULT = 0,
-    EMBER_DISPLAY_240,
-    EMBER_DISPLAY_480, // "display:480" is 480i to Ember -- it always was, whatever the row once said
-    EMBER_DISPLAY_480P,
-    EMBER_DISPLAY_COUNT
+    EMBER_DISPLAY = 0,
+    EMBER_DEINTERLACE,
+    EMBER_DEFLICKER,
+    EMBER_SHADING,
+    EMBER_DITHER,
+    EMBER_TIMING,
+    EMBER_CONTROLLER,
+    EMBER_MEMORY_CARD,
+    EMBER_MENU,
+    EMBER_DEBUG,
+    EMBER_SETTING_COUNT
 };
-enum {
-    EMBER_TIMING_DEFAULT = 0,
-    EMBER_TIMING_AUTO,
-    EMBER_TIMING_NTSC,
-    EMBER_TIMING_PAL,
-    EMBER_TIMING_COUNT
-};
-enum {
-    EMBER_DITHER_DEFAULT = 0,
-    EMBER_DITHER_ON,
-    EMBER_DITHER_OFF,
-    EMBER_DITHER_COUNT
-};
-enum {
-    EMBER_SHADING_DEFAULT = 0,
-    EMBER_SHADING_15,
-    EMBER_SHADING_24,
-    EMBER_SHADING_COUNT
-};
-enum {
-    EMBER_CONTROLLER_DEFAULT = 0,
-    EMBER_CONTROLLER_AUTO,
-    EMBER_CONTROLLER_ANALOG,
-    EMBER_CONTROLLER_D2A,
-    EMBER_CONTROLLER_COUNT
-};
-extern int gEmberDisplay;
-extern int gEmberTiming;
-extern int gEmberDither;
-extern int gEmberShading;
-extern int gEmberController;
+extern int gEmberSettings[EMBER_SETTING_COUNT];
+// The ELF that Exit Game in Ember's menu starts; empty = the PS2 browser. The flag is its "changed here".
+extern char gEmberExitPath[256];
+extern int gEmberExitPathSet;
 extern int gEmberMmceGameID; // an Ember start sends the Game ID to the MMCE cards too (gMMCEEnableGameID); off by default
 // Retired POPSTARTER.ELF Device picker values. Older configs are migrated to full-path aliases;
 // current runtime policy is Custom Path -> Game Device -> mc0/mc1.

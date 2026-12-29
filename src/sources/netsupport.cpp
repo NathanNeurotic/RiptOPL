@@ -448,7 +448,7 @@ int NetSupport::readNetConfig(void)
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstrict-aliasing"
-    if ((result = ps2ip_getconfig("sm0", &ip_info)) >= 0) {
+    if ((result = ps2ip_getconfig((char *)"sm0", &ip_info)) >= 0) {
         lastIP_ = *(struct ip4_addr *)&ip_info.ipaddr;
         lastNM_ = *(struct ip4_addr *)&ip_info.netmask;
         lastGW_ = *(struct ip4_addr *)&ip_info.gw;
@@ -540,7 +540,7 @@ int NetSupport::applyIpConfig(int useDhcp)
     const struct ip4_addr *dns_curr;
     int result;
 
-    if ((result = ps2ip_getconfig("sm0", &ip_info)) >= 0) {
+    if ((result = ps2ip_getconfig((char *)"sm0", &ip_info)) >= 0) {
         IP4_ADDR(&ipaddr, ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
         IP4_ADDR(&netmask, ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
         IP4_ADDR(&gw, ps2_gateway[0], ps2_gateway[1], ps2_gateway[2], ps2_gateway[3]);
@@ -550,7 +550,7 @@ int NetSupport::applyIpConfig(int useDhcp)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wstrict-aliasing"
         // Check if it's the same. Otherwise, apply the new configuration.
-        if ((useDhcp != ip_info.dhcp_enabled) || (!useDhcp &&
+        if (((u32)useDhcp != ip_info.dhcp_enabled) || (!useDhcp &&
                                                   (!ip_addr_cmp(&ipaddr, (struct ip4_addr *)&ip_info.ipaddr) ||
                                                    !ip_addr_cmp(&netmask, (struct ip4_addr *)&ip_info.netmask) ||
                                                    !ip_addr_cmp(&gw, (struct ip4_addr *)&ip_info.gw) ||
@@ -588,7 +588,7 @@ int NetSupport::dhcpStatus(void)
     t_ip_info ip_info;
     int result;
 
-    if ((result = ps2ip_getconfig("sm0", &ip_info)) >= 0) {
+    if ((result = ps2ip_getconfig((char *)"sm0", &ip_info)) >= 0) {
         if (ip_info.dhcp_enabled) {
             result = (ip_info.dhcp_status == DHCP_STATE_BOUND || (ip_info.dhcp_status == DHCP_STATE_OFF));
         } else

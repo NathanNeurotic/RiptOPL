@@ -1373,13 +1373,13 @@ char *FavSource::startup(item_list_t *itemList, int id)
 {
     const fav_rec_t *fav = gFavSupport.entry(id);
     if (fav == NULL)
-        return "";
+        return (char *)"";
     if (favKindIsNameAddressed(fav->kind))
         return fav->text; // PS1 favourites key art/launch off the stored name, not a submenu id
     item_list_t ownerView;
     item_list_t *o = gFavSupport.ownerView(id, &ownerView);
     if (o == NULL || !favOwnerHasId(o, fav->id))
-        return "";
+        return (char *)"";
     return gsOf(o)->startup(o, fav->id);
 }
 

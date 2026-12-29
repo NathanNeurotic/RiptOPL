@@ -365,7 +365,7 @@ void UdpfsSource::init(item_list_t *itemList)
     if (udpfsBase != NULL)
         thmReinit(udpfsBase);
 
-    udpfsBase = "udpfs:";
+    udpfsBase = (char *)"udpfs:";
     udpfsThemesScanned = 0;
     udpfsLanguagesScanned = 0;
     udpfsPs1Scanned = 0;

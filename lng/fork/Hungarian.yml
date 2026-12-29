@@ -420,11 +420,11 @@ translations:
   EMBER_DITHER: Ember színkeverés
   HINT_EMBER_DITHER: Ember színkeverés (Be vagy Ki), az indított eszköz EMBER/settings.txt fájljába írva. A játékonkénti érték elsőbbséget élvez.
   EMBER_SHADING: Ember árnyalás
-  HINT_EMBER_SHADING: 'Ember színmélység: 15 bites vagy 24 bites (kísérleti). Az indított eszköz EMBER/settings.txt fájljába írva. A játékonkénti érték elsőbbséget élvez.'
+  HINT_EMBER_SHADING: 'Ember színmélység: 15 bites vagy 24 bites. Az indított eszköz EMBER/settings.txt fájljába írva. A játékonkénti érték elsőbbséget élvez.'
   EMBER_CONTROLLER: Ember kontroller
   HINT_EMBER_CONTROLLER: 'Ember kontroller mód: Automatikus, Analóg vagy D2A. Általában a legjobb játékonként beállítani (Háromszög > Ember játékbeállítások), ami elsőbbséget élvez.'
   EMBER_480P_CONFIRM: Az Ember 480p módban kompozit kábelen nem ad képet. Használod a 480p-t?
-  EMBER_SHADING_24: 24 bites (kísérleti)
+  EMBER_SHADING_24: 24 bites
   EMBER_GAME_SETTINGS: Ember játékbeállítások
   HINT_EMBER_GAME_SETTING: Csak ez a játék. Nyomd meg az OK-t, hogy indítás előtt kiíródjon az EMBER/games/<név>/settings.txt. Az érintetlen Alapértelmezett megtartja a fájlban lévő értéket; ha egy értéket visszaállítasz Alapértelmezettre, az felülírása megszűnik.
   EMBER_TIMING: Ember időzítés
@@ -1150,3 +1150,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember GameID az MMCE-nek"
   HINT_EMBER_MMCE_GAMEID: "Az Ember játékai is elküldik a GameID-jüket a GameID küldése indításkor alatt kiválasztott MMCE kártyáknak, amelyek ekkor átváltanak annak a játéknak a memóriakártyájára. Nem kell, amíg az Ember a saját kártyafájljaiba ment."
   NEUTRINO_VMC_SLOT2: "A Neutrino nem tud VMC-t használni a 2. foglalatban -- indítás nélküle."
+  EMBER_DEINTERLACE: "Ember deinterlacing"
+  HINT_EMBER_DEINTERLACE: "Hogyan jelennek meg a PS1-játékok 480i képei, ha az Ember képmód 480p. Blend: lágy és folyamatos. Weave: minden sor úgy, ahogy van, de a mozgás fésűs lesz. Progressive (Ember 0.81): a legélesebb; ha egy játéknak gondja van vele, legyen Blend."
+  EMBER_DEFLICKER: "Ember villódzásszűrő"
+  HINT_EMBER_DEFLICKER: "Be: eltünteti a sorvillódzást a PS1-játékok 480i képeiről, és kissé lágyítja őket. 480p-nél nincs hatása. Ember 0.81 kell hozzá."
+  EMBER_SHADING_24D: "24 bites (sötét)"
+  EMBER_MEMORY_CARD: "Ember memóriakártyák"
+  HINT_EMBER_MEMORY_CARD: "Hová mentenek a PS1-játékok. VMC: kártyafájlok a játék mappájában. PS2: a PS1-mentések a PS2-kártyáidon. PS1: PS1-kártyák a foglalatokban. MMCE: a játék saját PS1-kártyája egy PS2 módban lévő MMCE-n. Ember 0.81 kell hozzá."
+  EMBER_MENU: "Ember menü"
+  HINT_EMBER_MENU: "Gombok, amelyek játék közben megnyitják az Ember menüjét. Be: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Jobbra, olyan játékhoz, amely a másikat maga használja. Ki: nincs menü, így Exit Game sem."
+  EMBER_EXIT_PATH: "Ember IGR útvonal"
+  HINT_EMBER_EXIT_PATH: "Mit indít az Exit Game az Ember menüjében: egy ELF teljes útvonala, például mc0:/APPS/RIPTOPL.ELF. Üres: a PS2 böngésző. Memóriakártyán számítanak a kis- és nagybetűk."
+  EMBER_DEBUG: "Ember indítási napló"
+  HINT_EMBER_DEBUG: "Be: az Ember a tévén mutatja az indítási naplóját. Hasznos, ha hibát jelentesz."

@@ -596,7 +596,7 @@ int readFileBuffer(file_buffer_t *fileBuffer, char **outBuf)
                 // LOG("##### %d characters really read, line size now (\\0 not inc.): %d\n", read, lineSize);
 
                 // If buffer not full it means we are at EOF
-                if (fileBuffer->fd >= 0 && fileBuffer->size != lineSize + 1) {
+                if (fileBuffer->fd >= 0 && fileBuffer->size != (unsigned int)(lineSize + 1)) {
                     // LOG("##### Reached EOF\n");
                     close(fileBuffer->fd);
                     fileBuffer->fd = -1;

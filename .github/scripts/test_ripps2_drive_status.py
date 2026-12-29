@@ -46,7 +46,9 @@ diag = read('src/platform/diaglog.cpp') + '\n' + read('src/core/diagsave.cpp')
 body = re.sub(r'#include "include/[a-z]+\.h"\n', '', diag).replace('#include <kernel.h>\n', '').replace('#include <unistd.h>\n', '')
 ds = read('src/ui/drivestatus.cpp')
 # The actual report writer, with a captured snapshot supplied by the fixture.
-summary = ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
+# The Ember page has a row per Ember setting.
+summary = re.search(r'^enum \{\s*EMBER_DISPLAY = 0,.*?^\};', read("include/opl.h"), re.M | re.S).group(0) + '\n' + \
+    ds[ds.index('#define DS_LINE_SIZE'):ds.index('// "12.3 GB" from KB')]
 summary = '#define DSTAT_LINES 16\n' + summary.replace('static int dsSection;\n', '')
 summary += '\n' + '\n'.join(function(ds, s) for s in (
     'static void dsSet(', 'static const char *dsRow(', 'static int dsWriteBuf(',
@@ -128,7 +130,7 @@ int diagSave(const char *dir, char *path, int pathSize);
 int diagLastSaveError(const char **stage);
 void diagSaveBeforeLaunch(void);
 '''
-popstarter_rows = '\n'.join(re.findall(r'^    dsSet\(DS_EMBER, [56], "POPSTARTER .*$', ds, re.M))
+popstarter_rows = '\n'.join(re.findall(r'^    dsSet\(DS_EMBER, EMBER_SETTING_COUNT \+ [12], "POPSTARTER .*$', ds, re.M))
 assert len(popstarter_rows.splitlines()) == 2, 'both POPSTARTER diagnostic rows'
 log_main = r'''
 static char buf[DIAG_SIZE + 1];

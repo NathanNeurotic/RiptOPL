@@ -396,7 +396,7 @@ This build layers several features on top of upstream OPL:
   memory cards and `settings.txt` are written straight through it.
 
   **Credit and licence — [Ember](https://github.com/Gageformer/Ember) is created by [Gageformer](https://github.com/Gageformer). The
-  kit carries [Ember 0.8](https://github.com/Gageformer/Ember/releases/tag/v0.8) with Gageformer's later fix for leaving a game ([Ember #170](https://github.com/Gageformer/Ember/issues/170)).**
+  kit carries [Ember 0.81](https://github.com/Gageformer/Ember/releases/tag/v0.81).**
   The repository shortcut ships as `EMBER/Ember Official Webpage.url`. Ember is an
   independent PS1 emulator written from scratch for the PS2. It is bundled unmodified under the **Ember
   Licence 1.0**, which ships in the release package as `EMBER/LICENSE.txt` and governs
@@ -405,23 +405,35 @@ This build layers several features on top of upstream OPL:
   supply your own, from hardware and media you lawfully own. Please report Ember problems to *us*
   first rather than to Gageformer: the launching is ours.
 
-  **Ember settings.** **Settings → PS1 Games → Ember** has five rows for Ember: *Ember Display Mode*
-  (**Default** / **240p** / **480i** / **480p**), *Ember Timing* (**Default** / **Auto** / **NTSC** /
-  **PAL**), *Ember Dithering* (**Default** / **On** / **Off**), *Ember Shading* (**Default** /
-  **15-bit** / **24-bit (experimental)**) and *Ember Controller* (**Default** / **Auto** / **Analog** /
-  **D2A**). At launch RiptOPL updates `<device>:/EMBER/settings.txt` on the game's device. **480p**
-  needs component or HDMI (composite shows no picture), so picking it asks first. Global rows remain
-  changed-only: a row never changed in RiptOPL leaves a hand-written key alone; changing it back to
-  **Default** removes that global key. Unknown lines and comments are preserved. A sixth row is RiptOPL's
-  own: *Ember GameID to MMCE* (**Off** by default) makes an Ember start send the GameID to the MMCE cards
-  chosen under **Send GameID on Launch**. It isn't needed while Ember saves to its own card files.
+  **Ember settings.** **Settings → PS1 Games → Ember** has a row for every key of Ember's `settings.txt`.
+  **Triangle → Ember Game Settings** on an Ember title has the ones Ember also reads per game:
 
-  **Per game:** on an Ember title, **Triangle → Ember Game Settings** exposes *Timing*, *Dithering*,
-  *Shading* and *Controller*. Ember reads those four keys from
-  `EMBER/games/<Folder Name>/settings.txt`; *Display* remains global-only. The choices are stored in
-  `CFG/<Folder Name>.cfg` and applied at launch. **Default means inherit the global Ember setting**:
-  RiptOPL removes that game's corresponding key; any non-Default value overrides the global one. On
-  a Favourites entry the same source-game CFG is edited.
+  | Row | Choices besides **Default** | Per game |
+  |---|---|---|
+  | *Ember Display Mode* | **240p**, **480i**, **480p** (component or HDMI only, so picking it asks first) | no |
+  | *Ember Deinterlacing* | **Blend**, **Weave**, **Progressive**: how a game's 480i screens are shown at 480p | yes |
+  | *Ember Deflicker* | **On**, **Off**: calmer, slightly softer 480i screens; does nothing at 480p | yes |
+  | *Ember Shading* | **15-bit**, **24-bit**, **24-bit (dark)** (made for Silent Hill) | yes |
+  | *Ember Dithering* | **On**, **Off** | yes |
+  | *Ember Timing* | **Auto**, **NTSC**, **PAL** | yes |
+  | *Ember Controller* | **Auto**, **Analog**, **D2A** | yes |
+  | *Ember Memory Cards* | **VMC** (files in the game's folder), **PS2** (PS1 saves on PS2 cards), **PS1** (PS1 cards in the slots), **MMCE** (the game's own PS1 card on an MMCE) | yes |
+  | *Ember Menu* | **On** (L1+L2+R1+R2+SELECT+START), **Alt** (L2+R2+START+Right), **Off** | yes |
+  | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF`; empty is the PS2 browser | no |
+  | *Ember Start-up Log* | **On**, **Off**: for problem reports | no |
+
+  Launching a game writes the rows you changed to `<device>:/EMBER/settings.txt` and
+  `EMBER/games/<Folder Name>/settings.txt` on its device. A row never changed in RiptOPL leaves a
+  hand-written key alone, changing one back to **Default** removes its key, and unknown lines and comments
+  stay. For a game, **Default means inherit the global Ember setting**. Its choices are kept in
+  `CFG/<Folder Name>.cfg`; a Favourites entry edits the same file.
+
+  **Progressive**, *Deflicker*, **Alt** and *Memory Cards* need Ember 0.81, so update an older `ember.elf`
+  on your drive.
+
+  *Ember GameID to MMCE* (**Off** by default) is RiptOPL's own: an Ember start sends the GameID to the MMCE
+  cards chosen under **Send GameID on Launch**, which switches them to the game's PS2 card. That fits
+  *Ember Memory Cards* = **PS2**. With **MMCE**, Ember picks the game's PS1 card itself.
 
 
 - **Alternate POPSTARTER builds:** the release package ships

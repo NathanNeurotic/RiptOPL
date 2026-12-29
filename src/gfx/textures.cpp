@@ -317,7 +317,7 @@ static int texSizeValidate(int width, int height, u8 psm)
     if (width > 1024 || height > 1024)
         return -1;
 
-    if (gsKit_texture_size(width, height, (int)psm) > maxSize)
+    if (gsKit_texture_size(width, height, (int)psm) > (u32)maxSize)
         return -1;
 
     return 0;

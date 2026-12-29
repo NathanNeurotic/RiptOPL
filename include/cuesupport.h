@@ -87,7 +87,7 @@
 #define CUE_NAME_LAUNCH_MAX 180 // 192 less "games/" and the NUL, with headroom
 #define CUE_MAX_DISCS       16
 
-// A game folder's discs.txt (original #1034): its CUE files in disc order. Ember Beta 2 accepts
+// A game folder's Discs.txt (original #1034): its CUE files in disc order. Ember accepts
 // <folder>/<disc file> as its game argument; the folder stays the identity for settings, artwork,
 // saves and Favorites.
 typedef struct cue_disc_list
@@ -114,6 +114,20 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
 #define EMBER_BIOS_NAME      "bios.bin"
 #define EMBER_GAMES_FOLDER   "games"
 #define EMBER_SETTINGS_NAME  "settings.txt"
+
+// One key of Ember's settings.txt that takes a fixed value. RiptOPL stores a choice as its place in values:
+// 0 is Default, which has no spelling and takes the key out of the file again.
+#define EMBER_VALUES_MAX 6 // with the NULL that ends them
+typedef struct
+{
+    const char *key;
+    const char *configKey; // in RiptOPL's own settings
+    const char *gameKey;   // in a game's CFG; NULL: Ember reads this key from its main settings.txt only
+    const char *values[EMBER_VALUES_MAX];
+} ember_setting_t;
+extern const ember_setting_t emberSettings[];
+// The choice a config set holds, or EMBER_SETTING_UNSET without one.
+int cueGetSetting(config_set_t *configSet, const char *configKey, int setting);
 // 1 when the settings.txt beside this ember.elf sends Exit Game to an APA (hdd0:/hdd1:) path.
 int cueEmberExitPathIsApa(const char *emberElf);
 
@@ -164,9 +178,9 @@ int cueScanDir(const char *devPrefix, cue_entry_t **outList);
 // Returns 1 when written or already correct; Default removes only its managed override.
 int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *configSet);
 
-// Apply managed Ember settings on launch. Global settings go to EMBER/settings.txt; per-game
-// Timing/Dither/Shading/Controller go to EMBER/games/<name>/settings.txt. Unset settings leave the
-// corresponding key untouched; Default removes only that key. Unknown keys/comments are preserved.
+// Apply managed Ember settings on launch. Global settings go to EMBER/settings.txt, the game's own
+// to EMBER/games/<name>/settings.txt. Unset settings leave the corresponding key untouched;
+// Default removes only that key. Unknown keys/comments are preserved.
 // Best-effort: settings I/O never blocks launch, and a failed truncating write restores the original.
 void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet);
 

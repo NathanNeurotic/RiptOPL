@@ -1570,52 +1570,34 @@ void resolveBootDirToMass(void)
     }
 }
 
-// One Ember setting's stored value, or EMBER_SETTING_UNSET when the key is absent or out of range. An
-// out-of-range value (hand-edited, or from a later build) must not be written into anyone's file.
-static int emberSettingGet(config_set_t *config, const char *key, int count)
-{
-    int value;
-
-    if (!configGetInt(config, key, &value) || value < 0 || value >= count)
-        return EMBER_SETTING_UNSET;
-    return value;
-}
-
-// Store one Ember setting only once the user has changed it here; unset means no key at all.
-static void emberSettingSet(config_set_t *config, const char *key, int value)
-{
-    if (value == EMBER_SETTING_UNSET)
-        configRemoveKey(config, key);
-    else
-        configSetInt(config, key, value);
-}
-
 static void emberLoadSettings(config_set_t *configOPL)
 {
     int present;
 
-    gEmberDisplay = emberSettingGet(configOPL, CONFIG_OPL_EMBER_DISPLAY_MODE, EMBER_DISPLAY_COUNT);
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++)
+        gEmberSettings[i] = cueGetSetting(configOPL, emberSettings[i].configKey, i);
     // One-time migration from the old key, only while the new one is absent. The old key was written
     // on EVERY save whether or not anyone touched the row, so its 0 cannot be told apart from "never
     // set" and reads as unset. 1 (240) and 2 (480 -- which was always 480i to Ember) were chosen by the
     // user and carry over unchanged, so nobody's picture changes. emberSaveSettings drops the old key.
     if (!configGetInt(configOPL, CONFIG_OPL_EMBER_DISPLAY_MODE, &present)) {
-        int legacy = emberSettingGet(configOPL, CONFIG_OPL_EMBER_DISPLAY, EMBER_DISPLAY_480 + 1);
-        gEmberDisplay = (legacy > EMBER_DISPLAY_DEFAULT) ? legacy : EMBER_SETTING_UNSET;
+        int legacy = cueGetSetting(configOPL, CONFIG_OPL_EMBER_DISPLAY, EMBER_DISPLAY);
+        gEmberSettings[EMBER_DISPLAY] = (legacy > 0 && legacy < EMBER_DISPLAY_480P) ? legacy : EMBER_SETTING_UNSET;
     }
-    gEmberTiming = emberSettingGet(configOPL, CONFIG_OPL_EMBER_TIMING, EMBER_TIMING_COUNT);
-    gEmberDither = emberSettingGet(configOPL, CONFIG_OPL_EMBER_DITHER, EMBER_DITHER_COUNT);
-    gEmberShading = emberSettingGet(configOPL, CONFIG_OPL_EMBER_SHADING, EMBER_SHADING_COUNT);
-    gEmberController = emberSettingGet(configOPL, CONFIG_OPL_EMBER_CONTROLLER, EMBER_CONTROLLER_COUNT);
+    gEmberExitPathSet = configGetStrCopy(configOPL, CONFIG_OPL_EMBER_EXIT_PATH, gEmberExitPath, sizeof(gEmberExitPath));
 }
 
+// A setting never changed here has no key at all.
 static void emberSaveSettings(config_set_t *configOPL)
 {
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_DISPLAY_MODE, gEmberDisplay);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_TIMING, gEmberTiming);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_DITHER, gEmberDither);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_SHADING, gEmberShading);
-    emberSettingSet(configOPL, CONFIG_OPL_EMBER_CONTROLLER, gEmberController);
+    for (int i = 0; i < EMBER_SETTING_COUNT; i++) {
+        if (gEmberSettings[i] == EMBER_SETTING_UNSET)
+            configRemoveKey(configOPL, emberSettings[i].configKey);
+        else
+            configSetInt(configOPL, emberSettings[i].configKey, gEmberSettings[i]);
+    }
+    if (gEmberExitPathSet)
+        configSetStr(configOPL, CONFIG_OPL_EMBER_EXIT_PATH, gEmberExitPath);
     configRemoveKey(configOPL, CONFIG_OPL_EMBER_DISPLAY); // migrated on load; never written again
 }
 

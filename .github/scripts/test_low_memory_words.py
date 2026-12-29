@@ -348,7 +348,7 @@ for key, text in {
     '@MODULES@': '\n'.join('static u8 %s[ROOM] __attribute__((aligned(16)));\nstatic int size_%s;' % (m, m) for m in modules),
     '@TABLE@': ', '.join('{"%s", %s, &size_%s}' % (m, m, m) for m in modules),
     '@SYSEXEC@': sysexec,
-    '@LOCATIONS@': cut(system, 'typedef struct\n{\n    char *game;\n    void *addr;\n} modStorageSetting_t;', '\n}\n', 3),
+    '@LOCATIONS@': cut(system, 'typedef struct\n{\n    const char *game;\n    void *addr;\n} modStorageSetting_t;', '\n}\n', 3),
     '@RESERVE@': function(system, 'static void *sysReserveIgrStack('),
     '@SEND@': send,
     '@STORAGE@': storage,

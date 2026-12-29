@@ -438,11 +438,11 @@ translations:
   EMBER_DITHER: Ember dithering
   HINT_EMBER_DITHER: Ember dithering (On o Off), gisulat sa EMBER/settings.txt sa gilansad nga device. Mas una ang value sa matag dula.
   EMBER_SHADING: Ember shading
-  HINT_EMBER_SHADING: 'Giladmon sa kolor sa Ember: 15-bit, o 24-bit (eksperimental). Gisulat sa EMBER/settings.txt sa gilansad nga device. Mas una ang value sa matag dula.'
+  HINT_EMBER_SHADING: 'Giladmon sa kolor sa Ember: 15-bit, o 24-bit. Gisulat sa EMBER/settings.txt sa gilansad nga device. Mas una ang value sa matag dula.'
   EMBER_CONTROLLER: Ember controller
   HINT_EMBER_CONTROLLER: 'Controller mode sa Ember: Auto, Analog o D2A. Kasagaran mas maayo nga i-set sa matag dula (Triangle > Ember Game Settings), nga mas una niini.'
   EMBER_480P_CONFIRM: Walay hulagway ang Ember 480p sa composite. Gamiton ang 480p?
-  EMBER_SHADING_24: 24-bit (eksperimental)
+  EMBER_SHADING_24: 24-bit
   EMBER_GAME_SETTINGS: Ember game settings
   HINT_EMBER_GAME_SETTING: Kining dula ra. Pindota ang OK aron isulat ang EMBER/games/<name>/settings.txt sa dili pa ilansad. Ang wala gihilabti nga Default magtipig sa anaa nang value sa file; ang pagbalik sa value sa Default motangtang sa override niini.
   EMBER_TIMING: Ember timing
@@ -1169,3 +1169,16 @@ translations:
   EMBER_MMCE_GAMEID: "Ember GameID ngadto sa MMCE"
   HINT_EMBER_MMCE_GAMEID: "Ang mga dula sa Ember magpadala usab sa GameID ngadto sa mga MMCE card nga gipili sa Ipadala ang GameID sa launch, ug mobalhin kini sa memory card sa maong dula. Dili kinahanglan samtang ang Ember nagtipig sa kaugalingon niyang mga card file."
   NEUTRINO_VMC_SLOT2: "Dili magamit sa Neutrino ang VMC sa slot 2 -- ilunsad nga wala kini."
+  EMBER_DEINTERLACE: "Ember deinterlacing"
+  HINT_EMBER_DEINTERLACE: "Giunsa pagpakita ang 480i nga screen sa mga dulang PS1 kung ang Display Mode sa Ember kay 480p. Blend: humok ug hapsay. Weave: matag linya sumala sa pagdrowing, apan magngipon ang naglihok. Progressive (Ember 0.81): labing klaro; gamita ang Blend sa dulang adunay problema niini."
+  EMBER_DEFLICKER: "Ember deflicker"
+  HINT_EMBER_DEFLICKER: "Gibuksan: gikuha ang pagkidlap-kidlap sa 480i nga screen sa mga dulang PS1 ug gihimong humok-humok. Walay epekto sa 480p. Kinahanglan ang Ember 0.81."
+  EMBER_SHADING_24D: "24-bit (ngitngit)"
+  EMBER_MEMORY_CARD: "Mga memory card sa Ember"
+  HINT_EMBER_MEMORY_CARD: "Asa mag-save ang mga dulang PS1. VMC: mga card file sa folder sa dula. PS2: ang PS1 saves sa imong PS2 memory card. PS1: PS1 memory card sa mga slot. MMCE: kaugalingong PS1 card sa dula sa MMCE nga naa sa PS2 mode. Kinahanglan ang Ember 0.81."
+  EMBER_MENU: "Ember menu"
+  HINT_EMBER_MENU: "Mga button nga moabli sa menu sa Ember sulod sa dula. Gibuksan: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Tuo, para sa dulang mogamit sa uban. Gipalong: walay menu, busa wala usay Exit Game."
+  EMBER_EXIT_PATH: "Ember IGR path"
+  HINT_EMBER_EXIT_PATH: "Unsay sugdan sa Exit Game sa menu sa Ember: ang tibuok path sa ELF, sama sa mc0:/APPS/RIPTOPL.ELF. Walay sulod: ang PS2 browser. Importante ang dagko ug gagmay nga letra sa memory card."
+  EMBER_DEBUG: "Ember start-up log"
+  HINT_EMBER_DEBUG: "Gibuksan: ipakita sa Ember ang start-up log niini sa TV. Mapuslanon kung mag-report og problema."

@@ -55,7 +55,7 @@ extern u8 IOBuffer[2048];
 // The single persistent data-home mount point; a named constant (never reassigned), also spelled by
 // the source-scraping-test-pinned helpers below (hddMountSupportHome, hddReleaseSupportHome,
 // hddDoLaunchEmber).
-static char *hddPrefix = "pfs0:";
+static const char *hddPrefix = "pfs0:";
 
 HddSupport gHddSupport;
 
@@ -393,6 +393,7 @@ constexpr int HDD_PFS_REPORT_AFTER_FAILURES = 3;
 
 constexpr int HDD_PROBE_READ_FAILED = (-1);
 constexpr int HDD_PROBE_TABLE_UNREADABLE = (-2);
+int hddDetectNonSonyFileSystem(); // answers 0 (APA), 1 (MBR/GPT) or one of the two above; defined below
 
 // HD Pro Kit is mapping the 1st word in ROM0 seg as a main ATA controller,
 // The pseudo ATA controller registers are accessed (input/ouput) by writing
@@ -669,7 +670,7 @@ int HddSupport::loadModules()
             diagBootStageEnd("HDD:ATAD-HDPRO", retLoadModule);
             LOG("[XHDD]:\n");
             diagBootStageBegin("HDD:XHDD-HDPRO");
-            retXhddModule = sysLoadModuleBuffer(&xhdd_irx, size_xhdd_irx, 6, "-hdpro");
+            retXhddModule = sysLoadModuleBuffer(&xhdd_irx, size_xhdd_irx, 6, (char *)"-hdpro");
             diagBootStageEnd("HDD:XHDD-HDPRO", retXhddModule);
         } else {
             LOG("[BDM]:\n");
@@ -1447,9 +1448,9 @@ static void hddMountSupportHome(int createCommonHome)
     if (!strcmp(gOPLPart, "hdd0:__common")) {
         if (createCommonHome)
             (void)hddCheckOPLFolder(hddPrefix);
-        gHDDPrefix = "pfs0:OPL/";
+        gHDDPrefix = (char *)"pfs0:OPL/";
     } else {
-        gHDDPrefix = "pfs0:";
+        gHDDPrefix = (char *)"pfs0:";
     }
 
     // A prior list pass may have parked relative HDD artwork as unavailable while no persistent
@@ -3492,7 +3493,7 @@ static int hddLoadGameListCache(hdl_games_list_t *cache)
         if (count > 0) {
             games = static_cast<hdl_game_info_t *>(memalign(64, count * sizeof(hdl_game_info_t)));
             if (games != NULL) {
-                if (fread(games, sizeof(hdl_game_info_t), count, file) == count) {
+                if (fread(games, sizeof(hdl_game_info_t), count, file) == (size_t)count) {
                     cache->count = count;
                     cache->games = games;
                     LOG("hddLoadGameListCache: %d games loaded.\n", count);
@@ -3529,13 +3530,13 @@ static int hddUpdateGameListCache(hdl_games_list_t *cache, hdl_games_list_t *gam
 
     if (cache->count > 0) {
         modified = 0;
-        for (i = 0; i < cache->count; i++) {
-            for (j = 0; j < game_list->count; j++) {
+        for (i = 0; (u32)i < cache->count; i++) {
+            for (j = 0; (u32)j < game_list->count; j++) {
                 if (strncmp(cache->games[i].partition_name, game_list->games[j].partition_name, APA_IDMAX + 1) == 0)
                     break;
             }
 
-            if (j == game_list->count) {
+            if ((u32)j == game_list->count) {
                 LOG("hddUpdateGameListCache: game added.\n");
                 modified = 1;
                 break;
