@@ -129,8 +129,8 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector);
 // Caller deinit()s with UNMOUNT_EXCEPTION first and MUST leave the game's device mounted -- Ember
 // performs no IOP reset of its own and cannot bring a device back up.
 void sysLaunchEmber(const char *emberElf, const char *gameFolder);
-// 1 when Ember's exit path, as set in RiptOPL, is on an APA partition: "hdd0:<partition>" and "/<file>" go to part and
-// file (either may be NULL).
+// 1 when Ember's exit path, as set in RiptOPL, is on an APA partition: the partition, as it is mounted, goes to part and
+// the path of the file inside it to file (either may be NULL).
 int sysEmberExitOnApa(char *part, int partSize, char *file, int fileSize);
 
 // Ordinary APPS variant. cleanupHdd requests the wLaunchELF_R3Z post-load PFS/HDD/DEV9 teardown;
