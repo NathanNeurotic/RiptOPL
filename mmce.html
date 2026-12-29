@@ -187,7 +187,7 @@ Useful when your SD card serves multiple purposes and you want to keep OPL files
 <code>mmce0:/DVD/</code>. Leave blank (the default) to use the root of the SD card.</p>
 
 <h3 id="gameid-wait">Send GameID on Launch</h3>
-<p>Choose <b>1</b> for Slot 1, <b>2</b> for Slot 2, <b>Both</b> for both cards, or <b>Off</b> (the default). For example, launch an ISO from Slot 2 and choose <b>1</b> to switch the save card in Slot 1 to the game's profile. The adapter must be configured to accept Game ID changes.</p>
+<p>Choose <b>1</b> for Slot 1, <b>2</b> for Slot 2, <b>Both</b> (the default) for both cards, or <b>Off</b>. A slot with no MMCE is skipped, and a choice you have saved is kept. For example, launch an ISO from Slot 2 and choose <b>1</b> to switch the save card in Slot 1 to the game's profile. The adapter must be configured to accept Game ID changes.</p>
 <p>RiptOPL sends the ID and starts the game, whichever device the game is on, on both PS2 cores and for Ember
 games. It does not wait for the card to switch, and apps start without asking the card at all. POPSTARTER
 games do not send the ID, because POPSTARTER loads its drivers from the memory card.</p>
@@ -263,8 +263,9 @@ fallback chain.</p>
 <div class="callout amber"><div class="h">MMCE + GameID: do not rely on an mcN: Neutrino install</div>
 When <b>Send GameID on Launch</b> is enabled, the MMCE device switches the emulated memory-card
 view for the selected game. If the Neutrino install is on that same slot's <code>mcN:</code> view,
-the switch can take <code>neutrino.elf</code>, <code>config/</code> and <code>modules/</code> away before
-the handoff finishes. RiptOPL shows a warning and sends the ID anyway. The MMCE mass-storage path
+the switch would take <code>neutrino.elf</code>, <code>config/</code> and <code>modules/</code> away before
+the handoff finishes. RiptOPL leaves that card as it is and shows a message, and the game saves to the card
+that holds Neutrino. With a VMC in that slot it saves to the VMC as usual. The MMCE mass-storage path
 <code>mmceN:</code> is not affected by the card switch: keep Neutrino there, or on another device, and both
 Neutrino and the per-game card work.
 </div>

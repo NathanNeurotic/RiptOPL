@@ -256,20 +256,33 @@ Ember games stay in the list even when <code>ember.elf</code> is missing or misn
 </div>
 
 <h3>Ember settings</h3>
-<p>Ember reads an optional <code>settings.txt</code>. RiptOPL can write it for you from five rows on
-<b>Settings → PS1 Games → Ember</b>, and four more per game:</p>
+<p>Ember reads an optional <code>settings.txt</code>, and RiptOPL can write it for you.
+<b>Settings → PS1 Games → Ember</b> has a row for each key. <b>Triangle → Ember Game Settings</b> on an Ember title has
+the ones Ember also reads for a single game:</p>
 
 <table data-sortable>
-  <thead><tr><th>Row</th><th>Values</th><th>Written to</th></tr></thead>
+  <thead><tr><th>Row</th><th>Values besides Default</th><th>Key</th><th>Per game</th></tr></thead>
   <tbody>
-    <tr><td><b>Ember Display Mode</b></td><td>Default / 240p / 480i / 480p</td><td><code>&lt;device&gt;:/EMBER/settings.txt</code> (<code>display</code>). <b>480p</b> needs component or HDMI — composite shows no picture — so choosing it asks first.</td></tr>
-    <tr><td><b>Ember Timing</b></td><td>Default / Auto / NTSC / PAL</td><td><code>EMBER/settings.txt</code> (<code>timing</code>). <em>Auto</em> follows the disc region; NTSC forces 60 Hz and PAL 50 Hz.</td></tr>
-    <tr><td><b>Ember Dithering</b></td><td>Default / On / Off</td><td><code>EMBER/settings.txt</code> (<code>dither</code>)</td></tr>
-    <tr><td><b>Ember Shading</b></td><td>Default / 15-bit / 24-bit (experimental)</td><td><code>EMBER/settings.txt</code> (<code>shading</code>). 24-bit can cause issues.</td></tr>
-    <tr><td><b>Ember Controller</b></td><td>Default / Auto / Analog / D2A</td><td><code>EMBER/settings.txt</code> (<code>controller</code>)</td></tr>
-    <tr><td><b>Triangle → Ember Game Settings</b> (per game)</td><td>Ember Timing, Dithering, Shading and Controller, each with the same values as the global row</td><td><code>EMBER/games/&lt;Folder Name&gt;/settings.txt</code> (<code>timing</code>, <code>dither</code>, <code>shading</code>, <code>controller</code>), overriding the global rows for that game. Written as soon as you press OK, before any launch, and applied again at launch. An untouched <em>Default</em> keeps a value already in the file; changing a row back to <em>Default</em> removes that override. Display Mode stays global. Saved in the game's <code>CFG/&lt;Folder Name&gt;.cfg</code>; on a Favourites entry it edits the same setting as on the device page.</td></tr>
+    <tr><td><b>Ember Display Mode</b></td><td>240p / 480i / 480p. 480p needs component or HDMI (composite shows no picture), so choosing it asks first</td><td><code>display</code></td><td>No</td></tr>
+    <tr><td><b>Ember Deinterlacing</b></td><td>Blend / Weave / Progressive. How 480i screens are shown at 480p</td><td><code>deinterlace</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Deflicker</b></td><td>On / Off. Calmer, slightly softer 480i screens; does nothing at 480p</td><td><code>deflicker</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Shading</b></td><td>15-bit / 24-bit / 24-bit (dark). The dark one is made for Silent Hill. If a game slows down, go back to 15-bit</td><td><code>shading</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Dithering</b></td><td>On / Off</td><td><code>dither</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Timing</b></td><td>Auto / NTSC / PAL. <em>Auto</em> follows the disc region; NTSC forces 60 Hz and PAL 50 Hz</td><td><code>timing</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Controller</b></td><td>Auto / Analog / D2A</td><td><code>controller</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Memory Cards</b></td><td>VMC / PS2 / PS1 / MMCE. Card files in the game's folder, the PS1 saves on your PS2 memory cards, PS1 memory cards in the slots, or the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer</td><td><code>memory card</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Menu</b></td><td>On / Alt / Off. On is L1 + L2 + R1 + R2 + Select + Start, Alt is L2 + R2 + Start + Right. Off also means no Exit Game</td><td><code>menu</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember IGR Path</b></td><td>The program Exit Game starts, such as <code>mc0:/APPS/RIPTOPL.ELF</code>. Empty: the PS2 browser</td><td><code>exit path</code></td><td>No</td></tr>
+    <tr><td><b>Ember Start-up Log</b></td><td>On / Off. For problem reports</td><td><code>debug</code></td><td>No</td></tr>
   </tbody>
 </table>
+
+<p>Progressive, Deflicker, Alt, Memory Cards and a Menu setting for a single game need <a href="https://github.com/Gageformer/Ember/releases/tag/v0.81">Ember 0.81</a>.
+If you update only RiptOPL, copy the new <code>EMBER/ember.elf</code> to your drives too.</p>
+
+<p>The global rows go into <code>&lt;device&gt;:/EMBER/settings.txt</code>, a game's own into
+<code>EMBER/games/&lt;Folder Name&gt;/settings.txt</code>, where they override the global ones. RiptOPL also keeps a game's choices in
+<code>CFG/&lt;Folder Name&gt;.cfg</code>; a Favourites entry edits the same settings as the device page.</p>
 
 <p><b>RiptOPL only touches a setting you have changed in RiptOPL.</b> A row left on <b>Default</b>
 leaves that key alone in every file, so a <code>settings.txt</code> written by hand keeps working
@@ -278,9 +291,9 @@ an Ember title on that device, creating the file if needed and updating it in pl
 <b>Default</b> removes the key again (and the file, if that key was all it held), so Ember's own
 default — or, for a game, the global row — applies. Every other line in the file is kept.</p>
 
-<p>Timing, Dithering, Shading and Controller can be overridden per game; Display Mode stays global.
-24-bit shading can cause issues in some titles. Earlier builds labelled Ember's
-<code>480</code> as "480p"; it has always been 480i, and the 480i / 480p rows now say so.</p>
+<p>Shading, Dithering, Timing or Controller set for every game can break some of them, so RiptOPL warns and points to the
+per-game page. Earlier builds labelled Ember's <code>480</code> as "480p"; it has always been 480i, and the 480i / 480p
+rows now say so.</p>
 
 <h3>Device support</h3>
 <p>Ember titles are supported on <b>USB, MX4SIO, iLink, exFAT-ATA, MMCE, SMB, NFS, APA/PFS HDD,
@@ -331,9 +344,9 @@ not reset the IOP, so it needs no BDMA equip and no memory-card driver pair on a
     <tr><td><code>bios.bin</code></td><td><b>Your own</b> 512 KB PS1 BIOS; never shipped</td></tr>
     <tr><td><code>settings.txt</code></td><td>Ember's global settings; RiptOPL writes the rows of Settings → PS1 Games → Ember here</td></tr>
     <tr><td><code>games/&lt;Game Name&gt;/</code></td><td>One folder per game holding its <code>*.cue</code>, <code>*.exe</code> or <code>*.bin</code> (top level only, no subfolders). The folder name is the title and the settings key; artwork tries the disc ID first, then the folder name</td></tr>
-    <tr><td><code>games/&lt;Game Name&gt;/discs.txt</code></td><td>Optional: the CUE files of a multi-disc game, in disc order</td></tr>
+    <tr><td><code>games/&lt;Game Name&gt;/Discs.txt</code></td><td>Optional: the CUE files of a multi-disc game, in disc order. Keep the capital D: on an APA hard drive or a server that tells capitals from small letters, Ember finds no other spelling</td></tr>
     <tr><td><code>games/&lt;Game Name&gt;/settings.txt</code></td><td>Per-game Ember settings, written by <b>Ember Game Settings</b></td></tr>
-    <tr><td><code>games/&lt;Game Name&gt;/MC1.vmc</code>, <code>MC2.vmc</code></td><td>The game's memory cards, created by Ember, so the device must be writable</td></tr>
+    <tr><td><code>games/&lt;Game Name&gt;/MC1.vmc</code>, <code>MC2.vmc</code></td><td>The game's memory cards, created by Ember, so the device must be writable. Not used while <b>Ember Memory Cards</b> is PS2, PS1 or MMCE</td></tr>
   </tbody>
 </table>
 <p>A folder with no <code>.cue</code>, <code>.exe</code> or <code>.bin</code> at its top level is not listed, and neither is a
@@ -572,7 +585,7 @@ Current builds skip loose files (the original's
 exFAT images). If you are on an older build, move loose files out of <code>EMBER/games/</code>; this does not
 require reformatting the disk or changing the PS2 BDM Prefix.</p>
 <ul class="checklist">
-  <li>Ember opens its own menu, with Exit Game in it, on L1 + L2 + R1 + R2 + Select + Start. POPSTARTER supplies its own reset behavior; neither uses
+  <li>Ember opens its own menu, with Exit Game in it, on L1 + L2 + R1 + R2 + Select + Start. Exit Game goes to the PS2 browser, or to the program in <b>Ember IGR Path</b>. POPSTARTER supplies its own reset behavior; neither uses
   <a href="igr.html">RiptOPL's PS2 IGR hook</a>.</li>
   <li>The PS1 view reuses the normal device pipeline, so covers, favorites, and the theme all work
   exactly as they do for disc games.</li>
@@ -581,7 +594,7 @@ require reformatting the disk or changing the PS2 BDM Prefix.</p>
   <li>The per-game Loader Core, GSM, Cheats, PADEMU, and OSD options do not apply to PS1 games;
   POPSTARTER ignores them and the UI reflects this. <b>Triangle</b> on a PS1 title offers
   <b>Global PS Emulation Settings</b> instead, which opens the global PS emulation settings page, plus
-  <b>Rename</b>. An Ember title also offers <b>Ember Game Settings</b> (its Ember Timing, Dithering, Shading and Controller; see
+  <b>Rename</b>. An Ember title also offers <b>Ember Game Settings</b> (the settings Ember reads for a single game; see
   <a href="#ember">Ember</a>).</li>
   <li><b>Ember GameID to MMCE</b> (<b>Settings → PS1 Games → Ember</b>, Off by default): when On, launching an Ember PS1 game sends its GameID to the configured MMCE card(s) so the card switches automatically; when Off, Ember launches leave the MMCE card unchanged.</li>
   <li>SMB PS1 requires POPSTARTER's own network modules on the memory card in addition to the

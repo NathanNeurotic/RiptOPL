@@ -123,8 +123,9 @@ automatic location OPL looks, not the first.</p>
 If you use <b>Send GameID on Launch</b>, put the complete folder on <code>mmceN:</code> rather than
 relying on the same slot's <code>mcN:</code> view: use <code>mmceN:/neutrino/</code>, or put
 <code>neutrino/</code> under the configured MMCE Prefix Path. The GameID command switches the
-emulated memory-card view, so a Neutrino on <code>mcN:</code> can disappear during the launch.
-RiptOPL shows a warning and sends the ID anyway. An <code>mmceN:</code> install is not affected.
+emulated memory-card view, so a Neutrino on <code>mcN:</code> would disappear during the launch.
+RiptOPL leaves such a card as it is and shows a message, and the game saves to the card that holds
+Neutrino. An <code>mmceN:</code> install is not affected.
 The automatic lookup deliberately probes the active game device before the memory cards.
 </div>
 
@@ -181,8 +182,8 @@ case-sensitive. The other old choices load as <em>&lt;not set&gt;</em>.</p>
 <tr><td>Internal HDD (APA partition &rarr; HDL)</td><td>Yes</td></tr>
 <tr><td>MMCE (SD2PSX / MemCard PRO2)</td><td>Yes</td></tr>
 <tr><td>UDPBD / UDPFS (network block device)</td><td>Yes. RetroAchievements editions run UDPFS games on it by default; otherwise the global Loader Core or the game's own choice decides (see <a href="network-boot.html#neutrino-only">Network Boot</a>). Both work on a real PS2; the UDPBD test (2026-09-26) used every Neutrino setting at its default.</td></tr>
-<tr><td>SMB / Ethernet</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/236">SMB backend</a>; the standard kits carry v1.9.0-beta5. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core; per-game Neutrino / &lt;OPL&gt; choices override it. Uses SMB 3.0 on TCP 445, one plain ISO, no VMC on the share. Unsupported setups warn and fall back to &lt;OPL&gt;. Keep Neutrino on a local device. The RA kit's pinned NULD (formerly ORBIT) runtime needs its own SMB update. <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#smb-through-neutrino-experimental">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
-<tr><td>NFS</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/240">NFS backend</a>; the standard kits carry v1.9.0-beta5. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core. Uses <code>-bsd=nfs</code> and <code>config/bsd-nfs.toml</code>, one plain ISO, read-only, no VMC. Keep Neutrino on a local device. <a href="network-boot.html#nfs-neutrino">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
+<tr><td>SMB / Ethernet</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/236">SMB backend</a>; the standard kits include it. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core; per-game Neutrino / &lt;OPL&gt; choices override it. Uses SMB 3.0 on TCP 445 and one plain ISO. A <a href="vmc.html#neutrino-vmc">VMC on the share</a> needs a Neutrino newer than v1.9.0-beta6. Unsupported images and setups warn and fall back to &lt;OPL&gt;. Keep Neutrino on a local device. The RA kit's pinned NULD (formerly ORBIT) runtime needs its own SMB update. <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#smb-through-neutrino-experimental">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
+<tr><td>NFS</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/240">NFS backend</a>; the standard kits include it. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core. Uses <code>-bsd=nfs</code> and <code>config/bsd-nfs.toml</code>, one plain ISO, read-only, no VMC. Keep Neutrino on a local device. <a href="network-boot.html#nfs-neutrino">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
 <tr><td>USB Extreme split images (<code>.ul</code>)</td><td>No — falls back to <code>&lt;OPL&gt;</code></td></tr>
 <tr><td>Compressed ISO (<code>.zso</code>)</td><td>No — falls back to <code>&lt;OPL&gt;</code></td></tr>
 </tbody>
