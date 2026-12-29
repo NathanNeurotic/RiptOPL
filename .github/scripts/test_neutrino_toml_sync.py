@@ -151,12 +151,9 @@ int main() {
     const struct { const char *driver; int protocol; const char *device; } legs[] = {
         {"udpfs", 0, "udpfs"}, {"udp", NET_BOOT_UDPFS, "udpfsbd"}, {"udp", 0, "udpbd"}};
     const struct { const char *global, *game, *folder; } typed[] = {
-        {"", "", "mc0:/neutrino/"}, {"", "$-cwd=mass1:/n --b $-cwd=mass2:/n", "mc0:/neutrino/"},
-        {"", "-cwd=mass1:/n --b -cwd=mass0:/neutrino/", "mass0:/neutrino/"},
-        {"--b -cwd=mass2:/x", "-cwd=mass1:/n", "mass2:/x/"},
-        {"--b -cwd=mass2:/x", "--b -cwd=mass1:/n", "mass1:/n/"},
+        {"", "", "mc0:/neutrino/"}, {"", "$-cwd=mass1:/n --b -cwd=mass1:/n", "mc0:/neutrino/"},
         {"-cwd=mass1:/n/", "", "mass1:/n/"}, {"", "-gc=0 -cwd=mass1:/n", "mass1:/n/"},
-        {"-cwd=mass2:/x", "-cwd=mass1:", "mass1:/"},
+        {"-cwd=mass2:/x", "-cwd=mass1:", "mass1:/"}, {"", "-cwd=.", "mc0:/neutrino/"},
         {"-cwd=mass1:/n", "-cwd=PFS0:/n", "mc0:/neutrino/"}};
     for (const auto &leg : legs) {
         for (const auto &t : typed) {

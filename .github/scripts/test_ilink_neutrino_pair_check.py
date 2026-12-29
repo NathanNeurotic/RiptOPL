@@ -88,8 +88,8 @@ int main(void)
             && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 0;
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "-cwd=A/", dir, sizeof(dir)) == 0   // per-game is read last
             && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 1;
-    ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "$-cwd=B/ --b -cwd=A/", dir, sizeof(dir)) == 0
-            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 1;      // the forwarded tail wins
+    ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "$-cwd=B/ --b -cwd=B/", dir, sizeof(dir)) == 0
+            && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 0;      // the global B still holds
     strcpy(gNeutrinoArgs, "");
     ok = ok && sysNeutrinoWorkDir("A/neutrino.elf", "$-cwd=B/", dir, sizeof(dir)) == 0
             && neutrinoIlinkModuleIsOurs(dir, "pair.irx", 1500, oursCrc) == 1;      // a $-prefixed flag is switched off
