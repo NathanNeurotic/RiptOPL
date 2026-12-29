@@ -43,6 +43,10 @@ void writeFileBuffer(file_buffer_t *fileBuffer, char *inBuf, int size);
 // Returns 0 on success, -1 if any write()/close() during the buffered write failed (short write,
 // wedged device, ...). Read-mode buffers always return 0. Callers that don't care may ignore it.
 int closeFileBuffer(file_buffer_t *fileBuffer);
+// PFS keeps what was written in its own memory until the partition is unmounted or synced: a power cut then takes
+// back a save that was already reported. This commits it; every other device has nothing to do. 0, or the driver's
+// error (also in errno).
+int syncPfs(const char *path);
 
 int max(int a, int b);
 int min(int a, int b);

@@ -21,6 +21,7 @@
 #include <kernel.h> // DIntr/EIntr: the array/count pair swaps as one
 #include "include/host.h"
 #include "include/opl.h"
+#include "include/util.h" // syncPfs
 #include "include/riptlite.h"
 #include "include/iosupport.h"
 #include "include/menusys.h"
@@ -506,7 +507,7 @@ static int favWriteWhole(const char *path, const u8 *image, int size)
         written += count;
     }
     int closed = close(fd);
-    return written == size && closed >= 0;
+    return written == size && closed >= 0 && syncPfs(path) == 0;
 }
 
 // One open, one write, in place: no .new copy beside the file, no read-back. This used to read the file,

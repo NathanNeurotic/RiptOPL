@@ -331,6 +331,19 @@ int main()
     CHECK(configWrite(keep) && slurp(keepPath) == "Title=Keep this title\n");
     configFree(keep);
 
+    // A save on the internal drive counts only once PFS has it on the disk; no other device is asked.
+    CHECK(hostSyncs == 0);
+    CHECK(chdir(dir.c_str()) == 0 && mkdir("pfs0:OPL", 0777) == 0);
+    config_set_t *apa = configAlloc(0, NULL, "pfs0:OPL/game.cfg");
+    CHECK(configSetStr(apa, "Title", "One"));
+    CHECK(configWrite(apa) && hostSyncs == 1);
+    CHECK(configSetStr(apa, "Title", "Two"));
+    hostSyncResult = -EIO;
+    CHECK(!configWrite(apa) && gLastSaveErrno == EIO && apa->modified()); // the next save writes it again
+    hostSyncResult = 0;
+    CHECK(configWrite(apa) && !apa->modified() && slurp("pfs0:OPL/game.cfg") == "Title=Two\n");
+    configFree(apa);
+
     // Absent when read, saved, then cleared in the same game menu: the file we wrote goes away.
     const std::string freshPath = dir + "fresh.cfg";
     config_set_t *fresh = configAlloc(0, NULL, freshPath.c_str());

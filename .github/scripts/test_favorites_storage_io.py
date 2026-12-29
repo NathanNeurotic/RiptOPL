@@ -99,6 +99,8 @@ static Descriptor fds[8];
 static int readLimit=1000000, writeLimit=1000000, failReadAt=-1;
 static int openError, closeError, writeErrorAt=-1, writeZeroAt=-1, opens, opened, closes, writes;
 static bool failSeek, failAllocation;
+static int syncError;
+static int syncPfs(const char *) {return syncError;}
 static int writeFaultFile,readFaultFile,closeWriteFile,closeReadFile,openWriteFile,writeErrno=EIO,corruptWriteFile;
 static bool removeError;
 static int reads,allocations,failAllocationAt=-1;
@@ -193,6 +195,8 @@ int main() {
  reset();readLimit=1;expect(1,1);
  reset();writeLimit=2;assert(favWriteFile(&row,1) && disk==valid && writes>1);
  reset();closeError=1;assert(!favWriteFile(&row,1) && closes==1);
+ // The internal drive keeps a written file in memory until it is synced: not saved before that.
+ reset();syncError=-EIO;assert(!favWriteFile(&row,1) && closes==1);syncError=0;
  // A write that fails part way is reported; with no second copy the file is left short.
  reset();writeErrorAt=4;assert(!favWriteFile(&row,1) && disk.size()==4);disk=valid;
  reset();writeZeroAt=4;assert(!favWriteFile(&row,1) && disk.size()==4);disk=valid;

@@ -1815,7 +1815,7 @@ int configWrite(config_set_t *configSet)
             }
 
             errno = 0; // fresh, so a close failure reports its OWN code (see the note above)
-            ok = (closeFileBuffer(fileBuffer) == 0);
+            ok = (closeFileBuffer(fileBuffer) == 0 && syncPfs(configSet->filename()) == 0);
             if (!ok) {
                 gLastSaveErrno = errno;
                 LOG("CONFIG write to %s: FLUSH/CLOSE stage failed, errno %d\n", configSet->filename(), gLastSaveErrno);

@@ -738,7 +738,7 @@ static int lngCopyFile(const char *src, const char *dir, const char *fileName, i
         if (ok) {
             // Read back the new file, as the File Manager does on memory cards.
             int check = lngCacheOpenRead(dst);
-            ok = check >= 0 && lngCacheMatches(check, data, size);
+            ok = check >= 0 && lngCacheMatches(check, data, size) && syncPfs(dst) == 0;
             if (check >= 0)
                 close(check);
         }

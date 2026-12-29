@@ -34,6 +34,7 @@
 #include "include/supportbase.h"
 #include "include/system.h"
 #include "include/udpfssupport.h"
+#include "include/util.h" /* syncPfs */
 #include "include/texcache.h" /* cacheHoldArtStarts / cacheResumeArtStarts */
 
 #include "mbedtls/sha256.h"
@@ -623,10 +624,8 @@ static void suInstallWorker(void)
     {
         int rc = suWriteElf(target.path, SU_FIO_CREAT | SU_FIO_TRUNC, f);
         if (rc >= 0 && target.apa) {
-            char device[6];
-            snprintf(device, sizeof(device), "%.5s", target.path);
             suStep = 4;
-            rc = fileXioSync(device, 0);
+            rc = syncPfs(target.path);
         }
         if (rc < 0) {
             suResult = SU_ERR_SWAP;
@@ -709,11 +708,8 @@ static int suPutFile(const char *path, const unsigned char *data, int size)
         off += written;
     }
     int rc = fileXioClose(fd);
-    if (off == size && rc >= 0 && !strncmp(path, "pfs", 3) && strchr(path, ':') == path + 4) {
-        char device[6];
-        snprintf(device, sizeof(device), "%.5s", path);
-        rc = fileXioSync(device, 0);
-    }
+    if (off == size && rc >= 0)
+        rc = syncPfs(path);
     return off == size && rc >= 0 ? 0 : -1;
 }
 

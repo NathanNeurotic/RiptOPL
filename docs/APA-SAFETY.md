@@ -56,7 +56,7 @@ The driver is built from ps2sdk source. The unmodified copy builds **byte-identi
 
 - **Other software** (wLaunchELF, HDD-OSD, PSBBN, PC tools) uses its own driver and does not get these protections.
 - **GPT/APA hybrid disks** are not supported by this build's APA driver, and their APA side does not list.
-- **A power cut inside a partition** can still damage what was being written there, such as a PFS journal or a config file. PFS replays its journal on the next mount; the partition table itself is not at risk.
+- **A power cut inside a partition** can still damage what was being written there, such as a PFS journal or a config file. PFS replays its journal on the next mount; the partition table itself is not at risk. What RiptOPL reports as saved (settings, favourites, a kept language, File Manager copies) is on the disk by then.
 - **A failing drive** fails regardless. Recovery starts with imaging the disk.
 - **None of this has been through a hardware power-cut test yet.** See the checklist below.
 

@@ -52,6 +52,8 @@ namespace host {
 struct Ui { void lock() {} void unlock() {} };
 static Ui &ui() { static Ui u; return u; }
 }
+static int syncs = 0, syncResult = 0;
+static int syncPfs(const char *) { syncs++; return syncResult; }
 static int failWrite = 0;
 static int cacheWrite(int fd, const void *data, size_t size)
 {
@@ -132,6 +134,12 @@ int main()
     failWrite = 0;
     assert(lngCopyFile("source.lng", other, "lang_Test.lng", 1024) == 1);
     same("mass0:BOOT/lang_Test.lng", data);
+    // On the internal drive a copy counts only once PFS has it on the disk.
+    syncs = 0;
+    syncResult = -5;
+    assert(lngCopyFile("source.lng", other, "lang_Sync.lng", 1024) == 0 && syncs == 1);
+    assert(access("mass0:BOOT/lang_Sync.lng", F_OK) != 0);
+    syncResult = 0;
     assert(lngCopyFile("source.lng", mc, "font_Test.ttf", 1) == 0);
     assert(lngCopyFile("missing.ttf", mc, "font_Test.ttf", 1024) == -1);
     assert(access("mc0:OPL/font_Test.ttf", F_OK) != 0);
