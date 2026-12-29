@@ -29,6 +29,7 @@ int getKey(int num);
 
 int getKeyOn(int num);
 int getKeyPressed(int num);
+int getKeyHeld(int num); // pressed, and its pad answered this poll: for what repeats by its own clock
 
 /** Sets the repetition delay for the specified button
  * @param button id (KEY_XXX values)

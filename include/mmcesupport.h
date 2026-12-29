@@ -49,8 +49,8 @@ void mmceIopWasReset(void); // forget the module latch after an in-menu IOP rese
 // Push the selected game's disc id to a present MMCE card (SD2PSX/MemCard PRO2) for per-game folder
 // switching. Self-probes mmce0:/mmce1: when no MMCE-tab prefix is set, so it works on ALL launch
 // paths (USB/HDD/SMB), not just the MMCE tab. No-ops if the feature is off or no card answers (#261).
-// neutrinoPath: retained for existing callers. The launch warns about physical memory-card
-// files before writing history; their location does not suppress GameID.
+// neutrinoPath: on a Neutrino launch, its neutrino.elf. A card that holds it, its working directory or a
+// VMC file on mcN: is not switched: Neutrino could not load them any more.
 // vmcSlotMask bit N = "a -mcN Neutrino VMC arg is set for this launch": that slot's MC comes from
 // the VMC FILE, so its physical card is NOT switched (pass 0 on OPL-core paths -- mcemu, unchanged).
 // Neutrino image launches pass their extra arguments (even an empty string) so manual

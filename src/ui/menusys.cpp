@@ -3838,8 +3838,8 @@ void menuQueueIdleTitle()
 }
 
 // ---- The letter menu: hold L1 / R1 in a list sorted by title ---------------------------------------------------
-// The held button's own repeat opens it and then runs through the letters; Left / Right takes over. Letting go lands
-// on the first title of the letter, so nothing loads for the letters in between.
+// The held button's own repeat opens it. Then it runs through the letters at Scrolling Speed until Left / Right takes
+// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between.
 static struct
 {
     char text[5];
@@ -3848,6 +3848,7 @@ static struct
 static int letterCount, letterSel, letterStart; // letterCount is 0 while the menu is closed
 static int letterKey;
 static bool letterRuns;
+static clock_t letterTime; // when it last ran on
 
 // Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
 // the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted
@@ -3883,6 +3884,7 @@ static bool menuLettersOpen(int key)
     letterCount = count;
     letterKey = key;
     letterRuns = true;
+    letterTime = clock();
     return true;
 }
 
@@ -3897,7 +3899,12 @@ static void menuLettersInput(void)
         const int back = getKey(KEY_LEFT), on = getKey(KEY_RIGHT);
         if (back || on)
             letterRuns = false;
-        const int dir = back ? -1 : on ? 1 : letterRuns && getKey(letterKey) ? (letterKey == KEY_L1 ? -1 : 1) : 0;
+        // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
+        const uint32_t wait = std::max(200, 500 - gScrollSpeed * 200) * (CLOCKS_PER_SEC / 1000);
+        const bool runOn = letterRuns && getKeyHeld(letterKey) && (uint32_t)clock() - (uint32_t)letterTime >= wait;
+        if (runOn)
+            letterTime = clock();
+        const int dir = back ? -1 : on ? 1 : runOn ? (letterKey == KEY_L1 ? -1 : 1) : 0;
         if (dir != 0 && letterSel + dir >= 0 && letterSel + dir < letterCount) {
             letterSel += dir;
             sfxPlay(SFX_CURSOR);

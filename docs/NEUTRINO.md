@@ -45,11 +45,10 @@ compatibility must be verified separately. No experimental archive is
 silently substituted.
 
 The original-disc path can send an MMCE GameID notification when the disc ID
-is available and **Send GameID on Launch** (off by default) is enabled for a
-slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
-a non-blocking warning and still notifies the card. The launch does not wait for
-the card to switch. ESR does not know the GameID until Neutrino initializes the
-disc.
+is available and **Send GameID on Launch** (Both by default) is enabled for a
+slot. Unavailable or VMC-assigned cards are skipped, and so is a card that
+holds Neutrino on its `mcN:` side. The launch does not wait for the card to
+switch. ESR does not know the GameID until Neutrino initializes the disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
 
@@ -172,10 +171,14 @@ A custom Neutrino path on the MMCE **mass-storage surface** (`mmceN:`) remains a
 switches its emulated memory-card GameID, so a cross-device HDD/USB game can still use MMCE-hosted
 Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
 
-Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different:
-a GameID or history-triggered switch can replace that memory-card view. RiptOPL shows a non-blocking
-warning rather than suppressing history or GameID; move Neutrino to `mmceN:` or another device (or
-disable GameID) if the launch fails.
+Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different: a switch would
+take away the files Neutrino still has to load. RiptOPL leaves that card as it is. With a VMC in that
+slot the game saves to the VMC as usual. Without one it saves to the card that holds Neutrino, and the
+menu shows that the GameID was skipped. To get the game's own card, move Neutrino to `mmceN:` or another
+device. A card that switches by itself when the PS2 history file changes can still do so.
+
+A launch that finds no `neutrino.elf` any more, because its card has switched for example, ends in the
+PS2 browser.
 
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.
@@ -255,8 +258,9 @@ The server must offer the **SMB 3.0** dialect (usmb2 asks for no other) on **TCP
 with NTLM login and without requiring signing or encryption. For PS2-Servers, use
 its **SMBv3** card on port 445 and browse with RiptOPL's **SMB2/3** setting. That
 server card can negotiate SMB 2.1 while browsing and SMB 3.0 when Neutrino opens
-its own connection. The SMBv2 card stops at 2.1. RiptOPL warns about a browse
-port other than 445 and still starts Neutrino.
+its own connection. The SMBv2 card stops at 2.1. With a browse port
+other than 445 RiptOPL asks before it starts Neutrino. An autolaunch has no menu
+to ask in: it warns and starts.
 
 **VMC:** Neutrino writes over SMB since
 [ps2max32/neutrino PR #297](https://github.com/ps2max32/neutrino/pull/297) by

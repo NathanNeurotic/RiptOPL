@@ -84,6 +84,7 @@ functions = ''.join(function_text(pad, sig) for sig in (
     'int PadManager::keyOn(',
     'int PadManager::keyPressed(',
 )) + ''.join(function_text(pad, sig, optional=True) for sig in (
+    'int PadManager::keyHeld(',
     'void PadManager::lockRequested(',
     'void PadManager::lockCheck(',
     'int PadManager::lockRelock(',

@@ -1032,7 +1032,7 @@ int PadManager::key(int id)
     }
 
     // A key held only because its pad missed this poll does not repeat (see PAD_MISS_HOLD_TICKS).
-    if (!keyPressed(id) || (heldUnknown_ & keyToPad[id]))
+    if (!keyHeld(id))
         return 0;
 
     if (delaycnt_[kid] <= 0) {
@@ -1070,6 +1070,16 @@ int PadManager::keyPressed(int id)
     int keyid = keyToPad[id];
 
     return (paddata_ & keyid);
+}
+
+/** As keyPressed, but zero for a button that only counts as held because its pad missed this poll (see
+ * PAD_MISS_HOLD_TICKS). It may be up already, so nothing may repeat on it.
+ * @param id The button ID
+ * @return nonzero if button is being held for certain
+ */
+int PadManager::keyHeld(int id)
+{
+    return keyPressed(id) && !(heldUnknown_ & keyToPad[id]);
 }
 
 /** Sets the delay to wait for button repetition event to occur.
@@ -1292,6 +1302,11 @@ int getKeyOn(int id)
 int getKeyPressed(int id)
 {
     return gPads.keyPressed(id);
+}
+
+int getKeyHeld(int id)
+{
+    return gPads.keyHeld(id);
 }
 
 void setButtonDelay(int button, int btndelay)

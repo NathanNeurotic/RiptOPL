@@ -27,7 +27,7 @@ assert "mmceArmGameIDTransport(" not in mini
 assert mini.count("mmceLoadModules();") == 2 and "gEnableMX4SIO)\n        mmce" not in opl  # an MMCE game, or the Game ID
 table = read("src/core/settings.cpp")
 assert "gMMCEIGRSlot, LITE_HAS_MMCE_TOOLS ? 3 : 0" in table
-assert "gMMCEEnableGameID, 0" in table
+assert "gMMCEEnableGameID, LITE_HAS_MMCE_TOOLS ? 3 : 0" in table
 mmce = read("src/sources/mmcesupport.cpp")
 neutrino = read("src/platform/sysneutrino.cpp")
 history = read("src/core/OSDHistory.cpp")
@@ -98,16 +98,12 @@ const char *gNeutrinoArgs = "";
 """ + function(neutrino, "static int neutrinoArgActiveValue(") + function(neutrino, "int sysNeutrinoCardArgs(") + r"""
 enum { _STR_MMCE_BOOTCARD_LOADED = 1, _STR_MMCE_BOOTCARD_NO_CARD };
 """ + function(mmce, "static void mmceSendBootCard(") + r"""
-const char *sysLastPathSeparator(const char *path) { return strrchr(path, '/'); }
-int records;
-void sysAddHistoryRecord(const char *) { ++records; }
-""" + function(neutrino, "int sysNeutrinoWorkDir(") + function(support, "static int sbPathOnCard(") + function(support, "void sbNeutrinoAddHistory(") + r"""
 """ + function(settings, "void configReadMmceSlots(") + function(mmce, "void MmceSupport::sendGameID(") + r"""
 void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
            const char *path = "mass0:/neutrino.elf", int failure = 0,
            const char *extra = "") {
     gMMCEIGRSlot = LITE_HAS_MMCE_TOOLS ? 3 : 0;
-    gMMCEEnableGameID = loads = pings = sends = 0;
+    gMMCEEnableGameID = loads = pings = sends = warnings = 0;
     failed = failure;
     [[maybe_unused]] auto *configOPL = &cfg;
 """ + block + r"""
@@ -196,51 +192,32 @@ int main() {
     check({-1, 1, 4}, 0, 0, 0);
     check({4, 1, -1}, 0, 0, 0);
     check({3, 1, 2}, 3, 2, 2, 1);
-    check({1, 1, 1}, 1, 1, 1, 0, "mc0:/neutrino.elf");
+    // The card that holds Neutrino's files keeps them, and only a card that answers is worth a message.
+    check({1, 1, 1}, 1, 1, 0, 0, "mc0:/neutrino.elf");
+    assert(warnings == LITE_HAS_MMCE_TOOLS);
+    check({3, 1, 1}, 3, 1, 2, 0, "mc0:/neutrino.elf");
+    assert(warnings == LITE_HAS_MMCE_TOOLS);
+    check({3, 1, 1}, 3, 1, 0, 0, "mc0:/neutrino.elf", 1);
+    assert(warnings == 0); // an ordinary memory card
+    check({1, 1, 1}, 1, 1, 1, 0, "mc1:/neutrino.elf");
+    check({0, 1, 1}, 0, 1, 0, 0, "mc0:/neutrino.elf");
     check({1, 1, 1}, 1, 1, 1, 0, "mmce0:/neutrino.elf");
+    assert(warnings == 0);
     for (int failure : {1, 2, 8}) check({1, 1, 1}, 1, 1, 0, 0, nullptr, failure);
     const char *elf = "mass0:/neutrino.elf";
-    // A card can switch on the history write even if the direct send is suppressed.
-    gNeutrinoArgs = "-mc1=mmce0:/VMC/a.bin";
-    sbNeutrinoAddHistory("SLUS_203.12", elf, nullptr);
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc1=mc0:/b.bin");
-    gNeutrinoArgs = "";
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "-cwd=mc:/files");
-    sbNeutrinoAddHistory("SLUS_203.12", "mmce1:/neutrino.elf", "");
-    assert(records == 4);
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "$-mc1=mc0:/b.bin --b -mc0=mmce1:/a.bin");
-    gNeutrinoArgs = "-mc0=mc1:/a.bin";
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc0=mass0:/a.bin");
-    sbNeutrinoAddHistory("SLUS_203.12", elf, "-mc0=pfs0:/a.bin");
-    assert(records == 7);
-    gNeutrinoArgs = "";
-    gAutoLaunchBDMGame = 0;
-    gMMCEEnableGameID = MMCE_GAMEID_SLOT0;
-    warnings = 0;
-    sbNeutrinoAddHistory("SLUS_203.12", "mc0:/neutrino.elf", "");
-    assert(warnings == 1);
-    sbNeutrinoAddHistory("SLUS_203.12", "mc1:/neutrino.elf", "");
-    assert(warnings == 1);
-    sbNeutrinoAddHistory("SLUS_203.12", "mmce0:/neutrino.elf", "");
-    assert(warnings == 1);
-    gMMCEEnableGameID = MMCE_GAMEID_OFF;
-    sbNeutrinoAddHistory("SLUS_203.12", "mc0:/neutrino.elf", "");
-    assert(warnings == 1);
-    assert(records == 11);
-    gAutoLaunchBDMGame = 1;
     gNeutrinoArgs = "-mc0=mass0:/a.bin -cwd=mc1:/files";
-    check({3, 1, 1}, 3, 1, 2, 0, elf);
+    check({3, 1, 1}, 3, 1, 0, 0, elf);
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-cwd=mass0:/");
     check({3, 1, 1}, 3, 1, 3, 0, nullptr, 0, nullptr); // native ignores Neutrino args
     gNeutrinoArgs = "$-mc0=off --b -mc1=tail";
     check({3, 1, 1}, 3, 1, 3, 0, elf, 0, "-elf=foo-mc0=bar --b -cwd=mc0:/");
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/b.bin");
     check({3, 1, 1}, 3, 1, 0, 1, elf, 0, "-mc1=mass0:/b.bin");
-    check({3, 1, 1}, 3, 1, 3, 0, "mc1:/neutrino.elf", 0, "-cwd=mc0:/");
+    check({3, 1, 1}, 3, 1, 0, 0, "mc1:/neutrino.elf", 0, "-cwd=mc0:/");
     check({1, 1, 1}, 1, 1, 1, 0, elf, 0, "-cwd=mmce0:/files");
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mmce0:/VMC/file.bin");
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-mc0=mmce1:/VMC/file.bin");
-    check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-mc0=mc1:/VMC/file.bin");
+    check({3, 1, 1}, 3, 1, 0, 0, elf, 0, "-mc0=mc1:/VMC/file.bin");
     gNeutrinoArgs = "-mc1=mmce0:/VMC/file.bin";
     check({3, 1, 1}, 3, 1, 1, 0, elf, 0, "-mc1=mass0:/VMC/file.bin");
     // Load MMCE BootCard goes to the cards of IGR Bootcard Slot(s), or to both while that is off.

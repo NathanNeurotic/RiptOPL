@@ -136,7 +136,7 @@ void sysLaunchEmber(const char *emberElf, const char *gameFolder);
 #define SYS_LOAD_ELF_RESET_ROM0_MC 2
 int sysLoadELFApp(const char *filename, const char *partition, int argc, char *argv[], int resetIop, int cleanupHdd);
 int sysLoadELFAppFallback(const char *filename, const char *fallback, const char *partition, int argc, char *argv[], int resetIop, int cleanupHdd);
-int sysLoadELFKeepIOP(const char *filename, const char *partition, int argc, char *argv[]);
+void sysLoadELFKeepIOP(const char *filename, const char *partition, int argc, char *argv[]); // never returns
 void sysPowerOff(void);
 #ifdef __DECI2_DEBUG
 int sysInitDECI2(void);

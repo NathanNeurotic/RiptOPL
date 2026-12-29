@@ -47,6 +47,7 @@ public:
     int key(int id);
     int keyOn(int id);
     int keyPressed(int id);
+    int keyHeld(int id);
     void setButtonDelay(int button, int btndelay);
     void unloadEx(int keepIopRpc);
     void unload();
