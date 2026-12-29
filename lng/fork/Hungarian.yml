@@ -1156,7 +1156,7 @@ translations:
   NEUTRINO_VMC_SLOT2: "A Neutrino nem tud VMC-t használni a 2. foglalatban -- indítás nélküle."
   ONLINE_PLAY: "Online játék (UDPFS)"
   HINT_ONLINE_PLAY: "Kísérleti. Be: ez a játék saját online játékához használhatja a hálózati adaptert, miközben UDPFS-en fut az OPL magon. Ki: nem talál hálózati adaptert. Alapértelmezett: követi a Beállítások > Hálózat > Szerver beállítást."
-  HINT_ONLINE_PLAY_GLOBAL: "Kísérleti. Be: az OPL magon futó UDPFS játékok saját online játékukhoz használhatják a hálózati adaptert, ami néhány IOP memóriát használ. Ki: nem találnak hálózati adaptert. Minden játék önállóan választhat."
+  HINT_ONLINE_PLAY_GLOBAL: "Kísérleti. Be: az OPL magon futó UDPFS játékok saját online játékukhoz használhatják a hálózati adaptert, ami némi IOP-memóriát használ. Ki: nem találnak hálózati adaptert. Minden játék önállóan választhat."
   APPS_HIDE_MULTIDISC: "Többlemezes alkalmazások elrejtése (Disc 2+)"
   HINT_APPS_HIDE_MULTIDISC: "Elrejti azokat az alkalmazásokat, amelyek címe Disc 2-t vagy annál magasabbat tartalmaz (például a PS1 POPSTARTER ELF extra lemezeit). Csak az alkalmazáslistát érinti."
   NARGS_DEV9: "DEV9 hozzáférés (-dev9)"
