@@ -23,7 +23,8 @@ public:
     void getScreenExtentsNative(int *w, int *h);
     void getScreenExtents(int *w, int *h);
     void end(void);
-    void drawQuad(rm_quad_t *q);
+    GSPRIMUVPOINTFLAT corner(const GSTEXTURE *txt, float x, float y, float u, float v) const;
+    void drawSprites(GSTEXTURE *txt, u64 color, const GSPRIMUVPOINTFLAT *corners, int count);
     void setReflectionYOffset(int yoff);
     void drawPixmap(GSTEXTURE *txt, float x, float y, short aligned, float w, float h, short scaled, u64 color, int reflection);
     void drawOverlayPixmap(GSTEXTURE *overlay, float x, float y, short aligned, float w, float h, short scaled, u64 color, GSTEXTURE *inlay, float ulx, float uly, float urx, float ury, float blx, float bly, float brx, float bry, int reflection);
@@ -53,6 +54,7 @@ public:
     void onVSync();
 
 private:
+    void drawQuad(rm_quad_t *q);
     void setupQuad(GSTEXTURE *txt, float x, float y, short aligned, float w, float h, short scaled, u64 color, rm_quad_t *q);
     void drawReflection(GSTEXTURE *txt, rm_quad_t *q, float bottomY, float botV);
     int interlacedFrameMode();

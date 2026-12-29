@@ -555,16 +555,20 @@ static void guiSetAppsViewPicker(struct UIItem *ui)
 {
     diaSetEnum(ui, UICFG_APPSVIEW, guiAppsViewNames);
     diaSetInt(ui, UICFG_APPSVIEW, gAppsDisplay);
+    diaSetInt(ui, UICFG_APPS_HIDE_MULTIDISC, gAppsHideMultiDisc);
 }
 
 static int guiReadAppsViewPicker(struct UIItem *ui)
 {
     int previous = gAppsDisplay;
+    int previousHideMulti = gAppsHideMultiDisc;
 
     diaGetInt(ui, UICFG_APPSVIEW, &gAppsDisplay);
     if (gAppsDisplay < APPS_DISPLAY_MIXED || gAppsDisplay > APPS_DISPLAY_SPLIT)
         gAppsDisplay = APPS_DISPLAY_MIXED;
-    if (gAppsDisplay == previous)
+    diaGetInt(ui, UICFG_APPS_HIDE_MULTIDISC, &gAppsHideMultiDisc);
+    gAppsHideMultiDisc = gAppsHideMultiDisc ? 1 : 0;
+    if (gAppsDisplay == previous && gAppsHideMultiDisc == previousHideMulti)
         return 0;
 
     libViewMarkDirty(APP_MODE);
@@ -1416,7 +1420,6 @@ enum gui_popsnet_read_source {
     GUI_POPSNET_READ_LOCAL = 0,
     GUI_POPSNET_READ_SMB,
 };
-static int guiPopsNetReadPending;
 static int guiPopsNetReadInFlight;
 static int guiPopsNetReadAbandoned;
 static int guiPopsNetReadSource;
@@ -1438,7 +1441,6 @@ static void guiPopsNetReadWorker(void)
         guiPopsNetReadResult = result;
     }
     guiPopsNetReadInFlight = 0;
-    guiPopsNetReadPending = 0;
 }
 
 static int guiReadPopsNet(int source, vcd_popsnet_t *out)
@@ -1457,11 +1459,9 @@ static int guiReadPopsNet(int source, vcd_popsnet_t *out)
         guiPopsNetReadSource = source;
         guiPopsNetReadResult = GUI_POPSNET_READ_ABORTED;
         guiPopsNetReadAbandoned = 0;
-        guiPopsNetReadPending = 1;
         guiPopsNetReadInFlight = 1;
         if (ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&guiPopsNetReadWorker)) != IO_OK) {
             guiPopsNetReadInFlight = 0;
-            guiPopsNetReadPending = 0;
             return GUI_POPSNET_READ_UNAVAIL;
         }
     }
@@ -1836,9 +1836,17 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
     neutrinoArgsParse(argsBuf, &na);
     neutrinoArgsEdit = na;
 
+    // Omitting a per-game argument leaves the global one in effect.
+    const char *neutrinoDev9Names[] = {_l(_STR_DEFAULT), _l(_STR_NARGS_DEV9_HIDE), _l(_STR_NARGS_DEV9_SHARE), NULL};
+    const char *logNames[] = {_l(argsBuf == gNeutrinoArgs ? _STR_OFF : _STR_DEFAULT), _l(_STR_ON), NULL};
+
     diaSetInt(diaNeutrinoArgs, NARGS_QB, na.qb ? 1 : 0);
     diaSetInt(diaNeutrinoArgs, NARGS_DBC, na.dbc ? 1 : 0);
     diaSetInt(diaNeutrinoArgs, NARGS_LOGO, na.logo ? 1 : 0);
+    diaSetEnum(diaNeutrinoArgs, NARGS_DEV9, neutrinoDev9Names);
+    diaSetInt(diaNeutrinoArgs, NARGS_DEV9, (na.dev9 >= 0 && na.dev9 <= 2) ? na.dev9 : 0);
+    diaSetEnum(diaNeutrinoArgs, NARGS_LOG_UDP, logNames);
+    diaSetInt(diaNeutrinoArgs, NARGS_LOG_UDP, na.logUdp ? 1 : 0);
     diaSetString(diaNeutrinoArgs, NARGS_CWD, na.cwd);
     diaSetString(diaNeutrinoArgs, NARGS_CFG, na.cfg);
     diaSetString(diaNeutrinoArgs, NARGS_ELF, na.elf);
@@ -1855,6 +1863,8 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
         diaGetInt(diaNeutrinoArgs, NARGS_QB, &na.qb);
         diaGetInt(diaNeutrinoArgs, NARGS_DBC, &na.dbc);
         diaGetInt(diaNeutrinoArgs, NARGS_LOGO, &na.logo);
+        diaGetInt(diaNeutrinoArgs, NARGS_DEV9, &na.dev9);
+        diaGetInt(diaNeutrinoArgs, NARGS_LOG_UDP, &na.logUdp);
         int afterSize = bufSize < (int)sizeof(after) ? bufSize : (int)sizeof(after);
         if (!neutrinoArgsAssemble(&na, after, afterSize)) {
             guiMsgBox(_l(_STR_NEUTRINO_ARGS_TOO_LONG), 0, NULL);

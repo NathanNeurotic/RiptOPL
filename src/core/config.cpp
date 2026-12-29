@@ -784,7 +784,10 @@ const char *configGetHomePath(void)
     return cfgHomePath;
 }
 
-void configSetMove(const char *prefix)
+// Re-home only the given sets so files already read from the boot device (including wOPL's
+// wopl_network.cfg / wopl_global_game.cfg) keep their paths. The recorded home follows so
+// configReadMulti records cfgLoadHome from the directory actually read.
+void configSetMoveTypes(const char *prefix, int types)
 {
     char path[256];
     int i;
@@ -792,9 +795,12 @@ void configSetMove(const char *prefix)
     if (!prefix)
         prefix = gBaseMCDir;
 
-    configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
+    if (types & CONFIG_NETWORK)
+        configBuildPath(legacyNetConfigPath, sizeof(legacyNetConfigPath), prefix, "IPCONFIG.DAT");
 
     for (i = 0; i < CONFIG_INDEX_COUNT; i++) {
+        if (!(configFiles[i].type() & types))
+            continue;
         configBuildPath(path, sizeof(path), prefix, configFilenames[i]);
         configMove(&configFiles[i], path);
     }
@@ -802,7 +808,14 @@ void configSetMove(const char *prefix)
     // A move re-homes the settings, so the recorded home has to follow it or HTTP's per-game data
     // keeps resolving against the place the config used to live.
     snprintf(cfgHomePath, sizeof(cfgHomePath), "%s", prefix);
+}
 
+void configSetMove(const char *prefix)
+{
+    if (!prefix)
+        prefix = gBaseMCDir;
+
+    configSetMoveTypes(prefix, CONFIG_ALL);
     configPrepareNotifications(prefix);
 }
 
@@ -860,26 +873,28 @@ config_set_t *configGetByType(int type)
     return NULL;
 }
 
-static int configReadLegacyIP(void)
+int configReadLegacyIPFrom(const char *path)
 {
     config_set_t *configSet;
     char temp[16];
 
-    int fd = openFile(legacyNetConfigPath, O_RDONLY);
+    if (path == NULL || path[0] == '\0')
+        return 0;
+
+    // openFile resolves mc?: in place. Never let it edit the caller's path.
+    char filename[sizeof(legacyNetConfigPath)];
+    if (snprintf(filename, sizeof(filename), "%s", path) >= (int)sizeof(filename))
+        return 0;
+    int fd = openFile(filename, O_RDONLY);
     if (fd >= 0) {
         char ipconfig[256];
-        int size = getFileSize(fd);
-        // Bound the read to the stack buffer: the file size is untrusted and a
-        // file larger than ipconfig[] would otherwise smash the stack.
-        if (size < 0)
-            size = 0;
-        if (size >= (int)sizeof(ipconfig))
-            size = sizeof(ipconfig) - 1;
-        int rd = read(fd, ipconfig, size);
-        if (rd < 0)
-            rd = 0;
-        ipconfig[rd] = '\0';
+        // Read directly rather than seeking to SEEK_END: mmceman does not implement
+        // lseek(SEEK_END) and returns <= 0, which previously clamped size to 0 on MMCE.
+        int rd = read(fd, ipconfig, sizeof(ipconfig) - 1);
         close(fd);
+        if (rd <= 0)
+            return 0;
+        ipconfig[rd] = '\0';
 
         // Parse into locals and commit only a complete, in-range set: a short or malformed file must
         // not leave the live ps2_ip/netmask/gateway half-overwritten.
@@ -899,6 +914,9 @@ static int configReadLegacyIP(void)
         }
 
         configSet = &configFiles[CONFIG_INDEX_NETWORK];
+        // A failed network read can leave complete keys before the I/O error.
+        // Only a valid seed replaces them. Keep the selected save filename.
+        configClear(configSet);
 
         snprintf(temp, sizeof(temp), "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
         configSetStr(configSet, CONFIG_NET_PS2_IP, temp);
@@ -913,6 +931,11 @@ static int configReadLegacyIP(void)
     }
 
     return 0;
+}
+
+static int configReadLegacyIP(void)
+{
+    return configReadLegacyIPFrom(legacyNetConfigPath);
 }
 
 // Defined further down with the key table; the reader below needs the wOPL->ours direction.
@@ -1910,14 +1933,40 @@ int configReadMulti(int types)
 
 int configWriteMulti(int types)
 {
-    int result = 0, index;
+    int result = 0, index, pending = 0;
+    bool failed = false;
 
+    // Write companion sets before CONFIG_OPL so a failed first-run migration save
+    // cannot commit the master file ahead of an unpersisted network/apps set and
+    // prematurely retire card recovery.
     for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
         config_set_t *configSet = &configFiles[index];
 
-        if (configSet->type() & types)
-            result += configWrite(configSet);
+        if (!(configSet->type() & types))
+            continue;
+        if (configSet->modified())
+            pending |= configSet->type();
+        if (configSet->type() == CONFIG_OPL)
+            continue;
+        if (configWrite(configSet))
+            result++;
+        else
+            failed = true;
     }
+    if (!failed && (types & CONFIG_OPL)) {
+        if (configWrite(configGetByType(CONFIG_OPL)))
+            result++;
+        else
+            failed = true;
+    }
+    if (!failed)
+        return result; // discovery takes a positive count as success, unchanged sets included
 
-    return result;
+    // Discovery goes on at another home, which can hold older files: a change written here is still to be
+    // written there.
+    for (index = 0; index < CONFIG_INDEX_COUNT; index++) {
+        if (configFiles[index].type() & pending)
+            configFiles[index].markModified();
+    }
+    return 0;
 }

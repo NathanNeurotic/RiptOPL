@@ -1056,6 +1056,11 @@ struct UIItem diaUIConfig[] = {
     {UI_ENUM, UICFG_APPSVIEW, 1, 1, _STR_HINT_APPS_DISPLAY, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_APPS_HIDE_MULTIDISC}}},
+    {UI_SPACER},
+    {UI_BOOL, UICFG_APPS_HIDE_MULTIDISC, 1, 1, _STR_HINT_APPS_HIDE_MULTIDISC, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_VMODE}}},
     {UI_SPACER},
     {UI_ENUM, UICFG_VMODE, 1, 1, _STR_HINT_MENU_VMODE, 0, 0, {.intvalue = {0, 0}}},
@@ -2651,6 +2656,16 @@ struct UIItem diaNeutrinoArgs[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NARGS_LOGO}}},
     {UI_SPACER},
     {UI_BOOL, NARGS_LOGO, 1, 1, _STR_HINT_NARGS_LOGO, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NARGS_DEV9}}},
+    {UI_SPACER},
+    {UI_ENUM, NARGS_DEV9, 1, 1, _STR_HINT_NARGS_DEV9, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NARGS_LOG_UDP}}},
+    {UI_SPACER},
+    {UI_ENUM, NARGS_LOG_UDP, 1, 1, _STR_HINT_NARGS_LOG_UDP, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NARGS_CWD}}},

@@ -10,9 +10,9 @@
 #include <stdint.h>
 
 #define GLIDE_COVERS   48    // more than any layout shows at once (Grid 7x2 is 14, plus the page that slides out)
-#define GLIDE_RATE     0.22f // glide step rate while switching
-#define GLIDE_WAVE     1     // frames per step away from the selected game before a cover moves
-#define GLIDE_WAVE_MAX 10    // steps; so no cover waits more than 20 frames
+#define GLIDE_RATE     0.16f // smooth glide step rate while switching
+#define GLIDE_WAVE     2     // frames per step away from the selected game before a cover moves
+#define GLIDE_WAVE_MAX 8     // steps; so no cover waits more than 16 frames
 #define GLIDE_FRAMES   120   // a glide never runs longer than this, whatever a theme does
 
 typedef struct
@@ -113,7 +113,15 @@ int coverGlide(const char *title, int id, int steps, glide_box_t *box)
     if (e == NULL) {
         e = glideNew(key);
         e->at = *box;
-        e->alpha = active ? 0.0f : 1.0f; // new to the screen in a glide: fades in where it lands
+        if (active) {
+            // New to the screen in a glide: bloom gently from 86% scale and slightly lower.
+            e->at.y += 10.0f;
+            e->at.w *= 0.86f;
+            e->at.h *= 0.86f;
+            e->alpha = 0.0f;
+        } else {
+            e->alpha = 1.0f;
+        }
     }
     // A second copy of a game this frame (a short list's window can show it twice) is drawn at its own place.
     if (e->seen == now && (e->to.x != box->x || e->to.y != box->y || e->to.w != box->w || e->to.h != box->h))

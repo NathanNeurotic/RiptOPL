@@ -4,6 +4,11 @@
 # alternative inside the stock bsd-udpbd.toml). RiptOPL launches UDPFS games with -bsd=udpfsbd,
 # so copy THIS file into your Neutrino install's config/ folder, e.g.:
 #     mc?:/neutrino/config/bsd-udpfsbd.toml
+# For Neutrino v1.9.0-beta6 and later (which replaced the hidden-DEV9 dependency with
+# dev9_use = "net"), change the depends line below to:
+#     dev9_use = "net"
+#     depends = ["i_bdm"]
+# Release kits built by tools/package_edition.py apply that adjustment automatically.
 # It mirrors Neutrino's stock bsd-udpbd.toml but loads udpfs_bd.irx (UDPRDMA) instead of
 # udpbd.irx (SUDPBDv2). Edit the ip= line below to your PS2's static IP if needed.
 

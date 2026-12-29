@@ -61,7 +61,7 @@ thm_load = extract_function(themes, "static int thmLoad(const char *themePath)")
 assert "if (themePath && newT->badgeSet)" in thm_load, "disk badge_set themes should still load badges eagerly"
 assert "if (!themePath || newT->badgeSet)" not in thm_load, "built-in attribute badges must not be eagerly decoded in thmLoad()"
 assert "if (!themePath) {\n        for (i = ELF_FORMAT;" not in thm_load, "built-in attribute badges must not be eagerly decoded in thmLoad()"
-assert "if (newT->isBuiltin && thmIsLazyAttributeTex(i))\n            continue;" in thm_load, "built-in usb.png/app.png must not be eagerly decoded in thmLoad()"
+assert "if (newT->isBuiltin && thmIsLazyAttributeTex(i))\n                continue;" in thm_load, "built-in usb.png/app.png must not be eagerly decoded in thmLoad()"
 
 # 3. Compiled host test for thmIsLazyAttributeTex + thmGetTexture
 lazy_fn = extract_function(themes, "static int thmIsLazyAttributeTex(unsigned int id)")

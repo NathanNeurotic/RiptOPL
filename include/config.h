@@ -134,6 +134,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_GLYPH_SET                  "glyph_set" // GLYPH_SET_* (themes.h); absent = the theme's
 #define CONFIG_OPL_DEFAULT_GAME_VIEW          "default_game_view"
 #define CONFIG_OPL_APPS_DISPLAY               "apps_display"
+#define CONFIG_OPL_APPS_HIDE_MULTIDISC        "apps_hide_multidisc"
 #define CONFIG_OPL_CFG_TITLES                 "cfg_titles_in_lists"
 #define CONFIG_OPL_PS1_DUPLICATES             "ps1_duplicates"   // PS1_DUP_*: VCD + Ember twins shown once or twice; default both
 #define CONFIG_OPL_GAME_TYPE_LABELS           "game_type_labels" // show [PS1]/[PS2] prefixes in game lists; default off
@@ -320,6 +321,7 @@ typedef struct ConfigSet config_set_t;
 
 void configInit(const char *prefix);
 void configSetMove(const char *prefix);
+void configSetMoveTypes(const char *prefix, int types);
 void configEnd();
 config_set_t *configAlloc(int type, config_set_t *configSet, const char *fileName);
 void configFree(config_set_t *configSet);
@@ -332,6 +334,7 @@ config_set_t *configGetByType(int type);
 int configRead(config_set_t *configSet);
 int configReadBuffer(config_set_t *configSet, const void *buffer, int size);
 int configReadMulti(int types);
+int configReadLegacyIPFrom(const char *path);
 // A previous home -- a directory ending in '/' or ':' -- whose global files (RiptOPL's master settings,
 // conf_game/last/apps/network.cfg) are read, read-only, whenever the current home lacks that file
 // ("" or NULL disables). configOplIsCarryOver() is 1 when the master set was last filled that way.

@@ -239,11 +239,6 @@ int raNetHttpGet(unsigned int host, int port, const char *path, char *buf, int m
     return gRanet.httpGet(host, port, path, buf, max, length);
 }
 
-int raNetTcpRecv(int sock, void *aligned, int max)
-{
-    return Ranet::tcpRecv(sock, aligned, max);
-}
-
 /* The NIC settlement (design doc, decided 2026-09-03): RA's menu check is a
    fourth claimant on the one SMAP NIC. When a UDP transport (UDPBD, or the
    UDPFS filesystem chain) owns it, RA must NOT raise the SMB stack on top --

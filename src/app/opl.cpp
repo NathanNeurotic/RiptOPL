@@ -219,6 +219,7 @@ int gNeutrinoShowArgs;       // default-off: show the composed Neutrino argv and
 int gNeutrinoElfArg;         // default-on (settings key only, no UI): auto-emit -elf=cdrom0: on Neutrino launches
 int gDefaultGameView;
 int gAppsDisplay;
+int gAppsHideMultiDisc;
 int gCfgTitlesInLists;
 int gPs1Duplicates; // PS1_DUP_*: a game both as a POPSTARTER VCD and an Ember image shows once or twice
 int gGameTypeLabels;
@@ -2190,6 +2191,8 @@ void miniInit(int mode, int ataOnly)
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.
+    if (!(ret & CONFIG_NETWORK) && configReadSysConfIP())
+        ret |= CONFIG_NETWORK;
     if (ret & CONFIG_NETWORK)
         configReadNetwork(configGetByType(CONFIG_NETWORK));
 #ifdef __OPLDIAG

@@ -231,6 +231,7 @@ enum {
     APPS_DISPLAY_SPLIT      // Apps <-> PS1ELF via L3; [PS1] in the title selects PS1ELF
 };
 extern int gAppsDisplay;
+extern int gAppsHideMultiDisc; // hide apps whose title contains Disc 2+ (multi-disc PS1 ELFs)
 // All Games list (RIPPS2): the Favourites page lists every game of every started source, and the
 // device tabs whose games it holds step aside. Defined in favsupport.cpp; CONFIG_OPL_ALL_GAMES.
 extern int gAllGames;

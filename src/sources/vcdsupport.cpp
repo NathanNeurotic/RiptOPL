@@ -75,49 +75,76 @@ int vcdExtractGameId(const char *name, char *idOut, int idSize)
     if (name == NULL)
         return 0;
 
+    auto isAlnum = [](char c) -> bool {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    };
+    auto isDigit = [](char c) -> bool {
+        return c >= '0' && c <= '9';
+    };
+    auto toUpper = [](char c) -> char {
+        return (c >= 'a' && c <= 'z') ? (char)(c - ('a' - 'A')) : c;
+    };
+    auto matchSerial = [&](const char *s, bool allowBracketEnd, char closeChar) -> int {
+        // Strict AAAA_NNN.NN (11 chars)
+        if (strlen(s) >= 11 && isAlnum(s[0]) && isAlnum(s[1]) && isAlnum(s[2]) && isAlnum(s[3]) &&
+            s[4] == '_' && isDigit(s[5]) && isDigit(s[6]) && isDigit(s[7]) &&
+            s[8] == '.' && isDigit(s[9]) && isDigit(s[10])) {
+            const char tail = s[11];
+            const bool okTail = allowBracketEnd ? (tail == closeChar)
+                                                : (tail == '\0' || tail == '.' || tail == '_' || tail == ' ' || tail == '-');
+            if (okTail) {
+                for (int k = 0; k < 11; k++)
+                    idOut[k] = toUpper(s[k]);
+                idOut[11] = '\0';
+                return 11;
+            }
+        }
+        // Hyphenated AAAA-NNNNN (10 chars) -> canonical AAAA_NNN.NN
+        if (strlen(s) >= 10 && isAlnum(s[0]) && isAlnum(s[1]) && isAlnum(s[2]) && isAlnum(s[3]) &&
+            s[4] == '-' && isDigit(s[5]) && isDigit(s[6]) && isDigit(s[7]) && isDigit(s[8]) && isDigit(s[9])) {
+            const char tail = s[10];
+            const bool okTail = allowBracketEnd ? (tail == closeChar)
+                                                : (tail == '\0' || tail == '.' || tail == '_' || tail == ' ' || tail == '-');
+            if (okTail) {
+                snprintf(idOut, idSize, "%c%c%c%c_%c%c%c.%c%c",
+                         toUpper(s[0]), toUpper(s[1]), toUpper(s[2]), toUpper(s[3]),
+                         s[5], s[6], s[7], s[8], s[9]);
+                return 11;
+            }
+        }
+        return 0;
+    };
+
     // Skip documented POPSTARTER prefixes (XX., SB., EL., SM.)
     p += vcdSkipPopstarterPrefix(p);
 
-    if (strlen(p) < 11)
-        return 0;
+    if (strlen(p) >= 10) {
+        // Lightspan: LSPNNNNN.NNN (LSP99016.101 -- the shape CosmicScale's PSBBN installer names files with)
+        if (idSize > 12 && strlen(p) >= 12 && !strncasecmp(p, "LSP", 3) && p[8] == '.') {
+            for (i = 3; i <= 11 && (i == 8 || isDigit(p[i])); i++)
+                ;
+            if (i == 12 && (p[12] == '\0' || p[12] == '.' || p[12] == '_' || p[12] == ' ' || p[12] == '-')) {
+                snprintf(idOut, idSize, "LSP%.9s", p + 3);
+                return 12;
+            }
+        }
 
-    // Lightspan: LSPNNNNN.NNN (LSP99016.101 -- the shape CosmicScale's PSBBN installer names files with)
-    if (idSize > 12 && !strncasecmp(p, "LSP", 3) && p[8] == '.') {
-        for (i = 3; i <= 11 && (i == 8 || (p[i] >= '0' && p[i] <= '9')); i++)
-            ;
-        if (i == 12 && (p[12] == '\0' || p[12] == '.' || p[12] == '_' || p[12] == ' ' || p[12] == '-')) {
-            snprintf(idOut, idSize, "LSP%.9s", p + 3);
-            return 12;
+        const int prefixLen = matchSerial(p, false, '\0');
+        if (prefixLen > 0)
+            return prefixLen;
+    }
+
+    // Bracketed or parenthesized serial anywhere in the title, e.g. "Final Fantasy VII (Disc 1) [SCUS-94163]"
+    for (const char *q = p; *q != '\0'; q++) {
+        if (*q == '[' || *q == '(') {
+            const char closeChar = (*q == '[') ? ']' : ')';
+            const int bracketLen = matchSerial(q + 1, true, closeChar);
+            if (bracketLen > 0)
+                return bracketLen;
         }
     }
 
-    // Check strict AAAA_NNN.NN shape (e.g. SLUS_005.51, SLES_012.58)
-    for (i = 0; i < 4; i++) {
-        if (!((p[i] >= 'A' && p[i] <= 'Z') || (p[i] >= 'a' && p[i] <= 'z') ||
-              (p[i] >= '0' && p[i] <= '9')))
-            return 0;
-    }
-    if (p[4] != '_')
-        return 0;
-    for (i = 5; i <= 7; i++) {
-        if (p[i] < '0' || p[i] > '9')
-            return 0;
-    }
-    if (p[8] != '.' || p[9] < '0' || p[9] > '9' || p[10] < '0' || p[10] > '9')
-        return 0;
-
-    // If there is a trailing character, ensure it is a delimiter or title separator
-    if (p[11] != '\0' && p[11] != '.' && p[11] != '_' && p[11] != ' ' && p[11] != '-')
-        return 0;
-
-    for (i = 0; i < 11; i++) {
-        char c = p[i];
-        if (c >= 'a' && c <= 'z')
-            c -= ('a' - 'A'); // normalize uppercase
-        idOut[i] = c;
-    }
-    idOut[11] = '\0';
-    return 11;
+    return 0;
 }
 
 // Strict one-game POPS partition label (POPStarter HDD convention): PP.<DISC-ID>.POPS.<NAME>.
@@ -131,7 +158,6 @@ int vcdExtractGameId(const char *name, char *idOut, int idSize)
 int vcdPopsPartitionTitleOffset(const char *label)
 {
     const char *tail;
-    char discId[VCD_ID_MAX]; // validation only
     size_t len;
     int i, marker;
 
@@ -140,10 +166,27 @@ int vcdPopsPartitionTitleOffset(const char *label)
     tail = label + 3;
     len = strlen(tail);
 
-    // Form A: AAAA_NNN.NN.POPS.<name> -- vcdExtractGameId validates the ID; the separator into
-    // the marker must be '.'. Shortest legal label: 12 + 5 + 1 chars.
-    int idLen = vcdExtractGameId(tail, discId, sizeof(discId));
-    if (len >= 18 && idLen && tail[idLen] == '.' &&
+    // Form A: AAAA_NNN.NN.POPS.<name> or LSPNNNNN.NNN.POPS.<name> (strict leading serial;
+    // do not accept a bracketed serial later in the label).
+    auto isAlnum = [](char c) -> bool {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    };
+    auto isDigit = [](char c) -> bool {
+        return c >= '0' && c <= '9';
+    };
+    int idLen = 0;
+    if (len >= 19 && !strncasecmp(tail, "LSP", 3) && tail[8] == '.') {
+        for (i = 3; i <= 11 && (i == 8 || isDigit(tail[i])); i++)
+            ;
+        if (i == 12)
+            idLen = 12;
+    }
+    if (idLen == 0 && len >= 18 && isAlnum(tail[0]) && isAlnum(tail[1]) && isAlnum(tail[2]) && isAlnum(tail[3]) &&
+        tail[4] == '_' && isDigit(tail[5]) && isDigit(tail[6]) && isDigit(tail[7]) &&
+        tail[8] == '.' && isDigit(tail[9]) && isDigit(tail[10])) {
+        idLen = 11;
+    }
+    if (idLen && tail[idLen] == '.' &&
         strncmp(tail + idLen + 1, "POPS.", 5) == 0 && tail[idLen + 6] != '\0')
         return (int)((tail + idLen + 6) - label);
 
@@ -170,17 +213,44 @@ int vcdPopsPartitionTitleOffset(const char *label)
 }
 
 // Display-only prefix hider (aesthetic setting gVcdHideGameId). Returns the number of leading
-// characters to skip when `name` begins with a STRICT PS1 retail game-ID prefix AAAA_NNN.NN
-// (optionally preceded by a POPSTARTER prefix like "XX.") followed by a '.' or '_' separator.
+// characters to skip when `name` begins with a STRICT PS1 retail game-ID prefix (LSPNNNNN.NNN,
+// AAAA_NNN.NN, or AAAA-NNNNN, optionally preceded by a POPSTARTER prefix like "XX.") followed by
+// a separator. Bracketed serials later in the title are NOT prefixes and leave the title intact.
 static int vcdGameIdPrefixLen(const char *name)
 {
     if (name == NULL)
         return 0;
     int prefixLen = vcdSkipPopstarterPrefix(name);
     const char *p = name + prefixLen;
-    char gameId[VCD_ID_MAX];
-    int idLen = vcdExtractGameId(p, gameId, sizeof(gameId));
-    if (idLen) {
+    auto isAlnum = [](char c) -> bool {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    };
+    auto isDigit = [](char c) -> bool {
+        return c >= '0' && c <= '9';
+    };
+    const size_t len = strlen(p);
+    int idLen = 0;
+
+    if (len >= 12 && !strncasecmp(p, "LSP", 3) && p[8] == '.') {
+        int i;
+        for (i = 3; i <= 11 && (i == 8 || isDigit(p[i])); i++)
+            ;
+        if (i == 12 && (p[12] == '\0' || p[12] == '.' || p[12] == '_' || p[12] == ' ' || p[12] == '-'))
+            idLen = 12;
+    }
+    if (idLen == 0 && len >= 11 && isAlnum(p[0]) && isAlnum(p[1]) && isAlnum(p[2]) && isAlnum(p[3]) &&
+        p[4] == '_' && isDigit(p[5]) && isDigit(p[6]) && isDigit(p[7]) &&
+        p[8] == '.' && isDigit(p[9]) && isDigit(p[10]) &&
+        (p[11] == '\0' || p[11] == '.' || p[11] == '_' || p[11] == ' ' || p[11] == '-')) {
+        idLen = 11;
+    }
+    if (idLen == 0 && len >= 10 && isAlnum(p[0]) && isAlnum(p[1]) && isAlnum(p[2]) && isAlnum(p[3]) &&
+        p[4] == '-' && isDigit(p[5]) && isDigit(p[6]) && isDigit(p[7]) && isDigit(p[8]) && isDigit(p[9]) &&
+        (p[10] == '\0' || p[10] == '.' || p[10] == '_' || p[10] == ' ' || p[10] == '-')) {
+        idLen = 10;
+    }
+
+    if (idLen > 0) {
         int skip = prefixLen + idLen;
         if (p[idLen] == '.' || p[idLen] == '_' || p[idLen] == ' ' || p[idLen] == '-')
             skip++;
@@ -292,8 +362,9 @@ struct vcd_id_memo
     char *dir;               // exact scan directory (or recorded APA partition for selected recovery)
     unsigned char kind;      // PS1_ROW_VCD (POPS dir) or PS1_ROW_CUE (device root)
     unsigned char state;     // vcd_id_state_t
-    unsigned char retries;   // count of failed read attempts before transitioning to ABSENT
-    unsigned int retryFrame; // guiFrameId when deferred retry is next permitted
+    unsigned char retries;    // count of failed read attempts before transitioning to ABSENT
+    unsigned char bgDeferred; // 1 only when deferred for background art/BGM
+    unsigned int retryFrame;  // guiFrameId when deferred retry is next permitted
     unsigned int order;      // preserve oldest-first eviction across both lists
     char name[];             // flexible: VCD basenames run long, most are far short of the cap
 };
@@ -631,6 +702,7 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
         snprintf(idOut, idSize, "%s", store);
         m->state = VCD_ID_RESOLVED;
         m->retries = 0;
+        m->bgDeferred = 0;
         return 1;
     }
 
@@ -639,6 +711,7 @@ int VcdSupport::resolveRowId(const char *name, int kind, char *idOut, int idSize
     if (m->retries < VCD_ID_MAX_RETRIES) {
         m->retries++;
         m->state = VCD_ID_DEFERRED;
+        m->bgDeferred = 0;
         m->retryFrame = guiFrameId + 120; // 2s backoff on read failure
     } else {
         m->state = VCD_ID_ABSENT;
@@ -736,7 +809,8 @@ void VcdSupport::resolveQueuedDisplayId()
         if ((!stillForeground && cacheHasPendingArt()) || bgmBlocks) {
             if (m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
-                m->retryFrame = guiFrameId + 90;
+                m->bgDeferred = stillForeground ? 0 : 1;
+                m->retryFrame = guiFrameId + (stillForeground ? 15 : 90);
             }
             return;
         }
@@ -777,8 +851,13 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
                 return true;
             if (m->state == VCD_ID_ABSENT)
                 return false;
-            if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame)
+            if (m->state == VCD_ID_DEFERRED && (unsigned int)guiFrameId < m->retryFrame) {
+                if (foreground && m->bgDeferred && (unsigned int)(m->retryFrame - (unsigned int)guiFrameId) > 15) {
+                    m->retryFrame = (unsigned int)guiFrameId + 15;
+                    m->bgDeferred = 0;
+                }
                 return true;
+            }
         }
 
         const char *queuedRoot = recover ? selectedDir : m->dir;
@@ -805,8 +884,10 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
         idReqForegroundEpoch_ = foreground ? cacheArtFocusEpoch() : 0;
         idReqRecover_ = recover;
         idReqPending_ = 1;
-        if (!recover)
+        if (!recover) {
             m->state = VCD_ID_QUEUED;
+            m->bgDeferred = 0;
+        }
     }
 
     if (!replacePending && ioPutRequest(IO_CUSTOM_SIMPLEACTION, reinterpret_cast<void *>(&VcdSupport::resolveQueuedDisplayIdThunk)) != IO_OK) {
@@ -818,6 +899,7 @@ bool VcdSupport::requestRowId(const char *name, int kind, int verifyParsedName, 
                 recoverRetryFrame_ = guiFrameId + 60;
             else if (m != NULL && m->state == VCD_ID_QUEUED) {
                 m->state = VCD_ID_DEFERRED;
+                m->bgDeferred = 0;
                 m->retryFrame = guiFrameId + 60;
             }
         }

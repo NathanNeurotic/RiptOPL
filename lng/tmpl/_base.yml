@@ -2971,7 +2971,7 @@ gui_strings:
 - comment: SMB game set to Neutrino, but the SMB port is not 445, the only one Neutrino uses. Neutrino still starts.
   label: NEUTRINO_SMB_PORT_WARN
   string: Neutrino reaches SMB on port 445 only. Starting Neutrino anyway; if it cannot reach the share, set the game to the OPL core.
-- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which Neutrino cannot write. A yes/no question. Yes starts Neutrino without the VMC; No goes back to the menu.
+- comment: Network (SMB or NFS) game set to Neutrino with a VMC on the share, which this Neutrino cannot write (NFS, an older Neutrino on SMB, or a read-only share). A yes/no question. Yes starts Neutrino without the VMC; No goes back to the menu.
   label: NEUTRINO_NET_VMC_WARN
   string: Neutrino cannot write a VMC on the network share. Start Neutrino without the VMC? Saves will go to the memory card.
 - comment: Check for Updates. The release's language files were downloaded, but none of them is a language this device has. Nothing was changed.
@@ -3147,7 +3147,7 @@ gui_strings:
 - label: PS1_ART_NAMING
   string: PS1 Art Naming
 - label: HINT_PS1_ART_NAMING
-  string: "Both (default) shows filename art at once and reads the selected game's disc ID. GameID uses disc IDs only. File/Folder Name uses the filename or folder."
+  string: "Both (default) prefers GameID artwork and falls back to the file or folder name. GameID and File/Folder Name each use only that naming scheme."
 - label: PS1_ART_BOTH_CONFIRM
   string: "Both artwork naming methods can add extra lookups. Enable Both?"
 - label: RETROPLORE_SETTINGS
@@ -3288,3 +3288,21 @@ gui_strings:
   string: "Experimental. On: this game can use the network adapter for its own online play while it runs over UDPFS on the OPL core. Off: it finds no network adapter. Default follows Settings > Network > Server."
 - label: HINT_ONLINE_PLAY_GLOBAL
   string: "Experimental. On: UDPFS games on the OPL core can use the network adapter for their own online play, which takes some IOP memory. Off: they find no network adapter. Each game can choose for itself."
+- comment: "Library > Lists setting, On or Off. Hides apps whose title contains Disc 2 or higher."
+  label: APPS_HIDE_MULTIDISC
+  string: "Hide Multi-Disc Apps (Disc 2+)"
+- label: HINT_APPS_HIDE_MULTIDISC
+  string: "Hide apps whose title contains Disc 2 or higher (such as extra PS1 POPSTARTER ELF discs). Only affects the Apps list."
+- comment: "Neutrino Launch Args (v1.9.0-beta6+): -dev9=hide|share picker and -log=udp toggle."
+  label: NARGS_DEV9
+  string: "DEV9 Access (-dev9)"
+- label: HINT_NARGS_DEV9
+  string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD."
+- label: NARGS_DEV9_HIDE
+  string: "Hide"
+- label: NARGS_DEV9_SHARE
+  string: "Share"
+- label: NARGS_LOG_UDP
+  string: "UDP Log (-log=udp)"
+- label: HINT_NARGS_LOG_UDP
+  string: "Broadcast Neutrino's boot log on UDP port 18194 (v1.9.0-beta6+). Default follows the global setting for this game."

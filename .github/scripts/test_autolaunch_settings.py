@@ -389,14 +389,17 @@ def check_pins():
     check(known is not None and
           re.search(r'int missing = legacyFound\[i\] & types & ~CONFIG_OPL & ~value;\s*'
                     r'if \(missing == 0\)\s*continue;\s*'
-                    r'configSetMove\(legacyHome\[i\]\);\s*'
+                    r'configSetMoveTypes\(legacyHome\[i\], missing\);\s*'
                     r'value \|= configReadMulti\(missing\);\s*'
-                    r'configSetMove\(gBootDir\);\s*\}\s*return value;\s*\}\s*$', known),
+                    r'configSetMoveTypes\(gBootDir, missing\);\s*\}\s*return value;\s*\}\s*$', known),
           'tryKnownBootConfigRecovery: keep a legacy home\'s other sets the boot home lacks')
     check(retry is not None and
-          re.search(r'value = tryKnownBootConfigRecovery\(types\);\s*if \(value & CONFIG_OPL\)\s*return value;\s*'
-                    r'showCfgPopup = 0;\s*return value;', retry),
-          'tryAlternateDevice: return the re-read sets from a known-home recovery miss')
+          re.search(r'value = tryKnownBootConfigRecovery\(types\);\s*'
+                    r'if \(\(value & CONFIG_OPL\) \|\| bootHomeIsConcreteMc\(\) \|\| gBootHomeHybridExfat\) \{\s*'
+                    r'if \(!\(value & CONFIG_OPL\)\)\s*showCfgPopup = 0;\s*'
+                    r'return value;\s*\}\s*\} else \{\s*(?://[^\n]*\n\s*)*'
+                    r'value = tryMissingConfigPathRecovery\(types\);', retry),
+          'tryAlternateDevice: known BDM/MMCE boots skip broad scan and fall through to MC OPL fallback')
     # The legacy mc?:OPL fallback can load conf_network.cfg (or other sets) with no master beside it --
     # a deferred network boot keeping its home on the card. Returning 0 hid them from _loadConfig, which
     # then never applied the network settings (CodeRabbit on OPL #1159).
@@ -428,6 +431,15 @@ def check_pins():
           'main: argv[4] "ata" must start the BDM autolaunch with ataOnly set, "bdm" without it')
     check(re.search(r'!\(result & CONFIG_NETWORK\) && !\(lscstatus & CONFIG_OPL\)', opl),
           '_loadConfig: a missing conf_network.cfg must not re-run discovery after the master load')
+    check(load is not None and
+          re.search(r'if \(!\(result & CONFIG_NETWORK\) && configReadSysConfIP\(\)\)\s*result \|= CONFIG_NETWORK;', load),
+          '_loadConfig: fall back to mc?:/SYS-CONF/IPCONFIG.DAT when no network config was loaded')
+    check(mini is not None and
+          re.search(r'if \(!\(ret & CONFIG_NETWORK\) && configReadSysConfIP\(\)\)\s*ret \|= CONFIG_NETWORK;', mini),
+          'miniInit: fall back to mc?:/SYS-CONF/IPCONFIG.DAT when no network config was loaded')
+    legacy_ip = function_text(config, 'int configReadLegacyIPFrom(')
+    check(legacy_ip is not None and 'getFileSize(' not in legacy_ip,
+          'configReadLegacyIPFrom: must read directly without getFileSize (mmceman has no SEEK_END)')
     restore = function_text(opl, 'static void restoreRecoverySaveHome(')
     check(restore is not None and 'sameConcreteMcSlot(gBootDir, recoveredHome) && bootHomeIsMcRoot()' in restore,
           'restoreRecoverySaveHome: only a root-only MC boot keeps the recovered card folder')

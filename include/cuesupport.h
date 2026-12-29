@@ -114,6 +114,8 @@ int cuePrepareLaunch(const char *devPrefix, const char *folder, const char *embe
 #define EMBER_BIOS_NAME      "bios.bin"
 #define EMBER_GAMES_FOLDER   "games"
 #define EMBER_SETTINGS_NAME  "settings.txt"
+// 1 when the settings.txt beside this ember.elf sends Exit Game to an APA (hdd0:/hdd1:) path.
+int cueEmberExitPathIsApa(const char *emberElf);
 
 // The extension stamped into base_game_info_t for an Ember row. This is the ROW-KIND discriminator
 // that makes one merged PS1 list possible: a .VCD row launches through POPSTARTER, a .CUE row

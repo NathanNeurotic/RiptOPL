@@ -106,18 +106,12 @@ void hddFreeHDLGamelist(hdl_games_list_t *game_list);
 // True for a one-game PP.<name> / __.<name> partition label, excluding the exact __.POPS[0-9]?
 // container names. Matching is case-sensitive, like POPSTARTER's partition selector.
 int hddIsPopsPartitionGame(const char *name);
-// Enumerate the present classic-container and one-game APA/PFS partitions. Fills a sorted, deduped
-// list; returns the count, 0 on a complete walk with none, or a negative error for an incomplete walk.
-// Free via hddFreePopsPartitionList.
-int hddGetPopsPartitionList(hdd_pops_list_t *list);
-// Enumerate the APA/PFS partitions that may hold an Ember install: __.EMBER[0-9]? and nothing else.
-// NOT __common -- that is the OPL data home and the partition POPSTARTER.ELF is loaded from, not a
-// place any PS1 library lives. Same walk, same return contract and the same
-// hddFreePopsPartitionList as the POPS list above -- the list type is a plain name array, not a
-// POPS-specific one.
-int hddGetEmberPartitionList(hdd_pops_list_t *list);
-// Both lists above from ONE APA walk (each walk seeks to every partition header on the disk).
-// Returns the POPS count, or a negative error (then neither list is filled).
+// Enumerate, in ONE APA walk (each walk seeks to every partition header on the disk), the present
+// classic-container and one-game APA/PFS partitions (pops) and the partitions that may hold an Ember
+// install, __.EMBER[0-9]? and nothing else (ember). NOT __common -- that is the OPL data home and the
+// partition POPSTARTER.ELF is loaded from, not a place any PS1 library lives. Each list is sorted and
+// deduped, a plain name array freed via hddFreePopsPartitionList. Returns the POPS count, 0 on a
+// complete walk with none, or a negative error for an incomplete walk (then neither list is filled).
 int hddGetPs1PartitionLists(hdd_pops_list_t *pops, hdd_pops_list_t *ember);
 void hddFreePopsPartitionList(hdd_pops_list_t *list);
 
@@ -157,6 +151,9 @@ void hddInspectSupportHome(void);
 // Unmount a data home that turned out not to be needed and forget it, so nothing reports it as OPL's
 // partition. The next hddLoadSupportModules() rediscovers and mounts it as usual.
 void hddReleaseSupportHome(void);
+// Before an Ember handoff: when Ember's settings.txt sends Exit Game to an APA path, make sure ps2hdd
+// and PS2FS are resident (no mount), so Ember can read that ELF through the IOP it inherits.
+void hddPrepareEmberHandoff(const char *emberElf);
 
 // Normal APA data-home choices surfaced by Settings -> Game Sources. POPS loose files remain
 // separately owned by __common/POPS; this selector only controls OPL's regular data home.

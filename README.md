@@ -118,7 +118,7 @@ Review the LICENSE file for further details.<br>
 ![PS1 Cores](https://img.shields.io/badge/PS1%20Cores-POPStarter%20%C2%B7%20Ember-2ea043?style=flat&labelColor=0b3d18)
 ![RetroAchievements](https://img.shields.io/badge/RetroAchievements-experimental-orange?style=flat&labelColor=7a3e00)
 
-[![Discord](https://img.shields.io/discord/1275875800318476381?style=flat&logo=Discord)](https://tinyurl.com/PS2SPACE)
+[![Discord](https://img.shields.io/discord/1554284908183167087?style=flat&logo=Discord)](https://tinyurl.com/PS2BUGG)
 [![Documentation](https://img.shields.io/badge/Documentation-RiptOPL-skyblue?style=flat&logo=githubpages&logoColor=white&labelColor=navy)](https://nathanneurotic.github.io/RiptOPL/)
 
 ## See RiptOPL
@@ -212,7 +212,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 | USB / MX4SIO / MMCE / ATA exFAT | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; Neutrino uses a card in slot 1 only, on the game's device |
 | iLink | OPL or Neutrino for ISO | ISO; OPL also handles ZSO and UL split images | Supported; not every drive works with every core, see [iLink](#usbmmcemx4sioilink) |
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
-| SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; on Neutrino a game with a VMC asks whether to use the physical memory card instead |
+| SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; Neutrino uses a card in slot 1 only, and an older Neutrino that cannot write over SMB asks whether to use the physical memory card instead |
 | NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
 | UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
 | HTTP | OPL | ISO listed in `games.csv`; compressed images refuse to launch | No VMC; use physical memory cards |
@@ -677,10 +677,11 @@ The number in a menu error names the step that failed:
 
 - **Video intros can stutter over SMB**, because SMB2 sends many small packets; gameplay runs normally. The same video from
   HDD, USB or UDPFS does not.
-- **On the Neutrino core** a game opens its own SMB 3.0 connection on port **445**, through a read-only driver by
+- **On the Neutrino core** a game opens its own SMB 3.0 connection on port **445**, through a driver by
   [Ronnie Sahlberg](https://github.com/sahlberg) ([usmb2](https://github.com/sahlberg/usmb2)); **SMB Version** does not apply to
-  it. The server must offer SMB 3.0, as PS2-Servers' SMBv3 card does. A game with a VMC asks whether to use the physical memory
-  card instead. See [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental).
+  it. The server must offer SMB 3.0, as PS2-Servers' SMBv3 card does. A VMC in slot 1 works when your Neutrino can write over
+  SMB, which [matcxz](https://github.com/matcxz) added after v1.9.0-beta6; with an older one a game with a VMC asks whether to
+  use the physical memory card instead. See [SMB through Neutrino](docs/NEUTRINO.md#smb-through-neutrino-experimental).
 - **Ember Share** (optional, empty by default) names a second share on the same server that holds the `EMBER/` folder for PS1
   games, with an `ART/` folder for their covers and music. RiptOPL opens it with the same user and password, so one page lists
   the PS2 and POPSTARTER games of **Share** and the Ember games of this one. **ETH Prefix Path** applies to **Share** only.

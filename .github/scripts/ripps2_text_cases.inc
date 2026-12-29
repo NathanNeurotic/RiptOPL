@@ -113,6 +113,15 @@ int main(void)
         assert(!txtBreakAt(th2, th2 + 3));
     }
 
+    /* txtShape decides by a letter's first byte whether it needs a look: that finds every letter running right to left */
+    for (uint32_t c = 0x80; c < 0x10000; c++) {
+        char text[8] = "a ", shaped[32];
+        if (txtRtlChar(c)) {
+            text[txtPut(text, 2, sizeof(text), c)] = '\0';
+            assert(txtShape(text, shaped, sizeof(shaped), 1) == shaped);
+        }
+    }
+
     /* txtPut never writes past the end */
     assert(txtPut(tiny, 0, sizeof(tiny), 0x65E5) == 3);
     assert(txtPut(tiny, 1, sizeof(tiny), 0x65E5) == -1);

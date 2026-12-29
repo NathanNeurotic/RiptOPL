@@ -172,6 +172,7 @@ void menuRenderMenu();
 int menuStartRows(const char **names, unsigned char *group, int max, int *sel);
 // The Start menu is about to be shown (ScreenManager::switchTo): its panel slides in.
 void menuStartOpening(void);
+void menuNotifyLibViewStart(int mode);
 void menuRenderInfo();
 void menuRenderGameMenu();
 void menuRenderAppMenu();
