@@ -334,7 +334,7 @@ protocol pick retain their previous SMB fallback.
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| Scrolling Speed | How fast the menu scrolls while a direction is held. | `scrolling` |
+| Scrolling Speed | How fast the menu scrolls while a direction is held, and how fast the [letter menu](CONTROLS.md#the-letter-menu) runs. | `scrolling` |
 | Select Button | Swaps Cross and Circle. | `swap_select_btn` |
 | Analog X-Axis Sensitivity, Analog Y-Axis Sensitivity | How easily the left stick moves the cursor. Off ignores that direction of the stick. | `x_sensitivity`, `y_sensitivity` |
 | Controller Vibration in Menus | A short vibration for moves and presses. It needs a DualShock in analog mode. | `enable_rumble` |

@@ -1,6 +1,7 @@
-"""The letter menu (hold L1 / R1 in a sorted list): where letting go lands, and when it does not open.
+"""The letter menu (hold L1 / R1 in a sorted list): how fast it runs, where letting go lands, and when it does not open.
 
 Compiles the real menuLettersOpen, menuLettersInput and menuRenderMain's refresh of src/ui/menusys.cpp on the host.
+The letters run at Scrolling Speed, five a second at most (issue 927: they were too fast to stop on the right one).
 Letting go lands on the first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset
 by GUI_OP_SORT and by both ways to clear a list), the list stays where it is, because the row numbers kept for the letters
 are the old list's. A refresh comes after the page is drawn or, from the I/O thread, before.
@@ -24,9 +25,12 @@ for text, first, last in (gui, 'case GUI_OP_CLEAR_SUBMENU:', 'break;'), (app, 's
 
 HARNESS = r"""
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
+#include <algorithm>
 #include <string>
 #include <vector>
 #include "@ROOT@/include/letters.h"
@@ -37,7 +41,9 @@ struct menu_item_t { void *userdata; submenu_list_t *submenu, *current, *pagesta
 struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
 struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
 static bool held;
-static int pressed = -1;
+static int pressed = -1, gScrollSpeed = 1;
+static clock_t now;
+#define clock() now
 static bool libViewSorted(int) { return true; }
 static const char *submenuSortText(const submenu_list_t *row, item_list_t *) { return row->title.c_str(); }
 static int getKeyPressed(int) { return held; }
@@ -61,6 +67,13 @@ static void show(const std::vector<std::string> &titles, int current)
     page = {&list, &rows[0], &rows[current], &rows[current], theme.artGeneration};
 }
 static void frame(int key) { pressed = key; menuLettersInput(); pressed = -1; }
+static void hold(int key, int ms) // 10 ms a frame; the pad repeats a held button every 200 ms
+{
+    for (int t = 10; t <= ms; t += 10) {
+        now += CLOCKS_PER_SEC / 100;
+        frame(t % 200 == 0 ? key : -1);
+    }
+}
 static void letGo()
 {
     held = false;
@@ -75,8 +88,7 @@ int main()
     held = true;
     show({"Alpha", "Bravo", "Zebra", "Zelda"}, 0);
     assert(menuLettersOpen(KEY_R1) && letterCount == 3);
-    frame(KEY_R1);
-    frame(KEY_R1);
+    hold(KEY_R1, 700);
     letGo();
     assert(page.current == &rows[2] && page.pagestart == &rows[2]); // the first title of Z
 
@@ -98,6 +110,21 @@ int main()
         assert(page.current == &rows[1]); // a refresh in between: the old number would be another title
     }
 
+    std::vector<std::string> alphabet;
+    for (char c = 'A'; c <= 'Z'; c++)
+        alphabet.push_back(std::string(1, c));
+    show(alphabet, 0);
+    const int letters3s[] = {6, 10, 15}; // Slow, Medium, Fast
+    for (gScrollSpeed = 0; gScrollSpeed < 3; gScrollSpeed++) {
+        assert(menuLettersOpen(KEY_R1));
+        hold(KEY_R1, 3000);
+        assert(letterSel == letters3s[gScrollSpeed]);
+        frame(KEY_LEFT); // takes over at once, and the held button stops
+        hold(KEY_R1, 3000);
+        assert(letterSel == letters3s[gScrollSpeed] - 1);
+        letterCount = 0;
+    }
+
     std::vector<std::string> titles; // 256 letters: Cyrillic and what follows it, two bytes each
     for (int i = 0; i < 256; i++)
         titles.push_back({(char)(0xD0 + i / 64), (char)(0x80 + i % 64)});
@@ -108,7 +135,7 @@ int main()
     titles.push_back("\xD4\x80");
     show(titles, 0);
     assert(!menuLettersOpen(KEY_L1) && letterCount == 0); // one too many: L1 and R1 turn pages
-    puts("PASS: the letter menu lands on the first title of its letter, and nowhere after a refresh");
+    puts("PASS: the letter menu runs at Scrolling Speed and lands on the first title of its letter, and nowhere after a refresh");
 }
 """
 
