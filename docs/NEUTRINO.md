@@ -801,6 +801,8 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
 - **Server restarted or connection dropped:** UDPFS attempts to reconnect and starts a fresh
   session. Reconnect and late-server behavior are covered by host tests; console acceptance
   remains tracked in [migration issue #20](https://github.com/NathanNeurotic/RiptOPL/issues/20).
+  A list that was read stays on screen while the server is away (its covers do not load), and a
+  game started then only gets the message that the UDPFS server does not answer.
 - **Another device using the PS2's IP:** before each discovery the PS2 announces its IP. If another
   device answers for that same address, the server's replies go to it and the list stays empty;
   RiptOPL then shows a notice with the IP and the other device's MAC address. Pick a free PS2 IP in

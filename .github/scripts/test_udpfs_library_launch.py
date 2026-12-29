@@ -301,6 +301,95 @@ int main() {
 }
 ''')
 
+# The list stays when the server goes away, so a start asks it first. Without that the start blamed whatever it
+# looked for first on the server: Neutrino, POPSTARTER, Ember or the image. The core choice follows with its own
+# messages: one that ends the start waits for a button, one that goes on with the other core only flashes.
+start = function(udpfs, "void UdpfsSource::launch(item_list_t")
+run("launch_checks", r"""
+#include <cassert>
+#include <cstring>
+#include <strings.h>
+#include <string>
+#include <vector>
+#pragma GCC diagnostic ignored "-Wunused-variable"
+enum { GAME_FORMAT_ISO, GAME_FORMAT_FOLDER, GAME_FORMAT_USBLD, LIB_VIEW_ISO, LIB_VIEW_PS1, NET_BOOT_UDPFS, CONFIG_LAST,
+       _STR_UDPFS_NO_ANSWER, _STR_ERR_FILE_INVALID, _STR_NEUTRINO_BAD_FORMAT, _STR_NEUTRINO_NOT_FOUND,
+       _STR_RA_UDPFS_NEUTRINO_BAD_FORMAT, _STR_RA_UDPFS_NEUTRINO_NOT_FOUND };
+struct base_game_info_t { char name[16], startup[16], extension[5]; int format; };
+struct item_list_t { int mode; };
+struct config_set_t {};
+static int online, asked, raEdition, coreLoader, last, gRememberLastPlayed;
+static const char *udpfsPrefix = "udpfs:/", *neutrino;
+static std::vector<std::string> seen;
+static const char *_l(int id) {
+    static const char *names[] = {"no answer", "file", "format", "missing", "ra format", "ra missing"};
+    return names[id - _STR_UDPFS_NO_ANSWER];
+}
+namespace host {
+struct Ui {
+    void msgBox(const char *text, int, void*) { seen.push_back(std::string("box ") + text); }
+    void warning(const char *text, int) { seen.push_back(std::string("flash ") + text); }
+};
+struct App { void saveConfig(int, int) { ++last; } };
+static Ui &ui() { static Ui value; return value; }
+static App &app() { static App value; return value; }
+}
+static config_set_t lastConfig;
+static config_set_t *configGetByType(int) { return &lastConfig; }
+static void configSetStr(config_set_t*, const char*, const char*) {}
+[[maybe_unused]] static int udpfsServerAnswers(void) { ++asked; return online; }
+static const char *folderGetSub(int) { return ""; }
+static void sbSetBrowseSub(const char*) {}
+static int cueIsCueEntry(const base_game_info_t *game) { return !strcmp(game->name, "cue"); }
+static int bdmNetBlockCoreLoader(config_set_t*, int) { return coreLoader; }
+static bool bdmNetRequiresExplicitOpl(int) { return raEdition; }
+static const char *sbResolveNeutrinoPath(const char*) { return neutrino; }
+static base_game_info_t rows[] = {{"iso", "SLUS_1", ".iso", GAME_FORMAT_ISO}, {"vcd", "", ".VCD", GAME_FORMAT_ISO},
+                                  {"cue", "", ".cue", GAME_FORMAT_ISO}, {"dir", "", "", GAME_FORMAT_FOLDER},
+                                  {"zso", "SLUS_2", ".ZSO", GAME_FORMAT_ISO}};
+static struct {
+    base_game_info_t emptyGame_;
+    base_game_info_t *activeGame(item_list_t*, int id) { return id < 0 ? &emptyGame_ : &rows[id]; }
+} gUdpfsSupport;
+static int rowView(item_list_t*, int id) { return id == 1 || id == 2 ? LIB_VIEW_PS1 : LIB_VIEW_ISO; }
+static void udpfsLaunchOplCore(item_list_t*, base_game_info_t*, config_set_t*) { seen.push_back("OPL core"); }
+class UdpfsSource {
+public:
+    void launch(item_list_t*, int, config_set_t*);
+    void launchCue(item_list_t*, const char*, config_set_t*) { seen.push_back("Ember"); }
+    void launchVcd(item_list_t*, const char*, config_set_t*) { seen.push_back("POPSTARTER"); }
+};
+""" + start[:start.index("    // sbPrepare resolves the per-game compat mask")] + r"""    seen.push_back("Neutrino");
+}
+static UdpfsSource source;
+static item_list_t item{11};
+static config_set_t config;
+static std::vector<std::string> go(int id) { seen.clear(); source.launch(&item, id, &config); return seen; }
+using Seen = std::vector<std::string>;
+int main() {
+    gRememberLastPlayed = 1;
+    neutrino = "udpfs:/neutrino/neutrino.elf";
+    for (coreLoader = 0; coreLoader <= 1; ++coreLoader)
+        for (raEdition = 0; raEdition <= 1; ++raEdition)
+            for (int id : {0, 1, 2, 4})
+                assert(go(id) == Seen{"box no answer"});       // the server is away, whatever the row is
+    assert(asked == 16 && last == 0);                           // and nothing counts as played
+    online = 1;
+    assert(go(-1).empty() && go(3).empty() && asked == 16);     // no game: nothing to ask for
+    assert(go(1) == Seen{"POPSTARTER"} && go(2) == Seen{"Ember"} && last == 0);
+    coreLoader = 0;
+    assert(go(0) == Seen{"OPL core"} && last == 1);
+    coreLoader = 1; raEdition = 0;
+    assert(go(0) == Seen{"Neutrino"});
+    assert((go(4) == Seen{"flash format", "OPL core"}));        // the start goes on: a short note is enough
+    neutrino = nullptr;
+    assert((go(0) == Seen{"flash missing", "OPL core"}));
+    raEdition = 1;
+    assert(go(0) == Seen{"box ra missing"});                    // the start ends here: the player has to read it
+    assert(go(4) == Seen{"box ra format"});
+}
+""")
+
 assert "GameSource::CAP_LAUNCH_VCD" in udpfs and "!ps1GameListNeedsRetry()" in udpfs
 assert "sbIsSameSize(udpfsPrefix" not in udpfs and "ulSizePrev_" not in udpfs
 assert "gUdpfsSupport.isoScanned_ = answeredBefore;" in udpfs

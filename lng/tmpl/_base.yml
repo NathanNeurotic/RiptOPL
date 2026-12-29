@@ -3340,3 +3340,6 @@ gui_strings:
 - comment: "DEV9 Access (NARGS_DEV9): the game uses the network adapter for its own online play."
   label: NARGS_DEV9_ONLINE
   string: "Online"
+- comment: "Message when a game is started from the list while its UDPFS server does not answer."
+  label: UDPFS_NO_ANSWER
+  string: "The game was not started: the UDPFS server does not answer."
