@@ -270,7 +270,17 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
             mode = src;
     }
 
-    return isMmceMode(mode) ? ART_BUS_MMCE : bdmModeIsSIO2(mode) ? ART_BUS_MX4SIO : ART_BUS_OTHER;
+    if (isMmceMode(mode))
+        return ART_BUS_MMCE;
+
+    // The archive the ordinary sweep found serves every page, and it can be on a card the game is not on.
+    if (gEnableArtTar && !gsOf(list)->hasArtArchivePath()) {
+        const char *archive = tarGetDevicePrefix(TAR_KIND_ART);
+        if (archive != NULL && strncmp(archive, "mmce", 4) == 0)
+            return ART_BUS_MMCE;
+    }
+
+    return bdmModeIsSIO2(mode) ? ART_BUS_MX4SIO : ART_BUS_OTHER;
 }
 
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same

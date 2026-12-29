@@ -83,7 +83,7 @@ static TarEntryBase *artTarFindPiece(const char *value, const char *suffix, int 
     return entry;
 }
 
-// Read and decode the selected PNG member.
+// Read and decode the selected PNG member. A read that fails is ERR_FILE_IO, never the ERR_BAD_FILE of a missing member.
 static int artTarDecode(TarEntryBase *entry, const char *value, const char *suffix, GSTEXTURE *texture)
 {
     void *buffer;
@@ -92,13 +92,13 @@ static int artTarDecode(TarEntryBase *entry, const char *value, const char *suff
     buffer = malloc(entry->rawSize);
     if (buffer == NULL) {
         LOG("ART TAR: out of memory for '%s_%s' (%u bytes)\n", value, suffix, entry->rawSize);
-        return -1;
+        return ERR_FILE_IO;
     }
 
     if (tarRead(TAR_KIND_ART, entry, buffer, entry->rawSize) != entry->rawSize) {
         LOG("ART TAR: short read for '%s_%s' (%u bytes expected)\n", value, suffix, entry->rawSize);
         free(buffer);
-        return -1;
+        return ERR_FILE_IO;
     }
 
     result = texLoadFromMemory(texture, buffer, entry->rawSize);
@@ -113,16 +113,16 @@ static int artTarLoadImageExact(const char *value, const char *suffix, const cha
     TarEntryBase *entry;
 
     if (tarLoadFile(TAR_KIND_ART, exactPath) < 0)
-        return -1;
+        return ERR_BAD_FILE;
 
     entry = artTarFindPiece(value, suffix, 1);
-    return entry != NULL ? artTarDecode(entry, value, suffix, texture) : -1;
+    return entry != NULL ? artTarDecode(entry, value, suffix, texture) : ERR_BAD_FILE;
 }
 
 static int artTarLoadImage(const char *value, const char *suffix, GSTEXTURE *texture)
 {
     TarEntryBase *entry = artTarFindPiece(value, suffix, 0);
-    return entry != NULL ? artTarDecode(entry, value, suffix, texture) : -1;
+    return entry != NULL ? artTarDecode(entry, value, suffix, texture) : ERR_BAD_FILE;
 }
 
 void cacheInvalidateFailMemo(void)
@@ -533,7 +533,7 @@ static void cacheLoadImage(load_image_request_t *req)
     memset(&staged, 0, sizeof(staged));
     staged.ClutStorageMode = GS_CLUT_STORAGE_CSM1;
 
-    int result = -1;
+    int result = ERR_BAD_FILE;
 
     // Time the load itself -- open, read off the device, decode -- with nothing else in the window.
     // This is the number that separates the two remaining explanations for slow art, which no amount
@@ -568,7 +568,7 @@ static void cacheLoadImage(load_image_request_t *req)
     if (fallBack && result < 0 && !req->abortRequested && gEnableArtTar) {
         setArtStage("tar");
         if (req->artArchive < 0)
-            result = -1; // source has a home we cannot reach -- never fall back to another device's archive
+            result = ERR_BAD_FILE; // source has a home we cannot reach -- never fall back to another device's archive
         else if (req->artArchive > 0 && req->artArchivePath != NULL)
             result = artTarLoadImageExact(req->value, req->cache->suffix(), req->artArchivePath, &staged);
         else
@@ -577,8 +577,11 @@ static void cacheLoadImage(load_image_request_t *req)
 
     // Fall through to the per-file lookup whenever the archive is off, absent, or lacks this key.
     if (fallBack && result < 0 && !req->abortRequested) {
+        const int archive = result;
         setArtStage("png");
         result = gsOf(handler)->image(handler, req->cache->prefix(), req->cache->isPrefixRelative(), req->value, req->cache->suffix(), &staged, GS_PSM_CT24);
+        if (result == ERR_BAD_FILE)
+            result = archive; // no loose copy either: a member that could not be read is not absent
     }
 
     artIndexSetAbortFlag(NULL);

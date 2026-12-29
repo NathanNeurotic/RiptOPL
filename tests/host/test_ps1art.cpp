@@ -74,9 +74,22 @@ void rmReleaseTexture(GSTEXTURE *texture)
     texture->Clut = NULL;
 }
 int tarLoadFile(TarKind, const char *) { return -1; }
-TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
+// art.tar with one picture, whose next gTarFaults reads fail
+static const char *gTarMember, *gTarDevice;
+static int gTarReads, gTarFaults;
+const char *tarGetDevicePrefix(TarKind) { return gTarDevice; }
+TarEntryBase *tarFind(TarKind, const char *name)
+{
+    static TarEntryBase entry;
+    entry.rawSize = 5;
+    return gTarMember != NULL && !strcmp(name, gTarMember) ? &entry : NULL;
+}
 TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
-u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
+u32 tarRead(TarKind, const TarEntryBase *entry, void *, u32)
+{
+    gTarReads++;
+    return gTarFaults-- > 0 ? 0 : entry->rawSize;
+}
 static int gTarApplies;
 void tarApplyInvalidate(TarKind) { gTarApplies++; }
 static int gTarInvalidates;
@@ -86,7 +99,13 @@ void tarInvalidate(TarKind kind)
     gTarInvalidates += kind == TAR_KIND_ART;
     gTarInvalidateEpoch = gArtW.failEpoch;
 }
-int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
+int texLoadFromMemory(GSTEXTURE *texture, const void *, u32)
+{
+    texture->Mem = (u32 *)malloc(16);
+    texture->Width = 4;
+    texture->Height = 1;
+    return 0;
+}
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
 void texSetLoadAbortFlag(volatile int *) {}
@@ -342,6 +361,52 @@ int main()
         CHECK(gDeviceReads == readsSettled);
         CHECK(!cache->slotKeyedOther(rows[0].cacheId, rows[0].id)); // the id art holds the slot, not the name art
         FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
+    // A picture in art.tar that could not be read once is not an absent one: it is asked for again and shown. The
+    // loose-file lookup behind the archive, which finds nothing, used to turn the failed read into an absence.
+    {
+        resetRows();
+        gEnableArtTar = 1;
+        gTarMember = "SLUS_000.00_COV.png";
+        gTarFaults = 1;
+        gTarReads = 0;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        for (int f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(gTarReads == 2);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        CHECK(cache->slotKeyedOther(rows[1].cacheId, rows[1].id)); // no member: an absence, and the name art serves
+        const int settled = gDeviceReads;
+        for (int f = 0; f < 200; f++)
+            frame(cache, 0, 5);
+        CHECK(gTarReads == 2 && gDeviceReads == settled);
+        gEnableArtTar = 0;
+        gTarMember = NULL;
+        cacheDestroyCache(cache);
+    }
+
+    // An archive on an MMCE card serves the rows of other devices too. Its pictures wait for a quiet pad like the
+    // card's own (#340), and a launch hears that the card is in use.
+    {
+        resetRows();
+        gEnableArtTar = 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        const int inactive = guiInactiveFrames;
+        guiInactiveFrames = 0;
+        gTarDevice = "mass0:";
+        CHECK(cacheRequestIsSIO2(&source, rows[0].name) == ART_BUS_OTHER);
+        cacheGetTextureEx(cache, &source, &rows[0].cacheId, &rows[0].uid, rows[0].name, ART_RANK_VISIBLE);
+        CHECK(gArtQ.queued() == 1);
+        gTarDevice = "mmce1:";
+        CHECK(cacheRequestIsSIO2(&source, rows[1].name) == ART_BUS_MMCE);
+        cacheGetTextureEx(cache, &source, &rows[1].cacheId, &rows[1].uid, rows[1].name, ART_RANK_VISIBLE);
+        CHECK(gArtQ.queued() == 1);
+        guiInactiveFrames = inactive;
+        drainWorker();
+        gTarDevice = NULL;
+        gEnableArtTar = 0;
         cacheDestroyCache(cache);
     }
 
