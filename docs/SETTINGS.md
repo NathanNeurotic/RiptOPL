@@ -326,7 +326,7 @@ protocol pick retain their previous SMB fallback.
 | Ember Menu | Buttons that open Ember's menu in a game. On: L1+L2+R1+R2+SELECT+START. Alt: L2+R2+START+Right. Off: no menu, so no Exit Game. | `ember_menu` |
 | Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF. Empty: the PS2 browser. Global only. | `ember_exit_path` |
 | Ember Start-up Log | On: Ember shows its start-up log on the TV, for a problem report. Global only. | `ember_debug` |
-| Ember GameID to MMCE | Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with Ember Memory Cards on PS2; not needed with VMC or MMCE. | `ember_mmce_gameid` |
+| Ember GameID to MMCE | RiptOPL's own setting, global only. Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with Ember Memory Cards on PS2; not needed with VMC or MMCE. | `ember_mmce_gameid` |
 
 Every row but the global ones is also in a game's own **Ember Game Settings** (Triangle), where Default means the global
 setting. RiptOPL writes only what you changed to Ember's `settings.txt`, at the next launch.

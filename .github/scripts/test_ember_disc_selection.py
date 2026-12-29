@@ -60,6 +60,7 @@ static const char *_l(int id) { return id == _STR_EMBER_DISC_ENTRY ? "Disc %d: %
 static char root[1024];
 static int picker, dialogs, errors;
 static int fail_alloc, fail_open, fail_read, read_count, read_error, directoryOpens;
+static const char *fail_name=""; /* the only file fail_open is for; empty: every file */
 static void *tracked_calloc(size_t n,size_t s) {
     if (fail_alloc) { fail_alloc=0;return NULL; } return calloc(n,s);
 }
@@ -73,7 +74,7 @@ static const char *mapped(const char *path) {
     return result;
 }
 static FILE *mapped_fopen(const char *path,const char *mode) {
-    if(fail_open && mode[0]=='r') {errno=fail_open;return NULL;}
+    if(fail_open && mode[0]=='r' && strstr(path,fail_name)) {errno=fail_open;return NULL;}
     read_count=read_error=0;return fopen(mapped(path),mode);
 }
 static int mapped_open(const char *path,int flags) { return open(mapped(path),flags); }
@@ -138,6 +139,13 @@ int main(int argc,char **argv) {
     /* Ember opens Discs.txt, and PFS and NFS tell it from the discs.txt our guide used to name. */
     manifest(NULL);manifestName="Discs.txt";manifest("Disc 2.cue\nDisc 1.cue\n");
     assert(cueReadDiscList(prefix,"Game",&list)==2);free(list);
+    /* With both there Ember's own counts, and an unreadable one is an error, not a reason to read the other. */
+    manifest(NULL);manifestName="discs.txt";manifest("Disc 1.cue\n");
+    manifestName="Discs.txt";manifest("Disc 2.cue\nDisc 1.cue\n");
+    assert(cueReadDiscList(prefix,"Game",&list)==2);free(list);
+    fail_open=EIO;fail_name="Discs.txt";
+    assert(cueReadDiscList(prefix,"Game",&list)==-1 && !list);
+    fail_open=0;fail_name="";
     manifest(NULL);manifestName="discs.txt";
     const char *invalid[]={"", "\n\r\n", "../disc.cue\n", "mass:/disc.cue\n", "sub/disc.cue\n",
         "sub\\disc.cue\n", "image.bin\n", "Disc\t1.cue\n", "Disc 1.cue\n/escape.cue\n"};

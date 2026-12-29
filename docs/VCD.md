@@ -23,7 +23,7 @@ Final Fantasy VII (Disc 3).cue
 When you launch the title, RiptOPL reads this file and offers a starting-disc picker.
 Choosing the second entry passes `Final Fantasy VII/Final Fantasy VII (Disc 2).cue`
 as Ember's game argument. Back cancels the launch. One listed disc launches directly.
-Without `Discs.txt`, the existing folder launch is unchanged.
+Without a list, the existing folder launch is unchanged.
 
 Use up to 16 plain filenames: no quotes, comments, device paths or subdirectories.
 Spaces in filenames are preserved. LF/CRLF, a UTF-8 BOM and empty lines are accepted;
@@ -39,7 +39,7 @@ capitals from small letters, Ember doesn't.
 ## RetroGEM / PSBBN disc IDs for artwork and titles
 
 Each PS1 row also has a disc ID: the serial in the image's `SYSTEM.CNF` (for Ember, disc 1:
-the first `Discs.txt` entry, else the CUE Ember would pick). It is the same ID the RetroGEM
+the first entry of its disc list, else the CUE Ember would pick). It is the same ID the RetroGEM
 barcode reports at launch. A well-named row (`SLUS_012.34.Crash.VCD`) gives a provisional ID
 for free, and the image is read once per session in the background to confirm it.
 
