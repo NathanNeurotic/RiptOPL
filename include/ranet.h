@@ -148,7 +148,6 @@ void raNetForgetPeer(void);
 int raCaduceusPage(const char *request, unsigned int serial, char *out, int size);
 int raNetXeraboraIdentify(const char *hash, const char *serial, unsigned int *host, char *title, int titlesz, int *count);
 int raNetHttpGet(unsigned int host, int port, const char *path, char *buf, int max, int *length);
-int raNetTcpRecv(int sock, void *aligned, int max);
 
 /* The network gamepad / PC-launch menu listener (xeRAbora 2.3.0 / 2.6.0): starts with the
    loader when either setting is on and stops before a game, an IOP reset or a network teardown.

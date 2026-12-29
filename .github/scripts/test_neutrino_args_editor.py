@@ -85,6 +85,14 @@ int main(void)
     row = 1;
     guiGameApplyNeutrinoDrive();
     if (row != 0 || strlen(neutrinoArgs) != 250) return 12;
+    // Neutrino v1.9.0-beta6+ flags: -dev9=hide|share and -log=udp round-trip in their own fields;
+    // unknown -dev9=/-log= values stay in extra and --b remains at the tail.
+    neutrinoArgsParse("-dev9=share -log=udp --b foo=1", &args);
+    if (args.dev9 != 2 || args.logUdp != 1 || strcmp(args.extra, "--b foo=1")) return 13;
+    if (!neutrinoArgsAssemble(&args, output, sizeof(output)) || strcmp(output, "-dev9=share -log=udp --b foo=1")) return 14;
+    neutrinoArgsParse("-dev9=hide -dev9=custom -log=file", &args);
+    if (args.dev9 != 1 || args.logUdp != 0 || strcmp(args.extra, "-dev9=custom -log=file")) return 15;
+    if (!neutrinoArgsAssemble(&args, output, sizeof(output)) || strcmp(output, "-dev9=hide -dev9=custom -log=file")) return 16;
     return 0;
 }
 """

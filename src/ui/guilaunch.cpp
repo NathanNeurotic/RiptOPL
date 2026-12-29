@@ -130,14 +130,15 @@ bool guiLaunchFrameHeld()
 
 void Gui::fadeViewContent(bool fadeOut)
 {
-    const int frames = fadeOut ? 6 : 8;
+    const int frames = fadeOut ? 5 : 8;
     for (int frame = 1; frame <= frames; ++frame) {
         const float t = plasma_.ease((float)frame / frames);
         const u8 alpha = (u8)((fadeOut ? (1.0f - t) : t) * 0x80);
+        const float rise = fadeOut ? (-10.0f * t) : (12.0f * (1.0f - t));
         startFrame();
-        gScreens.holdContentFade(alpha);
+        gScreens.holdContentFade(alpha, rise);
         show();
-        gScreens.holdContentFade(0x80);
+        gScreens.holdContentFade(0x80, 0.0f);
         endFrame();
     }
 }

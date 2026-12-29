@@ -4,7 +4,9 @@ Runs the actual sysNeutrinoSmbPreflight against a fake filesystem: it must refus
 SMB modules or bsd-smb.toml, write this game's network and login into every module arg of the stock file
 (TOML-escaped), leave comments and other strings alone, refuse a file missing an arg that matters, and
 not rewrite a file that already holds the values. With an export it does the same for bsd-nfs.toml, writing
-export= and no login. Then checks the launch leg's wiring for both.
+export= and no login. sysNeutrinoSmbVmcWritable must say yes only to a Neutrino that writes over SMB
+(ps2max32/neutrino PR #297 by matcxz) and a card that opens for writing: a wrong yes loses the player's saves.
+Then runs the launch leg's VMC step and checks the leg's wiring for both.
 """
 from pathlib import Path
 import re
@@ -15,6 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 source = (Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "src/platform/sysneutrino.cpp").read_text(encoding="utf-8")
 header = (ROOT / "include/system.h").read_text(encoding="utf-8")
+util = (ROOT / "src/platform/util.cpp").read_text(encoding="utf-8")
 failures = []
 
 
@@ -34,6 +37,12 @@ functions = "\n".join([
     function("static int sysTomlEscape("),
     function("static int sysTomlRewriteSmbArgs("),
     function("int sysNeutrinoSmbPreflight("),
+    function("int getFileSize(", util),
+    function("int openFile(", util),
+    function("void *readFile(", util),
+    function("static int neutrinoArgActiveValue("),
+    function("int sysNeutrinoWorkDir("),
+    function("int sysNeutrinoSmbVmcWritable("),
 ])
 smb_header = block("#define NEUTRINO_SMB_USER_MAX", "} neutrino_smb_args_t;", header)
 
@@ -100,24 +109,29 @@ env = ["EE"]
 
 program = r'''
 #include <cassert>
+#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <cstdarg>
 #include <map>
 #include <string>
 #define O_RDONLY 0x0001
 #define O_WRONLY 0x0002
+#define O_RDWR 0x0003
 #define O_CREAT 0x0200
 #define O_TRUNC 0x0400
 #define LOG(...) ((void)0)
 @HEADER@
 static std::map<std::string, std::string> files;
-static std::string current;
+static std::string current, readOnly, unreadable;
 static int pos, writes, live;
+static char gNeutrinoArgs[256];
 
 static int fake_open(const char *path, int flags, ...) {
     assert(!live);
     if (!(flags & O_CREAT) && !files.count(path)) return -1;
+    if ((flags & O_WRONLY) && path == readOnly) return -1;
     if (flags & O_TRUNC) files[path].clear();
     current = path; pos = 0; live = 1;
     if (flags & O_WRONLY) writes++;
@@ -125,6 +139,7 @@ static int fake_open(const char *path, int flags, ...) {
 }
 static int fake_read(int fd, void *buffer, int size) {
     assert(fd == 3 && live);
+    if (current == unreadable) return -1;
     const std::string &b = files[current];
     int left = (int)b.size() - pos, count = left < size ? left : size;
     memcpy(buffer, b.data() + pos, count); pos += count; return count;
@@ -133,7 +148,14 @@ static int fake_write(int fd, const void *buffer, int size) {
     assert(fd == 3 && live);
     files[current].append((const char *)buffer, size); pos += size; return size;
 }
+static int fake_lseek(int fd, int offset, int whence) {
+    assert(fd == 3 && live);
+    return pos = (whence == SEEK_END ? (int)files[current].size() : 0) + offset;
+}
 static int fake_close(int fd) { assert(fd == 3 && live); live = 0; return 0; }
+static int checkFile(char *, int) { return 1; }
+#define memalign(align, size) malloc(size)
+#define lseek fake_lseek
 #define open fake_open
 #define read fake_read
 #define write fake_write
@@ -264,6 +286,44 @@ int main() {
     install((std::string(R"(@STOCK@)") + "[[module]]\nfile = \"smb_fhi.irx\"\nargs = [\"export=keep\"]\n").c_str(), true);
     check(sysNeutrinoSmbPreflight(ELF, &a, nullptr) == 0 && files[TOML].find("\"export=keep\"") != std::string::npos,
           "SMB: export= is not an SMB arg");
+
+    // A VMC on the share. The text is what smb_fhi.irx carries, compiled from v1.9.0-beta6 and from PR #297.
+    static const char *CARD = "smb0:GAMES\\VMC/Save 1.bin", *FHI = "mass0:/neutrino/modules/smb_fhi.irx";
+    static const char oldText[] = "\x7f" "ELF\0smb_fhi: read of %u sectors at %u failed\n\0smb_fhi: open %s failed\n";
+    static const char newText[] = "smb_fhi: write of %u sectors at %u failed\n\0smb_fhi: open %s failed\n";
+    const std::string reads(oldText, sizeof(oldText)), readsAndWrites = reads + std::string(newText, sizeof(newText));
+    files.clear();
+    files[CARD] = "saves";
+    files[FHI] = readsAndWrites;
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 1, "VMC: Neutrino writes and the card opens for writing");
+    check(files[CARD] == "saves" && files.size() == 2 && !live, "VMC: looking changes no file and leaves none open");
+    files[FHI] = reads;
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0, "VMC: a Neutrino from before #297 only reads");
+    files[FHI] = reads + "smb_fhi: write of";
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 1, "VMC: the text ends with the file");
+    files[FHI] = reads + "smb_fhi: write o";
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0, "VMC: the file ends inside the text");
+    files[FHI] = "";
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0, "VMC: an empty module");
+    files.erase(FHI);
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0, "VMC: no module");
+    files[FHI] = readsAndWrites;
+    unreadable = FHI;
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0, "VMC: a module that cannot be read");
+    unreadable = "";
+    readOnly = CARD; // Neutrino opens it for writing too, and a card it can't open stops its start on a black screen
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0, "VMC: a read-only share");
+    readOnly = "";
+    files.erase(CARD);
+    check(sysNeutrinoSmbVmcWritable(ELF, "", CARD) == 0 && !files.count(CARD), "VMC: a missing card is not created");
+    // With -cwd= Neutrino loads another folder's modules, so that folder counts and not the one of neutrino.elf.
+    files[CARD] = "saves";
+    files["mass1:/n/modules/smb_fhi.irx"] = reads;
+    check(sysNeutrinoSmbVmcWritable(ELF, "-gc=0 -cwd=mass1:/n", CARD) == 0, "VMC: -cwd= with an older Neutrino");
+    files["mass1:/n/modules/smb_fhi.irx"] = readsAndWrites;
+    files[FHI] = reads;
+    check(sysNeutrinoSmbVmcWritable(ELF, "-cwd=mass1:/n", CARD) == 1, "VMC: -cwd= with a Neutrino that writes");
+    check(sysNeutrinoSmbVmcWritable(ELF, "-cwd=mass1:/n/", CARD) == 1, "VMC: -cwd= with its own last slash");
     return fails ? 1 : 0;
 }
 '''
@@ -302,10 +362,82 @@ if "void **cdvdmanIrx = nfs ? nfs_cdvdman_irx :" not in launch or "int cdvdmanSi
 nfs_fill = "strcpy(((struct cdvdman_settings_nfs *)settings)->nfs_export, gNfsExport);"
 if nfs_fill not in launch or launch.index(nfs_fill) > launch.index("sysLaunchLoaderElf("):
     failures.append("EthSource::launch: the NFS settings block carries the export")
-# NFS Writes Off (the page is MODE_FLAG_READ_ONLY): no VMC on either core, the game uses the real card.
-if not re.search(r'if \(itemList->flags & MODE_FLAG_READ_ONLY\)\n[^\n]*\n\s+else\n'
-                 r'\s+sbBuildVmcNeutrinoArgs\(configSet, gEthSupport.prefix\(\), &neutrinoVmc\);', leg):
-    failures.append("ethTryNeutrino: no -mc VMC args while NFS Writes is Off")
+# The leg's VMC step, run: who keeps the card, who is asked, and which slot keeps its MMCE card.
+start = leg.index("if (itemList->flags & MODE_FLAG_READ_ONLY)")
+step = leg[start:leg.index("if (gRememberLastPlayed)", start)]
+start = leg.index("mmceSendGameID(")
+step_program = r'''
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#define MODE_FLAG_READ_ONLY 1
+#define LOG(...) ((void)0)
+enum { _STR_NEUTRINO_NET_VMC_WARN = 7 };
+struct neutrino_vmc_args_t { char arg[2][160]; };
+struct config_set_t { const char *card; };
+struct item_list_t { int flags; };
+struct base_game_info_t { const char *startup; };
+static int menu, yes, asked, writable, looked, slots;
+namespace host {
+struct Ui {
+    bool active() { return menu; }
+    bool confirmId(int id, void *) { assert(id == _STR_NEUTRINO_NET_VMC_WARN); asked++; return yes; }
+};
+static Ui &ui() { static Ui instance; return instance; }
+}
+static struct { const char *prefix() { return "smb0:GAMES\\"; } } gEthSupport;
+static void sbBuildVmcNeutrinoArgs(config_set_t *config, const char *prefix, neutrino_vmc_args_t *vmc) {
+    if (config->card) snprintf(vmc->arg[0], sizeof(vmc->arg[0]), "-mc0=%sVMC/%s.bin", prefix, config->card);
+}
+static int sysNeutrinoSmbVmcWritable(const char *elf, const char *args, const char *card) {
+    assert(!strcmp(elf, "mass0:/neutrino.elf") && !strcmp(args, "-cwd=mass1:/n") && !strcmp(card, "smb0:GAMES\\VMC/Save 1.bin"));
+    looked++;
+    return writable;
+}
+static void mmceSendGameID(const char *, const char *, int mask, const char *) { slots = mask; }
+static int step(item_list_t *itemList, base_game_info_t *game, config_set_t *configSet, int nfs, neutrino_vmc_args_t &neutrinoVmc) {
+    const char *neutrinoPath = "mass0:/neutrino.elf", *neutrinoExtraArgs = "-cwd=mass1:/n";
+    @STEP@
+    @GAMEID@
+    return 0; // on to Neutrino
+}
+int main() {
+    enum { SMB, NFS, NFS_WRITES_OFF };
+    static const struct { const char *what; int share, menu, yes, writable; const char *card; int back, asked, kept; } cases[] = {
+        {"SMB, Neutrino can write: kept, nothing to ask", SMB, 1, 0, 1, "Save 1", 0, 0, 1},
+        {"SMB, it can't, No: back to the menu", SMB, 1, 0, 0, "Save 1", 1, 1, 1},
+        {"SMB, it can't, Yes: starts without the card", SMB, 1, 1, 0, "Save 1", 0, 1, 0},
+        {"SMB, no menu to ask, Neutrino can write: kept", SMB, 0, 0, 1, "Save 1", 0, 0, 1},
+        {"SMB, no menu to ask, it can't: starts without the card", SMB, 0, 0, 0, "Save 1", 0, 0, 0},
+        {"SMB, no VMC: nothing to ask", SMB, 1, 0, 0, nullptr, 0, 0, 0},
+        {"NFS is read-only in every Neutrino: asks", NFS, 1, 1, 1, "Save 1", 0, 1, 0},
+        {"NFS Writes Off: no VMC, nothing to ask", NFS_WRITES_OFF, 1, 0, 0, "Save 1", 0, 0, 0},
+    };
+    int fails = 0;
+    for (const auto &c : cases) {
+        item_list_t list = {c.share == NFS_WRITES_OFF ? MODE_FLAG_READ_ONLY : 0};
+        base_game_info_t game = {"SLUS_123.45"};
+        config_set_t config = {c.card};
+        neutrino_vmc_args_t vmc = {};
+        menu = c.menu; yes = c.yes; writable = c.writable;
+        asked = looked = 0; slots = -1;
+        int back = step(&list, &game, &config, c.share != SMB, vmc), kept = vmc.arg[0][0] != 0;
+        // The module is read only for a card on SMB, and a card that is kept keeps the MMCE card out of slot 1.
+        if (back != c.back || asked != c.asked || kept != c.kept || looked != (c.card && c.share == SMB) || slots != (back ? -1 : kept)) {
+            printf("FAIL %s: back %d, asked %d, kept %d, looked %d, slots %d\n", c.what, back, asked, kept, looked, slots);
+            fails++;
+        }
+    }
+    return fails ? 1 : 0;
+}
+'''.replace("@STEP@", step).replace("@GAMEID@", leg[start:leg.index(";", start) + 1])
+with tempfile.TemporaryDirectory() as tmp:
+    src, exe = Path(tmp)/"step.cpp", Path(tmp)/"step.exe"
+    src.write_text(step_program, encoding="utf-8")
+    subprocess.run(["g++", "-std=c++17", "-Wall", "-Werror", "-Wno-unused-function", str(src), "-o", str(exe)], check=True)
+    run = subprocess.run([str(exe)], capture_output=True, text=True)
+    if run.returncode:
+        failures.append("ethTryNeutrino, VMC step:\n" + run.stdout + run.stderr)
 native = re.search(r'configGetVMC\(configSet, vmc_name, sizeof\(vmc_name\), vmc_id, size_mcemu_irx != 0\);[^\n]*\n(.*?)\n\s+if \(vmc_name\[0\]\) \{', launch, re.S)
 if native is None or "if (vmc_name[0] && (itemList->flags & MODE_FLAG_READ_ONLY))" not in native.group(1) \
         or "vmc_name[0] = '\\0';" not in native.group(1):

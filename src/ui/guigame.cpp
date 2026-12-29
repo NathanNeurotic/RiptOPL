@@ -753,9 +753,8 @@ int guiGameAutoCreateVmc(item_list_t *support, int id, config_set_t *configSet)
     configGetInt(configSet, CONFIG_ITEM_CORE_LOADER, &loader);
     if (loader == 2)
         loader = bdmDefaultCoreForMode(backing->mode);
-    if (backing->mode == ETH_MODE)
-        loader = 0; // a game with a VMC stays on the OPL core on SMB, whatever its key (ethTryNeutrino)
-    if (backing->mode == HDD_MODE && loader == 1)
+    // Neutrino can't use a VMC on an APA hard drive or over NFS (read-only there).
+    if (loader == 1 && (backing->mode == HDD_MODE || (backing->mode == ETH_MODE && ethIsNfs())))
         return 1;
     char assigned[32] = {}, vmc[32], progress[96];
     int disabled = 0;

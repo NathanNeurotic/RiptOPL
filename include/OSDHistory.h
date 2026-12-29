@@ -80,9 +80,6 @@ BlankSlotList[func_002187e8() % BlankSlots]
         Note: Year is since year 2000.
 */
 
-constexpr unsigned osdHistoryGetYear(unsigned datestamp) { return datestamp >> 9 & 0x7F; }
-constexpr unsigned osdHistoryGetMonth(unsigned datestamp) { return datestamp >> 5 & 0xF; }
-constexpr unsigned osdHistoryGetDate(unsigned datestamp) { return datestamp & 0x1F; }
 constexpr unsigned osdHistorySetDate(unsigned year, unsigned month, unsigned date)
 {
     return ((unsigned short int)year) << 9 | ((unsigned short int)month & 0xF) << 5 | (date & 0x1F);

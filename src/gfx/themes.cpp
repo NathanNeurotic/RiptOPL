@@ -1347,8 +1347,13 @@ static int thmListDescShown(int themeHides)
     return gListCfgText == LIST_CFG_TEXT_ON || (gListCfgText == LIST_CFG_TEXT_THEME && !themeHides);
 }
 
+// Set under thmSwitchSema by thmSetViewLocked so same-theme view switches reuse decoded icons/wallpaper.
+static bool thmReuseAssetsOnLoad = false;
+
 static int thmLoad(const char *themePath)
 {
+    const bool reuseAssets = thmReuseAssetsOnLoad;
+    thmReuseAssetsOnLoad = false;
     LOG("THEMES Load theme path=%s\n", themePath);
     THEME_BOOT_TRACE("theme load: begin %s", themePath ? themePath : "<OPL>");
     char path[256];
@@ -1660,11 +1665,21 @@ static int thmLoad(const char *themePath)
 
     // User Wallpaper: behind the main pages of any theme, the built-in one included. The info pages keep the
     // theme's own background, which is often drawn for the panels on them.
-    if (newT->wallpaperWanted && (newT->wallpaper = thmWallpaperLoad()) != NULL) {
+    const bool canReuseWallpaper = reuseAssets && curT != NULL && !curT->isSplashOnly &&
+                                   curT->wallpaperWanted == newT->wallpaperWanted && curT->wallpaper != NULL;
+    image_texture_t *activeWallpaper = NULL;
+    if (canReuseWallpaper) {
+        // Leave newT->wallpaper NULL until commit so an aborted load never frees curT->wallpaper.
+        activeWallpaper = curT->wallpaper;
+    } else if (newT->wallpaperWanted) {
+        newT->wallpaper = thmWallpaperLoad();
+        activeWallpaper = newT->wallpaper;
+    }
+    if (activeWallpaper != NULL) {
         theme_elems_t *mains[6] = {&newT->mainElems, &newT->appsMainElems, &newT->favsMainElems, &newT->vcdMainElems,
                                    &newT->favsVcdMainElems, &newT->favsAppsMainElems};
         for (i = 0; i < 6; i++)
-            thmWallpaperApply(mains[i], newT->wallpaper, themePath == NULL);
+            thmWallpaperApply(mains[i], activeWallpaper, themePath == NULL);
     }
 
     newT->itemsList = newT->gamesItemsList;
@@ -1678,96 +1693,14 @@ static int thmLoad(const char *themePath)
     for (i = 0; i < TEXTURES_COUNT; i++)
         newT->textures[i].Mem = NULL;
 
-    // LOGO, loaded here to avoid flickering during startup with device in AUTO + theme set
-    thmLoadBootLogos(newT);
-
-    // Keep the theme's busy icon when it has a drawable animation.
-    newT->loadingIconCount = 0;
-    if (newT->loadingIcon) {
-        const char *themePath_temp = themePath;
-        int customBusy = 0;
-        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-            if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
-                customBusy = 1;
-            else {
-                if (customBusy)
-                    break;
-                else
-                    themePath_temp = NULL;
-            }
-        }
-        // Count only the contiguous drawable frames, not failed texture loads.
-        for (int id = LOAD0_ICON; id < i && newT->textures[id].Mem != NULL; id++)
-            newT->loadingIconCount++;
-    }
-
-    // Handoff must remain visible even if the theme omits LoadingIcon or disables default pictures.
-    // Load the embedded frames now, not while tearing down devices. The theme owns these slots as usual.
-    if (newT->loadingIconCount == 0) {
-        newT->loadingIconHandoffOnly = true;
-        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-            if (newT->textures[i].Mem != NULL)
-                rmReleaseTexture(&newT->textures[i]);
-            memset(&newT->textures[i], 0, sizeof(newT->textures[i]));
-        }
-        for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
-            if (texLoadInternal(&newT->textures[i], i) < 0 || newT->textures[i].Mem == NULL)
-                break;
-            newT->loadingIconCount++;
-        }
-    }
-
-    // Customizable icons
-    int customIndex = 0, customIndexCount = 0;
-    for (i = BDM_ICON; i <= START_ICON; i++) {
-        if (thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault) >= 0 && i == INDEX_0)
-            customIndex = 1;
-    }
-    for (i = INDEX2_0; i <= INDEX4_3; i++) {
-        if (thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault) >= 0)
-            customIndexCount = 1;
-    }
-    // A theme with its own five-dot BdmIndex pictures but none for fewer devices keeps its five dots by
-    // slot, so its style is not mixed with the built-in dots (belomaxorka / YAOPL f84b227d).
-    newT->bdmIndexFixed = customIndex && !customIndexCount;
-
-    // UDPFS_ICON is appended at the very END of the enum (after CASE_OVERLAY2) so that saved
-    // favourite icon_ids stay ABI-stable -- which puts it OUTSIDE the BDM_ICON..START_ICON device
-    // range above. Load it explicitly with the same disk-override + embedded-default semantics, or
-    // the UDPFS filesystem tab and the UDPFSBD block tab (bdmGetIconId returns UDPFS_ICON when
-    // gNetBootProtocol == NET_BOOT_UDPFS) draw no icon (thmGetTexture(UDPFS_ICON) returns NULL).
-    thmLoadResource(&newT->textures[UDPFS_ICON], UDPFS_ICON, themePath, GS_PSM_CT32, newT->useDefault);
-
-    // Control-hint glyphs + Favourites tab icon/star (contiguous L3_ICON..FAV_MARK: the VCD L3 hint,
-    // the Favourites R3 hint, the FAV tab icon FAV_ICON/"fav", the favourited-item star
-    // FAV_MARK/"fav_mark"). Theme-overridable with embedded fallback -- the SAME disk-override +
-    // baked-default semantics as the BDM_ICON..START_ICON loop above: a disk theme's fav.png /
-    // fav_mark.png / L3.png / R3.png win; the baked glyphs fill only what the theme does not ship
-    // (and nothing when use_default=0). This loop previously passed themePath=NULL + useDefault=1,
-    // so a disk theme's fav.png was never even probed and the baked icon always drew (#213).
-    // thmLoadResource is synchronous here, so the baked glyph can never flash ahead of the theme's
-    // own file.
-    for (i = L3_ICON; i <= FAV_MARK; i++)
-        thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault);
-
-    // L1/R1 are used by the Settings peer-page footer. They are kept outside the L3..FAV_MARK
-    // range so the existing texture IDs and theme loading range remain stable.
-    thmLoadResource(&newT->textures[L1_ICON], L1_ICON, themePath, GS_PSM_CT32, newT->useDefault);
-    thmLoadResource(&newT->textures[R1_ICON], R1_ICON, themePath, GS_PSM_CT32, newT->useDefault);
-
-    // glyph_set=theme|builtin|standard|white (RIPPS2 build 90): the glyphs this theme draws. Settings > Interface >
-    // Button Glyphs overrides it.
+    // Parse glyph_set, hints and badge_set before loading icons so same-theme view switches can reuse
+    // curT's already-decoded icon/glyph/wallpaper textures without re-decoding ~40 PNGs on the GUI thread.
     {
         const char *glyphSet = NULL;
         newT->glyphSetDef = configGetStr(themeConfig, "glyph_set", &glyphSet) ? thmGlyphSetParse(glyphSet) : GLYPH_SET_THEME;
         newT->glyphSetLoaded = GLYPH_SET_THEME;
         snprintf(newT->glyphPath, sizeof(newT->glyphPath), "%s", themePath != NULL ? themePath : "");
-        if (thmGlyphSetFor(newT->glyphSetDef) != GLYPH_SET_THEME)
-            thmGlyphSetLoad(newT, thmGlyphSetFor(newT->glyphSetDef), 0); // never drawn yet: no VRAM to drop
     }
-
-    // The hint bar (RIPPS2 build 90): hints_hide=star,view hints_order=run,info,menu hints_labels=0|1
-    // hints_layout=row|column hints_spacing=28 (12 to 96)
     {
         const char *v = NULL;
         int hidden[THM_HINT_COUNT], n, k;
@@ -1793,23 +1726,96 @@ static int thmLoad(const char *themePath)
         newT->coverBand = configGetInt(themeConfig, "cover_ps2_band", &k) && k >= 0 && k <= 40 ? k : 11;
     }
 
-    // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode and Players) are
-    // decoded lazily in thmGetTexture() for the built-in theme (!themePath). Disk themes
-    // opting into badge_set still load eagerly here on the loader thread so thmGetTexture()
-    // never blocks the GUI thread on disk I/O.
-    if (themePath && newT->badgeSet) {
-        for (i = ELF_FORMAT; i <= VMODE_PAL; i++)
-            thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, 1);
-        for (i = PLAYERS_1; i <= PLAYERS_4; i++)
-            thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, 1);
-    }
+    newT->useSettingsBg = (themePath != NULL && configGetInt(themeConfig, "use_settings_bg", &intValue) && intValue) ? 1 : 0;
 
-    // Optional settings/menu background (guiDrawBGSettings draws it instead of the plasma).
-    // Theme-supplied only for now: a disk theme opts in with use_settings_bg=1 and ships its
-    // own settings_bg.png. No embedded default yet (internalDefault[SETTINGS_BG] is NULL), so
-    // the built-in <OPL>/<Coverflow> themes leave the slot empty and keep the plasma.
-    if (themePath) {
-        if (configGetInt(themeConfig, "use_settings_bg", &intValue) && intValue)
+    const bool canReuseTextures = reuseAssets && curT != NULL && !curT->isSplashOnly &&
+                                  curT->isBuiltin == newT->isBuiltin &&
+                                  curT->useDefault == newT->useDefault &&
+                                  curT->glyphSetDef == newT->glyphSetDef &&
+                                  curT->badgeSet == newT->badgeSet &&
+                                  curT->useSettingsBg == newT->useSettingsBg &&
+                                  (curT->loadingIcon != NULL) == (newT->loadingIcon != NULL) &&
+                                  !strcmp(curT->glyphPath, newT->glyphPath) &&
+                                  thmGlyphSetFor(newT->glyphSetDef) == curT->glyphSetLoaded;
+
+    if (!canReuseTextures) {
+        // LOGO, loaded here to avoid flickering during startup with device in AUTO + theme set
+        thmLoadBootLogos(newT);
+
+        // Keep the theme's busy icon when it has a drawable animation.
+        newT->loadingIconCount = 0;
+        if (newT->loadingIcon) {
+            const char *themePath_temp = themePath;
+            int customBusy = 0;
+            for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+                if (thmLoadResource(&newT->textures[i], i, themePath_temp, GS_PSM_CT32, newT->useDefault) >= 0)
+                    customBusy = 1;
+                else {
+                    if (customBusy)
+                        break;
+                    else
+                        themePath_temp = NULL;
+                }
+            }
+            // Count only the contiguous drawable frames, not failed texture loads.
+            for (int id = LOAD0_ICON; id < i && newT->textures[id].Mem != NULL; id++)
+                newT->loadingIconCount++;
+        }
+
+        // Handoff must remain visible even if the theme omits LoadingIcon or disables default pictures.
+        // Load the embedded frames now, not while tearing down devices. The theme owns these slots as usual.
+        if (newT->loadingIconCount == 0) {
+            newT->loadingIconHandoffOnly = true;
+            for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+                if (newT->textures[i].Mem != NULL)
+                    rmReleaseTexture(&newT->textures[i]);
+                memset(&newT->textures[i], 0, sizeof(newT->textures[i]));
+            }
+            for (i = LOAD0_ICON; i <= LOAD7_ICON; i++) {
+                if (texLoadInternal(&newT->textures[i], i) < 0 || newT->textures[i].Mem == NULL)
+                    break;
+                newT->loadingIconCount++;
+            }
+        }
+
+        // Customizable icons
+        int customIndex = 0, customIndexCount = 0;
+        for (i = BDM_ICON; i <= START_ICON; i++) {
+            if (thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault) >= 0 && i == INDEX_0)
+                customIndex = 1;
+        }
+        for (i = INDEX2_0; i <= INDEX4_3; i++) {
+            if (thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault) >= 0)
+                customIndexCount = 1;
+        }
+        // A theme with its own five-dot BdmIndex pictures but none for fewer devices keeps its five dots by
+        // slot, so its style is not mixed with the built-in dots (belomaxorka / YAOPL f84b227d).
+        newT->bdmIndexFixed = customIndex && !customIndexCount;
+
+        thmLoadResource(&newT->textures[UDPFS_ICON], UDPFS_ICON, themePath, GS_PSM_CT32, newT->useDefault);
+
+        for (i = L3_ICON; i <= FAV_MARK; i++)
+            thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, newT->useDefault);
+
+        thmLoadResource(&newT->textures[L1_ICON], L1_ICON, themePath, GS_PSM_CT32, newT->useDefault);
+        thmLoadResource(&newT->textures[R1_ICON], R1_ICON, themePath, GS_PSM_CT32, newT->useDefault);
+
+        if (thmGlyphSetFor(newT->glyphSetDef) != GLYPH_SET_THEME)
+            thmGlyphSetLoad(newT, thmGlyphSetFor(newT->glyphSetDef), 0); // never drawn yet: no VRAM to drop
+
+        // Embedded attribute glyphs (#Format/#Media/Aspect/Rating/Scan/Vmode and Players) are
+        // decoded lazily in thmGetTexture() for the built-in theme (!themePath). Disk themes
+        // opting into badge_set still load eagerly here on the loader thread so thmGetTexture()
+        // never blocks the GUI thread on disk I/O.
+        if (themePath && newT->badgeSet) {
+            for (i = ELF_FORMAT; i <= VMODE_PAL; i++)
+                thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, 1);
+            for (i = PLAYERS_1; i <= PLAYERS_4; i++)
+                thmLoadResource(&newT->textures[i], i, themePath, GS_PSM_CT32, 1);
+        }
+
+        // Optional settings/menu background (guiDrawBGSettings draws it instead of the plasma).
+        if (newT->useSettingsBg)
             thmLoadResource(&newT->textures[SETTINGS_BG], SETTINGS_BG, themePath, GS_PSM_CT32, 0);
     }
 
@@ -1839,8 +1845,26 @@ static int thmLoad(const char *themePath)
     // pixels stay allocated until that frame is retired (rmReleaseTexture), so its picture stays on screen until the
     // new theme's first frame replaces it. Flipping to an empty frame here left HIRES black for the
     // whole load.
-    if (curT != NULL)
+    if (curT != NULL) {
+        if (canReuseWallpaper) {
+            newT->wallpaper = curT->wallpaper;
+            curT->wallpaper = NULL;
+        }
+        if (canReuseTextures) {
+            for (i = 0; i < TEXTURES_COUNT; i++) {
+                if (curT->textures[i].Mem != NULL)
+                    rmUnloadTexture(&curT->textures[i]);
+            }
+            memcpy(newT->textures, curT->textures, sizeof(newT->textures));
+            memset(curT->textures, 0, sizeof(curT->textures));
+            newT->logoFrameCount = curT->logoFrameCount;
+            newT->loadingIconCount = curT->loadingIconCount;
+            newT->loadingIconHandoffOnly = curT->loadingIconHandoffOnly;
+            newT->bdmIndexFixed = curT->bdmIndexFixed;
+            newT->glyphSetLoaded = curT->glyphSetLoaded;
+        }
         gridReleaseGlyphs();
+    }
     gTheme = newT;
     loadedFontSize = gFontSize;
     loadedShowTemperature = gShowTemperature;
@@ -2195,7 +2219,10 @@ static int thmSetViewLocked(int view)
     int target = (view >= 0 && (gTheme->viewMask & (1u << view))) ? view : gTheme->defaultView;
     if (target == gTheme->view && !thmGridShapeChanged())
         return 0;
-    if (!gCatalog.setGuiValueLocked(gCatalog.guiValue(), 1)) {
+    thmReuseAssetsOnLoad = !gTheme->isSplashOnly;
+    int ok = gCatalog.setGuiValueLocked(gCatalog.guiValue(), 1);
+    thmReuseAssetsOnLoad = false;
+    if (!ok) {
         gThemeViewRequest = previous; // abandoned load (#120): the old view is still on screen
         return 0;
     }
@@ -2257,22 +2284,31 @@ int thmCanCycleView(void)
     return (gTheme->viewMask & ((1u << THM_VIEW_COVERFLOW) | (1u << THM_VIEW_GRID))) != 0;
 }
 
-int thmCycleView(void)
+int thmCycleView(void (*beforeChange)(int reload), int *reloadedOut)
 {
     raii::SemaLock lock(thmSwitchSema);
+    *reloadedOut = 0;
     if (gTheme == NULL)
         return 0;
     // Coverflow (3) and Coverflow (5) are two stops of one theme view: the count is read at draw time, so
     // moving between them needs no reload.
     int covers = gCoverflowCount, compact = gGridCompact;
     int v = thmViewCycleNext(gTheme->viewMask, gTheme->view, &covers, &compact);
-    if (v == gTheme->view && compact == gGridCompact) {
+    // A Grid view can inherit a layout with no Grid element. Skip the
+    // meaningless compact stop, otherwise Hold L3 fades to the same layout.
+    if (v == gTheme->view && !gTheme->grid && compact != gGridCompact)
+        v = thmViewCycleNext(gTheme->viewMask, v, &covers, &compact);
+    if (v == gTheme->view && (compact == gGridCompact || !gTheme->grid)) {
         if (covers == gCoverflowCount)
             return 0; // the theme offers a single view
+        beforeChange(0);
         gCoverflowCount = covers;
         return 1;
     }
-    // A new view, or Grid <-> Grid (7x2): thmSetViewLocked reloads for either.
+    // Reload path: still holding thmSwitchSema so gTheme cannot be replaced between fade-out and reload.
+    // Lock order: thmSwitchSema -> guiLock (taken per frame during the fade).
+    *reloadedOut = 1;
+    beforeChange(1);
     int previousCovers = gCoverflowCount, previousCompact = gGridCompact;
     gCoverflowCount = covers;
     gGridCompact = compact;

@@ -17,6 +17,9 @@ bgmSourceSeek, bgmSourceTell and bgmSourceClose on the host against a model of t
 checks that the music arrives whole and in order wherever the descriptor dies, that the real end of
 the file is still the end of the stream, that no descriptor is left open on the card, and that a
 file that is gone for good gives up in bounded time.
+
+Part 3 compiles bgmDecode and checks that it gives ov_read()'s samples. ov_read() rounds them in double precision, which
+the EE only has in software, and the covers load in the processor time that the menu and the music leave over.
 """
 from pathlib import Path
 import re
@@ -562,9 +565,80 @@ def run_source_harness():
 
 run_source_harness()
 
+DECODE = r'''
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+typedef short s16;
+enum { OV_HOLE = -3 };
+struct vorbis_info { int channels; };
+struct OggVorbis_File { vorbis_info info; std::vector<float> samples[2]; size_t at; int error; };
+static vorbis_info *ov_info(OggVorbis_File *file, int) { return &file->info; }
+static long ov_read_float(OggVorbis_File *file, float ***pcm, int length, int *)
+{
+    static float *channel[2];
+    if (file->error)
+        return file->error;
+    const int left = file->samples[0].size() - file->at, n = length < left ? length : left;
+    for (int c = 0; c < file->info.channels; c++)
+        channel[c] = file->samples[c].data() + file->at;
+    file->at += n;
+    *pcm = channel;
+    return n;
+}
+@DECODE@
+static int ovRead(float x) // what ov_read() makes of a sample
+{
+    const double v = std::floor(x * 32768.0 + 0.5);
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : (int)v;
+}
+int main()
+{
+    OggVorbis_File file{{2}, {}, 0, 0};
+    for (int i = -40000; i <= 40000; i++) { // every value a sample can have and some too loud; the other side in between them
+        file.samples[0].push_back(i / 32768.0f);
+        file.samples[1].push_back((i + 0.3f) / -32768.0f);
+    }
+    s16 out[1024];
+    size_t n = 0;
+    for (int bytes; (bytes = bgmDecode(&file, 2, reinterpret_cast<char *>(out), sizeof(out))) != 0;) {
+        assert(bytes > 0 && bytes <= (int)sizeof(out) && bytes % 4 == 0);
+        for (int i = 0; i < bytes / 4; i++, n++)
+            assert(out[i * 2] == ovRead(file.samples[0][n]) && out[i * 2 + 1] == ovRead(file.samples[1][n]));
+    }
+    assert(n == file.samples[0].size());
+    // A mono piece inside a stereo track fills both sides; the errors come through as they are.
+    file.info.channels = 1;
+    file.at = 40000 + 1234;
+    assert(bgmDecode(&file, 2, reinterpret_cast<char *>(out), 8) == 8 && out[0] == 1234 && out[1] == 1234 && out[2] == 1235 && out[3] == 1235);
+    file.error = OV_HOLE;
+    assert(bgmDecode(&file, 2, reinterpret_cast<char *>(out), sizeof(out)) == OV_HOLE);
+    return 0;
+}
+'''
+
+
+def run_decode_harness():
+    decode = function_text(sound, 'static int bgmDecode(')
+    if decode is None or 'ov_read(' in function_text(sound, 'void BgmPlayer::ioThreadMain('):
+        failures.append('src/core/bgm.cpp: the decoder thread must use bgmDecode(), not ov_read()')
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        src, exe = Path(tmp) / 'decode.cpp', Path(tmp) / 'decode'
+        src.write_text(DECODE.replace('@DECODE@', decode))
+        subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-o', str(exe), str(src)], check=True)
+        result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60)
+        if result.returncode != 0:
+            failures.append('bgmDecode does not give the samples of ov_read():\n%s' % result.stderr)
+
+
+run_decode_harness()
+
 if failures:
     print('BGM source checks FAILED:')
     for failure in failures:
         print(' - ' + failure)
     sys.exit(1)
-print('bgm source: the music survives a lost descriptor and still ends where the file ends; a top-bit serial is fixed as it is read')
+print('bgm source: the music survives a lost descriptor and still ends where the file ends; a top-bit serial is fixed as it is read;\n'
+      'the decoder gives the samples of ov_read() without its software maths')

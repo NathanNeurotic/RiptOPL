@@ -279,6 +279,8 @@ enum UI_ITEMS {
     NARGS_EXTRA,
     NARGS_DBC,
     NARGS_LOGO,
+    NARGS_DEV9,
+    NARGS_LOG_UDP,
 
     COMPAT_DMA = 100,
     COMPAT_ALTSTARTUP,
@@ -361,6 +363,7 @@ enum UI_ITEMS {
     UICFG_COVER_ART,
     UICFG_PS1_ART_NAMING,
     UICFG_APPS_ART_SOURCE,
+    UICFG_APPS_HIDE_MULTIDISC,
     UICFG_SEL_COLOR, // Selection: Colored, Cursor, Highlight -- kept in SEL_STYLE_* bit order
     UICFG_SEL_CURSOR,
     UICFG_SEL_HIGHLIGHT,
