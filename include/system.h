@@ -86,6 +86,8 @@ typedef struct neutrino_smb_args
 // With nfsExport (Network Protocol NFS, ps2max32/neutrino PR #240): the same for config/bsd-nfs.toml
 // and nfs_ioman.irx / nfs_fhi.irx, which take export= in place of the login; args' login is unused.
 int sysNeutrinoSmbPreflight(const char *neutrinoPath, const neutrino_smb_args_t *args, const char *nfsExport);
+// 1 = Neutrino can save to this VMC on the SMB share: it writes over SMB, and the card opens for writing.
+int sysNeutrinoSmbVmcWritable(const char *neutrinoPath, const char *extraArgs, const char *card);
 
 // Compose the exact launch argv while the GUI is still live. Refuses a launch that would exceed
 // the 14-entry or 256-byte ExecPS2 budget, with a visible warning instead of dropping arguments.

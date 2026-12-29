@@ -240,7 +240,9 @@ Contributor:
     Launchstation's Crystal theme (`src/dash_bg.c`, BSD Zero Clause License). The
     seamless timing and launch convergence are implemented for RiptOPL's renderer.
 
-  - matcxz - the README navigation and collapsible sections contribution (PR #855).
+  - matcxz - the README navigation and collapsible sections contribution (PR #855), and writing
+    over SMB in Neutrino (https://github.com/ps2max32/neutrino/pull/297), which lets a Neutrino
+    game keep its virtual memory card on an SMB share (#923).
 
   - Joivsami - the "Fake DS4 Workaround" option, which starts non-official DualShock 4 pads
     the way a PC does, in the OPL menu and in PADEMU.

@@ -1300,7 +1300,7 @@ void EthSource::launchCue(item_list_t *itemList, const char *cueName, config_set
 
 // SMB through Neutrino (-bsd=smb -dvd=smb:<path>, ps2max32/neutrino PR #236 by Ronnie Sahlberg).
 // SMB follows the global core unless the game overrides it. Neutrino has limits the OPL core
-// does not (port 445, its own SMB 3.0 connection, read-only, no VMC on the share). Each limit
+// does not (port 445, its own SMB 3.0 connection, no VMC on the share before its PR #297). Each limit
 // is checked here, before anything is prepared, and a miss says why and returns 0: the caller goes on
 // with the OPL core. 1 = handled (handed off to Neutrino, or the user backed out of a dialog).
 // NFS (-bsd=nfs -dvd=nfs:<path>, ps2max32/neutrino PR #240) is the same, with nfs_cdvdman as its OPL core.
@@ -1416,14 +1416,18 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
             host::ui().warning(_l(_STR_NEUTRINO_SMB_PORT_WARN), NEUTRINO_FALLBACK_WARNING);
         }
     }
-    // smb_ioman/smb_fhi (nfs_ioman/nfs_fhi) are read-only: a VMC on the share cannot be written. The player
-    // chooses: start Neutrino without the VMC, or go back to the menu. The core is never switched. With no menu
-    // to ask (autolaunch) it starts. With NFS Writes Off there is no VMC to keep.
+    // A VMC on the share stays when Neutrino can write it. An older Neutrino can't, nor can any over NFS
+    // (nfs_ioman/nfs_fhi are read-only). Then the player chooses: start Neutrino without the VMC, or go back to the
+    // menu. The core is never switched. With no menu to ask (autolaunch) it starts. With NFS Writes Off there is
+    // no VMC to keep.
+    char neutrinoExtraArgs[256] = "";
+    configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
     if (itemList->flags & MODE_FLAG_READ_ONLY)
         LOG("[NEUTRINO] VMC not used: NFS Writes is Off\n");
     else
         sbBuildVmcNeutrinoArgs(configSet, gEthSupport.prefix(), &neutrinoVmc);
-    if (neutrinoVmc.arg[0][0] || neutrinoVmc.arg[1][0]) {
+    if (neutrinoVmc.arg[0][0] &&
+        (nfs || !sysNeutrinoSmbVmcWritable(neutrinoPath, neutrinoExtraArgs, strchr(neutrinoVmc.arg[0], '=') + 1))) {
         if (host::ui().active() && !host::ui().confirmId(_STR_NEUTRINO_NET_VMC_WARN, NULL))
             return 1; // back to the menu: nothing has been started or torn down yet
         memset(&neutrinoVmc, 0, sizeof(neutrinoVmc));
@@ -1461,9 +1465,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
             close(fd);
         }
     }
-    char neutrinoExtraArgs[256] = "";
     int neutrinoVideo = gNeutrinoVideoDefault, neutrinoGsmComp = gNeutrinoGsmCompDefault;
-    configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_VIDEO, &neutrinoVideo);
     configGetInt(configSet, CONFIG_ITEM_NEUTRINO_GSMCOMP, &neutrinoGsmComp);
 
@@ -1480,7 +1482,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
 
     sysNeutrinoWarnPadEmu(configSet);
     sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
-    mmceSendGameID(game->startup, neutrinoPath, 0, neutrinoExtraArgs);
+    mmceSendGameID(game->startup, neutrinoPath, neutrinoVmc.arg[0][0] ? 1 : 0, neutrinoExtraArgs);
 
     int neutrinoDevMode = host::app().pathToMode(neutrinoPath);
     char gameStartup[GAME_STARTUP_MAX + 1];
