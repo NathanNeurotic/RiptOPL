@@ -267,7 +267,8 @@ offered.</p>
 <li><b>USB, MX4SIO, exFAT HDD (BDM), and MMCE</b>: slot 1 VMC is passed to Neutrino via <code>-mc0=</code> and is supported on the normal Neutrino launch path.</li>
 <li><b>iLink</b>: the same <code>-mc0=massN:…</code> path is emitted, but the post-2692 iLink launch correction still needs hardware retest, so the complete launch-and-save path is not yet claimed as proven.</li>
 <li><b>UDPBD and UDPFS</b>: the network-backed path is emitted. For UDPFS the card is a file under the PC server's shared folder (<code>VMC/&lt;name&gt;.bin</code>) and the server must <b>not</b> run in read-only mode, or saves fail; consult the <a href="neutrino.html">Neutrino page</a> for the current hardware-validation status of each network backend.</li>
-<li><b>SMB and NFS</b>: not supported for Neutrino VMC (the game falls back to the OPL core when a VMC is configured on SMB or NFS).</li>
+<li><b>SMB</b>: the slot 1 VMC stays on the share and the game saves to it, with a Neutrino newer than v1.9.0-beta6 that can write over SMB. With an older one, or a read-only share or card, RiptOPL asks whether to start with the physical memory card or go back. Not tested on hardware.</li>
+<li><b>NFS</b>: not possible, because Neutrino only reads there. With <b>NFS Writes</b> On and a VMC set, RiptOPL asks the same question.</li>
 <li><b>Internal HDD (APA)</b>: not possible: Neutrino has no APA/pfs backing store to open the <code>.bin</code> from (the game itself streams from raw APA via <code>-bsd=ata -bsdfs=hdl</code>), and a VMC must live on the same device as the game (Neutrino loads exactly one backing-store driver per launch). The game boots with whatever card is physically present, and OPL shows a warning that the configured VMC was dropped. The OPL core honors the same VMC on HDD normally.</li>
 </ul>
 <p><b>Rules that follow from Neutrino's design:</b> the <code>.bin</code> must already exist:
