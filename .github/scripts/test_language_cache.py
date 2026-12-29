@@ -176,8 +176,75 @@ with tempfile.TemporaryDirectory() as directory:
     subprocess.run([str(p / "cache")], cwd=p, check=True)
 
 gui = (ROOT / "src/ui/guisettings.cpp").read_text()
-assert "(langID != previousID || guiLanguagePickAccepted) && lngNeedsLocalCopy(langID)" in gui
 assert "guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)" in gui
 assert "_STR_LANG_CACHE_FAILED" in gui and "_STR_LANG_CACHE_FONT_MISSING" in gui
 assert "lngCacheDir(gBootDir, dir, sizeof(dir))" in source
+
+# When the Language page offers the copy: the real page over a stubbed dialog.
+start = gui.index("static int guiLanguagePickPending;")
+page = gui[start:gui.index("\n}\n", gui.index("static int guiSettingsShowLanguage(")) + 3]
+offer = r"""
+#include <assert.h>
+#include <string.h>
+enum { UICFG_LANG = 1, LAUNCH_OSD_DEFAULTS_BUTTON, UIID_BTN_CANCEL, UIID_BTN_OK, DIA_RESULT_INDEX, CONFIG_OPL,
+       _STR_LANG_CACHE_ASK, _STR_LANG_CACHE_FONT_ASK, _STR_LANG_CACHE_FAILED, _STR_LANG_CACHE_FONT_MISSING,
+       _STR_ERR_LOADING_LANGFILE, LNG_CACHE_FAILED, LNG_CACHE_OK, LNG_CACHE_FONT_MISSING };
+#define CONFIG_OPL_LANGUAGE "language_text"
+struct UIItem {};
+struct config_set_t {};
+static UIItem diaLanguageConfig[1];
+static config_set_t opl;
+static int active, picked, local, asked, copied, answer = 1; // the language in use, the page's pick
+struct Shell {
+    UIItem *compose(const UIItem **, int, void *, int, int, int) { return diaLanguageConfig; }
+    void setActiveDialog(void *) {} void beginDialog(UIItem *) {} void endDialog() {} void markSavePending() {}
+    int pageResult(int r) { return r; }
+} gSettingsShell;
+static int guiCancelKey() { return 1; } static int guiConfirmKey() { return 2; }
+static int key; static int getKeyOn(int k) { return key == k; }
+static void guiLock() {} static void guiUnlock() {}
+static const char *names[] = {"English", "German", "French", NULL};
+static char **lngGetGuiList() { return (char **)names; }
+static const char **guiCopyNameList(const char **) { return names; } static void guiFreeNameList(const char **) {}
+static int lngGetGuiValue() { return active; } static void lngHoldPick() {}
+static void diaSetEnum(UIItem *, int, const char **) {} static void diaSetInt(UIItem *, int, int v) { picked = v; }
+static void diaGetInt(UIItem *, int, int *v) { *v = picked; }
+static int pick = -1, confirm; // what the visit does: step to a language (or step back), press Cross on it
+static int diaExecuteDialog(UIItem *, int, int, int (*updater)(int)) {
+    if (pick >= 0) { picked = pick; key = 0; updater(1); }
+    if (confirm) { key = 2; updater(0); }
+    return UIID_BTN_OK;
+}
+static void guiGameShowOSDLanguageConfig(int) {} static void menuReinitMainMenu() {}
+static void applyConfig(int, int id, int) { active = id; }
+static config_set_t *configGetByType(int) { return &opl; }
+static void configSetStr(config_set_t *, const char *, const char *) {}
+static int configGetStr(config_set_t *, const char *, const char **) { return 0; }
+static int lngNeedsLocalCopy(int id) { return id > 0 && !local; }
+static int lngLocalCopyHasFont(int) { return 0; }
+static int lngKeepLocalCopy(int, int) { copied++; return LNG_CACHE_OK; }
+static int _l(int id) { return id; }
+static int guiMsgBox(int text, int, void *) { asked += text == _STR_LANG_CACHE_ASK; return answer; }
+""" + page + r"""
+static int visit(int to, int press) { asked = 0; pick = to; confirm = press; guiSettingsShowLanguage(); return asked; }
+int main() {
+    // A language saved long ago and read from a server was never offered a copy: leaving the page offers it, once.
+    active = 1; answer = 0;
+    assert(visit(-1, 0) == 1 && copied == 0);
+    assert(visit(-1, 0) == 0);              // declined: a plain visit does not ask again
+    assert(visit(1, 1) == 1);               // picking it again does
+    answer = 1;
+    assert(visit(2, 1) == 1 && active == 2 && copied == 1); // so does a new one
+    local = 1;
+    assert(visit(1, 1) == 0 && visit(-1, 0) == 0);          // a language that is kept already is never asked about
+    local = 0;
+    assert(visit(0, 1) == 0 && active == 0);                // nor is English
+    return 0;
+}
+"""
+with tempfile.TemporaryDirectory() as directory:
+    p = Path(directory)
+    (p / "offer.cpp").write_text(offer)
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wno-unused-variable", str(p / "offer.cpp"), "-o", str(p / "offer")], check=True)
+    subprocess.run([str(p / "offer")], check=True)
 print("Language cache space, overwrite and failure checks passed")

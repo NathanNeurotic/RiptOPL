@@ -2970,10 +2970,14 @@ reshow_language:
                 gSettingsShell.markSavePending();
             }
         }
-        // Do not write simply because the user visited this page or changed OSD settings.
-        if (langID > 0 && lngGetGuiValue() == langID &&
-            (langID != previousID || guiLanguagePickAccepted) && lngNeedsLocalCopy(langID) &&
-            guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
+        // Offer the copy after a pick, and once in a session without one: a language that was saved before there
+        // was an offer is never picked again, and falls back to English when its server is off (#772).
+        static int offered;
+        const int offer = langID > 0 && lngGetGuiValue() == langID && lngNeedsLocalCopy(langID) &&
+                          (langID != previousID || guiLanguagePickAccepted || !offered);
+        if (offer)
+            offered = 1;
+        if (offer && guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
             // A supplied font can be much larger than the translation. Let the user choose text only.
             int copyFont = !lngLocalCopyHasFont(langID) || guiMsgBox(_l(_STR_LANG_CACHE_FONT_ASK), 1, NULL);
             int cached = lngKeepLocalCopy(langID, copyFont);
