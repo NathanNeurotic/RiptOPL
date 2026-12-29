@@ -23,6 +23,7 @@ constexpr int MODE_FLAG_NO_UPDATE = 4;
 struct item_list_t {};
 class GameSource {
 public:
+    enum { OMIT_DELETE = 1 };
     GameSource(short, char, unsigned char, int, int, unsigned);
     short mode;
     char appsPriority;
