@@ -1373,7 +1373,7 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
 
     sysNeutrinoWarnPadEmu(configSet);
-    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    sbNeutrinoAddHistory(game->startup);
     // MMCE cross-device game-id (#261): push the disc id to a present MMCE card before teardown frees
     // `game`. Neutrino path forwarded so a Neutrino launch protects the MMCE hand-off timing.
     mmceSendGameID(game->startup, neutrinoPath,

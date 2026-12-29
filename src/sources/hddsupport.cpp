@@ -2659,7 +2659,7 @@ static int hddTryNeutrinoLaunch(hdl_game_info_t *game, config_set_t *configSet)
     }
 
     // MMCE cross-device game-id (#261); HDD emits no -mc args (no APA/pfs backing store, above), mask 0.
-    sbNeutrinoAddHistory(game->startup, neutrinoPath, neutrinoExtraArgs);
+    sbNeutrinoAddHistory(game->startup);
     mmceSendGameID(game->startup, neutrinoPath, 0, neutrinoExtraArgs);
 
     // game->startup lives in gHddSupport.hdlGames / gAutoLaunchGame, freed below (deinitEx's itemCleanUp or the
@@ -2728,7 +2728,7 @@ static void hddLaunchDvrIso(int id, config_set_t *configSet)
     if (sysNeutrinoArgsPreflight("dvr", dvdPath, startup, compat, 0, neutrinoPath, args, video, gsmComp, 0, -1, NULL) < 0)
         return;
     sysNeutrinoWarnPadEmu(configSet);
-    sbNeutrinoAddHistory(startup, neutrinoPath, args);
+    sbNeutrinoAddHistory(startup);
     mmceSendGameID(startup, neutrinoPath, 0, args);
     int mode = host::app().pathToMode(neutrinoPath);
     host::app().deinitEx(sbNeutrinoDeinitException(neutrinoPath) | KEEP_DVR_MOUNTS_EXCEPTION, HDD_MODE, mode);

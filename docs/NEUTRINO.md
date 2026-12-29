@@ -45,7 +45,7 @@ compatibility must be verified separately. No experimental archive is
 silently substituted.
 
 The original-disc path can send an MMCE GameID notification when the disc ID
-is available and **Send GameID on Launch** (off by default) is enabled for a
+is available and **Send GameID on Launch** (Both by default) is enabled for a
 slot. Unavailable or VMC-assigned cards are skipped; a runtime on `mcN:` shows
 a non-blocking warning and still notifies the card. The launch does not wait for
 the card to switch. ESR does not know the GameID until Neutrino initializes the
@@ -172,10 +172,10 @@ A custom Neutrino path on the MMCE **mass-storage surface** (`mmceN:`) remains a
 switches its emulated memory-card GameID, so a cross-device HDD/USB game can still use MMCE-hosted
 Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
 
-Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different:
-a GameID or history-triggered switch can replace that memory-card view. RiptOPL shows a non-blocking
-warning rather than suppressing history or GameID; move Neutrino to `mmceN:` or another device (or
-disable GameID) if the launch fails.
+Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different: a switch would
+take away the files Neutrino still has to load. RiptOPL leaves that card as it is and says so, and the
+game saves to the card that holds Neutrino. Move Neutrino to `mmceN:` or another device to get the
+game's own card. A card that switches by itself when the PS2 history file changes can still do so.
 
 The on-screen row is only a preview. Selecting it opens the full-size path editor, so valid long
 paths are no longer limited to 31 characters.

@@ -127,7 +127,7 @@ static void mmceSleepReadingStart(int us, int *latch)
     }
 }
 
-void MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/, int vmcSlotMask, const char *extraArgs)
+void MmceSupport::sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs)
 {
     int allowedMask = 0;
     if (gMMCEEnableGameID == MMCE_GAMEID_SLOT0)
@@ -164,6 +164,13 @@ void MmceSupport::sendGameID(const char *startup, const char * /*neutrinoPath*/,
         const int ping = fileXioDevctl(mmceDevice, 0x1, NULL, 0, NULL, 0);
         if (ping < 0) {
             diagLog("gameid %s (%s): ping failed %d", startup, mmceDevice, ping);
+            continue;
+        }
+        // A switch takes everything on mcN: away, and Neutrino still has to load its ELF, modules or VMC from there.
+        const char *mc = (slot == 0) ? "mc0:" : "mc1:";
+        if (((mcMask >> slot) & 1) || (neutrinoPath != NULL && !strncmp(neutrinoPath, mc, 4))) {
+            diagLog("gameid %s: Neutrino needs its files on %s", startup, mc);
+            host::ui().warning(_l(_STR_MMCE_GAMEID_NEUTRINO_SKIP), 6);
             continue;
         }
 
@@ -1459,7 +1466,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
             return;
         }
         sysNeutrinoWarnPadEmu(configSet);
-        sbNeutrinoAddHistory(mmceStartup, neutrinoPath, neutrinoExtraArgs);
+        sbNeutrinoAddHistory(mmceStartup);
         mmceSendGameID(game->startup, neutrinoPath,
                        (neutrinoVmc.arg[0][0] ? 1 : 0) | (neutrinoVmc.arg[1][0] ? 2 : 0), neutrinoExtraArgs);
         diagSaveBeforeLaunch();
