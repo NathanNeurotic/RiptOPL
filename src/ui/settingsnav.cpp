@@ -10,6 +10,7 @@
 
 #include "include/opl.h"
 #include "include/gui.h"
+#include "include/guiscreens.h"
 #include "include/guiint.h"
 #include "include/settingshell.h"
 #include "include/setui.h"
@@ -1213,6 +1214,10 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
                     hddDiscardOplHomeSelection();
                     shellActive_ = false;
                     savePending_ = 0;
+                    if (!menuHasVisibleItems()) {
+                        guiCancelDeferredSelectMenu();
+                        gScreens.setCurrent(GUI_SCREEN_MENU);
+                    }
                     navForget();
                     navClose();
                     return;

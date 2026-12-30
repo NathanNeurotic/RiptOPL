@@ -29,6 +29,7 @@ struct gui_update_t
         menu_item_t *menu;
         submenu_list_t **subMenu;
         bool preserveSelection; // late CFG title sort must keep the current row
+        bool requireShown;      // drop queued select if the page was hidden before it ran
     } menu;
 
     union
@@ -115,6 +116,7 @@ updates of the menu from another thread without stalls.
 int guiDeferUpdate(struct gui_update_t *op);
 
 void guiExecDeferredOps(void);
+void guiCancelDeferredSelectMenu(void);
 
 /** Allocates a new deffered operation */
 struct gui_update_t *guiOpCreate(gui_op_type_t type);
