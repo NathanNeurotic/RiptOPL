@@ -33,8 +33,8 @@ static struct MockConfig mock_cfg;
 
 static uintptr_t map_addr(uint32_t addr)
 {
-    assert(addr < sizeof(mock_ram));
-    return (uintptr_t)(mock_ram + addr);
+    assert(addr >= 0x00100000U && addr < 0x00100000U + sizeof(mock_ram));
+    return (uintptr_t)(mock_ram + (addr - 0x00100000U));
 }
 
 #define EE_PATCH_PTR(t, addr) ((t *)map_addr(addr))
@@ -57,7 +57,7 @@ static uint16_t read_u16_le(uint32_t off)
 
 int main(void)
 {
-    // 1. PCSX2 ElfObject::GetCRC() 32-bit little-endian word XOR (exact and tail-padded).
+    // 1. PCSX2 ElfObject::GetCRC() 32-bit little-endian word XOR: trailing 1..3 bytes are omitted.
     const uint8_t aligned[] = {
         0x7F, 'E', 'L', 'F',
         0x11, 0x22, 0x33, 0x44,
@@ -66,13 +66,13 @@ int main(void)
     const uint32_t expectedAligned = 0x464C457FU ^ 0x44332211U ^ 0xDDCCBBAAU;
     assert(pnachElfCrcBuffer(aligned, sizeof(aligned)) == expectedAligned);
 
-    // Streaming in 4-byte-aligned chunks followed by an unaligned tail matches one-shot.
+    // Streaming in 4-byte-aligned chunks matches one-shot.
     const uint8_t tailed[] = {
         0x7F, 'E', 'L', 'F',
         0x01, 0x02, 0x03, 0x04,
         0x55, 0x66,
     };
-    const uint32_t expectedTailed = 0x464C457FU ^ 0x04030201U ^ 0x00006655U;
+    const uint32_t expectedTailed = 0x464C457FU ^ 0x04030201U;
     assert(pnachElfCrcBuffer(tailed, sizeof(tailed)) == expectedTailed);
     uint32_t crc = pnachElfCrcInit();
     crc = pnachElfCrcUpdate(crc, tailed, 4);
@@ -87,19 +87,20 @@ int main(void)
         "# Hash comment\n"
         "\r\n"
         "gametitle=Example Multi-ELF Game\n"
-        "patch=0,EE,00123456,word,3C020010 // top-level section 0\r\n"
+        "patch=0,EE,00123454,word,3C020010 // top-level section 0\r\n"
         "patch=1,ee,0x20100000,byte,0x01\n"
         "[Widescreen 16:9]\r\n"
         "  patch=2,EE,00222220,short,1234\t// short alias\n"
         "patch=0,EE,00222224,le16,abcd\n"
         "[60 FPS] // comment on section header\n"
         "patch=1,Ee,00333330,le32,deadbeef\n"
+        "patch=3,EE,00100000,word,00000001\n"
         "patch=1,EE,D0123456,extended,00000001\n"
         "// Unsupported or malformed lines skipped cleanly:\n"
         "patch=1,IOP,00100000,word,00000000\n"
         "patch=1,EE,00100000,double,3FF0000000000000\n"
         "patch=1,EE,00100000,be32,00000001\n"
-        "patch=3,EE,00100000,word,00000001\n"
+        "patch=4,EE,00100000,word,00000001\n"
         "patch=1,EE,ZZZZ,word,00000001\n"
         "patch=1,EE,00100000,word,123456789\n"
         "patch=1,EE,00100000,word,00000001,extra\n";
@@ -110,14 +111,14 @@ int main(void)
     assert(written == 6);
     assert(stats.parsed == 6);
     assert(stats.sections == 2);
-    assert(stats.skipped == 8); // gametitle + 7 invalid/unsupported patch lines
+    assert(stats.skipped == 9); // gametitle, D-condition, and 7 invalid/unsupported lines
     assert(stats.truncated == 0);
 
     assert(out[0].place == PNACH_PLACE_BOOT && out[0].type == PNACH_TYPE_WORD && out[0].section == 0);
-    assert(out[0].addr == 0x00123456U && out[0].val == 0x3C020010U);
+    assert(out[0].addr == 0x00123454U && out[0].val == 0x3C020010U);
 
     assert(out[1].place == PNACH_PLACE_CONT && out[1].type == PNACH_TYPE_BYTE && out[1].section == 0);
-    assert(out[1].addr == 0x20100000U && out[1].val == 0x00000001U);
+    assert(out[1].addr == 0x00100000U && out[1].val == 0x00000001U);
 
     assert(out[2].place == PNACH_PLACE_BOTH && out[2].type == PNACH_TYPE_SHORT && out[2].section == 1);
     assert(out[2].addr == 0x00222220U && out[2].val == 0x00001234U);
@@ -128,8 +129,77 @@ int main(void)
     assert(out[4].place == PNACH_PLACE_CONT && out[4].type == PNACH_TYPE_WORD && out[4].section == 2);
     assert(out[4].addr == 0x00333330U && out[4].val == 0xDEADBEEFU);
 
-    assert(out[5].place == PNACH_PLACE_CONT && out[5].type == PNACH_TYPE_EXTENDED && out[5].section == 2);
-    assert(out[5].addr == 0xD0123456U && out[5].val == 0x00000001U);
+    assert(out[5].place == PNACH_PLACE_ENABLE && out[5].type == PNACH_TYPE_WORD && out[5].section == 2);
+    assert(out[5].addr == 0x00100000U && out[5].val == 0x00000001U);
+
+    // 2b. Extended codes: 0/1/2 are plain writes; D/E conditions skip guarded extended lines, reset on [section].
+    const char *extended =
+        "patch=1,EE,E0020001,extended,00100000\n"
+        "patch=1,EE,20100000,extended,00000001\n"
+        "patch=1,EE,20100004,extended,00000002\n"
+        "patch=1,EE,20100008,extended,00000003\n"
+        "patch=1,EE,D0100000,extended,00000001\n"
+        "patch=1,EE,10100000,extended,00000004\n"
+        "patch=1,EE,1010000C,extended,00000005\n"
+        "patch=1,EE,D0100000,extended,02000001\n"
+        "[Next Section]\n"
+        "patch=1,EE,0010000E,extended,00000006\n";
+    assert(pnachParseBuffer(extended, strlen(extended), out, 16, &stats) == 3 && stats.skipped == 6);
+    assert(out[0].type == PNACH_TYPE_WORD && out[0].addr == 0x00100008U && out[0].val == 3U);
+    assert(out[1].type == PNACH_TYPE_SHORT && out[1].addr == 0x0010000CU && out[1].val == 5U);
+    assert(out[2].type == PNACH_TYPE_BYTE && out[2].addr == 0x0010000EU && out[2].val == 6U);
+
+    // 2c. Low-memory safety: a section writing below 0x00100000 rolls back completely while safe sections stay.
+    const char *lowMem =
+        "[Safe Before]\n"
+        "patch=1,EE,00200000,word,11111111\n"
+        "[Code Cave]\n"
+        "patch=1,EE,00200004,word,08030000\n"
+        "patch=1,EE,200C0000,extended,27BDFFE0\n"
+        "patch=1,EE,00200008,word,22222222\n"
+        "[Safe After]\n"
+        "patch=1,EE,0020000C,word,33333333\n";
+    assert(pnachParseBuffer(lowMem, strlen(lowMem), out, 16, &stats) == 2);
+    assert(stats.parsed == 2 && stats.skipped == 3 && stats.truncated == 0);
+    assert(out[0].addr == 0x00200000U && out[0].val == 0x11111111U);
+    assert(out[1].addr == 0x0020000CU && out[1].val == 0x33333333U);
+
+    // 2d. Alignment, guarded low-memory, and unsupported extended opcodes each roll back their section.
+    const char *safety =
+        "[Bad Align Word]\n"
+        "patch=1,EE,00200000,word,11111111\n"
+        "patch=1,EE,00200001,word,22222222\n"
+        "[Bad Align Short]\n"
+        "patch=1,EE,00200004,word,33333333\n"
+        "patch=1,EE,00200003,short,4444\n"
+        "[Guarded Low Mem]\n"
+        "patch=1,EE,00200008,word,55555555\n"
+        "patch=1,EE,E0010001,extended,00100000\n"
+        "patch=1,EE,200C0000,extended,66666666\n"
+        "[Pointer Chain]\n"
+        "patch=1,EE,0020000C,word,77777777\n"
+        "patch=1,EE,60100000,extended,00000001\n"
+        "patch=1,EE,00000002,extended,00000010\n"
+        "[Guarded Slide]\n"
+        "patch=1,EE,E0010001,extended,00100000\n"
+        "patch=1,EE,40100000,extended,00000001\n"
+        "patch=1,EE,00100010,extended,00000000\n"
+        "[Nested Guards]\n"
+        "patch=1,EE,D0100000,extended,00001111\n"
+        "patch=1,EE,D0100002,extended,00002222\n"
+        "patch=1,EE,20100004,extended,33333333\n"
+        "patch=1,EE,D0100000,extended,00001111\n"
+        "patch=1,EE,E0020001,extended,00100000\n"
+        "patch=1,EE,20100008,extended,44444444\n"
+        "patch=1,EE,2010000C,extended,55555555\n"
+        "patch=1,EE,20200010,extended,88888888\n";
+    assert(pnachParseBuffer(safety, strlen(safety), out, 16, &stats) == 1);
+    assert(out[0].addr == 0x00200010U && out[0].val == 0x88888888U);
+
+    // pnachPackBlock refuses misaligned manual entries directly.
+    pnach_entry_t badManual = {0x00100001U, 0x11223344U, PNACH_PLACE_BOOT, PNACH_TYPE_WORD, 0, 0};
+    alignas(64) uint8_t badBlob[128];
+    assert(pnachPackBlock(badBlob, sizeof(badBlob), "SLUS_209.46", &badManual, 1) == 0);
 
     // 3. Capacity capping & truncation count.
     pnach_entry_t small[2];
@@ -140,14 +210,14 @@ int main(void)
 
     // 4. Binary blob packing and ee_core per-ELF matching & application (#454 Part 2).
     const char *elf1Pnach =
-        "patch=0,EE,00000100,word,CAFEBABE\n"
-        "patch=1,EE,00000104,word,BAD00001\n"   // continuous (place=1): must not be packed into boot blob
-        "patch=2,EE,00000110,short,1337\n"      // place=2 (both): must be packed
-        "patch=0,EE,00000120,byte,0000005A\n"
-        "patch=0,EE,00000130,extended,99887766\n"; // extended: ignored by boot blob packer
+        "patch=0,EE,00100100,word,CAFEBABE\n"
+        "patch=1,EE,00100104,word,600D0001\n"
+        "patch=2,EE,00100110,short,1337\n"
+        "patch=3,EE,00100120,byte,0000005A\n"
+        "patch=1,EE,20100130,extended,99887766\n";
     const char *elf2Pnach =
-        "patch=0,EE,00000200,word,DEADC0DE\n"
-        "patch=2,EE,00000210,byte,A5\n";
+        "patch=0,EE,00100200,word,DEADC0DE\n"
+        "patch=2,EE,00100210,byte,A5\n";
 
     pnach_entry_t e1[8], e2[8];
     int n1 = pnachParseBuffer(elf1Pnach, strlen(elf1Pnach), e1, 8, &stats);
@@ -168,13 +238,13 @@ int main(void)
     mock_cfg.pnachBlob = blob;
     memset(mock_ram, 0xCC, sizeof(mock_ram));
 
-    // Loading ELF 1 must apply only ELF 1's boot/both patches without touching ELF 2 or place=1 targets.
+    // Loading ELF 1 must apply ELF 1's places 0..3 and plain extended writes without touching ELF 2.
     apply_pnach_patches("cdrom0:\\SLUS_209.46;1");
     assert(read_u32_le(0x100) == 0xCAFEBABEU);
-    assert(read_u32_le(0x104) == 0xCCCCCCCCU);
+    assert(read_u32_le(0x104) == 0x600D0001U);
     assert(read_u16_le(0x110) == 0x1337U);
     assert(mock_ram[0x120] == 0x5AU);
-    assert(read_u32_le(0x130) == 0xCCCCCCCCU);
+    assert(read_u32_le(0x130) == 0x99887766U);
     assert(read_u32_le(0x200) == 0xCCCCCCCCU);
     assert(mock_ram[0x210] == 0xCCU);
 

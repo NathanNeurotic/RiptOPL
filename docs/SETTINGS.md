@@ -411,7 +411,10 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
   editions), the compatibility modes below, Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix,
   Neutrino Filesystem and Virtual Hard Drive ([guide](NEUTRINO.md#virtual-hard-drive)).
 * **Cheats**: PS2RD Cheat Engine and its mode, PS2RD Cheat Image (a prebuilt `.img` patch) and
-  PCSX2 `.pnach` patches.
+  PCSX2 `.pnach` patches (OPL core only; applies plain `byte`/`short`/`word` and `extended`
+  `0`/`1`/`2` writes for places `0`–`3` once at ELF load, applies all sections in a file together,
+  skips any section that writes below `0x00100000` so it cannot overwrite the game core, and uses
+  `<game ID>.pnach` on APA and HTTP).
 * **GSM**, **Controller Emulation**, **Controller Macros**, **OSD settings**,
   **Ember settings** and **VMC** each have their own page.
 
