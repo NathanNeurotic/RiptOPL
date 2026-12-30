@@ -184,10 +184,6 @@ int main(void)
         "patch=1,EE,E0010001,extended,00100000\n"
         "patch=1,EE,40100000,extended,00000001\n"
         "patch=1,EE,00100010,extended,00000000\n"
-        "[Guarded Bad Plain Word]\n"
-        "patch=1,EE,0020000C,word,77777777\n"
-        "patch=1,EE,D0100000,extended,00000001\n"
-        "patch=1,EE,00100001,word,12345678\n"
         "[Nested Guards]\n"
         "patch=1,EE,D0100000,extended,00001111\n"
         "patch=1,EE,D0100002,extended,00002222\n"
@@ -195,9 +191,7 @@ int main(void)
         "patch=1,EE,D0100000,extended,00001111\n"
         "patch=1,EE,E0020001,extended,00100000\n"
         "patch=1,EE,20100008,extended,44444444\n"
-        "patch=1,EE,0010000C,word,55555555\n"
-        "patch=1,EE,D0100000,extended,00000001\n"
-        "patch=1,EE,00100010,word,66666666\n"
+        "patch=1,EE,2010000C,extended,55555555\n"
         "patch=1,EE,20200010,extended,88888888\n";
     assert(pnachParseBuffer(safety, strlen(safety), out, 16, &stats) == 1);
     assert(out[0].addr == 0x00200010U && out[0].val == 0x88888888U);

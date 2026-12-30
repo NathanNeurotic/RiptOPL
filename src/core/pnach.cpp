@@ -234,15 +234,15 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
             }
 
             // Extended codes with top nibble 0/1/2 are plain byte/short/word writes.
-            // D/E conditionals skip the lines they guard (including nested D/E and plain types,
-            // while still checking guarded writes for protected/misaligned addresses); other
-            // extended opcodes (3..C, F) may span multiple records or be required by surrounding
-            // writes, so drop the section.
-            if (guarded > 0) {
-                guarded--;
-                int badGuarded = 0;
-                if (type == PNACH_TYPE_EXTENDED) {
-                    uint8_t extOp = (uint8_t)(addr >> 28);
+            // D/E conditionals skip the extended lines they guard (including nested D/E, matching
+            // PCSX2's handle_extended_t, while still checking guarded writes for protected/misaligned
+            // addresses); other extended opcodes (3..C, F) may span multiple records or be required
+            // by surrounding writes, so drop the section.
+            if (type == PNACH_TYPE_EXTENDED) {
+                uint8_t extOp = (uint8_t)(addr >> 28);
+                if (guarded > 0) {
+                    guarded--;
+                    int badGuarded = 0;
                     if (extOp == 0xEu || extOp == 0xDu) {
                         uint32_t inner = (extOp == 0xEu) ? ((addr >> 16) & 0xFFu) : (val >> 24);
                         if (inner == 0u)
@@ -254,24 +254,19 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
                     } else {
                         badGuarded = 1;
                     }
-                } else {
-                    badGuarded = pnachBadWrite(type, addr & PNACH_CORE_ADDR_MASK);
-                }
-                if (!sectionBad && badGuarded) {
-                    written = sectionStart;
-                    localStats.parsed -= sectionParsed;
-                    localStats.truncated -= sectionTrunc;
-                    localStats.skipped += sectionParsed + 1;
-                    sectionParsed = 0;
-                    sectionTrunc = 0;
-                    sectionBad = 1;
+                    if (!sectionBad && badGuarded) {
+                        written = sectionStart;
+                        localStats.parsed -= sectionParsed;
+                        localStats.truncated -= sectionTrunc;
+                        localStats.skipped += sectionParsed + 1;
+                        sectionParsed = 0;
+                        sectionTrunc = 0;
+                        sectionBad = 1;
+                        continue;
+                    }
+                    localStats.skipped++;
                     continue;
                 }
-                localStats.skipped++;
-                continue;
-            }
-            if (type == PNACH_TYPE_EXTENDED) {
-                uint8_t extOp = (uint8_t)(addr >> 28);
                 if (extOp == 0xEu || extOp == 0xDu) {
                     guarded = (extOp == 0xEu) ? ((addr >> 16) & 0xFFu) : (val >> 24);
                     if (guarded == 0u)
