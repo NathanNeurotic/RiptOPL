@@ -182,7 +182,7 @@ assert "gsOf(o)->ps1Size(o, &game, config)" in read("src/sources/favsupport.cpp"
 
 hdd = read("src/sources/hddsupport.cpp")
 assert "g->sizeMB = vcds[i].sizeMB;" in hdd
-scan = hdd[hdd.index('int n = cueScanDir(root, &cues);'):]
+scan = hdd[hdd.index('cueScanDir(root, &cues)'):]
 assert scan.index("cueGameSizeMB") > scan.index('fileXioUmount("pfs1:")'), "the Ember scan does not measure every row"
 assert "vcdScanOpenDir(dirPath, outList, 1)" in function(read("src/sources/vcdsupport.cpp"), "int vcdScanDirRoot(")
 resolve = function(hdd, "static u32 hddVcdResolveSize(")
