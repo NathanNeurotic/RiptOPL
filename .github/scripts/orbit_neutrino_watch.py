@@ -103,8 +103,14 @@ def neutrino_version(archive):
         return next((source.read(n).decode().strip() for n in source.namelist() if n.endswith("/neutrino/version.txt")), "")
 
 
-def major_minor(version):
-    return [int(number) for number in re.findall(r"\d+", version)[:2]]
+def neutrino_rank(version):
+    """Comparable version tuple for Neutrino version.txt: v1.9.0-beta5 < v1.9.0-beta6 < v1.9.0."""
+    m = re.match(r"v?(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc)(\d*))?(?:-(\d+)-g[0-9a-f]+)?", version.strip(), re.I)
+    if not m:
+        return ()
+    pre = m.group(4)
+    rank = {"alpha": 0, "beta": 1, "rc": 2}[pre.lower()] if pre else 3
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0), rank, int(m.group(5) or 0), int(m.group(6) or 0))
 
 
 def agent_snapshot_bytes(source):
@@ -171,7 +177,7 @@ def update(release, pin, old_archive, new_archive, agent_source, commit, root=RO
     if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
         raise SystemExit("No commit for tag " + release.get("tag_name", "?") + "; cannot pin its source.")
     neutrino = neutrino_version(new_archive)
-    if major_minor(neutrino) < major_minor(pin["neutrino"]):
+    if neutrino_rank(neutrino) < neutrino_rank(pin["neutrino"]):
         return "older-base", (release["tag_name"] + " is built on Neutrino " + neutrino + ", older than the pinned "
                               + pin["neutrino"] + ". Pin kept."), []
     candidate = new_pin(release, pin, asset, sha256, commit, neutrino)

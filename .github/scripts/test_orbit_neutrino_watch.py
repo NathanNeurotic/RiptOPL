@@ -116,12 +116,15 @@ class OrbitUpdateTests(unittest.TestCase):
 
     def test_older_neutrino_keeps_the_pin(self):
         before = self.snapshot()
-        self.pin["neutrino"] = "v1.9.0-beta5"
-        for older in ("v1.8.0-61-g7be8de2", "unknown"):
+        self.pin["neutrino"] = "v1.9.0-beta6"
+        for older in ("v1.9.0-beta5", "v1.8.0-61-g7be8de2", "unknown"):
             status, message, touched = self.update(self.archive("new.zip", elf=b"ELF v2 -ra=<file>", neutrino=older))
             self.assertEqual((status, touched), ("older-base", []), older)
             self.assertIn("Pin kept", message)
         self.assertEqual(self.snapshot(), before)
+        # Stable release on the same major.minor.patch advances past beta6.
+        status, _, _ = self.update(self.archive("stable.zip", elf=b"ELF v2 -ra=<file>", neutrino="v1.9.0"))
+        self.assertEqual(status, "updated")
 
     def test_changed_runtime_moves_the_pin_and_links(self):
         self.pin["note"] = "Built by us."
