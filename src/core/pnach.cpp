@@ -97,6 +97,17 @@ static int pnachParseType(const char *s, size_t len, uint8_t *out)
     return 0;
 }
 
+static int pnachBadWrite(uint8_t type, uint32_t ea)
+{
+    if (ea < 0x00100000u || ea >= 0x02000000u)
+        return 1;
+    if (type == PNACH_TYPE_WORD && (ea & 3u) != 0u)
+        return 1;
+    if (type == PNACH_TYPE_SHORT && (ea & 1u) != 0u)
+        return 1;
+    return 0;
+}
+
 uint32_t pnachElfCrcInit(void)
 {
     return 0U;
@@ -223,24 +234,46 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
             }
 
             // Extended codes with top nibble 0/1/2 are plain byte/short/word writes.
-            // Conditional and other extended opcodes are skipped along with the extended lines they guard.
+            // D/E conditionals skip the extended lines they guard (while still checking guarded
+            // plain writes for protected/misaligned addresses); other extended opcodes (3..C, F)
+            // may span multiple records or be required by surrounding writes, so drop the section.
             if (type == PNACH_TYPE_EXTENDED) {
                 uint8_t extOp = (uint8_t)(addr >> 28);
                 if (guarded > 0) {
                     guarded--;
+                    if (!sectionBad && extOp <= PNACH_TYPE_WORD &&
+                        pnachBadWrite(extOp, addr & PNACH_CORE_ADDR_MASK)) {
+                        written = sectionStart;
+                        localStats.parsed -= sectionParsed;
+                        localStats.truncated -= sectionTrunc;
+                        localStats.skipped += sectionParsed + 1;
+                        sectionParsed = 0;
+                        sectionTrunc = 0;
+                        sectionBad = 1;
+                        continue;
+                    }
+                    localStats.skipped++;
+                    continue;
+                }
+                if (extOp == 0xEu || extOp == 0xDu) {
+                    guarded = (extOp == 0xEu) ? ((addr >> 16) & 0xFFu) : (val >> 24);
+                    if (guarded == 0u)
+                        guarded = 1u;
                     localStats.skipped++;
                     continue;
                 }
                 if (extOp > PNACH_TYPE_WORD) {
-                    if (extOp == 0xEu)
-                        guarded = (addr >> 16) & 0xFFu;
-                    else if (extOp == 0xDu)
-                        guarded = val >> 24;
-                    else
-                        guarded = 1u;
-                    if (guarded == 0u)
-                        guarded = 1u;
-                    localStats.skipped++;
+                    if (!sectionBad) {
+                        written = sectionStart;
+                        localStats.parsed -= sectionParsed;
+                        localStats.truncated -= sectionTrunc;
+                        localStats.skipped += sectionParsed + 1;
+                        sectionParsed = 0;
+                        sectionTrunc = 0;
+                        sectionBad = 1;
+                    } else {
+                        localStats.skipped++;
+                    }
                     continue;
                 }
                 type = extOp;
@@ -253,9 +286,9 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
             }
 
             // Skip an entire section if any write targets protected low EE memory (< 0x00100000,
-            // where kernel, ee_core, and ModuleStorage live) or outside 32 MB EE RAM, so code caves
-            // are never applied or half-applied.
-            if (ea < 0x00100000u || ea >= 0x02000000u) {
+            // where kernel, ee_core, and ModuleStorage live), outside 32 MB EE RAM, or is
+            // misaligned for MIPS R5900 sw/sh, so code caves or faulting stores are never applied.
+            if (pnachBadWrite(type, ea)) {
                 written = sectionStart;
                 localStats.parsed -= sectionParsed;
                 localStats.truncated -= sectionTrunc;
@@ -330,7 +363,8 @@ size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_en
 
     uint32_t opCount = 0;
     for (int i = 0; i < count; i++) {
-        if (entries[i].type <= PNACH_TYPE_WORD)
+        if (entries[i].type <= PNACH_TYPE_WORD &&
+            !pnachBadWrite(entries[i].type, entries[i].addr & PNACH_CORE_ADDR_MASK))
             opCount++;
     }
     if (opCount == 0 || opCount > 0xFFFFu)
@@ -349,8 +383,9 @@ size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_en
 
     uint32_t *ops = &out[1u + nameWords];
     for (int i = 0; i < count; i++) {
-        if (entries[i].type <= PNACH_TYPE_WORD) {
-            *ops++ = PNACH_CORE_PACK_ADDR(PNACH_TYPE_WORD - entries[i].type, entries[i].addr);
+        uint32_t ea = entries[i].addr & PNACH_CORE_ADDR_MASK;
+        if (entries[i].type <= PNACH_TYPE_WORD && !pnachBadWrite(entries[i].type, ea)) {
+            *ops++ = PNACH_CORE_PACK_ADDR(PNACH_TYPE_WORD - entries[i].type, ea);
             *ops++ = entries[i].val;
         }
     }

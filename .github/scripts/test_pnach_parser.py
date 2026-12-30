@@ -87,7 +87,7 @@ int main(void)
         "# Hash comment\n"
         "\r\n"
         "gametitle=Example Multi-ELF Game\n"
-        "patch=0,EE,00123456,word,3C020010 // top-level section 0\r\n"
+        "patch=0,EE,00123454,word,3C020010 // top-level section 0\r\n"
         "patch=1,ee,0x20100000,byte,0x01\n"
         "[Widescreen 16:9]\r\n"
         "  patch=2,EE,00222220,short,1234\t// short alias\n"
@@ -115,7 +115,7 @@ int main(void)
     assert(stats.truncated == 0);
 
     assert(out[0].place == PNACH_PLACE_BOOT && out[0].type == PNACH_TYPE_WORD && out[0].section == 0);
-    assert(out[0].addr == 0x00123456U && out[0].val == 0x3C020010U);
+    assert(out[0].addr == 0x00123454U && out[0].val == 0x3C020010U);
 
     assert(out[1].place == PNACH_PLACE_CONT && out[1].type == PNACH_TYPE_BYTE && out[1].section == 0);
     assert(out[1].addr == 0x00100000U && out[1].val == 0x00000001U);
@@ -163,6 +163,32 @@ int main(void)
     assert(stats.parsed == 2 && stats.skipped == 3 && stats.truncated == 0);
     assert(out[0].addr == 0x00200000U && out[0].val == 0x11111111U);
     assert(out[1].addr == 0x0020000CU && out[1].val == 0x33333333U);
+
+    // 2d. Alignment, guarded low-memory, and unsupported extended opcodes each roll back their section.
+    const char *safety =
+        "[Bad Align Word]\n"
+        "patch=1,EE,00200000,word,11111111\n"
+        "patch=1,EE,00200001,word,22222222\n"
+        "[Bad Align Short]\n"
+        "patch=1,EE,00200004,word,33333333\n"
+        "patch=1,EE,00200003,short,4444\n"
+        "[Guarded Low Mem]\n"
+        "patch=1,EE,00200008,word,55555555\n"
+        "patch=1,EE,E0010001,extended,00100000\n"
+        "patch=1,EE,200C0000,extended,66666666\n"
+        "[Pointer Chain]\n"
+        "patch=1,EE,0020000C,word,77777777\n"
+        "patch=1,EE,60100000,extended,00000001\n"
+        "patch=1,EE,00000002,extended,00000010\n"
+        "[Good Final]\n"
+        "patch=1,EE,00200010,word,88888888\n";
+    assert(pnachParseBuffer(safety, strlen(safety), out, 16, &stats) == 1);
+    assert(out[0].addr == 0x00200010U && out[0].val == 0x88888888U);
+
+    // pnachPackBlock refuses misaligned manual entries directly.
+    pnach_entry_t badManual = {0x00100001U, 0x11223344U, PNACH_PLACE_BOOT, PNACH_TYPE_WORD, 0, 0};
+    alignas(64) uint8_t badBlob[128];
+    assert(pnachPackBlock(badBlob, sizeof(badBlob), "SLUS_209.46", &badManual, 1) == 0);
 
     // 3. Capacity capping & truncation count.
     pnach_entry_t small[2];
