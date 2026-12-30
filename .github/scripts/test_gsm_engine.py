@@ -41,8 +41,28 @@ assert re.search(r"dsll32\s+\$a1,\s*\$a1,\s*0", hsw) and re.search(r"dsrl32\s+\$
 )
 
 nwr = section("not_wanted_reg:", "ignore:")
-for op in ("sb", "sh", "sw", "sd", "sq"):
-    assert re.search(rf"\b{op}\s+\$a1,\s*0\(\$a3\)", nwr), f"not_wanted_reg missing {op} store"
-assert re.search(r"lq\s+\$a1,\s*0\(\$t9\)", nwr), "not_wanted_reg must load 128-bit value with lq for sq"
+dispatch = nwr[:nwr.index("do_store_sw:")]
+assert re.search(r"sd\s+\$a1,\s*0\(\$a3\)", dispatch), "not_wanted_reg default path missing sd store"
+
+selectors = dict(
+    re.findall(
+        r"addiu\s+\$v1,\s*\$t8,\s*(-0x[0-9A-Fa-f]+)\s*(?:#[^\n]*)?\n\s*beqz\s+\$v1,\s*(\w+)",
+        dispatch,
+    )
+)
+blocks = {}
+for m in re.finditer(r"(do_store_\w+):\n([\s\S]*?)(?=\ndo_store_\w+:|\Z)", nwr):
+    blocks[m.group(1)] = m.group(2)
+
+expected = (
+    ("-0xAC", r"\bsw\s+\$a1,\s*0\(\$a3\)"),
+    ("-0x7C", r"\blq\s+\$a1,\s*0\(\$t9\)[\s\S]*\bsq\s+\$a1,\s*0\(\$a3\)"),
+    ("-0xA4", r"\bsh\s+\$a1,\s*0\(\$a3\)"),
+    ("-0xA0", r"\bsb\s+\$a1,\s*0\(\$a3\)"),
+)
+for imm, pat in expected:
+    label = selectors.get(imm)
+    assert label in blocks, f"missing selector or target block for {imm}"
+    assert re.search(pat, blocks[label]), f"{imm} -> {label} does not emit expected store"
 
 print("PASS: gsm_engine.S sign-extension, BD_t2 mask, and store-width preservation verified")
