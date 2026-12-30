@@ -2318,6 +2318,7 @@ static int guiShowControllerConfig(void)
     diaSetEnum(diaControllerConfig, CFG_YSENSITIVITY, sensitivity);
 
     diaSetInt(diaControllerConfig, UICFG_SCROLL, gScrollSpeed);
+    diaSetInt(diaControllerConfig, CFG_LETTER_MENU_STAYS, gLetterMenuStays);
     diaSetInt(diaControllerConfig, CFG_SELECTBUTTON, gSelectButton == KEY_CIRCLE ? 0 : 1);
     diaSetInt(diaControllerConfig, CFG_XSENSITIVITY, gXSensitivity);
     diaSetInt(diaControllerConfig, CFG_YSENSITIVITY, gYSensitivity);
@@ -2329,6 +2330,7 @@ reshow_controller:
     result = diaExecuteDialog(diaControllerConfig, -1, 1, NULL);
     if (result) {
         diaGetInt(diaControllerConfig, UICFG_SCROLL, &gScrollSpeed);
+        diaGetInt(diaControllerConfig, CFG_LETTER_MENU_STAYS, &gLetterMenuStays);
         diaGetInt(diaControllerConfig, CFG_XSENSITIVITY, &gXSensitivity);
         diaGetInt(diaControllerConfig, CFG_YSENSITIVITY, &gYSensitivity);
         diaGetInt(diaControllerConfig, CFG_RUMBLE, &gEnableRumble);

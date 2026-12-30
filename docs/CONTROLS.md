@@ -65,6 +65,9 @@ hold the button, at the [Scrolling Speed](SETTINGS.md#controller) of the lists; 
 on the letter it started from, it stays where it is. A tag in front, such as the `[APP]` of an app, does not count. The list
 is sorted by tag first, so the letters start again with each tag.
 
+Turn on **Letter Menu Stays Open** under **Settings → Controller** to keep the letters on screen after releasing
+L1 or R1. Choose a letter with **L1 / R1** or **Left / Right**. Confirm jumps to it. Cancel closes the menu.
+
 It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, or with a single
 letter, a held L1 or R1 keeps turning pages.
 

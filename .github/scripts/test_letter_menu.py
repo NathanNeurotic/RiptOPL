@@ -35,14 +35,14 @@ HARNESS = r"""
 #include <string>
 #include <vector>
 #include "@ROOT@/include/letters.h"
-enum { KEY_LEFT, KEY_RIGHT, KEY_L1, KEY_R1, SFX_CURSOR };
+enum { KEY_LEFT, KEY_RIGHT, KEY_L1, KEY_R1, KEY_CROSS, KEY_CIRCLE, SFX_CURSOR };
 struct item_list_t { int mode; } list;
 struct submenu_list_t { struct { bool isFolder, lastPlayed; } item; std::string title; submenu_list_t *next; };
 struct menu_item_t { void *userdata; submenu_list_t *submenu, *current, *pagestart; unsigned int page_gen; } page;
 struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
 struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
 static bool held, missed; // missed: the pad gave no answer, and what it last reported still counts as pressed
-static int pressed = -1, gScrollSpeed = 1;
+static int pressed = -1, gScrollSpeed = 1, gLetterMenuStays, gSelectButton = KEY_CROSS;
 static clock_t now;
 #define clock() now
 static bool libViewSorted(int) { return true; }
@@ -50,6 +50,7 @@ static const char *submenuSortText(const submenu_list_t *row, item_list_t *) { r
 static int getKeyPressed(int) { return held; }
 static int getKeyHeld(int) { return held && !missed; }
 static int getKey(int key) { return key == pressed; }
+static int getKeyOn(int key) { return key == pressed; }
 static void sfxPlay(int) {}
 static void menuFillPage() {}
 static void thmTriggerCoverflowAnim(int) {}
@@ -138,6 +139,27 @@ int main()
     hold(KEY_R1, 10);
     assert(letterSel == 1); // it was not
     letterCount = 0;
+
+    gLetterMenuStays = 1; // it stays open: one letter a press, the confirm button jumps, the other one closes it
+    for (int confirm : {KEY_CROSS, KEY_CIRCLE}) {
+        gSelectButton = confirm;
+        show(alphabet, 0);
+        assert(menuLettersOpen(KEY_R1));
+        for (int n = 0; n < 300; n++)
+            frame(-1); // still held, then let go
+        held = false;
+        for (int key : {KEY_R1, KEY_R1, KEY_RIGHT, KEY_LEFT, KEY_L1, KEY_R1})
+            frame(key);
+        assert(letterCount == 26 && letterSel == letterStart + 2);
+        frame(confirm);
+        assert(letterCount == 0 && page.current == &rows[2]);
+        held = true;
+        assert(menuLettersOpen(KEY_L1));
+        frame(KEY_L1);
+        frame(confirm == KEY_CROSS ? KEY_CIRCLE : KEY_CROSS);
+        assert(letterCount == 0 && page.current == &rows[2]);
+    }
+    gLetterMenuStays = 0;
 
     std::vector<std::string> titles; // 256 letters: Cyrillic and what follows it, two bytes each
     for (int i = 0; i < 256; i++)

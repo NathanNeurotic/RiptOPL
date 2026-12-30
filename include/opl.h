@@ -511,6 +511,7 @@ extern int gPadMacroSettings;
 
 // 0,1,2 scrolling speed
 extern int gScrollSpeed;
+extern int gLetterMenuStays;
 // Exit path
 extern char gExitPath[256];
 // Opt-in "Custom Settings Path" (General Settings). Empty = unset. Typed by the user, so it may name

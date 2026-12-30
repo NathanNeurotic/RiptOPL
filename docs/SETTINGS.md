@@ -347,6 +347,7 @@ setting. RiptOPL writes only what you changed to Ember's `settings.txt`, at the 
 | Row | What it does | Key |
 | --- | --- | --- |
 | Scrolling Speed | How fast the menu scrolls while a direction is held, and how fast the [letter menu](CONTROLS.md#the-letter-menu) runs. | `scrolling` |
+| Letter Menu Stays Open | Keep the letter menu open when you release L1 or R1. Use L1, R1, Left or Right to choose a letter. Confirm jumps to it and Cancel closes the menu. Off by default. | `letter_menu_stays` |
 | Select Button | Swaps Cross and Circle. | `swap_select_btn` |
 | Analog X-Axis Sensitivity, Analog Y-Axis Sensitivity | How easily the left stick moves the cursor. Off ignores that direction of the stick. | `x_sensitivity`, `y_sensitivity` |
 | Controller Vibration in Menus | A short vibration for moves and presses. It needs a DualShock in analog mode. | `enable_rumble` |
