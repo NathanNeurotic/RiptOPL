@@ -83,7 +83,8 @@ struct SteamingData
 typedef struct
 {
     int err;
-    u8 status; // SCECdvdDriveState
+    u8 status;          // SCECdvdDriveState
+    u8 gameReadPending; // a thread tried to read during a stream fill
     // The IOP's stream and the EE's, see streaming.c.
     struct SteamingData StreamingData[2];
     int intr_ef;

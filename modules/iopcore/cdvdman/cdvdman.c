@@ -809,11 +809,14 @@ static int cdvdman_QueueRead(u32 lsn, u32 sectors, u16 sector_size, void *buf, i
     CpuSuspendIntr(&OldState);
 
     if (!cdvdman_common_lock(IsIntrContext)) {
+        if (!IsIntrContext && job < CDREAD_JOB_STREAM && cdread_job >= CDREAD_JOB_STREAM)
+            cdvdman_stat.gameReadPending = 1;
         CpuResumeIntr(OldState);
         DPRINTF("cdvdman_AsyncRead: exiting (sync_flag)...\n");
         return 0;
     }
 
+    cdvdman_stat.gameReadPending = 0;
     cdread_job = job;
     cdvdman_stat.cdread_lba = lsn;
     cdvdman_stat.cdread_sectors = sectors;
@@ -1149,9 +1152,10 @@ static void cdvdman_cdread_Thread(void *args)
         }
 
         // Sony's modules go on with a stream from the interrupt handler. Here this thread does: our interrupt is emulated.
-        if (stream >= 0 && cdvdman_StreamFilled(stream, failed)) {
+        if (stream >= 0) {
+            int running = cdvdman_StreamFilled(stream, failed);
             cdvdman_signal_read_end();
-            if (!failed)
+            if (!failed || !running)
                 cdvdman_StreamRefill(stream);
         } else {
             // A game read gets the game's callback even while a stream is open.

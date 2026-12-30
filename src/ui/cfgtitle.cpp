@@ -792,8 +792,11 @@ int CfgTitles::rename(item_list_t *support, int id, const char *title)
     if (!cfgTitleClean(title, clean, sizeof(clean)))
         return _STR_FM_ERR_NAME;
     config_set_t *config = gsOf(support)->config(support, id);
-    // Read once more: config() does not say when the read failed, and a write would then drop the game's other settings.
-    const bool known = config != NULL && (configRead(config) || config->readMissing());
+    // On PS1 the marker covers both the name and disc-ID reads. A title alone would hide inherited settings.
+    const char *serial;
+    const bool known = config != NULL && (libListRowView(support, id) == LIB_VIEW_PS1
+                                              ? configGetStr(config, CONFIG_ITEM_PS1_CFG_ID, &serial)
+                                              : configRead(config) || config->readMissing());
     const bool saved = known && configSetStr(config, "Title", clean) && configWrite(config);
     configFree(config);
     if (!saved)

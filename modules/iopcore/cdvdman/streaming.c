@@ -66,8 +66,11 @@ int cdvdman_StreamFilled(int stream, int failed)
 
     // After a failure, retry on the alarm rather than at once, also when the other stream's fill ends first: a device
     // that fails fast would loop here.
-    if (running && failed)
+    if (running && failed) {
+        // A busy retry can have been queued after this fill started.
+        CancelAlarm(&StmScheduleCb, st);
         StScheduleFill(st, STREAM_ERROR_RETRY_TICKS);
+    }
 
     return running;
 }
@@ -91,7 +94,8 @@ static int StFillStreamBuffer(struct SteamingData *st)
 
     // Also called late, by an alarm or another thread: a stream that was stopped must not read into its old buffer.
     if (st->StStat == ST_RUNNING && !st->StIsReading && st->StBufmax - st->StStreamed >= st->StBanksize) {
-        CancelAlarm(&StmScheduleCb, st);
+        if (!QueryIntrContext())
+            CancelAlarm(&StmScheduleCb, st);
         st->StIsReading = 1;
         if (cdvdman_StreamRead(st - cdvdman_stat.StreamingData, st->Stlsn, st->StBanksize, st->StIOP_bufaddr + st->StWritePtr * 2048) == 0) {
             // Failed to start reading.
@@ -112,7 +116,7 @@ static void StScheduleFill(struct SteamingData *st, unsigned int ticks)
     DPRINTF("StScheduleFill: Rescheduling read.\n");
     StmScheduleClock.lo = ticks;
     StmScheduleClock.hi = 0;
-    if (SetAlarm(&StmScheduleClock, &StmScheduleCb, st) < 0 && st->StIsReading == ST_FILL_FAILED)
+    if (SetAlarm(&StmScheduleClock, &StmScheduleCb, st) < 0 && ticks == STREAM_ERROR_RETRY_TICKS && st->StIsReading == ST_FILL_FAILED)
         st->StIsReading = 0; // the next StRead tries again
 }
 
@@ -126,6 +130,11 @@ static void StStartFillStreamBuffer(struct SteamingData *st)
    (last) the other one goes first, so neither starves. */
 void cdvdman_StreamRefill(int last)
 {
+    // Give a refused game read one turn. The alarm resumes filling even if it never retries.
+    if (cdvdman_stat.gameReadPending) {
+        StScheduleFill(&cdvdman_stat.StreamingData[last], STREAM_BUSY_RETRY_TICKS);
+        return;
+    }
     StStartFillStreamBuffer(&cdvdman_stat.StreamingData[!last]);
     StStartFillStreamBuffer(&cdvdman_stat.StreamingData[last]);
 }
@@ -331,6 +340,7 @@ static int StStop(struct SteamingData *st)
         CpuResumeIntr(OldState);
 
         CancelAlarm(&StmScheduleCb, st);
+        SetEventFlag(cdvdman_stat.intr_ef, 8);
         sceCdSync(0);
     }
 
@@ -353,6 +363,7 @@ static int StPause(struct SteamingData *st)
         CpuResumeIntr(OldState);
 
         CancelAlarm(&StmScheduleCb, st);
+        SetEventFlag(cdvdman_stat.intr_ef, 8);
         sceCdSync(0);
 
         return 1;

@@ -129,7 +129,7 @@ static int launch(const char *path, int set, const char *want)
     strcpy(gEmberExitPath, path);
     gEmberExitPathSet = set;
     calls[0] = 0;
-    sysLaunchEmber("mass0:/EMBER/ember.elf", "Game");
+    sysLaunchEmber("mass0:/EMBER/ember.elf", "Game", 0);
     if (!strcmp(calls, want))
         return 0;
     printf("FAIL exit path [%s]: %s\n", path, calls);
@@ -138,7 +138,17 @@ static int launch(const char *path, int set, const char *want)
 int main(void)
 {
     const char *plain = "load mass0:/EMBER/ember.elf 2 Game;";
-    return launch("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 1, "umount pfs1:;mount pfs1: hdd0:__system ro;load mass0:/EMBER/ember.elf 2 Game;") |
+    gEmberExitPathSet = 1;
+    strcpy(gEmberExitPath, "hdd0:__.EMBER:pfs:/RIPTOPL.ELF");
+    sysLaunchEmber("pfs0:/ember.elf", "Game", 1);
+    if (strcmp(calls, "load pfs0:/ember.elf 2 Game;"))
+        return 1;
+    calls[0] = 0;
+    strcpy(gEmberExitPath, "hdd0:__system:pfs:/launcher/RIPTOPL.ELF");
+    sysLaunchEmber("pfs0:/ember.elf", "Game", 0);
+    if (strcmp(calls, "umount pfs1:;mount pfs1: hdd0:__system ro;load pfs0:/ember.elf 2 Game;"))
+        return 1;
+    return launch("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 1, "umount pfs0:;umount pfs1:;mount pfs1: hdd0:__system ro;load mass0:/EMBER/ember.elf 2 Game;") |
            launch("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 0, plain) | launch("mass0:/RIPTOPL.ELF", 1, plain) | launch("", 1, plain);
 }
 """

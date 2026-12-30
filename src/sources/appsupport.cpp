@@ -1021,15 +1021,21 @@ int AppSource::rename(item_list_t *itemList, int id, char *newName)
 
     if (appsList[id].legacy) {
         const char *other;
+        if (newName[0] == '#' || strchr(newName, '=') != NULL)
+            return _STR_FM_ERR_NAME;
         config_value_t *cur = appGetConfigValue(id);
         if (cur == NULL)
             return _STR_FM_ERR_READ;
         if (configGetStr(configApps, newName, &other)) // its name is its key: the other app's entry would be gone
             return _STR_FM_ERR_EXISTS;
 
-        strncpy(value, cur->val, sizeof(value));
-        configRemoveKey(configApps, cur->key);
-        configSetStr(configApps, newName, value);
+        char oldKey[64];
+        snprintf(oldKey, sizeof(oldKey), "%s", cur->key);
+        strncpy(value, cur->val, sizeof(value) - 1);
+        value[sizeof(value) - 1] = '\0';
+        if (!configSetStr(configApps, newName, value))
+            return _STR_FM_ERR_NAME;
+        configRemoveKey(configApps, oldKey);
         saved = configWrite(configApps);
     } else {
         config_set_t *appConfig;

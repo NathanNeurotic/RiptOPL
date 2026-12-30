@@ -1698,6 +1698,10 @@ int configWrite(config_set_t *configSet)
         if (fileXioGetStat(configSet->filename(), &stat) < 0) {
             LOG("CONFIG current save destination %s is absent; materializing populated config\n", configSet->filename());
             configSet->markModified();
+        } else if (syncPfs(configSet->filename()) < 0) {
+            // A retry can have reloaded the new bytes from PFS cache after a failed sync.
+            gLastSaveErrno = errno;
+            return 0;
         }
     }
 

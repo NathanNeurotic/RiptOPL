@@ -2447,7 +2447,10 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
         host::ui().msgBox(_l(_STR_EMBER_NO_DISC), 0, NULL);
         return;
     }
-    cueApplySettings(root, name, configSet); // best-effort marker, never a launch gate -- needs the RDWR mount
+    // APA refuses a second open of the partition already mounted for Ember.
+    char exitPart[sizeof(mountSrc)];
+    const int exitOnPfs0 = sysEmberExitOnApa(exitPart, sizeof(exitPart), NULL, 0) && !strcmp(exitPart, mountSrc);
+    cueApplySettings(root, name, configSet, exitOnPfs0);
 
     // Launch metadata, not Ember identity: resolve the GameID from the real image while the device
     // and the GUI are still live. A miss never blocks the launch.
@@ -2455,7 +2458,7 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
 
     // Past this point pfs0: stays where it is and IO stays blocked; deinit re-blocks anyway.
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
-    sysLaunchEmber(emberElf, launchName);
+    sysLaunchEmber(emberElf, launchName, exitOnPfs0);
 }
 
 // Shared POPSTARTER handoff for an HDD VCD. argv[0] differs by partition shape: PP.<name> / __.<name>

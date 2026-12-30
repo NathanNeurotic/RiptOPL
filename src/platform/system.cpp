@@ -1383,8 +1383,8 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector)
 }
 
 // Ember opens its exit path as it stands and mounts nothing, so hdd0:<partition>:pfs:/<file> never opens there
-// (PSBBN-Definitive-Project#771). settings.txt says pfs1:/<file> instead, and sysLaunchEmber leaves the partition
-// mounted on that slot. 1 = the exit path set in RiptOPL is one of those; part and file may be NULL.
+// (PSBBN-Definitive-Project#771). settings.txt uses pfs0: for Ember's own partition or pfs1: for another partition
+// mounted at handoff. Returns 1 for an APA exit path configured in RiptOPL. part and file may be NULL.
 int sysEmberExitOnApa(char *part, int partSize, char *file, int fileSize)
 {
     int mode;
@@ -1408,7 +1408,7 @@ int sysEmberExitOnApa(char *part, int partSize, char *file, int fileSize)
 // directory from it, and Ember resolves bios.bin, settings.txt and games/<name> against that.
 // sysLoadELFKeepIOP forwards argv verbatim (argv[0] included), the same property the POPSTARTER
 // selector relies on.
-void sysLaunchEmber(const char *emberElf, const char *gameFolder)
+void sysLaunchEmber(const char *emberElf, const char *gameFolder, int exitOnPfs0)
 {
     char exitPart[5 + APA_IDMAX + 1];
     char *argv[2];
@@ -1430,7 +1430,9 @@ void sysLaunchEmber(const char *emberElf, const char *gameFolder)
     diagLog("launch: Ember %s, game %s", emberElf, (argc > 1) ? argv[1] : "(none)");
 
     // Exit Game to an APA partition (sysEmberExitOnApa): deinit() has let go of pfs1:, and nothing else uses it any more.
-    if (sysEmberExitOnApa(exitPart, sizeof(exitPart), NULL, 0)) {
+    if (!exitOnPfs0 && sysEmberExitOnApa(exitPart, sizeof(exitPart), NULL, 0)) {
+        if (strncmp(emberElf, "pfs0:", 5) != 0)
+            fileXioUmount("pfs0:");
         fileXioUmount("pfs1:");
         if (fileXioMount("pfs1:", exitPart, FIO_MT_RDONLY) < 0)
             diagLog("launch: %s does not mount, so Ember exits to the browser", exitPart);

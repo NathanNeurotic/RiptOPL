@@ -337,6 +337,12 @@ int main(void)
     runTitles(gCfgTitles, &bdm, 4);
     assert(!strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts II"));
     cfgOnDevice = 0;
+    ps1Row[2] = 1; unreliableFullRead = true;
+    configWrites = 0;
+    assert(cfgTitleRename(&bdm, 2, "Lost") == _STR_FM_ERR_READ && !configWrites);
+    unreliableFullRead = false;
+    assert(cfgTitleRename(&bdm, 2, "PS1 title") == 0 && configWrites == 1);
+    ps1Row[2] = 0;
     assert(cfgTitleRename(&bdm, 2, "Third") == 0); /* no CFG before */
     cfgOnDevice = 1;
     cfgTitleForget(&bdm);

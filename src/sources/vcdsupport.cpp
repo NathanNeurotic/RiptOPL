@@ -2926,6 +2926,16 @@ int vcdReadPopsUdpfsNet(vcd_pops_udpfs_t *out)
         memcpy(out->mask, mask, sizeof(mask));
     }
     r = vcdReadNetFile(paths[1], buf, sizeof(buf));
+    // The driver skips a legacy empty file. MC0 may have been too full to convert it.
+    if (r == 0 && paths[1][2] == '0') {
+        paths[1][2] = '1';
+        r = vcdReadNetFile(paths[1], buf, sizeof(buf));
+        if (r <= 0) {
+            paths[1][2] = '0';
+            buf[0] = '\0';
+            r = 0;
+        }
+    }
     if (r < -1)
         return -3;
     out->serverExists = r >= 0;

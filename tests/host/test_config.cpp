@@ -340,7 +340,12 @@ int main()
     CHECK(configSetStr(apa, "Title", "Two"));
     hostSyncResult = -EIO;
     CHECK(!configWrite(apa) && gLastSaveErrno == EIO && apa->modified()); // the next save writes it again
+    config_set_t *retry = configAlloc(0, NULL, "pfs0:OPL/game.cfg");
+    CHECK(configRead(retry) && configSetStr(retry, "Title", "Two") && !retry->modified());
+    CHECK(!configWrite(retry) && gLastSaveErrno == EIO); // same bytes in the PFS cache
     hostSyncResult = 0;
+    CHECK(configWrite(retry) && hostSyncs == 4);
+    configFree(retry);
     CHECK(configWrite(apa) && !apa->modified() && slurp("pfs0:OPL/game.cfg") == "Title=Two\n");
     configFree(apa);
 

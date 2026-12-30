@@ -178,4 +178,9 @@ for name in ('udpfssupport', 'httpsupport'):
 hdd = (root / 'src/sources/hddsupport.cpp').read_text(encoding='utf-8')
 renames = hdd[hdd.index('bool HddSource::renames('):]
 assert 'rowView(itemList, id) == LIB_VIEW_PS1 && gHddSupport.vcdRenames(sourceId(itemList, id))' in renames[:renames.index('\n}\n')]
+apps = (root / 'src/sources/appsupport.cpp').read_text(encoding='utf-8')
+app_rename = apps[apps.index('int AppSource::rename('):]
+app_rename = app_rename[:app_rename.index('\n}\n')]
+assert "newName[0] == '#' || strchr(newName, '=') != NULL" in app_rename
+assert "if (!configSetStr(configApps, newName, value))" in app_rename
 print('PASS: Rename changes the name the list shows, and says why when it cannot')

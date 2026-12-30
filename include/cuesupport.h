@@ -180,7 +180,9 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
 // to EMBER/games/<name>/settings.txt. Unset settings leave the corresponding key untouched;
 // Default removes only that key. Unknown keys/comments are preserved.
 // Best-effort: settings I/O never blocks launch, and a failed truncating write restores the original.
-void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet);
+#ifdef __cplusplus
+void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet, int exitOnPfs0 = 0);
+#endif
 
 // Does this game folder actually hold something Ember can mount -- a *.cue, *.bin or *.exe at its
 // top level? Costs ONE directory read, so callers use it on the LAUNCH path only (before deinit,

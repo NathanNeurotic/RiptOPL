@@ -917,7 +917,7 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
     return cueRewriteSettingsFile(path, game, nGame);
 }
 
-void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet)
+void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet, int exitOnPfs0)
 {
     cue_setting_t global[EMBER_SETTING_COUNT + 3];
     int nGlobal = 0;
@@ -933,7 +933,7 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
         // Ember takes the last of three spellings, so the other two go with it.
         static const char *const exitKeys[] = {"exit_path", "exitpath", "exit path"};
         if (sysEmberExitOnApa(NULL, 0, &exitPath[5], sizeof(exitPath) - 5))
-            memcpy(exitPath, "pfs1:", 5);
+            memcpy(exitPath, exitOnPfs0 ? "pfs0:" : "pfs1:", 5);
         else
             snprintf(exitPath, sizeof(exitPath), "%s", gEmberExitPath);
         for (i = 0; i < 3; i++) {

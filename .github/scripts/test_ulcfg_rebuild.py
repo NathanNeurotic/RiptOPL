@@ -175,6 +175,8 @@ int main(int argc, char **argv)
     CHECK(sbRename(&list, dir, "/", 1, 0, (char *)"Alpha: One") == 0 && fileSize("DVD/Alpha: One.iso") == 1, "a server that takes a colon keeps taking it");
     CHECK(sbRenameFile("pfs1:/Alpha.iso", "pfs1:/ALPHA.iso") == _STR_FM_ERR_EXISTS, "on APA two names that differ only in capitals are two games");
     CHECK(sbRenameFile("pfs1:/Alpha.iso", "pfs1:/alpha.iso") == 0, "on APA too, a name can change its capitals");
+    CHECK(sbRenameFile("nfs:/Alpha.iso", "nfs:/ALPHA.iso") == _STR_FM_ERR_EXISTS, "keep both games on case-sensitive NFS");
+    CHECK(sbRenameFile("pfs1:/alpha.iso", "pfs1:/ALPHA.iso/part") == _STR_FM_ERR_READ, "a failed stat cannot establish absence");
     return failures != 0;
 }
 '''
@@ -183,9 +185,10 @@ with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
     data = work / 'mass0:'
     data.mkdir()
-    (work / 'pfs1:').mkdir()
-    for name in ('Alpha.iso', 'ALPHA.iso'):
-        (work / 'pfs1:' / name).touch()
+    for device in ('pfs1:', 'nfs:'):
+        (work / device).mkdir()
+        for name in ('Alpha.iso', 'ALPHA.iso'):
+            (work / device / name).touch()
     program = HARNESS.replace('@TYPES@', types).replace('@SPAN@', span)
     (work / 'harness.cpp').write_text(program, encoding='utf-8')
     subprocess.run(['g++', '-std=c++17', '-Wall', '-Werror', '-Wno-unused-function', str(work / 'harness.cpp'), '-o', str(work / 'harness')], check=True)

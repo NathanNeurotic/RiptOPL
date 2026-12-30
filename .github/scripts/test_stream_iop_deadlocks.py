@@ -177,8 +177,16 @@ static int find_alarm(unsigned int (*cb)(void *), void *arg)
     return i;
 }
 
+static void run_reads(int n);
+static int finish_before_alarm;
 int SetAlarm(iop_sys_clock_t *clock, unsigned int (*cb)(void *), void *arg)
 {
+    if (intr_off)
+        fail("SetAlarm with interrupts disabled");
+    if (finish_before_alarm && clock->lo == 368640u) {
+        finish_before_alarm = 0;
+        run_reads(1);
+    }
     int i = find_alarm(cb, arg);
     if (i < 2)
         return -104; /* already set */
@@ -425,6 +433,40 @@ int main(void)
     expect(iop_dest, 4000, 8, "stream after contention returned the wrong sectors");
     sceCdStStop();
 
+    /* The drive can become free and start a fill before the busy alarm is installed. */
+    cdvdman_AsyncRead(7000, 4, 2048, iop_dest);
+    finish_before_alarm = 1;
+    sceCdStInit(32, 4, sound_buf);
+    sceCdStStart(3900, NULL);
+    if (!queued || !alarm_set())
+        fail("stale alarm setup failed");
+    read_fails = 1;
+    run_reads(1);
+    read_fails = 0;
+    if (queued || !alarm_set() || alarms[0].ticks != 0x00704000u)
+        fail("stale busy alarm shortened error delay");
+    sceCdStStop();
+
+    /* A lower-priority game read can only retry after the read thread yields. */
+    sceCdStInit(32, 4, sound_buf);
+    sceCdStStart(6000, NULL);
+    if (cdvdman_AsyncRead(7000, 4, 2048, iop_dest))
+        fail("the game took the drive during a stream fill");
+    run_reads(1);
+    if (queued || !alarm_set() || alarms[0].ticks != 368640u || !cdvdman_AsyncRead(7000, 4, 2048, iop_dest))
+        fail("an immediate refill took the drive back before the waiting game read");
+    run_reads(1);
+    if (alarm_set() || !queued || cdvdman_stat.cdread_lba != 6008)
+        fail("a waiting game read interrupted the stream's progression");
+    sceCdStStop();
+
+    sceCdStStart(6500, NULL);
+    cdvdman_AsyncRead(7000, 4, 2048, iop_dest);
+    run_reads(1);
+    if (queued || ring(0) != 0 || !queued || cdvdman_stat.cdread_lba != 6508)
+        fail("the stream did not recover when the game never retried");
+    sceCdStStop();
+
     /* Case 5: a film over the sound driver's stream. */
     sceCdStInit(32, 4, sound_buf);
     sceCdStStart(sound_at = 10000, NULL);
@@ -518,6 +560,30 @@ int main(void)
     before_wait = &fill_ends_then_film_reads;
     if (sound_turn(8, 1) != 8)
         fail("blocking stream read returned the wrong sector count");
+
+    /* Case 10: stopping or pausing a stream mid-fill must not fire the game's SCECdFuncRead callback. */
+    sceCdStStop();
+    film(STOP, 0, 0, NULL);
+    sceCdStInit(32, 4, sound_buf);
+    sceCdStStart(8000, NULL);
+    if (!queued)
+        fail("mid-fill stop setup failed");
+    game_reads_done = 0;
+    cdvdman_stat.StreamingData[0].StStat = 0; /* ST_STOPPED */
+    run_reads(1);
+    if (game_reads_done != 0)
+        fail("stopping a stream mid-fill fired the game's read callback");
+
+    /* Case 11: StStop and StPause wake any blocking StRead waiting on intr_ef bit 8. */
+    sceCdStStart(8100, NULL);
+    ef_bits = 0;
+    sceCdStPause();
+    if (!(ef_bits & 8))
+        fail("StPause did not set intr_ef bit 8");
+    ef_bits = 0;
+    sceCdStStop();
+    if (!(ef_bits & 8))
+        fail("StStop did not set intr_ef bit 8");
 
     printf("OK\n");
     return 0;

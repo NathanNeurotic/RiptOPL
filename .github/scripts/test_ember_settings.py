@@ -481,7 +481,7 @@ static int lastValue(int setting)
 int main(void)
 {
     reset("menu: off\n", "timing: pal\n");
-    cueApplySettings("mass0:/", "Game", &cfg);
+    cueApplySettings("mass0:/", "Game", &cfg, 0);
     CHECK("nothing set: no file is opened", mainWrites == 0 && gameWrites == 0);
     files("nothing set", "menu: off\n", "timing: pal\n");
 
@@ -491,11 +491,11 @@ int main(void)
         reset("", "");
         gEmberSettings[i] = lastValue(i);
         snprintf(want, sizeof(want), "%s:%s\n", emberSettings[i].key, emberSettings[i].values[lastValue(i)]);
-        cueApplySettings("mass0:/", "Game", &cfg);
+        cueApplySettings("mass0:/", "Game", &cfg, 0);
         files(emberSettings[i].key, want, "");
         CHECK("a global setting leaves the game's file alone", gameWrites == 0);
         gEmberSettings[i] = 0;
-        cueApplySettings("mass0:/", "Game", &cfg);
+        cueApplySettings("mass0:/", "Game", &cfg, 0);
         files("back to Default takes the key out", "", "");
     }
 
@@ -507,27 +507,30 @@ int main(void)
         configSetInt(&cfg, key, lastValue(i));
         if (emberSettings[i].gameKey != NULL)
             snprintf(want, sizeof(want), "%s:%s\n", emberSettings[i].key, emberSettings[i].values[lastValue(i)]);
-        cueApplySettings("mass0:/", "Game", &cfg);
+        cueApplySettings("mass0:/", "Game", &cfg, 0);
         files(emberSettings[i].key, "", want);
         CHECK("a game's setting leaves the main file alone", mainWrites == 0);
         CHECK("only a key Ember reads per game opens the game's file", gameWrites == (emberSettings[i].gameKey != NULL));
         configSetInt(&cfg, key, 0);
-        cueApplySettings("mass0:/", "Game", &cfg);
+        cueApplySettings("mass0:/", "Game", &cfg, 0);
         files("a game back to Default inherits again", "", "");
         configSetInt(&cfg, key, 42);
         gameWrites = 0;
-        cueApplySettings("mass0:/", "Game", &cfg);
+        cueApplySettings("mass0:/", "Game", &cfg, 0);
         CHECK("a value from nowhere is not written", gameWrites == 0);
     }
 
     /* The exit path. Ember takes the last of three spellings, so the other two must not stay behind. */
     reset("# mine\nexit_path: mass:/OLD.ELF\nmenu: off\nExitPath : mc1:/X.ELF\nexit path:mc0:/Y.ELF\n", "");
-    cueApplySettings("mass0:/", "Game", &cfg);
+    cueApplySettings("mass0:/", "Game", &cfg, 0);
     CHECK("an exit path never set here is not touched", mainWrites == 0);
     strcpy(gEmberExitPath, "mass0:/My Apps/RIPTOPL.ELF");
     gEmberExitPathSet = 1;
-    cueApplySettings("mass0:/", "Game", &cfg);
+    cueApplySettings("mass0:/", "Game", &cfg, 0);
     files("the exit path replaces every spelling", "# mine\nmenu: off\nexit path:mass0:/My Apps/RIPTOPL.ELF\n", "");
+    strcpy(gEmberExitPath, "hdd0:__.EMBER:pfs:/RIPTOPL.ELF");
+    cueApplySettings("pfs0:/", "Game", &cfg, 1);
+    files("same APA partition", "# mine\nmenu: off\nexit path:pfs0:/RIPTOPL.ELF\n", "");
     /* Ember opens the text as it stands, so for APA it names the slot RiptOPL leaves the partition on. */
     {
         static const char *const apa[][2] = {
@@ -540,20 +543,20 @@ int main(void)
             char want[320];
             strcpy(gEmberExitPath, apa[i][0]);
             snprintf(want, sizeof(want), "# mine\nmenu: off\nexit path:%s\n", apa[i][1]);
-            cueApplySettings("mass0:/", "Game", &cfg);
+            cueApplySettings("mass0:/", "Game", &cfg, 0);
             files(apa[i][0], want, "");
         }
     }
     gEmberExitPath[0] = '\0';
-    cueApplySettings("mass0:/", "Game", &cfg);
+    cueApplySettings("mass0:/", "Game", &cfg, 0);
     files("a cleared exit path is taken out", "# mine\nmenu: off\n", "");
 
     /* Names and results. */
     reset("", "");
     configSetInt(&cfg, emberSettings[EMBER_TIMING].gameKey, 1);
-    cueApplySettings("mass0:/", NULL, &cfg);
-    cueApplySettings("mass0:/", "../x", &cfg);
-    cueApplySettings("mass0:/", "Game", NULL);
+    cueApplySettings("mass0:/", NULL, &cfg, 0);
+    cueApplySettings("mass0:/", "../x", &cfg, 0);
+    cueApplySettings("mass0:/", "Game", NULL, 0);
     CHECK("no game, a path for a name or no CFG: no game file", gameWrites == 0);
     gEmberSettings[EMBER_DISPLAY] = 1;
     CHECK("an explicit game save works", cueSaveGameSettings("mass0:/", "Game", &cfg) == 1);
