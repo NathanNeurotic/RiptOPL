@@ -70,7 +70,7 @@ static int pnachParsePlace(const char *s, size_t len, uint8_t *out)
 {
     if (len != 1)
         return 0;
-    if (s[0] < '0' || s[0] > '2')
+    if (s[0] < '0' || s[0] > '3')
         return 0;
     *out = (uint8_t)(s[0] - '0');
     return 1;
@@ -103,26 +103,19 @@ uint32_t pnachElfCrcInit(void)
 }
 
 // Matches PCSX2 ElfObject::GetCRC(): sequential 32-bit little-endian word XOR,
-// zero-padding any trailing 1..3 bytes at the end of a stream.
+// omitting any trailing 1..3 bytes when an ELF's length is not a multiple of 4.
 uint32_t pnachElfCrcUpdate(uint32_t crc, const void *data, size_t len)
 {
     if (data == NULL || len == 0)
         return crc;
 
     const uint8_t *p = static_cast<const uint8_t *>(data);
-    size_t i = 0;
-    for (; i + 4 <= len; i += 4) {
+    for (size_t i = 0; i + 4 <= len; i += 4) {
         uint32_t word = (uint32_t)p[i] |
                         ((uint32_t)p[i + 1] << 8) |
                         ((uint32_t)p[i + 2] << 16) |
                         ((uint32_t)p[i + 3] << 24);
         crc ^= word;
-    }
-    if (i < len) {
-        uint32_t tail = 0;
-        for (size_t b = 0; i + b < len; b++)
-            tail |= (uint32_t)p[i + b] << (8 * b);
-        crc ^= tail;
     }
     return crc;
 }
@@ -141,6 +134,11 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
         maxEntries = 0;
 
     int written = 0;
+    uint32_t guarded = 0;
+    int sectionStart = 0;
+    int sectionParsed = 0;
+    int sectionTrunc = 0;
+    int sectionBad = 0;
     uint8_t currentSection = 0;
 
     if (buf != NULL && len > 0) {
@@ -168,6 +166,11 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
             if (line[0] == '[' && line[lineLen - 1] == ']') {
                 localStats.sections++;
                 currentSection = (uint8_t)(localStats.sections < 255 ? localStats.sections : 255);
+                guarded = 0;
+                sectionBad = 0;
+                sectionStart = written;
+                sectionParsed = 0;
+                sectionTrunc = 0;
                 continue;
             }
 
@@ -219,9 +222,54 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
                 continue;
             }
 
+            // Extended codes with top nibble 0/1/2 are plain byte/short/word writes.
+            // Conditional and other extended opcodes are skipped along with the extended lines they guard.
+            if (type == PNACH_TYPE_EXTENDED) {
+                uint8_t extOp = (uint8_t)(addr >> 28);
+                if (guarded > 0) {
+                    guarded--;
+                    localStats.skipped++;
+                    continue;
+                }
+                if (extOp > PNACH_TYPE_WORD) {
+                    if (extOp == 0xEu)
+                        guarded = (addr >> 16) & 0xFFu;
+                    else if (extOp == 0xDu)
+                        guarded = val >> 24;
+                    else
+                        guarded = 1u;
+                    if (guarded == 0u)
+                        guarded = 1u;
+                    localStats.skipped++;
+                    continue;
+                }
+                type = extOp;
+            }
+
+            uint32_t ea = addr & PNACH_CORE_ADDR_MASK;
+            if (sectionBad) {
+                localStats.skipped++;
+                continue;
+            }
+
+            // Skip an entire section if any write targets protected low EE memory (< 0x00100000,
+            // where kernel, ee_core, and ModuleStorage live) or outside 32 MB EE RAM, so code caves
+            // are never applied or half-applied.
+            if (ea < 0x00100000u || ea >= 0x02000000u) {
+                written = sectionStart;
+                localStats.parsed -= sectionParsed;
+                localStats.truncated -= sectionTrunc;
+                localStats.skipped += sectionParsed + 1;
+                sectionParsed = 0;
+                sectionTrunc = 0;
+                sectionBad = 1;
+                continue;
+            }
+
             localStats.parsed++;
+            sectionParsed++;
             if (out != NULL && written < maxEntries) {
-                out[written].addr = addr;
+                out[written].addr = ea;
                 out[written].val = val;
                 out[written].place = place;
                 out[written].type = type;
@@ -230,6 +278,7 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
                 written++;
             } else {
                 localStats.truncated++;
+                sectionTrunc++;
             }
         }
     }
@@ -269,25 +318,6 @@ static size_t pnachNormalizeRelPath(const char *relPath, char *out, size_t outCa
     return len;
 }
 
-static int pnachEntryToCoreOp(const pnach_entry_t *e, uint32_t *outKind)
-{
-    if (e->place != PNACH_PLACE_BOOT && e->place != PNACH_PLACE_BOTH)
-        return 0;
-    if (e->type == PNACH_TYPE_WORD) {
-        *outKind = PNACH_CORE_KIND_WORD;
-        return 1;
-    }
-    if (e->type == PNACH_TYPE_SHORT) {
-        *outKind = PNACH_CORE_KIND_SHORT;
-        return 1;
-    }
-    if (e->type == PNACH_TYPE_BYTE) {
-        *outKind = PNACH_CORE_KIND_BYTE;
-        return 1;
-    }
-    return 0;
-}
-
 size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_entry_t *entries, int count)
 {
     char normPath[128];
@@ -299,9 +329,8 @@ size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_en
         return 0;
 
     uint32_t opCount = 0;
-    uint32_t dummyKind = 0;
     for (int i = 0; i < count; i++) {
-        if (pnachEntryToCoreOp(&entries[i], &dummyKind))
+        if (entries[i].type <= PNACH_TYPE_WORD)
             opCount++;
     }
     if (opCount == 0 || opCount > 0xFFFFu)
@@ -320,9 +349,8 @@ size_t pnachPackBlock(void *dst, size_t cap, const char *relPath, const pnach_en
 
     uint32_t *ops = &out[1u + nameWords];
     for (int i = 0; i < count; i++) {
-        uint32_t kind = 0;
-        if (pnachEntryToCoreOp(&entries[i], &kind)) {
-            *ops++ = PNACH_CORE_PACK_ADDR(kind, entries[i].addr);
+        if (entries[i].type <= PNACH_TYPE_WORD) {
+            *ops++ = PNACH_CORE_PACK_ADDR(PNACH_TYPE_WORD - entries[i].type, entries[i].addr);
             *ops++ = entries[i].val;
         }
     }
