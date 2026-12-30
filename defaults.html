@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html" class="active"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -66,7 +67,7 @@
     <a href="game-formats.html"><span class="icon icon-zso"></span>Game Image Formats</a>
     <a href="ps1-vcd.html"><span class="icon icon-ps1"></span>PS1 Games</a>
     <a href="neutrino.html"><span class="icon icon-neutrino"></span>Neutrino Core</a>
-    <a href="coverflow.html" class="active"><span class="icon icon-coverflow"></span>Coverflow &amp; PSBBN Flow</a>
+    <a href="coverflow.html"><span class="icon icon-coverflow"></span>Coverflow &amp; PSBBN Flow</a>
     <a href="favourites.html"><span class="icon icon-favorites"></span>Favorites</a>
     <a href="library.html"><span class="icon icon-apps"></span>Game Library</a>
     <a href="apps.html"><span class="icon icon-apps"></span>Apps</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -208,6 +209,11 @@ Settings row, the page it is on and the key it is saved under, see
 <td>Settings → Network</td>
 </tr>
 <tr>
+<td>Online Play (UDPFS)</td>
+<td>Off (UDPFS games on the <code>&lt;OPL&gt;</code> core find no network adapter)</td>
+<td>Settings → Network → Server, while Protocol is UDPFS</td>
+</tr>
+<tr>
 <td>UDPFS server</td>
 <td>0.0.0.0 (the first server to answer)</td>
 <td>Settings → Network, while Protocol is UDPFS</td>
@@ -271,6 +277,26 @@ Settings row, the page it is on and the key it is saved under, see
 <td>GameID barcode</td>
 <td>PS1 half On, PS2 half Off (shown as <em>On (POPSTARTER only)</em>)</td>
 <td>Settings → Display → Screen</td>
+</tr>
+<tr>
+<td>Send GameID on Launch (MMCE)</td>
+<td>Both: a PS2 game's start tells an SD2PSX or MemCard PRO2 in either slot which game it is, so the card switches to that game's memory card. A slot with no MMCE is skipped. A saved choice is kept</td>
+<td>Settings → Devices → Start modes → MMCE Settings</td>
+</tr>
+<tr>
+<td>Ember GameID to MMCE</td>
+<td>Off (an Ember start leaves the MMCE card as it is)</td>
+<td>Settings → PS1 Games → Ember</td>
+</tr>
+<tr>
+<td>Ember IGR Path</td>
+<td>Empty (Exit Game goes to the PS2 browser, unless Ember's own <code>settings.txt</code> names a program)</td>
+<td>Settings → PS1 Games → Ember</td>
+</tr>
+<tr>
+<td>The other Ember rows</td>
+<td>Default (RiptOPL writes nothing to Ember's <code>settings.txt</code>)</td>
+<td>Settings → PS1 Games → Ember</td>
 </tr>
 </tbody>
 </table>

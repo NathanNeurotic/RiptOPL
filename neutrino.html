@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -122,8 +123,9 @@ automatic location OPL looks, not the first.</p>
 If you use <b>Send GameID on Launch</b>, put the complete folder on <code>mmceN:</code> rather than
 relying on the same slot's <code>mcN:</code> view: use <code>mmceN:/neutrino/</code>, or put
 <code>neutrino/</code> under the configured MMCE Prefix Path. The GameID command switches the
-emulated memory-card view, so a Neutrino on <code>mcN:</code> can disappear during the launch.
-RiptOPL shows a warning and sends the ID anyway. An <code>mmceN:</code> install is not affected.
+emulated memory-card view, so a Neutrino on <code>mcN:</code> would disappear during the launch.
+RiptOPL leaves such a card as it is and shows a message, and the game saves to the card that holds
+Neutrino. An <code>mmceN:</code> install is not affected.
 The automatic lookup deliberately probes the active game device before the memory cards.
 </div>
 
@@ -180,8 +182,8 @@ case-sensitive. The other old choices load as <em>&lt;not set&gt;</em>.</p>
 <tr><td>Internal HDD (APA partition &rarr; HDL)</td><td>Yes</td></tr>
 <tr><td>MMCE (SD2PSX / MemCard PRO2)</td><td>Yes</td></tr>
 <tr><td>UDPBD / UDPFS (network block device)</td><td>Yes. RetroAchievements editions run UDPFS games on it by default; otherwise the global Loader Core or the game's own choice decides (see <a href="network-boot.html#neutrino-only">Network Boot</a>). Both work on a real PS2; the UDPBD test (2026-09-26) used every Neutrino setting at its default.</td></tr>
-<tr><td>SMB / Ethernet</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/236">SMB backend</a>; the kits carry v1.9.0-beta5. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core; per-game Neutrino / &lt;OPL&gt; choices override it. Uses SMB 3.0 on TCP 445, one plain ISO, no VMC on the share. Unsupported setups warn and fall back to &lt;OPL&gt;. Keep Neutrino on a local device. The RA kit's pinned NULD (formerly ORBIT) runtime needs its own SMB update. <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#smb-through-neutrino-experimental">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
-<tr><td>NFS</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/240">NFS backend</a>; the kits carry v1.9.0-beta5. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core. Uses <code>-bsd=nfs</code> and <code>config/bsd-nfs.toml</code>, one plain ISO, read-only, no VMC. Keep Neutrino on a local device. <a href="network-boot.html#nfs-neutrino">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
+<tr><td>SMB / Ethernet</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/236">SMB backend</a>; the standard kits include it, and so do RetroAchievements kits newer than RiptOPL 1.0.9. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core; per-game Neutrino / &lt;OPL&gt; choices override it. Uses SMB 3.0 on TCP 445 and one plain ISO. A <a href="vmc.html#neutrino-vmc">VMC on the share</a> needs a Neutrino newer than v1.9.0-beta6. Unsupported images and setups warn and fall back to &lt;OPL&gt;. Keep Neutrino on a local device. RetroAchievements editions start these games without achievements and say so. <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#smb-through-neutrino-experimental">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
+<tr><td>NFS</td><td>Yes, with Neutrino v1.9.0-beta or later, which has the <a href="https://github.com/ps2max32/neutrino/pull/240">NFS backend</a>; the standard kits include it, and so do RetroAchievements kits newer than RiptOPL 1.0.9. With an older Neutrino folder these games run on &lt;OPL&gt; with a warning. <b>Default</b> follows the global Loader Core. Uses <code>-bsd=nfs</code> and <code>config/bsd-nfs.toml</code>, one plain ISO, read-only, no VMC. Keep Neutrino on a local device. <a href="network-boot.html#nfs-neutrino">Setup and limits</a>. <b>Not tested on hardware.</b></td></tr>
 <tr><td>USB Extreme split images (<code>.ul</code>)</td><td>No — falls back to <code>&lt;OPL&gt;</code></td></tr>
 <tr><td>Compressed ISO (<code>.zso</code>)</td><td>No — falls back to <code>&lt;OPL&gt;</code></td></tr>
 </tbody>
@@ -274,7 +276,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <tr><td><code>-dbc</code></td><td>Only when <b>Debug Colors</b> is enabled</td></tr>
 <tr><td><code>-logo</code></td><td>When <b>PS2 Logo</b> is enabled. Automatic logo forwarding is suppressed on MMCE, UDPBD, DVR and both UDPFS modes because the logo pass can reset the resident backend stack. Manually adding the flag bypasses that suppression and carries the same risk. Internal ATA/exFAT supports the flag with quick boot, with a console retest pending.</td></tr>
 <tr><td><code>-gsm=&lt;mode&gt;</code></td><td>Only when a <b>Neutrino Video</b> mode resolves — the per-game picker, or the global <b>Settings → PS2 Games → Neutrino → Neutrino Video</b> default when the per-game picker is “Default” (see §5)</td></tr>
-<tr><td><code>-mc0=&lt;path&gt;</code> / <code>-mc1=&lt;path&gt;</code></td><td>Only when a per-game VMC is configured for that slot</td></tr>
+<tr><td><code>-mc0=&lt;path&gt;</code></td><td>Only when a per-game VMC is configured for slot 1 (RiptOPL never adds <code>-mc1</code> because Neutrino only emulates slot 1)</td></tr>
 <tr><td><code>-cfg=riptopl-cheats</code></td><td>Only when cheats are on for the game and at least one code is enabled. The codes are written to <code>riptopl-cheats.toml</code> first (see <a href="cheats.html#neutrino">Cheats</a>). It goes after your own options; Neutrino keeps only the last <code>-cfg</code>, so a <code>-cfg=</code> you forward still loads, through that file's <code>depends</code>.</td></tr>
 </tbody>
 </table>
@@ -326,7 +328,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <li>Start the game. Its drive is the file <code>HDD/hdd0.img</code> on the device the game is on. If there is none yet, RiptOPL offers to create it: an empty, formatted drive of 40 GB, the size of Sony's own, which suits every game. A file that is already there is never touched.</li>
 </ol>
 
-<p>Creating the drive needs 40 GB of free space. A USB, SD or iLink drive needs it in one piece and has to be exFAT, because a file on FAT32 ends at 4 GB. It takes seconds there: RiptOPL reserves the space and writes only what a format writes. The rest of the file still holds what deleted files left in that space, so don't pass it on. On UDPFS <b>Files</b> the PC makes the space: that took 50 seconds with an SSD and can take minutes with a hard disk. Until it is done, don't copy another <code>hdd0.img</code> to that place. <b>Back</b> stops it, and the game starts without the drive. If the power or the network goes out meanwhile, delete the unfinished <code>hdd0.img</code> on the PC (UDPFS) or let a PC check the drive for errors, as after any copy that was cut off. Then start the game again.</p>
+<p>Creating the drive needs 40 GB of free space. A USB, SD, iLink or UDPBD drive needs it in one piece and has to be exFAT, because a file on FAT32 ends at 4 GB. It takes seconds there: RiptOPL reserves the space and writes only what a format writes. The rest of the file still holds what deleted files left in that space, so don't pass it on. On UDPFS <b>Files</b> the PC makes the space: that took 50 seconds with an SSD and can take minutes with a hard disk. Until it is done, don't copy another <code>hdd0.img</code> to that place. <b>Back</b> stops it, and the game starts without the drive. If the power or the network goes out meanwhile, delete the unfinished <code>hdd0.img</code> on the PC (UDPFS) or let a PC check the drive for errors, as after any copy that was cut off. Then start the game again.</p>
 
 <p>RiptOPL can't create the drive on MMCE. Copy one there that it created on another device, or make the image on a PC: <a href="https://pcsx2.net/">PCSX2</a> creates the file (its settings, <em>Network &amp; HDD</em>), and wLaunchELF, started in PCSX2, formats it (<em>MISC &rarr; HddManager</em>).</p>
 
@@ -345,7 +347,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <ul class="checklist">
 <li>If the game's device can't do it, or the file can't be opened, RiptOPL names the file and starts the game without the drive.</li>
 <li>Copy an image to the drive in one go, like a game: Neutrino counts the pieces of all its files together.</li>
-<li>A game that refuses to install for lack of space points to a <code>neutrino/</code> folder from before RiptOPL 1.0.9. Its drive has the size of the game's own file when the game is on UDPFS <b>Files</b> or MMCE. Copy the whole folder from a current kit.</li>
+<li>A game that refuses to install for lack of space points to the <code>neutrino/</code> folder of a RetroAchievements kit up to RiptOPL 1.0.9. Its drive has the size of the game's own file when the game is on UDPFS <b>Files</b> or MMCE. Copy the whole folder from a newer kit.</li>
 <li>Tested on a PS2 with the RetroAchievements kit's Neutrino: Kingdom Hearts Final Mix on UDPFS <b>Files</b> installed itself onto a drive that RiptOPL had just created. The installed file is identical to the data on its disc.</li>
 </ul>
 
@@ -384,7 +386,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 
 <h3 id="mode7">Mode 7 — fix IOP buffer overrun (<code>-gc=7</code>)</h3>
 
-<p>The compat modes list contains a Neutrino-only entry: <b>Mode 7</b>. This maps to <code>-gc=7</code> and targets a small class of games that overrun an IOP buffer during loading. It is greyed out when the Loader Core is set to <code>&lt;OPL&gt;</code>. Neutrino applies it from v1.9.0-beta5 on, which every kit has since RiptOPL 1.0.9. Enable it in <b>Game Settings</b> when the game's core is Neutrino.</p>
+<p>The compat modes list contains a Neutrino-only entry: <b>Mode 7</b>. This maps to <code>-gc=7</code> and targets a small class of games that overrun an IOP buffer during loading. It is greyed out when the Loader Core is set to <code>&lt;OPL&gt;</code>. Neutrino applies it from v1.9.0-beta5 on: the standard kits have that since RiptOPL 1.0.9, RetroAchievements kits if they are newer than 1.0.9. Enable it in <b>Game Settings</b> when the game's core is Neutrino.</p>
 
 <h2 id="core-aware-settings">6. Core-aware per-game settings</h2>
 
@@ -397,7 +399,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <li><b>Modes 3, 7 and 10</b> are available. The other compatibility modes are greyed: they do nothing in Neutrino. Only RetroAchievements editions keep <b>Mode 6</b>, which switches off the <a href="igr.html">in-game reset</a> of their kit's Neutrino.</li>
 <li>The <b>Configure GSM</b>, <b>Controller Emulation</b> and <b>OSD Settings</b> screens show a "not used with the Neutrino core" message instead of dead controls. Use the Neutrino Video picker for video forcing.</li>
 <li><b>Cheat Settings</b> works on both cores; only its <b>PS2RD Cheat Image</b> row is greyed, because Neutrino has no cheat-image support. See <a href="cheats.html#neutrino">Cheats with the Neutrino core</a>.</li>
-<li><b>VMC</b> and the rest of <b>Game Settings</b> remain fully available — VMC is passed to Neutrino as <code>-mc0</code>/<code>-mc1</code> arguments on BDM devices (USB/iLink/MX4SIO/exFAT&nbsp;HDD/UDPBD), MMCE and UDPFS. The one exception is <b>APA HDD</b>: Neutrino has no APA/pfs backing store to open the <code>.bin</code> from, so the game boots <em>without</em> the VMC and OPL shows a warning (the OPL core honors the same card normally). See <a href="vmc.html#neutrino-vmc">VMC with the Neutrino core</a>.</li>
+<li><b>VMC</b> and the rest of <b>Game Settings</b> remain available: slot 1 VMC is passed to Neutrino as <code>-mc0</code> on BDM devices (USB/iLink/MX4SIO/exFAT&nbsp;HDD/UDPBD), MMCE and UDPFS (slot 2 VMC is skipped with a notice because Neutrino only emulates slot 1). The one exception is <b>APA HDD</b>: Neutrino has no APA/pfs backing store to open the <code>.bin</code> from, so the game boots <em>without</em> the VMC and OPL shows a warning (the OPL core honors the same card normally). See <a href="vmc.html#neutrino-vmc">VMC with the Neutrino core</a>.</li>
 <li><b>UDPBD and UDPFS games</b> (Files and IMG) keep the selector open. <b>Default</b> follows the global <b>Default Loader Core</b>, except that RetroAchievements editions use Neutrino for UDPFS games.</li>
 </ul>
 
@@ -406,7 +408,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <p>The screen is unchanged from classic OPL. The Neutrino rows are greyed (they are never read on the OPL path), and so are Modes 7 and 10.</p>
 
 <details class="deep"><summary>What does Neutrino actually honor from OPL's per-game settings?</summary>
-<p>Neutrino honors: the storage backend + image path (<code>-bsd</code> / <code>-dvd</code>, automatic), the compat modes that map to <code>-gc</code> (Modes 3, 7 and 10), VMC via <code>-mc0</code>/<code>-mc1</code> (BDM/MMCE/UDPFS — not APA HDD), <code>-logo</code> (PS2 logo), <code>-dbc</code> (debug colors), the Neutrino Video picker (<code>-gsm</code>; per-game with a global default in Settings), the free-text <b>Neutrino Launch Args</b> field, and PS2RD cheats (handed over in <code>riptopl-cheats.toml</code>; see <a href="cheats.html#neutrino">Cheats</a>). It does <b>not</b> honor: the PS2RD Cheat Image (<code>.img</code>), OPL GSM (OPL patches the GS registers), IGR (OPL's in-game reset hook), PADEMU (OPL's USB gamepad emulation), or OSD Language — all are OPL-embedded-core features with no Neutrino equivalent.</p>
+<p>Neutrino honors: the storage backend + image path (<code>-bsd</code> / <code>-dvd</code>, automatic), the compat modes that map to <code>-gc</code> (Modes 3, 7 and 10), slot 1 VMC via <code>-mc0</code> (BDM/MMCE/UDPFS, not APA HDD), <code>-logo</code> (PS2 logo), <code>-dbc</code> (debug colors), the Neutrino Video picker (<code>-gsm</code>; per-game with a global default in Settings), the free-text <b>Neutrino Launch Args</b> field, and PS2RD cheats (handed over in <code>riptopl-cheats.toml</code>; see <a href="cheats.html#neutrino">Cheats</a>). It does <b>not</b> honor: slot 2 VMC, the PS2RD Cheat Image (<code>.img</code>), OPL GSM (OPL patches the GS registers), IGR (OPL's in-game reset hook), PADEMU (OPL's USB gamepad emulation), or OSD Language: all are OPL-embedded-core features with no Neutrino equivalent.</p>
 </details>
 
 <h2 id="network-boot">7. Network boot — UDPBD / UDPFS</h2>
@@ -419,7 +421,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <a class="tile" href="network-boot.html"><span class="icon icon-netboot"></span><b>Network</b><span>SMB, NFS, UDPFS &amp; UDPBD setup, server requirements, static IP</span></a>
 <a class="tile" href="per-game-settings.html"><span class="icon icon-settings-pergame"></span><b>Per-game Settings</b><span>Every per-game option explained</span></a>
 <a class="tile" href="vmc.html"><span class="icon icon-vmc"></span><b>VMC</b><span>Virtual memory cards — works under Neutrino too</span></a>
-<a class="tile" href="ps1-vcd.html"><span class="icon icon-ps1"></span><b>PS1 Games (VCD)</b><span>Separate path — always POPSTARTER, never Neutrino</span></a>
+<a class="tile" href="ps1-vcd.html"><span class="icon icon-ps1"></span><b>PS1 Games</b><span>POPStarter and Ember PS1 cores, separate from Neutrino</span></a>
 </div>
 <h2 id="automatic-install-check">When automatic installation lookup skips a folder</h2>
 <p>An ELF alone is not a complete Neutrino installation. The resolver checks for <code>config/system.toml</code> or the supported flat-layout <code>system.toml</code> alongside it. Both <code>mc0:/neutrino/neutrino.elf</code> and <code>mc1:/neutrino/neutrino.elf</code> are fallback candidates. Keep the bundled <code>config/</code> and <code>modules/</code> folders when copying the installation. A selected valid custom installation or complete installation on the game's device can take precedence over the memory-card fallback.</p>

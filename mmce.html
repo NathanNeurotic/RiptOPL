@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -131,7 +132,7 @@ to it). Save settings. The <b>MMCE Games</b> tab appears in the game list once t
 
 <div class="step"><h3>Launch a game</h3>
 <p>Navigate to the <b>MMCE Games</b> tab, select a title, and press the confirm button. Cover art, per-game
-settings, VMC, and cheats all work identically to USB.</p></div>
+settings, VMC, and cheats all work identically to USB. An MX4SIO or SD adapter seated in memory-card slot 2 is no longer misdetected as a multitap when launching games from an MMCE card.</p></div>
 </div>
 
 <h2 id="folder-layout">Folder layout</h2>
@@ -186,7 +187,7 @@ Useful when your SD card serves multiple purposes and you want to keep OPL files
 <code>mmce0:/DVD/</code>. Leave blank (the default) to use the root of the SD card.</p>
 
 <h3 id="gameid-wait">Send GameID on Launch</h3>
-<p>Choose <b>1</b> for Slot 1, <b>2</b> for Slot 2, <b>Both</b> for both cards, or <b>Off</b> (the default). For example, launch an ISO from Slot 2 and choose <b>1</b> to switch the save card in Slot 1 to the game's profile. The adapter must be configured to accept Game ID changes.</p>
+<p>Choose <b>1</b> for Slot 1, <b>2</b> for Slot 2, <b>Both</b> (the default) for both cards, or <b>Off</b>. A slot with no MMCE is skipped, and a choice you have saved is kept. For example, launch an ISO from Slot 2 and choose <b>1</b> to switch the save card in Slot 1 to the game's profile. The adapter must be configured to accept Game ID changes.</p>
 <p>RiptOPL sends the ID and starts the game, whichever device the game is on, on both PS2 cores and for Ember
 games. It does not wait for the card to switch, and apps start without asking the card at all. POPSTARTER
 games do not send the ID, because POPSTARTER loads its drivers from the memory card.</p>
@@ -262,8 +263,9 @@ fallback chain.</p>
 <div class="callout amber"><div class="h">MMCE + GameID: do not rely on an mcN: Neutrino install</div>
 When <b>Send GameID on Launch</b> is enabled, the MMCE device switches the emulated memory-card
 view for the selected game. If the Neutrino install is on that same slot's <code>mcN:</code> view,
-the switch can take <code>neutrino.elf</code>, <code>config/</code> and <code>modules/</code> away before
-the handoff finishes. RiptOPL shows a warning and sends the ID anyway. The MMCE mass-storage path
+the switch would take <code>neutrino.elf</code>, <code>config/</code> and <code>modules/</code> away before
+the handoff finishes. RiptOPL leaves that card as it is and shows a message, and the game saves to the card
+that holds Neutrino. With a VMC in that slot it saves to the VMC as usual. The MMCE mass-storage path
 <code>mmceN:</code> is not affected by the card switch: keep Neutrino there, or on another device, and both
 Neutrino and the per-game card work.
 </div>

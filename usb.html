@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html" class="active"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -116,14 +117,14 @@ to the start menu with no game-list tabs at all.</div>
 USB 2.0/3.x drive falls back to the console's slower bus speed; actual compatibility and throughput
 depend on the drive/enclosure. USB is substantially slower than the PS2 DVD drive, which is why some
 streaming-heavy games stutter even when the files are contiguous.</p>
-<p>Turn it on under Settings → Devices → Start modes: <b>USB → On</b>.</p>
+<p>Turn it on under Settings → Devices → Start modes: <b>USB → On</b>. Drives that are slow to wake up are retried at each initialization step instead of staying unmounted until replugged.</p>
 
 <h3>MX4SIO</h3>
 <p>The MX4SIO adapter plugs into the memory-card slot (SIO2 bus) and accepts a standard SD or microSD card.
 OPL registers it under the <code>sdc</code> / <code>mx4sio</code> BDM driver name. From OPL's perspective
 the card behaves identically to a USB drive — same folder layout, same filesystem requirements, same per-game
 settings — but it connects through the memory-card port rather than USB.</p>
-<p>Turn it on under Settings → Devices → Start modes: <b>MX4SIO → On</b>.</p>
+<p>Turn it on under Settings → Devices → Start modes: <b>MX4SIO → On</b>. An MX4SIO or SD adapter seated in memory-card slot 2 is no longer misdetected as a multitap during in-game queries.</p>
 
 <div class="callout info"><div class="h">i MX4SIO and MMCE are different</div>
 MX4SIO mounts the SD card directly as a FAT32/exFAT block device (games in <code>DVD/</code> and
@@ -262,13 +263,15 @@ directly at <code>mass0:/</code>.</p>
 the drive root, which is the most common setup.</p>
 
 <p>With a prefix set, RiptOPL creates its folders <b>inside the prefix</b>, including every level of a
-nested one such as <code>PS2/OPL</code>, and leaves the drive root alone. Leading and trailing slashes
-are ignored, and backslashes are read as forward slashes.</p>
+nested one such as <code>PS2/OPL</code>, and leaves the drive root alone, unless it uses the games there
+(below). Leading and trailing slashes are ignored, and backslashes are read as forward slashes.</p>
 
 <p>A drive that has no PS2 game under the prefix but some at its root is used from its root, covers and
-per-game settings included. Settings that PS1 games got under the prefix are not read then: copy them from
-its <code>CFG</code> folder to <code>CFG</code> at the root to use them there. With <b>Browse Folders in Game List</b> on, a
-subfolder under the prefix counts as a game. A changed prefix is read as soon as the settings are applied.</p>
+per-game settings included, and gets its missing folders there. Settings that PS1 games got under the prefix are not read then: copy them from
+its <code>CFG</code> folder to <code>CFG</code> at the root to use them there. What counts is a game in
+<code>CD</code>, <code>DVD</code> or <code>ul.cfg</code> under the prefix and, with <b>Browse Folders in Game List</b> on, any
+subfolder of those two folders. RiptOPL looks when it finds the drive and when the prefix was changed, as
+soon as the settings are applied; not after the last game under the prefix is deleted.</p>
 
 <h2 id="multiple-devices">Multiple devices at once</h2>
 <p>OPL can enumerate up to 8 BDM slots (<code>mass0:</code> through <code>mass7:</code>). Each connected
@@ -285,7 +288,7 @@ slots.</p>
   <li>Check that <b>BDM Devices Start Mode</b> is not set to <b>Off</b>.</li>
   <li>Make sure the drive uses an <b>MBR</b> partition table (not GPT) and is formatted FAT32 or exFAT.</li>
   <li>Verify the folder structure — games must be in <code>DVD/</code> or <code>CD/</code> (case-sensitive).
-  If you set a BDM Prefix, games at the root are listed only while that subfolder holds none.</li>
+  If you set a <a href="#prefix">BDM Prefix</a>, PS2 games at the root are listed only while that subfolder holds none.</li>
   <li>Try re-seating the drive or adapter, then return to the game list and press <b>Select</b> (Refresh).</li>
 </ul>
 </details>

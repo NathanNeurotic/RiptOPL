@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html" class="active"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -249,7 +250,7 @@ Slot 1 (<code>mmce0:</code>) and <b>2</b> is Slot 2 (<code>mmce1:</code>).</p>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>IGR Bootcard Slot(s)</td><td>Off / 1 / 2 / Both</td><td>The cards sent the "switch to bootcard" command when you leave an OPL-core game with the reset combo. <b>Load MMCE BootCard</b> on the Start menu does the same right away, for both cards while this row is Off. See <a href="igr.html">In-Game Reset</a>.</td></tr>
-<tr><td>Send GameID on Launch</td><td>Off / 1 / 2 / Both</td><td>The cards that get the Game ID when a PS2 game or an Ember game starts, whatever device holds the game. POPSTARTER games do not send it, because POPSTARTER loads its drivers from the memory card. See <a href="mmce.html#gameid-wait">MMCE</a>.</td></tr>
+<tr><td>Send GameID on Launch</td><td>Off / 1 / 2 / Both</td><td>The cards that get the Game ID when a PS2 game starts, whatever device holds the game. Both by default; a slot with no MMCE is skipped. Ember games send it only with <a href="#ps1-ember">Ember GameID to MMCE</a> on. POPSTARTER games do not send it, because POPSTARTER loads its drivers from the memory card. See <a href="mmce.html#gameid-wait">MMCE</a>.</td></tr>
 <tr><td>Wait cycles after /ACK low</td><td>0&ndash;5</td><td>Extra wait cycles after the /ACK signal goes low. Lower values may improve performance but can make some adapters unstable.</td></tr>
 <tr><td>Use timeout alarms</td><td>OFF / ON</td><td>MMCE timeout alarms. Off may help performance, but a timeout then freezes instead of failing cleanly.</td></tr>
 <tr><td>MMCE Prefix Path</td><td>text (path)</td><td>Subfolder on the MMCE card that holds the OPL folder tree, instead of the card root.</td></tr>
@@ -260,7 +261,7 @@ Slot 1 (<code>mmce0:</code>) and <b>2</b> is Slot 2 (<code>mmce1:</code>).</p>
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>BDM Prefix Path</td><td>text (path)</td><td>Subfolder that holds the OPL folder tree on BDM devices (USB, MX4SIO, iLink, exFAT HDD), instead of the drive root. A drive that has no game there but some at its root is used from its root. See <a href="usb.html#prefix">BDM Prefix</a>.</td></tr>
+<tr><td>BDM Prefix Path</td><td>text (path)</td><td>Subfolder that holds the OPL folder tree on BDM devices (USB, MX4SIO, iLink, exFAT HDD), instead of the drive root. A drive that has no PS2 game there but some at its root is used from its root. <a href="usb.html#prefix">BDM Prefix</a> says what counts.</td></tr>
 <tr><td>ETH Prefix Path</td><td>text (path)</td><td>The same for an SMB share or an NFS export. See <a href="network-boot.html#smb">SMB</a> and <a href="network-boot.html#nfs">NFS</a>.</td></tr>
 </tbody>
 </table>
@@ -421,7 +422,7 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <tr><td>Logo Artwork</td><td>Off / On</td><td>Shows LGO images such as <code>&lt;ID&gt;_LGO.png</code>, including theme placeholders and LGO list decorators. Independent of ICO disc art and the game-launch PS2 Logo. On by default.</td></tr>
 <tr><td>Background Art</td><td>Off / On</td><td>Shows a game's background image (<code>&lt;ID&gt;_BG</code> in <code>ART/</code>) when the theme uses one. On by default.</td></tr>
 <tr><td>3D Save Icons</td><td>Off / On</td><td>Shows a save icon where the theme has a spot for it (the List and Coverflow views of <code>&lt;OPL&gt;</code> do; its PSBBN Flow view does not place one). PS2 titles use the assigned VMC first, then memory cards. PS1 titles read the 2D save icon from POPSTARTER's SLOT0.VMC/SLOT1.VMC or Ember's MC1.vmc/MC2.vmc in the game's save folder; those cards appear after the emulator creates them. Off by default. Themes place it with the <a href="themes.html#saveicon">SaveIcon element</a>.</td></tr>
-<tr><td>Cover Art .tar Archive</td><td>Off / On</td><td>Also reads art from an <code>ART/art.tar</code> archive alongside the loose image files. Off by default.</td></tr>
+<tr><td>Cover Art .tar Archive</td><td>Off / On</td><td>Also reads art from an <code>ART/art.tar</code> archive alongside loose image files, including on NFS and UDPFS shares. RiptOPL re-probes archives if a source connects later and reloads an archive when its timestamp changes. Off by default.</td></tr>
 <tr><td>Art Delay</td><td>0 (Instant) / 2 (Fast) / 5 (Medium) / 8 (Standard)</td><td>How many frames the cursor must rest on a title before its art starts loading. <em>0</em>, the default, loads straight away; a higher value skips art for titles you scroll past.</td></tr>
 </tbody>
 </table>
@@ -445,7 +446,7 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <tbody>
 <tr><td>Default Loader Core</td><td>&lt;OPL&gt; / Neutrino</td><td>Global default only for sources that support both cores. <em>&lt;OPL&gt;</em> (the default) is the native core; <em>Neutrino</em> chains the external <code>neutrino.elf</code>. In RetroAchievements editions UDPFS (Files and IMG) uses Neutrino unless the game says &lt;OPL&gt;; HTTP and PC CARD CF always use &lt;OPL&gt;. A per-game choice overrides the global default only where that source supports both. See <a href="neutrino.html">Neutrino Core</a>.</td></tr>
 <tr><td>PS2 Logo</td><td>Off / On</td><td>Shows the PS2 logo before a game, when the disc logo is valid and matches the console's region. On by default.</td></tr>
-<tr><td>Create VMC on First Launch</td><td>Off / On</td><td>Launching a PS2 game with nothing in VMC slot 1 creates an 8 MB card on the game's own device, named as the VMC screen suggests (every disc of a multi-disc game shares one), assigns it and saves it before the game starts. An existing card of that name is reused; Back during creation cancels the launch. Skips PS1 and app rows, HTTP, and the internal APA HDD under Neutrino. Off by default, because it moves those games' saves off the physical card. See <a href="vmc.html#assigning">Virtual Memory Cards</a>.</td></tr>
+<tr><td>Create VMC on First Launch</td><td>Off / On</td><td>Launching a PS2 game with nothing in VMC slot 1 creates an 8 MB card on the game's own device, named as the VMC screen suggests (every disc of a multi-disc game shares one), assigns it and saves it before the game starts. An existing card of that name is reused; Back during creation cancels the launch. Skips PS1 and app rows, HTTP, and, under Neutrino, the internal APA HDD and NFS. Off by default, because it moves those games' saves off the physical card. See <a href="vmc.html#assigning">Virtual Memory Cards</a>.</td></tr>
 <tr><td>App Handoff Path</td><td>Legacy (<code>massN:</code>) / Typed (<code>usb0:</code>, <code>ata0:</code>)</td><td>Device prefix spelling in <code>argv[0]</code> passed to launched ELF apps on BDM devices (<code>app_handoff_path</code>; non-BDM apps unaffected). Default <em>Legacy</em>.</td></tr>
 <tr><td>GSM Defaults (All Games)</td><td>[sub-screen]</td><td>The global GSM video settings every game inherits unless it sets its own. See <a href="gsm.html">GSM Video Modes</a>.</td></tr>
 </tbody>
@@ -542,12 +543,23 @@ share, user and password.</li>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>Ember Display Mode</td><td>Default / 240p / 480i / 480p</td><td>Output mode Ember uses, written to <code>settings.txt</code> in the launching device's <code>EMBER</code> folder. <em>480p</em> needs component or HDMI (composite shows no picture), so choosing it asks first. RiptOPL used to label 480i as "480p"; it has always written 480i.</td></tr>
-<tr><td>Ember Timing</td><td>Default / Auto / NTSC / PAL</td><td>Ember's timing standard, written to the same <code>settings.txt</code>.</td></tr>
-<tr><td>Ember Dithering</td><td>Default / On / Off</td><td>Ember's dithering, written to the same <code>settings.txt</code>.</td></tr>
-<tr><td>Ember Shading</td><td>Default / 15-bit / 24-bit (experimental)</td><td>Ember's colour depth, written to the same <code>settings.txt</code>. 24-bit is experimental and can cause issues in some games.</td></tr>
-<tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td>Ember's controller mode, written to the same <code>settings.txt</code>. Usually best set per game with <b>Triangle &rarr; Ember Game Settings</b>, which overrides this row. For all five Ember rows, <em>Default</em> leaves a hand-written value alone, and changing a row back to <em>Default</em> removes it. See <a href="ps1-vcd.html#ember">Ember</a>.</td></tr>
+<tr><td>Ember Deinterlacing</td><td>Default / Blend / Weave / Progressive</td><td>How 480i screens are shown while <em>Ember Display Mode</em> is 480p. <em>Blend</em> is soft and fluid, <em>Weave</em> shows every line as drawn but moving things comb, <em>Progressive</em> is the sharpest. Use Blend for a game that has issues with Progressive.</td></tr>
+<tr><td>Ember Deflicker</td><td>Default / On / Off</td><td><em>On</em> takes the line flicker out of 480i screens and makes them slightly softer. Does nothing at 480p.</td></tr>
+<tr><td>Ember Shading</td><td>Default / 15-bit / 24-bit / 24-bit (dark)</td><td>Colour depth. <em>15-bit</em> is what the PS1 shows, <em>24-bit</em> gives smooth gradients, <em>24-bit (dark)</em> is the same but as dark as 15-bit, made for Silent Hill. If a game slows down, go back to 15-bit.</td></tr>
+<tr><td>Ember Dithering</td><td>Default / On / Off</td><td>The PS1's own dithering.</td></tr>
+<tr><td>Ember Timing</td><td>Default / Auto / NTSC / PAL</td><td><em>Auto</em> follows the disc region, NTSC forces 60 Hz and PAL 50 Hz.</td></tr>
+<tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td><em>Auto</em> starts with ANALOG off, like a real DualShock; <em>Analog</em> starts with it on; <em>D2A</em> makes the left stick the d-pad, for games without analog support.</td></tr>
+<tr><td>Ember Memory Cards</td><td>Default / VMC / PS2 / PS1 / MMCE</td><td>Where PS1 games save. <em>VMC</em>: card files in the game's folder. <em>PS2</em>: the PS1 saves on your PS2 memory cards. <em>PS1</em>: PS1 memory cards in the slots. <em>MMCE</em>: the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer.</td></tr>
+<tr><td>Ember GameID to MMCE</td><td>Off / On</td><td>Off by default. On, an Ember start also sends the Game ID to the MMCE cards chosen under <a href="#mmce-settings">Send GameID on Launch</a>, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with <em>Ember Memory Cards</em> on PS2; not needed with VMC or MMCE.</td></tr>
+<tr><td>Ember Menu</td><td>Default / On / Alt / Off</td><td>The buttons that open Ember's menu in a game. <em>On</em>: L1 + L2 + R1 + R2 + Select + Start. <em>Alt</em>: L2 + R2 + Start + Right, for a game that uses the others itself. <em>Off</em>: no menu, so no Exit Game either.</td></tr>
+<tr><td>Ember IGR Path</td><td>Path</td><td>What Exit Game in Ember's menu starts: the full path of an ELF, such as <code>mc0:/APPS/RIPTOPL.ELF</code>. Empty means the PS2 browser. Capitals matter on memory cards.</td></tr>
+<tr><td>Ember Start-up Log</td><td>Default / On / Off</td><td><em>On</em> shows Ember's start-up log on the TV. Useful when you report a problem.</td></tr>
 </tbody>
 </table>
+<p>All rows but <em>Ember GameID to MMCE</em> go into Ember's <code>settings.txt</code> on the launching device. <em>Default</em>
+leaves a hand-written value alone, and changing a row back to <em>Default</em> removes it. Shading, Dithering, Timing and
+Controller are usually best set for one game with <b>Triangle &rarr; Ember Game Settings</b>, which overrides the rows here.
+Progressive, Deflicker, Alt and Memory Cards need Ember 0.81. See <a href="ps1-vcd.html#ember">Ember</a>.</p>
 
 <h3 id="ps1-drivers">Drivers</h3>
 <table data-sortable>
@@ -564,12 +576,12 @@ share, user and password.</li>
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Scrolling Speed</td><td>Slow / Medium / Fast</td><td>List scrolling speed. Default Medium.</td></tr>
+<tr><td>Scrolling Speed</td><td>Slow / Medium / Fast</td><td>How fast lists scroll, and how fast the <a href="controls.html#letter-menu">letter menu</a> runs. Default Medium.</td></tr>
 <tr><td>Select Button</td><td>Circle / Cross</td><td>Which face button confirms. The default follows the console: Circle on Japanese consoles, Cross elsewhere. Saved preferences override it; follow the on-screen hints.</td></tr>
 <tr><td>Analog X-Axis Sensitivity</td><td>Off / Low / Medium / High</td><td>How readily the left stick moves the cursor horizontally. <em>Off</em> stops the stick navigating on that axis. Default Low.</td></tr>
 <tr><td>Analog Y-Axis Sensitivity</td><td>Off / Low / Medium / High</td><td>The same for the vertical axis.</td></tr>
 <tr><td>Controller Vibration in Menus</td><td>Off / On</td><td>A short vibration when moving the cursor, confirming or going back. Needs a DualShock in analog mode. Off by default.</td></tr>
-<tr><td>Controller Emulation</td><td>[sub-screen]</td><td>The global <b>Pad Emulator Settings</b>: DualShock 3/4 over USB or Bluetooth, multitap emulation, per-port emulation and vibration, pairing, and the Fake DS3 workaround. See <a href="pademu.html">PADEMU</a>.</td></tr>
+<tr><td>Controller Emulation</td><td>[sub-screen]</td><td>The global <b>Pad Emulator Settings</b>: DualShock 3/4 over USB or Bluetooth, multitap emulation, per-port emulation and vibration, pairing, and the workarounds for fake DS3 and DS4 controllers. See <a href="pademu.html">PADEMU</a>.</td></tr>
 <tr><td>Controller Macros</td><td>[sub-screen]</td><td>The global <b>Pad Macro Settings</b>: analog slow-down per stick, axis invert, and turbo button speed.</td></tr>
 </tbody>
 </table>
@@ -743,7 +755,7 @@ rejected with <em>"Error - this password cannot be used."</em></div>
 <li><b>Controller Emulation</b> and <b>Controller Macros</b> — per-game pad emulation and macros. See <a href="pademu.html">PADEMU</a>.</li>
 <li><b>OSD Settings</b> — OSD language, screen size and video mode. See <a href="#osd-settings">OSD Settings</a> above.</li>
 <li><b>Save Changes</b>, <b>Test Changes</b> and <b>Remove Settings</b> — save this game's settings, launch with them unsaved, or delete them.</li>
-<li>On a PS1 title the menu is shorter: <b>Global PS Emulation Settings</b>, <b>Ember Game Settings</b> (Ember titles only: this game's Ember Timing, Dithering, Shading and Controller, written to its <code>settings.txt</code> when you press OK) and <b>Rename</b>. See <a href="ps1-vcd.html#ember">Ember</a>.</li>
+<li>On a PS1 title the menu is shorter: <b>Global PS Emulation Settings</b>, <b>Ember Game Settings</b> (Ember titles only: the settings Ember reads for a single game, written to its <code>settings.txt</code> when you press OK) and <b>Rename</b>. See <a href="ps1-vcd.html#ember">Ember</a>.</li>
 <li><b>Rename</b> and <b>Delete</b> — only with <em>Write Operations</em> on, and never for PS2 games on the internal HDD. See <a href="hdd.html#disk-safety">Disk safety</a>.</li>
 </ul>
 

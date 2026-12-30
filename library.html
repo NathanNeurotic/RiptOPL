@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,11 +80,11 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
     <a href="languages.html"><span class="icon icon-languages"></span>Languages</a>
+    <a href="unicode-titles.html"><span class="icon icon-languages"></span>Japanese / Unicode Titles</a>
     <a href="pademu.html"><span class="icon icon-pademu"></span>PADEMU</a>
     <a href="nbd.html"><span class="icon icon-nbd"></span>NBD Server</a>
     <a href="zso.html"><span class="icon icon-zso"></span>ZSO Format</a>
@@ -362,11 +363,13 @@ Loading artwork does not automatically remove JPEG files. However, deleting a ga
 matching JPG/JPEG artwork along with PNG artwork, unless another copy of the game shares it
 (see the Delete section above).</li>
 </ul>
-<p><strong>PS1 Art Naming</strong> (Settings → Theme &amp; Artwork → Artwork) defaults to <strong>Both</strong>. Both draws artwork
-named after the POPSTARTER VCD basename or Ember folder at once, and reads a
-disc's GameID only for the selected game, so a large network library does not
-open every visible disc image. When the GameID is known, GameID artwork wins and
-filename artwork stays as the fallback. <strong>GameID</strong> uses disc IDs only and reads
+<p><strong>PS1 Art Naming</strong> (Settings → Theme &amp; Artwork → Artwork) defaults to <strong>Both</strong>.
+When the GameID is known, RiptOPL looks for GameID artwork first, then tries
+the POPSTARTER VCD basename or Ember folder if the ID artwork is missing.
+Existing filename art stays visible while the selected game's ID loads.
+In <strong>Both</strong> mode, UDPFS reads a disc for its ID only on selection. Other devices
+can also look up IDs for visible games once artwork requests are idle.
+<strong>GameID</strong> uses disc IDs only and reads
 them for visible games. <strong>File/Folder Name</strong> never reads a disc for artwork.
 Existing saved choices keep their configured value. This option controls artwork
 lookup on the PS1 device lists. CFG, launch, and Favourites keep their existing
@@ -385,7 +388,7 @@ converting a large JPEG to PNG does not guarantee a smaller file.</li>
 <ul>
 <li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/FAVORITES-STORAGE.md">Favourites storage</a> for how <code>favourites.bin</code> and <code>recents.bin</code> are saved.</li>
 <li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/DEFAULTS.md">Fresh-start defaults</a> for every setting's starting value.</li>
-<li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/FORK-GAP-STATUS-2026-10-28.md">Fork-gap status</a> for the dated October 28 status ledger.</li>
+<li><a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/FORK-GAPS.md">Fork-gap register</a> for cross-fork feature comparisons.</li>
 </ul>
 </main>
   <aside class="toc"><div class="toc-h">On this page</div><nav id="toc-nav"></nav></aside>

@@ -53,6 +53,7 @@
     <a href="index.html"><span class="icon icon-home"></span>Home</a>
     <h4>Start</h4>
     <a href="getting-started.html"><span class="icon icon-start"></span>Getting Started</a>
+    <a href="defaults.html"><span class="icon icon-settings"></span>Fresh-Start Defaults</a>
     <a href="install.html"><span class="icon icon-install"></span>Install &amp; First Boot</a>
     <h4>Game sources</h4>
     <a href="usb.html"><span class="icon icon-usb"></span>USB / MX4SIO / iLink</a>
@@ -79,7 +80,6 @@
     <a href="retroachievements.html"><span class="icon icon-ra"></span>RetroAchievements</a>
     <h4>Theme Engine</h4>
     <a href="themes.html"><span class="icon icon-themes"></span>Theme Engine</a>
-    <a href="theme-creator.html"><span class="icon icon-themes"></span>Theme Creator <span class="nav-badge">NEW</span></a>
     <h4>Reference</h4>
     <a href="settings.html"><span class="icon icon-settings"></span>Settings Reference</a>
     <a href="controls.html"><span class="icon icon-controls"></span>Controls</a>
@@ -156,7 +156,11 @@ fixed fifteen-entry table.</p>
 
 <p>The <code>RIPTOPL-LANGS</code> archive includes separate versioned language
 subfolders. Copy the files <em>inside</em> the selected language subfolder;
-do not nest the versioned directory itself under the destination.</p>
+do not nest the versioned directory itself under the destination. Language files
+follow an append-only contract across releases, so an older <code>.lng</code> file
+still works with English fallback for newer strings; replace the <code>LNG/</code>
+folder from the current <code>RIPTOPL-LANGS</code> zip to get new translations and
+updated fonts (including the joined-glyph Arabic font shipped after 1.0.8).</p>
 
 <h2 id="naming">File naming</h2>
 <div class="callout amber"><div class="h">The filename is the language name</div>
@@ -226,7 +230,9 @@ are present, including newly added Galician and Serbian support. Several recentl
 added PS1, <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>), VMC, parental-lock and DVR messages remain
 English in many language packs. The number of selectable languages does
 not mean all menu strings have been translated. Recent translations were backfilled with contributions credited to
-<a href="https://gitlab.com/akilluminati247">Akilluminati47</a>;
+<a href="https://gitlab.com/akilluminati247">Akilluminati47</a>, and the Spanish fork overlay was
+completed and hardware-verified by <a href="https://github.com/Rob1ts">Rob1ts</a>
+(<a href="https://github.com/NathanNeurotic/RiptOPL/pull/938">#938</a>);
 community corrections and on-console language checks are still welcome. For contributors, see
 <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/LANGUAGES.md">language maintenance and the coverage audit</a>.
 A language pack from an older build can also lack the newest entries.</p>
