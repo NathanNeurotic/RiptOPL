@@ -1132,8 +1132,10 @@ With special and sincere thanks to:
 - **Ronaldo Marinho** — for the **game launch transition** idea: the cover expands and fades straight
   into the game, with only the theme's loading icon in the corner instead of a "Please wait" page.
 - **[Rob1ts](https://github.com/Rob1ts)** completed the Spanish fork overlay translation
-  (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)) and verified
-  the regenerated language file on real PS2 hardware.
+  (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)), verified
+  the regenerated language file on real PS2 hardware, and reported the `mcemu` HDD VMC bounds and
+  FastIO DMA bugs ([#947](https://github.com/NathanNeurotic/RiptOPL/issues/947),
+  [#948](https://github.com/NathanNeurotic/RiptOPL/issues/948)).
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
   contributor across OPL's long history.
 
