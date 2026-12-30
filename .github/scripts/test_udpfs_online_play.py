@@ -259,6 +259,7 @@ int main(void)
     static const uint32_t w4[4] = {0x4000u, 0u, 0u, 0u};
     static const uint32_t w_both[4] = {0x4000u, 0u, 0x8000u, 0u};
     static const uint32_t w_zero[4] = {0u, 0u, 0u, 0u};
+    static const uint32_t w_all[4] = {0xffffu, 0xffffu, 0xffffu, 0xffffu};
     uint8_t pair[12], req[16];
     int32_t two = 2;
     uint32_t eenet_hash[4];
@@ -277,6 +278,9 @@ int main(void)
     WANT(inet_rx_mode == SMAP_E3_RX_BCAST);
     WANT(inet_set_mcast(NULL, 6) == -1);
     WANT(inet_set_mcast(pair, -6) == -1);
+    WANT(inet_set_mcast(NULL, -1) == 0); /* all multicast frames */
+    WANT(memcmp(inet_hash, w_all, sizeof(inet_hash)) == 0);
+    WANT(inet_rx_mode == (SMAP_E3_RX_MCAST | SMAP_E3_RX_BCAST));
     return 0;
 }
 '''
@@ -290,7 +294,106 @@ with tempfile.TemporaryDirectory() as tmp:
     run = subprocess.run([tmp + '/mcast'], capture_output=True, text=True)
     check(run.returncode == 0, 'smap_inet/smap_eenet multicast hash: ' + (run.stdout + run.stderr).strip())
 
+# smap_transmit reads whole words: smap_inet sends an aligned packet and drops one that is not, and frees both.
+XMIT_HARNESS = r'''
+#include <stdio.h>
+#include <stdint.h>
+typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int32_t s32;
+#define _TAMTYPES_H_
+#include "netdev.h"
+static sceInetDevOps_t g_dev_ops;
+static int g_started = 1, sent, freed, next;
+static u32 g_tx_packets, g_tx_bytes;
+static _Alignas(4) uint8_t data[64];
+static sceInetPkt_t packets[2];
+static sceInetPkt_t *deq(sceInetPktQ_t *q) { (void)q; return next < 2 ? &packets[next++] : NULL; }
+static void free_pkt(sceInetDevOps_t *o, sceInetPkt_t *p) { (void)o, (void)p; freed++; }
+static sceInetPkt_t *(*g_netdev_pkt_deq)(sceInetPktQ_t *) = deq;
+static void (*g_netdev_free_pkt)(sceInetDevOps_t *, sceInetPkt_t *) = free_pkt;
+static int smap_transmit(void *h, uint16_t n, const void *d, uint16_t m) { (void)n, (void)d, (void)m; sent += h == data ? 1 : 100; return 0; }
+@INET@
+int main(void)
+{
+    packets[0].rp = data + 2; packets[0].wp = data + 62;
+    packets[1].rp = data;     packets[1].wp = data + 60;
+    smap_inet_xmit(NULL, 0);
+    if (sent != 1 || freed != 2) { printf("sent %d, freed %d\n", sent, freed); return 1; }
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'xmit.c'
+    source.write_text(XMIT_HARNESS.replace('@INET@', part(inet, 'static int smap_inet_xmit(', 'static int smap_inet_value(')))
+    (Path(tmp) / 'tamtypes.h').write_text('')
+    subprocess.run(['cc', '-w', '-fsanitize=address,undefined', '-I', tmp, '-I', str(ROOT / 'modules/network/smap_inet/src'),
+                    str(source), '-o', tmp + '/xmit'], check=True)
+    run = subprocess.run([tmp + '/xmit'], capture_output=True, text=True)
+    check(run.returncode == 0, 'smap_inet, an unaligned packet: ' + (run.stdout + run.stderr).strip())
+
+# smap_eenet's queue and receive credit: four frames wait, one goes out for each credit, and a credit that the EE
+# takes back is not used. The credit command comes in interrupt context, where a semaphore cannot be polled.
+CREDIT_HARNESS = r'''
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+@DEFINES@
+struct command { uint32_t header[4], route; int32_t value; uint32_t reserved[2]; };
+struct packet { uint32_t bytes; uint8_t frame[FRAME_MAX]; };
+static struct packet rx_ring[RX_FRAMES], to_ee;
+static uint32_t rx_scratch[FRAME_MAX / 4u];
+static struct { uint32_t ee_in_cmd, ee_buffer; } ep = {1, 0x1000};
+static struct command frame_cmd;
+static unsigned head, tail, count;
+static volatile int active = 1, terminating, epoch, rx_credit;
+static uint32_t rx_dropped;
+static int sent, last, woken, nr;
+static int lock(void) { return 0; }
+static void unlock(int s) { (void)s; }
+static void wake(void) { woken++; }
+static void smap_fifo_read(uint16_t offset, void *dst, uint32_t bytes) { (void)offset; memset(dst, ++nr, bytes); }
+static int d_send(int m, uint32_t c, struct command *p, int n, void *src, void *dst, int bytes)
+{ (void)m, (void)c, (void)p, (void)n, (void)dst, (void)bytes; last = ((struct packet *)src)->frame[0]; return ++sent; }
+@EENET@
+static void credit(int value) { struct command c = {0}; c.value = value; credit_command(&c, NULL); }
+#define WANT(x) do { if (!(x)) { puts(#x); return 1; } } while (0)
+int main(void)
+{
+    int i;
+    for (i = 0; i < 4; i++) WANT(receive_frame(60, NULL, 0) == 0);
+    WANT(receive_frame(60, NULL, 0) == -1 && count == 4 && woken == 4);
+    WANT(receive_one() == 0 && sent == 0); /* no credit yet */
+    credit(1); credit(0);
+    WANT(receive_one() == 0 && sent == 0);
+    credit(1); credit(-1);
+    WANT(receive_one() == 0 && sent == 0);
+    for (i = 1; i <= 4; i++) {
+        credit(1);
+        WANT(receive_one() == 1 && sent == i && last == i);
+        WANT(receive_one() == 0 && sent == i);
+    }
+    credit(1);
+    WANT(receive_one() == 0 && rx_credit); /* nothing to send: the credit stays */
+    return 0;
+}
+'''
+with tempfile.TemporaryDirectory() as tmp:
+    source = Path(tmp) / 'credit.c'
+    source.write_text(CREDIT_HARNESS.replace('@DEFINES@', part(eenet_adapter, '#define FRAME_MAX', '/* What the worker'))
+                      .replace('@EENET@', part(eenet_adapter, 'static int receive_frame(', 'static void outgoing_command(') +
+                               part(eenet_adapter, 'static void credit_command(', 'static int terminated(') +
+                               part(eenet_adapter, 'static int receive_one(', 'static int launch_failed(')))
+    subprocess.run(['cc', '-w', '-fsanitize=address,undefined', str(source), '-o', tmp + '/credit'], check=True)
+    run = subprocess.run([tmp + '/credit'], capture_output=True, text=True)
+    check(run.returncode == 0, 'smap_eenet, queue and credit: ' + (run.stdout + run.stderr).strip())
+
+# A game may stop and unload its adapter driver and load it again, as Call of Duty 3 does after a cancelled connection.
 eenet_main = read('modules/network/smap_eenet/src/main.c')
+check(eenet_main.count('eent_stop() < 0') == 2 and 'not supported' not in eenet_main,
+      'smap_eenet: the game can stop and unload the adapter')
+check(0 <= eenet_adapter.find('CancelAlarm(link_alarm, 0);') < eenet_adapter.find('    loaded = 0;\n    ExitThread();'),
+      'smap_eenet: a worker that ended leaves no alarm behind, and the adapter can start again')
+check('control_pending |= 1 | 4;' in eenet_adapter and 'if (pending & 4)\n            old_state = old_media = 0xffffffffu;' in eenet_adapter,
+      'smap_eenet: an adapter that starts again reports its link again')
 check('ioplib_hookExportEntry(lib, 19, hook_loadopt)' in eenet_main,
       'smap_eenet: LoadModuleWithOption (export 19) is hooked')
 
