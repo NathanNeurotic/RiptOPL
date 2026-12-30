@@ -128,9 +128,32 @@ int main(void) {
     header.mc_type=2;header.page_size=512;header.pages_per_cluster=2;
     header.pages_per_block=16;header.clusters_per_card=8192;
     const vmc_superblock_t validHeader=header;
+    vmc_superblock_t launch;
+    for(int fault=0; fault<7; fault++) {
+        header=validHeader;
+        if(fault==0){header.page_size=1024;header.pages_per_cluster=1;}
+        if(fault==1){header.page_size=256;header.pages_per_cluster=4;}
+        if(fault==2){header.pages_per_cluster=1;header.clusters_per_card=16384;}
+        if(fault==3)header.pages_per_block=0;
+        if(fault==4)header.pages_per_block=3;
+        if(fault==5)header.pages_per_block=64;
+        if(fault==6)header.pages_per_block=6;
+        assert(sysCheckVMC("mass0:/", "/", name, 0, &launch)==0);
+        assert(sysCheckVMC("mass0:/", "/", name, 0, NULL)==SYS_VMC_CREATE_FAILED);
+        assert(sysCheckVMC("mass0:/", "/", name, 8, NULL)==SYS_VMC_REPLACE_REQUIRES_DELETE);
+        assert(!erased && !jobs);
+    }
+    header=validHeader;
+    for(int block : {2,4,8,16,32}) {
+        header.pages_per_block=block;
+        assert(sysCheckVMC("mass0:/", "/", name, 0, &launch)==8);
+    }
+    header=validHeader;
     for(int mb : {4,8,16,32,64,128}) {
         header.clusters_per_card=mb*1024;length=mb*1048576;
         assert(sysCheckVMC("mass0:/", "/", name, SYS_VMC_PROBE_FORMAT, NULL)==mb);
+        assert(sysCheckVMC("mass0:/", "/", name, 0, &launch)==mb);
+        assert(launch.page_size==512 && launch.pages_per_block==16);
     }
     header=validHeader;length=8*1048576;
     assert(sysCheckVMC("mass0:/", "/", name, SYS_VMC_PROBE_FORMAT, NULL)==8);

@@ -231,7 +231,7 @@ static int mc_writecluster(int fd, int cluster, void *buf, int dup)
 static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
 {
     MCDevInfo *mcdi = (MCDevInfo *)&devinfo;
-    unsigned int blocks, pagesblock, clustersblock, i, j;
+    unsigned int count, i, j;
     int ret;
 
     strcpy(msg, "Checking memcard...");
@@ -242,43 +242,29 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
         return -99;
 
     memcpy(mcdi, cluster_buf, sizeof(MCDevInfo));
-    if (memcmp(mcdi->magic, SUPERBLOCK_MAGIC, 28))
+    if (memcmp(mcdi->magic, SUPERBLOCK_MAGIC, 28) || mcdi->pagesize != 512 || mcdi->pages_per_cluster != 2 ||
+        !mcdi->clusters_per_card || mcdi->clusters_per_card > 0x7fffffff / 1024)
         return -100;
 
-    pagesblock = (BLOCKKB * 1024) / mcdi->pagesize;
-    clustersblock = pagesblock / mcdi->pages_per_cluster;
-    blocks = mcdi->clusters_per_card / clustersblock;
+    mcdi->cluster_size = 1024; // The runtime fields on the source card can be stale.
 
     int genvmc_fh = open(filename, O_RDWR | O_CREAT | O_TRUNC);
     if (genvmc_fh < 0)
         return -101;
 
     strcpy(msg, "Copying memcard to VMC...");
-    for (i = 0; i < blocks; i++) {
-        *progress = i / (blocks / 99);
-        for (j = 0; j < pagesblock; j++) {
-            if (sceMcReadPage(slot, 0, (i * pagesblock) + j, &cluster_buf[j * mcdi->pagesize])) {
+    for (i = 0; i < mcdi->clusters_per_card; i += count) {
+        *progress = i * 99 / mcdi->clusters_per_card;
+        count = mcdi->clusters_per_card - i;
+        if (count > BLOCKKB)
+            count = BLOCKKB;
+        for (j = 0; j < count * 2; j++) {
+            if (sceMcReadPage(slot, 0, i * 2 + j, &cluster_buf[j * 512])) {
                 ret = -102;
                 goto exit;
             }
         }
-        ret = mc_writecluster(genvmc_fh, i * clustersblock, cluster_buf, clustersblock);
-        if (ret < 0) {
-            if (ret == -2) // it's user abort
-                ret = -1000;
-            else
-                ret = -103;
-            goto exit;
-        }
-    }
-    for (i = (blocks * clustersblock); i < mcdi->clusters_per_card; i++) {
-        for (j = 0; j < mcdi->pages_per_cluster; j++) {
-            if (sceMcReadPage(slot, 0, (i * mcdi->pages_per_cluster) + j, &cluster_buf[j * mcdi->pagesize])) {
-                ret = -102;
-                goto exit;
-            }
-        }
-        ret = mc_writecluster(genvmc_fh, i, cluster_buf, 1);
+        ret = mc_writecluster(genvmc_fh, i, cluster_buf, count);
         if (ret < 0) {
             if (ret == -2) // it's user abort
                 ret = -1000;
@@ -290,7 +276,8 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
     *progress = 100;
     ret = 0;
 exit:
-    close(genvmc_fh);
+    if (close(genvmc_fh) < 0 && !ret)
+        return -114;
     return ret;
 }
 
@@ -806,13 +793,16 @@ static int vmc_create(const createVMCparam_t *param)
     register int r, thid;
     iop_thread_t thread_param;
 
-    if ((param->VMC_flags & ~(VMC_CREATE_CONTIGUOUS | VMC_CREATE_PFS_RESERVE | VMC_CREATE_REBUILD)) ||
-        ((param->VMC_flags & VMC_CREATE_CONTIGUOUS) &&
-         (param->VMC_card_slot != -1 || param->VMC_blocksize != 16 ||
-          (param->VMC_size_mb != 8 && param->VMC_size_mb != 16 && param->VMC_size_mb != 32 && param->VMC_size_mb != 64))) ||
-        ((param->VMC_flags & VMC_CREATE_REBUILD) &&
-         (param->VMC_card_slot != -1 || !(param->VMC_flags & VMC_CREATE_CONTIGUOUS) == !(param->VMC_flags & VMC_CREATE_PFS_RESERVE) ||
-          (param->VMC_size_mb != 8 && param->VMC_size_mb != 16 && param->VMC_size_mb != 32 && param->VMC_size_mb != 64))))
+    // Reject bad format jobs before scheduling a worker that can truncate or remove a file.
+    const int flags = param->VMC_flags;
+    const int mb = param->VMC_size_mb;
+    if ((flags & ~(VMC_CREATE_CONTIGUOUS | VMC_CREATE_PFS_RESERVE | VMC_CREATE_REBUILD)) ||
+        ((flags & VMC_CREATE_CONTIGUOUS) && (flags & VMC_CREATE_PFS_RESERVE)) || flags == VMC_CREATE_REBUILD)
+        return -EINVAL;
+    if (param->VMC_card_slot == -1) {
+        if (param->VMC_blocksize != 16 || (mb != 8 && mb != 16 && mb != 32 && mb != 64))
+            return -EINVAL;
+    } else if (flags || (unsigned int)param->VMC_card_slot > 1)
         return -EINVAL;
     if (genvmc_stats.VMC_status == GENVMC_STAT_BUSY)
         return -EBUSY;

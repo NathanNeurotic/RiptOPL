@@ -127,13 +127,11 @@ typedef struct _MemoryCard
 {
     int mcnum;    /* Memory Card Number (-1 if inactive) */
     int rpage;    /* Read page index */
-    int rdoff;    /* Read offset in rpage */
+    int rdoff;    /* Read offset including the 16 spare bytes */
     int wpage;    /* Write page index */
-    int wroff;    /* Write offset in wpage */
+    int wroff;    /* Write offset including the 16 spare bytes */
     u8 *dbufp;    /* Pointer to a user-data buffer */
     u8 *cbufp;    /* Pointer to a ECC buffer */
-    int rcoff;    /* Read ECC offset */
-    int wcoff;    /* Write ECC offset */
     int tcode;    /* Termination code */
     McSpec cspec; /* Memory Card Spec */
     int flags;    /* Memory Card Flags */
@@ -203,7 +201,6 @@ extern const u8 xortable[256];
 extern PtrSecrAuthCard pSecrAuthCard[MCEMU_PORTS];
 extern McImageSpec vmcSpec[MCEMU_PORTS];
 extern MemoryCard memcards[MCEMU_PORTS];
-extern void *pFastBuf;
 
 extern PtrRegisterLibraryEntires pRegisterLibraryEntires;
 extern Sio2McProc pSio2man25[2], pSio2man51[2];
@@ -212,9 +209,6 @@ extern void (*pSio2man67)();
 
 extern u8 mceccbuf[MCEMU_PORTS][0x20];
 extern u8 mcdatabuf[0x200];
-
-extern SifRpcClientData_t *pClientData;
-extern void *pFastRpcBuf;
 
 extern PtrMcIo pMcRead, pMcWrite;
 
