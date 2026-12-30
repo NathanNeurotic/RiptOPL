@@ -3908,7 +3908,10 @@ void SettingsShell::restoreSourceState()
     else if (gAllGames)
         loadFavourites(); // a source switched Off or on: All Games drops or gathers its rows
     guiCancelDeferredSelectMenu();
+    guiLock();
+    guiExecDeferredOps();
     menuReconcileSelectionAfterSourceRestore(priorSelectedMenuItem_, enteredFromStartMenu_);
+    guiUnlock();
 }
 
 int guiSettingsRunPage(int page)

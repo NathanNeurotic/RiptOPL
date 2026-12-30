@@ -6,8 +6,12 @@ choosing Exit Without Saving (or toggling the source back off) hides the source
 page while leaving GUI_SCREEN_MAIN pointing at that hidden tab.
 
 Also verifies:
-- A still-queued GUI_OP_SELECT_MENU is cancelled on discard (and ignored if
-  requireShown is set and the target became hidden).
+- A still-queued GUI_OP_SELECT_MENU is cancelled on discard while preserving
+  other queued ops in order, and is ignored if requireShown is set and the
+  target became hidden.
+- Settings exit drains pending GUI_OP_ADD_MENU / GUI_OP_SELECT_MENU under
+  guiLock() before checking menuHasVisibleItems(), so enabling a first source
+  in Manual mode and saving still opens that tab (#254).
 - Re-enabling a source after a prior discard (when menu != NULL but all tabs
   were hidden) still queues GUI_OP_SELECT_MENU (#254).
 - Discarding when a prior visible tab existed restores that prior tab and
@@ -32,7 +36,7 @@ def read(rel):
 def function_text(source, where, signature):
     match = re.search(r'^' + re.escape(signature) + r'[^;{]*\)\s*\{', source, re.M)
     if match is None:
-        failures.append('%s: %s...) not found' % (where, signature))
+        failures.append(f'{where}: {signature}...) not found')
         return ''
     end = source.index('\n}', match.start())
     return source[match.start():end] + '\n}\n'
@@ -50,13 +54,13 @@ def compile_and_run(name, program):
             check=False,
         )
         if build.returncode != 0:
-            failures.append('%s harness did not compile:\n%s' % (name, build.stderr))
+            failures.append(f'{name} harness did not compile:\n{build.stderr}')
             return
         run = subprocess.run([str(exe)], capture_output=True, text=True, check=False)
         sys.stdout.write(run.stdout)
         if run.returncode != 0:
             lines = [line for line in run.stdout.splitlines() if line.startswith('FAIL')]
-            failures.extend(lines or ['%s harness exited %d' % (name, run.returncode)])
+            failures.extend(lines or [f'{name} harness exited {run.returncode}'])
 
 
 gui_h = read('include/gui.h')
@@ -86,16 +90,21 @@ restore_fn = function_text(guisettings_c, 'src/ui/guisettings.cpp', 'void Settin
 if restore_fn:
     if 'guiCancelDeferredSelectMenu()' not in restore_fn:
         failures.append('src/ui/guisettings.cpp: restoreSourceState must cancel pending GUI_OP_SELECT_MENU')
+    if 'guiExecDeferredOps()' not in restore_fn or 'guiLock()' not in restore_fn:
+        failures.append('src/ui/guisettings.cpp: restoreSourceState must drain deferred ops under guiLock() before reconciling')
     if 'menuReconcileSelectionAfterSourceRestore(' not in restore_fn:
         failures.append('src/ui/guisettings.cpp: restoreSourceState must reconcile selection/screen after restore')
 
 capture_fn = function_text(guisettings_c, 'src/ui/guisettings.cpp', 'void SettingsShell::captureSourceState(')
-if capture_fn:
-    if 'menuSelectedItem()' not in capture_fn or 'onStartMenu()' not in capture_fn:
-        failures.append('src/ui/guisettings.cpp: captureSourceState must record prior selected item and start-menu state')
+if capture_fn and ('menuSelectedItem()' not in capture_fn or 'onStartMenu()' not in capture_fn):
+    failures.append('src/ui/guisettings.cpp: captureSourceState must record prior selected item and start-menu state')
 
-if 'guiCancelDeferredSelectMenu()' not in settingsnav_c or '!menuHasVisibleItems()' not in settingsnav_c:
-    failures.append('src/ui/settingsnav.cpp: exiting Settings with no visible items must cancel pending select and stay on GUI_SCREEN_MENU')
+nav_exit = re.search(
+    r'guiLock\(\);\s*guiExecDeferredOps\(\);\s*if \(!menuHasVisibleItems\(\)\)\s*\{\s*guiCancelDeferredSelectMenu\(\);\s*gScreens\.setCurrent\(GUI_SCREEN_MENU\);\s*\}\s*guiUnlock\(\);',
+    settingsnav_c,
+)
+if nav_exit is None:
+    failures.append('src/ui/settingsnav.cpp: exiting Settings must drain deferred ops under guiLock() before checking !menuHasVisibleItems()')
 
 if 'sel->menu.requireShown = true;' not in guisettings_c:
     failures.append('src/ui/guisettings.cpp: guiApplyAllGamesChange must set requireShown = true')
@@ -202,8 +211,34 @@ static int menuIsFavPage(const menu_list_t *page) {
 @SEL_ITEM@
 @RECONCILE@
 
+static menu_list_t dynamicNodes[8];
+static int dynamicNodeCount = 0;
+static void menuAppendItem(menu_item_t *item) {
+    menu_list_t *node = &dynamicNodes[dynamicNodeCount++];
+    node->item = item;
+    node->next = NULL;
+    if (menu == NULL) {
+        menu = node;
+    } else {
+        menu_list_t *cur = menu;
+        while (cur->next)
+            cur = cur->next;
+        cur->next = node;
+    }
+}
+
+static gui_op_type_t appliedOps[16];
+static int appliedCount = 0;
+static bool applyAddMenuToList = false;
+
 static void applyOp(struct gui_update_t *item) {
+    if (appliedCount < 16)
+        appliedOps[appliedCount++] = item->type;
     switch (item->type) {
+        case GUI_OP_ADD_MENU:
+            if (applyAddMenuToList)
+                menuAppendItem(item->menu.menu);
+            break;
         case GUI_OP_SELECT_MENU:
 @SELECT_CASE@
             break;
@@ -249,14 +284,14 @@ int main() {
     q.enqueue(makeOp(GUI_OP_SELECT_MENU, &udpfsItem, true));
     q.drain(applyOp);
     check("enabling first source switches to GUI_SCREEN_MAIN", gScreens.screen == GUI_SCREEN_MAIN && menuSelectedItem() == &udpfsItem);
-    // Discard: UDPFS hidden, reconcile with priorSelected=NULL, enteredFromStartMenu=1
     udpfsItem.visible = 0;
     q.cancel(GUI_OP_SELECT_MENU);
     menuReconcileSelectionAfterSourceRestore(NULL, 1);
     check("discard with no visible tabs returns to Start menu", gScreens.screen == GUI_SCREEN_MENU);
     check("menuHasVisibleItems is 0 when all registered tabs are hidden", menuHasVisibleItems() == 0);
 
-    // Case 2: Still-queued GUI_OP_SELECT_MENU is cancelled on discard (other ops survive)
+    // Case 2: Still-queued GUI_OP_SELECT_MENU is cancelled on discard while ADD_MENU and SORT run in order
+    appliedCount = 0;
     udpfsItem.visible = 1;
     q.enqueue(makeOp(GUI_OP_ADD_MENU, &udpfsItem, false));
     q.enqueue(makeOp(GUI_OP_SELECT_MENU, &udpfsItem, true));
@@ -265,7 +300,9 @@ int main() {
     q.cancel(GUI_OP_SELECT_MENU);
     q.drain(applyOp);
     check("cancelled GUI_OP_SELECT_MENU does not switch to GUI_SCREEN_MAIN", gScreens.screen == GUI_SCREEN_MENU);
-    check("queue tail is NULL after drain", q.head_ == NULL && q.tail_ == NULL);
+    check("ADD_MENU and SORT both ran once in order and SELECT_MENU did not run",
+          appliedCount == 2 && appliedOps[0] == GUI_OP_ADD_MENU && appliedOps[1] == GUI_OP_SORT);
+    check("queue head and tail are NULL after drain", q.head_ == NULL && q.tail_ == NULL);
 
     // Case 3: Stale requireShown=true select is ignored if target became hidden even without cancel
     q.enqueue(makeOp(GUI_OP_SELECT_MENU, &udpfsItem, true));
@@ -302,6 +339,23 @@ int main() {
     q.enqueue(makeOp(GUI_OP_SELECT_MENU, &udpfsItem, true));
     q.drain(applyOp);
     check("re-enable after prior discard switches to UDPFS on MAIN", gScreens.screen == GUI_SCREEN_MAIN && menuSelectedItem() == &udpfsItem);
+
+    // Case 7: Manual-mode first source saved and exited (ADD_MENU + SELECT_MENU still queued on empty menu)
+    menu = NULL;
+    selected_item = NULL;
+    dynamicNodeCount = 0;
+    applyAddMenuToList = true;
+    gScreens.setCurrent(GUI_SCREEN_MENU);
+    appItem.visible = 1;
+    q.enqueue(makeOp(GUI_OP_ADD_MENU, &appItem, false));
+    q.enqueue(makeOp(GUI_OP_SELECT_MENU, &appItem, true));
+    q.drain(applyOp);
+    if (!menuHasVisibleItems()) {
+        q.cancel(GUI_OP_SELECT_MENU);
+        gScreens.setCurrent(GUI_SCREEN_MENU);
+    }
+    check("draining before exit visibility check opens newly saved Manual first source",
+          menuHasVisibleItems() == 1 && gScreens.screen == GUI_SCREEN_MAIN && menuSelectedItem() == &appItem);
 
     if (!fails)
         printf("PASS: settings discard selection and deferred select guards verified\n");

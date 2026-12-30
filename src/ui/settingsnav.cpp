@@ -1214,10 +1214,13 @@ void SettingsShell::showFromPage(int page, int showIndexFirst)
                     hddDiscardOplHomeSelection();
                     shellActive_ = false;
                     savePending_ = 0;
+                    guiLock();
+                    guiExecDeferredOps();
                     if (!menuHasVisibleItems()) {
                         guiCancelDeferredSelectMenu();
                         gScreens.setCurrent(GUI_SCREEN_MENU);
                     }
+                    guiUnlock();
                     navForget();
                     navClose();
                     return;
