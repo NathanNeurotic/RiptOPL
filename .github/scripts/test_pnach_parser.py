@@ -94,12 +94,12 @@ int main(void)
         "patch=0,EE,00222224,le16,abcd\n"
         "[60 FPS] // comment on section header\n"
         "patch=1,Ee,00333330,le32,deadbeef\n"
+        "patch=3,EE,00100000,word,00000001\n"
         "patch=1,EE,D0123456,extended,00000001\n"
         "// Unsupported or malformed lines skipped cleanly:\n"
         "patch=1,IOP,00100000,word,00000000\n"
         "patch=1,EE,00100000,double,3FF0000000000000\n"
         "patch=1,EE,00100000,be32,00000001\n"
-        "patch=3,EE,00100000,word,00000001\n"
         "patch=4,EE,00100000,word,00000001\n"
         "patch=1,EE,ZZZZ,word,00000001\n"
         "patch=1,EE,00100000,word,123456789\n"
@@ -184,8 +184,21 @@ int main(void)
         "patch=1,EE,E0010001,extended,00100000\n"
         "patch=1,EE,40100000,extended,00000001\n"
         "patch=1,EE,00100010,extended,00000000\n"
-        "[Good Final]\n"
-        "patch=1,EE,00200010,word,88888888\n";
+        "[Guarded Bad Plain Word]\n"
+        "patch=1,EE,0020000C,word,77777777\n"
+        "patch=1,EE,D0100000,extended,00000001\n"
+        "patch=1,EE,00100001,word,12345678\n"
+        "[Nested Guards]\n"
+        "patch=1,EE,D0100000,extended,00001111\n"
+        "patch=1,EE,D0100002,extended,00002222\n"
+        "patch=1,EE,20100004,extended,33333333\n"
+        "patch=1,EE,D0100000,extended,00001111\n"
+        "patch=1,EE,E0020001,extended,00100000\n"
+        "patch=1,EE,20100008,extended,44444444\n"
+        "patch=1,EE,0010000C,word,55555555\n"
+        "patch=1,EE,D0100000,extended,00000001\n"
+        "patch=1,EE,00100010,word,66666666\n"
+        "patch=1,EE,20200010,extended,88888888\n";
     assert(pnachParseBuffer(safety, strlen(safety), out, 16, &stats) == 1);
     assert(out[0].addr == 0x00200010U && out[0].val == 0x88888888U);
 
