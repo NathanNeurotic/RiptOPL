@@ -1458,7 +1458,7 @@ gui_strings:
 - label: CFG_TITLES
   string: Show CFG Titles in Game Lists
 - label: HINT_CFG_TITLES
-  string: "Shows the Title from each game's CFG instead of its file name, and sorts by it. Reads every CFG when a list refreshes, so lists load slower. Rename then changes this title, not the file."
+  string: "Shows the Title from each game's CFG instead of its file name, and sorts by it. Reads every CFG when a list refreshes, so lists load slower. Display only."
 
 # Appended: preserve every existing positional language ID.
 - label: AUTO_VMC_INVALID
@@ -3297,7 +3297,7 @@ gui_strings:
   label: NARGS_DEV9
   string: "DEV9 Access (-dev9)"
 - label: HINT_NARGS_DEV9
-  string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD. Online: a UDPFS game can also play online; needs masoodskio's Neutrino, the others stop with an error."
+  string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD."
 - label: NARGS_DEV9_HIDE
   string: "Hide"
 - label: NARGS_DEV9_SHARE
@@ -3343,3 +3343,9 @@ gui_strings:
 - comment: "Message when a game is started from the list while its UDPFS server does not answer."
   label: UDPFS_NO_ANSWER
   string: "The game was not started: the UDPFS server does not answer."
+- comment: "Hint of Show CFG Titles in Game Lists (CFG_TITLES), in place of HINT_CFG_TITLES."
+  label: HINT_CFG_TITLES_RENAME
+  string: "Shows the Title from each game's CFG instead of its file name, and sorts by it. Reads every CFG when a list refreshes, so lists load slower. Rename then changes the title of a game that has one, and the file name of the others."
+- comment: "Hint of DEV9 Access (NARGS_DEV9), in place of HINT_NARGS_DEV9."
+  label: HINT_NARGS_DEV9_ONLINE
+  string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD. Online: a UDPFS game can also play online; needs masoodskio's Neutrino, the others stop with an error."
