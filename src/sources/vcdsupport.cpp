@@ -2867,8 +2867,12 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
         int present = vcdPopsUdpfsConfigPath(names[i], dst, sizeof(dst));
         if (present < 0)
             return present;
-        if (present)
+        if (present) {
+            // Discovery as earlier versions wrote it. The driver skips an empty file and takes the other card's server.
+            if (i == 1 && vcdReadNetFile(dst, data, sizeof(data)) == 0)
+                vcdWritePopsUdpfsFile(dst, "0.0.0.0\n", 8);
             continue;
+        }
         snprintf(src, sizeof(src), "%s%s", popsDir, names[i]);
         int fd = open(src, O_RDONLY);
         if (fd < 0) {

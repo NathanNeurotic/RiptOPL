@@ -178,6 +178,9 @@ int main(void) {
  changed=c;memset(changed.server,0,sizeof(changed.server));
  CHECK(vcdWritePopsUdpfsNet(&changed)==0 && equals(srv0,"0.0.0.0\n") && equals(srv1,"192.168.1.99\n"));
  CHECK(vcdReadPopsUdpfsNet(&c)==0&&!c.invalid&&c.server[0]==0);
+ // The empty file an earlier RiptOPL left there gets the address before a start; the other card keeps its own.
+ put(srv0,"");CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,"0.0.0.0\n") && equals(srv1,"192.168.1.99\n"));
+ put(srv0,"");noSpace=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,""));noSpace=0; // no room: as before
  unlink(srv1);
  // Existing MC1 installation chooses MC1 for missing DATs.
  unlink(ip0);unlink(srv0);mkdir("MC1/POPSTARTER",0777);put("udpfs:/POPS/IPCONFIG.DAT",ip);
