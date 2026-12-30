@@ -66,7 +66,7 @@ public:
     void armGameIDTransport();
     // Push the selected game's disc id to eligible present card(s) for per-game folder switching.
     void sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs);
-    // Recover a failed device probe, not a routine launch gate.
+    // Check a notified card or recover a failed probe. A shared START press skips both slots.
     int waitSwapDoneOn(const char *device, const char *why, int *start);
 
     // Fs-settle after a GameID card switch (the 0x8 devctl re-mounts the card; on Gen2 the busy bit

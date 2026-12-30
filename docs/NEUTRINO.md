@@ -47,8 +47,8 @@ silently substituted.
 The original-disc path can send an MMCE GameID notification when the disc ID
 is available and **Send GameID on Launch** (Both by default) is enabled for a
 slot. Unavailable or VMC-assigned cards are skipped, and so is a card that
-holds Neutrino on its `mcN:` side. The launch does not wait for the card to
-switch. ESR does not know the GameID until Neutrino initializes the disc.
+holds Neutrino on its `mcN:` side. ESR does not know the GameID until
+Neutrino initializes the disc.
 Native controller emulation, RA tracking, per-game VMCs and cheats are not
 promised on these new paths. Physical-console validation is required.
 
@@ -169,7 +169,11 @@ directly.
 
 A custom Neutrino path on the MMCE **mass-storage surface** (`mmceN:`) remains available when MMCE
 switches its emulated memory-card GameID, so a cross-device HDD/USB game can still use MMCE-hosted
-Neutrino while receiving its per-game card switch, with no proactive card-switch wait.
+Neutrino while receiving its per-game card switch.
+
+After a successful GameID send, RiptOPL gives both slots one second to start switching,
+then checks each notified card before starting Neutrino. This also applies to direct
+launches from PSBBN. In the menu, **START** skips the [bounded wait](LAUNCH-DIAGNOSTICS.md#when-riptopl-waits-for-the-card).
 
 Putting Neutrino on the emulated `mcN:` surface of the same MMCE slot is different: a switch would
 take away the files Neutrino still has to load. RiptOPL leaves that card as it is. With a VMC in that

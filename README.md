@@ -172,8 +172,8 @@ current full kit once, and copy the updated companion folders from it for the co
 
 ### Minimal startup path
 
-1. Extract the archive. Copy the app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager; the PSU holds the app files only. (RiptOPLite comes as single ELF files.)
-2. Copy `ART/` to the device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to `mc0:/neutrino/` or `mc1:/neutrino/`. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list).
+1. Extract the archive. For a memory card, copy the matching `.psu` and use **psuPaste** in uLaunchELF on `mc0:/` or `mc1:/`. The whole kit won't fit on a standard card. On a PSxMemCard Gen2, `mc0:` is one virtual card. Use an MMCE-capable file manager or an SD reader to reach the SD card itself. For other devices, copy the app folder under `APPS/`. RiptOPLite comes as single ELF files.
+2. Copy `ART/` to the game device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to the game device or another [supported location](docs/NEUTRINO.md#custom-paths-and-cross-device-launches). Keep it off the virtual card you want to switch. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list).
 3. Prepare your game's source: `CD/` or `DVD/` for folder-based PS2 libraries, HDLoader partitions for APA, or `games.csv` for HTTP. See [How to use](#how-to-use).
 4. In **Settings → Devices → Start modes**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto**, then pick the **Protocol** and enter your server's settings under **Settings → Network**.
 5. Use the server's Test action where available, then choose **Save Changes**.
@@ -977,6 +977,11 @@ and connection must accept 480p. On a TV that only takes interlaced signals (a C
 hold **Triangle + Circle** instead: it forces **Auto**, the region's interlaced mode. Once visible,
 choose a suitable menu mode under **Settings → Display → Screen** and save. **START** skips saved configuration and
 uses defaults if you need to undo a saved menu setup.
+
+If the screen stays black from wLaunchELF, try the same build's unpacked ELF from
+the Variants archive on the same device. If that also fails, start the
+[bug-report ELF](docs/LAUNCH-DIAGNOSTICS.md#bug-report-build). Report the launcher
+version, RiptOPL build, full ELF paths and last numbered step or colour, even if none appears.
 
 When you change the video mode, keeping it takes a **hold** of Accept (about 2 seconds, until the bar
 fills). A tap does nothing, and Back or 10 seconds without an answer restores the previous mode, so a

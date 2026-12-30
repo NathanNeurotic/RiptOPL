@@ -171,9 +171,7 @@ print('ok   FreeType registers only the TrueType/CFF modules')
 mmce = (root / 'src/sources/mmcesupport.cpp').read_text()
 send = mmce[mmce.index('void MmceSupport::sendGameID('):]
 send = send[:send.index('\n}\n')]
-assert 'fileXioDevctl(mmceDevice, 0x8,' in send and 'waitCardReady(' not in send and 'DelayThread(' not in send, 'Game ID send waits again'
-assert 'waitGameIdSendOn' not in mmce and 'MMCE_GAMEID_START_MS' not in mmce, 'the Game ID start wait is back'
-print('ok   MMCE Game ID is sent and the launch goes on, with no wait for the switch to begin')
+assert 'fileXioDevctl(mmceDevice, 0x8,' in send and 'DelayThread(' not in send, 'use the skippable wait for Neutrino'
 
 # The latches are cleared, not just named: run bdmIopWasReset with every latch set.
 latches = ('iUSBModLoaded', 'iLinkModLoaded', 'iLinkManModLoaded', 'ieee1394ModLoaded', 'mx4sioModLoaded',
@@ -295,6 +293,14 @@ int main(void)
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 0 && calls == 1 && rendered == 0);
     memcpy(script, silentThenIdleCard, sizeof(silentThenIdleCard)); scriptLen = 3; calls = rendered = 0;
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 1 && calls == 3 && rendered == 2);
+    /* A direct Neutrino start can see the same switch with no renderer or pads. */
+    for (int mode = 0; mode < 2; ++mode) {
+        gAutoLaunchGame = mode; gAutoLaunchBDMGame = !mode;
+        memcpy(script, silentThenLoading, sizeof(silentThenLoading)); scriptLen = 4;
+        startPressed = 1; calls = rendered = 0;
+        assert(waitSwapDoneOn("mmce1:/", "test", NULL) == 1 && calls == 4 && !rendered && startPressed == 1);
+    }
+    gAutoLaunchGame = gAutoLaunchBDMGame = startPressed = 0;
     memcpy(script, noQuery, sizeof(noQuery)); scriptLen = 1; calls = slept = rendered = acked = 0;
     assert(waitSwapDoneOn("mmce0:/", "test", NULL) == 0 && rendered == (MMCE_CARD_READY_SILENT_MS + 199) / 200);
     calls = slept = rendered = acked = 0;
@@ -338,7 +344,7 @@ with tempfile.TemporaryDirectory(prefix='ripps2-mmce-') as temp:
     exe = Path(temp) / 'mmce.exe'
     subprocess.run(['g++', '-std=gnu++17', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function', str(src), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-print('ok   MMCE: failed device probes retain bounded recovery; normal launches do not wait for card switching')
+print('ok   MMCE: bounded card waits, silent on direct launches, START skips in the menu')
 
 # The launch resolves its core, the Neutrino-to-OPL-core fallback included, before the OPL core's preparation:
 # a launch that falls back gets the early history write before any card-side
