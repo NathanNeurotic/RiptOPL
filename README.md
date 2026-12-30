@@ -1145,7 +1145,9 @@ With special and sincere thanks to:
   (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)), verified
   the regenerated language file on real PS2 hardware, and reported the `mcemu` HDD VMC bounds and
   FastIO DMA bugs ([#947](https://github.com/NathanNeurotic/RiptOPL/issues/947),
-  [#948](https://github.com/NathanNeurotic/RiptOPL/issues/948)).
+  [#948](https://github.com/NathanNeurotic/RiptOPL/issues/948)). Rob1ts also reported issues
+  with VMC creation, card geometry and in-game I/O
+  ([#962](https://github.com/NathanNeurotic/RiptOPL/issues/962)–[#970](https://github.com/NathanNeurotic/RiptOPL/issues/970)).
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
   contributor across OPL's long history.
 
