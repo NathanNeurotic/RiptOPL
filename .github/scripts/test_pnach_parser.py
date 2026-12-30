@@ -180,6 +180,10 @@ int main(void)
         "patch=1,EE,0020000C,word,77777777\n"
         "patch=1,EE,60100000,extended,00000001\n"
         "patch=1,EE,00000002,extended,00000010\n"
+        "[Guarded Slide]\n"
+        "patch=1,EE,E0010001,extended,00100000\n"
+        "patch=1,EE,40100000,extended,00000001\n"
+        "patch=1,EE,00100010,extended,00000000\n"
         "[Good Final]\n"
         "patch=1,EE,00200010,word,88888888\n";
     assert(pnachParseBuffer(safety, strlen(safety), out, 16, &stats) == 1);

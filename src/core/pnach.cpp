@@ -241,8 +241,10 @@ int pnachParseBuffer(const char *buf, size_t len, pnach_entry_t *out, int maxEnt
                 uint8_t extOp = (uint8_t)(addr >> 28);
                 if (guarded > 0) {
                     guarded--;
-                    if (!sectionBad && extOp <= PNACH_TYPE_WORD &&
-                        pnachBadWrite(extOp, addr & PNACH_CORE_ADDR_MASK)) {
+                    int badGuarded = (extOp <= PNACH_TYPE_WORD)
+                                         ? pnachBadWrite(extOp, addr & PNACH_CORE_ADDR_MASK)
+                                         : (extOp != 0xEu && extOp != 0xDu);
+                    if (!sectionBad && badGuarded) {
                         written = sectionStart;
                         localStats.parsed -= sectionParsed;
                         localStats.truncated -= sectionTrunc;
