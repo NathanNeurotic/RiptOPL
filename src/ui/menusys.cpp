@@ -3862,7 +3862,8 @@ void menuQueueIdleTitle()
 
 // ---- The letter menu: hold L1 / R1 in a list sorted by title ---------------------------------------------------
 // The held button's own repeat opens it. Then it runs through the letters at Scrolling Speed until Left / Right takes
-// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between.
+// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between. With Letter Menu
+// Stays Open it does not run: L1 / R1 and Left / Right pick, the confirm button jumps and the other one closes it.
 static struct
 {
     char text[5];
@@ -3906,7 +3907,7 @@ static bool menuLettersOpen(int key)
         return false;
     letterCount = count;
     letterKey = key;
-    letterRuns = true;
+    letterRuns = !gLetterMenuStays;
     letterTime = clock();
     return true;
 }
@@ -3918,8 +3919,10 @@ static void menuLettersInput(void)
         letterCount = 0;
         return;
     }
-    if (getKeyPressed(letterKey)) {
-        const int back = getKey(KEY_LEFT), on = getKey(KEY_RIGHT);
+    const bool cancel = gLetterMenuStays && getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE);
+    if (gLetterMenuStays ? !cancel && !getKeyOn(gSelectButton) : getKeyPressed(letterKey)) {
+        const int back = gLetterMenuStays ? (getKeyOn(KEY_LEFT) || getKeyOn(KEY_L1)) : getKey(KEY_LEFT);
+        const int on = gLetterMenuStays ? (getKeyOn(KEY_RIGHT) || getKeyOn(KEY_R1)) : getKey(KEY_RIGHT);
         if (back || on)
             letterRuns = false;
         // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
@@ -3935,7 +3938,7 @@ static void menuLettersInput(void)
         return;
     }
     letterCount = 0;
-    if (letterSel == letterStart)
+    if (cancel || letterSel == letterStart)
         return;
     submenu_list_t *row = page->submenu;
     for (int n = letters[letterSel].row; n > 0 && row != NULL; n--)

@@ -56,6 +56,7 @@ constexpr Setting colorSetting(const char *key, unsigned char (&c)[3], const uns
 
 constexpr Setting kSettings[] = {
     intSetting(CONFIG_OPL_SCROLLING, &gScrollSpeed, 1),
+    intSetting(CONFIG_OPL_LETTER_MENU_STAYS, &gLetterMenuStays, 0),
     colorSetting(CONFIG_OPL_BGCOLOR, gDefaultBgColor),
     colorSetting(CONFIG_OPL_TEXTCOLOR, gDefaultTextColor),
     colorSetting(CONFIG_OPL_UI_TEXTCOLOR, gDefaultUITextColor),
