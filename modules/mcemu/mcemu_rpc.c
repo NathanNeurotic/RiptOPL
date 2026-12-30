@@ -77,8 +77,8 @@ int hookMcman63(int fd, u32 eeaddr, int nbyte)
             return rval;
 
         /* preparing to transfer data to libmc */
-        sdd.dest = (void *)((u32)fiobuf);
-        sdd.src = (void *)eeaddr;
+        sdd.src = fiobuf;
+        sdd.dest = (void *)eeaddr;
         sdd.size = MC2_CLUSTER_SIZE;
         sdd.attr = 0;
 
@@ -117,7 +117,8 @@ int hookMcman68(int fd, u32 eeaddr, int nbyte)
     rval = ea & 0x3F;
     if (rval) {
         /* getting unaligned data from EE side */
-        SifRpcGetOtherData(&od, (void *)(ea & ~(u32)0x3F), fiobuf, MC2_CLUSTER_SIZE, 0);
+        if (SifRpcGetOtherData(&od, (void *)(ea & ~(u32)0x3F), fiobuf, MC2_CLUSTER_SIZE, 0) < 0)
+            return -1;
 
         size = MC2_CLUSTER_SIZE - rval;
         if (wlen < size)
@@ -138,7 +139,8 @@ int hookMcman68(int fd, u32 eeaddr, int nbyte)
         size = (wlen > MC2_CLUSTER_SIZE) ? MC2_CLUSTER_SIZE : wlen;
 
         /* receiving data from EE */
-        SifRpcGetOtherData(&od, (void *)ea, fiobuf, MC2_CLUSTER_SIZE, 0);
+        if (SifRpcGetOtherData(&od, (void *)ea, fiobuf, MC2_CLUSTER_SIZE, 0) < 0)
+            return -1;
 
         /* writing data to a file */
         rval = pMcWrite(fd, fiobuf, size);
