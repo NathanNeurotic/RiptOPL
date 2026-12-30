@@ -73,7 +73,6 @@ constexpr int MMCE_FOLDER_RETRY_MAX = 5;
 // and declares the card present.
 constexpr int MMCE_PRESENCE_PROBE_MAX = 3;
 constexpr int MMCE_PRESENCE_RETRY_US = (200 * 1000);
-// The Game ID is sent and the launch goes on. Only a game on a card that does not answer is tried again.
 constexpr int MMCE_CARD_READY_MAX_S = 180;    // the longest the launch waits for the game's card
 constexpr int MMCE_CARD_READY_POLL_US = (250 * 1000);
 constexpr int MMCE_CARD_READY_SILENT_MS = 7500; // the longest the card may not answer at all (mmceigr's bound)
@@ -129,15 +128,8 @@ static void mmceSleepReadingStart(int us, int *latch)
 
 void MmceSupport::sendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMask, const char *extraArgs)
 {
-    int allowedMask = 0;
-    if (gMMCEEnableGameID == MMCE_GAMEID_SLOT0)
-        allowedMask = (1 << 0);
-    else if (gMMCEEnableGameID == MMCE_GAMEID_SLOT1)
-        allowedMask = (1 << 1);
-    else if (gMMCEEnableGameID == MMCE_GAMEID_BOTH)
-        allowedMask = (1 << 0) | (1 << 1);
-
-    if (allowedMask == 0 || startup == NULL || startup[0] == '\0')
+    const int allowedMask = gMMCEEnableGameID;
+    if (allowedMask <= MMCE_GAMEID_OFF || allowedMask > MMCE_GAMEID_BOTH || startup == NULL || startup[0] == '\0')
         return;
 
     // Δ4 (NHDDL parity): do NOT self-arm the transport here. Arming happens at menu/settings time
@@ -152,6 +144,8 @@ void MmceSupport::sendGameID(const char *startup, const char *neutrinoPath, int 
     if (extraArgs != NULL)
         vmcSlotMask |= sysNeutrinoCardArgs(extraArgs, &mcMask, &mmceMask);
 
+    const char *sentTo[MMCE_MODE_COUNT];
+    int count = 0;
     for (int slot = 0; slot < MMCE_MODE_COUNT; slot++) {
         if (!((allowedMask >> slot) & 1))
             continue;
@@ -181,6 +175,17 @@ void MmceSupport::sendGameID(const char *startup, const char *neutrinoPath, int 
         }
 
         diagLog("gameid %s (%s): sent", startup, mmceDevice);
+        if (neutrinoPath != NULL)
+            sentTo[count++] = mmceDevice;
+    }
+
+    // The old card can still answer idle right after 0x8. Like NHDDL, give the switch a
+    // second to start before asking. Both slots start together, before Neutrino takes over.
+    if (count) {
+        int start = 0;
+        mmceSleepReadingStart(1000000, &start);
+        for (int i = 0; i < count && !start; i++)
+            waitSwapDoneOn(sentTo[i], "Game ID", &start);
     }
 }
 
@@ -236,7 +241,7 @@ void mmceSendGameID(const char *startup, const char *neutrinoPath, int vmcSlotMa
     gMmceSupport.sendGameID(startup, neutrinoPath, vmcSlotMask, extraArgs);
 }
 
-// Recover an actual failed device probe. Do not use this as a normal launch delay.
+// Check a notified card or recover a failed device probe. An idle card returns at once.
 int MmceSupport::waitSwapDoneOn(const char *device, const char *why, int *start)
 {
     if (device == NULL || device[0] == '\0')
@@ -272,8 +277,10 @@ int MmceSupport::waitSwapDoneOn(const char *device, const char *why, int *start)
             diagLog("mmce %s: START after ~%d ms of the card's silence; launching", why, silent * 200);
             return 0;
         }
-        snprintf(line, sizeof(line), _l(_STR_MMCE_GAMEID_CARD_WAIT), silent * 200 / 1000);
-        host::ui().renderTextScreen(line);
+        if (!gAutoLaunchGame && !gAutoLaunchBDMGame) {
+            snprintf(line, sizeof(line), _l(_STR_MMCE_GAMEID_CARD_WAIT), silent * 200 / 1000);
+            host::ui().renderTextScreen(line);
+        }
         mmceSleepReadingStart(200 * 1000, start);
     }
     LOG("MMCE %s: the card did not answer for %d ms; launching anyway\n", why, silent * 200);
