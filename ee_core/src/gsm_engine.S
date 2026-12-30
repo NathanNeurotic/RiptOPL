@@ -367,7 +367,8 @@ get_access_info:
     sll     $a3, $a0, 4                             # a3 = raw base_ix << 4 (scaled base_ix reg index)
     addu    $a3, $a2, $a3                           # a3 = &MIPS_Regs[base_ix]; (if type = u128)
     lw      $a3, 0($a3)                             # a3 = base register value
-    andi    $v0, $v0, 0xFFFF                        # v0 = offset field of instruction
+    sll     $v0, $v0, 16                            # sign-extend 16-bit offset field of instruction
+    sra     $v0, $v0, 16
     addu    $a3, $a3, $v0                           # a3 = address which triggered breakpoint
 
     sll     $v0, $a1, 4                             # v0 = raw rt_ix << 4 (scaled rt_ix reg index)
@@ -473,7 +474,6 @@ do_load_uword:
     b       do_load
     dsrl32  $v0, $v0, 0
 
-#  For the present we treat all write operations as 'sd'
 sq_op:
 sb_op:
 sh_op:
@@ -486,8 +486,15 @@ sd_op:
 have_some_write:                                    # Opcode is a write, so we must check further
 
     jal     get_access_info
-    nop
+    move    $t8, $v1                                # t8 = opcode << 2 (preserve exact store width)
+    move    $t9, $a1                                # t9 = &MIPS_Regs[rt] (for 128-bit sq)
     ld      $a1, 0($a1)                             # a1 = value in rt
+    addiu   $v1, $t8, -0xAC                         # sw (opcode 0x2B << 2)
+    bnez    $v1, write_val_ready
+    nop
+    dsll32  $a1, $a1, 0                             # zero-extend 32-bit sw value
+    dsrl32  $a1, $a1, 0
+write_val_ready:
 
     /* RetroAchievements can reuse this handler as a passive recorder. In
        TRACK_ONLY mode record the display values RA and the in-game menu need
@@ -560,8 +567,30 @@ normal_GS_write:
     nop
 
 not_wanted_reg:                                     # Register unwanted, so perform op unchanged
+    addiu   $v1, $t8, -0xAC                         # sw (opcode 0x2B << 2)
+    beqz    $v1, do_store_sw
+    addiu   $v1, $t8, -0x7C                         # sq (opcode 0x1F << 2)
+    beqz    $v1, do_store_sq
+    addiu   $v1, $t8, -0xA4                         # sh (opcode 0x29 << 2)
+    beqz    $v1, do_store_sh
+    addiu   $v1, $t8, -0xA0                         # sb (opcode 0x28 << 2)
+    beqz    $v1, do_store_sb
+    nop
     b       exit_GSHandler
-    sd      $a1, 0($a3)                             # Store source data unchanged to destination
+    sd      $a1, 0($a3)                             # sd (default 64-bit GS store)
+do_store_sw:
+    b       exit_GSHandler
+    sw      $a1, 0($a3)
+do_store_sq:
+    lq      $a1, 0($t9)
+    b       exit_GSHandler
+    sq      $a1, 0($a3)
+do_store_sh:
+    b       exit_GSHandler
+    sh      $a1, 0($a3)
+do_store_sb:
+    b       exit_GSHandler
+    sb      $a1, 0($a3)
 
 ignore:                                             # We just ignore weird opcodes that we don't implement
     b       exit_GSHandler
@@ -1047,29 +1076,29 @@ GSHandler_BranchDelaySlotException:
     lw      $k0, 0($t2)                             # k0 = instruction at EPC location (branch or jump)
     srl     $k1, $k0, 26                            # k1 = aligned for opcode (range 0x00-0x3F)
     andi    $k1, $k1, 0x3F                          # k1 = pure opcode number
-    sll     $k1, $k1, 2                             # k1 = op_num*2 (offset for jump table)
+    sll     $k1, $k1, 2                             # k1 = op_num*4 (word offset for jump table)
 
     la      $t1, BD_t1                              # t1 -> BD_t1
     addu    $k1, $k1, $t1                           # k1 -> active entry in BD_t1
     lw      $t0, 0($k1)                             # t0 = opcode handler from BD_t1
-    la      $t1, op_t                               # t1 -> op_t
+    la      $t1, MIPS_Regs                          # t1 -> saved register array for branch handlers
 
     jr      $t0                                     # jump to branch/jump opcode handlers
-    nop                                             # with k0=instruction, t1->op_t
+    nop                                             # with k0=instruction, t1->MIPS_Regs
 
 # ----------------------------
 B_com1:                                             # This group contains 8 different branch operations
     srl     $k1, $k0, 16                            # k1 = aligned for sub_opcode (range 0x00-0x1F)
-    andi    $k1, $k1, 0x3F                          # k1 = pure sub_opcode number
-    sll     $k1, $k1, 2                             # k1 = sub_op_num*2 (offset for jump table)
+    andi    $k1, $k1, 0x1F                          # k1 = pure 5-bit rt sub_opcode number
+    sll     $k1, $k1, 2                             # k1 = sub_op_num*4 (word offset for jump table)
 
     la      $t1, BD_t2                              # t1 -> BD_t2
     addu    $k1, $k1, $t1                           # k1 -> active entry in BD_t2
     lw      $t0, 0($k1)                             # t0 = opcode handler from BD_t2
-    la      $t1, op_t                               # t1 -> op_t
+    la      $t1, MIPS_Regs                          # t1 -> saved register array for branch handlers
 
     jr      $t0                                     # jump to branch/jump opcode handlers
-    nop                                             # with k0=instruction, t1->op_t
+    nop                                             # with k0=instruction, t1->MIPS_Regs
 
 # ----------------------------
 B_com0:                                             # opcode 0x00 includes both JR and JALR
@@ -1087,17 +1116,12 @@ B_com0:                                             # opcode 0x00 includes both 
 B_JR_JALR:                                          # JR or JALR found, so make register indirect jump
     srl     $k1, $k0, 21                            # k1 = aligned for JR/JALR rs register number
     andi    $k1, 0x1F                               # k1 = register number
-    sll     $t1, $k1, 4                             # t1 = array index for saved register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $t0, $t1                                # t0 -> register data of JR/JALR rs register
+    sll     $k1, $k1, 4                             # k1 = array index for saved register data
+    addu    $t0, $t1, $k1                           # t0 -> register data of JR/JALR rs register
+    b       B_set_epc
     lw      $t0, 0($t0)                             # t0 = jump destination address
-    mtc0    $t0, $30                                # store t0 in Error Exception Program Counter
-    sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
-    b       GSHandler_Final_Exit
-    nop
 
 # ----------------------------
-
 B_J:
 B_JAL:
 # Here we have a definite jump with absolute address/4 in instruction
@@ -1107,11 +1131,8 @@ B_JAL:
     addiu   $t1, $t2, 4
     sra     $t1, $t1, 28
     sll     $t1, $t1, 28                            # Extract (EPC+4)[31:28]
+    b       B_set_epc
     or      $t0, $t0, $t1                           # Append (EPC+4)[31:28] to instruction index.
-    mtc0    $t0, $30                                # store t0 in Error Exception Program Counter
-    sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
-    b       GSHandler_Final_Exit
-    nop
 
 #  ----------------------------
 #  'likely' type branches will only trap on delay slot if branch is taken,
@@ -1127,44 +1148,35 @@ B_BLEZL:
 B_BGTZL:
 B_taken:
 #  Here we have a 'branch taken' operation with relative offset/4 in instruction
-    li      $t0, 0xFFFF                             # t0 = bitmask for branch offset bits
-    and     $k1, $k0, $t0                           # k1 = branch offset bits (== offset/4)
-    sll     $k1, 2                                  # k1 = branch offset
+    sll     $k1, $k0, 16                            # sign-extend 16-bit branch offset and shift left 2
+    sra     $k1, $k1, 14                            # k1 = signed branch offset in bytes
     addiu   $t0, $t2, 4                             # t0 = $t2+4 (ErrorEPC+4) (-> address after branch op)
+    b       B_set_epc
     addu    $t0, $k1                                # t0 = jump destination address
-    mtc0    $t0, $30                                # store t0 in Error Exception Program Counter
-    sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
-    b       GSHandler_Final_Exit
-    nop
 
 #  ----------------------------
 B_BLTZ:
 B_BLTZAL:
     srl     $k1, $k0, 21                            # k1 = aligned for rs register number
     andi    $k1, 0x1F                               # k1 = register number
-    sll     $t1, $k1, 4                             # t1 = array index for saved register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $t0, $t1                                # t0 -> register data of rs register
+    sll     $k1, $k1, 4                             # k1 = array index for saved register data
+    addu    $t0, $t1, $k1                           # t0 -> register data of rs register
     ld      $t1, 0($t0)                             # t1 = rs register data
     bltz    $t1, B_taken
     nop
 
 B_not_taken:
-    addiu   $k0, $t2, 8                             # k0 = $t2+8 (ErrorEPC+8) pass branch_op and delay_slot
-    mtc0    $k0, $30                                # store k0 in Error Exception Program Counter
-    sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
-    b       GSHandler_Final_Exit
-    nop
+    b       B_set_epc
+    addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot)
 
 #  ----------------------------
 B_BGEZ:
 B_BGEZAL:
-    srl     $k1, $k0, 21                            # k1 = aligned for rs register number
-    andi    $k1, 0x1F                               # k1 = register number
-    sll     $t1, $k1, 4                             # t1 = array index for saved register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $t0, $t1                                # t0 -> register data of rs register
-    ld      $t1, 0($t0)                             # t1 = rs register data
+    srl     $k1, $k0, 21
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $t0, $t1, $k1
+    ld      $t1, 0($t0)
     bgez    $t1, B_taken
     nop
     b       B_not_taken
@@ -1172,12 +1184,11 @@ B_BGEZAL:
 
 #  ----------------------------
 B_BLEZ:
-    srl     $k1, $k0, 21                            # k1 = aligned for rs register number
-    andi    $k1, 0x1F                               # k1 = register number
-    sll     $t1, $k1, 4                             # t1 = array index for saved register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $t0, $t1                                # t0 -> register data of rs register
-    ld      $t1, 0($t0)                             # t1 = rs register data
+    srl     $k1, $k0, 21
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $t0, $t1, $k1
+    ld      $t1, 0($t0)
     blez    $t1, B_taken
     nop
     b       B_not_taken
@@ -1185,12 +1196,11 @@ B_BLEZ:
 
 #  ----------------------------
 B_BGTZ:
-    srl     $k1, $k0, 21                            # k1 = aligned for rs register number
-    andi    $k1, 0x1F                               # k1 = register number
-    sll     $t1, $k1, 4                             # t1 = array index for saved register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $t0, $t1                                # t0 -> register data of rs register
-    ld      $t1, 0($t0)                             # t1 = rs register data
+    srl     $k1, $k0, 21
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $t0, $t1, $k1
+    ld      $t1, 0($t0)
     bgtz    $t1, B_taken
     nop
     b       B_not_taken
@@ -1198,17 +1208,16 @@ B_BGTZ:
 
 #  ----------------------------
 B_BEQ:
-    srl     $k1, $k0, 21                            # k1 = aligned for rs register number
-    andi    $k1, 0x1F                               # k1 = rs register number
-    sll     $k1, $k1, 4                             # k1 = array index for saved rs register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $k1, $t0                                # k1 -> register data of rs register
-    ld      $t1, 0($k1)                             # t1 = rs register data
-    srl     $k1, $k0, 16                            # k1 = aligned for rt register number
-    andi    $k1, 0x1F                               # k1 = rt register number
-    sll     $k1, $k1, 4                             # k1 = array index for saved rt register data
-    addu    $k1, $t0                                # k1 -> register data of rt register
-    ld      $t0, 0($k1)                             # t0 = rt register data
+    srl     $k1, $k0, 21
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $k1, $t1, $k1                           # k1 -> saved rs register data
+    ld      $t0, 0($k1)                             # t0 = rs register data
+    srl     $k1, $k0, 16
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $k1, $t1, $k1                           # k1 -> saved rt register data
+    ld      $t1, 0($k1)                             # t1 = rt register data
     beq     $t0, $t1, B_taken
     nop
     b       B_not_taken
@@ -1216,17 +1225,16 @@ B_BEQ:
 
 #  ----------------------------
 B_BNE:
-    srl     $k1, $k0, 21                            # k1 = aligned for rs register number
-    andi    $k1, 0x1F                               # k1 = rs register number
-    sll     $k1, $k1, 4                             # k1 = array index for saved rs register data
-    la      $t0, MIPS_Regs                          # t0 -> saved register array
-    addu    $k1, $t0                                # k1 -> register data of rs register
-    ld      $t1, 0($k1)                             # t1 = rs register data
-    srl     $k1, $k0, 16                            # k1 = aligned for rt register number
-    andi    $k1, 0x1F                               # k1 = rt register number
-    sll     $k1, $k1, 4                             # k1 = array index for saved rt register data
-    addu    $k1, $t0                                # k1 -> register data of rt register
-    ld      $t0, 0($k1)                             # t0 = rt register data
+    srl     $k1, $k0, 21
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $k1, $t1, $k1                           # k1 -> saved rs register data
+    ld      $t0, 0($k1)                             # t0 = rs register data
+    srl     $k1, $k0, 16
+    andi    $k1, 0x1F
+    sll     $k1, $k1, 4
+    addu    $k1, $t1, $k1                           # k1 -> saved rt register data
+    ld      $t1, 0($k1)                             # t1 = rt register data
     bne     $t0, $t1, B_taken
     nop
     b       B_not_taken
@@ -1236,8 +1244,10 @@ B_BNE:
 B_BC0x:                                             # At present we do not implement COP0 branches
 B_BC1x:                                             # At present we do not implement COP1 branches
 B_skip:                                             # Unrecognized opcode, so just pass it by
-    addiu   $k0, $t2, 4                             # k0 = $t2+4 (ErrorEPC+4) (-> next opcode)
-    mtc0    $k0, $30                                # store k0 in Error Exception Program Counter
+    addiu   $t0, $t2, 4                             # t0 = $t2+4 (ErrorEPC+4) (-> next opcode)
+
+B_set_epc:
+    mtc0    $t0, $30                                # store t0 in Error Exception Program Counter
     sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
 
 GSHandler_Final_Exit:
