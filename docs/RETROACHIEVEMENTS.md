@@ -183,10 +183,10 @@ RA-Neutrino by **Daniel / [danielnuld](https://github.com/danielnuld)**, based o
 (`raagent.irx`) that speaks **[hacan359](https://github.com/hacan359) / [xeRAbora](https://github.com/hacan359/xerabora)**'s protocol. Its AFL-3.0 licence, source commit and
 archive SHA-256 ship beside it (`neutrino/ORBIT-RA.json`). Standard kits keep ordinary upstream Neutrino,
 and an ELF-only update does not install this runtime: copy the RA kit's whole `neutrino/` folder.
-`neutrino/RA-EDITION-NEUTRINO.txt` labels it and names the Neutrino it is built on. RiptOPL 1.0.9 moved it from a
-development version after v1.8.0 to v1.9.0-beta5, with a build of NULD's source that includes
-[NULD pull request 93](https://github.com/danielnuld/nuld/pull/93). Rolling builds are on v1.9.0-beta6 since then; NULD's
-own releases follow again once they are on that version. Cheats work, and its in-game reset is switched on by RiptOPL ([IGR.md](IGR.md)). RiptOPL keeps NULD's
+`neutrino/RA-EDITION-NEUTRINO.txt` labels it and names the Neutrino it is built on. Up to RiptOPL 1.0.9 the kits
+had NULD's own releases, last v1.5.2, which are built on a development version after v1.8.0. Newer kits are on
+v1.9.0-beta6, with a build of NULD's source that includes [NULD pull request 93](https://github.com/danielnuld/nuld/pull/93).
+NULD's own releases follow again once they are on that version. Cheats work, and its in-game reset is switched on by RiptOPL ([IGR.md](IGR.md)). RiptOPL keeps NULD's
 i.LINK pair and builds a modified `raagent.irx` from the sources linked in `ORBIT-RA.txt`.
 
 For xeRAbora, RiptOPL passes the saved watch list's validated image hash to the agent as

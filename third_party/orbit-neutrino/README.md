@@ -13,8 +13,8 @@ chooses between them itself for a game on the internal drive. `sysNeutrinoHandRA
 finds, so an older `neutrino/` folder keeps working. The `-ra=` handoff, the 1,216-byte snapshot limit, direct-entry-only
 reading and the agent's source are unchanged.
 
-v1.9.0-beta5 (reviewed against v1.5.2): a build of our own, until a NULD release has this Neutrino. It is NULD v1.5.2's
-source with [NULD pull request 93](https://github.com/danielnuld/nuld/pull/93). That moves the fork from Neutrino 7be8de2
+v1.9.0-beta5 (reviewed against v1.5.2, never in a kit): a build of our own, until a NULD release has this Neutrino. It is
+NULD v1.5.2's source with [NULD pull request 93](https://github.com/danielnuld/nuld/pull/93). That moves the fork from Neutrino 7be8de2
 (after v1.8.0) to v1.9.0-beta5, so nearly every file in `neutrino/` changed. The archive holds only that folder, as the
 workflows of that branch built it. The `-ra=` handoff, the 1,216-byte snapshot limit and direct-entry-only reading are unchanged. NULD's reconnect in `udpfs_fhi.irx` is gone, because Neutrino has its own since
 v1.9.0-beta4. The folder now has Neutrino's SMB and NFS modules too; RiptOPL starts those games without achievements.
