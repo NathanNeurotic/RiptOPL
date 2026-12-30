@@ -6,12 +6,18 @@
 #include <sysclib.h>
 #include <sysmem.h>
 #include <thbase.h>
+#include <thevent.h>
 #include <thsemap.h>
 #include "smap.h"
 #include "ioplib.h"
 #include "adapter.h"
 
 #define FRAME_MAX 1536u
+#define RX_FRAMES 4u
+/* What the worker sleeps on. The state is set before the event, and the worker looks at all of it. */
+#define EV_WORK   1u /* a frame, a command or a control call */
+#define EV_LINK   2u /* time to look at the link */
+#define LINK_USEC 1000000u
 struct descriptor
 {
     uint32_t kind, flags;
@@ -58,7 +64,7 @@ static SifRpcServerData_t server;
 static SifRpcDataQueue_t rpc_queue;
 static struct command ready_cmd __attribute__((aligned(16)));
 static struct command frame_cmd __attribute__((aligned(16)));
-/* About 9 KB, taken only when the game starts its adapter: this module is loaded before every game that has
+/* About 12 KB, taken only when the game starts its adapter: this module is loaded before every game that has
    Online Play on, and most of them load a lot before they go online, if they use EENET at all. */
 static struct buffers
 {
@@ -67,7 +73,7 @@ static struct buffers
     struct packet ee_tx __attribute__((aligned(16)));
     struct packet to_ee __attribute__((aligned(16)));
     uint32_t rx_scratch[FRAME_MAX / 4u] __attribute__((aligned(16)));
-    struct packet rx_ring[2];
+    struct packet rx_ring[RX_FRAMES];
 } * bufs;
 #define rpc_buffer   (bufs->rpc)
 #define state_buffer (bufs->state)
@@ -76,8 +82,11 @@ static struct buffers
 #define rx_scratch   (bufs->rx_scratch)
 #define rx_ring      (bufs->rx_ring)
 static unsigned head, tail, count;
+static int keep_bufs; /* the EE has known them: not freed, but used again */
 static volatile int active, loaded, terminating, epoch, control_pending, tx_pending;
-static int rx_credit = -1, rpc_up = -1, worker_id = -1, rpc_id = -1;
+static volatile int rx_credit; /* the EE can take one frame */
+static int rpc_up = -1, events = -1, worker_id = -1, rpc_id = -1;
+static iop_sys_clock_t link_clock;
 static int registered, claimed, tx_handler, credit_handler;
 static uint32_t rx_dropped, tx_errors;
 static int lock(void)
@@ -93,6 +102,19 @@ static void clear_queue(void)
     head = tail = count = 0;
     ++epoch;
     unlock(s);
+}
+static void wake(void)
+{
+    if (QueryIntrContext())
+        iSetEventFlag(events, EV_WORK);
+    else
+        SetEventFlag(events, EV_WORK);
+}
+static unsigned int link_alarm(void *arg)
+{
+    (void)arg;
+    iSetEventFlag(events, EV_LINK);
+    return link_clock.lo;
 }
 static uint32_t media_from_smap(uint8_t mode)
 {
@@ -143,7 +165,7 @@ static int receive_frame(uint16_t n, const uint8_t *hdr, uint16_t hdr_n)
     (void)hdr_n;
     s = lock();
     stamp = epoch;
-    if (!active || terminating || count == 2u || n < 14u || n > FRAME_MAX) {
+    if (!active || terminating || count == RX_FRAMES || n < 14u || n > FRAME_MAX) {
         ++rx_dropped;
         unlock(s);
         return -1;
@@ -151,16 +173,17 @@ static int receive_frame(uint16_t n, const uint8_t *hdr, uint16_t hdr_n)
     unlock(s);
     smap_fifo_read(0, rx_scratch, ((unsigned)n + 3u) & ~3u);
     s = lock();
-    if (!active || terminating || stamp != epoch || count == 2u) {
+    if (!active || terminating || stamp != epoch || count == RX_FRAMES) {
         ++rx_dropped;
         unlock(s);
         return -1;
     }
     rx_ring[tail].bytes = n;
     memcpy(rx_ring[tail].frame, rx_scratch, n);
-    tail = (tail + 1u) % 2u;
+    tail = (tail + 1u) % RX_FRAMES;
     ++count;
     unlock(s);
+    wake();
     return 0;
 }
 static void outgoing_command(void *packet, void *arg)
@@ -168,21 +191,23 @@ static void outgoing_command(void *packet, void *arg)
     (void)packet;
     (void)arg;
     tx_pending = 1;
+    wake();
 }
+/* In interrupt context, as all SIF command handlers */
 static void credit_command(void *packet, void *arg)
 {
     struct command *cmd = packet;
     (void)arg;
-    if (cmd->value > 0)
-        iSignalSema(rx_credit);
-    else
-        PollSema(rx_credit);
+    rx_credit = cmd->value > 0;
+    if (rx_credit)
+        wake();
 }
 static int terminated(void)
 {
     active = 0;
     terminating = 1;
     ++epoch;
+    wake();
     return 0;
 }
 static void ready(int value)
@@ -214,10 +239,12 @@ static void *control(int fn, void *buf, int bytes)
     }
     switch (fn) {
         case 1:
+            /* 4: a stack that starts again has to hear the link again, also when it did not change */
             clear_queue();
             tx_pending = 0;
             active = 1;
-            control_pending |= 1;
+            control_pending |= 1 | 4;
+            wake();
             value = 0;
             memcpy(buf, &value, 4);
             break;
@@ -226,12 +253,14 @@ static void *control(int fn, void *buf, int bytes)
             clear_queue();
             tx_pending = 0;
             control_pending |= 1;
+            wake();
             value = 0;
             memcpy(buf, &value, 4);
             break;
         case 4:
             /* Keep the shared PHY configuration; report its actual media later. */
             control_pending |= 2;
+            wake();
             break;
         case 5:
             if (multicast_hash(buf, (unsigned)bytes, hash) < 0) {
@@ -283,6 +312,13 @@ static int sema(void)
     s.max = 1;
     return CreateSema(&s);
 }
+static int event_flag(void)
+{
+    iop_event_t e;
+    memset(&e, 0, sizeof(e));
+    e.attr = EA_SINGLE;
+    return CreateEventFlag(&e);
+}
 static int resolve(void)
 {
     iop_library_t *lib = ioplib_getByName("ent_devm");
@@ -312,66 +348,71 @@ static int resolve(void)
     runtime_remove_queue = (__typeof__(runtime_remove_queue))lib->exports[25];
     return 0;
 }
-static void transmit_one(void)
+/* transmit_one and receive_one: 0 if there was nothing to do */
+static int transmit_one(void)
 {
     unsigned n;
     int r;
     if (!active || !tx_pending)
-        return;
+        return 0;
     tx_pending = 0;
     n = ee_tx.bytes;
     if (n < 14u || n > FRAME_MAX) {
         ++tx_errors;
         ready(active ? 1 : 0);
-        return;
+        return 1;
     }
     r = smap_transmit(ee_tx.frame, (uint16_t)n, 0, 0);
     if (r < 0)
         ++tx_errors;
     ready(active ? 1 : 0);
+    return 1;
 }
-static void receive_one(void)
+static int receive_one(void)
 {
     unsigned n, padded;
     int s;
-    if (!active || PollSema(rx_credit) < 0)
-        return;
     s = lock();
-    if (!count || !active) {
+    if (!active || !rx_credit || !count) {
         unlock(s);
-        SignalSema(rx_credit);
-        return;
+        return 0;
     }
     n = rx_ring[head].bytes;
+    if (n < 14u || n > FRAME_MAX || !ep.ee_buffer) {
+        head = (head + 1u) % RX_FRAMES;
+        --count;
+        ++rx_dropped;
+        unlock(s);
+        return 1;
+    }
+    rx_credit = 0;
     memset(&to_ee, 0, sizeof(to_ee));
     to_ee.bytes = n;
     memcpy(to_ee.frame, rx_ring[head].frame, n);
-    head = (head + 1u) % 2u;
+    head = (head + 1u) % RX_FRAMES;
     --count;
     unlock(s);
-    if (n < 14u || n > FRAME_MAX || !ep.ee_buffer) {
-        ++rx_dropped;
-        SignalSema(rx_credit);
-        return;
-    }
     padded = (n + 7u) & ~3u;
     d_send(0, ep.ee_in_cmd, &frame_cmd, sizeof(frame_cmd), &to_ee,
            (void *)(uintptr_t)ep.ee_buffer, (int)padded);
+    return 1;
 }
 static int launch_failed(int result);
 static void worker(void *arg)
 {
-    unsigned tick = 0;
     uint32_t old_state = 0xffffffffu, old_media = 0xffffffffu;
+    u32 bits;
     uint8_t link, mode;
-    int pending, s, quiet = 1, shared = 0;
+    int pending, s, moved, alarm = 0, quiet = 1, shared = 0;
     (void)arg;
     if (d_wait((int)desc.kind, terminated) < 0 || terminating)
         goto done;
     ep.iop_buffer = (uint32_t)(uintptr_t)&ee_tx;
-    if (d_register(&desc, &ep, 0) < 0 || terminating)
+    if (d_register(&desc, &ep, 0) < 0)
         goto done;
-    registered = 1;
+    registered = 1; /* before the check: a stop during the registration has to unregister too */
+    if (terminating)
+        goto done;
     d_bind(&client, (int)ep.ee_state_rpc, 0);
     if (!client.server)
         goto done;
@@ -390,21 +431,31 @@ static void worker(void *arg)
     if (rpc_id < 0)
         goto done;
     shared = 1;
+    keep_bufs = 1;
     WaitSema(rpc_up);
     if (d_buffers(&desc, &ep) < 0 || !ep.ee_buffer || terminating)
         goto done;
+    USec2SysClock(LINK_USEC, &link_clock);
+    if (SetAlarm(&link_clock, link_alarm, 0) < 0)
+        goto done;
+    alarm = 1;
     while (!terminating) {
+        if (WaitEventFlag(events, EV_WORK | EV_LINK, WEF_OR | WEF_CLEAR, &bits) < 0)
+            break;
         s = lock();
         pending = control_pending;
         control_pending = 0;
         unlock(s);
         if (pending & 1)
             ready(active ? 1 : 0);
-        transmit_one();
-        receive_one();
-        if (++tick >= 1000u || (pending & 2)) {
+        if (pending & 4)
+            old_state = old_media = 0xffffffffu;
+        do {
+            moved = transmit_one();
+            moved |= receive_one();
+        } while (moved && !terminating);
+        if ((bits & EV_LINK) || (pending & 6)) {
             uint32_t state, media;
-            tick = 0;
             smap_get_link_status(&link, &mode);
             state = link ? 3u : 2u;
             media = media_from_smap(mode);
@@ -417,9 +468,10 @@ static void worker(void *arg)
                 old_media = media;
             }
         }
-        DelayThread(1000);
     }
 done:
+    if (alarm)
+        CancelAlarm(link_alarm, 0);
     if (!terminating)
         printf("smap_eenet: adapter initialization failed\n");
     active = 0;
@@ -451,51 +503,82 @@ done:
     /* Once the RPC server was up, the EE may know these buffers and still write to them: they stay then. */
     if (!shared && quiet)
         launch_failed(0);
+    /* The EE stack ended: the game can start the driver again */
+    loaded = 0;
     ExitThread();
 }
 int eent_loaded(void) { return loaded; }
 static int launch_failed(int result)
 {
-    if (rx_credit >= 0)
-        DeleteSema(rx_credit);
     if (rpc_up >= 0)
         DeleteSema(rpc_up);
-    rx_credit = rpc_up = -1;
-    FreeSysMemory(bufs);
-    bufs = NULL;
+    if (events >= 0)
+        DeleteEventFlag(events);
+    rpc_up = events = -1;
+    if (!keep_bufs) {
+        FreeSysMemory(bufs);
+        bufs = NULL;
+    }
     return result;
 }
 int eent_launch(void)
 {
-    int r;
+    int r, i;
+    for (i = 0; i < 100 && loaded && terminating; ++i)
+        DelayThread(10000); /* the last worker is ending */
     if (loaded)
         return terminating ? -1 : 0;
+    if (worker_id >= 0) {
+        TerminateThread(worker_id);
+        DeleteThread(worker_id);
+        worker_id = -1;
+    }
     if (resolve() < 0) {
         printf("smap_eenet: required network exports unavailable\n");
         return -1;
     }
-    bufs = AllocSysMemory(ALLOC_FIRST, sizeof(*bufs), NULL);
+    if (bufs != NULL) {
+        if (rpc_up >= 0)
+            DeleteSema(rpc_up);
+        if (events >= 0)
+            DeleteEventFlag(events);
+        rpc_up = events = -1;
+    } else
+        bufs = AllocSysMemory(ALLOC_FIRST, sizeof(*bufs), NULL);
     if (bufs == NULL) {
         printf("smap_eenet: out of IOP memory\n");
         return -400; /* KE_NO_MEMORY */
     }
     memset(bufs, 0, sizeof(*bufs));
-    rx_credit = sema();
-    if (rx_credit < 0)
-        return launch_failed(rx_credit);
+    active = terminating = control_pending = tx_pending = rx_credit = 0;
     rpc_up = sema();
     if (rpc_up < 0)
         return launch_failed(rpc_up);
+    events = event_flag();
+    if (events < 0)
+        return launch_failed(events);
     r = smap_claim_game_rx_callback(receive_frame);
     if (r < 0)
         return launch_failed(r);
     claimed = 1;
+    loaded = 1;
     worker_id = thread(worker, 18);
     if (worker_id < 0) {
         smap_release_game_rx_callback(receive_frame);
         claimed = 0;
+        loaded = 0;
         return launch_failed(worker_id);
     }
-    loaded = 1;
     return 0;
+}
+/* The game stops the driver: the worker ends, and the next launch registers with the EE stack anew */
+int eent_stop(void)
+{
+    int i;
+    if (!loaded)
+        return 0;
+    terminated();
+    for (i = 0; i < 200 && loaded; ++i)
+        DelayThread(10000);
+    return loaded ? -1 : 0;
 }

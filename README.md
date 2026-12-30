@@ -48,6 +48,7 @@ A heartfelt thank you to developers who have contributed pull requests directly 
 - **[#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)** (`Spanish translation`, merged): completed the Spanish fork overlay (`lng/fork/Spanish.yml`), adding 15 missing fork labels, translating four remaining English entries, and verifying the regenerated `lang_Spanish.lng` on real PS2 hardware. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/053a1c06bb4dee0329eadbb1132b1b70f770937b)
 ### [@masoodskio](https://github.com/masoodskio) (Sofian Masood)
 - **[#910](https://github.com/NathanNeurotic/RiptOPL/pull/910)** (`Online Play (UDPFS)`, merged) — contributed experimental online play for PS2 games loaded over UDPFS on the `<OPL>` core, porting `smap_inet`, `smap_eenet`, and `udpfs_smap` frame muxing from [masoodskio/neutrino](https://github.com/masoodskio/neutrino) and testing on a real PS2. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/53463c9cfcf8f5af246812f1e68556ee08f829ab)
+- **[#950](https://github.com/NathanNeurotic/RiptOPL/pull/950)** (`Online Play (UDPFS)`, merged) — ported the Neutrino review fixes (`ps2max32/neutrino` `#304`, `#309`) to `smap_eenet` and `smap_inet` (clean driver stop/unload/restart for EENET games such as Call of Duty 3, sleep-on-work instead of 1 ms polling, 4-frame RX queue, receive-credit safety, word-aligned packet filtering, and all-multicast support) and verified on a real PS2. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/7449eb22e98644769f04b6b33138e47955d679e9)
 ### [@matcxz](https://github.com/matcxz) (Matheus Campos)
 - **[#855](https://github.com/NathanNeurotic/RiptOPL/pull/855)** (`README navigation`, merged) — added the top-level Contents guide and collapsible sections for Community Contributors, RiptOPL's additions, and Acknowledgements. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/154f3b53051f3229f3a73920343afcda3c894c6e)
 ### [@techwritescode](https://github.com/techwritescode)
@@ -1135,8 +1136,10 @@ With special and sincere thanks to:
 - **Ronaldo Marinho** — for the **game launch transition** idea: the cover expands and fades straight
   into the game, with only the theme's loading icon in the corner instead of a "Please wait" page.
 - **[Rob1ts](https://github.com/Rob1ts)** completed the Spanish fork overlay translation
-  (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)) and verified
-  the regenerated language file on real PS2 hardware.
+  (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)), verified
+  the regenerated language file on real PS2 hardware, and reported the `mcemu` HDD VMC bounds and
+  FastIO DMA bugs ([#947](https://github.com/NathanNeurotic/RiptOPL/issues/947),
+  [#948](https://github.com/NathanNeurotic/RiptOPL/issues/948)).
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
   contributor across OPL's long history.
 
