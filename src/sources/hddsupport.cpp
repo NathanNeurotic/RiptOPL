@@ -1544,13 +1544,15 @@ void HddSupport::invalidateVcdCache()
     vcdListBuilt = 0;
 }
 
-// An __.EMBER partition holds an EMBER folder, or is that folder itself: then its root has no slash (see
-// cueEmberFolder). Asks the mounted partition; one that cannot be read keeps the usual layout.
+// An __.EMBER partition holds an EMBER folder with the games, or is that folder itself: then its root has no slash (see
+// cueEmberFolder). Asks the mounted partition. NULL when it cannot be read: it may be of either kind.
 static const char *hddEmberRoot(int live)
 {
     iox_stat_t st;
-    const int bare = fileXioGetStat(live ? "pfs0:/EMBER" : "pfs1:/EMBER", &st) == -ENOENT;
-    return live ? (bare ? "pfs0:" : "pfs0:/") : (bare ? "pfs1:" : "pfs1:/");
+    const int found = fileXioGetStat(live ? "pfs0:/EMBER/games" : "pfs1:/EMBER/games", &st);
+    if (found < 0 && found != -ENOENT)
+        return NULL;
+    return live ? (found < 0 ? "pfs0:" : "pfs0:/") : (found < 0 ? "pfs1:" : "pfs1:/");
 }
 
 // ---- vcdgames.bin: persistent HDD PS1 list cache --------------------------------------------------
@@ -1914,7 +1916,7 @@ int HddSupport::buildVcdGameList()
             // to distinguish ambiguous legacy-driver directory-open failures.
             cue_entry_t *cues = NULL;
             const char *root = hddEmberRoot(false);
-            int n = cueScanDir(root, &cues);
+            int n = root != NULL ? cueScanDir(root, &cues) : -1;
             fileXioUmount("pfs1:");
             if (n < 0) {
                 free(cues);
@@ -2384,7 +2386,7 @@ static void hddShowEmberMissing(int msgId, const char *mountSrc, const char *pfs
 
 static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char *part, config_set_t *configSet)
 {
-    char emberElf[256], biosPath[288], mountSrc[APA_IDMAX + 6];
+    char emberElf[256] = "", biosPath[288], mountSrc[APA_IDMAX + 6];
     char launchName[CUE_NAME_MAX];
 
     if (name == NULL || name[0] == '\0' || part == NULL || part[0] == '\0')

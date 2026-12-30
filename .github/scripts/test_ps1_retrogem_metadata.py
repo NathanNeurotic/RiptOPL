@@ -103,7 +103,7 @@ static int fileXioUmount(const char *slot) {
 static int emberMissing; // the partition itself is the Ember folder
 typedef struct { int unused; } iox_stat_t;
 constexpr int ENOENT = 2;
-static int fileXioGetStat(const char *path, iox_stat_t *) { assert(!strcmp(path + 4, ":/EMBER")); return emberMissing ? -ENOENT : 0; }
+static int fileXioGetStat(const char *path, iox_stat_t *) { assert(!strcmp(path + 4, ":/EMBER/games")); return emberMissing ? -ENOENT : 0; }
 @HDDROOT@
 @HDDREAD@
 @CLASS@

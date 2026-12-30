@@ -383,6 +383,13 @@ int main(void)
         fail("a failed stream fill must be retried from the alarm, not at once");
     if (alarms[0].ticks != 0x00704000u)
         fail("actual read failure must retain the original backoff");
+    /* The film's fill ends meanwhile. It must not start the failed one at once: with both failing that is a loop. */
+    film(INIT, 8, 1, film_buf);
+    film(START, 50000, 0, NULL);
+    run_reads(1);
+    if (queued || alarms[0].cb == NULL || alarms[0].ticks != 0x00704000u)
+        fail("the other stream cut the wait after a failed read short");
+    film(STOP, 0, 0, NULL);
     ring(0);
     if (!queued || cdvdman_stat.cdread_lba != 3000)
         fail("the retry did not read the failed sectors again");

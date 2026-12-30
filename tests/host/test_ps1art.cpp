@@ -41,13 +41,14 @@ char *GameSource::rowPrefix(item_list_t *, int) { return NULL; }
 char *GameSource::altArtPrefix(item_list_t *) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *, base_game_info_t *, config_set_t *) {}
+static int gAppArtMode = -1, gFavArtMode = -1;
 int appGetArtMode(const char *, int *chosen)
 {
     if (chosen != NULL)
-        *chosen = 0;
-    return -1;
+        *chosen = gAppArtMode >= 0;
+    return gAppArtMode;
 }
-int favGetArtMode(const char *) { return -1; }
+int favGetArtMode(const char *) { return gFavArtMode; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
 static int gMx4sio; // the BDM page is an MX4SIO card
 int bdmModeIsSIO2(int) { return gMx4sio; }
@@ -401,6 +402,18 @@ int main()
         CHECK(gArtQ.queued() == 1);
         gTarDevice = "mmce1:";
         CHECK(cacheRequestIsSIO2(&source, rows[1].name) == ART_BUS_MMCE);
+        // An Apps Art Source and an APA game have an archive of their own, so that card is not in use for them.
+        FakeSource apps;
+        apps.mode = APP_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "App") == ART_BUS_MMCE);
+        gAppArtMode = BDM_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "App") == ART_BUS_OTHER);
+        gAppArtMode = MMCE_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "App") == ART_BUS_MMCE);
+        apps.mode = FAV_MODE;
+        gFavArtMode = HDD_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "Game") == ART_BUS_OTHER);
+        gAppArtMode = gFavArtMode = -1;
         cacheGetTextureEx(cache, &source, &rows[1].cacheId, &rows[1].uid, rows[1].name, ART_RANK_VISIBLE);
         CHECK(gArtQ.queued() == 1);
         guiInactiveFrames = inactive;

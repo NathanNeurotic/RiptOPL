@@ -301,8 +301,12 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
         diagLog("diagSave: write/close %s failed (%s, errno %d)", openPath, diagSaveStage != NULL ? diagSaveStage : "write", err);
     }
     free(backup);
-    if (ok)
-        syncPfs(openPath);
+    const int synced = ok ? syncPfs(openPath) : 0;
+    if (synced < 0) {
+        diagSaveStage = "sync";
+        diagSaveErr = -synced;
+        return 0;
+    }
     return ok;
 }
 

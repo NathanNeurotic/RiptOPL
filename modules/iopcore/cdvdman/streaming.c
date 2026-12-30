@@ -18,6 +18,9 @@ enum {
     ST_PAUSED,
 };
 
+// SteamingData.StIsReading after a failed fill: the next one waits for the alarm.
+#define ST_FILL_FAILED 2
+
 static int StFillStreamBuffer(struct SteamingData *st);
 static void StScheduleFill(struct SteamingData *st, unsigned int ticks);
 static int StStop(struct SteamingData *st);
@@ -29,7 +32,11 @@ static int StStop(struct SteamingData *st);
 
 static unsigned int StmScheduleCb(void *arg)
 {
-    return ((StFillStreamBuffer(arg) >= 0) ? 0 : STREAM_BUSY_RETRY_TICKS);
+    struct SteamingData *st = arg;
+
+    if (st->StIsReading == ST_FILL_FAILED)
+        st->StIsReading = 0;
+    return ((StFillStreamBuffer(st) >= 0) ? 0 : STREAM_BUSY_RETRY_TICKS);
 }
 
 /* A fill of this stream has ended. Called before the drive is free, so the stream cannot have been stopped and
@@ -51,13 +58,14 @@ int cdvdman_StreamFilled(int stream, int failed)
             if (st->StWritePtr >= st->StBufmax)
                 st->StWritePtr = 0;
         }
-        st->StIsReading = 0;
+        st->StIsReading = failed ? ST_FILL_FAILED : 0;
     }
     CpuResumeIntr(OldState);
 
     DPRINTF("StreamFilled %d: %08lx, wr: %u, rd: %u, streamed: %u\n", stream, st->Stlsn, st->StWritePtr, st->StReadPtr, st->StStreamed);
 
-    // After a failure, retry on the alarm rather than at once: a device that fails fast would loop here.
+    // After a failure, retry on the alarm rather than at once, also when the other stream's fill ends first: a device
+    // that fails fast would loop here.
     if (running && failed)
         StScheduleFill(st, STREAM_ERROR_RETRY_TICKS);
 
@@ -104,7 +112,8 @@ static void StScheduleFill(struct SteamingData *st, unsigned int ticks)
     DPRINTF("StScheduleFill: Rescheduling read.\n");
     StmScheduleClock.lo = ticks;
     StmScheduleClock.hi = 0;
-    SetAlarm(&StmScheduleClock, &StmScheduleCb, st);
+    if (SetAlarm(&StmScheduleClock, &StmScheduleCb, st) < 0 && st->StIsReading == ST_FILL_FAILED)
+        st->StIsReading = 0; // the next StRead tries again
 }
 
 static void StStartFillStreamBuffer(struct SteamingData *st)

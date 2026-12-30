@@ -178,7 +178,7 @@ typedef struct { int unused; } iox_stat_t;
 static int fileXioGetStat(const char *path, iox_stat_t *st)
 {
     (void)st;
-    return apaError ? -EIO : apaGames != NULL && strstr(apaGames, "/EMBER/") && !strcmp(path + 4, ":/EMBER") ? 0 : -ENOENT;
+    return apaError ? -EIO : apaGames != NULL && !strncmp(path, "pfs", 3) && !strcmp(path + 4, apaGames + 4) ? 0 : -ENOENT;
 }
 static DIR *opendir(const char *path)
 {
@@ -336,7 +336,6 @@ int main(void)
         {"pfs1:/EMBER/games", 0, 2, "pfs1:/", "pfs0:/"},
         {"pfs1:/games", 0, 2, "pfs1:", "pfs0:"},
         {NULL, 0, 0, "pfs1:", "pfs0:"},
-        {"pfs1:/games", 1, -1, "pfs1:/", "pfs0:/"}, /* an unreadable partition keeps the last list */
     };
     for (size_t i = 0; i < sizeof(apa) / sizeof(apa[0]); i++) {
         cue_entry_t *list = NULL;
@@ -348,6 +347,12 @@ int main(void)
             fails++;
         }
         free(list);
+    }
+    /* A partition that cannot be asked right now may be of either kind. */
+    apaError = 1;
+    if (hddEmberRoot(0) != NULL || hddEmberRoot(1) != NULL) {
+        puts("FAIL: a failed look at the partition was taken for a layout");
+        fails++;
     }
     return fails ? 1 : 0;
 }
