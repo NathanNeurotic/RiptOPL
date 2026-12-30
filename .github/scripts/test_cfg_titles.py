@@ -97,7 +97,14 @@ enum { _STR_FM_ERR_NAME = 1, _STR_FM_ERR_READ, _STR_FM_ERR_WRITE };
 static int configWrites;
 static bool configFull; // the device takes no write
 static std::string onDisk;
-static void configSetStr(config_set_t *c, const char *key, const char *value) { assert(!strcmp(key, "Title")); c->title = value; }
+static bool setFails; // no memory
+static int configSetStr(config_set_t *c, const char *key, const char *value)
+{
+    assert(!strcmp(key, "Title"));
+    if (!setFails)
+        c->title = value;
+    return !setFails;
+}
 static int configWrite(config_set_t *c)
 {
     ++configWrites;
@@ -120,7 +127,12 @@ static config_set_t *configAlloc(int, void *, const char *path) {
     c->present = serial;
     return c;
 }
+static int cfgOnDevice = 1; // for Rename's own look at a game's CFG: 1 = read, 0 = there is none, -1 = the read failed
 static int configRead(config_set_t *c) {
+    if (c >= configs && c < configs + 8) {
+        c->missing = cfgOnDevice == 0;
+        return cfgOnDevice > 0;
+    }
     ++titleReads;
     c->title = c->present ? serialTitle : nameTitle;
     if (c->present) ++serialReads; else ++nameReads;
@@ -313,12 +325,20 @@ int main(void)
     assert(!strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts II"));
     configWrites = 0;
     assert(cfgTitleRename(&bdm, 1, "") == _STR_FM_ERR_NAME && cfgTitleRename(&bdm, 1, "  ") == _STR_FM_ERR_NAME && configWrites == 0);
+    cfgOnDevice = -1; /* the write would drop the settings that could not be read */
+    assert(cfgTitleRename(&bdm, 1, "Lost") == _STR_FM_ERR_READ && configWrites == 0);
+    cfgOnDevice = 1;
+    setFails = true;
+    assert(cfgTitleRename(&bdm, 1, "Lost") == _STR_FM_ERR_WRITE && configWrites == 0);
+    setFails = false;
     configFull = true;
     assert(cfgTitleRename(&bdm, 1, "Lost") == _STR_FM_ERR_WRITE && configWrites == 1 && onDisk == "Kingdom Hearts II");
     configFull = false;
     runTitles(gCfgTitles, &bdm, 4);
     assert(!strcmp(cfgTitleDisplayName(&bdm, 1, names[1]), "Kingdom Hearts II"));
-    assert(cfgTitleRename(&bdm, 2, "Third") == 0); /* no Title before */
+    cfgOnDevice = 0;
+    assert(cfgTitleRename(&bdm, 2, "Third") == 0); /* no CFG before */
+    cfgOnDevice = 1;
     cfgTitleForget(&bdm);
     cfgTitlePrefill(&bdm, 4, false);
     assert(!strcmp(cfgTitleDisplayName(&bdm, 2, names[2]), "Third"));
@@ -1034,7 +1054,7 @@ assert menusys.count("cfgTitleDisplayName(") >= 2  # both game-menu headers
 settings = (ROOT / "src/core/settings.cpp").read_text(encoding="utf-8")
 assert "intSetting(CONFIG_OPL_CFG_TITLES, &gCfgTitlesInLists, 0)" in settings
 dialogs = (ROOT / "src/ui/dialogs.cpp").read_text(encoding="utf-8")
-assert "UICFG_CFG_TITLES, 1, 1, _STR_HINT_CFG_TITLES" in dialogs
+assert "UICFG_CFG_TITLES, 1, 1, _STR_HINT_CFG_TITLES_RENAME," in dialogs
 gui = (ROOT / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
 assert gui.count("diaGetInt(ui, UICFG_CFG_TITLES") == 1
 # A flip must rebuild every game list: mark the pages dirty (each NeedsUpdate consumes it) and

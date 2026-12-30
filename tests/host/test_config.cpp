@@ -527,6 +527,9 @@ int main()
 
     // NULL dereference defense-in-depth (upstream issue #961 / parity audit)
     CHECK(configRead(NULL) == 0);
+    config_set_t *memoryOnly = configAlloc(0, NULL, NULL); // a game on an APA drive without a data folder
+    CHECK(configRead(memoryOnly) == 0 && !memoryOnly->readMissing());
+    configFree(memoryOnly);
     CHECK(configReadBuffer(NULL, "compat=1\n", 9) == 0);
     CHECK(configReadBuffer(e, NULL, 9) == 0);
     CHECK(configReadBuffer(e, "compat=1\n", 0) == 0);

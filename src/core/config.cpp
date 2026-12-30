@@ -1586,7 +1586,7 @@ static file_buffer_t *configOpenCarryOver(const char *name)
 
 int configRead(config_set_t *configSet)
 {
-    if (configSet == NULL)
+    if (configSet == NULL || configSet->filename() == NULL) // in memory only: no file to open
         return 0;
 
     configSet->setReadMissing(false);

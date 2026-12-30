@@ -1481,8 +1481,8 @@ int sbRenameFile(const char *from, const char *to)
     const char *name = strchr(to, ':');
     struct stat st;
 
-    // PFS and NFS would replace the file that has the new name. In other capitals it can be this file itself.
-    if (strcasecmp(from, to) != 0 && stat(to, &st) == 0)
+    // PFS and NFS would replace the file that has the new name. In other capitals it can be this file itself, except on PFS.
+    if ((strcasecmp(from, to) != 0 || !strncmp(to, "pfs", 3)) && stat(to, &st) == 0)
         return _STR_FM_ERR_EXISTS;
     if (rename(from, to) == 0)
         return 0;
