@@ -29,7 +29,7 @@ typedef struct
     int VMC_size_mb;
     int VMC_blocksize;
     int VMC_thread_priority;
-    int VMC_card_slot; // 0=slot 1, 1=slot 2, anything else=blank
+    int VMC_card_slot; // 0=slot 1, 1=slot 2, -1=blank or rebuild
     int VMC_flags;     // appended: VMC_CREATE_CONTIGUOUS for new native BDM cards, VMC_CREATE_PFS_RESERVE for HDD, VMC_CREATE_REBUILD
 } createVMCparam_t;
 
