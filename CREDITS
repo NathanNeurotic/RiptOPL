@@ -248,7 +248,8 @@ Contributor:
     the way a PC does, in the OPL menu and in PADEMU.
 
   - masoodskio (Sofian Masood) - experimental Online Play for PS2 games loaded over UDPFS on the
-    <OPL> core (PR #910), porting smap_inet, smap_eenet and udpfs_smap frame muxing from
+    <OPL> core (PR #910) and the Neutrino review follow-up fixes for `smap_eenet` and `smap_inet`
+    (PR #950), porting smap_inet, smap_eenet and udpfs_smap frame muxing from
     https://github.com/masoodskio/neutrino.
 
   - Rob1ts - completed the Spanish fork overlay translation (`lng/fork/Spanish.yml`, PR #938),
