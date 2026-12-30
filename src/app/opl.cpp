@@ -2161,15 +2161,6 @@ void miniInit(int mode, int ataOnly)
             // args as an interactive launch, or it silently boots a different/stale core without flags.
             configReadNeutrinoGlobals(configOPL);
             configReadRA(configOPL); // or an auto-launched game is never tracked
-#if LITE_HAS_MMCE_TOOLS
-            configReadMmceSlots(configOPL);
-            // Mini startup has no GUI or deferred menu worker. Load once here, before launch I/O.
-            if (gMMCEEnableGameID) {
-                diagLog("gameid: mini loading driver");
-                mmceLoadModules();
-                diagLog("gameid: mini driver %s", mmceModulesLoaded() ? "ready" : "load failed");
-            }
-#endif
             // The in-game menu is opt in: without these an argv launch always ran with it off, and its
             // confirm button on the region default instead of the saved swap (host.cpp passes both).
             configGetInt(configOPL, CONFIG_OPL_IGR_MENU, &gIgrMenu);
@@ -2185,6 +2176,15 @@ void miniInit(int mode, int ataOnly)
                 configGetInt(configOPL, CONFIG_OPL_HDD_CACHE, &hddCacheSize);
         }
     }
+#if LITE_HAS_MMCE_TOOLS
+    // Direct launches have no menu worker. Honor the default slots even without a saved master.
+    if (ret & CONFIG_OPL)
+        configReadMmceSlots(configGetByType(CONFIG_OPL));
+    if (gMMCEEnableGameID) {
+        mmceLoadModules();
+        diagLog("gameid: mini driver %s", mmceModulesLoaded() ? "ready" : "load failed");
+    }
+#endif
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.
