@@ -3921,8 +3921,8 @@ static void menuLettersInput(void)
     }
     const bool cancel = gLetterMenuStays && getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE);
     if (gLetterMenuStays ? !cancel && !getKeyOn(gSelectButton) : getKeyPressed(letterKey)) {
-        const int back = getKey(KEY_LEFT) || (gLetterMenuStays && getKeyOn(KEY_L1));
-        const int on = getKey(KEY_RIGHT) || (gLetterMenuStays && getKeyOn(KEY_R1));
+        const int back = gLetterMenuStays ? (getKeyOn(KEY_LEFT) || getKeyOn(KEY_L1)) : getKey(KEY_LEFT);
+        const int on = gLetterMenuStays ? (getKeyOn(KEY_RIGHT) || getKeyOn(KEY_R1)) : getKey(KEY_RIGHT);
         if (back || on)
             letterRuns = false;
         // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.

@@ -42,14 +42,14 @@ struct menu_item_t { void *userdata; submenu_list_t *submenu, *current, *pagesta
 struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
 struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
 static bool held, missed; // missed: the pad gave no answer, and what it last reported still counts as pressed
-static int pressed = -1, gScrollSpeed = 1, gLetterMenuStays, gSelectButton = KEY_CROSS;
+static int pressed = -1, repeated = -1, gScrollSpeed = 1, gLetterMenuStays, gSelectButton = KEY_CROSS;
 static clock_t now;
 #define clock() now
 static bool libViewSorted(int) { return true; }
 static const char *submenuSortText(const submenu_list_t *row, item_list_t *) { return row->title.c_str(); }
 static int getKeyPressed(int) { return held; }
 static int getKeyHeld(int) { return held && !missed; }
-static int getKey(int key) { return key == pressed; }
+static int getKey(int key) { return key == pressed || key == repeated; }
 static int getKeyOn(int key) { return key == pressed; }
 static void sfxPlay(int) {}
 static void menuFillPage() {}
@@ -70,11 +70,12 @@ static void show(const std::vector<std::string> &titles, int current)
     page = {&list, &rows[0], &rows[current], &rows[current], theme.artGeneration};
 }
 static void frame(int key) { pressed = key; menuLettersInput(); pressed = -1; }
+static void repeat(int key) { repeated = key; menuLettersInput(); repeated = -1; }
 static void hold(int key, int ms) // 10 ms a frame; the pad repeats a held button every 200 ms
 {
     for (int t = 10; t <= ms; t += 10) {
         now += CLOCKS_PER_SEC / 100;
-        frame(t % 200 == 0 ? key : -1);
+        repeat(t % 200 == 0 ? key : -1);
     }
 }
 static void letGo()
@@ -145,11 +146,24 @@ int main()
         gSelectButton = confirm;
         show(alphabet, 0);
         assert(menuLettersOpen(KEY_R1));
-        for (int n = 0; n < 300; n++)
-            frame(-1); // still held, then let go
+        hold(KEY_R1, 3000); // still held while clock advances: must not auto-cycle
+        assert(letterCount == 26 && letterSel == letterStart);
         held = false;
-        for (int key : {KEY_R1, KEY_R1, KEY_RIGHT, KEY_LEFT, KEY_L1, KEY_R1})
-            frame(key);
+        frame(KEY_R1);
+        assert(letterSel == letterStart + 1);
+        frame(KEY_R1);
+        assert(letterSel == letterStart + 2);
+        frame(KEY_RIGHT);
+        assert(letterSel == letterStart + 3);
+        repeat(KEY_RIGHT);
+        assert(letterSel == letterStart + 3); // held D-pad repeat does not advance in stay-open mode
+        frame(KEY_LEFT);
+        assert(letterSel == letterStart + 2);
+        repeat(KEY_LEFT);
+        assert(letterSel == letterStart + 2);
+        frame(KEY_L1);
+        assert(letterSel == letterStart + 1);
+        frame(KEY_R1);
         assert(letterCount == 26 && letterSel == letterStart + 2);
         frame(confirm);
         assert(letterCount == 0 && page.current == &rows[2]);
