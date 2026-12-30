@@ -408,9 +408,11 @@ static void worker(void *arg)
     if (d_wait((int)desc.kind, terminated) < 0 || terminating)
         goto done;
     ep.iop_buffer = (uint32_t)(uintptr_t)&ee_tx;
-    if (d_register(&desc, &ep, 0) < 0 || terminating)
+    if (d_register(&desc, &ep, 0) < 0)
         goto done;
-    registered = 1;
+    registered = 1; /* before the check: a stop during the registration has to unregister too */
+    if (terminating)
+        goto done;
     d_bind(&client, (int)ep.ee_state_rpc, 0);
     if (!client.server)
         goto done;
