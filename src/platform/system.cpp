@@ -1364,7 +1364,7 @@ static void sysPrintEECoreConfig(struct EECoreConfig_t *config)
 // POPSTARTER itself re-derives the matching .VCD from), copies both to stack buffers, and
 // deinit()s the owning device with UNMOUNT_EXCEPTION BEFORE calling this -- the same contract as
 // sysLaunchNeutrino (so the VCD-holding device stays mounted across the IOP reset).
-void sysLaunchPopstarter(const char *popstarterElf, const char *selector)
+void sysLaunchPopstarter(const char *popstarterElf, const char *selector, int resetIop)
 {
     if (popstarterElf == NULL || selector == NULL) {
         LOG("[POPS] null arg, abort\n");
@@ -1379,7 +1379,8 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector)
     // Every POPSTARTER route depends on the selector remaining target argv[0]. The stock SDK
     // partition loader replaces it with the ELF load path; use the argv-preserving loader
     // uniformly. POPSTARTER performs its own IOP reset and device discovery from the selector.
-    sysLoadELFKeepIOP(popstarterElf, "", 1, argv);
+    sysLoadELFApp(popstarterElf, "", 1, argv, resetIop, 0);
+    exit(0); // the menu has already been torn down
 }
 
 // Ember opens its exit path as it stands and mounts nothing, so hdd0:<partition>:pfs:/<file> never opens there

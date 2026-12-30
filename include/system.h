@@ -116,7 +116,9 @@ int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *s
 
 // Launch an external POPSTARTER.ELF for a PS1 VCD. selector = the target's argv[0]
 // "<POPS>/<prefix><name>.ELF" token. Caller deinit()s with UNMOUNT_EXCEPTION first.
-void sysLaunchPopstarter(const char *popstarterElf, const char *selector);
+#ifdef __cplusplus
+void sysLaunchPopstarter(const char *popstarterElf, const char *selector, int resetIop = 0);
+#endif
 
 #ifdef __cplusplus
 // Launch an external ember.elf for a PS1 CUE title (the second PS1 core; see include/cuesupport.h).
