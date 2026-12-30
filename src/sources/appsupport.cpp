@@ -1010,23 +1010,33 @@ void AppSource::deleteGame(item_list_t *itemList, int id)
     appForceUpdate = 1;
 }
 
-void AppSource::rename(item_list_t *itemList, int id, char *newName)
+int AppSource::rename(item_list_t *itemList, int id, char *newName)
 {
     char value[256];
+    int saved = 0;
 
     id = appVisibleToMaster(itemList, id);
     if (id < 0)
-        return;
+        return _STR_FM_ERR_READ;
 
     if (appsList[id].legacy) {
+        const char *other;
+        if (newName[0] == '#' || strchr(newName, '=') != NULL)
+            return _STR_FM_ERR_NAME;
         config_value_t *cur = appGetConfigValue(id);
         if (cur == NULL)
-            return;
+            return _STR_FM_ERR_READ;
+        if (configGetStr(configApps, newName, &other)) // its name is its key: the other app's entry would be gone
+            return _STR_FM_ERR_EXISTS;
 
-        strncpy(value, cur->val, sizeof(value));
-        configRemoveKey(configApps, cur->key);
-        configSetStr(configApps, newName, value);
-        configWrite(configApps);
+        char oldKey[64];
+        snprintf(oldKey, sizeof(oldKey), "%s", cur->key);
+        strncpy(value, cur->val, sizeof(value) - 1);
+        value[sizeof(value) - 1] = '\0';
+        if (!configSetStr(configApps, newName, value))
+            return _STR_FM_ERR_NAME;
+        configRemoveKey(configApps, oldKey);
+        saved = configWrite(configApps);
     } else {
         config_set_t *appConfig;
 
@@ -1036,13 +1046,14 @@ void AppSource::rename(item_list_t *itemList, int id, char *newName)
         if (appConfig != NULL) {
             configRead(appConfig);
             configSetStr(appConfig, APP_CONFIG_TITLE, newName);
-            configWrite(appConfig);
+            saved = configWrite(appConfig);
 
             configFree(appConfig);
         }
     }
 
     appForceUpdate = 1;
+    return saved ? 0 : _STR_FM_ERR_WRITE;
 }
 
 static const char *appNormalizeLaunchPath(char *out, size_t outSize, const char *path)

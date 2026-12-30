@@ -118,6 +118,7 @@ int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *s
 // "<POPS>/<prefix><name>.ELF" token. Caller deinit()s with UNMOUNT_EXCEPTION first.
 void sysLaunchPopstarter(const char *popstarterElf, const char *selector);
 
+#ifdef __cplusplus
 // Launch an external ember.elf for a PS1 CUE title (the second PS1 core; see include/cuesupport.h).
 //   emberElf   full path of ember.elf. It is ALSO the target's argv[0], and that is load-bearing:
 //              ps2sdk's __init_cwd derives Ember's working directory from argv[0], so everything
@@ -128,7 +129,11 @@ void sysLaunchPopstarter(const char *popstarterElf, const char *selector);
 //              and otherwise runs the PS1 BIOS shell.
 // Caller deinit()s with UNMOUNT_EXCEPTION first and MUST leave the game's device mounted -- Ember
 // performs no IOP reset of its own and cannot bring a device back up.
-void sysLaunchEmber(const char *emberElf, const char *gameFolder);
+void sysLaunchEmber(const char *emberElf, const char *gameFolder, int exitOnPfs0 = 0);
+#endif
+// 1 when Ember's exit path, as set in RiptOPL, is on an APA partition: the partition, as it is mounted, goes to part and
+// the path of the file inside it to file (either may be NULL).
+int sysEmberExitOnApa(char *part, int partSize, char *file, int fileSize);
 
 // Ordinary APPS variant. cleanupHdd requests the wLaunchELF_R3Z post-load PFS/HDD/DEV9 teardown;
 // dedicated Ember/Neutrino/POPSTARTER paths keep using their existing handoff functions.

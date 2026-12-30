@@ -19,18 +19,19 @@ paths = r'''
 #include <assert.h>
 #define CUE_NAME_LAUNCH_MAX 180
 #define EMBER_GAMES_FOLDER "games"
-static const char *cueEmberFolder(void) { return "EMBER"; }
+#define EMBER_FOLDER_DEFAULT "EMBER"
 @CUE_SEP@
+@CUE_FOLDER@
 @CUE_GAMES@
 @CUE_NAME@
 @DIRECTORY@
 #define APA_IDMAX 32
 typedef struct { int view; } item_list_t;
-typedef struct { char name[64]; int ember; } base_game_info_t;
+typedef struct { char name[64]; int ember, vcdFolder; } base_game_info_t;
 static char parts[2][APA_IDMAX+1] = {"__common", "__.POPS2"};
 static struct {
     char (*vcdParts)[APA_IDMAX+1] = parts;
-    base_game_info_t emptyVcd, vcdGames[2] = {{"Same title", 1}, {"Same title", 1}};
+    base_game_info_t emptyVcd, vcdGames[2] = {{"Same title", 1, 0}, {"Same title", 1, 0}};
     int vcdGameCount = 2;
     base_game_info_t *activeVcd(int id) { return id < 0 || id > 1 ? &emptyVcd : &vcdGames[id]; }
 } gHddSupport;
@@ -68,6 +69,7 @@ static void checkPaths(void) {
     assert(saveIconPs1Directory("mass3:/", "Game", 0, dir, sizeof(dir)) && !strcmp(dir, "mass3:/POPS/Game"));
     assert(saveIconPs1Directory("mmce1:/", "Game", 1, dir, sizeof(dir)) && !strcmp(dir, "mmce1:/EMBER/games/Game"));
     assert(saveIconPs1Directory("smb:/share\\", "Game", 1, dir, sizeof(dir)) && !strcmp(dir, "smb:/share\\EMBER\\games\\Game"));
+    assert(saveIconPs1Directory("pfs1:", "Game", 1, dir, sizeof(dir)) && !strcmp(dir, "pfs1:/games/Game"));
     assert(udpfsGetPs1SaveDir(&ps1, 9, "Game", 1, dir, sizeof(dir), part, sizeof(part)) && !part[0] && !strcmp(dir, "udpfs:/EMBER/games/Game"));
     assert(!udpfsGetPs1SaveDir(&ps1, 9, "Game", 0, dir, sizeof(dir), part, sizeof(part)));
     assert(!udpfsGetPs1SaveDir(&ps1, 9, "../Game", 1, dir, sizeof(dir), part, sizeof(part)));
@@ -84,6 +86,13 @@ static void checkPaths(void) {
     assert(hddGetPs1SaveDir(&ps1, 2, "Unique title", 1, dir, sizeof(dir), part, sizeof(part)) && !strcmp(part, "hdd0:__.POPS2"));
     assert(hddGetPs1SaveDir(&ps1, 0, "Unique title", 1, dir, sizeof(dir), part, sizeof(part)) && !strcmp(part, "hdd0:__.POPS2"));
     assert(!hddGetPs1SaveDir(&ps1, 2, "Unique title", 0, dir, sizeof(dir), part, sizeof(part)));
+    // The scan notes on the row when the partition is the Ember folder itself: no disk access here.
+    strcpy(parts[1], "__.EMBER3");
+    gHddSupport.vcdGames[1].vcdFolder = 1;
+    assert(hddGetPs1SaveDir(&ps1, 1, "Unique title", 1, dir, sizeof(dir), part, sizeof(part)) && !strcmp(dir, "pfs1:/games/Unique title") && !strcmp(part, "hdd0:__.EMBER3"));
+    strcpy(gOPLPart, "hdd0:__.EMBER3");
+    assert(hddGetPs1SaveDir(&ps1, 1, "Unique title", 1, dir, sizeof(dir), part, sizeof(part)) && !strcmp(dir, "pfs0:/games/Unique title") && !part[0]);
+    strcpy(gOPLPart, "hdd0:__common");
     gHddSupport.vcdParts=NULL;
     assert(!hddGetPs1SaveDir(&ps1, 2, "Unique title", 1, dir, sizeof(dir), part, sizeof(part)));
     gHddSupport.vcdParts=parts;
@@ -95,6 +104,7 @@ static void checkPaths(void) {
 '''
 for placeholder, path, signature in (
         ('@CUE_SEP@', 'src/sources/cuesupport.cpp', 'static char cueSep('),
+        ('@CUE_FOLDER@', 'src/sources/cuesupport.cpp', 'static const char *cueEmberFolder('),
         ('@CUE_GAMES@', 'src/sources/cuesupport.cpp', 'void cueBuildGamesDir('),
         ('@CUE_NAME@', 'src/sources/cuesupport.cpp', 'int cueNameLaunchable('),
         ('@DIRECTORY@', 'src/sources/cuesupport.cpp', 'int saveIconPs1Directory('),

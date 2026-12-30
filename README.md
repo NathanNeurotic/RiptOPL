@@ -186,7 +186,7 @@ people have reported:
 
 | Feature | Works on a real PS2 | No report yet, or still open |
 | --- | --- | --- |
-| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | The POPSTARTER black screen in [#815](https://github.com/NathanNeurotic/RiptOPL/issues/815) should be gone in 1.0.9, which its reporter has not tried yet |
+| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | POPSTARTER still does not start for one reporter on 1.0.9 ([#815](https://github.com/NathanNeurotic/RiptOPL/issues/815)) |
 | **UDPBD** | PS2 games on Neutrino | |
 | **SMB** | PS2 games and Ember over SMB2, from Samba | Neutrino's own SMB driver |
 | **NFS** | PS2 games and Ember, from a Linux server | Neutrino's own NFS driver |
@@ -371,24 +371,27 @@ This build layers several features on top of upstream OPL:
   hard drive, UDPFS and UDPBD. UDPFS Files also lists uppercase VCDs and `POPS/*.cue` games through the
   UDPFS Assault POPSTARTER path; UDPBD and UDPFS IMG list Ember only.
 
-  **On an internal APA/PFS drive**, where there is no filesystem root to copy a folder to, the
-  `EMBER/` folder goes on a partition of its own: **`__.EMBER`**, or `__.EMBER0` … `__.EMBER9` if you
-  want more than one. That is deliberately the same naming shape as the `__.POPS` containers that
-  hold your `.VCD` files, so there is only one convention to remember.
+  **On an internal APA/PFS drive**, where there is no filesystem root to copy a folder to, Ember
+  goes on a partition of its own: **`__.EMBER`**, or `__.EMBER0` … `__.EMBER9` if you want more than
+  one. That is deliberately the same naming shape as the `__.POPS` containers that hold your `.VCD`
+  files, so there is only one convention to remember.
 
-  The partition is self-contained — the layout inside it is exactly the one above, starting at the
-  partition root:
+  Each partition is self-contained and needs its own `ember.elf` and `bios.bin`. The files go
+  straight into the partition:
 
   ```
   hdd0:__.EMBER
-      EMBER/
-          ember.elf
-          bios.bin                   <- yours, 512 KB
-          games/
-              Spyro 2 (Ripto's Rage)/
-                  whatever.cue
-                  whatever.bin
+      ember.elf
+      bios.bin                       <- yours, 512 KB
+      games/
+          Spyro 2 (Ripto's Rage)/
+              whatever.cue
+              whatever.bin
   ```
+
+  An `EMBER/` folder in the partition that holds the same files works too; if there is one, RiptOPL
+  uses only that folder. Unlike on USB, capitals count here: the names must be written as above
+  (and `EMBER` in capitals). RiptOPL does not look for Ember in `__common`.
 
   Cover art is unchanged and does **not** go here — `ART/<Game Name>_COV.png` on your OPL data
   partition, the same place and the same key a `.VCD` uses.
@@ -422,7 +425,7 @@ This build layers several features on top of upstream OPL:
   | *Ember Controller* | **Auto**, **Analog**, **D2A** | yes |
   | *Ember Memory Cards* | **VMC** (files in the game's folder), **PS2** (PS1 saves on PS2 cards), **PS1** (PS1 cards in the slots), **MMCE** (the game's own PS1 card on an MMCE) | yes |
   | *Ember Menu* | **On** (L1+L2+R1+R2+SELECT+START), **Alt** (L2+R2+START+Right), **Off** | yes |
-  | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF`; empty is the PS2 browser | no |
+  | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF` or `hdd0:__common:pfs:/RIPTOPL.ELF`; empty is the PS2 browser | no |
   | *Ember Start-up Log* | **On**, **Off**: for problem reports | no |
 
   Launching a game writes the rows you changed to `<device>:/EMBER/settings.txt` and
@@ -581,7 +584,7 @@ home; it does not open these folders on the server. Availability also depends on
 
 ¹ **Folder-based devices** — USB, MMCE, MX4SIO, iLink, SMB, and the **exFAT** (BDM) HDD — keep games as files in the `CD`/`DVD` folders. The **APA/PFS** HDD instead stores games as HDLoader partitions (no `CD`/`DVD` folders), while still using `CFG`/`ART`/`VMC`/`THM`/`CHT`/`LNG`/`APPS` on the configured OPL data partition (`+OPL` root by default, or `__common/OPL/` for the legacy layout).
 
-² **PS1 folders** — `POPS` (plus optional `POPS0`…`POPS9` for VCD discovery) and `EMBER` sit at the **device root** on USB, MMCE, MX4SIO, iLink and the exFAT HDD, even when PS2 games use a prefix subfolder. On SMB and UDPFS Files they sit beside `CD`/`DVD` in the share's game folder. On UDPBD and UDPFS IMG, `EMBER` sits at the disk image's root even when a BDM prefix puts `CD`/`DVD` in a subfolder. The APA/PFS HDD uses partitions instead: `__.POPS`/`__.POPS0`…`__.POPS9` hold VCDs at their root, and `__.EMBER`/`__.EMBER0`…`__.EMBER9` each hold an `EMBER/` folder. UDPBD and UDPFS IMG list Ember games only. See [PS1/VCD](docs/VCD.md).
+² **PS1 folders** — `POPS` (plus optional `POPS0`…`POPS9` for VCD discovery) and `EMBER` sit at the **device root** on USB, MMCE, MX4SIO, iLink and the exFAT HDD, even when PS2 games use a prefix subfolder. On SMB and UDPFS Files they sit beside `CD`/`DVD` in the share's game folder. On UDPBD and UDPFS IMG, `EMBER` sits at the disk image's root even when a BDM prefix puts `CD`/`DVD` in a subfolder. The APA/PFS HDD uses partitions instead: `__.POPS`/`__.POPS0`…`__.POPS9` hold VCDs at their root, and `__.EMBER`/`__.EMBER0`…`__.EMBER9` each hold Ember's files, at their root or in an `EMBER/` folder. UDPBD and UDPFS IMG list Ember games only. See [PS1/VCD](docs/VCD.md).
 
 **Game listing limits:** PS2 filesystem lists and dynamically enumerated POPSTARTER/Ember libraries have no fixed title-count ceiling; available console memory and source restrictions still apply. See the complete [per-device listing limits](docs/GAME-LIBRARY.md#game-listing-limits-by-source), including HTTP, favourites and combined views.
 

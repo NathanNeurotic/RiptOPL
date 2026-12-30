@@ -90,6 +90,8 @@ static int consoleClose(int fd)
 }
 #define close consoleClose
 static int denyBackup, cardWrites, transientEnxio, openChecks;
+static int syncs, syncResult;
+static int syncPfs(const char *path) { (void)path; return ++syncs, syncResult; }
 static int cardOpen(const char *p, int flags, ...)
 {
     if (!strncmp(p, "mc0:", 4)) {
@@ -193,7 +195,11 @@ int main(void)
 
     /* DIAG.TXT: header, then the log */
     /* the default is the settings folder, not its device (CodeRabbit on OPL #1084) */
-    assert(diagSave(NULL, path, sizeof(path)) == 1);
+    const char *stage;
+    syncResult = -EIO;
+    assert(!diagSave(NULL, path, sizeof(path)) && diagLastSaveError(&stage) == EIO && !strcmp(stage, "sync"));
+    syncResult = 0;
+    assert(diagSave(NULL, path, sizeof(path)) == 1 && syncs == 2); /* the console is often switched off next */
     assert(!strcmp(path, "./OPL/DIAG.TXT"));
     assert(slurp(path, file, sizeof(file)) > DIAG_SIZE);
     assert(!strncmp(file, "RiptOPL test diagnostics, ", 26));

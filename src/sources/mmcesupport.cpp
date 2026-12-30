@@ -539,7 +539,7 @@ public:
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    int rename(item_list_t *itemList, int id, char *newName) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
@@ -1043,32 +1043,35 @@ void MmceSource::deleteGame(item_list_t *itemList, int id)
     slot->isoScanRetries = 0; // a fresh rescan, even if the last retry budget ran out
 }
 
-void MmceSource::rename(item_list_t *itemList, int id, char *newName)
+int MmceSource::rename(item_list_t *itemList, int id, char *newName)
 {
     MmceSlotState *slot = mmceSlotStateOf(itemList);
+    int why;
+
     if (rowView(itemList, id) == LIB_VIEW_PS1) {
         base_game_info_t *game = slot->activeGame(itemList, id);
 
         if (game == &slot->emptyGame)
-            return;
+            return _STR_FM_ERR_READ;
         char ps1Root[sizeof(slot->prefix)];
         slot->getDeviceRoot(ps1Root, sizeof(ps1Root));
-        int renamed = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName, game->vcdFolder);
-        if (renamed == 0) {
+        why = cueIsCueEntry(game) ? cueRenameGame(ps1Root, game->name, newName) : vcdRenameFile(ps1Root, game->name, newName, game->vcdFolder);
+        if (why == 0) {
             slot->ps1Scanned = slot->ps2Scanned = 0;
             slot->ps1ScanFailed = 0;
             slot->ps1ScanRetries = 0;
             itemList->updateDelay = MMCE_MODE_UPDATE_DELAY;
         }
-        return;
+        return why;
     }
     if (slot->activeGame(itemList, id) == &slot->emptyGame)
-        return;
+        return _STR_FM_ERR_READ;
     id = sourceId(itemList, id);
     sbSetBrowseSub(folderGetSub(itemList->mode));
-    sbRename(&slot->games, slot->prefix, "/", slot->gameCount, id, newName);
+    why = sbRename(&slot->games, slot->prefix, "/", slot->gameCount, id, newName);
     slot->ulSizePrev = -2;
     slot->isoScanRetries = 0; // a fresh rescan, even if the last retry budget ran out
+    return why;
 }
 
 void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet)
@@ -1115,7 +1118,7 @@ void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_se
 
     // UNMOUNT_EXCEPTION is load-bearing: Ember cannot remount the card it reads the game from.
     // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
-    hddPrepareEmberHandoff(emberElf); // an hdd0: exit path needs APA drivers Ember can inherit
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }

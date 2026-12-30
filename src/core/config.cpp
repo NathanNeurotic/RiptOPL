@@ -1586,7 +1586,7 @@ static file_buffer_t *configOpenCarryOver(const char *name)
 
 int configRead(config_set_t *configSet)
 {
-    if (configSet == NULL)
+    if (configSet == NULL || configSet->filename() == NULL) // in memory only: no file to open
         return 0;
 
     configSet->setReadMissing(false);
@@ -1698,6 +1698,10 @@ int configWrite(config_set_t *configSet)
         if (fileXioGetStat(configSet->filename(), &stat) < 0) {
             LOG("CONFIG current save destination %s is absent; materializing populated config\n", configSet->filename());
             configSet->markModified();
+        } else if (syncPfs(configSet->filename()) < 0) {
+            // A retry can have reloaded the new bytes from PFS cache after a failed sync.
+            gLastSaveErrno = errno;
+            return 0;
         }
     }
 
@@ -1815,7 +1819,7 @@ int configWrite(config_set_t *configSet)
             }
 
             errno = 0; // fresh, so a close failure reports its OWN code (see the note above)
-            ok = (closeFileBuffer(fileBuffer) == 0);
+            ok = (closeFileBuffer(fileBuffer) == 0 && syncPfs(configSet->filename()) == 0);
             if (!ok) {
                 gLastSaveErrno = errno;
                 LOG("CONFIG write to %s: FLUSH/CLOSE stage failed, errno %d\n", configSet->filename(), gLastSaveErrno);

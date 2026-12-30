@@ -1,9 +1,8 @@
 #ifndef __TAR_H
 #define __TAR_H
 
-// Lazy .tar archive loader (ART/CFG/CHT), ported from wOPL (author: mystyq).
-// ART is gated by gEnableArtTar (default OFF); THM, CHT and PATCHES have runtime callers.
-// CFG archive indexing is available for future runtime integration.
+// Lazy .tar archive loader (ART/CHT/THM/PATCHES), ported from wOPL (author: mystyq).
+// ART is gated by gEnableArtTar (default OFF). Per-game settings (CFG) are files of their own: they get written.
 // On-disk format is plain uncompressed ustar (512-byte blocks) so existing wOPL/sOPL
 // art packs (ART/art.tar of <GAMEID>_<suffix>.png files) are compatible as-is.
 
@@ -55,12 +54,6 @@ typedef struct
 typedef struct
 {
     TarEntryBase base;
-    char filename[20]; // CFG: "SLUS_203.70.cfg"
-} TarEntryCfg;
-
-typedef struct
-{
-    TarEntryBase base;
     char filename[20]; // CHT: "SLUS_203.70.cht"
 } TarEntryCht;
 
@@ -72,10 +65,9 @@ typedef struct
 
 typedef enum {
     TAR_KIND_ART = 0,
-    TAR_KIND_CFG = 1,
-    TAR_KIND_CHT = 2,
-    TAR_KIND_THM = 3, // the active theme's archive (tarTheme* below); entries are TarEntryTheme-sized
-    TAR_KIND_PATCHES = 4,
+    TAR_KIND_CHT = 1,
+    TAR_KIND_THM = 2, // the active theme's archive (tarTheme* below); entries are TarEntryTheme-sized
+    TAR_KIND_PATCHES = 3,
     TAR_KIND_MAX
 } TarKind;
 
@@ -85,7 +77,6 @@ int tarClose(TarKind kind);
 
 TarEntryBase *tarFind(TarKind kind, const char *filename);
 TarEntryBase *tarFindExact(TarKind kind, const char *filename);
-TarEntryBase *tarFindPrefixExact(TarKind kind, const char *prefix);
 u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize);
 
 // tarInvalidate only asks for a kind's index to be dropped, so any thread may call it. tarApplyInvalidate does it, and

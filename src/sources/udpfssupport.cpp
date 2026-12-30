@@ -279,7 +279,7 @@ public:
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    bool renames(item_list_t *, int) override { return false; } // UDPFS has no such request (udpfs_ioman.c)
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launchCue(item_list_t *itemList, const char *cueName, config_set_t *configSet) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
@@ -871,22 +871,6 @@ void UdpfsSource::deleteGame(item_list_t *itemList, int id)
     gUdpfsSupport.invalidateIsoScan();
 }
 
-void UdpfsSource::rename(item_list_t *itemList, int id, char *newName)
-{
-    if (rowView(itemList, id) == LIB_VIEW_PS1) {
-        base_game_info_t *game = gUdpfsSupport.activeGame(itemList, id);
-        if (game != &gUdpfsSupport.emptyGame_ && cueIsCueEntry(game) && cueRenameGame(udpfsPrefix, game->name, newName) == 0)
-            host::library().markDirty(itemList->mode); // the already-queued menu update must re-scan EMBER/games
-        return;
-    }
-    if (gUdpfsSupport.activeGame(itemList, id) == &gUdpfsSupport.emptyGame_)
-        return;
-    id = sourceId(itemList, id);
-    sbSetBrowseSub(folderGetSub(itemList->mode)); // rename inside the current subfolder, not the root
-    sbRename(&gUdpfsSupport.games_, udpfsPrefix, "/", gUdpfsSupport.gameCount_, id, newName);
-    gUdpfsSupport.invalidateIsoScan();
-}
-
 // Shared UDPFS VCD handoff for this source page and Favorites; prepare before teardown. UDPFS
 // Assault serves every mass: file from the server, so POPSTARTER, the driver pair and the optional
 // DAT files all come from the server's POPS/ folder.
@@ -1000,7 +984,7 @@ void UdpfsSource::launchCue(item_list_t *itemList, const char *cueName, config_s
     // UNMOUNT_EXCEPTION is load-bearing: Ember inherits this live mount. udpfsCleanUp keeps the
     // socket/module chain resident for the whole boot, so no network reinitialization is attempted.
     // KEEPIOP_EXCEPTION keeps the IOP pad RPC alive instead of calling padEnd() on a keep-IOP handoff.
-    hddPrepareEmberHandoff(emberElf); // an hdd0: exit path needs APA drivers Ember can inherit
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
@@ -1246,6 +1230,13 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         return;
     sbSetBrowseSub(folderGetSub(itemList->mode));
 
+    // The list stays when the server goes away. Say so here: the checks below would blame a missing Neutrino,
+    // POPSTARTER, Ember or game file, whichever they look for first.
+    if (!udpfsServerAnswers()) {
+        host::ui().msgBox(_l(_STR_UDPFS_NO_ANSWER), 0, NULL);
+        return;
+    }
+
     // Dispatch each PS1 row through its owning core.
     if (game != NULL && (rowView(itemList, id) == LIB_VIEW_PS1)) {
         if (cueIsCueEntry(game))
@@ -1276,10 +1267,16 @@ void UdpfsSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
         neutrinoPath = sbResolveNeutrinoPath(udpfsPrefix);
         if (!strcasecmp(game->extension, ".zso")) {
             // game->extension is stored verbatim, so ".ZSO" must reject here too.
-            host::ui().warning(_l(requireOplChoice ? _STR_RA_UDPFS_NEUTRINO_BAD_FORMAT : _STR_NEUTRINO_BAD_FORMAT), 6);
+            if (requireOplChoice) // the start ends here, so the text stays until a button is pressed
+                host::ui().msgBox(_l(_STR_RA_UDPFS_NEUTRINO_BAD_FORMAT), 0, NULL);
+            else
+                host::ui().warning(_l(_STR_NEUTRINO_BAD_FORMAT), 6);
             coreLoader = 0;
         } else if (neutrinoPath == NULL) {
-            host::ui().warning(_l(requireOplChoice ? _STR_RA_UDPFS_NEUTRINO_NOT_FOUND : _STR_NEUTRINO_NOT_FOUND), 6);
+            if (requireOplChoice)
+                host::ui().msgBox(_l(_STR_RA_UDPFS_NEUTRINO_NOT_FOUND), 0, NULL);
+            else
+                host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), 6);
             coreLoader = 0;
         }
         if (!coreLoader && requireOplChoice)

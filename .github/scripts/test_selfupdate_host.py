@@ -447,7 +447,7 @@ def source_checks():
     check("ram_only_direct_install", "suWriteElf(target.path, SU_FIO_CREAT | SU_FIO_TRUNC, f)" in inst and
           "suInstallApa" not in inst and ".update" not in src and ".bak" not in src,
           "verified downloads must overwrite the existing ELF directly without staged or backup copies")
-    sync_pos = inst.find("fileXioSync(")
+    sync_pos = inst.find("syncPfs(")
     check("apa_sync_before_metadata", "rc >= 0 && target.apa" in inst and a < sync_pos and
           inst.find("if (rc < 0)", sync_pos) < inst.rfind("suWriteVersion(target.path)"),
           "APA direct writes must commit the PFS cache and handle failure before version metadata")

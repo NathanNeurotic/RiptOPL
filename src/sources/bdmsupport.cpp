@@ -1809,7 +1809,7 @@ public:
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    int rename(item_list_t *itemList, int id, char *newName) override;
     config_set_t *config(item_list_t *itemList, int id) override;
     void ps1Size(item_list_t *itemList, base_game_info_t *game, config_set_t *config) override;
     int image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm) override;
@@ -2373,33 +2373,36 @@ void BdmSource::deleteGame(item_list_t *itemList, int id)
     pDeviceData->ForceRefresh = 1;
 }
 
-void BdmSource::rename(item_list_t *itemList, int id, char *newName)
+int BdmSource::rename(item_list_t *itemList, int id, char *newName)
 {
     bdm_device_data_t *pDeviceData = (bdm_device_data_t *)itemList->priv;
+    int why;
 
     if (bdmGetItemView(itemList, id) == LIB_VIEW_PS1) {
         base_game_info_t *game = bdmActiveGame(itemList, id);
         char vcdPrefix[BDM_DEVICE_ROOT_MAX + 2];
 
         if (game == &bdmEmptyGame)
-            return; // stale/invalid id
+            return _STR_FM_ERR_READ; // stale/invalid id
         bdmBuildPs1Prefix(vcdPrefix, sizeof(vcdPrefix), itemList->mode);
         // The ROW picks the target, as the launch does. Dispatching on the view would hand an Ember
         // row to vcdRenameFile, which looks in POPS/ for "<name>.VCD" -- absent for an Ember title,
-        // so the rename would quietly do nothing; and where a .VCD of the same name exists (a game
+        // so the rename would fail; and where a .VCD of the same name exists (a game
         // held for BOTH cores, which the merged list makes an ordinary case) it would rename the
         // POPSTARTER file instead. Renaming the wrong file is the worse half of that.
-        if ((cueIsCueEntry(game) ? cueRenameGame(vcdPrefix, game->name, newName) : vcdRenameFile(vcdPrefix, game->name, newName, game->vcdFolder)) == 0)
+        why = cueIsCueEntry(game) ? cueRenameGame(vcdPrefix, game->name, newName) : vcdRenameFile(vcdPrefix, game->name, newName, game->vcdFolder);
+        if (why == 0)
             pDeviceData->ForceRefresh = 1; // the queued menu update re-scans both libraries
-        return;
+        return why;
     }
     if (bdmActiveGame(itemList, id) == &bdmEmptyGame)
-        return; // stale/invalid id (see bdmDeleteGame) -> avoid sbRename OOB
+        return _STR_FM_ERR_READ; // stale/invalid id (see bdmDeleteGame) -> avoid sbRename OOB
     id = sourceId(itemList, id);
     sbSetBrowseSub(folderGetSub(itemList->mode)); // rename inside the current subfolder, not the root
-    sbRename(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, "/", pDeviceData->bdmGameCount, id, newName);
+    why = sbRename(&pDeviceData->bdmGames, pDeviceData->bdmPrefix, "/", pDeviceData->bdmGameCount, id, newName);
     pDeviceData->bdmULSizePrev = -2;
     pDeviceData->ForceRefresh = 1;
+    return why;
 }
 
 

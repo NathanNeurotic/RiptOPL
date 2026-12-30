@@ -13,7 +13,8 @@ here with Python's own file calls, never with the code under test.
 5. Rename and New folder: done, refused for a name already there or a bad name.
 6. Delete: a nested folder goes; a device root is refused.
 7. A copy that cannot finish (the drive fills part way, or the folder is read only) leaves no cut-short file
-   behind, and a move that cannot finish keeps its source whole and takes back what it copied.
+   behind, and a move that cannot finish keeps its source whole and takes back what it copied. What was copied
+   is committed (PFS keeps it in memory until then) once, before a move removes its source.
 8. The GUI side: the dialog, the main-menu entry, the strings and the docs are wired up.
 """
 from pathlib import Path
@@ -31,10 +32,20 @@ DRIVER = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "include/filemgr.h"
 
 static unsigned long long lastDone, lastTotal;
-static int calls;
+static int calls, syncs;
+static const char *source;
+int syncPfs(const char *path)
+{
+    (void)path;
+    syncs++;
+    if (source != NULL && access(source, F_OK) != 0)
+        printf("SOURCE GONE BEFORE THE COPY WAS COMMITTED\n");
+    return getenv("SYNC_FAILS") != NULL ? -5 : 0;
+}
 static void progress(const char *name, unsigned long long done, unsigned long long total)
 {
     (void)name;
@@ -89,6 +100,7 @@ int main(int argc, char **argv)
         printf("%llu %d\n", size, count);
         return 0;
     }
+    source = argv[2];
     if (!strcmp(op, "copy"))
         r = fmCopy(argv[2], atoi(argv[3]), argv[4], progress);
     else if (!strcmp(op, "move"))
@@ -99,7 +111,7 @@ int main(int argc, char **argv)
         r = fmRename(argv[2], argv[3]);
     else if (!strcmp(op, "mkdir"))
         r = fmMakeDir(argv[2], argv[3]);
-    printf("%d %d %llu %llu %d\n", r, fmError(), lastDone, lastTotal, calls);
+    printf("%d %d %llu %llu %d %d\n", r, fmError(), lastDone, lastTotal, calls, syncs);
     return 0;
 }
 '''
@@ -430,6 +442,19 @@ def main():
               'a rename that moves the folder but answers that it failed never costs the moved folder')
         r, err, *_ = result(run(exe, 'move', dst / 'MOVEME', 1, tmp / 'drive'))
         check(r == 1 and tree(mv_src) == mv_files, '(and it moves back)')
+
+        def moved(exe, op, env, *args):
+            out = subprocess.run([str(exe), op] + [str(a) for a in args], check=True, capture_output=True, text=True,
+                                 env=dict(os.environ, **env)).stdout
+            return result(out)[:2] + (int(out.split()[5]),)
+
+        check(moved(slow, 'move', {}, mv_src, 1, dst) == (1, 0, 1) and tree(dst / 'MOVEME') == mv_files and not mv_src.exists(),
+              'a move by copying commits once, with its source still there')
+        check(moved(slow, 'move', {'SYNC_FAILS': '1'}, dst / 'MOVEME', 1, tmp / 'drive') == (0, ERR['WRITE'], 1) and
+              tree(dst / 'MOVEME') == mv_files and not mv_src.exists(),
+              'a move that cannot be committed keeps its source and takes back what it copied')
+        check(moved(exe, 'move', {}, dst / 'MOVEME', 1, tmp / 'drive') == (1, 0, 0) and tree(mv_src) == mv_files,
+              'a rename needs no commit of its own')
 
         # 5. rename and new folder
         r, err, *_ = result(run(exe, 'rename', mv_src / 'sub', 'renamed'))

@@ -69,7 +69,7 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
 | Show Hidden Games | Lists games you hid. | `show_hidden` |
 | Sort Games | Off, A to Z or Last played. | `autosort` |
 | Automatic Refresh | Re-reads game lists while the menu is open. | `autorefresh` |
-| Show CFG Titles in Game Lists | Uses the title from a game's CFG file. See [CFG-TITLES.md](CFG-TITLES.md). | `cfg_titles_in_lists` |
+| Show CFG Titles in Game Lists | Uses the title from a game's CFG file. Rename then changes that title; a game without one gets another file name, or a title where its file cannot be renamed. See [CFG-TITLES.md](CFG-TITLES.md). | `cfg_titles_in_lists` |
 | PS1 Duplicates | A PS1 game found for both cores: Both, Ember or POPSTARTER. | `ps1_duplicates` |
 | Show [PS1]/[PS2] Labels | Marks each row with its system. | `game_type_labels` |
 
@@ -326,7 +326,7 @@ protocol pick retain their previous SMB fallback.
 | Ember Shading, Ember Dithering, Ember Timing, Ember Controller | Colour depth (15-bit, 24-bit, 24-bit dark), dithering, video timing (Auto, NTSC, PAL) and controller mode (Auto, Analog, D2A). | `ember_shading`, `ember_dither`, `ember_timing`, `ember_controller` |
 | Ember Memory Cards | Where PS1 games save. VMC: files in the game's folder. PS2: the PS1 saves on your PS2 memory cards. PS1: PS1 memory cards in the slots. MMCE: the game's own PS1 card on an MMCE in PS2 mode (PS1 GameID on, sd2psXtd 1.4.0 or newer). | `ember_memory_card` |
 | Ember Menu | Buttons that open Ember's menu in a game. On: L1+L2+R1+R2+SELECT+START. Alt: L2+R2+START+Right. Off: no menu, so no Exit Game. | `ember_menu` |
-| Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF. Empty: the PS2 browser. Global only. | `ember_exit_path` |
+| Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF, on an APA hard drive as `hdd0:__common:pfs:/RIPTOPL.ELF`. Empty: the PS2 browser. The keyboard then starts with RiptOPL's own path, unless RiptOPL's launcher did not say which APA partition that is on. Not from the `__.EMBER` partition the game itself is on. Global only. | `ember_exit_path` |
 | Ember Start-up Log | On: Ember shows its start-up log on the TV, for a problem report. Global only. | `ember_debug` |
 | Ember GameID to MMCE | RiptOPL's own setting, global only. Off by default. On: an Ember start also sends the GameID to the MMCE cards chosen under **Send GameID on Launch**, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with Ember Memory Cards on PS2; not needed with VMC or MMCE. | `ember_mmce_gameid` |
 
@@ -458,8 +458,8 @@ folder; apps normally use their own `title.cfg` now. RiptOPL does not create it.
 
 Per-game settings are `CFG/<game ID>.cfg` on the game's own device. When that device is read
 only, they go in a `CFG/` folder in the settings home instead, the folder that holds the files
-above: a memory card or a USB drive. Back that folder up with the rest.
-`ART/art.tar`, `CFG/cfg.tar`, `CHT/cht.tar` and `PATCHES/patches.tar`
+above: a memory card or a USB drive. Back that folder up with the rest. They are always files of
+their own, never read from an archive. `ART/art.tar`, `CHT/cht.tar` and `PATCHES/patches.tar`
 get a `*_cache.bin` index beside them.
 
 `IPCONFIG.DAT` and `SYS-CONF`:

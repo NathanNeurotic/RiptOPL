@@ -22,6 +22,7 @@
 #include "include/libview.h"    // libViewActive / libListViewActive -- which list this page shows
 #include "include/cheatman.h"
 #include "include/system.h"
+#include "include/util.h"       // syncPfs
 #include "include/texcache.h"   // the Test launch's cover hold and SIO2 cancel, as the menu launch
 #include "include/hddsupport.h" // hddVMCMapFits
 #include "include/retroplore.h"
@@ -469,21 +470,6 @@ static void guiGameRefreshVMCSaves(const char *card, const char *folder, int car
     diaSetEnabled(diaVMCSaves, VMCSAVES_DELETE, cardWritable && vmcSavesCardCount > 0);
 }
 
-// pfs0: is write-back: what an action wrote (the card, or a save copied out beside it) is only in PFS's RAM
-// cache until it is synced, so commit it before the dialog moves on
-static void guiGameVMCSavesSync(const char *path)
-{
-    char device[16];
-    const char *colon = strchr(path, ':');
-
-    if (strncmp(path, "pfs", 3) || colon == NULL || (size_t)(colon - path) + 1 >= sizeof(device))
-        return;
-    memcpy(device, path, colon - path + 1);
-    device[colon - path + 1] = '\0';
-    if (fileXioSync(device, 0) < 0)
-        LOG("VMC saves: sync of %s failed\n", device);
-}
-
 static void guiGameShowVMCSaves(const char *card)
 {
     static char folder[256];
@@ -516,7 +502,7 @@ static void guiGameShowVMCSaves(const char *card)
                 r = vmcSavesExport(card, vmcSavesCard[pick].name, folder);
                 snprintf(shown, sizeof(shown), "%s", vmcSavesCard[pick].name);
             }
-            guiGameVMCSavesSync(folder);
+            syncPfs(folder);
             if (r == 1) {
                 snprintf(msg, sizeof(msg), _l(_STR_VMC_SAVE_EXPORTED), shown, folder);
                 guiMsgBox(msg, 0, diaVMCSaves);
@@ -529,7 +515,7 @@ static void guiGameShowVMCSaves(const char *card)
                 r = vmcSavesImportPsu(psu, card);
             } else
                 r = vmcSavesImport(folder, vmcSavesFolder[pick].name, card);
-            guiGameVMCSavesSync(card);
+            syncPfs(card);
             if (r == 1) {
                 snprintf(msg, sizeof(msg), _l(_STR_VMC_SAVE_IMPORTED), vmcSavesFolder[pick].name);
                 guiMsgBox(msg, 0, diaVMCSaves);
@@ -539,7 +525,7 @@ static void guiGameShowVMCSaves(const char *card)
             snprintf(msg, sizeof(msg), _l(_STR_VMC_SAVE_DELETE_CONFIRM), vmcSavesCard[pick].name);
             if (guiMsgBox(msg, 1, diaVMCSaves)) {
                 r = vmcSavesDelete(card, vmcSavesCard[pick].name);
-                guiGameVMCSavesSync(card);
+                syncPfs(card);
                 if (!r)
                     guiMsgBox(_l(guiGameVMCSavesErrorText()), 0, diaVMCSaves);
             }

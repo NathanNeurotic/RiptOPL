@@ -7,6 +7,7 @@
 // Settings screens (the guiShow*Config family and the Settings shell). Split out of gui.cpp.
 
 #include "include/opl.h"
+#include "include/oplint.h" // gBootElfName
 #include "include/setui.h"
 #include "include/cfgtitle.h"
 #include "include/plasma.h"
@@ -1837,14 +1838,14 @@ int guiShowNeutrinoArgsConfig(char *argsBuf, int bufSize)
     neutrinoArgsEdit = na;
 
     // Omitting a per-game argument leaves the global one in effect.
-    const char *neutrinoDev9Names[] = {_l(_STR_DEFAULT), _l(_STR_NARGS_DEV9_HIDE), _l(_STR_NARGS_DEV9_SHARE), NULL};
+    const char *neutrinoDev9Names[] = {_l(_STR_DEFAULT), _l(_STR_NARGS_DEV9_HIDE), _l(_STR_NARGS_DEV9_SHARE), _l(_STR_NARGS_DEV9_ONLINE), NULL};
     const char *logNames[] = {_l(argsBuf == gNeutrinoArgs ? _STR_OFF : _STR_DEFAULT), _l(_STR_ON), NULL};
 
     diaSetInt(diaNeutrinoArgs, NARGS_QB, na.qb ? 1 : 0);
     diaSetInt(diaNeutrinoArgs, NARGS_DBC, na.dbc ? 1 : 0);
     diaSetInt(diaNeutrinoArgs, NARGS_LOGO, na.logo ? 1 : 0);
     diaSetEnum(diaNeutrinoArgs, NARGS_DEV9, neutrinoDev9Names);
-    diaSetInt(diaNeutrinoArgs, NARGS_DEV9, (na.dev9 >= 0 && na.dev9 <= 2) ? na.dev9 : 0);
+    diaSetInt(diaNeutrinoArgs, NARGS_DEV9, na.dev9);
     diaSetEnum(diaNeutrinoArgs, NARGS_LOG_UDP, logNames);
     diaSetInt(diaNeutrinoArgs, NARGS_LOG_UDP, na.logUdp ? 1 : 0);
     diaSetString(diaNeutrinoArgs, NARGS_CWD, na.cwd);
@@ -2897,9 +2898,12 @@ static int guiSettingsShowGeneral(void)
 // still reports it as modified.
 static int guiLanguagePickPending;  // the picker stepped since it took focus
 static int guiLanguagePickAccepted; // a step was confirmed on this visit
+static int guiLanguagePageEntered;  // the visit went into the rows: the category list only passed by otherwise
 
 static int guiSettingsLanguageUpdater(int modified)
 {
+    if (getKeyOn(guiConfirmKey()) || getKeyOn(KEY_RIGHT))
+        guiLanguagePageEntered = 1;
     if (getKeyOn(guiCancelKey()))
         guiLanguagePickPending = 0;
     else if (modified)
@@ -2935,6 +2939,7 @@ static int guiSettingsShowLanguage(void)
     gSettingsShell.beginDialog(ui);
     guiLanguagePickPending = 0;
     guiLanguagePickAccepted = 0;
+    guiLanguagePageEntered = 0;
 
 reshow_language:
     result = diaExecuteDialog(ui, -1, 1, &guiSettingsLanguageUpdater);
@@ -2969,10 +2974,15 @@ reshow_language:
                 gSettingsShell.markSavePending();
             }
         }
-        // Do not write simply because the user visited this page or changed OSD settings.
-        if (langID > 0 && lngGetGuiValue() == langID &&
-            (langID != previousID || guiLanguagePickAccepted) && lngNeedsLocalCopy(langID) &&
-            guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
+        // Offer the copy after a pick, and once in a session without one: a language that was saved before there
+        // was an offer is never picked again, and falls back to English when its server is off (#772). Passing the
+        // page in the category list is no visit.
+        static int offered;
+        const int offer = langID > 0 && lngGetGuiValue() == langID && lngNeedsLocalCopy(langID) &&
+                          (langID != previousID || guiLanguagePickAccepted || (guiLanguagePageEntered && !offered));
+        if (offer)
+            offered = 1;
+        if (offer && guiMsgBox(_l(_STR_LANG_CACHE_ASK), 1, NULL)) {
             // A supplied font can be much larger than the translation. Let the user choose text only.
             int copyFont = !lngLocalCopyHasFont(langID) || guiMsgBox(_l(_STR_LANG_CACHE_FONT_ASK), 1, NULL);
             int cached = lngKeepLocalCopy(langID, copyFont);
@@ -3670,9 +3680,21 @@ static char emberExitPathEdit[sizeof(gEmberExitPath)];
 
 int guiEmberExitPathHandler(char *text, int maxLen)
 {
-    if (!guiShowKeyboard(emberExitPathEdit, sizeof(emberExitPathEdit)))
+    char path[sizeof(emberExitPathEdit)];
+
+    snprintf(path, sizeof(path), "%s", emberExitPathEdit);
+    // Nothing set: start from the way back to this RiptOPL. A start from pfsN: does not say which partition that was.
+    if (path[0] == '\0' && gBootElfName[0] != '\0' && strncmp(gBootLaunchDir, "pfs", 3) != 0) {
+        const char *dir = strncmp(gBootLaunchDir, "hdd", 3) == 0 ? gBootLaunchDir : gBootDir;
+        size_t len = strlen(dir);
+        const char *slash = len > 0 && dir[len - 1] != ':' && dir[len - 1] != '/' ? "/" : "";
+        if (snprintf(path, sizeof(path), "%s%s%s", dir, slash, gBootElfName) >= (int)sizeof(path))
+            path[0] = '\0';
+    }
+    if (!guiShowKeyboard(path, sizeof(path)))
         return 0;
-    snprintf(text, maxLen, "%s", emberExitPathEdit);
+    memcpy(emberExitPathEdit, path, sizeof(path));
+    snprintf(text, maxLen, "%s", path);
     return 1;
 }
 

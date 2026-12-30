@@ -1361,13 +1361,13 @@ int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *new
     char newPath[512];
     size_t oldLen;
 
-    if (dirPath == NULL || oldName == NULL || !vcdValidRenameName(oldName) || !vcdValidRenameName(newName))
-        return -1;
+    if (dirPath == NULL || !vcdValidRenameName(oldName) || !vcdValidRenameName(newName))
+        return _STR_FM_ERR_NAME;
 
     oldLen = strlen(oldName);
     dir = opendir(dirPath);
     if (dir == NULL)
-        return -1;
+        return _STR_FM_ERR_READ;
 
     oldFile[0] = '\0';
     while ((de = readdir(dir)) != NULL) {
@@ -1380,27 +1380,23 @@ int vcdRenameFileInDir(const char *dirPath, const char *oldName, const char *new
     closedir(dir);
 
     if (oldFile[0] == '\0')
-        return -1;
-    if (snprintf(newFile, sizeof(newFile), "%s%s", newName, oldFile + oldLen) >= (int)sizeof(newFile))
-        return -1;
-    if (vcdJoinDirFile(oldPath, sizeof(oldPath), dirPath, oldFile) < 0 ||
+        return _STR_FM_ERR_READ;
+    if (snprintf(newFile, sizeof(newFile), "%s%s", newName, oldFile + oldLen) >= (int)sizeof(newFile) ||
+        vcdJoinDirFile(oldPath, sizeof(oldPath), dirPath, oldFile) < 0 ||
         vcdJoinDirFile(newPath, sizeof(newPath), dirPath, newFile) < 0)
-        return -1;
+        return _STR_FM_ERR_NAME;
 
-    if (rename(oldPath, newPath) != 0) {
-        LOG("VCD rename failed: %s -> %s (%d)\n", oldPath, newPath, errno);
-        return -1;
-    }
-
-    gVcdSupport.invalidateGameIds();
-    return 0;
+    const int why = sbRenameFile(oldPath, newPath);
+    if (why == 0)
+        gVcdSupport.invalidateGameIds();
+    return why;
 }
 
 int vcdRenameFile(const char *devPrefix, const char *oldName, const char *newName, int folder)
 {
     char dirPath[256];
     if (!vcdBuildPopsDir(devPrefix, folder, dirPath, sizeof(dirPath)))
-        return -1;
+        return _STR_FM_ERR_READ;
     return vcdRenameFileInDir(dirPath, oldName, newName);
 }
 
@@ -2871,8 +2867,12 @@ int vcdInstallPopsUdpfsNet(const char *popsDir)
         int present = vcdPopsUdpfsConfigPath(names[i], dst, sizeof(dst));
         if (present < 0)
             return present;
-        if (present)
+        if (present) {
+            // Discovery as earlier versions wrote it. The driver skips an empty file and takes the other card's server.
+            if (i == 1 && vcdReadNetFile(dst, data, sizeof(data)) == 0)
+                vcdWritePopsUdpfsFile(dst, "0.0.0.0\n", 8);
             continue;
+        }
         snprintf(src, sizeof(src), "%s%s", popsDir, names[i]);
         int fd = open(src, O_RDONLY);
         if (fd < 0) {
@@ -2926,6 +2926,16 @@ int vcdReadPopsUdpfsNet(vcd_pops_udpfs_t *out)
         memcpy(out->mask, mask, sizeof(mask));
     }
     r = vcdReadNetFile(paths[1], buf, sizeof(buf));
+    // The driver skips a legacy empty file. MC0 may have been too full to convert it.
+    if (r == 0 && paths[1][2] == '0') {
+        paths[1][2] = '1';
+        r = vcdReadNetFile(paths[1], buf, sizeof(buf));
+        if (r <= 0) {
+            paths[1][2] = '0';
+            buf[0] = '\0';
+            r = 0;
+        }
+    }
     if (r < -1)
         return -3;
     out->serverExists = r >= 0;
@@ -2957,9 +2967,8 @@ int vcdWritePopsUdpfsNet(const vcd_pops_udpfs_t *cfg)
                       cfg->ps2Ip[0], cfg->ps2Ip[1], cfg->ps2Ip[2], cfg->ps2Ip[3],
                       cfg->mask[0], cfg->mask[1], cfg->mask[2], cfg->mask[3],
                       cfg->gateway[0], cfg->gateway[1], cfg->gateway[2], cfg->gateway[3]);
-    // An empty server file explicitly selects discovery and shadows lower cards.
-    len[1] = vcdUdpfsAddress(cfg->server) == 0 ? 0 :
-                                                 snprintf(buf[1], sizeof(buf[1]), "%d.%d.%d.%d\n", cfg->server[0], cfg->server[1], cfg->server[2], cfg->server[3]);
+    // 0.0.0.0 selects discovery. An empty file would not: the driver skips it and takes the other card's server.
+    len[1] = snprintf(buf[1], sizeof(buf[1]), "%d.%d.%d.%d\n", cfg->server[0], cfg->server[1], cfg->server[2], cfg->server[3]);
     for (int i = 0; i < 2; i++) {
         oldSize[i] = vcdReadNetFile(paths[i], oldData[i], sizeof(oldData[i]));
         if (oldSize[i] < -1)

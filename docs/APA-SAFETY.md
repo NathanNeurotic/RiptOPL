@@ -56,7 +56,7 @@ The driver is built from ps2sdk source. The unmodified copy builds **byte-identi
 
 - **Other software** (wLaunchELF, HDD-OSD, PSBBN, PC tools) uses its own driver and does not get these protections.
 - **GPT/APA hybrid disks** are not supported by this build's APA driver, and their APA side does not list.
-- **A power cut inside a partition** can still damage what was being written there, such as a PFS journal or a config file. PFS replays its journal on the next mount; the partition table itself is not at risk.
+- **A power cut inside a partition** can still damage a PFS journal or a config file. PFS replays its journal on the next mount. RiptOPL syncs PFS when saving settings, favourites, a kept language or File Manager copies. A drive with a volatile write cache can still lose data before the ATA flush.
 - **A failing drive** fails regardless. Recovery starts with imaging the disk.
 - **None of this has been through a hardware power-cut test yet.** See the checklist below.
 
@@ -93,7 +93,7 @@ If the chain itself is broken (a damaged header in the middle), the tool stops a
 Use a disposable APA disk with PS2 games, POPS containers, an Ember partition and a `+OPL` data home.
 
 1. **Boot, list, launch:** HDL, POPS and Ember titles, plus Neutrino with its install on `+OPL`. The IOP log must show no `refused` lines.
-2. **No partition edits:** the Triangle menu on an HDD PS2 game has no Rename or Delete. Renaming a one-game `PP.*` PS1 title shows the "own APA partition" message and changes nothing. Renaming a loose VCD in `__.POPS` and an Ember title still works after a reboot.
+2. **No partition edits:** the Triangle menu on an HDD PS2 game has no Delete. **Rename** on it, or on a one-game `PP.*` PS1 title, says that the game cannot be renamed from here and changes nothing; with Show CFG Titles in Game Lists on, it only writes a `Title` to the game's CFG. Renaming a loose VCD in `__.POPS` and an Ember title still works after a reboot.
 3. **4Kn drive** (if available): an internal 4Kn disk formatted exFAT shows code 500, and one formatted APA is not detected. Neither is written to.
 4. **Exit to browser**, and **power off from the menu** while a cover is loading and while a list is still building. Reboot and confirm the disk still lists.
 5. **Code 402:** zero LBA 0–7 on the test disk from a PC and boot. Confirm code 402 appears, and that nothing is written. Then recover the disk with `apa_recover.py --repair`, boot again, and confirm everything lists.

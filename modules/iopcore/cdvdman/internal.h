@@ -83,8 +83,10 @@ struct SteamingData
 typedef struct
 {
     int err;
-    u8 status; // SCECdvdDriveState
-    struct SteamingData StreamingData;
+    u8 status;          // SCECdvdDriveState
+    u8 gameReadPending; // a thread tried to read during a stream fill
+    // The IOP's stream and the EE's, see streaming.c.
+    struct SteamingData StreamingData[2];
     int intr_ef;
     int disc_type_reg; // SCECdvdMediaType
     u32 cdread_lba;
@@ -120,13 +122,11 @@ struct pathTableEntry
     char name[];      // 8
 } __attribute__((packed));
 
-typedef void (*StmCallback_t)(int failed); // failed: the fill's read ended in SCECdErREAD
-
 // Internal (common) function prototypes
-extern void SetStm0Callback(StmCallback_t callback);
 extern int cdvdman_AsyncRead(u32 lsn, u32 sectors, u16 sector_size, void *buf);
-extern int cdvdman_StreamRead(u32 lsn, u32 sectors, u16 sector_size, void *buf); // a stream fill: see cdvdman_cdread_Thread
-extern void cdvdman_StreamRefill(void);                                          // streaming.c: start a fill unless one is in flight
+extern int cdvdman_StreamRead(int stream, u32 lsn, u32 sectors, void *buf); // a stream fill: see cdvdman_cdread_Thread
+extern int cdvdman_StreamFilled(int stream, int failed);                    // streaming.c: count a fill. failed: its read ended in SCECdErREAD
+extern void cdvdman_StreamRefill(int last);                                 // streaming.c: start the fills the drive held off
 extern int cdvdman_SyncRead(u32 lsn, u32 sectors, u16 sector_size, void *buf);
 extern int cdvdman_sendSCmd(u8 cmd, const void *in, u16 in_size, void *out, u16 out_size);
 extern void cdvdman_cb_event(int reason);

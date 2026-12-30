@@ -1,4 +1,4 @@
-// Lazy .tar archive loader (ART/CFG/CHT). Ported from wOPL (author: mystyq).
+// Lazy .tar archive loader (ART/CHT/THM/PATCHES). Ported from wOPL (author: mystyq).
 //
 // Plain uncompressed ustar (512-byte blocks). For each kind a single archive holds every
 // game's files for a device (ART/art.tar of <GAMEID>_<suffix>.png, etc.). The header table is
@@ -6,8 +6,7 @@
 // boots skip the scan); file bodies are read open->seek->read->close per request, keeping NO fds
 // open (avoids the EE/IOP fd-desync wOPL hit). POSIX IO only -- matches the EE-side newlib convention.
 //
-// ART is gated by gEnableArtTar (default OFF). THM, CHT and PATCHES also use this engine;
-// CFG retains its index/read support. An absent archive is marked inactive to avoid repeat probes.
+// ART is gated by gEnableArtTar (default OFF). An absent archive is marked inactive to avoid repeat probes.
 
 #include "include/ps2sdkapi_compat.h"
 #include <stdio.h>
@@ -61,7 +60,6 @@ static const TarDevice gDevices[] = {
 
 static const TarKindInfo gTarInfo[TAR_KIND_MAX] = {
     {"ART/art.tar", "art_cache.bin", sizeof(TarEntryArt)},
-    {"CFG/cfg.tar", "cfg_cache.bin", sizeof(TarEntryCfg)},
     {"CHT/cht.tar", "cht_cache.bin", sizeof(TarEntryCht)},
     {NULL, NULL, sizeof(TarEntryTheme)}, // THM: loaded by path only (tarLoadFile), no cache
     {"PATCHES/patches.tar", "patches_cache.bin", sizeof(TarEntryPatch)}};
@@ -87,7 +85,7 @@ static const char *stripFolderPrefix(const char *name)
 {
     if (!strncasecmp(name, "./", 2))
         name += 2;
-    if (!strncasecmp(name, "ART/", 4) || !strncasecmp(name, "CFG/", 4) || !strncasecmp(name, "CHT/", 4))
+    if (!strncasecmp(name, "ART/", 4) || !strncasecmp(name, "CHT/", 4))
         name += 4;
     else if (!strncasecmp(name, "PATCHES/", 8))
         name += 8;
@@ -564,24 +562,6 @@ TarEntryBase *tarFindExact(TarKind kind, const char *filename)
     if (!s_isExact[kind] || !s_index[kind] || s_count[kind] == 0)
         return NULL;
     return tarSearch(kind, filename);
-}
-
-TarEntryBase *tarFindPrefixExact(TarKind kind, const char *prefix)
-{
-    if (!s_isExact[kind] || !s_index[kind] || s_count[kind] == 0)
-        return NULL;
-    size_t prefixLen = strlen(prefix);
-    u32 entrySize = gTarInfo[kind].entrySize;
-    char *base = (char *)s_index[kind];
-    for (u32 i = 0; i < s_count[kind]; i++) {
-        char *entry = base + entrySize * i;
-        char *fname = entry + sizeof(TarEntryBase);
-        const char *baseFname = strrchr(fname, '/');
-        baseFname = baseFname ? baseFname + 1 : fname;
-        if (strncasecmp(baseFname, prefix, prefixLen) == 0)
-            return (TarEntryBase *)entry;
-    }
-    return NULL;
 }
 
 u32 tarRead(TarKind kind, const TarEntryBase *entry, void *dst, u32 dstSize)

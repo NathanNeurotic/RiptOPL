@@ -21,6 +21,7 @@
 #include <kernel.h> // DIntr/EIntr: the array/count pair swaps as one
 #include "include/host.h"
 #include "include/opl.h"
+#include "include/util.h" // syncPfs
 #include "include/riptlite.h"
 #include "include/iosupport.h"
 #include "include/menusys.h"
@@ -506,7 +507,7 @@ static int favWriteWhole(const char *path, const u8 *image, int size)
         written += count;
     }
     int closed = close(fd);
-    return written == size && closed >= 0;
+    return written == size && closed >= 0 && syncPfs(path) == 0;
 }
 
 // One open, one write, in place: no .new copy beside the file, no read-back. This used to read the file,
@@ -1261,7 +1262,6 @@ public:
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     int image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
     void cleanUp(item_list_t *itemList, int exception) override;
     void shutdown(item_list_t *itemList) override;
     int checkVmc(item_list_t *itemList, char *name, int createSize) override;
@@ -1541,9 +1541,8 @@ int FavSource::image(item_list_t *itemList, char *folder, int isRelative, char *
     return -1;
 }
 
-// Rename/Delete are blocked for favourites (also guarded at the menu level).
+// Rename/Delete are blocked for favourites at the menu level.
 void FavSource::deleteGame(item_list_t *itemList, int id) {}
-void FavSource::rename(item_list_t *itemList, int id, char *newName) {}
 
 void FavSource::cleanUp(item_list_t *itemList, int exception)
 {

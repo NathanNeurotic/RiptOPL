@@ -27,6 +27,9 @@ public:
     const char *displayName(item_list_t *support, int id, const char *text);
     // What a game row sorts by: displayName without the cosmetic RA mark.
     const char *sortName(item_list_t *support, int id, const char *text);
+    // Gives a game a new Title in its CFG. On the menu thread, with the I/O worker paused; the list must be built
+    // again after it. 0, or the text (_STR_*) that says why not.
+    int rename(item_list_t *support, int id, const char *title);
 
 private:
     CfgTitleIndex *volatile pending_[MODE_COUNT] = {};
@@ -65,5 +68,6 @@ void cfgTitleForget(item_list_t *support);
 const char *cfgTitleForRow(item_list_t *support, int id);
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text);
 const char *cfgTitleSortName(item_list_t *support, int id, const char *text);
+int cfgTitleRename(item_list_t *support, int id, const char *title);
 
 #endif

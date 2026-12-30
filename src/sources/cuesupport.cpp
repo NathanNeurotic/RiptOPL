@@ -50,12 +50,11 @@ static char cueSep(const char *devPrefix)
     return (n > 0 && devPrefix[n - 1] == '\\') ? '\\' : '/';
 }
 
-static const char *cueEmberFolder(void)
+// The folder NAME is not part of Ember's contract, the ember.elf's DIRECTORY is. An APA mount without
+// its slash is an __.EMBER partition that is this folder itself: pfs1:/ember.elf, pfs1:/games/.
+static const char *cueEmberFolder(const char *devPrefix)
 {
-    // A configurable folder name can arrive later as a setting. Resolving it through this accessor
-    // from the start keeps that change to one line and keeps every caller honest about the fact
-    // that the folder NAME is not part of Ember's contract -- the ember.elf's DIRECTORY is.
-    return EMBER_FOLDER_DEFAULT;
+    return !strcmp(devPrefix, "pfs0:") || !strcmp(devPrefix, "pfs1:") ? "" : EMBER_FOLDER_DEFAULT;
 }
 
 // Shared body for the two file probes: compose "<devPrefix><folder><sep><file>" and open() it.
@@ -66,7 +65,7 @@ static int cueResolveEmberFile(const char *devPrefix, const char *fileName, char
     if (out == NULL || outSize <= 0 || devPrefix == NULL || fileName == NULL)
         return 0;
 
-    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), fileName);
+    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(devPrefix), cueSep(devPrefix), fileName);
 
     fd = open(out, O_RDONLY);
     if (fd < 0)
@@ -94,7 +93,7 @@ static void cueBuildGamesDir(const char *devPrefix, char *out, int outSize)
         return;
     }
 
-    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), EMBER_GAMES_FOLDER);
+    snprintf(out, outSize, "%s%s%c%s", devPrefix, cueEmberFolder(devPrefix), cueSep(devPrefix), EMBER_GAMES_FOLDER);
 }
 
 int cueNameLaunchable(const char *name)
@@ -136,7 +135,7 @@ int saveIconPs1Directory(const char *root, const char *name, int ember, char *ou
         strchr(name, ':') != NULL || !strcmp(name, ".") || !strcmp(name, "..") ||
         (ember && !cueNameLaunchable(name)))
         return 0;
-    if (strlen(root) + strlen(cueEmberFolder()) + strlen("/games") >= sizeof(base))
+    if (strlen(root) + strlen(cueEmberFolder(root)) + strlen("/games") >= sizeof(base))
         return 0;
     if (ember)
         cueBuildGamesDir(root, base, sizeof(base));
@@ -749,8 +748,8 @@ static int cueSettingsHaveValue(const cue_setting_t *want, int wantCount)
     return 0;
 }
 
-// A network read may return just the data preceding an error. Never use
-// that prefix alone to choose an exit device or rewrite the settings.
+// A network read may return just the data preceding an error. Never
+// rewrite the settings from that prefix alone.
 static int cueReadSettings(int fd, char *text, int limit)
 {
     int len = 0;
@@ -763,53 +762,6 @@ static int cueReadSettings(int fd, char *text, int limit)
         len += n;
     }
     return len;
-}
-
-// Ember takes the last occurrence of any of the three global exit keys.
-static int cueSettingsExitPathIsApa(const char *text, int len)
-{
-    int start = 0, apa = 0;
-
-    while (text != NULL && start < len) {
-        int end = start;
-        while (end < len && text[end] != '\n')
-            end++;
-        if (cueLineSetsKey(&text[start], end - start, "exit path") ||
-            cueLineSetsKey(&text[start], end - start, "exit_path") ||
-            cueLineSetsKey(&text[start], end - start, "exitpath")) {
-            const char *v = (const char *)memchr(&text[start], ':', end - start) + 1;
-            while (v < &text[end] && (*v == ' ' || *v == '\t'))
-                v++;
-            apa = &text[end] - v > 5 && strncasecmp(v, "hdd", 3) == 0 &&
-                  (v[3] == '0' || v[3] == '1') && v[4] == ':' && (unsigned char)v[5] > ' ';
-        }
-        start = end + 1;
-    }
-    return apa;
-}
-
-int cueEmberExitPathIsApa(const char *emberElf)
-{
-    const char *slash = (emberElf != NULL) ? strrchr(emberElf, '/') : NULL;
-    const char *back = (emberElf != NULL) ? strrchr(emberElf, '\\') : NULL;
-    char path[320];
-    char *text;
-    int fd, len, apa;
-
-    if (back != NULL && (slash == NULL || back > slash))
-        slash = back;
-    if (slash == NULL ||
-        snprintf(path, sizeof(path), "%.*s%s", (int)(slash - emberElf + 1), emberElf, EMBER_SETTINGS_NAME) >= (int)sizeof(path))
-        return 0;
-    fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return 0;
-    text = (char *)malloc(CUE_SETTINGS_MAX);
-    len = (text != NULL) ? cueReadSettings(fd, text, CUE_SETTINGS_MAX) : -1;
-    close(fd);
-    apa = len > 0 && cueSettingsExitPathIsApa(text, len);
-    free(text);
-    return apa;
 }
 
 static int cueWriteAll(int fd, const char *data, int len)
@@ -956,7 +908,7 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
         return 1;
 
     sep = cueSep(devPrefix);
-    n = snprintf(path, sizeof(path), "%s%s%c%s%c%s%c%s", devPrefix, cueEmberFolder(), sep,
+    n = snprintf(path, sizeof(path), "%s%s%c%s%c%s%c%s", devPrefix, cueEmberFolder(devPrefix), sep,
                  EMBER_GAMES_FOLDER, sep, name, sep, EMBER_SETTINGS_NAME);
     if (n <= 0 || n >= (int)sizeof(path)) {
         LOG("[CUE] Ember game settings path is too long -- per-game settings left untouched\n");
@@ -965,12 +917,12 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
     return cueRewriteSettingsFile(path, game, nGame);
 }
 
-void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet)
+void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet, int exitOnPfs0)
 {
     cue_setting_t global[EMBER_SETTING_COUNT + 3];
     int nGlobal = 0;
     int i, n;
-    char path[768];
+    char path[768], exitPath[5 + sizeof(gEmberExitPath)];
 
     if (devPrefix == NULL)
         return;
@@ -980,14 +932,18 @@ void cueApplySettings(const char *devPrefix, const char *name, config_set_t *con
     if (gEmberExitPathSet) {
         // Ember takes the last of three spellings, so the other two go with it.
         static const char *const exitKeys[] = {"exit_path", "exitpath", "exit path"};
+        if (sysEmberExitOnApa(NULL, 0, &exitPath[5], sizeof(exitPath) - 5))
+            memcpy(exitPath, exitOnPfs0 ? "pfs0:" : "pfs1:", 5);
+        else
+            snprintf(exitPath, sizeof(exitPath), "%s", gEmberExitPath);
         for (i = 0; i < 3; i++) {
             global[nGlobal].key = exitKeys[i];
-            global[nGlobal++].value = (i == 2 && gEmberExitPath[0] != '\0') ? gEmberExitPath : NULL;
+            global[nGlobal++].value = (i == 2 && exitPath[0] != '\0') ? exitPath : NULL;
         }
     }
 
     if (nGlobal > 0) {
-        n = snprintf(path, sizeof(path), "%s%s%c%s", devPrefix, cueEmberFolder(), cueSep(devPrefix), EMBER_SETTINGS_NAME);
+        n = snprintf(path, sizeof(path), "%s%s%c%s", devPrefix, cueEmberFolder(devPrefix), cueSep(devPrefix), EMBER_SETTINGS_NAME);
         if (n > 0 && n < (int)sizeof(path))
             cueRewriteSettingsFile(path, global, nGlobal);
         else
@@ -1172,35 +1128,24 @@ int cueRenameGame(const char *devPrefix, const char *oldName, const char *newNam
 
     // The NEW name has to satisfy Ember's argument rules, or the rename would succeed on disk and
     // leave behind a row that can never be launched.
-    if (devPrefix == NULL || oldName == NULL || newName == NULL)
-        return -1;
     if (!cueNameLaunchable(oldName) || !cueNameLaunchable(newName))
-        return -1;
-    if (!strcmp(oldName, newName))
-        return 0;
+        return _STR_FM_ERR_NAME;
 
     cueBuildGamesDir(devPrefix, gamesDir, sizeof(gamesDir));
     if (gamesDir[0] == '\0')
-        return -1;
-    if (snprintf(oldPath, sizeof(oldPath), "%s%c%s", gamesDir, cueSep(devPrefix), oldName) >= (int)sizeof(oldPath))
-        return -1;
-    if (snprintf(newPath, sizeof(newPath), "%s%c%s", gamesDir, cueSep(devPrefix), newName) >= (int)sizeof(newPath))
-        return -1;
+        return _STR_FM_ERR_READ;
+    if (snprintf(oldPath, sizeof(oldPath), "%s%c%s", gamesDir, cueSep(devPrefix), oldName) >= (int)sizeof(oldPath) ||
+        snprintf(newPath, sizeof(newPath), "%s%c%s", gamesDir, cueSep(devPrefix), newName) >= (int)sizeof(newPath))
+        return _STR_FM_ERR_NAME;
 
-    // Refuse to clobber an existing folder. rename() over a non-empty directory is not portable
-    // across the filesystems here, and silently merging two libraries would be worse than refusing.
-    probe = opendir(newPath);
-    if (probe != NULL) {
+    // Refuse to clobber an existing folder, also on a device that answers no stat for one. rename() over a non-empty
+    // directory is not portable across the filesystems here, and silently merging two libraries would be worse than
+    // refusing. In other capitals it can be this folder itself.
+    if (strcasecmp(oldName, newName) != 0 && (probe = opendir(newPath)) != NULL) {
         closedir(probe);
-        LOG("[CUE] rename refused, target exists: %s\n", newPath);
-        return -1;
+        return _STR_FM_ERR_EXISTS;
     }
-
-    if (rename(oldPath, newPath) != 0) {
-        LOG("[CUE] rename failed: %s -> %s (%d)\n", oldPath, newPath, errno);
-        return -1;
-    }
-    return 0;
+    return sbRenameFile(oldPath, newPath);
 }
 
 const char *cueImageFormat(u8 image)

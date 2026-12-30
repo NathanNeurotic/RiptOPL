@@ -22,6 +22,14 @@ int fileXioGetStat(const char *path, iox_stat_t *st)
     st->size = s.st_size;
     return 0;
 }
+// PFS keeps what was written in its own memory until the partition is synced.
+int hostSyncs = 0, hostSyncResult = 0;
+int fileXioSync(const char *device, int)
+{
+    if (!strcmp(device, "pfs0:"))
+        hostSyncs++;
+    return hostSyncResult;
+}
 // util.cpp also drags in bin2c blobs, the zso reader and a GUI warning hook; none are exercised here.
 unsigned char icon_sys[1];
 unsigned int size_icon_sys = 0;

@@ -359,7 +359,8 @@ public:
     char *name(item_list_t *itemList, int id) override;
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    bool renames(item_list_t *itemList, int id) override;
+    int rename(item_list_t *itemList, int id, char *newName) override;
     void launchVcd(item_list_t *itemList, const char *vcdName, config_set_t *configSet) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     config_set_t *config(item_list_t *itemList, int id) override;
@@ -1486,15 +1487,13 @@ void hddReleaseSupportHome(void)
     gHddSupport.oplHomeAutoPlus = 0;
 }
 
-// Ember reads everything, its Exit Game `exit path:` included, through the storage drivers it
-// inherits, and loads none of its own. An APA+exFAT hybrid that homes on exFAT never loads ps2hdd
-// or PS2FS (resolveApaBootHome), so an exit path back to RiptOPL on APA could not be read and
-// Ember fell back to the browser, where OSDMenu MBR's HDD check can stop with its fsck error
-// (PSBBN-Definitive-Project#771). Only when that exit path is on APA; modules only, no mount.
-void hddPrepareEmberHandoff(const char *emberElf)
+// Ember reads everything, the program its Exit Game starts included, through the storage drivers it inherits, and
+// loads none of its own. An APA+exFAT hybrid that homes on exFAT never loads ps2hdd or PS2FS (resolveApaBootHome), so
+// bring them up when the exit path is on APA. Modules only: the mount is sysLaunchEmber's, after deinit().
+void hddPrepareEmberHandoff(void)
 {
 #if LITE_HAS_APA || LITE_HAS_BDMHDD
-    if (gHddSupport.supportModulesLoaded || !cueEmberExitPathIsApa(emberElf))
+    if (gHddSupport.supportModulesLoaded || !sysEmberExitOnApa(NULL, 0, NULL, 0))
         return;
     if (hddModulesAreLoaded() || hddLoadModulesReady())
         gHddSupport.loadCoreSupportModules();
@@ -1545,6 +1544,17 @@ void HddSupport::invalidateVcdCache()
     vcdListBuilt = 0;
 }
 
+// An __.EMBER partition holds an EMBER folder with the games, or is that folder itself: then its root has no slash (see
+// cueEmberFolder). Asks the mounted partition. NULL when it cannot be read: it may be of either kind.
+static const char *hddEmberRoot(int live)
+{
+    iox_stat_t st;
+    const int found = fileXioGetStat(live ? "pfs0:/EMBER/games" : "pfs1:/EMBER/games", &st);
+    if (found < 0 && found != -ENOENT)
+        return NULL;
+    return live ? (found < 0 ? "pfs0:" : "pfs0:/") : (found < 0 ? "pfs1:" : "pfs1:/");
+}
+
 // ---- vcdgames.bin: persistent HDD PS1 list cache --------------------------------------------------
 // The PS1 twin of games.bin. A cold PS1 list walks the whole APA table (one seek per partition
 // header across the disk) and mounts every POPS/Ember container, which on a big drive takes many
@@ -1552,7 +1562,7 @@ void HddSupport::invalidateVcdCache()
 // first build of a session only; Refresh (and anything else that invalidates) rescans and rewrites it.
 // Layout: header, then count records of {base_game_info_t, owning partition label}. The header pins
 // the record size and the scan-time filters, so a build with a different struct or settings ignores it.
-#define HDD_VCD_CACHE_MAGIC 0x31435652u // "RVC1"
+#define HDD_VCD_CACHE_MAGIC 0x32435652u // "RVC2": RVC1 lacks the games of a partition that is the Ember folder itself
 
 typedef struct
 {
@@ -1905,7 +1915,8 @@ int HddSupport::buildVcdGameList()
             // cueScanDir lists games regardless of core availability; it probes the core only
             // to distinguish ambiguous legacy-driver directory-open failures.
             cue_entry_t *cues = NULL;
-            int n = cueScanDir("pfs1:/", &cues);
+            const char *root = hddEmberRoot(false);
+            int n = root != NULL ? cueScanDir(root, &cues) : -1;
             fileXioUmount("pfs1:");
             if (n < 0) {
                 free(cues);
@@ -1963,6 +1974,7 @@ int HddSupport::buildVcdGameList()
                 snprintf(g->name, sizeof(g->name), "%s", cues[i].name);
                 snprintf(g->startup, sizeof(g->startup), "%s", cues[i].name);
                 snprintf(g->extension, sizeof(g->extension), "%s", CUE_ROW_EXTENSION);
+                g->vcdFolder = !strcmp(root, "pfs1:");
                 g->parts = 1;
                 g->format = GAME_FORMAT_ISO; // harmless; the row's extension gates the launch path
                 g->media = cues[i].image; // The selected Info row resolves size and unknown format.
@@ -2210,66 +2222,51 @@ char *HddSource::startup(item_list_t *itemList, int id)
                                                          gHddSupport.activeHdl(id)->startup;
 }
 
-void HddSupport::renameVcd(int id, const char *newName)
+// The loader writes only inside PFS partitions, never to the APA table: a loose VCD or an Ember folder is renamed
+// within its partition, but a one-game PP.* install IS its partition label, which only an APA header write could change.
+bool HddSupport::vcdRenames(int id) const
 {
-    char oldName[VCD_NAME_MAX];
-    char part[APA_IDMAX + 1];
-    int renamed = 0, isEmber = 0, isApaLabel = 0;
+    return vcdGames != NULL && vcdParts != NULL && id >= 0 && id < vcdGameCount &&
+           (cueIsCueEntry(&vcdGames[id]) || vcdPopsPartitionTitleOffset(vcdParts[id]) <= 0);
+}
 
-    // The loader writes only inside PFS partitions, never to the APA table: a loose VCD or an Ember
-    // folder is renamed within its partition, but a one-game PP.* install IS its partition label.
-    // The list builder owns pfs1: and the backing arrays on the IO worker. Block it before copying
-    // the selected storage identity and before temporarily mounting a pooled POPS partition RW.
+int HddSupport::renameVcd(int id, const char *newName)
+{
+    char mountSrc[APA_IDMAX + 6];
+    int why = _STR_FM_ERR_READ;
+
+    // The list builder owns pfs1: and the backing arrays on the IO worker. Block it before reading the
+    // selected storage identity and before temporarily mounting its partition RW on the scan slot.
     if (!hddBlockIo())
-        return;
-    if (vcdGames != NULL && vcdParts != NULL && id >= 0 && id < vcdGameCount) {
-        snprintf(oldName, sizeof(oldName), "%s", vcdGames[id].name);
-        snprintf(part, sizeof(part), "%s", vcdParts[id]);
-        isEmber = cueIsCueEntry(&vcdGames[id]);
+        return 0; // it has told the user
+    if (vcdRenames(id)) {
+        const base_game_info_t *game = &vcdGames[id];
 
-        if (isEmber) {
-            // An Ember title IS its folder, on the partition the scan recorded. Mount that partition
-            // RW on the scan slot, exactly as the pooled-VCD branch below does for a loose file.
-            char mountSrc[APA_IDMAX + 6];
-
-            snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
+        snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", vcdParts[id]);
+        fileXioUmount("pfs1:");
+        if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR) == 0) {
+            why = cueIsCueEntry(game) ? cueRenameGame(hddEmberRoot(false), game->name, newName) : vcdRenameFileInDir("pfs1:/", game->name, newName);
             fileXioUmount("pfs1:");
-            if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR) == 0) {
-                renamed = (cueRenameGame("pfs1:/", oldName, newName) == 0);
-                fileXioUmount("pfs1:");
-            }
-        } else if (vcdPopsPartitionTitleOffset(part) > 0) {
-            // One-game PP.* POPS installs boot from their partition label, so only an APA header
-            // write could rename them. Say so instead of doing it.
-            isApaLabel = 1;
-        } else {
-            char mountSrc[APA_IDMAX + 6];
-
-            snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", part);
-            fileXioUmount("pfs1:");
-            if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR) == 0) {
-                renamed = (vcdRenameFileInDir("pfs1:/", oldName, newName) == 0);
-                fileXioUmount("pfs1:");
-            }
         }
     }
     ioBlockOps(0);
 
-    if (isApaLabel)
-        host::ui().msgBox(_l(_STR_HDD_PARTITION_RENAME_UNSUPPORTED), 0, NULL);
-
-    if (renamed) {
+    if (why == 0) {
         vcdInvalidateGameIds();
         invalidateVcdCache();
     }
+    return why;
 }
 
-void HddSource::rename(item_list_t *itemList, int id, char *newName)
+// An HDL game's name lives in its partition's HDL header, outside any PFS filesystem, and the loader never writes there.
+bool HddSource::renames(item_list_t *itemList, int id)
 {
-    // PS1 titles only. An HDL game's name lives in its partition's HDL header, outside any PFS
-    // filesystem, and the loader never writes there (the game menu offers no Rename on this page).
-    if (rowView(itemList, id) == LIB_VIEW_PS1)
-        gHddSupport.renameVcd(sourceId(itemList, id), newName);
+    return rowView(itemList, id) == LIB_VIEW_PS1 && gHddSupport.vcdRenames(sourceId(itemList, id));
+}
+
+int HddSource::rename(item_list_t *itemList, int id, char *newName)
+{
+    return renames(itemList, id) ? gHddSupport.renameVcd(sourceId(itemList, id), newName) : _STR_FM_ERR_READ;
 }
 
 int HddSupport::findVcdByName(const char *vcdName)
@@ -2389,7 +2386,7 @@ static void hddShowEmberMissing(int msgId, const char *mountSrc, const char *pfs
 
 static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char *part, config_set_t *configSet)
 {
-    char emberElf[256], biosPath[288], mountSrc[APA_IDMAX + 6];
+    char emberElf[256] = "", biosPath[288], mountSrc[APA_IDMAX + 6];
     char launchName[CUE_NAME_MAX];
 
     if (name == NULL || name[0] == '\0' || part == NULL || part[0] == '\0')
@@ -2426,38 +2423,42 @@ static void hddDoLaunchEmber(item_list_t *itemList, const char *name, const char
 
     // Verify against the partition as it is mounted RIGHT NOW, not against what the scan saw: the
     // scan read this partition read-only through pfs1: and may be minutes old.
-    if (!cueResolveEmber("pfs0:/", emberElf, sizeof(emberElf))) {
+    const char *root = hddEmberRoot(true);
+    if (!cueResolveEmber(root, emberElf, sizeof(emberElf))) {
         hddRestoreDataHome();
         ioBlockOps(0);
         hddShowEmberMissing(_STR_EMBER_NOT_FOUND, mountSrc, emberElf);
         return;
     }
-    if (!cueResolveEmberBios("pfs0:/", biosPath, sizeof(biosPath))) {
+    if (!cueResolveEmberBios(root, biosPath, sizeof(biosPath))) {
         hddRestoreDataHome();
         ioBlockOps(0);
         hddShowEmberMissing(_STR_EMBER_BIOS_MISSING, mountSrc, biosPath);
         return;
     }
-    if (!cuePrepareLaunch("pfs0:/", name, emberElf, launchName, sizeof(launchName))) {
+    if (!cuePrepareLaunch(root, name, emberElf, launchName, sizeof(launchName))) {
         hddRestoreDataHome();
         ioBlockOps(0);
         return;
     }
-    if (!cueGameHasImage("pfs0:/", name)) {
+    if (!cueGameHasImage(root, name)) {
         hddRestoreDataHome();
         ioBlockOps(0);
         host::ui().msgBox(_l(_STR_EMBER_NO_DISC), 0, NULL);
         return;
     }
-    cueApplySettings("pfs0:/", name, configSet); // best-effort marker, never a launch gate -- needs the RDWR mount
+    // APA refuses a second open of the partition already mounted for Ember.
+    char exitPart[sizeof(mountSrc)];
+    const int exitOnPfs0 = sysEmberExitOnApa(exitPart, sizeof(exitPart), NULL, 0) && !strcmp(exitPart, mountSrc);
+    cueApplySettings(root, name, configSet, exitOnPfs0);
 
     // Launch metadata, not Ember identity: resolve the GameID from the real image while the device
     // and the GUI are still live. A miss never blocks the launch.
-    cueSendGameID("pfs0:/", name);
+    cueSendGameID(root, name);
 
     // Past this point pfs0: stays where it is and IO stays blocked; deinit re-blocks anyway.
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
-    sysLaunchEmber(emberElf, launchName);
+    sysLaunchEmber(emberElf, launchName, exitOnPfs0);
 }
 
 // Shared POPSTARTER handoff for an HDD VCD. argv[0] differs by partition shape: PP.<name> / __.<name>
@@ -3137,7 +3138,7 @@ int hddReadPs1RowId(const char *partition, const char *name, int kind, char *out
     const bool liveHome = gHDDPrefix != NULL && !strcmp(gOPLPart, partition);
     if (!liveHome && fileXioMount("pfs1:", partition, FIO_MT_RDONLY) != 0)
         return 0;
-    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
+    const char *root = kind == PS1_ROW_CUE ? hddEmberRoot(liveHome) : liveHome ? "pfs0:/" : "pfs1:/";
     int found = 0;
     if (kind == PS1_ROW_CUE) {
         char image[640];
@@ -3186,7 +3187,7 @@ static u32 hddVcdResolveSize(int id, u8 *format = NULL)
         if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDONLY) != 0)
             return sizeMB;
     }
-    const char *root = liveHome ? "pfs0:/" : "pfs1:/";
+    const char *root = ember ? hddEmberRoot(liveHome) : liveHome ? "pfs0:/" : "pfs1:/";
     bool measured = false;
     if (ember) {
         const u32 trackSize = cueGameSizeMB(root, name, image, measured);
@@ -3722,13 +3723,14 @@ int HddSource::ps1SaveDir(item_list_t *itemList, int id, const char *name, int *
     }
     if (*ember) {
         char mountSource[APA_IDMAX + 6];
+        const bool bare = gHddSupport.vcdGames[i].vcdFolder != 0; // from the scan: this runs every frame
         snprintf(mountSource, sizeof(mountSource), "hdd0:%s", gHddSupport.vcdParts[i]);
         if (gHDDPrefix != NULL && !strcmp(gOPLPart, mountSource)) {
             partition[0] = '\0';
-            return saveIconPs1Directory("pfs0:/", name, 1, directory, directorySize);
+            return saveIconPs1Directory(bare ? "pfs0:" : "pfs0:/", name, 1, directory, directorySize);
         }
         n = snprintf(partition, partitionSize, "%s", mountSource);
-        return n > 0 && n < partitionSize && saveIconPs1Directory("pfs1:/", name, 1, directory, directorySize);
+        return n > 0 && n < partitionSize && saveIconPs1Directory(bare ? "pfs1:" : "pfs1:/", name, 1, directory, directorySize);
     }
     // POPSTARTER's VMC home is __common/POPS, whichever partition holds the VCD.
     if (gHDDPrefix != NULL && !strcmp(gOPLPart, "hdd0:__common")) {
@@ -3761,7 +3763,7 @@ int HddSource::saveCueSettings(item_list_t *itemList, int id, const char *name, 
         snprintf(mountSrc, sizeof(mountSrc), "hdd0:%s", gHddSupport.vcdParts[idx]);
         fileXioUmount("pfs1:");
         if (fileXioMount("pfs1:", mountSrc, FIO_MT_RDWR | HDD_PFS_MT_WRITETHROUGH) == 0) {
-            result = cueSaveGameSettings("pfs1:/", name, configSet);
+            result = cueSaveGameSettings(hddEmberRoot(false), name, configSet);
             fileXioUmount("pfs1:");
         }
     }
