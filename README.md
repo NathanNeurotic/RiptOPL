@@ -44,6 +44,8 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 
 A heartfelt thank you to developers who have contributed pull requests directly to this fork. Anyone who opens a pull request against RiptOPL is featured here at the top of the README in recognition of their support for the project and solidarity with its maintainer:
 
+### [@RomuaIdo](https://github.com/RomuaIdo)
+- **[#997](https://github.com/NathanNeurotic/RiptOPL/pull/997)** (`PADEMU / 8BitDo 2.4G`, merged): read XInput USB string descriptors before `SET_CONFIGURATION` so 8BitDo 2.4G dongles identify cleanly in `ds34usb` and `pademu`. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/f44ab6942e329ee507f9b04f721fee375e5652c9)
 ### [@Rob1ts](https://github.com/Rob1ts)
 - **[#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)** (`Spanish translation`, merged): completed the Spanish fork overlay (`lng/fork/Spanish.yml`), adding 15 missing fork labels, translating four remaining English entries, and verifying the regenerated `lang_Spanish.lng` on real PS2 hardware. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/053a1c06bb4dee0329eadbb1132b1b70f770937b)
 ### [@masoodskio](https://github.com/masoodskio) (Sofian Masood)
@@ -1148,6 +1150,9 @@ With special and sincere thanks to:
   [#948](https://github.com/NathanNeurotic/RiptOPL/issues/948)). Rob1ts also reported issues
   with VMC creation, card geometry and in-game I/O
   ([#962](https://github.com/NathanNeurotic/RiptOPL/issues/962)–[#970](https://github.com/NathanNeurotic/RiptOPL/issues/970)).
+- **[RomuaIdo](https://github.com/RomuaIdo)** fixed 8BitDo 2.4G XInput wireless dongle detection by
+  reading USB string descriptors before `SET_CONFIGURATION` in `ds34usb` and `pademu`
+  ([#997](https://github.com/NathanNeurotic/RiptOPL/pull/997)).
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
   contributor across OPL's long history.
 
