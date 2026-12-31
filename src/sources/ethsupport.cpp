@@ -1410,7 +1410,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
     result = sysNeutrinoSmbPreflight(neutrinoPath, neutrinoExtraArgs, &smb, nfs ? nfsExport : NULL);
     if (result < 0) {
-        host::ui().warning(_l(result == -2 ? _STR_NEUTRINO_TOML_SYNC_FAILED : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), NEUTRINO_FALLBACK_WARNING);
+        host::ui().warning(_l(result == -2 ? limits : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
     if (sysNeutrinoPreflight(driver, neutrinoPath, 0, NULL, -1) < 0)
