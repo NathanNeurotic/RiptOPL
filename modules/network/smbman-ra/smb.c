@@ -256,10 +256,9 @@ static int GetSMBServerReply(int shdrlen, void *spayload, int rhdrlen)
     } while (nb_GetPacketType() != 0);
 
     totalpkt_size = nb_GetSessionMessageLength();
-    if (totalpkt_size <= 0)
-        return -2;
 
     // If rhdrlen is not specified, retrieve the whole packet. Otherwise, retrieve only the headers (caller will retrieve the payload separately).
+    // RiptOPL: never more than the reply has (an error reply is shorter than the headers) or the buffer holds.
     size = (rhdrlen == 0 || totalpkt_size < rhdrlen) ? totalpkt_size : rhdrlen;
     if (size <= 0 || size > (int)sizeof(SMB_buf.smb))
         return -2;
@@ -1091,8 +1090,6 @@ int smb_ReadAndX(int UID, int TID, int FID, s64 fileoffset, void *readbuf, int n
     int totalpkt_size = GetSMBServerReply(0, NULL, sizeof(ReadAndXResponse_t));
     if (totalpkt_size <= 0)
         return -EIO;
-    if (totalpkt_size < (int)sizeof(ReadAndXResponse_t))
-        return -EIO;
 
     // check sanity of SMB header
     if (RRsp->smbH.Magic != SMB_MAGIC)
@@ -1102,41 +1099,27 @@ int smb_ReadAndX(int UID, int TID, int FID, s64 fileoffset, void *readbuf, int n
     if ((RRsp->smbH.Eclass | (RRsp->smbH.Ecode << 16)) != STATUS_SUCCESS)
         return -EIO;
 
+    // RiptOPL: the server's lengths must fit the reply, the request and SMB_buf. Without data, DataOffset can be 0
+    // and what follows the headers is padding. A reply too short for the headers fails here too.
     DataLength = (int)(((u32)RRsp->DataLengthHigh << 16) | RRsp->DataLengthLow);
-    if (DataLength < 0 || DataLength > nbytes)
-        return -EIO;
-
-    if (DataLength == 0) {
-        // Some SMB1 servers send DataOffset == 0 on EOF; drain any trailing bytes safely.
-        int rem = totalpkt_size - (int)sizeof(ReadAndXResponse_t);
-        if (rem > 0) {
-            if (rem > (int)(sizeof(SMB_buf.smb) - sizeof(ReadAndXResponse_t)))
-                return -EIO;
-            r = RecvData(main_socket, (char *)(RRsp + 1), rem, 3000);
-            if (r <= 0)
-                return -2;
-        }
-        return 0;
-    }
-
-    if ((int)RRsp->DataOffset < (int)sizeof(ReadAndXResponse_t) ||
-        (int)RRsp->DataOffset > totalpkt_size ||
-        DataLength > totalpkt_size - (int)RRsp->DataOffset)
+    padding    = (DataLength != 0 ? RRsp->DataOffset : totalpkt_size) - (int)sizeof(ReadAndXResponse_t);
+    if (DataLength < 0 || DataLength > nbytes || padding < 0 ||
+        padding > (int)(sizeof(SMB_buf.smb) - sizeof(ReadAndXResponse_t)) ||
+        DataLength > totalpkt_size - (int)sizeof(ReadAndXResponse_t) - padding)
         return -EIO;
 
     // Skip any padding bytes.
-    padding = (int)RRsp->DataOffset - (int)sizeof(ReadAndXResponse_t);
-    if (padding > (int)(sizeof(SMB_buf.smb) - sizeof(ReadAndXResponse_t)))
-        return -EIO;
     if (padding > 0) {
         r = RecvData(main_socket, (char *)(RRsp + 1), padding, 3000); // 3s before the packet is considered lost
         if (r <= 0)
             return -2;
     }
 
-    r = RecvData(main_socket, readbuf, DataLength, 3000); // 3s before the packet is considered lost
-    if (r <= 0)
-        return -2;
+    if (DataLength > 0) {
+        r = RecvData(main_socket, readbuf, DataLength, 3000); // 3s before the packet is considered lost
+        if (r <= 0)
+            return -2;
+    }
 
     return DataLength;
 }

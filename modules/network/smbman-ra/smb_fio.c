@@ -332,12 +332,6 @@ static char *prepare_path(int unit, const char *path, char *full_path, int max_p
     const char *p, *p2;
     int i;
 
-    if (max_path < 3) {
-        if (max_path > 0)
-            full_path[0] = '\0';
-        return full_path;
-    }
-
     // Reserve space for 2 backslashes and a NULL.
     strncpy(full_path, smb_curdir[unit], max_path - 3);
     full_path[max_path - 3] = '\0';
@@ -727,6 +721,9 @@ int smb_dopen(iop_file_t *f, const char *dirname)
 
     char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);
 
+    if (strlen(path) + sizeof("\\*") > SMB_NAME_MAX)
+        return -ENAMETOOLONG; // RiptOPL: the search pattern would not fit fh->name
+
     smb_io_lock();
     tid = smb_tid(smb_unit(f)); // under the lock: a keepalive logon may have replaced it
 
@@ -762,10 +759,8 @@ int smb_dopen(iop_file_t *f, const char *dirname)
         fh->filesize = 0;
         fh->position = 0;
 
-        strncpy(fh->name, path, SMB_NAME_MAX - 3);
-        fh->name[SMB_NAME_MAX - 3] = '\0';
-        size_t name_len = strlen(fh->name);
-        if (name_len == 0 || fh->name[name_len - 1] != '\\')
+        strcpy(fh->name, path);
+        if (fh->name[strlen(fh->name) - 1] != '\\')
             strcat(fh->name, "\\");
         strcat(fh->name, "*");
 
@@ -847,8 +842,7 @@ int smb_dread(iop_file_t *f, iox_dirent_t *dirent)
         fh->dir_left--;
     }
     smb_statFiller(&info->fileInfo, &dirent->stat);
-    strncpy(dirent->name, info->FileName, SMB_NAME_MAX - 1);
-    dirent->name[SMB_NAME_MAX - 1] = '\0';
+    strncpy(dirent->name, info->FileName, SMB_NAME_MAX - 1); // NUL-terminated by the memset above
     r = 1;
 
 io_unlock:

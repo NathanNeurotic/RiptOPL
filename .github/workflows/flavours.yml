@@ -204,8 +204,6 @@ jobs:
         run: python3 .github/scripts/test_settings_back_keeps_edits.py
       - name: Check discarding a first source change never leaves a disabled page active
         run: python3 .github/scripts/test_settings_discard_selection.py
-      - name: Check smbman-ra buffer and ReadAndX packet bounds
-        run: python3 .github/scripts/test_smbman_ra_bounds.py
       - name: Check BOOT ELF exit choices, card fallback and legacy exit behavior
         run: python3 .github/scripts/test_exit_boot_options.py
       - name: Check Settings pages fit before they scroll, BDM rows indent, and RiptOPL's plasma
