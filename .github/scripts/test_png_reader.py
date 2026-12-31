@@ -73,6 +73,25 @@ static int testRead(int fd, void *dest, size_t n)
 
 static int blocksTaken() { int n = 0; for (auto &block : gTexBlocks) n += block.taken; return n; }
 
+// Pixel x, y of an 8-bit picture, sent to the GS as 32-bit pixels: which byte of Mem it is. Both tables are the GS manual's:
+// the bytes of a block (the first half; the second is 128 further) as 16x16 pixels of 8 bits, its words as 8x8 of 32 bits.
+static u32 placeOf8(u32 x, u32 y, u32 width)
+{
+    static const u8 bytes[8][16] = {{0, 4, 16, 20, 32, 36, 48, 52, 2, 6, 18, 22, 34, 38, 50, 54},
+                                    {8, 12, 24, 28, 40, 44, 56, 60, 10, 14, 26, 30, 42, 46, 58, 62},
+                                    {33, 37, 49, 53, 1, 5, 17, 21, 35, 39, 51, 55, 3, 7, 19, 23},
+                                    {41, 45, 57, 61, 9, 13, 25, 29, 43, 47, 59, 63, 11, 15, 27, 31},
+                                    {96, 100, 112, 116, 64, 68, 80, 84, 98, 102, 114, 118, 66, 70, 82, 86},
+                                    {104, 108, 120, 124, 72, 76, 88, 92, 106, 110, 122, 126, 74, 78, 90, 94},
+                                    {65, 69, 81, 85, 97, 101, 113, 117, 67, 71, 83, 87, 99, 103, 115, 119},
+                                    {73, 77, 89, 93, 105, 109, 121, 125, 75, 79, 91, 95, 107, 111, 123, 127}};
+    static const u8 words[2][8] = {{0, 1, 4, 5, 8, 9, 12, 13}, {2, 3, 6, 7, 10, 11, 14, 15}};
+    const u32 byte = bytes[y % 8][x % 16] + y % 16 / 8 * 128, line = (width + 15) / 16 * 32;
+    for (u32 i = 0;; i++)
+        if (words[i / 8 % 2][i % 8] + i / 16 * 16 == byte / 4)
+            return (y / 16 * 8 + i / 8) * line + (x / 16 * 8 + i % 8) * 4 + byte % 4;
+}
+
 // The pixels as RGBA, the way the GS reads them; an alpha of 0x80 means opaque.
 static std::vector<u8> pixels(const GSTEXTURE &t)
 {
@@ -88,8 +107,10 @@ static std::vector<u8> pixels(const GSTEXTURE &t)
             memcpy(opaque, mem + i * 3, 3);
         else if (t.PSM == GS_PSM_T4)
             p = clut + 4 * (mem[i / 2] >> (i % 2 * 4) & 15);
-        else
-            p = clut + 4 * ((mem[i] & 0xE7) | (mem[i] & 8) << 1 | (mem[i] & 16) >> 1);
+        else {
+            const u8 entry = mem[placeOf8(i % t.Width, i / t.Width, t.Width)];
+            p = clut + 4 * ((entry & 0xE7) | (entry & 8) << 1 | (entry & 16) >> 1);
+        }
         out.insert(out.end(), p, p + 4);
     }
     return out;
@@ -180,7 +201,7 @@ static int readFile(size_t size, size_t limit, bool shortReadIsEnd, std::vector<
 static void files()
 {
     std::vector<u8> got;
-    for (size_t size : {1u, 43444u, 65535u, 65536u, 65537u, 200000u, 364u * 1024, 900000u, 2900000u}) {
+    for (size_t size : {1u, 43444u, 65535u, 65536u, 65537u, 200000u, 368u * 1024, 900000u, 2900000u}) {
         assert(readFile(size, SIZE_MAX, false, &got) == 0 && got == fileData && reads == size / 65536 + (size % 65536 != 0) + 1);
         assert(readFile(size, SIZE_MAX, true, &got) == 0 && got == fileData && reads == size / 65536 + 1); // a short read is the end
         assert(readFile(size, 7000, false, &got) == 0 && got == fileData);                                 // or is not
@@ -326,7 +347,7 @@ def main():
         rng, count = random.Random(835), 0
         for color, depth in ((0, 1), (0, 2), (0, 4), (0, 8), (2, 8), (3, 1), (3, 2), (3, 4), (3, 8), (4, 8), (6, 8)):
             for interlaced in (0, 1):
-                for width, height in ((1, 1), (2, 2), (1, 9), (9, 1), (3, 5), (5, 3), (8, 8), (16, 7), (17, 31), (34, 12)):
+                for width, height in ((1, 1), (2, 2), (1, 9), (9, 1), (3, 5), (5, 3), (8, 8), (16, 7), (17, 31), (34, 12), (48, 32)):
                     transparent = rng.random() < 0.5 and color < 4
                     png, rgba = make(rng, width, height, color, depth, interlaced, transparent)
                     (folder / f'{count}.png').write_bytes(png)

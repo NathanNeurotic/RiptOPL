@@ -345,7 +345,7 @@ static void texPrepare(GSTEXTURE *texture)
 // browsing no gap fits a cover any more, with 7 MB free. The largest covers in use are 512x725 with a palette; there are
 // 20 of them, the info page's pictures, the file being read, and what the screen has not let go of yet. A block is only
 // made when all the others are in use, and what does not find one comes from the heap.
-constexpr u32 TEX_BLOCK_SIZE = 364 * 1024;
+constexpr u32 TEX_BLOCK_SIZE = 368 * 1024;
 static struct
 {
     void *mem;
@@ -624,6 +624,35 @@ static void texStoreRow(GSTEXTURE *texture, const u8 *row, int y, int x0, int dx
     }
 }
 
+static int texUpTo16(int side)
+{
+    return (side + 15) & ~15;
+}
+
+// The GS takes 32-bit pixels twice as fast as 8-bit ones, and at 720p and 1080i it gets the covers of a page again for
+// every pass. 16x16 pixels of 8 bits fill the same block of its memory as 8x8 of 32 bits, only in another order: put them
+// in that order, and gsKit_TexManager_bind sends them as 32-bit ones.
+static void texArrange8(GSTEXTURE *texture)
+{
+    const int width = texture->Width, stride = texUpTo16(width);
+    u8 *mem = reinterpret_cast<u8 *>(texture->Mem), rows[4 * 1024];
+
+    for (int top = (texture->Height - 1) & ~3; top >= 0; top -= 4) { // the last rows first: with a longer stride they move down
+        memcpy(rows, mem + top * width, 4 * width);
+        for (int y = 0; y < 4; y++) {
+            const u8 *in = rows + y * width;
+            u8 *out = mem + (top + y % 2 * 2) * stride + y / 2;
+            for (int x = 0; x < width; x += 4, in += 4) {
+                u8 *four = out + (x & ~15) * 2 + ((x ^ (top + y + 2)) & 4) * 4 + (x >> 2 & 2);
+                four[0] = in[0];
+                four[4] = in[1];
+                four[8] = in[2];
+                four[12] = in[3];
+            }
+        }
+    }
+}
+
 // Unpack a PNG. zlib gets the whole picture's room at once: row by row, as libpng asks for it, it takes twice as long, and
 // a held direction needs ten covers a second. The rows come out in the picture's own memory, at its end, and move to their
 // places from the top down, so a cover needs no second block; only an interlaced picture does, its rows go everywhere.
@@ -655,7 +684,7 @@ static int texDecode(GSTEXTURE *texture, const u8 *png, u32 size)
     // zlib's output: every row, and the byte with its filter before it. Interlaced, there are up to twice as many.
     const int rowBytes = (width * depth * channels + 7) / 8, colors = texture->PSM == GS_PSM_T4 ? 16 : 256;
     const u32 room = (rowBytes + (interlaced ? 4 : 1)) * height + (interlaced ? 16 : 0);
-    const u32 pixels = gsKit_texture_size_ee(width, height, texture->PSM);
+    const u32 pixels = texture->PSM == GS_PSM_T8 ? texUpTo16(width) * texUpTo16(height) : gsKit_texture_size_ee(width, height, texture->PSM);
     u8 *apart = interlaced ? static_cast<u8 *>(texAlloc(room)) : NULL;
     texture->Mem = static_cast<u32 *>(texAlloc(pixels > room ? pixels : room));
     if (channels == 1)
@@ -725,6 +754,8 @@ static int texDecode(GSTEXTURE *texture, const u8 *png, u32 size)
     texRelease(apart);
     if (result != 0)
         texFree(texture);
+    else if (texture->PSM == GS_PSM_T8)
+        texArrange8(texture);
     return result;
 }
 
