@@ -3,7 +3,8 @@
 Compiles the real GetSMBServerReply() and smb_ReadAndX() from smb.c, and prepare_path(), smb_open() and
 smb_dopen() from smb_fio.c, and runs them on scripted replies. RecvData() checks that every byte lands in SMB_buf or
 in the caller's buffer, and that the driver never waits for bytes the reply does not have. After a reply that
-makes sense, an error reply included, the next one starts where this one ended.
+makes sense, an error reply included, the next one starts where this one ended. After any other the
+connection is closed, so nothing left of it is taken for the next one.
 """
 from pathlib import Path
 import re
@@ -46,7 +47,7 @@ typedef struct { int x; } ShareEntry_t, smbQueryDiskInfo_out_t; /* from ps2smb.h
 ''' + (folder / 'smb.h').read_text(encoding='utf-8').replace('#include "ps2smb.h"', '') + cut(smb, r'^#define ZERO_PKT_ALIGNED.*?$') + cut(smb, r'^(static )?struct\n\{\n[^}]*?u32 sessionHeader;.*?SMB_buf;') + r'''
 static int main_socket;
 static u8 stream[70000];
-static int stream_len, stream_pos, waited; /* waited: a receive for more than the server sent */
+static int stream_len, stream_pos, waited, aborted; /* waited: a receive for more than the server sent */
 static struct { char before[64], data[4096], after[64]; } user;
 
 static int inside(const void *p, int size, const void *start, size_t length)
@@ -65,6 +66,7 @@ static int RecvData(int sock, char *buf, int size, int timeout_ms)
     stream_pos += size;
     return size;
 }
+int smb_AbortConnection(void) { return aborted = 1; }
 static int SendData(int sock, char *buf, int size) { (void)sock, (void)buf; return size; }
 ''' + ''.join(function(smb, f) for f in ('nb_SetSessionMessage', 'nb_GetSessionMessageLength', 'nb_GetPacketType',
                                          'GetSMBServerReply', 'smb_ReadAndX')) + r'''
@@ -86,20 +88,20 @@ static void reply(int length, u32 status, int offset, u32 data)
     stream[0] = 0, stream[1] = (u8)(length >> 16), stream[2] = (u8)(length >> 8), stream[3] = (u8)length;
     memcpy(stream + 4, &head, sizeof(head));
     stream_len = 4 + length;
-    stream_pos = waited = 0;
+    stream_pos = waited = aborted = 0;
     memset(&user, 0x5A, sizeof(user));
 }
 static int read_file(int nbytes)
 {
     int r = smb_ReadAndX(1, 2, 3, 0, user.data, nbytes);
-    assert(!waited);
+    assert(!waited && (aborted || stream_pos == stream_len));
     for (int i = 0; i < 64; i++)
         assert(user.before[i] == 0x5A && user.after[i] == 0x5A);
     for (int i = r > 0 ? r : 0; i < (int)sizeof(user.data); i++)
         assert(user.data[i] == 0x5A); /* nothing past what was reported read */
     return r;
 }
-#define IN_STEP (stream_pos == stream_len)
+#define IN_STEP (stream_pos == stream_len && !aborted)
 
 ''' + cut(fio, r'^#define SMB_NAME_MAX .*?^\} FHANDLE;') + r'''
 #define SMB_PATH_MAX 1024
@@ -145,8 +147,8 @@ int main(void)
     /* An error reply is 35 bytes. Waiting for the read headers took 3 s and then the next reply's bytes. */
     reply(35, 0xC0000022, 0, 0);
     assert(read_file(512) == -EIO && IN_STEP);
-    reply(HEAD - 1, 0, HEAD, 8);
-    assert(read_file(512) == -EIO && IN_STEP);
+    reply(HEAD - 1, 0, HEAD, 8); /* no error, but too short for a read */
+    assert(read_file(512) == -EIO && aborted);
 
     /* Lengths that fit neither the reply, nor the request, nor SMB_buf. */
     reply(HEAD + 1024, 0, HEAD, 1024); /* more than asked for */
@@ -169,7 +171,7 @@ int main(void)
     reply(most, 0, 0, 0);
     assert(GetSMBServerReply(0, NULL, 0) == most && IN_STEP);
     reply(most + 1, 0, 0, 0);
-    assert(GetSMBServerReply(0, NULL, 0) < 0);
+    assert(GetSMBServerReply(0, NULL, 0) < 0 && aborted);
     reply(0, 0, 0, 0);
     assert(GetSMBServerReply(0, NULL, 0) < 0);
 
@@ -189,6 +191,9 @@ int main(void)
     assert(smb_dopen(&file, "") == 0 && !strcmp(handle.name, "\\*"));
     handle.f = NULL;
     memset(name, 'd', SMB_NAME_MAX - 4); /* with the leading backslash, "\*" and the NUL: all of handle.name */
+    assert(smb_dopen(&file, name) == 0 && strlen(handle.name) == SMB_NAME_MAX - 1 && !strcmp(handle.name + SMB_NAME_MAX - 3, "\\*"));
+    handle.f = NULL;
+    name[SMB_NAME_MAX - 4] = '/'; /* already ends with the separator */
     assert(smb_dopen(&file, name) == 0 && strlen(handle.name) == SMB_NAME_MAX - 1 && !strcmp(handle.name + SMB_NAME_MAX - 3, "\\*"));
     handle.f = NULL;
     name[SMB_NAME_MAX - 4] = 'd';

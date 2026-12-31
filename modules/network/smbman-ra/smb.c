@@ -260,8 +260,10 @@ static int GetSMBServerReply(int shdrlen, void *spayload, int rhdrlen)
     // If rhdrlen is not specified, retrieve the whole packet. Otherwise, retrieve only the headers (caller will retrieve the payload separately).
     // RiptOPL: never more than the reply has (an error reply is shorter than the headers) or the buffer holds.
     size = (rhdrlen == 0 || totalpkt_size < rhdrlen) ? totalpkt_size : rhdrlen;
-    if (size <= 0 || size > (int)sizeof(SMB_buf.smb))
+    if (size <= 0 || size > (int)sizeof(SMB_buf.smb)) {
+        smb_AbortConnection(); // the bytes left would be taken for the next reply; the keepalive logs on again
         return -2;
+    }
     rcv_size = RecvData(main_socket, (char *)&SMB_buf.smb, size, 3000); // 3s before the packet is considered lost
     if (rcv_size <= 0)
         return -2;
@@ -1105,8 +1107,10 @@ int smb_ReadAndX(int UID, int TID, int FID, s64 fileoffset, void *readbuf, int n
     padding    = (DataLength != 0 ? RRsp->DataOffset : totalpkt_size) - (int)sizeof(ReadAndXResponse_t);
     if (DataLength < 0 || DataLength > nbytes || padding < 0 ||
         padding > (int)(sizeof(SMB_buf.smb) - sizeof(ReadAndXResponse_t)) ||
-        DataLength > totalpkt_size - (int)sizeof(ReadAndXResponse_t) - padding)
+        DataLength > totalpkt_size - (int)sizeof(ReadAndXResponse_t) - padding) {
+        smb_AbortConnection(); // as in GetSMBServerReply
         return -EIO;
+    }
 
     // Skip any padding bytes.
     if (padding > 0) {

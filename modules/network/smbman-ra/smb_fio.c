@@ -721,7 +721,8 @@ int smb_dopen(iop_file_t *f, const char *dirname)
 
     char *path = prepare_path(smb_unit(f), dirname, smb_curpath, SMB_PATH_MAX);
 
-    if (strlen(path) + sizeof("\\*") > SMB_NAME_MAX)
+    size_t len = strlen(path);
+    if (len + (path[len - 1] == '\\' ? sizeof("*") : sizeof("\\*")) > SMB_NAME_MAX)
         return -ENAMETOOLONG; // RiptOPL: the search pattern would not fit fh->name
 
     smb_io_lock();
