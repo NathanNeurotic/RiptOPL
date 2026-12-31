@@ -251,6 +251,19 @@ Skip_Call_Original_SetGsCrt:
     jal Enable_GSBreakpoint
     nop
 
+    # Re-seed Source_SMODE2 from the game's original SetGsCrt arguments so ROM Old_SetGsCrt
+    # (which writes Target_SMODE2 through the active breakpoint) and DTV_1080P (which runs
+    # with the breakpoint disarmed) do not leave Source_SMODE2.INT cleared for have_CSR_read.
+    la      $t0, GSMSourceSetGsCrt
+    lhu     $v0, Source_INT($t0)
+    lhu     $v1, Source_FFMD($t0)
+    andi    $v0, $v0, 1
+    andi    $v1, $v1, 1
+    sll     $v1, $v1, 1
+    or      $v0, $v0, $v1
+    la      $t0, GSMSourceGSRegs
+    sd      $v0, Source_SMODE2($t0)
+
 # -----------------------------------------------------------------------------------------
 
     ld      $ra, 0($sp)                             # Pull return address from stack
@@ -543,23 +556,13 @@ normal_GS_write:
 
 
     addi    $v1, $v0, -GS_PMODE
-    beqz    $v1, have_PMODE_write                   # in case of  dest == GS_reg_PMODE
-    addi    $v1, $v0, -GS_SMODE1
-    beqz    $v1, have_SMODE1_write                  # in case of  dest == GS_reg_SMODE1
+    beqz    $v1, track_PMODE_write                  # record Source_PMODE for overlays and replay exact width
     addi    $v1, $v0, -GS_SMODE2
     beqz    $v1, have_SMODE2_write                  # in case of  dest == GS_reg_SMODE2
-    addi    $v1, $v0, -GS_SRFSH
-    beqz    $v1, have_SRFSH_write                   # in case of  dest == GS_reg_SRFSH
-    addi    $v1, $v0, -GS_SYNCH1
-    beqz    $v1, have_SYNCH1_write                  # in case of  dest == GS_reg_SYNCH1
-    addi    $v1, $v0, -GS_SYNCH2
-    beqz    $v1, have_SYNCH2_write                  # in case of  dest == GS_reg_SYNCH2
-    addi    $v1, $v0, -GS_SYNCV
-    beqz    $v1, have_SYNCV_write                   # in case of  dest == GS_reg_SYNCV
     addi    $v1, $v0, -GS_DISPFB1
-    beqz    $v1, have_DISPFB1_write                 # in case of  dest == GS_reg_DISPFB1
+    beqz    $v1, track_DISPFB1_write                # record Source_DISPFB1 for overlays and replay exact width
     addi    $v1, $v0, -GS_DISPFB2
-    beqz    $v1, have_DISPFB2_write                 # in case of  dest == GS_reg_DISPFB2
+    beqz    $v1, track_DISPFB2_write                # record Source_DISPFB2 for overlays and replay exact width
     addi    $v1, $v0, -GS_DISPLAY1
     beqz    $v1, have_DISPLAY1_write                # in case of  dest == GS_reg_DISPLAY1
     addi    $v1, $v0, -GS_DISPLAY2
@@ -597,43 +600,6 @@ ignore:                                             # We just ignore weird opcod
     nop
 
 # ----------------------------
-# PMODE
-# .-------.------.------------.----------------------------------------------.------.
-# | Name  | Pos. | Format     | Contents                                     | Mask |
-# |-------+------+------------+----------------------------------------------+------+
-# | EN1   | 0    | int 0:1:0  | Read Circuit 1 ON/OFF                        | 0x1  |
-# |       |      |            | 0 OFF                                        |      |
-# |       |      |            | 1 ON                                         |      |
-# | EN2   | 1    | int 0:1:0  | Read Circuit 2 ON/OFF                        | 0x1  |
-# |       |      |            | 0 OFF                                        |      |
-# |       |      |            | 1 ON                                         |      |
-# | CRTMD | 4:2  | int 0:3:0  | CRT Output Switching                         | 0x3  |
-# |       |      |            | Always 001                                   |      |
-# | MMOD  | 5    | int 0:1:0  | Alpha Value Selection for Alpha Blending     | 0x1  |
-# |       |      |            | 0 Alpha Value of Read Circuit 1              |      |
-# |       |      |            | 1 ALP Register Value                         |      |
-# | AMOD  | 6    | int 0:1:0  | OUT1 Alpha Output Selection                  | 0x1  |
-# |       |      |            | 0 Alpha Value of Read Circuit 1              |      |
-# |       |      |            | 1 Alpha Value of Read Circuit 2              |      |
-# | SLBG  | 7    | int 0:1:0  | Alpha Blending Method Selection              | 0x1  |
-# |       |      |            | 0 Blended with the output of Read Circuit 2. |      |
-# |       |      |            | 1 Blended with the background color          |      |
-# | ALP   | 15:8 | int 0:8:0  | Fixed Alpha Value (0xff = 1.0)               | 0xFF |
-# '-------^------^-------------^---------------------------------------------^------^
-have_PMODE_write:
-    sd      $a1, Source_PMODE($s0)                  # Source_PMODE = a1
-    lb      $v0, PMODE_fix($s2)                     # v0 = PMODE_fix
-    beql    $v0, $zero, store_v0_as_PMODE           # in case of PMODE_fix is disabled
-    or      $v0, $zero, $a1                         #   go use Source_PMODE
-    ld      $v0, Target_PMODE($s1)                  # v0 = Target_PMODE
-    beql    $v0, $zero, store_v0_as_PMODE           # in case of  Target_PMODE is zero
-    or      $v0, $zero, $a1                         #   go use Source_PMODE
-
-store_v0_as_PMODE:
-    b       exit_GSHandler                          # Now go exit
-    sd      $v0, 0($a3)                             # after storing
-
-# ----------------------------
 # SMODE2
 # .----.---.---------.-----------------------------------.
 # |Name|Pos|Format   |Contents                           |
@@ -666,30 +632,6 @@ have_SMODE2_write:
     or      $v0, $v0, $a1                           # v0 = Target_SMODE2 + Source FFMD
 
 store_v0_as_SMODE2:
-    b       exit_GSHandler                          # Now go exit
-    sd      $v0, 0($a3)                             # after storing
-
-# ----------------------------
-# DISPFB1
-#
-have_DISPFB1_write:
-    sd      $a1, Source_DISPFB1($s0)                # Source_DISPFB1 = a1
-
-jal have_DISPFB_write
-    ld      $v0, Target_DISPFB1($s1)                # v0 = Target_DISPFB1
-
-    b       exit_GSHandler                          # Now go exit
-    sd      $v0, 0($a3)                             # after storing
-
-# ----------------------------
-# DISPFB2
-#
-have_DISPFB2_write:
-    sd      $a1, Source_DISPFB2($s0)                # Source_DISPFB2 = a1
-
-jal have_DISPFB_write
-    ld      $v0, Target_DISPFB2($s1)                # v0 = Target_DISPFB2
-
     b       exit_GSHandler                          # Now go exit
     sd      $v0, 0($a3)                             # after storing
 
@@ -777,6 +719,7 @@ have_DISPLAY_write_1:
     dsrl32  $t0, $v1, 0
     andi    $t5, $t0, 0x0FFF
     mflo    $t4                                     # t4 = LO = Source_Pixels_Width
+    beqz    $t4, have_DISPLAY_write_fallback        # guard div-by-zero when Source_Width < Source_Width_Scale
     addi    $t6, $t5, 1                             # t6 = Target_Width = Target_DW + 1
     divu    $t6, $t4                                # LO = Target_Width_Scale = Target_Width / Source_Pixels_Width
     mflo    $t0                                     # t0 = LO = Target_Width_Scale
@@ -859,6 +802,7 @@ have_DISPLAY_write_7:
     dsrl32  $t0, $v1, 12
     andi    $t5, $t0, 0x07FF
     mflo    $t4                                     # t4 = LO = Source_Pixels_Height
+    beqz    $t4, have_DISPLAY_write_fallback        # guard div-by-zero when Source_Height < Source_Height_Scale
     addi    $t6, $t5, 1                             # t6 = Target_Height = Target_DH + 1
     divu    $t6, $t4                                # LO = Target_Height_Scale = Target_Height / Source_Pixels_Height
     mflo    $t0                                     # t0 = LO = Target_Height_Scale
@@ -937,41 +881,11 @@ have_DISPLAY_write_14:
     jr      $ra
     or      $v0, $v0, $t0                           # v0 = Adapted_DISPLAY = (Adapted_DISPLAY) OR (Calculated_DY)
 
-#  End of Patch to adapt request with the resulting request in v0
-
-# ----------------------------
-# DISPFBx
-#
-# .-------.-------.------------.----------------------------------------------.-------.
-# | Name  |  Pos. | Format     | Contents                                     | Mask  |
-# |-------+-------+------------+----------------------------------------------+-------+
-# | FBP   | 8:0   | int 0:9:0  | Base Pointer (Address/2048)                  | 0x1FF |
-# | FBW   | 14:9  | int 0:6:0  | Buffer Width (Width/64)                      | 0x3F  |
-# | PSM   | 19:15 | int 0:5:0  | Pixel Storage Format                         | 0x1F  |
-# |       |       |            | 00000 PSMCT32                                |       |
-# |       |       |            | 00001 PSMCT24                                |       |
-# |       |       |            | 00010 PSMCT16                                |       |
-# |       |       |            | 01010 PSMCT16S                               |       |
-# |       |       |            | 10010 PS-GPU24                               |       |
-# | DBX   | 42:32 | int 0:11:0 | X Position in Buffer of Upper Left Point of  | 0x7FF |
-# |       |       |            | Rectangular Area (in units of pixels)        |       |
-# | DBY   | 53:43 | int 0:11:0 | Y Position in Buffer of Upper Left Point of  | 0x7FF |
-# |       |       |            | Rectangular Area (in units of pixels)        |       |
-# '-------^------^-------------^---------------------------------------------^--------^
-have_DISPFB_write:
-
-#  Here a0=free, a1=Source_DISPFBx, a2->.gsm_engine, a3=dest_address
-#  Also v0=result_accumulator, v0=Target_DISPFBx, t0-t7=free
-
-    lb      $v1, DISPFB_fix($s2)                    # v1 = DISPFB_fix
-    beql    $v1, $zero, store_v0_as_DISPFB          # in case of DISPFB_fix is disabled
-    or      $v0, $zero, $a1                         #   go use v0=a1 for DISPFBx
-    beql    $v0, $zero, store_v0_as_DISPFB          # in case of  Target_DISPFBx is zero
-    or      $v0, $zero, $a1                         #   go use v0=a1 for DISPFBx
-
-store_v0_as_DISPFB:
+have_DISPLAY_write_fallback:
     jr      $ra
-    nop
+    move    $v0, $v1                                # fall back to forced Target_DISPLAY template
+
+#  End of Patch to adapt request with the resulting request in v0
 
 # ------------------------------------------------------------------------------------------------------
 
@@ -985,10 +899,10 @@ have_CSR_read:                                      # Here a1=pointer to rt reg,
 
     lbu     $t0, Source_SMODE2($s0)                 # Only emulate if the game uses interlace, but a non-interlaced mode is selected.
     lbu     $t1, Target_SMODE2($s1)                 # Whereby source interlace != selected interlace, selected interlace == 0 (not interlace)
-    xori    $t0, $t0, 1
+    xori    $t1, $t1, 1
     and     $t0, $t0, $t1
     andi    $t0, $t0, 1
-    bnez    $t0, not_wanted_reg_read
+    beqz    $t0, not_wanted_reg_read
 
 # Emulate ODD/EVEN flipping of the CSR FIELD (bit 13).
     ld      $t0, GS_CSR($s4)                        # t0 = CSR. Load CSR to check on the HSINT status
@@ -1011,47 +925,8 @@ skip_flip:
     or      $v0, $t0, $t1                           # Replace FIELD field.
 
 exit_GSHandler:
-    la      $k0, MIPS_Regs  # Restore MIPS_Regs via $k0
-    # We will keep a subset of these registers (not restored here) for the remainder of this process.
-    # lq      $zero, 0x000($k0)
-    lq      $at, 0x010($k0)
-    lq      $v0, 0x020($k0)
-    lq      $v1, 0x030($k0)
-    lq      $a0, 0x040($k0)
-    lq      $a1, 0x050($k0)
-    lq      $a2, 0x060($k0)
-    lq      $a3, 0x070($k0)
-    # lq      $t0, 0x080($k0)
-    # lq      $t1, 0x090($k0)
-    # lq      $t2, 0x0A0($k0)
-    lq      $t3, 0x0B0($k0)
-    lq      $t4, 0x0C0($k0)
-    lq      $t5, 0x0D0($k0)
-    lq      $t6, 0x0E0($k0)
-    lq      $t7, 0x0F0($k0)
-    lq      $s0, 0x100($k0)
-    lq      $s1, 0x110($k0)
-    lq      $s2, 0x120($k0)
-    lq      $s3, 0x130($k0)
-    lq      $s4, 0x140($k0)
-    lq      $s5, 0x150($k0)
-    lq      $s6, 0x160($k0)
-    lq      $s7, 0x170($k0)
-    lq      $t8, 0x180($k0)
-    lq      $t9, 0x190($k0)
-    # lq      $k0, 0x1A0($k0)
-    # lq      $k1, 0x1B0($k0)
-    # lq      $gp, 0x1C0($k0)
-    # lq      $sp, 0x1D0($k0)
-    # lq      $fp, 0x1E0($k0)
-    # lq      $ra, 0x1F0($k0)
-    lq      $k1, 0x200($k0)
-    pmthi   $k1
-    lq      $k1, 0x210($k0)
-    pmtlo   $k1
-
-
-# WARNING: Past this point in GSHandler, use should only $k0, $k1, $t0, $t1, $t2
+# WARNING: Past this point in GSHandler, use only $k0, $k1, $t0, $t1, $t2
+# Registers are restored in GSHandler_Final_Exit so JALR rd updates in MIPS_Regs take effect for any rd.
 # Now we will attempt to skip the current instruction, as the handler has already acted on behalf of it.
 # There is no function for stepping with the hardware breakpoint. Hence there is a need to consider how PC would have been advanced by the EE.
 # $t2 will contain the current ErrorEPC value.
@@ -1064,12 +939,8 @@ exit_GSHandler:
     bnez    $k0, GSHandler_BranchDelaySlotException # Deal properly with Branch Delay Slot Exceptions (when needed)
     mfc0    $t2, $30                                # t2 = Error Exception Program Counter (ErrorEPC/EPC)
 
-    addiu   $k0, $t2, 4                             # k0 = ErrorEPC+4 (-> next opcode)
-    mtc0    $k0, $30                                # store k0 in Error Exception Program Counter
-    sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
-
-    b       GSHandler_Final_Exit
-    nop
+    b       B_set_epc
+    addiu   $t0, $t2, 4                             # t0 = ErrorEPC+4 (-> next opcode)
 
 # ----------------------------
 GSHandler_BranchDelaySlotException:
@@ -1105,7 +976,7 @@ B_com0:                                             # opcode 0x00 includes both 
     li      $t0, 0xFC1F07FF                         # t0 = bitmask for JALR
     and     $k1, $k0, $t0                           # k1 = potential JALR instruction
     li      $t0, 9                                  # t0 = JALR test constant
-    beq     $k1, $t0, B_JR_JALR                     # in case of  JALR identified, go deal with it
+    beq     $k1, $t0, B_JALR                        # in case of  JALR identified, go deal with it
     nop
     li      $t0, 0xFC1FFFFF                         # t0 = bitmask for JR
     and     $k1, $k0, $t0                           # k1 = potential JR instruction
@@ -1113,17 +984,34 @@ B_com0:                                             # opcode 0x00 includes both 
     bne     $k1, $t0, B_skip                        # in case of  JR not identified, go skip this code
     nop
 
-B_JR_JALR:                                          # JR or JALR found, so make register indirect jump
-    srl     $k1, $k0, 21                            # k1 = aligned for JR/JALR rs register number
+B_JR:                                               # JR found, so make register indirect jump
+    srl     $k1, $k0, 21                            # k1 = aligned for JR rs register number
     andi    $k1, 0x1F                               # k1 = register number
     sll     $k1, $k1, 4                             # k1 = array index for saved register data
-    addu    $t0, $t1, $k1                           # t0 -> register data of JR/JALR rs register
+    addu    $t0, $t1, $k1                           # t0 -> register data of JR rs register
     b       B_set_epc
     lw      $t0, 0($t0)                             # t0 = jump destination address
 
+B_JALR:                                             # JALR found: read target rs before writing link rd
+    srl     $k1, $k0, 21                            # k1 = aligned for JALR rs register number
+    andi    $k1, 0x1F                               # k1 = rs register number
+    sll     $k1, $k1, 4                             # k1 = array index for saved rs data
+    addu    $t0, $t1, $k1                           # t0 -> register data of JALR rs register
+    lw      $t0, 0($t0)                             # t0 = jump destination address
+    srl     $k1, $k0, 11                            # k1 = aligned for JALR rd register number
+    andi    $k1, 0x1F                               # k1 = rd register number
+    beqz    $k1, B_set_epc                          # never clobber MIPS_Regs[0] ($zero)
+    sll     $k1, $k1, 4                             # k1 = array index for saved rd data
+    addu    $k1, $t1, $k1                           # k1 -> register data of JALR rd register
+    addiu   $t1, $t2, 8                             # t1 = ErrorEPC+8 (sign-extended 64-bit link address)
+    b       B_set_epc
+    sd      $t1, 0($k1)                             # MIPS_Regs[rd] = ErrorEPC+8
+
 # ----------------------------
-B_J:
 B_JAL:
+    addiu   $k1, $t2, 8                             # k1 = ErrorEPC+8
+    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
+B_J:
 # Here we have a definite jump with absolute address/4 in instruction
     li      $t0, 0x3FFFFFF                          # t0 = bitmask for jump destination bits
     and     $k1, $k0, $t0                           # k1 = destination bits (== destination/4)
@@ -1137,11 +1025,13 @@ B_JAL:
 #  ----------------------------
 #  'likely' type branches will only trap on delay slot if branch is taken,
 #  so for those cases we do not need to make any further tests of conditions
+B_BGEZALL:
+B_BLTZALL:
+    addiu   $k1, $t2, 8                             # k1 = ErrorEPC+8
+    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
 B_likely:
 B_BGEZL:
-B_BGEZALL:
 B_BLTZL:
-B_BLTZALL:
 B_BEQL:
 B_BNEL:
 B_BLEZL:
@@ -1155,8 +1045,10 @@ B_taken:
     addu    $t0, $k1                                # t0 = jump destination address
 
 #  ----------------------------
-B_BLTZ:
 B_BLTZAL:
+    addiu   $k1, $t2, 8                             # BLTZAL links unconditionally
+    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
+B_BLTZ:
     srl     $k1, $k0, 21                            # k1 = aligned for rs register number
     andi    $k1, 0x1F                               # k1 = register number
     sll     $k1, $k1, 4                             # k1 = array index for saved register data
@@ -1170,8 +1062,10 @@ B_not_taken:
     addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot)
 
 #  ----------------------------
-B_BGEZ:
 B_BGEZAL:
+    addiu   $k1, $t2, 8                             # BGEZAL links unconditionally
+    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
+B_BGEZ:
     srl     $k1, $k0, 21
     andi    $k1, 0x1F
     sll     $k1, $k1, 4
@@ -1244,7 +1138,7 @@ B_BNE:
 B_BC0x:                                             # At present we do not implement COP0 branches
 B_BC1x:                                             # At present we do not implement COP1 branches
 B_skip:                                             # Unrecognized opcode, so just pass it by
-    addiu   $t0, $t2, 4                             # t0 = $t2+4 (ErrorEPC+4) (-> next opcode)
+    addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot)
 
 B_set_epc:
     mtc0    $t0, $30                                # store t0 in Error Exception Program Counter
@@ -1252,13 +1146,40 @@ B_set_epc:
 
 GSHandler_Final_Exit:
     la      $k1, MIPS_Regs                          # Restore MIPS_Regs via $k1
+    # lq      $zero, 0x000($k1)
+    lq      $at, 0x010($k1)
+    lq      $v0, 0x020($k1)
+    lq      $v1, 0x030($k1)
+    lq      $a0, 0x040($k1)
+    lq      $a1, 0x050($k1)
+    lq      $a2, 0x060($k1)
+    lq      $a3, 0x070($k1)
     lq      $t0, 0x080($k1)
     lq      $t1, 0x090($k1)
     lq      $t2, 0x0A0($k1)
+    lq      $t3, 0x0B0($k1)
+    lq      $t4, 0x0C0($k1)
+    lq      $t5, 0x0D0($k1)
+    lq      $t6, 0x0E0($k1)
+    lq      $t7, 0x0F0($k1)
+    lq      $s0, 0x100($k1)
+    lq      $s1, 0x110($k1)
+    lq      $s2, 0x120($k1)
+    lq      $s3, 0x130($k1)
+    lq      $s4, 0x140($k1)
+    lq      $s5, 0x150($k1)
+    lq      $s6, 0x160($k1)
+    lq      $s7, 0x170($k1)
+    lq      $t8, 0x180($k1)
+    lq      $t9, 0x190($k1)
     lq      $gp, 0x1C0($k1)
     lq      $sp, 0x1D0($k1)
     lq      $fp, 0x1E0($k1)
     lq      $ra, 0x1F0($k1)
+    lq      $k0, 0x200($k1)
+    pmthi   $k0
+    lq      $k0, 0x210($k1)
+    pmtlo   $k0
     lq      $k0, 0x1A0($k1)
     lq      $k1, 0x1B0($k1)
 
