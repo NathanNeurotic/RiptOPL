@@ -90,7 +90,10 @@ about 2.5 s under an unlock box when the client sends `RAU1 <id> <points>`; Ript
 for it and does not claim console unlock cards. The Neutrino it is built on (`neutrino` in `release.json`) has the cheat engine.
 In-game reset (`-igr=`, `-igroff=`, `-igrmenu=`) is off unless asked for; RiptOPL asks with the user's combos (docs/IGR.md).
 
-The pin moves by hand. Change `release.json`, then the release links and version names in this file, `README.md` and
+The pin moves by hand. Neutrino Watch turns red when there is a newer Neutrino than the pinned one, or a newer xeRAbora
+than the one RiptOPL is made for. The next archive comes from the [`riptopl` branch of our
+fork](https://github.com/NathanNeurotic/nuld/blob/riptopl/.github/workflows/release.yml), whose workflow says how to build it.
+Then change `release.json`, the release links and version names in this file, `README.md` and
 `docs/RETROACHIEVEMENTS.md` (`docs-sync.yml` reads the pin itself). `stage_orbit` refuses an archive that lacks a file it
 needs or the `-ra=` handoff. What it cannot see has to be read in the new source: the snapshot limit, which must equal
 `snapshot_bytes_max` and `RA_ORBIT_SNAPSHOT_MAX`, and pointer-chain support (`pointer_chains`).
