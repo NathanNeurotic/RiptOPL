@@ -17,6 +17,7 @@
 * Questions and messages no longer take a button that is still held from before as the answer (#803).
 * An SMB or NFS game whose Neutrino settings file cannot be used: the message says that the <OPL> core starts the game, which it does. It said that the launch was aborted (#803).
 * File Manager: a (+) behind the number of entries says that a folder may have more than the 512 the list can show (#1007).
+* Two USB drives: RiptOPL started from one of them reads its settings there, also when the drives swap their numbers at the start. It took the drive that had the old number then, showed default settings and saved to the wrong drive.
 * Virtual memory cards (mcemu): out-of-range or unmapped HDD VMC page lookups now fail instead of reading or writing ATA LBA 0, and the FastIO read hook sends IOP data to EE in the right DMA direction while checking EE read errors on FastIO writes. Reported by Rob1ts (#947, #948).
 * Languages: the Spanish fork overlay (`lng/fork/Spanish.yml`) is complete, adding 15 missing fork labels (clock, Neutrino disc launch, UDPFS online play, hiding multidisc apps, Neutrino DEV9 access and UDP logging) and translating four remaining English entries. Contributed and verified on real hardware by Rob1ts (#938).
 * Ember 0.81 (Gageformer/Ember, v0.81) is packed: real PS2, PS1 and MMCE memory cards, faster games and movies, true 480p for 480i screens and cleaner exits. If you update only RiptOPL, copy the new EMBER/ember.elf to your drives too.
