@@ -72,3 +72,10 @@ assert re.search(r'while \(Pad_Data\.combo_type == 0x00\)\s+SleepThread\(\);', t
 assert 'volatile u8 combo_type;' in (ROOT / 'ee_core/include/padhook.h').read_text()
 assert '"SLUS_217.23", COMPAT_MODE_6' in (ROOT / 'src/sources/supportbase.cpp').read_text()
 print('PASS: IGR thread ignores stray wakeups; Fatal Fury BA2 defaults to Mode 6')
+
+# The in-game menu reads the button itself, with interrupts on around it
+menu = (ROOT / 'ee_core/src/igrmenu.c').read_text()
+button = menu[menu.index('static int igrmPowerButton('):]
+assert button.index('~0x10018') < button.index('*CDVD_R_NDIN') and 'ee_kmode_enter(' not in menu, \
+    'the menu must turn interrupts off with the switch to kernel mode (a real EE stops otherwise)'
+print('PASS: the in-game menu reads the power button with interrupts off')

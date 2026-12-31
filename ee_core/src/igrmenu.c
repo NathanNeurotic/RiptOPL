@@ -962,36 +962,38 @@ static u32 igrmBpcOff(void)
 {
     u32 bpc;
 
-    ee_kmode_enter();
     asm volatile("sync.l\n\tmfbpc %0\n\tsync.p"
                  : "=r"(bpc));
     asm volatile("mtbpc %0\n\tsync.p" ::"r"(0x8000)); // BED: all breakpoints off
-    ee_kmode_exit();
     return bpc;
 }
 
 static void igrmBpcBack(u32 bpc)
 {
-    ee_kmode_enter();
     asm volatile("sync.l\n\tmtbpc %0\n\tsync.p" ::"r"(bpc));
-    ee_kmode_exit();
 }
 
 // The power button, read as the VBLANK handler reads it (that handler is held while the game is paused): the
 // power-off request is latched, so a press counts once, when it appears, and is cancelled then. Returns 1 for a
 // new press.
+// Kernel mode with interrupts off, in one write: after an interrupt the PS2's kernel always goes back in user mode, and
+// the next read here would stop the EE for good (a film's driver keeps sending them under the menu). Not DI(): the
+// overlay links no libkernel
 static int igrmPowerButton(int *latched)
 {
     int pending, pressed;
+    u32 sr;
 
-    ee_kmode_enter();
+    asm volatile("mfc0 %0, $12"
+                 : "=r"(sr));
+    asm volatile("mtc0 %0, $12\n\tsync.p" ::"r"(sr & ~0x10018)); // EIE, KSU
     pending = (*CDVD_R_NDIN & 0x20) && (*CDVD_R_POFF & 0x04);
     pressed = pending && !*latched;
     if (pressed) {
         *CDVD_R_SDIN = 0x00;
         *CDVD_R_SCMD = 0x1B; // cancel the power off, to catch a second press
     }
-    ee_kmode_exit();
+    asm volatile("mtc0 %0, $12\n\tsync.p" ::"r"(sr));
     *latched = pending;
     return pressed;
 }
