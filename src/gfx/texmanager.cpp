@@ -32,10 +32,7 @@ static enum ETransferMode __trmode = ETM_INLINE;
 static unsigned int __building = 1;
 static unsigned int __committed;
 static int __latency;
-static int __starved;
-static int __degraded;
-static int __degradedProgress;
-static int __pressureSeen;
+static int __starved;                   // a texture found no room: drop the frame being built
 static unsigned int __uploadsBuilding;  // uploads in the queue being built
 static unsigned int __uploadsCommitted; // uploads in the queue last flipped
 
@@ -233,9 +230,6 @@ void gsKit_TexManager_init(GSGLOBAL *gsGlobal)
     __building = 1;
     __committed = 0;
     __starved = 0;
-    __degraded = 0;
-    __degradedProgress = 0;
-    __pressureSeen = 0;
 }
 
 void gsKit_TexManager_setmode(GSGLOBAL *gsGlobal, enum ETransferMode mode)
@@ -251,9 +245,6 @@ void gsKit_TexManager_setQueueLatency(int frames)
     __building = 1;
     __committed = 0;
     __starved = 0;
-    __degraded = 0;
-    __degradedProgress = 0;
-    __pressureSeen = 0;
     __uploadsBuilding = 0;
     __uploadsCommitted = 0;
 }
@@ -286,12 +277,7 @@ unsigned int gsKit_TexManager_bind(GSGLOBAL *gsGlobal, GSTEXTURE *tex)
     if (block == NULL) {
         block = _blockAlloc(tsize + csize);
         if (block == NULL) {
-            if (!__pressureSeen) {
-                __pressureSeen = 1;
-                __starved = 1;
-            } else {
-                __degraded = 1;
-            }
+            __starved = __committed == __building - 1; // never two in a row, or the picture would stand still
             tex->Vram = 0;
             tex->VramClut = 0;
             return GSKIT_TEXMGR_BIND_DEFERRED;
@@ -328,8 +314,6 @@ unsigned int gsKit_TexManager_bind(GSGLOBAL *gsGlobal, GSTEXTURE *tex)
     if (ttransfer || ctransfer) {
         block->lastUpload = __building;
         __uploadsBuilding++;
-        if (__degraded)
-            __degradedProgress = 1;
     }
     block->lastUsed = __building;
     block->iUseCount++;
@@ -423,41 +407,31 @@ void gsKit_TexManager_nextFrame(GSGLOBAL *gsGlobal)
     _usageNextFrame();
 }
 
-static void _rollbackAllocations(void)
+// The blocks kept from the last frame can leave gaps too small for a cover, the same ones in every frame. Without them
+// each texture finds room: what a frame uploads itself may go again after its draw.
+static void _forgetAll(void)
 {
     for (SVramBlock *block = __head; block != NULL; block = block->pNext) {
-        if (block->allocated != __building && block->lastUpload != __building)
-            continue;
         if (block->tex != NULL) {
             block->tex->Vram = 0;
             block->tex->VramClut = 0;
         }
-        // The reset queue is gone, but the last flipped one may still upload this texture
-        block->lastUpload = __committed;
-        if (block->allocated == __building) {
-            block->tex = NULL;
-            block->allocated = 0;
-            block->protectUntil = 0;
-            block = _blockMergeFree(block);
-        }
+        block->tex = NULL;
+        block->allocated = 0;
+        block->protectUntil = 0;
     }
+    _blockMergeFree(__head);
 }
 
 void gsKit_TexManager_commitFrame(int completed)
 {
-    if (!completed) {
-        _rollbackAllocations();
-        __degraded = 1;
-        __degradedProgress = 0;
-        __starved = 0;
-    } else {
+    if (completed) {
         __committed = __building;
         __uploadsCommitted = __uploadsBuilding;
-        if (__degradedProgress)
-            __degraded = 0;
-        __degradedProgress = 0;
-        __starved = 0;
+    } else {
+        _forgetAll();
     }
+    __starved = 0;
     __uploadsBuilding = 0;
     __building++;
     _usageNextFrame();
@@ -474,6 +448,4 @@ void gsKit_TexManager_flush(void)
 {
     _pendingFreeAll();
     __starved = 0;
-    __degraded = 0;
-    __degradedProgress = 0;
 }

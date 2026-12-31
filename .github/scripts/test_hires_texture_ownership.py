@@ -2,8 +2,8 @@
 
 The first programs compile the real cacheClearItem, plasma shutdown and endFrame. The last compiles the
 production texture manager against bounded VRAM: HIRES uploads stay inline, a block a frame drew without
-uploading is never overwritten in that frame, and released pixels wait until no queue can read them. A
-degraded frame may skip new uploads, but it must complete instead of starving forever.
+uploading is never overwritten in that frame, and released pixels wait until no queue can read them. A frame
+with no room for a texture is dropped, the next one starts with empty VRAM, and never are two dropped in a row.
 """
 from pathlib import Path
 import subprocess
@@ -330,12 +330,10 @@ int main() {
     CHECK(gsKit_TexManager_bind(&global, &e) == GSKIT_TEXMGR_BIND_DEFERRED);
     CHECK(d.Vram == dVram && gsKit_TexManager_starved());
     gsKit_TexManager_commitFrame(0);      // starved: queue reset, no flip
-    CHECK(!gsKit_TexManager_starved());
+    CHECK(!gsKit_TexManager_starved() && d.Vram == 0);
     CHECK(gsKit_TexManager_bind(&global, &d) != GSKIT_TEXMGR_BIND_DEFERRED);
-    CHECK(gsKit_TexManager_bind(&global, &e) == GSKIT_TEXMGR_BIND_DEFERRED);
-    CHECK(!gsKit_TexManager_starved());   // degraded: skip the new art, but complete the frame
-    gsKit_TexManager_commitFrame(1);
-    CHECK(gsKit_TexManager_bind(&global, &e) != GSKIT_TEXMGR_BIND_DEFERRED);
+    CHECK(gsKit_TexManager_bind(&global, &e) != GSKIT_TEXMGR_BIND_DEFERRED); // uploaded one after the other
+    CHECK(!gsKit_TexManager_starved());
     releaseNow(&d); releaseNow(&e);
 
     // Unloading a texture this frame drew keeps its block for the rest of the frame.
@@ -363,7 +361,7 @@ int main() {
     CHECK(w.Vram != 0 && w.Vram != wVram);
     releaseNow(&w);
 
-    // A reused block reuploaded in a discarded queue must be invalidated by rollback too.
+    // A reused block reuploaded in a dropped queue must be uploaded again too.
     reset(1);
     GSTEXTURE r = makeTexture(64, 64), huge = makeTexture(2048, 1024);
     gsKit_TexManager_bind(&global, &r);
@@ -382,7 +380,7 @@ int main() {
     CHECK(gsKit_TexManager_bind(&global, &r) != GSKIT_TEXMGR_BIND_DEFERRED);
     releaseNow(&r); releaseNow(&huge);
 
-    // Rollback keeps the pixels of a texture the flipped queue may still upload.
+    // Dropping a frame keeps the pixels of a texture the flipped queue may still upload.
     reset(1);
     GSTEXTURE k = makeTexture(64, 64), kHuge = makeTexture(2048, 1024);
     gsKit_TexManager_bind(&global, &k);
@@ -398,27 +396,39 @@ int main() {
     CHECK(freed(kMem));
     releaseNow(&kHuge);
 
-    // Persistent overflow stays deferred without another failed queue or a starvation loop.
+    // Even a texture larger than all of VRAM never drops two frames in a row: the picture would stand still.
     reset(1);
-    GSTEXTURE s = makeTexture(64, 64), oversized = makeTexture(2048, 1024), small = makeTexture(64, 64);
-    gsKit_TexManager_bind(&global, &s);
-    gsKit_TexManager_commitFrame(1);
-    CHECK(gsKit_TexManager_bind(&global, &oversized) == GSKIT_TEXMGR_BIND_DEFERRED);
-    CHECK(gsKit_TexManager_starved());
-    gsKit_TexManager_commitFrame(0);
-    gsKit_TexManager_commitFrame(1);
-    CHECK(gsKit_TexManager_bind(&global, &oversized) == GSKIT_TEXMGR_BIND_DEFERRED);
-    CHECK(!gsKit_TexManager_starved());
-    gsKit_TexManager_commitFrame(1);
-    CHECK(gsKit_TexManager_bind(&global, &oversized) == GSKIT_TEXMGR_BIND_DEFERRED);
-    CHECK(!gsKit_TexManager_starved());
-    CHECK(gsKit_TexManager_bind(&global, &small) != GSKIT_TEXMGR_BIND_DEFERRED);
-    gsKit_TexManager_commitFrame(1);
-    CHECK(gsKit_TexManager_bind(&global, &oversized) == GSKIT_TEXMGR_BIND_DEFERRED);
-    CHECK(!gsKit_TexManager_starved());
-    releaseNow(&s); releaseNow(&oversized); releaseNow(&small);
+    GSTEXTURE s = makeTexture(64, 64), oversized = makeTexture(2048, 1024);
+    for (int frame = 0, dropped = 0; frame < 6; frame++) {
+        CHECK(gsKit_TexManager_bind(&global, &oversized) == GSKIT_TEXMGR_BIND_DEFERRED);
+        CHECK(gsKit_TexManager_bind(&global, &s) != GSKIT_TEXMGR_BIND_DEFERRED);
+        CHECK(!dropped || !gsKit_TexManager_starved());
+        dropped = gsKit_TexManager_starved();
+        gsKit_TexManager_commitFrame(!dropped);
+    }
+    releaseNow(&s); releaseNow(&oversized);
 
-    // VRAM full of art this frame drew, plus forty new requests: one degraded complete frame recovers.
+    // Small textures kept from the last frame leave only gaps too small for a cover. That frame is dropped, and then no
+    // cover is missing. They used to stay missing for as long as the page was shown.
+    reset(1);
+    std::vector<GSTEXTURE> kept(102), covers(6);
+    for (GSTEXTURE &t : kept) t = makeTexture(320, 64);
+    for (GSTEXTURE &t : covers) t = makeTexture(512, 512);
+    for (GSTEXTURE &t : kept) gsKit_TexManager_bind(&global, &t);
+    gsKit_TexManager_commitFrame(1);
+    for (int frame = 0; frame < 20; frame++) {
+        int missing = 0;
+        for (size_t i = 0; i < kept.size(); i += 3)
+            missing += gsKit_TexManager_bind(&global, &kept[i]) == GSKIT_TEXMGR_BIND_DEFERRED;
+        for (GSTEXTURE &t : covers)
+            missing += gsKit_TexManager_bind(&global, &t) == GSKIT_TEXMGR_BIND_DEFERRED;
+        CHECK(missing == (frame == 0 ? 6 : 0) && gsKit_TexManager_starved() == (frame == 0));
+        gsKit_TexManager_commitFrame(!gsKit_TexManager_starved());
+    }
+    for (GSTEXTURE &t : kept) releaseNow(&t);
+    for (GSTEXTURE &t : covers) releaseNow(&t);
+
+    // VRAM full of art this frame drew, plus forty new requests: the frame after the dropped one shows all of it.
     reset(1);
     std::vector<GSTEXTURE> displayed(102), requested(40);
     for (GSTEXTURE &t : displayed) t = makeTexture(320, 64);
@@ -436,13 +446,11 @@ int main() {
     CHECK(deferred > 0 && gsKit_TexManager_starved());
     gsKit_TexManager_commitFrame(0);
     for (GSTEXTURE &t : displayed)
-        (void)gsKit_TexManager_bind(&global, &t);
-    for (GSTEXTURE &t : requested)
-        (void)gsKit_TexManager_bind(&global, &t);
-    CHECK(!gsKit_TexManager_starved());
-    gsKit_TexManager_commitFrame(1);
+        CHECK(gsKit_TexManager_bind(&global, &t) != GSKIT_TEXMGR_BIND_DEFERRED);
     for (GSTEXTURE &t : requested)
         CHECK(gsKit_TexManager_bind(&global, &t) != GSKIT_TEXMGR_BIND_DEFERRED);
+    CHECK(!gsKit_TexManager_starved());
+    gsKit_TexManager_commitFrame(1);
     for (GSTEXTURE &t : displayed) releaseNow(&t);
     for (GSTEXTURE &t : requested) releaseNow(&t);
 
