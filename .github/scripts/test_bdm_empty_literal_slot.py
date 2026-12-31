@@ -43,7 +43,8 @@ typedef unsigned int u32;
 typedef struct { const char *tail, *elfName; } BootElfProbe;
 static unsigned sticks; /* bit n: massn: holds the booted ELF */
 static int waits, late; /* the stick with the ELF comes up as mass1: after this many waits */
-static int bootElfPresent(int slot, const char *tail, const char *elfName) { (void)tail; (void)elfName; return (sticks >> slot) & 1; }
+static int stumble;     /* so many reads of the named stick fail first */
+static int bootElfPresent(int slot, const char *tail, const char *elfName) { (void)tail; (void)elfName; return stumble-- <= 0 && ((sticks >> slot) & 1); }
 static int bootElfProbe(int slot, void *ctx) { (void)ctx; return (sticks >> slot) & 1; }
 static void DelayThread(int usec) { assert(usec == 100 * 1000); if (++waits == late) sticks = 1u << 1; }
 @MOVED@
@@ -54,9 +55,12 @@ static int home(unsigned with, u32 budget, int comes) {
 int main(void) {
     unsigned elf;
     assert(home(1u << 0, 1500, 0) == -1 && waits == 0);               /* the named slot is right: no wait */
-    assert(home(1u << 1, 1500, 0) == 1 && waits == 0);                /* two sticks swapped their numbers */
-    assert(home(0, 1500, 7) == 1 && waits == 7);                      /* the right stick is still mounting */
+    assert(home(1u << 1, 1500, 0) == 1 && waits == 1);                /* two sticks swapped their numbers */
+    assert(home(0, 1500, 7) == 1 && waits == 8);                      /* the right stick is still mounting */
     assert(home((1u << 0) | (1u << 1), 1500, 0) == -1 && waits == 0); /* a copy on each: the launcher's word counts */
+    stumble = 1;
+    assert(home((1u << 0) | (1u << 1), 1500, 0) == -1 && waits == 1); /* the same, and its first read fails */
+    stumble = 0;
     assert(home((1u << 1) | (1u << 2), 1500, 0) == -1 && waits == 15); /* two others: no guess */
     assert(home(0, 1500, 0) == -1 && waits == 15);                    /* nothing proves another one */
     assert(home(0, 0, 0) == -1 && waits == 0);                        /* an empty slot has waited already */

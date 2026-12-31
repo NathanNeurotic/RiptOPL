@@ -117,11 +117,13 @@ static int bootElfProbe(int slot, void *ctx)
 int BdmBoot::movedBootSlot(int slot, const char *tail, const char *elfName, u32 waitMs)
 {
     BootElfProbe probe = {tail, elfName};
+    int asked = 0;
 
     for (; !bootElfPresent(slot, tail, elfName); waitMs -= 100) {
         int moved = bdmPickBootElfSlot(slot, MAX_BDM_DEVICES, bootElfProbe, &probe);
 
-        if (moved >= 0 || waitMs < 100)
+        // Asked twice: the named stick's first read can fail, and the other one can hold a copy.
+        if ((moved >= 0 && asked++) || waitMs < 100)
             return moved;
         DelayThread(100 * 1000); // the other stick can still be mounting
     }
