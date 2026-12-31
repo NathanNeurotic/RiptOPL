@@ -251,19 +251,6 @@ Skip_Call_Original_SetGsCrt:
     jal Enable_GSBreakpoint
     nop
 
-    # Re-seed Source_SMODE2 from the game's original SetGsCrt arguments so ROM Old_SetGsCrt
-    # (which writes Target_SMODE2 through the active breakpoint) and DTV_1080P (which runs
-    # with the breakpoint disarmed) do not leave Source_SMODE2.INT cleared for have_CSR_read.
-    la      $t0, GSMSourceSetGsCrt
-    lhu     $v0, Source_INT($t0)
-    lhu     $v1, Source_FFMD($t0)
-    andi    $v0, $v0, 1
-    andi    $v1, $v1, 1
-    sll     $v1, $v1, 1
-    or      $v0, $v0, $v1
-    la      $t0, GSMSourceGSRegs
-    sd      $v0, Source_SMODE2($t0)
-
 # -----------------------------------------------------------------------------------------
 
     ld      $ra, 0($sp)                             # Pull return address from stack
@@ -897,12 +884,12 @@ have_CSR_read:                                      # Here a1=pointer to rt reg,
     slti    $t0, $k0, 2                             # Cannot process byte loads (necessary bits will be missing)
     bnez    $t0, not_wanted_reg_read
 
-    lbu     $t0, Source_SMODE2($s0)                 # Only emulate if the game uses interlace, but a non-interlaced mode is selected.
-    lbu     $t1, Target_SMODE2($s1)                 # Whereby source interlace != selected interlace, selected interlace == 0 (not interlace)
-    xori    $t1, $t1, 1
+    lbu     $t0, Source_SMODE2($s0)                 # Not needed only when the game is not interlaced and the selected mode is.
+    lbu     $t1, Target_SMODE2($s1)                 # A 1080i target needs it too: the GS flips FIELD for NTSC and PAL signals alone (SMODE1.CMOD).
+    xori    $t0, $t0, 1
     and     $t0, $t0, $t1
     andi    $t0, $t0, 1
-    beqz    $t0, not_wanted_reg_read
+    bnez    $t0, not_wanted_reg_read
 
 # Emulate ODD/EVEN flipping of the CSR FIELD (bit 13).
     ld      $t0, GS_CSR($s4)                        # t0 = CSR. Load CSR to check on the HSINT status
@@ -925,8 +912,47 @@ skip_flip:
     or      $v0, $t0, $t1                           # Replace FIELD field.
 
 exit_GSHandler:
-# WARNING: Past this point in GSHandler, use only $k0, $k1, $t0, $t1, $t2
-# Registers are restored in GSHandler_Final_Exit so JALR rd updates in MIPS_Regs take effect for any rd.
+    la      $k0, MIPS_Regs  # Restore MIPS_Regs via $k0
+    # We will keep a subset of these registers (not restored here) for the remainder of this process.
+    # lq      $zero, 0x000($k0)
+    lq      $at, 0x010($k0)
+    lq      $v0, 0x020($k0)
+    lq      $v1, 0x030($k0)
+    lq      $a0, 0x040($k0)
+    lq      $a1, 0x050($k0)
+    lq      $a2, 0x060($k0)
+    lq      $a3, 0x070($k0)
+    # lq      $t0, 0x080($k0)
+    # lq      $t1, 0x090($k0)
+    # lq      $t2, 0x0A0($k0)
+    lq      $t3, 0x0B0($k0)
+    lq      $t4, 0x0C0($k0)
+    lq      $t5, 0x0D0($k0)
+    lq      $t6, 0x0E0($k0)
+    lq      $t7, 0x0F0($k0)
+    lq      $s0, 0x100($k0)
+    lq      $s1, 0x110($k0)
+    lq      $s2, 0x120($k0)
+    lq      $s3, 0x130($k0)
+    lq      $s4, 0x140($k0)
+    lq      $s5, 0x150($k0)
+    lq      $s6, 0x160($k0)
+    lq      $s7, 0x170($k0)
+    lq      $t8, 0x180($k0)
+    lq      $t9, 0x190($k0)
+    # lq      $k0, 0x1A0($k0)
+    # lq      $k1, 0x1B0($k0)
+    # lq      $gp, 0x1C0($k0)
+    # lq      $sp, 0x1D0($k0)
+    # lq      $fp, 0x1E0($k0)
+    # lq      $ra, 0x1F0($k0)
+    lq      $k1, 0x200($k0)
+    pmthi   $k1
+    lq      $k1, 0x210($k0)
+    pmtlo   $k1
+
+
+# WARNING: Past this point in GSHandler, use should only $k0, $k1, $t0, $t1, $t2
 # Now we will attempt to skip the current instruction, as the handler has already acted on behalf of it.
 # There is no function for stepping with the hardware breakpoint. Hence there is a need to consider how PC would have been advanced by the EE.
 # $t2 will contain the current ErrorEPC value.
@@ -939,8 +965,12 @@ exit_GSHandler:
     bnez    $k0, GSHandler_BranchDelaySlotException # Deal properly with Branch Delay Slot Exceptions (when needed)
     mfc0    $t2, $30                                # t2 = Error Exception Program Counter (ErrorEPC/EPC)
 
-    b       B_set_epc
-    addiu   $t0, $t2, 4                             # t0 = ErrorEPC+4 (-> next opcode)
+    addiu   $k0, $t2, 4                             # k0 = ErrorEPC+4 (-> next opcode)
+    mtc0    $k0, $30                                # store k0 in Error Exception Program Counter
+    sync.p                                          # ensure COP0 register update before proceeding. This cannot be placed in a branch-delay slot.
+
+    b       GSHandler_Final_Exit
+    nop
 
 # ----------------------------
 GSHandler_BranchDelaySlotException:
@@ -976,7 +1006,7 @@ B_com0:                                             # opcode 0x00 includes both 
     li      $t0, 0xFC1F07FF                         # t0 = bitmask for JALR
     and     $k1, $k0, $t0                           # k1 = potential JALR instruction
     li      $t0, 9                                  # t0 = JALR test constant
-    beq     $k1, $t0, B_JALR                        # in case of  JALR identified, go deal with it
+    beq     $k1, $t0, B_JR_JALR                     # in case of  JALR identified, go deal with it
     nop
     li      $t0, 0xFC1FFFFF                         # t0 = bitmask for JR
     and     $k1, $k0, $t0                           # k1 = potential JR instruction
@@ -984,34 +1014,17 @@ B_com0:                                             # opcode 0x00 includes both 
     bne     $k1, $t0, B_skip                        # in case of  JR not identified, go skip this code
     nop
 
-B_JR:                                               # JR found, so make register indirect jump
-    srl     $k1, $k0, 21                            # k1 = aligned for JR rs register number
+B_JR_JALR:                                          # JR or JALR found, so make register indirect jump
+    srl     $k1, $k0, 21                            # k1 = aligned for JR/JALR rs register number
     andi    $k1, 0x1F                               # k1 = register number
     sll     $k1, $k1, 4                             # k1 = array index for saved register data
-    addu    $t0, $t1, $k1                           # t0 -> register data of JR rs register
+    addu    $t0, $t1, $k1                           # t0 -> register data of JR/JALR rs register
     b       B_set_epc
     lw      $t0, 0($t0)                             # t0 = jump destination address
-
-B_JALR:                                             # JALR found: read target rs before writing link rd
-    srl     $k1, $k0, 21                            # k1 = aligned for JALR rs register number
-    andi    $k1, 0x1F                               # k1 = rs register number
-    sll     $k1, $k1, 4                             # k1 = array index for saved rs data
-    addu    $t0, $t1, $k1                           # t0 -> register data of JALR rs register
-    lw      $t0, 0($t0)                             # t0 = jump destination address
-    srl     $k1, $k0, 11                            # k1 = aligned for JALR rd register number
-    andi    $k1, 0x1F                               # k1 = rd register number
-    beqz    $k1, B_set_epc                          # never clobber MIPS_Regs[0] ($zero)
-    sll     $k1, $k1, 4                             # k1 = array index for saved rd data
-    addu    $k1, $t1, $k1                           # k1 -> register data of JALR rd register
-    addiu   $t1, $t2, 8                             # t1 = ErrorEPC+8 (sign-extended 64-bit link address)
-    b       B_set_epc
-    sd      $t1, 0($k1)                             # MIPS_Regs[rd] = ErrorEPC+8
 
 # ----------------------------
-B_JAL:
-    addiu   $k1, $t2, 8                             # k1 = ErrorEPC+8
-    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
 B_J:
+B_JAL:
 # Here we have a definite jump with absolute address/4 in instruction
     li      $t0, 0x3FFFFFF                          # t0 = bitmask for jump destination bits
     and     $k1, $k0, $t0                           # k1 = destination bits (== destination/4)
@@ -1025,13 +1038,11 @@ B_J:
 #  ----------------------------
 #  'likely' type branches will only trap on delay slot if branch is taken,
 #  so for those cases we do not need to make any further tests of conditions
-B_BGEZALL:
-B_BLTZALL:
-    addiu   $k1, $t2, 8                             # k1 = ErrorEPC+8
-    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
 B_likely:
 B_BGEZL:
+B_BGEZALL:
 B_BLTZL:
+B_BLTZALL:
 B_BEQL:
 B_BNEL:
 B_BLEZL:
@@ -1045,10 +1056,8 @@ B_taken:
     addu    $t0, $k1                                # t0 = jump destination address
 
 #  ----------------------------
-B_BLTZAL:
-    addiu   $k1, $t2, 8                             # BLTZAL links unconditionally
-    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
 B_BLTZ:
+B_BLTZAL:
     srl     $k1, $k0, 21                            # k1 = aligned for rs register number
     andi    $k1, 0x1F                               # k1 = register number
     sll     $k1, $k1, 4                             # k1 = array index for saved register data
@@ -1062,10 +1071,8 @@ B_not_taken:
     addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot)
 
 #  ----------------------------
-B_BGEZAL:
-    addiu   $k1, $t2, 8                             # BGEZAL links unconditionally
-    sd      $k1, 0x1F0($t1)                         # MIPS_Regs[$ra] = ErrorEPC+8
 B_BGEZ:
+B_BGEZAL:
     srl     $k1, $k0, 21
     andi    $k1, 0x1F
     sll     $k1, $k1, 4
@@ -1138,7 +1145,7 @@ B_BNE:
 B_BC0x:                                             # At present we do not implement COP0 branches
 B_BC1x:                                             # At present we do not implement COP1 branches
 B_skip:                                             # Unrecognized opcode, so just pass it by
-    addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot)
+    addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot, which is done already)
 
 B_set_epc:
     mtc0    $t0, $30                                # store t0 in Error Exception Program Counter
@@ -1146,40 +1153,13 @@ B_set_epc:
 
 GSHandler_Final_Exit:
     la      $k1, MIPS_Regs                          # Restore MIPS_Regs via $k1
-    # lq      $zero, 0x000($k1)
-    lq      $at, 0x010($k1)
-    lq      $v0, 0x020($k1)
-    lq      $v1, 0x030($k1)
-    lq      $a0, 0x040($k1)
-    lq      $a1, 0x050($k1)
-    lq      $a2, 0x060($k1)
-    lq      $a3, 0x070($k1)
     lq      $t0, 0x080($k1)
     lq      $t1, 0x090($k1)
     lq      $t2, 0x0A0($k1)
-    lq      $t3, 0x0B0($k1)
-    lq      $t4, 0x0C0($k1)
-    lq      $t5, 0x0D0($k1)
-    lq      $t6, 0x0E0($k1)
-    lq      $t7, 0x0F0($k1)
-    lq      $s0, 0x100($k1)
-    lq      $s1, 0x110($k1)
-    lq      $s2, 0x120($k1)
-    lq      $s3, 0x130($k1)
-    lq      $s4, 0x140($k1)
-    lq      $s5, 0x150($k1)
-    lq      $s6, 0x160($k1)
-    lq      $s7, 0x170($k1)
-    lq      $t8, 0x180($k1)
-    lq      $t9, 0x190($k1)
     lq      $gp, 0x1C0($k1)
     lq      $sp, 0x1D0($k1)
     lq      $fp, 0x1E0($k1)
     lq      $ra, 0x1F0($k1)
-    lq      $k0, 0x200($k1)
-    pmthi   $k0
-    lq      $k0, 0x210($k1)
-    pmtlo   $k0
     lq      $k0, 0x1A0($k1)
     lq      $k1, 0x1B0($k1)
 

@@ -138,7 +138,7 @@ static int fatfs_fs_driver_find_mount_info_index_free(void)
 struct block_device *fatfs_fs_driver_get_mounted_bd_from_index(int mount_info_index)
 {
     struct block_device *mounted_bd;
-    if (mount_info_index < 0 || mount_info_index >= FATFS_FS_DRIVER_MOUNT_INFO_MAX) {
+    if (mount_info_index > FATFS_FS_DRIVER_MOUNT_INFO_MAX) {
         return NULL;
     }
     mounted_bd = fs_driver_mount_info[mount_info_index].mounted_bd;
@@ -1010,10 +1010,6 @@ int fs_ioctl2(iop_file_t *fd, int cmd, void *data, unsigned int datalen, void *r
 
             // Get the block device backing the file so we can get the starting LBA of the file system.
             struct block_device* bd = fatfs_fs_driver_get_mounted_bd_from_index(file->obj.fs->pdrv);
-            if (bd == NULL) {
-                ret = -ENXIO;
-                break;
-            }
             
             *(u64*)rdata = clst2sect(file->obj.fs, file->obj.sclust) + bd->sectorOffset;
             ret = 0;
