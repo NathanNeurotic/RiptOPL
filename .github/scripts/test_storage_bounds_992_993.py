@@ -33,7 +33,7 @@ typedef uint64_t u64;
 
 #define FATFS_FS_DRIVER_MOUNT_INFO_MAX 4
 struct block_device { u64 sectorCount; };
-static struct block_device device;
+static struct block_device devices[FATFS_FS_DRIVER_MOUNT_INFO_MAX];
 static struct { struct block_device *mounted_bd; } fs_driver_mount_info[FATFS_FS_DRIVER_MOUNT_INFO_MAX];
 ''' + cut(fatfs, r'^struct block_device \*fatfs_fs_driver_get_mounted_bd_from_index\(.*?^\}\n') + r'''
 enum { ATA_ID_SECTOTAL_LO = 60, ATA_ID_SECTOTAL_HI, ATA_ID_48BIT_SECTOTAL_LO = 100, ATA_ID_48BIT_SECTOTAL_MI,
@@ -54,9 +54,9 @@ static u64 bdm(int lba48)
 int main(void)
 {
     for (int i = 0; i < FATFS_FS_DRIVER_MOUNT_INFO_MAX; i++)
-        fs_driver_mount_info[i].mounted_bd = &device;
-    assert(fatfs_fs_driver_get_mounted_bd_from_index(0) == &device);
-    assert(fatfs_fs_driver_get_mounted_bd_from_index(FATFS_FS_DRIVER_MOUNT_INFO_MAX - 1) == &device);
+        fs_driver_mount_info[i].mounted_bd = &devices[i];
+    for (int i = 0; i < FATFS_FS_DRIVER_MOUNT_INFO_MAX; i++)
+        assert(fatfs_fs_driver_get_mounted_bd_from_index(i) == &devices[i]);
     assert(fatfs_fs_driver_get_mounted_bd_from_index(FATFS_FS_DRIVER_MOUNT_INFO_MAX) == NULL);
     assert(fatfs_fs_driver_get_mounted_bd_from_index(-1) == NULL);
 
