@@ -226,7 +226,7 @@ struct GSTEXTURE {
     u32 *Mem = nullptr, *Clut = nullptr;
     u32 Vram = 0, VramClut = 0;
     int Width = 64, Height = 64;
-    u8 PSM = 0, ClutPSM = 0, TBW = 0, ClutStorageMode = 0;
+    u8 PSM = 0, ClutPSM = 0, TBW = 0, ClutStorageMode = 0, Delayed = 0;
 };
 struct GSGLOBAL { u32 CurrentPointer; };
 enum ETransferMode { ETM_INLINE, ETM_DIRECT };
@@ -239,9 +239,10 @@ static int uploadCount, inlineUploads, directUploads;
 static u32 textureBytes(int w, int h, int psm) { return (u32)w * (u32)h * (psm == GS_PSM_CT16S ? 2 : 4); }
 static u32 gsKit_texture_size_ee(int w, int h, int psm) { return textureBytes(w, h, psm); }
 static u32 gsKit_texture_size(int w, int h, int psm) { return textureBytes(w, h, psm); }
-static void gsKit_setup_tbw(GSTEXTURE *tex) { tex->TBW = (tex->Width + 63) / 64; }
+static void gsKit_setup_tbw(GSTEXTURE *tex) { tex->TBW = tex->PSM == GS_PSM_T8 ? (tex->Width + 127) / 128 * 2 : (tex->Width + 63) / 64; }
 static void SyncDCache(const void *, const void *) {}
-static void gsKit_texture_send_inline(GSGLOBAL *, u32 *, int, int, u32, u32, u32, u8) { uploadCount++; inlineUploads++; }
+static struct Sent { int w, h; u32 psm, tbw; } sent;
+static void gsKit_texture_send_inline(GSGLOBAL *, u32 *, int w, int h, u32, u32 psm, u32 tbw, u8) { uploadCount++; inlineUploads++; sent = {w, h, psm, tbw}; }
 static void gsKit_texture_send(u32 *, int, int, u32, u32, u32, u8) { uploadCount++; directUploads++; }
 #include "src/gfx/texmanager.cpp"
 void texRelease(void *mem) { free(mem); }
@@ -274,6 +275,17 @@ int main() {
     gsKit_TexManager_bind(&global, &a);
     CHECK(inlineUploads > 0 && directUploads == 0);
     releaseNow(&a);
+
+    // An 8-bit picture from texDecode goes out as whole blocks of 32-bit pixels, the font's texture as it is.
+    reset(1);
+    GSTEXTURE cover = makeTexture(280, 725), font = makeTexture(256, 256);
+    cover.PSM = font.PSM = GS_PSM_T8;
+    cover.Delayed = 1;
+    gsKit_TexManager_bind(&global, &cover);
+    CHECK(sent.w == 144 && sent.h == 368 && sent.psm == GS_PSM_CT32 && sent.tbw == 3);
+    gsKit_TexManager_bind(&global, &font);
+    CHECK(sent.w == 256 && sent.h == 256 && sent.psm == GS_PSM_T8 && sent.tbw == 4);
+    releaseNow(&cover); releaseNow(&font);
 
     // Released pixels outlive the queue being built and the flipped one that is replayed after it.
     reset(1);

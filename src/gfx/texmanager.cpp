@@ -298,7 +298,9 @@ unsigned int gsKit_TexManager_bind(GSGLOBAL *gsGlobal, GSTEXTURE *tex)
         tex->Vram = block->iStart;
         gsKit_setup_tbw(tex);
         SyncDCache(tex->Mem, (u8 *)tex->Mem + tsize);
-        if (__trmode == ETM_INLINE)
+        if (tex->PSM == GS_PSM_T8 && tex->Delayed) // from texDecode, not the font's: see texArrange8
+            gsKit_texture_send_inline(gsGlobal, tex->Mem, (tex->Width + 15) / 16 * 8, (tex->Height + 15) / 16 * 8, tex->Vram, GS_PSM_CT32, tex->TBW / 2, GS_CLUT_TEXTURE);
+        else if (__trmode == ETM_INLINE)
             gsKit_texture_send_inline(gsGlobal, tex->Mem, tex->Width, tex->Height, tex->Vram, tex->PSM, tex->TBW, tex->Clut ? GS_CLUT_TEXTURE : GS_CLUT_NONE);
         else
             gsKit_texture_send(tex->Mem, tex->Width, tex->Height, tex->Vram, tex->PSM, tex->TBW, tex->Clut ? GS_CLUT_TEXTURE : GS_CLUT_NONE);

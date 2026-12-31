@@ -9,6 +9,7 @@
 === Changelog ===
 
 ==== Unreleased ====
+* 1080i and 720p menu: no more freeze with a torn picture, and a page full of covers no longer flickers or leaves some out. In these modes the screen is drawn in parts, and every part gets the covers again; for a page of fourteen that could take longer than a part has. The covers now go to the graphics chip in a form it takes twice as fast, and there are two parts instead of three. The freeze was only in the rolling builds since December 28, not in 1.0.9.
 * Virtual memory cards now reject incompatible geometry, out-of-range pages and erases that would run past the end of a card. In-game transfers keep spare bytes separate from save data and report short or failed Fast I/O. Follow-up reports by Rob1ts (#962-#970).
 * PCSX2 `.pnach` patches: `patch=1`/`3` lines and plain `extended` (`0`/`1`/`2`) writes now apply once when each ELF loads, ELF CRC calculation matches PCSX2 on non-4-byte-aligned ELFs, and sections that write below `0x00100000` are skipped so code caves cannot overwrite the game core (#454).
 * Virtual memory cards (mcemu): out-of-range or unmapped HDD VMC page lookups now fail instead of reading or writing ATA LBA 0, and the FastIO read hook sends IOP data to EE in the right DMA direction while checking EE read errors on FastIO writes. Reported by Rob1ts (#947, #948).
