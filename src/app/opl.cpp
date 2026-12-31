@@ -524,25 +524,11 @@ void initSupport(item_list_t *itemList, int mode, int force_reinit)
         startMode = gMMCEStartMode;
 
     if (startMode) {
+        const int hadVisible = menuHasVisibleItems();
         if (!mod->support) {
             mod->support = itemList;
             mod->support->owner = mod;
             initMenuForListSupport(mod);
-
-            // First-ever tab while the GUI sits on the start menu (fresh/default config, every
-            // mode OFF): take the user TO the new tab, or they stay on the "default interface"
-            // with no visible way to it (#254 follow-up: "Apps section does not appear in the
-            // default interface even if enabled, until a theme is applied" -- the theme apply was
-            // just the thing that returned them to the tab screen). Boot is unaffected:
-            // deferredInit's default-device select queues AFTER this one and wins; multi-mode
-            // enables land on the last registered tab.
-            if (!menuHasRegisteredItems()) {
-                struct gui_update_t *sel = guiOpCreate(GUI_OP_SELECT_MENU);
-                if (sel) {
-                    sel->menu.menu = &mod->menuItem;
-                    guiDeferUpdate(sel);
-                }
-            }
         } else {
             // Re-enable after a prior disable: the support + its menu item already exist (registered on
             // an earlier enable), so the !mod->support branch above -- the ONLY place that sets
@@ -553,6 +539,19 @@ void initSupport(item_list_t *itemList, int mode, int force_reinit)
             // this via bdmNeedsUpdate's per-refresh visibility (and bdmInitDevicesData overrides it on
             // its own path); ETH/UDPFS/APP/FAV/HDD have no such hook, so restore it here.
             mod->menuItem.visible = 1;
+        }
+
+        // First visible tab while the GUI sits on the start menu (fresh/default config, every
+        // mode OFF, or re-enabling after a prior discard left registered tabs hidden): take the
+        // user TO the new tab (#254). Boot is unaffected: deferredInit's default-device select
+        // queues AFTER this one and wins; requireShown drops the op if the tab is discarded first.
+        if (!hadVisible && mod->menuItem.visible) {
+            struct gui_update_t *sel = guiOpCreate(GUI_OP_SELECT_MENU);
+            if (sel) {
+                sel->menu.menu = &mod->menuItem;
+                sel->menu.requireShown = true;
+                guiDeferUpdate(sel);
+            }
         }
 
         if (((force_reinit) && (mod->support->enabled)) || (startMode == START_MODE_AUTO && !mod->support->enabled)) {

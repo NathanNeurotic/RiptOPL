@@ -78,6 +78,10 @@ static u8 gip_init_stage[MAX_PADS];
 static u8 gip_init_attempts[MAX_PADS];
 static volatile u8 gip_rumble_inflight[MAX_PADS];
 static u8 gip_rumble_seq[MAX_PADS];
+// XInput pads before SET_CONFIGURATION (see xinput_configure).
+static u8 xinput_str_buf[MAX_PADS][64] __attribute__((aligned(64)));
+static u8 xinput_str_step[MAX_PADS];
+static u8 xinput_cfg_value[MAX_PADS];
 
 int usb_probe(int devId);
 int usb_connect(int devId);
@@ -88,6 +92,7 @@ static void usb_config_set(int result, int count, void *arg);
 static void gip_config_set(int result, int count, void *arg);
 static void *gip_callback_arg(int pad);
 static void gip_arm(int pad);
+static int xinput_configure(int pad, void *arg);
 
 UsbDriver usb_driver = {NULL, NULL, "ds34usb", usb_probe, usb_connect, usb_disconnect};
 
@@ -414,9 +419,17 @@ int usb_connect(int devId)
 
     ds34pad[pad].status |= DS34USB_STATE_CONNECTED;
 
-    if (UsbSetDeviceConfiguration(ds34pad[pad].controlEndp, config->bConfigurationValue,
-                                  usb_is_event_pad(pad) ? gip_config_set : usb_config_set,
-                                  usb_is_event_pad(pad) ? gip_callback_arg(pad) : (void *)pad) != USB_RC_OK) {
+    int queued;
+    if (ds34pad[pad].type == XINPUT) { // the string descriptors first
+        xinput_cfg_value[pad] = config->bConfigurationValue;
+        xinput_str_step[pad] = 0;
+        queued = xinput_configure(pad, gip_callback_arg(pad));
+    } else {
+        queued = UsbSetDeviceConfiguration(ds34pad[pad].controlEndp, config->bConfigurationValue,
+                                           usb_is_event_pad(pad) ? gip_config_set : usb_config_set,
+                                           usb_is_event_pad(pad) ? gip_callback_arg(pad) : (void *)pad) == USB_RC_OK;
+    }
+    if (!queued) {
         // Nothing will call usb_config_set, so the slot would stay occupied forever.
         SignalSema(ds34pad[pad].sema);
         usb_release(pad);
@@ -677,7 +690,59 @@ static void gip_init_cb(int resultCode, int bytes, void *arg)
         usb_release(pad);
 }
 
-// XInput pads. XInput clones want a vendor control read before they report (xpad.c's "magic message");
+// XInput pads. PCs read a device's string descriptors before they configure it, and the 8BitDo Ultimate C
+// 2.4G receiver (2dc8:3106) relies on that: it never answers a SET_CONFIGURATION sent without them. One
+// request at a time; one that is refused or fails is skipped.
+static const u16 xinput_str_req[] = {0x0300, 0x0302, 0x0301, 0x0303}; // languages, product, manufacturer, serial
+
+static void xinput_str_cb(int resultCode, int bytes, void *arg)
+{
+    int state;
+    (void)resultCode;
+    (void)bytes;
+
+    CpuSuspendIntr(&state);
+    int pad = gip_callback_pad(arg);
+    CpuResumeIntr(state);
+    if (pad < 0) // disconnected meanwhile
+        return;
+    if (!xinput_configure(pad, arg))
+        usb_release(pad);
+}
+
+// Queues the next string descriptor, or SET_CONFIGURATION after the last one.
+// Returns 1 if a request was queued or the token became stale; 0 if nothing could be queued for the live slot.
+static int xinput_configure(int pad, void *arg)
+{
+    int state;
+    for (;;) {
+        CpuSuspendIntr(&state);
+        if (gip_callback_pad(arg) != pad) {
+            CpuResumeIntr(state);
+            return 1; // disconnected meanwhile: leave any replacement untouched
+        }
+        const int step = xinput_str_step[pad];
+        const int endpoint = ds34pad[pad].controlEndp;
+        const u8 cfg = xinput_cfg_value[pad];
+        if (step < (int)(sizeof(xinput_str_req) / sizeof(xinput_str_req[0]))) {
+            xinput_str_step[pad] = step + 1;
+            CpuResumeIntr(state);
+            if (UsbControlTransfer(endpoint, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, xinput_str_req[step],
+                                   step ? 0x0409 : 0, sizeof(xinput_str_buf[pad]), xinput_str_buf[pad], xinput_str_cb, arg) == USB_RC_OK)
+                return 1;
+            continue;
+        }
+        CpuResumeIntr(state);
+        if (UsbSetDeviceConfiguration(endpoint, cfg, gip_config_set, arg) == USB_RC_OK)
+            return 1;
+        CpuSuspendIntr(&state);
+        const int stillLive = (gip_callback_pad(arg) == pad);
+        CpuResumeIntr(state);
+        return stillLive ? 0 : 1;
+    }
+}
+
+// Once configured: XInput clones want a vendor control read before they report (xpad.c's "magic message");
 // the LED packet then lights the player number. A Microsoft pad needs neither, so their results do not
 // matter: the pad runs once the LED packet completes, or at once if it could not be queued.
 static u8 xinput_magic_buf[MAX_PADS][20] __attribute__((aligned(64)));
