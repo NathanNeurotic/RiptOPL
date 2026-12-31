@@ -61,12 +61,14 @@ Every other button is unchanged, including **R3 = toggle Favorite**. While the G
 
 Hold **L1** or **R1** in a list sorted by title and a row of letters comes up: only those your titles start with, **#** for
 digits and signs, **/** for folders and **\*** for the games played last. The selection runs back (L1) or on (R1) while you
-hold the button, at the [Scrolling Speed](SETTINGS.md#controller) of the lists; **Left / Right** stops it and picks a letter. Let go, and the list jumps to the first title of that letter;
+hold the button, at the [Scrolling Speed](SETTINGS.md#controller) of the lists. **Left / Right** stops it and moves one letter,
+or runs on while held. Let go of L1 or R1, and the list jumps to the first title of that letter;
 on the letter it started from, it stays where it is. A tag in front, such as the `[APP]` of an app, does not count. The list
 is sorted by tag first, so the letters start again with each tag.
 
 Turn on **Letter Menu Stays Open** under **Settings → Controller** to keep the letters on screen after releasing
-L1 or R1. Choose a letter with **L1 / R1** or **Left / Right**. Confirm jumps to it. Cancel closes the menu.
+L1 or R1. **L1 / R1** and **Left / Right** move one letter at a press and run on while held. Confirm jumps to the letter.
+Cancel closes the menu.
 
 It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, or with a single
 letter, a held L1 or R1 keeps turning pages.
