@@ -33,6 +33,10 @@ int part_connect_gpt(struct block_device *bd)
 
     M_DEBUG("%s\n", __func__);
 
+    // Filter out sub-devices (matching part_connect_mbr).
+    if (bd->sectorOffset != 0 || bd->parNr != 0)
+        return -1;
+
     pGptHeader = (gpt_partition_table_header *)buffer;
     pGptPartitionEntry = (gpt_partition_table_entry *)(buffer + 512);
 
@@ -115,7 +119,9 @@ int part_connect_gpt(struct block_device *bd)
                 }
 
                 // Perform some sanity checks on the partition.
-                if (pGptPartitionEntry[x].first_lba < pGptHeader->first_lba || pGptPartitionEntry[x].last_lba > pGptHeader->last_lba) {
+                if (pGptPartitionEntry[x].first_lba < pGptHeader->first_lba ||
+                    pGptPartitionEntry[x].last_lba > pGptHeader->last_lba ||
+                    pGptPartitionEntry[x].last_lba < pGptPartitionEntry[x].first_lba) {
                     // Partition entry data appears to be corrupt.
                     M_DEBUG("Partition entry %u appears to be corrupt (lba bounds incorrect)\n", i);
                     continue;
