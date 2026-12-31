@@ -16,7 +16,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 failures = []
 
-# Ember 0.81's README: the values of each key, and whether a game's own settings.txt is read for it too.
+# Ember 0.812's README: the values of each key, and whether a game's own settings.txt is read for it too.
 EMBER_KEYS = {
     'display': (('480', '240', '480p'), False),
     'deinterlace': (('blend', 'weave', 'progressive'), True),
