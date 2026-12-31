@@ -12,6 +12,7 @@
 #include "include/cfgtitle.h"
 #include "include/plasma.h"
 #include "include/gui.h"
+#include "include/guiscreens.h"
 #include "include/cuesupport.h"
 #include "include/guiint.h"
 #include "include/diaint.h"
@@ -403,6 +404,7 @@ static void guiApplyAllGamesChange(void)
             struct gui_update_t *sel = guiOpCreate(GUI_OP_SELECT_MENU);
             if (sel != NULL) {
                 sel->menu.menu = &fav->menuItem;
+                sel->menu.requireShown = true;
                 guiDeferUpdate(sel);
             }
         }
@@ -3836,6 +3838,8 @@ void SettingsShell::readSourceState(SourceState *state)
 void SettingsShell::captureSourceState()
 {
     readSourceState(&sourceState_);
+    priorSelectedMenuItem_ = menuSelectedItem();
+    enteredFromStartMenu_ = gScreens.onStartMenu() ? 1 : 0;
 }
 
 bool SettingsShell::sourceStateChanged()
@@ -3903,6 +3907,11 @@ void SettingsShell::restoreSourceState()
         guiRefreshCfgTitles();
     else if (gAllGames)
         loadFavourites(); // a source switched Off or on: All Games drops or gathers its rows
+    guiCancelDeferredSelectMenu();
+    guiLock();
+    guiExecDeferredOps();
+    menuReconcileSelectionAfterSourceRestore(priorSelectedMenuItem_, enteredFromStartMenu_);
+    guiUnlock();
 }
 
 int guiSettingsRunPage(int page)

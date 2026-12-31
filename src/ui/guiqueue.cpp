@@ -51,3 +51,25 @@ void DeferredOpQueue::drain(void (*apply)(struct gui_update_t *))
     }
     tail_ = NULL;
 }
+
+void DeferredOpQueue::cancel(gui_op_type_t type)
+{
+    raii::SemaLock lock(sema_);
+    gui_update_t *prev = NULL;
+    gui_update_t *cur = head_;
+    while (cur) {
+        gui_update_t *next = cur->next;
+        if (cur->type == type) {
+            if (prev)
+                prev->next = next;
+            else
+                head_ = next;
+            if (tail_ == cur)
+                tail_ = prev;
+            free(cur);
+        } else {
+            prev = cur;
+        }
+        cur = next;
+    }
+}

@@ -45,6 +45,7 @@ public:
     // Deferred ops: queued from any thread, applied by the GUI thread once a frame.
     int defer(struct gui_update_t *op);
     void execDeferred();
+    void cancelDeferred(gui_op_type_t type);
     // The boot's deferred ops have all run.
     bool initComplete() const { return initComplete_; }
 

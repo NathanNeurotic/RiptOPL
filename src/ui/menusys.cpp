@@ -26,6 +26,7 @@
 #include "include/themes.h"
 #include "include/pad.h"
 #include "include/gui.h"
+#include "include/guiscreens.h"
 #include "include/coverglide.h"
 #include "include/guigame.h"
 #include "include/guiint.h" // gGuiScreenWidth, gGuiScreenHeight -- the launch cover
@@ -2124,6 +2125,34 @@ void menuResetPageStarts(void)
 int menuHasRegisteredItems(void)
 {
     return menu != NULL;
+}
+
+int menuHasVisibleItems(void)
+{
+    for (menu_list_t *cur = menu; cur != NULL; cur = cur->next) {
+        if (cur->item != NULL && menuItemShown(cur->item))
+            return 1;
+    }
+    return 0;
+}
+
+menu_item_t *menuSelectedItem(void)
+{
+    return selected_item != NULL ? selected_item->item : NULL;
+}
+
+void menuReconcileSelectionAfterSourceRestore(menu_item_t *priorSelected, int enteredFromStartMenu)
+{
+    if (!menuHasVisibleItems()) {
+        gScreens.setCurrent(GUI_SCREEN_MENU);
+        return;
+    }
+    if (priorSelected != NULL && menuItemShown(priorSelected))
+        menuSetSelectedItem(priorSelected);
+    else if (selected_item == NULL || selected_item->item == NULL || !menuItemShown(selected_item->item))
+        refreshMenuPosition();
+    if (enteredFromStartMenu)
+        gScreens.setCurrent(GUI_SCREEN_MENU);
 }
 
 static submenu_list_t *submenuAllocItem(int icon_id, char *text, int id, int text_id)
