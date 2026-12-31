@@ -254,7 +254,8 @@ int BdmBoot::resolveLiteralMassSlot(int slot, int *ioBdmType,
 //   - launch-binding identities (usb0:/ilink0:/sd0:/mx4sio0:/sdc0:/ata0:) -- device names with no
 //     filesystem OPL reads; remapped to the SAME device's massN: mount.
 //   - massN: -- an explicit filesystem slot. It is identified through THAT slot's driver/device ioctls
-//     after the required transport registers it; it is never renumbered by probing other devices.
+//     after the required transport registers it, and replaced only by the one slot that holds the
+//     booted ELF when it does not (see movedBootSlot).
 //   - mass: -- a legacy unspecified filesystem token, which has no literal slot and retains the
 //     broader boot-ELF proof below.
 // elfName (argv[0]'s basename; may be empty for a getcwd()-derived boot dir) anchors the verification:

@@ -2594,7 +2594,7 @@ static void _saveConfig()
     }
 
     // Boot-device save retry: ask the same concrete BDM identity to register once more, then retry
-    // the write. A literal massN: remains that exact slot and is never replaced by another device;
+    // the write. A literal massN: once identified remains that slot, never replaced by another device;
     // a typed launch alias may still rewrite to its verified mount. If the boot device is gone the
     // save fails visibly instead of scattering settings elsewhere.
     if (lscret <= 0 && gBootDir[0] != '\0' && gBootHomeBdm) {
