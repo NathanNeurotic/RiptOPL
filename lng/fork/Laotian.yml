@@ -1235,6 +1235,7 @@ translations:
   EMBER_SHADING_24D: "24-bit (ມືດ)"
   EMBER_MEMORY_CARD: "Memory card ຂອງ Ember"
   HINT_EMBER_MEMORY_CARD: "ບ່ອນທີ່ເກມ PS1 ບັນທຶກ. VMC: ໄຟລ໌ card ໃນໂຟນເດີເກມ. PS2: ບັນທຶກ PS1 ໃນ memory card PS2 ຂອງທ່ານ. PS1: memory card PS1 ໃນຊ່ອງສຽບ. MMCE: card PS1 ຂອງເກມນັ້ນໃນ MMCE ໂໝດ PS2. ຕ້ອງການ Ember 0.81."
+  EMBER_MMCE_CARD: "Memory card ຂອງ Ember ຕັ້ງເປັນ MMCE. ໃຊ້ບໍ່ໄດ້ກັບເກມທີ່ຢູ່ໃນ MMCE ເອງ. ເລືອກ VMC, PS1 ຫຼື PS2."
   EMBER_MENU: "ເມນູ Ember"
   HINT_EMBER_MENU: "ປຸ່ມທີ່ເປີດເມນູຂອງ Ember ໃນເກມ. ເປີດ: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+ຂວາ, ສຳລັບເກມທີ່ໃຊ້ປຸ່ມອື່ນເອງ. ປິດ: ບໍ່ມີເມນູ, ບໍ່ມີ Exit Game."
   EMBER_EXIT_PATH: "Ember IGR path"

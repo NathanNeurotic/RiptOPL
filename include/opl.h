@@ -279,6 +279,7 @@ extern int gListCfgText;
 // emberSettings (cuesupport.cpp) has each one's key and values; see docs/EMBER-INTEGRATION-PLAN.md, Part 10.
 #define EMBER_SETTING_UNSET -1
 #define EMBER_DISPLAY_480P  3 // gEmberSettings[EMBER_DISPLAY]; the older ember_display key only knew 1 and 2
+#define EMBER_CARD_MMCE     4 // gEmberSettings[EMBER_MEMORY_CARD]
 enum {
     EMBER_DISPLAY = 0,
     EMBER_DEINTERLACE,

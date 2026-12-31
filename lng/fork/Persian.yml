@@ -1396,6 +1396,7 @@ translations:
   EMBER_SHADING_24D: "24 بیتی (تیره)"
   EMBER_MEMORY_CARD: "کارت‌های حافظه Ember"
   HINT_EMBER_MEMORY_CARD: "جای ذخیره بازی‌های PS1. ‏VMC: فایل‌های کارت در پوشه بازی. ‏PS2: ذخیره‌های PS1 روی کارت‌های PS2 شما. ‏PS1: کارت‌های PS1 در درگاه‌ها. ‏MMCE: کارت PS1 خود بازی روی MMCE در حالت PS2. به Ember 0.81 نیاز دارد."
+  EMBER_MMCE_CARD: "کارت‌های حافظه Ember روی MMCE تنظیم شده است. این برای بازی‌ای که روی خود MMCE است کار نمی‌کند. VMC، PS1 یا PS2 را انتخاب کنید."
   EMBER_MENU: "منوی Ember"
   HINT_EMBER_MENU: "دکمه‌هایی که منوی Ember را در بازی باز می‌کنند. روشن: L1+L2+R1+R2+SELECT+START. ‏Alt ‏(Ember 0.81): ‏L2+R2+START+راست، برای بازی‌ای که خودش از دیگری استفاده می‌کند. خاموش: بدون منو، پس بدون Exit Game."
   EMBER_EXIT_PATH: "مسیر IGR در Ember"

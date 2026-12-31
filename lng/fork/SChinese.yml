@@ -1163,6 +1163,7 @@ translations:
   EMBER_SHADING_24D: "24 位（偏暗）"
   EMBER_MEMORY_CARD: "Ember 记忆卡"
   HINT_EMBER_MEMORY_CARD: "PS1 游戏的存档位置。VMC：游戏文件夹中的卡文件。PS2：PS2 记忆卡上的 PS1 存档。PS1：插槽中的 PS1 记忆卡。MMCE：处于 PS2 模式的 MMCE 上该游戏自己的 PS1 卡。需要 Ember 0.81。"
+  EMBER_MMCE_CARD: "Ember 记忆卡设为 MMCE。游戏存放在 MMCE 本身时无法使用。请选择 VMC、PS1 或 PS2。"
   EMBER_MENU: "Ember 菜单"
   HINT_EMBER_MENU: "在游戏中打开 Ember 菜单的按键。开启：L1+L2+R1+R2+SELECT+START。Alt（Ember 0.81）：L2+R2+START+右，适合自己会用到另一组合的游戏。关闭：没有菜单，也就没有 Exit Game。"
   EMBER_EXIT_PATH: "Ember IGR路径"

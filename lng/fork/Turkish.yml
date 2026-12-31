@@ -1167,6 +1167,7 @@ translations:
   EMBER_SHADING_24D: "24 bit (koyu)"
   EMBER_MEMORY_CARD: "Ember hafıza kartları"
   HINT_EMBER_MEMORY_CARD: "PS1 oyunları nereye kaydeder. VMC: oyunun klasöründeki kart dosyaları. PS2: PS2 hafıza kartlarındaki PS1 kayıtları. PS1: yuvalardaki PS1 hafıza kartları. MMCE: PS2 modundaki bir MMCE'de oyunun kendi PS1 kartı. Ember 0.81 gerekir."
+  EMBER_MMCE_CARD: "Ember hafıza kartları MMCE olarak ayarlı. MMCE'nin kendisindeki bir oyunda bu çalışmaz. VMC, PS1 veya PS2 seçin."
   EMBER_MENU: "Ember menüsü"
   HINT_EMBER_MENU: "Oyunda Ember menüsünü açan tuşlar. Açık: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Sağ, diğerlerini kendisi kullanan oyun için. Kapalı: menü yok, yani Exit Game de yok."
   EMBER_EXIT_PATH: "Ember IGR yolu"
