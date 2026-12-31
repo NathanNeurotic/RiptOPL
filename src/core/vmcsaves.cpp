@@ -437,6 +437,12 @@ static int vsReadIn(vs_vmc_t *v, const vs_ent_t *dir, const char *name, void *bu
     return -1;
 }
 
+// A name a card folder or file may take: 1 to 32 bytes, no '/', not "." or ".."
+static int vsNameOk(const char *name)
+{
+    return name[0] != '\0' && strlen(name) <= 32 && strchr(name, '/') == NULL && strcmp(name, ".") && strcmp(name, "..");
+}
+
 static int vsLoadVmc(vs_save_t *s, const char *image, const char *name)
 {
     vs_vmc_t v;
@@ -467,6 +473,10 @@ static int vsLoadVmc(vs_save_t *s, const char *image, const char *name)
         }
         f = &s->files[s->count];
         snprintf(f->name, sizeof(f->name), "%.32s", e.name);
+        if (!vsNameOk(f->name)) { // "../x" would leave the folder an export makes
+            vsClose(&v);
+            return vsFail(VMCSAVES_ERR_NAME);
+        }
         f->size = e.length;
         memcpy(f->created, e.created, 8);
         memcpy(f->modified, e.modified, 8);
@@ -766,12 +776,6 @@ static int vsPsuHead(int fd, vs_ent_t *e)
     if (read(fd, e, ENT_SIZE) != ENT_SIZE)
         return 0;
     return (e->mode & MC_DIR) && e->length >= 2 && e->length <= DIR_MAX && e->name[0] != '\0';
-}
-
-// A name a card folder or file may take: 1 to 32 bytes, no '/', not "." or ".."
-static int vsNameOk(const char *name)
-{
-    return name[0] != '\0' && strlen(name) <= 32 && strchr(name, '/') == NULL && strcmp(name, ".") && strcmp(name, "..");
 }
 
 // The "." or ".." entry that follows a PSU's folder entry: a folder with that name
