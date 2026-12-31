@@ -118,9 +118,7 @@ int sysNeutrinoArgsPreflight(const char *driver, const char *path, const char *s
 // "<POPS>/<prefix><name>.ELF" token. Caller deinit()s with UNMOUNT_EXCEPTION first.
 #ifdef __cplusplus
 void sysLaunchPopstarter(const char *popstarterElf, const char *selector, int resetIop = 0);
-#endif
 
-#ifdef __cplusplus
 // Launch an external ember.elf for a PS1 CUE title (the second PS1 core; see include/cuesupport.h).
 //   emberElf   full path of ember.elf. It is ALSO the target's argv[0], and that is load-bearing:
 //              ps2sdk's __init_cwd derives Ember's working directory from argv[0], so everything
