@@ -346,11 +346,11 @@ int main(void)
     assert(strings == 6 && configs == 1);
     // A disconnect during a refused descriptor stops further submits and does not release the replacement.
     void *live_arg = gip_callback_arg(P);
-    int cfg_before = configs, rel_before = release_count;
+    int str_before = strings, cfg_before = configs, rel_before = release_count;
     skip_string = 0;
     on_str_refuse = bump_p_generation;
     xinput_str_step[P] = 0;
-    assert(xinput_configure(P, live_arg) && configs == cfg_before && release_count == rel_before);
+    assert(xinput_configure(P, live_arg) && strings == str_before && configs == cfg_before && release_count == rel_before);
 
     refuse = 1; // nothing can be queued: the slot is released
     xinput_str_step[P] = 0;
