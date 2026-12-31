@@ -332,8 +332,15 @@ static char *prepare_path(int unit, const char *path, char *full_path, int max_p
     const char *p, *p2;
     int i;
 
+    if (max_path < 3) {
+        if (max_path > 0)
+            full_path[0] = '\0';
+        return full_path;
+    }
+
     // Reserve space for 2 backslashes and a NULL.
     strncpy(full_path, smb_curdir[unit], max_path - 3);
+    full_path[max_path - 3] = '\0';
     strcat(full_path, "\\");
 
     // Skip all leading slashes and backslashes.
@@ -394,7 +401,8 @@ int smb_open(iop_file_t *f, const char *filename, int flags, int mode)
                 fh->filesize = 0;
             else if (fh->mode & O_APPEND)
                 fh->position = filesize;
-            strncpy(fh->name, path, SMB_NAME_MAX);
+            strncpy(fh->name, path, SMB_NAME_MAX - 1);
+            fh->name[SMB_NAME_MAX - 1] = '\0';
             r = 0;
         }
     } else
@@ -754,8 +762,10 @@ int smb_dopen(iop_file_t *f, const char *dirname)
         fh->filesize = 0;
         fh->position = 0;
 
-        strncpy(fh->name, path, 255);
-        if (fh->name[strlen(fh->name) - 1] != '\\')
+        strncpy(fh->name, path, SMB_NAME_MAX - 3);
+        fh->name[SMB_NAME_MAX - 3] = '\0';
+        size_t name_len = strlen(fh->name);
+        if (name_len == 0 || fh->name[name_len - 1] != '\\')
             strcat(fh->name, "\\");
         strcat(fh->name, "*");
 
@@ -837,7 +847,8 @@ int smb_dread(iop_file_t *f, iox_dirent_t *dirent)
         fh->dir_left--;
     }
     smb_statFiller(&info->fileInfo, &dirent->stat);
-    strncpy(dirent->name, info->FileName, SMB_NAME_MAX);
+    strncpy(dirent->name, info->FileName, SMB_NAME_MAX - 1);
+    dirent->name[SMB_NAME_MAX - 1] = '\0';
     r = 1;
 
 io_unlock:
