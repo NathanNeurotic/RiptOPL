@@ -1374,17 +1374,15 @@ static int ata_init_devices(ata_devinfo_t *devinfo)
 
         /* Save the total sector counts before we overwrite ata_param with the value of Sony identify drive command. */
         total_sectors_nonlba48 = (ata_param[ATA_ID_SECTOTAL_HI] << 16) | ata_param[ATA_ID_SECTOTAL_LO];
-        if (ata_param[ATA_ID_48BIT_SECTOTAL_UI] || ata_param[ATA_ID_48BIT_SECTOTAL_HI]) {
+        if (ata_param[ATA_ID_48BIT_SECTOTAL_HI]) {
             total_sectors_lba48 = 0xffffffff;
         } else {
             total_sectors_lba48 = (ata_param[ATA_ID_48BIT_SECTOTAL_MI] << 16) | ata_param[ATA_ID_48BIT_SECTOTAL_LO];
         }
 #ifdef ATA_ENABLE_BDM
-        u64 total_sectors_lba48_64 =
-            ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_UI] << 48) |
-            ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_HI] << 32) |
-            ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_MI] << 16) |
-            (u64)ata_param[ATA_ID_48BIT_SECTOTAL_LO];
+        /* FORK: BDM takes the full 48-bit count. The SDK adds word 103, which LBA48 never uses and an adapter may fill with text (#870). */
+        u64 total_sectors_lba48_64 = ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_HI] << 32) |
+                                     ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_MI] << 16) | ata_param[ATA_ID_48BIT_SECTOTAL_LO];
 #endif
 
         devinfo[i].security_status = ata_param[ATA_ID_SECURITY_STATUS];
