@@ -421,8 +421,7 @@ static void _forgetAll(void)
         block->tex = NULL;
         block->allocated = 0;
         block->protectUntil = 0;
-    }
-    _blockMergeFree(__head);
+    } // the next _blockAlloc joins them
 }
 
 void gsKit_TexManager_commitFrame(int completed)
