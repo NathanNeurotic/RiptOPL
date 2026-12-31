@@ -96,6 +96,10 @@ def apply_configuration(config, configuration):
         add(main, "embed_irx", "ioptrap", "ppctty" if uart else "udptty")
         # UART resolves the native ppctty driver from sdk-world v2026.10.12.2+.
         if not uart:
+            # Only here: UDPTTY's port is xeRAbora's too, which takes every line of text for a console.
+            for name in ("smap_udpbd", "udpfs_ministack"):
+                add(targets[name], "sources", f"modules/network/{name}/src/udptty.c")
+                add(targets[name], "defines", "UDPTTY")
             config["targets"].append({
                 "name": "ps2link", "type": "iop",
                 "sources": [f"modules/debug/ps2link/{name}.c" for name in

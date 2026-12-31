@@ -62,7 +62,9 @@ int _start(int argc, char *argv[])
        received frames between it and the game's own stack. */
     smap_set_host_ip(ms_ip_get_ip());
 
+#ifdef UDPTTY
     udptty_init();
+#endif
 
     if (RegisterLibraryEntries(&_exp_mstack) != 0) {
         M_DEBUG("module already loaded\n");
