@@ -318,7 +318,7 @@ public:
         // GSM now.
         config->EnableGSMOp = !discMode && GetGSMEnabled();
         if (config->EnableGSMOp) {
-            PrepareGSM(NULL, &gsm_config);
+            PrepareGSM(&gsm_config);
             config->GsmConfig.interlace = gsm_config.interlace;
             config->GsmConfig.mode = gsm_config.mode;
             config->GsmConfig.ffmd = gsm_config.ffmd;
