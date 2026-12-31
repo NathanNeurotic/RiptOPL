@@ -93,6 +93,10 @@ int main(void)
     neutrinoArgsParse("-dev9=hide -dev9=custom -log=file", &args);
     if (args.dev9 != 1 || args.logUdp != 0 || strcmp(args.extra, "-dev9=custom -log=file")) return 15;
     if (!neutrinoArgsAssemble(&args, output, sizeof(output)) || strcmp(output, "-dev9=hide -dev9=custom -log=file")) return 16;
+    // -dev9=online (a Neutrino with online play) is a choice of the same row.
+    neutrinoArgsParse("-dev9=online -bsdfs=no", &args);
+    if (args.dev9 != 3 || strcmp(args.extra, "-bsdfs=no")) return 17;
+    if (!neutrinoArgsAssemble(&args, output, sizeof(output)) || strcmp(output, "-dev9=online -bsdfs=no")) return 18;
     return 0;
 }
 """
@@ -104,4 +108,10 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Werror", "-o", str(binary), str(program)], check=True)
     subprocess.run([str(binary)], check=True)
 
-print("neutrino args editor: long value round-trip, flag order, and overflow rejection OK")
+# The row offers every value the parser knows, in the parser's order.
+page = (root / "src/ui/guisettings.cpp").read_text(encoding="utf-8")
+names = re.search(r"\*neutrinoDev9Names\[\] = \{(.*?), NULL\};", page).group(1)
+values = re.findall(r'"-dev9=(\w+)"\) == 0', function("neutrinoArgsParse"))
+assert re.findall(r"_l\(_STR_(\w+)\)", names) == ["DEFAULT"] + ["NARGS_DEV9_" + value.upper() for value in values], names
+
+print("neutrino args editor: long value round-trip, flag order, DEV9 values, and overflow rejection OK")

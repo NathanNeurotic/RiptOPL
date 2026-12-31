@@ -235,7 +235,7 @@ read reports success — never block a launch on a failed probe.
 | USB / MX4SIO / iLink / exFAT-ATA (BDM) | `massN:/` — the device **root**, not `gBDMPrefix` |
 | MMCE | `mmceN:/` |
 | SMB / ETH | the share root |
-| APA / PFS HDD | `hdd0:__.EMBER[0-9]?` — a partition of its own, mounted on `pfs0:` and **kept mounted** across the handoff. Self-contained: `EMBER/ember.elf`, `EMBER/bios.bin` and `EMBER/games/` all start at the partition root. |
+| APA / PFS HDD | `hdd0:__.EMBER[0-9]?` — a partition of its own, mounted on `pfs0:` and **kept mounted** across the handoff. Self-contained: `ember.elf`, `bios.bin` and `games/` sit at the partition root (Ember's own layout), or in an `EMBER/` folder there; the folder wins when both exist. |
 | UDPFS Files | the served filesystem root (`udpfs:`); PS1 enumeration is Ember-only |
 | UDPFS IMG / UDPBD | the live `massN:` network block-device root; PS1 enumeration is Ember-only |
 
@@ -919,6 +919,10 @@ so new values go at the end. `exit path` is free text and handled beside the tab
   touched. Changing it back to Default stores 0, and the next launch removes the line. Out-of-range values load as unset.
 * On a game's page, Default means inherit the global value. Only the rows changed there are stored.
 * Ember takes the last of `exit path`, `exit_path` and `exitpath`, so writing or clearing the path removes all three.
+* Ember opens the exit path as it stands and mounts nothing, so `hdd0:<partition>:pfs:/<file>` never opens there, in 0.80
+  and 0.81 alike. For a path set in RiptOPL on an APA partition, `settings.txt` gets `pfs1:/<file>`, and RiptOPL leaves
+  that partition mounted on `pfs1:`, read-only, when it starts Ember. The same path written into `settings.txt` by hand
+  ends in the PS2 browser.
 * 480p asks first, because composite shows no picture. Changing Shading, Dithering, Timing or Controller for every game
   shows a warning, because some games cannot take them.
 * The old `ember_display` key is migrated once and dropped.

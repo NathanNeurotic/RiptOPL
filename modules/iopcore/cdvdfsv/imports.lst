@@ -19,17 +19,8 @@ I_sceCdBreak
 I_sceCdGetReadPos
 I_sceGetFsvRbuf
 I_sceCdSC
-I_sceCdStInit
-I_sceCdStRead
-I_sceCdStSeek
-I_sceCdStStart
-I_sceCdStStat
-I_sceCdStStop
-I_sceCdStPause
-I_sceCdStResume
 I_sceCdPowerOff
 I_sceCdMmode
-I_sceCdStSeekF
 I_sceCdReadDiskID
 I_sceCdReadGUID
 I_sceCdSetTimeout
@@ -37,6 +28,10 @@ I_sceCdReadModelID
 I_sceCdReadDvdDualInfo
 I_sceCdLayerSearchFile
 cdvdman_IMPORTS_end
+
+cdvdstm_IMPORTS_start
+I_cdvdman_StreamEE
+cdvdstm_IMPORTS_end
 
 intrman_IMPORTS_start
 I_CpuSuspendIntr

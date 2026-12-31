@@ -76,9 +76,10 @@ public:
     // Index of the VCD whose basename matches vcdName in the current vcdGames list, or -1
     // (was hddFindVcdByName).
     int findVcdByName(const char *vcdName);
-    // Rename a PS1 row within its partition (was hddRenameVcd); PP.* one-game labels are APA
-    // metadata and only get the "unsupported" message.
-    void renameVcd(int id, const char *newName);
+    // A PS1 row that renameVcd can rename: an Ember folder or a loose VCD, not a one-game PP.* install.
+    bool vcdRenames(int id) const;
+    // Rename a PS1 row within its partition (was hddRenameVcd). 0, or the text (_STR_*) that says why not.
+    int renameVcd(int id, const char *newName);
 
     // ---- launch teardown pieces owned by the support stack (HddSource::cleanUp/shutdown) ---
     // The hddSupportModulesLoaded block of cleanUp (was part of HddSource::cleanUp): PDIOC_CLOSEALL

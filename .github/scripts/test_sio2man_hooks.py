@@ -115,8 +115,6 @@ typedef struct _MemoryCard {
     int wroff;
     u8 *dbufp;
     u8 *cbufp;
-    int rcoff;
-    int wcoff;
     int tcode;
     McSpec cspec;
     int flags;
@@ -148,6 +146,8 @@ static Sio2McProc pSio2man25[2], pSio2man51[2];
 static Sio2McProc2 psio2_mc_transfer_init[2], psio2_transfer_reset[2];
 static void (*pSio2man67)(void);
 static int sio2TransferVersion = 0;
+static u32 SIO2CMD[16], SIO2CTRL;
+#define dmac_request(channel, addr, size, count, dir) ((void)(dir), 77)
 
 static u32 g_stat6c_check = 0;
 static u32 *hookSio2man67(void) {
@@ -165,7 +165,7 @@ static void SioResponse(MemoryCard *mcd, void *buf, int length) {
 }
 static int GetInt(void *ptr) {
     u8 *p = (u8 *)ptr;
-    return p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+    return p[0] | (p[1] << 8) | (p[2] << 16) | ((u32)p[3] << 24);
 }
 static u32 CalculateEDC(u8 *buf, u32 size) {
     u32 x = 0;
@@ -346,6 +346,22 @@ int main(void) {
     assert(g_v1_reset_calls == 0 && g_v1_init_calls == 0);
     assert(pkt.iostatus == 0x1100);
 
+    /* mc2_s1 sets up input then output. Only the most recent input belongs to the pair. */
+    u8 abandoned[4] = {0x81, 0x26};
+    SIO2CMD[0] = pkt.ctrl[0];
+    assert(!hookDmac_request(12, rx_buf, 1, 1, 0));
+    assert(hookDmac_request(11, abandoned, 1, 1, 1));
+    assert(hookDmac_request(11, cmd_mc, 1, 1, 1));
+    assert(hookDmac_request(12, rx_buf, 1, 1, 0) && pending_status == 0x1000);
+    assert(!hookDmac_request(12, rx_buf, 1, 1, 0));
+    assert(hookDmac_request(11, abandoned, 1, 1, 1));
+    assert(hookDmac_request(12, rx_buf, 1, 1, 0) && (pending_status & 0xf000) == 0xd000);
+    assert(hookDmac_request(11, cmd_mc, 1, 1, 1));
+    SIO2CMD[0] |= 1; /* a real card takes over */
+    assert(hookDmac_request(11, cmd_mc, 1, 1, 1) == 77);
+    SIO2CMD[0] &= ~1u;
+    assert(!hookDmac_request(12, rx_buf, 1, 1, 0));
+
     /* Verify ROM sio2man case where entry 25 and 49 alias the same function */
     void *rom_v1_exp[56];
     init_table(rom_v1_exp, 52);
@@ -398,6 +414,7 @@ def run_host_harness() -> None:
             extract_function(mcemu_text, "static void sio2McLock("),
             extract_function(mcemu_text, "void hookSio2man("),
             extract_function(mcemu_text, "void Sio2McEmu("),
+            mcemu_text[mcemu_text.index("static Sio2Packet temp_packet"):mcemu_text.index("void hookDmac_transfer(u32 channel)\n{")],
         ]
     )
 

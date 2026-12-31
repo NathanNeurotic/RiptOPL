@@ -221,7 +221,7 @@ LEGS = (
     ('src/sources/mmcesupport.cpp', 'void MmceSource::launchCue(', 'ps1Root'),
     ('src/sources/ethsupport.cpp', 'void EthSource::launchCue(', 'gEthSupport.ps1Prefix()'),
     ('src/sources/udpfssupport.cpp', 'void UdpfsSource::launchCue(', 'udpfsPrefix'),
-    ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', '"pfs0:/"'),
+    ('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(', 'root'),
 )
 for path, signature, prefix in LEGS:
     body = function(path, signature)
@@ -231,7 +231,8 @@ for path, signature, prefix in LEGS:
     assert body.index('cueResolveEmberBios(') < at, (path, 'after the BIOS check')
     for later in ('cueApplySettings(', 'cueGameHasImage(', 'deinit('):
         assert at < body.index(later), (path, 'before', later)
-    assert 'sysLaunchEmber(emberElf, launchName);' in body, (path, 'copied argument')
+    extra = ', exitOnPfs0' if path.endswith('hddsupport.cpp') else ''
+    assert f'sysLaunchEmber(emberElf, launchName{extra});' in body, (path, 'copied argument')
     assert 'snprintf(launchName' not in body, (path, 'preflight owns the copy')
 hdd = function('src/sources/hddsupport.cpp', 'static void hddDoLaunchEmber(')
 cancel = hdd[hdd.index('if (!cuePrepareLaunch('):]

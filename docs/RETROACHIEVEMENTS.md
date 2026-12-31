@@ -186,7 +186,8 @@ and an ELF-only update does not install this runtime: copy the RA kit's whole `n
 `neutrino/RA-EDITION-NEUTRINO.txt` labels it and names the Neutrino it is built on. Up to RiptOPL 1.0.9 the kits
 had NULD's own releases, last v1.5.2, which are built on a development version after v1.8.0. Newer kits are on
 v1.9.0-beta6, with a build of NULD's source that includes [NULD pull request 93](https://github.com/danielnuld/nuld/pull/93).
-NULD's own releases follow again once they are on that version. Cheats work, and its in-game reset is switched on by RiptOPL ([IGR.md](IGR.md)). RiptOPL keeps NULD's
+NULD's own releases stopped using xeRAbora with v1.6.
+Cheats work, and its in-game reset is switched on by RiptOPL ([IGR.md](IGR.md)). RiptOPL keeps NULD's
 i.LINK pair and builds a modified `raagent.irx` from the sources linked in `ORBIT-RA.txt`.
 
 For xeRAbora, RiptOPL passes the saved watch list's validated image hash to the agent as

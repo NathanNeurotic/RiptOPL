@@ -37,6 +37,9 @@
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>                  // fileXioDevctl: a BDM drive's format and free space
 #include "modules/vmc/genvmc/vmc_alloc.h" // BDM_DEVCTL_VOLINFO, shared with the driver
+#include "include/util.h"
+#else
+int syncPfs(const char *path);
 #endif
 
 #include "include/filemgr.h"
@@ -558,6 +561,10 @@ static int fmCopyTo(const char *src, int isDir, const char *dst, fm_progress_t p
     ok = fmCopyTree(src, dst, isDir, 0, buf);
     fmProgress = NULL;
     free(buf);
+    if (ok && syncPfs(dst) < 0) { // a move removes its source next
+        fmDeleteTree(dst, isDir, 0);
+        ok = fmFail(FM_ERR_WRITE);
+    }
     return ok;
 }
 

@@ -48,6 +48,11 @@ bool ScreenManager::inMain() const
     return current_ == &screenHandlers[GUI_SCREEN_MAIN] && !transitioning();
 }
 
+bool ScreenManager::onStartMenu() const
+{
+    return current_ == nullptr || current_ == &screenHandlers[GUI_SCREEN_MENU];
+}
+
 void ScreenManager::setCurrent(int screen)
 {
     revealFrames_ = 0;

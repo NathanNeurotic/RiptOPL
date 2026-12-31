@@ -27,7 +27,7 @@ typedef struct
     u8 parts;
     u8 media;
     u8 format;
-    u8 vcdFolder;    // filesystem PS1 VCD: 0 = POPS, 1..10 = POPS0..9; other rows ignore it
+    u8 vcdFolder;    // filesystem PS1 VCD: 0 = POPS, 1..10 = POPS0..9; APA Ember: 1 = the partition is the EMBER folder
     u8 ps1SizeKnown; // APA Info measurement completed, including zero MiB
     u32 sizeMB;
 } base_game_info_t;
@@ -95,7 +95,9 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
 void sbUnprepare(void *pCommon);
 void sbCreatePath(const base_game_info_t *game, char *path, const char *prefix, const char *sep, int part);
 void sbDelete(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id);
-void sbRename(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id, char *newname);
+// Rename a file or folder / a game of the list. 0, or the text (_STR_*) that says why it keeps its name.
+int sbRenameFile(const char *from, const char *to);
+int sbRename(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id, char *newname);
 config_set_t *sbPopulateConfig(base_game_info_t *game, const char *prefix, const char *sep);
 // As sbPopulateConfig, but the game's CFG is kept in cfgDir (ending in a separator) when cfgDir is set: the
 // game's device is read-only. With nothing saved there yet, the CFG on the device is read and saved to cfgDir.
@@ -172,7 +174,7 @@ typedef struct
     int qb;           // -qb (quick-boot)
     int dbc;          // -dbc (debug colors)
     int logo;         // -logo (PS2 logo)
-    int dev9;         // 0=default (omit), 1=-dev9=hide, 2=-dev9=share (Neutrino v1.9.0-beta6+)
+    int dev9;         // 0=default (omit), 1=-dev9=hide, 2=-dev9=share (Neutrino v1.9.0-beta6+), 3=-dev9=online (masoodskio's)
     int logUdp;       // -log=udp (Neutrino v1.9.0-beta6+)
     char cwd[256];    // -cwd=
     char cfg[256];    // -cfg=

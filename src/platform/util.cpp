@@ -15,6 +15,8 @@
 #include <fcntl.h>
 #include <malloc.h>
 #include <rom0_info.h>
+#define NEWLIB_PORT_AWARE
+#include <fileXio_rpc.h> // fileXioSync
 
 #include "include/hdd.h"
 
@@ -702,6 +704,21 @@ int closeFileBuffer(file_buffer_t *fileBuffer)
         return -1;
     }
     return 0;
+}
+
+int syncPfs(const char *path)
+{
+    char device[] = "pfs0:";
+    int result;
+
+    if (strncmp(path, "pfs", 3) || path[3] == '\0' || path[4] != ':')
+        return 0;
+    device[3] = path[3];
+    if ((result = fileXioSync(device, 0)) >= 0)
+        return 0;
+    LOG("PFS: sync of %s failed: %d\n", device, result);
+    errno = -result;
+    return result;
 }
 
 // a simple maximum of two

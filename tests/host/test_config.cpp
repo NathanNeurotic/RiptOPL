@@ -331,6 +331,24 @@ int main()
     CHECK(configWrite(keep) && slurp(keepPath) == "Title=Keep this title\n");
     configFree(keep);
 
+    // A save on the internal drive counts only once PFS has it on the disk; no other device is asked.
+    CHECK(hostSyncs == 0);
+    CHECK(chdir(dir.c_str()) == 0 && mkdir("pfs0:OPL", 0777) == 0);
+    config_set_t *apa = configAlloc(0, NULL, "pfs0:OPL/game.cfg");
+    CHECK(configSetStr(apa, "Title", "One"));
+    CHECK(configWrite(apa) && hostSyncs == 1);
+    CHECK(configSetStr(apa, "Title", "Two"));
+    hostSyncResult = -EIO;
+    CHECK(!configWrite(apa) && gLastSaveErrno == EIO && apa->modified()); // the next save writes it again
+    config_set_t *retry = configAlloc(0, NULL, "pfs0:OPL/game.cfg");
+    CHECK(configRead(retry) && configSetStr(retry, "Title", "Two") && !retry->modified());
+    CHECK(!configWrite(retry) && gLastSaveErrno == EIO); // same bytes in the PFS cache
+    hostSyncResult = 0;
+    CHECK(configWrite(retry) && hostSyncs == 4);
+    configFree(retry);
+    CHECK(configWrite(apa) && !apa->modified() && slurp("pfs0:OPL/game.cfg") == "Title=Two\n");
+    configFree(apa);
+
     // Absent when read, saved, then cleared in the same game menu: the file we wrote goes away.
     const std::string freshPath = dir + "fresh.cfg";
     config_set_t *fresh = configAlloc(0, NULL, freshPath.c_str());
@@ -514,6 +532,9 @@ int main()
 
     // NULL dereference defense-in-depth (upstream issue #961 / parity audit)
     CHECK(configRead(NULL) == 0);
+    config_set_t *memoryOnly = configAlloc(0, NULL, NULL); // a game on an APA drive without a data folder
+    CHECK(configRead(memoryOnly) == 0 && !memoryOnly->readMissing());
+    configFree(memoryOnly);
     CHECK(configReadBuffer(NULL, "compat=1\n", 9) == 0);
     CHECK(configReadBuffer(e, NULL, 9) == 0);
     CHECK(configReadBuffer(e, "compat=1\n", 0) == 0);

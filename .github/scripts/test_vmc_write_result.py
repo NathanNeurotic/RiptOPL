@@ -235,12 +235,37 @@ static u32 probe(void)
     return transfer(c, 1);
 }
 
+/* The backing arrays are deliberately larger than the declared DMA slots. */
+static void short_packet(u8 cmd, int length, u8 payload, int wr, int rd, int count)
+{
+    Sio2Packet p = {0};
+    memset(wbuf, 0, sizeof(wbuf));
+    memset(rbuf, 0xee, sizeof(rbuf));
+    p.wrmaddr = wbuf; p.wrwords = wr; p.wrcount = count;
+    p.rdmaddr = rbuf; p.rdwords = rd; p.rdcount = 1;
+    for (int i = 0; i < count; i++) {
+        u8 *w = (u8 *)wbuf + i * wr * 4;
+        w[0] = 0x81; w[1] = cmd; w[2] = payload;
+        p.ctrl[i] = 0x70 | ((u32)length << 18);
+    }
+    Sio2McEmu(&p, 0);
+    assert(!OK(p.iostatus) && locks == unlocks);
+    for (unsigned i = rd * 4; i < sizeof(rbuf); i++)
+        assert(((u8 *)rbuf)[i] == 0xee);
+}
+
 int main(void)
 {
     u8 data[PAGE], got[PAGE], ff[PAGE];
     memset(ff, 0xFF, sizeof(ff));
     sim_reset();
     vmcSpec[0].active = 1;
+    vmcSpec[0].cspec = (McSpec){1024, 16, SIM_PAGES};
+    assert(!mc_configure(memcards));
+    vmcSpec[0].cspec = (McSpec){PAGE, 0, SIM_PAGES};
+    assert(!mc_configure(memcards));
+    vmcSpec[0].cspec = (McSpec){PAGE, 16, 0x800001};
+    assert(!mc_configure(memcards));
     vmcSpec[0].cspec.PageSize = PAGE;
     vmcSpec[0].cspec.BlockSize = 16;
     vmcSpec[0].cspec.CardSize = SIM_PAGES;
@@ -314,6 +339,50 @@ int main(void)
         assert(OK(read_page(3, got)) && memcmp(got, data, PAGE) == 0);
         assert(sim_balanced());
     }
+    sim_reset();
+    MemoryCard *card = &memcards[0];
+    assert(OK(write_page(SIM_PAGES - 1, data)) && OK(read_page(SIM_PAGES - 1, got)));
+    assert(!memcmp(got, data, PAGE)); /* the last page still has its 16 spare bytes */
+    int writes = sim_writes();
+    u32 wrapped = write_page(0x800000, data); /* 512 * page wraps to byte zero */
+    u32 partial = erase_block(SIM_PAGES - 2);
+    printf("@NAME@ wrapped=%x partial=%x writes=%d first=%02x last=%02x\n",
+           wrapped, partial, sim_writes() - writes, sim_page(0)[0], sim_page(SIM_PAGES - 1)[0]);
+    fflush(stdout);
+    assert(!OK(wrapped) && !OK(partial) && sim_writes() == writes);
+    assert(!MceStartRead(card, -1) && !MceStartWrite(card, SIM_PAGES));
+    Cmd bad[] = {{0x23, SIM_PAGES, NULL, 0}, {0x81, 0, NULL, 0}};
+    assert(!OK(transfer(bad, 2)) && !MceRead(card, got, 1) && !MceWrite(card, data, 1));
+    assert(OK(erase_block(SIM_PAGES - 16)));
+    assert(!MceEraseBlock(card, -1));
+    /* Two pages including spares. Split the first spare and keep guards on both sides. */
+    u8 stream[2 * (PAGE + 16) + 2], copy[sizeof(stream)];
+    for (unsigned i = 0; i < sizeof(stream); i++) stream[i] = (u8)(i * 11);
+    assert(MceStartWrite(card, 2) && MceWrite(card, stream + 1, sizeof(stream) - 2));
+    assert(!memcmp(sim_page(2), stream + 1, PAGE) && !memcmp(sim_page(3), stream + 529, PAGE));
+    assert(MceStartWrite(card, 4) && MceWrite(card, stream + 1, PAGE + 8));
+    assert(MceWrite(card, stream + 521, 8 + PAGE));
+    assert(!memcmp(sim_page(5), stream + 529, PAGE));
+    memset(copy, 0xcc, sizeof(copy));
+    assert(MceStartRead(card, 2) && MceRead(card, copy + 1, PAGE) && MceRead(card, copy + 513, 8));
+    u8 spare[16];
+    memcpy(spare, card->cbufp, sizeof(spare));
+    assert(MceRead(card, copy + 521, sizeof(copy) - 522));
+    assert(!memcmp(copy + 513, spare, sizeof(spare)));
+    assert(!memcmp(copy + 1, stream + 1, PAGE) && !memcmp(copy + 529, stream + 529, PAGE));
+    assert(copy[0] == 0xcc && copy[sizeof(copy)-1] == 0xcc);
+    assert(MceStartRead(card, SIM_PAGES - 1) && !MceRead(card, copy, PAGE + 17));
+    assert(MceStartWrite(card, 2));
+    short_packet(0x11, 511, 0, 1, 1, 1);
+    short_packet(0x26, 13, 0, 1, 1, 1);
+    short_packet(0x26, 4, 0, 1, 4, 1);
+    short_packet(0x28, 5, 0, 1, 1, 1);
+    short_packet(0x43, 6, 200, 1, 4, 1);
+    short_packet(0x43, 6, 8, 1, 4, 1);
+    short_packet(0x42, 9, 128, 1, 4, 1);
+    short_packet(0x21, 9, 0, 1, 4, 1);
+    short_packet(0x11, 4, 0, 1, 1, 2);
+    assert(!card->wroff && OK(probe()));
     @EXTRA@
     puts("PASS: @NAME@ VMC writes, reads and erases report device failures; success unchanged");
     return 0;

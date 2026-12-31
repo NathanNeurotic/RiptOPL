@@ -134,6 +134,10 @@ check('const int netProtocol = isUdp ? bdmGetLoadedNetProtocol() : -1;' in neutr
 check('const int failResult = bdmNetRequiresExplicitOpl(netProtocol);' in neutrino and
       neutrino.count('return abortLaunch(failResult, configSet);') == 2,
       'NeutrinoLauncher::tryLaunch: missing or unsupported Neutrino aborts when OPL requires opt-in')
+for name in ('BAD_FORMAT', 'NOT_FOUND'):
+    check(re.search(r'if \(failResult\)[^\n]*\n\s+host::ui\(\)\.msgBox\(_l\(_STR_RA_UDPFS_NEUTRINO_%s\), 0, NULL\);\n\s+else\n'
+                    r'\s+host::ui\(\)\.warning\(_l\(_STR_NEUTRINO_%s\), 6\);' % (name, name), neutrino),
+          'NeutrinoLauncher::tryLaunch: a refused start waits for a button, a fallback only flashes (%s)' % name)
 check('return abortLaunch(isUdp ? 1 : failResult, configSet);' in neutrino,
       'Neutrino leg: a failed preflight (bsd toml) on udp aborts, as its toast says')
 check('_STR_NET_NEEDS_NEUTRINO' not in neutrino,

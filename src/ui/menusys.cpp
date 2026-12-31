@@ -26,6 +26,7 @@
 #include "include/themes.h"
 #include "include/pad.h"
 #include "include/gui.h"
+#include "include/guiscreens.h"
 #include "include/coverglide.h"
 #include "include/guigame.h"
 #include "include/guiint.h" // gGuiScreenWidth, gGuiScreenHeight -- the launch cover
@@ -227,6 +228,7 @@ typedef struct
     int favourited;
     int isFolder;
     char text[256];
+    char title[CFG_TITLE_MAX]; // the CFG title the row shows instead of text, or ""
 } menu_row_t;
 
 // Caller holds guiLock.
@@ -252,6 +254,7 @@ static int menuRowCopy(menu_row_t *row)
         row->favourited = item->favourited;
         row->isFolder = item->isFolder;
         snprintf(row->text, sizeof(row->text), "%s", item->text != NULL ? item->text : "");
+        snprintf(row->title, sizeof(row->title), "%s", cfgTitleForRow(row->support, row->id) != NULL ? cfgTitleSortName(row->support, row->id, "") : "");
         ok = 1;
     }
     guiUnlock();
@@ -333,21 +336,42 @@ static void menuRenameGame(submenu_list_t **submenu)
             if (!menuRowBeginEdit(&row)) // the name length comes from the device's list
                 return;
             int nameLength = gsOf(support)->nameLength(support, row.id);
+            const bool renames = gsOf(support)->renames(support, row.id);
             menuRowEndEdit();
+            // Rename changes what the row shows: its CFG title, or else the name of its file. With titles in the lists,
+            // a game whose file cannot get another name gets a title instead.
+            const bool titled = row.title[0] != '\0' || (gCfgTitlesInLists && !renames);
+            const char *shown = row.title[0] != '\0' ? row.title : row.text;
+            if (titled)
+                nameLength = CFG_TITLE_MAX;
+            else if (!renames) {
+                guiMsgBox(_l(_STR_RENAME_UNSUPPORTED), 0, NULL);
+                return;
+            }
             if (nameLength <= 0)
                 return;
             char newName[nameLength];
             memset(newName, 0, nameLength);
-            strncpy(newName, row.text, nameLength - 1);
+            strncpy(newName, shown, nameLength - 1);
             if (guiShowKeyboard(newName, nameLength)) {
                 menuCloseItemMenu(submenu);
 
                 // Only rename the file if the name changed; trying to rename a file with a file name that hasn't changed can cause the file
                 // to be deleted on certain file systems.
-                if (strcmp(newName, row.text) != 0 && menuRowBeginEdit(&row)) {
-                    gsOf(support)->rename(support, row.id, newName);
+                if (strcmp(newName, shown) != 0 && menuRowBeginEdit(&row)) {
+                    const int why = newName[0] == '\0' ? _STR_FM_ERR_NAME : titled ? cfgTitleRename(support, row.id, newName) :
+                                                                                     gsOf(support)->rename(support, row.id, newName);
                     menuRowEndEdit();
+                    if (titled) {
+                        menuInvalidateConfig(); // read before the change: saving the game's settings would bring the old title back
+                        libViewMarkDirty(support->mode);
+                    }
                     ioPutRequest(IO_MENU_UPDATE_DEFFERED, &support->mode);
+                    if (why != 0) {
+                        char text[ISO_GAME_NAME_MAX + 256];
+                        snprintf(text, sizeof(text), _l(_STR_FM_FAILED), newName, _l(why));
+                        guiMsgBox(text, 0, NULL);
+                    }
                 }
             }
         }
@@ -1805,12 +1829,12 @@ void menuInitGameMenu(item_list_t *support)
     submenuAppendItem(&gameMenu, -1, NULL, GAME_TEST_CHANGES, _STR_TEST);
     submenuAppendItem(&gameMenu, -1, NULL, GAME_REMOVE_CHANGES, _STR_REMOVE_ALL_SETTINGS);
     if (gEnableWrite) {
-        // Offer only what the page can do. Favorites keeps both so it can explain why not. The APA
-        // HDD page neither renames nor deletes PS2 games: both would edit the partition table.
+        // Offer only what the page can do; Rename and Favorites explain why not. The APA HDD page
+        // does not delete PS2 games: that would edit the partition table.
         // A read-only server would only seem to rename or delete (YAOPL 9f556b55).
         int fav = support != NULL && support->mode == FAV_MODE;
         int readOnly = support != NULL && !fav && (support->flags & MODE_FLAG_READ_ONLY);
-        if (fav || (support != NULL && support->mode != HDD_MODE && !readOnly))
+        if (fav || (support != NULL && !readOnly))
             submenuAppendItem(&gameMenu, -1, NULL, GAME_RENAME_GAME, _STR_RENAME);
         if (fav || (support != NULL && gsOf(support)->hasDelete() && !readOnly))
             submenuAppendItem(&gameMenu, -1, NULL, GAME_DELETE_GAME, _STR_DELETE);
@@ -1855,7 +1879,7 @@ void menuInitVcdMenu(int isEmber, int readOnly)
     // Both write to the game's device, which a read-only server would only seem to keep.
     if (isEmber && !readOnly)
         submenuAppendItem(&appMenu, -1, NULL, APP_EMBER_GAME_SETTINGS, _STR_EMBER_GAME_SETTINGS);
-    if (!readOnly)
+    if (gEnableWrite && !readOnly)
         submenuAppendItem(&appMenu, -1, NULL, APP_RENAME, _STR_RENAME);
     int hidden;
     if (menuHiddenState(&hidden))
@@ -2101,6 +2125,34 @@ void menuResetPageStarts(void)
 int menuHasRegisteredItems(void)
 {
     return menu != NULL;
+}
+
+int menuHasVisibleItems(void)
+{
+    for (menu_list_t *cur = menu; cur != NULL; cur = cur->next) {
+        if (cur->item != NULL && menuItemShown(cur->item))
+            return 1;
+    }
+    return 0;
+}
+
+menu_item_t *menuSelectedItem(void)
+{
+    return selected_item != NULL ? selected_item->item : NULL;
+}
+
+void menuReconcileSelectionAfterSourceRestore(menu_item_t *priorSelected, int enteredFromStartMenu)
+{
+    if (!menuHasVisibleItems()) {
+        gScreens.setCurrent(GUI_SCREEN_MENU);
+        return;
+    }
+    if (priorSelected != NULL && menuItemShown(priorSelected))
+        menuSetSelectedItem(priorSelected);
+    else if (selected_item == NULL || selected_item->item == NULL || !menuItemShown(selected_item->item))
+        refreshMenuPosition();
+    if (enteredFromStartMenu)
+        gScreens.setCurrent(GUI_SCREEN_MENU);
 }
 
 static submenu_list_t *submenuAllocItem(int icon_id, char *text, int id, int text_id)
@@ -3839,7 +3891,8 @@ void menuQueueIdleTitle()
 
 // ---- The letter menu: hold L1 / R1 in a list sorted by title ---------------------------------------------------
 // The held button's own repeat opens it. Then it runs through the letters at Scrolling Speed until Left / Right takes
-// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between.
+// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between. With Letter Menu
+// Stays Open it does not run: L1 / R1 and Left / Right pick, the confirm button jumps and the other one closes it.
 static struct
 {
     char text[5];
@@ -3883,7 +3936,7 @@ static bool menuLettersOpen(int key)
         return false;
     letterCount = count;
     letterKey = key;
-    letterRuns = true;
+    letterRuns = !gLetterMenuStays;
     letterTime = clock();
     return true;
 }
@@ -3895,8 +3948,10 @@ static void menuLettersInput(void)
         letterCount = 0;
         return;
     }
-    if (getKeyPressed(letterKey)) {
-        const int back = getKey(KEY_LEFT), on = getKey(KEY_RIGHT);
+    const bool cancel = gLetterMenuStays && getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE);
+    if (gLetterMenuStays ? !cancel && !getKeyOn(gSelectButton) : getKeyPressed(letterKey)) {
+        const int back = gLetterMenuStays ? (getKeyOn(KEY_LEFT) || getKeyOn(KEY_L1)) : getKey(KEY_LEFT);
+        const int on = gLetterMenuStays ? (getKeyOn(KEY_RIGHT) || getKeyOn(KEY_R1)) : getKey(KEY_RIGHT);
         if (back || on)
             letterRuns = false;
         // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
@@ -3912,7 +3967,7 @@ static void menuLettersInput(void)
         return;
     }
     letterCount = 0;
-    if (letterSel == letterStart)
+    if (cancel || letterSel == letterStart)
         return;
     submenu_list_t *row = page->submenu;
     for (int n = letters[letterSel].row; n > 0 && row != NULL; n--)

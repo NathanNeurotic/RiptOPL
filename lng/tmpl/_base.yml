@@ -3293,7 +3293,7 @@ gui_strings:
   string: "Hide Multi-Disc Apps (Disc 2+)"
 - label: HINT_APPS_HIDE_MULTIDISC
   string: "Hide apps whose title contains Disc 2 or higher (such as extra PS1 POPSTARTER ELF discs). Only affects the Apps list."
-- comment: "Neutrino Launch Args (v1.9.0-beta6+): -dev9=hide|share picker and -log=udp toggle."
+- comment: "Neutrino Launch Args (v1.9.0-beta6+): -dev9=hide|share|online picker (online: NARGS_DEV9_ONLINE) and -log=udp toggle."
   label: NARGS_DEV9
   string: "DEV9 Access (-dev9)"
 - label: HINT_NARGS_DEV9
@@ -3334,3 +3334,22 @@ gui_strings:
   string: "Ember Start-up Log"
 - label: HINT_EMBER_DEBUG
   string: "On: Ember shows its start-up log on the TV. Useful when you report a problem."
+- comment: "Rename in a game's menu, for a game whose file cannot get another name: it is its own partition, or its server cannot do it. Show CFG Titles in Game Lists is the setting CFG_TITLES."
+  label: RENAME_UNSUPPORTED
+  string: "This game cannot be renamed from here. Turn on Show CFG Titles in Game Lists to give it a title instead."
+- comment: "DEV9 Access (NARGS_DEV9): the game uses the network adapter for its own online play."
+  label: NARGS_DEV9_ONLINE
+  string: "Online"
+- comment: "Message when a game is started from the list while its UDPFS server does not answer."
+  label: UDPFS_NO_ANSWER
+  string: "The game was not started: the UDPFS server does not answer."
+- comment: "Hint of Show CFG Titles in Game Lists (CFG_TITLES), in place of HINT_CFG_TITLES."
+  label: HINT_CFG_TITLES_RENAME
+  string: "Shows the Title from each game's CFG instead of its file name, and sorts by it. Reads every CFG when a list refreshes, so lists load slower. Rename then changes the title of a game that has one, and the file name of the others."
+- comment: "Hint of DEV9 Access (NARGS_DEV9), in place of HINT_NARGS_DEV9."
+  label: HINT_NARGS_DEV9_ONLINE
+  string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD. Online: a UDPFS game can also play online; needs masoodskio's Neutrino, the others stop with an error."
+- label: LETTER_MENU_STAYS
+  string: "Letter Menu Stays Open"
+- label: HINT_LETTER_MENU_STAYS
+  string: "Use L1, R1, Left or Right to choose a letter. Confirm jumps to it. Cancel closes the menu."

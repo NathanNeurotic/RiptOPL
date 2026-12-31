@@ -128,8 +128,6 @@ typedef struct
 extern const ember_setting_t emberSettings[];
 // The choice a config set holds, or EMBER_SETTING_UNSET without one.
 int cueGetSetting(config_set_t *configSet, const char *configKey, int setting);
-// 1 when the settings.txt beside this ember.elf sends Exit Game to an APA (hdd0:/hdd1:) path.
-int cueEmberExitPathIsApa(const char *emberElf);
 
 // The extension stamped into base_game_info_t for an Ember row. This is the ROW-KIND discriminator
 // that makes one merged PS1 list possible: a .VCD row launches through POPSTARTER, a .CUE row
@@ -182,7 +180,9 @@ int cueSaveGameSettings(const char *devPrefix, const char *name, config_set_t *c
 // to EMBER/games/<name>/settings.txt. Unset settings leave the corresponding key untouched;
 // Default removes only that key. Unknown keys/comments are preserved.
 // Best-effort: settings I/O never blocks launch, and a failed truncating write restores the original.
-void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet);
+#ifdef __cplusplus
+void cueApplySettings(const char *devPrefix, const char *name, config_set_t *configSet, int exitOnPfs0 = 0);
+#endif
 
 // Does this game folder actually hold something Ember can mount -- a *.cue, *.bin or *.exe at its
 // top level? Costs ONE directory read, so callers use it on the LAUNCH path only (before deinit,
@@ -220,8 +220,7 @@ const char *cueImageFormat(u8 image);
 
 // Rename an Ember game by renaming its FOLDER under EMBER/games/. The folder name IS the identity
 // -- launch argument, art key, config key -- so this is the exact peer of vcdRenameFile, which
-// renames the .VCD file. Returns 0 on success, -1 otherwise (bad name, folder absent, or the
-// filesystem refusing a directory rename). Nothing is moved on failure.
+// renames the .VCD file. Returns 0, or the text (_STR_*) that says why not. Nothing is moved then.
 int cueRenameGame(const char *devPrefix, const char *oldName, const char *newName);
 
 // Fill a base_game_info_t list from EMBER/games/ only. This deliberately separate public entry

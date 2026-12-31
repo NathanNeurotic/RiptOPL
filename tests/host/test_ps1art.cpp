@@ -41,13 +41,14 @@ char *GameSource::rowPrefix(item_list_t *, int) { return NULL; }
 char *GameSource::altArtPrefix(item_list_t *) { return NULL; }
 int GameSource::ps1SaveDir(item_list_t *, int, const char *, int *, char *, int, char *, int) { return 0; }
 void GameSource::ps1Size(item_list_t *, base_game_info_t *, config_set_t *) {}
+static int gAppArtMode = -1, gFavArtMode = -1;
 int appGetArtMode(const char *, int *chosen)
 {
     if (chosen != NULL)
-        *chosen = 0;
-    return -1;
+        *chosen = gAppArtMode >= 0;
+    return gAppArtMode;
 }
-int favGetArtMode(const char *) { return -1; }
+int favGetArtMode(const char *) { return gFavArtMode; }
 int hddGetArtArchivePath(item_list_t *, char *, int) { return 0; }
 static int gMx4sio; // the BDM page is an MX4SIO card
 int bdmModeIsSIO2(int) { return gMx4sio; }
@@ -74,9 +75,22 @@ void rmReleaseTexture(GSTEXTURE *texture)
     texture->Clut = NULL;
 }
 int tarLoadFile(TarKind, const char *) { return -1; }
-TarEntryBase *tarFind(TarKind, const char *) { return NULL; }
+// art.tar with one picture, whose next gTarFaults reads fail
+static const char *gTarMember, *gTarDevice;
+static int gTarReads, gTarFaults;
+const char *tarGetDevicePrefix(TarKind) { return gTarDevice; }
+TarEntryBase *tarFind(TarKind, const char *name)
+{
+    static TarEntryBase entry;
+    entry.rawSize = 5;
+    return gTarMember != NULL && !strcmp(name, gTarMember) ? &entry : NULL;
+}
 TarEntryBase *tarFindExact(TarKind, const char *) { return NULL; }
-u32 tarRead(TarKind, const TarEntryBase *, void *, u32) { return 0; }
+u32 tarRead(TarKind, const TarEntryBase *entry, void *, u32)
+{
+    gTarReads++;
+    return gTarFaults-- > 0 ? 0 : entry->rawSize;
+}
 static int gTarApplies;
 void tarApplyInvalidate(TarKind) { gTarApplies++; }
 static int gTarInvalidates;
@@ -86,7 +100,13 @@ void tarInvalidate(TarKind kind)
     gTarInvalidates += kind == TAR_KIND_ART;
     gTarInvalidateEpoch = gArtW.failEpoch;
 }
-int texLoadFromMemory(GSTEXTURE *, const void *, u32) { return -1; }
+int texLoadFromMemory(GSTEXTURE *texture, const void *, u32)
+{
+    texture->Mem = (u32 *)malloc(16);
+    texture->Width = 4;
+    texture->Height = 1;
+    return 0;
+}
 void texPrepareArtForDisplay(GSTEXTURE *, int) {}
 int texArtAlias(const char *, char *, int) { return 0; }
 void texSetLoadAbortFlag(volatile int *) {}
@@ -115,7 +135,6 @@ public:
     char *name(item_list_t *, int) override { return NULL; }
     int nameLength(item_list_t *, int) override { return 0; }
     char *startup(item_list_t *, int) override { return NULL; }
-    void rename(item_list_t *, int, char *) override {}
     void launch(item_list_t *, int, config_set_t *) override {}
     config_set_t *config(item_list_t *, int) override { return NULL; }
     void cleanUp(item_list_t *, int) override {}
@@ -343,6 +362,64 @@ int main()
         CHECK(gDeviceReads == readsSettled);
         CHECK(!cache->slotKeyedOther(rows[0].cacheId, rows[0].id)); // the id art holds the slot, not the name art
         FakeSource::gIdArt = 0;
+        cacheDestroyCache(cache);
+    }
+
+    // A picture in art.tar that could not be read once is not an absent one: it is asked for again and shown. The
+    // loose-file lookup behind the archive, which finds nothing, used to turn the failed read into an absence.
+    {
+        resetRows();
+        gEnableArtTar = 1;
+        gTarMember = "SLUS_000.00_COV.png";
+        gTarFaults = 1;
+        gTarReads = 0;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        for (int f = 0; f < 10; f++)
+            frame(cache, 0, 5);
+        CHECK(gTarReads == 2);
+        CHECK(rows[0].cacheId >= 0 && !cache->slotKeyedOther(rows[0].cacheId, rows[0].id));
+        CHECK(cache->slotKeyedOther(rows[1].cacheId, rows[1].id)); // no member: an absence, and the name art serves
+        const int settled = gDeviceReads;
+        for (int f = 0; f < 200; f++)
+            frame(cache, 0, 5);
+        CHECK(gTarReads == 2 && gDeviceReads == settled);
+        gEnableArtTar = 0;
+        gTarMember = NULL;
+        cacheDestroyCache(cache);
+    }
+
+    // An archive on an MMCE card serves the rows of other devices too. Its pictures wait for a quiet pad like the
+    // card's own (#340), and a launch hears that the card is in use.
+    {
+        resetRows();
+        gEnableArtTar = 1;
+        image_cache_t *cache = cacheInitCache(0, "ART", 1, "COV", 5);
+        const int inactive = guiInactiveFrames;
+        guiInactiveFrames = 0;
+        gTarDevice = "mass0:";
+        CHECK(cacheRequestIsSIO2(&source, rows[0].name) == ART_BUS_OTHER);
+        cacheGetTextureEx(cache, &source, &rows[0].cacheId, &rows[0].uid, rows[0].name, ART_RANK_VISIBLE);
+        CHECK(gArtQ.queued() == 1);
+        gTarDevice = "mmce1:";
+        CHECK(cacheRequestIsSIO2(&source, rows[1].name) == ART_BUS_MMCE);
+        // An Apps Art Source and an APA game have an archive of their own, so that card is not in use for them.
+        FakeSource apps;
+        apps.mode = APP_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "App") == ART_BUS_MMCE);
+        gAppArtMode = BDM_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "App") == ART_BUS_OTHER);
+        gAppArtMode = MMCE_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "App") == ART_BUS_MMCE);
+        apps.mode = FAV_MODE;
+        gFavArtMode = HDD_MODE;
+        CHECK(cacheRequestIsSIO2(&apps, "Game") == ART_BUS_OTHER);
+        gAppArtMode = gFavArtMode = -1;
+        cacheGetTextureEx(cache, &source, &rows[1].cacheId, &rows[1].uid, rows[1].name, ART_RANK_VISIBLE);
+        CHECK(gArtQ.queued() == 1);
+        guiInactiveFrames = inactive;
+        drainWorker();
+        gTarDevice = NULL;
+        gEnableArtTar = 0;
         cacheDestroyCache(cache);
     }
 

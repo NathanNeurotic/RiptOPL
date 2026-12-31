@@ -6,10 +6,10 @@
   written in the game's per-game CFG -- typically a proper Japanese title
   from OPL Manager -- instead of its file name, and sort by it.
 
-  Display only. The row's identity text (item.text, which rename, Favorites,
-  art, configs and launching key on) is never changed; drawing and sorting
-  ask cfgTitleDisplayName() instead, the same way the PS1 game-ID hiding works
-  (vcdDisplayNameForRow).
+  Display only. The row's identity text (item.text, which Favorites, art,
+  configs and launching key on) is never changed; drawing and sorting ask
+  cfgTitleDisplayName() instead, the same way the PS1 game-ID hiding works
+  (vcdDisplayNameForRow). Rename changes the Title of a row that shows one.
 
   The I/O thread checks for titles using the same CFG parser as the info page.
   Each source remembers results across views. Rows can appear with their
@@ -19,6 +19,7 @@
 
 #include "include/opl.h" // first: the PS2 types every other header needs
 #include "include/cfgtitle.h"
+#include "include/lang.h"
 #include "include/config.h"
 #include "include/gui.h"
 #include "include/vcdsupport.h"
@@ -785,6 +786,31 @@ const char *CfgTitles::sortName(item_list_t *support, int id, const char *text)
     return title != NULL ? title : vcdDisplayNameForRow(support, id, text);
 }
 
+int CfgTitles::rename(item_list_t *support, int id, const char *title)
+{
+    char clean[CFG_TITLE_MAX];
+    if (!cfgTitleClean(title, clean, sizeof(clean)))
+        return _STR_FM_ERR_NAME;
+    config_set_t *config = gsOf(support)->config(support, id);
+    // On PS1 the marker covers both the name and disc-ID reads. A title alone would hide inherited settings.
+    const char *serial;
+    const bool known = config != NULL && (libListRowView(support, id) == LIB_VIEW_PS1
+                                              ? configGetStr(config, CONFIG_ITEM_PS1_CFG_ID, &serial)
+                                              : configRead(config) || config->readMissing());
+    const bool saved = known && configSetStr(config, "Title", clean) && configWrite(config);
+    configFree(config);
+    if (!saved)
+        return known ? _STR_FM_ERR_WRITE : _STR_FM_ERR_READ;
+
+    // The new rows show it at once, not only when their CFGs have been read again.
+    Slot *slot = findSlot(support);
+    unsigned int hash;
+    char *key = slot != NULL ? memoKey(support, id, &hash) : NULL;
+    if (key != NULL)
+        memoKeep(slot, key, hash, clean);
+    return 0;
+}
+
 // Forwarding API follows the existing RaBadge cache boundary.
 int cfgTitleClean(const char *in, char *out, int size) { return CfgTitles::clean(in, out, size); }
 int cfgTitlePrefill(item_list_t *support, int count, bool retainOtherViews, unsigned int generation) { return gCfgTitles.prefill(support, count, retainOtherViews, generation); }
@@ -792,3 +818,4 @@ void cfgTitleForget(item_list_t *support) { gCfgTitles.forget(support); }
 const char *cfgTitleForRow(item_list_t *support, int id) { return gCfgTitles.forRow(support, id); }
 const char *cfgTitleDisplayName(item_list_t *support, int id, const char *text) { return gCfgTitles.displayName(support, id, text); }
 const char *cfgTitleSortName(item_list_t *support, int id, const char *text) { return gCfgTitles.sortName(support, id, text); }
+int cfgTitleRename(item_list_t *support, int id, const char *title) { return gCfgTitles.rename(support, id, title); }

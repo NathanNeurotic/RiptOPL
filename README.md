@@ -44,8 +44,11 @@ Start with Latest Stable for a first install. Choose Latest Rolling for recent c
 
 A heartfelt thank you to developers who have contributed pull requests directly to this fork. Anyone who opens a pull request against RiptOPL is featured here at the top of the README in recognition of their support for the project and solidarity with its maintainer:
 
+### [@Rob1ts](https://github.com/Rob1ts)
+- **[#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)** (`Spanish translation`, merged): completed the Spanish fork overlay (`lng/fork/Spanish.yml`), adding 15 missing fork labels, translating four remaining English entries, and verifying the regenerated `lang_Spanish.lng` on real PS2 hardware. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/053a1c06bb4dee0329eadbb1132b1b70f770937b)
 ### [@masoodskio](https://github.com/masoodskio) (Sofian Masood)
 - **[#910](https://github.com/NathanNeurotic/RiptOPL/pull/910)** (`Online Play (UDPFS)`, merged) — contributed experimental online play for PS2 games loaded over UDPFS on the `<OPL>` core, porting `smap_inet`, `smap_eenet`, and `udpfs_smap` frame muxing from [masoodskio/neutrino](https://github.com/masoodskio/neutrino) and testing on a real PS2. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/53463c9cfcf8f5af246812f1e68556ee08f829ab)
+- **[#950](https://github.com/NathanNeurotic/RiptOPL/pull/950)** (`Online Play (UDPFS)`, merged) — ported the Neutrino review fixes (`ps2max32/neutrino` `#304`, `#309`) to `smap_eenet` and `smap_inet` (clean driver stop/unload/restart for EENET games such as Call of Duty 3, sleep-on-work instead of 1 ms polling, 4-frame RX queue, receive-credit safety, word-aligned packet filtering, and all-multicast support) and verified on a real PS2. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/7449eb22e98644769f04b6b33138e47955d679e9)
 ### [@matcxz](https://github.com/matcxz) (Matheus Campos)
 - **[#855](https://github.com/NathanNeurotic/RiptOPL/pull/855)** (`README navigation`, merged) — added the top-level Contents guide and collapsible sections for Community Contributors, RiptOPL's additions, and Acknowledgements. [Merge commit](https://github.com/NathanNeurotic/RiptOPL/commit/154f3b53051f3229f3a73920343afcda3c894c6e)
 ### [@techwritescode](https://github.com/techwritescode)
@@ -169,8 +172,8 @@ current full kit once, and copy the updated companion folders from it for the co
 
 ### Minimal startup path
 
-1. Extract the archive. Copy the app folder under `APPS/` to your device, or import its matching `.psu` with a PS2 save manager; the PSU holds the app files only. (RiptOPLite comes as single ELF files.)
-2. Copy `ART/` to the device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to `mc0:/neutrino/` or `mc1:/neutrino/`. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list).
+1. Extract the archive. For a memory card, copy the matching `.psu` and use **psuPaste** in uLaunchELF on `mc0:/` or `mc1:/`. The whole kit won't fit on a standard card. On a PSxMemCard Gen2, `mc0:` is one virtual card. Use an MMCE-capable file manager or an SD reader to reach the SD card itself. For other devices, copy the app folder under `APPS/`. RiptOPLite comes as single ELF files.
+2. Copy `ART/` to the game device's artwork directory. For Neutrino, copy the complete `neutrino/` folder to the game device or another [supported location](docs/NEUTRINO.md#custom-paths-and-cross-device-launches) (SMB and NFS do not search the game share, so place `neutrino/` on a supported local device). Keep it off the virtual card you want to switch. Install the `POPS/` and `EMBER/` companions for PS1 as described in [PS1 games](#ps1-games-two-cores-one-list).
 3. Prepare your game's source: `CD/` or `DVD/` for folder-based PS2 libraries, HDLoader partitions for APA, or `games.csv` for HTTP. See [How to use](#how-to-use).
 4. In **Settings → Devices → Start modes**, enable the device and its start mode. For a network source, set **Network Connectivity** to **Manual** or **Auto**, then pick the **Protocol** and enter your server's settings under **Settings → Network**.
 5. Use the server's Test action where available, then choose **Save Changes**.
@@ -183,7 +186,7 @@ people have reported:
 
 | Feature | Works on a real PS2 | No report yet, or still open |
 | --- | --- | --- |
-| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | The POPSTARTER black screen in [#815](https://github.com/NathanNeurotic/RiptOPL/issues/815) should be gone in 1.0.9, which its reporter has not tried yet |
+| **UDPFS** | PS2 games on the OPL core and on Neutrino, Ember and POPSTARTER | POPSTARTER still does not start for one reporter on 1.0.9 ([#815](https://github.com/NathanNeurotic/RiptOPL/issues/815)) |
 | **UDPBD** | PS2 games on Neutrino | |
 | **SMB** | PS2 games and Ember over SMB2, from Samba | Neutrino's own SMB driver |
 | **NFS** | PS2 games and Ember, from a Linux server | Neutrino's own NFS driver |
@@ -368,24 +371,27 @@ This build layers several features on top of upstream OPL:
   hard drive, UDPFS and UDPBD. UDPFS Files also lists uppercase VCDs and `POPS/*.cue` games through the
   UDPFS Assault POPSTARTER path; UDPBD and UDPFS IMG list Ember only.
 
-  **On an internal APA/PFS drive**, where there is no filesystem root to copy a folder to, the
-  `EMBER/` folder goes on a partition of its own: **`__.EMBER`**, or `__.EMBER0` … `__.EMBER9` if you
-  want more than one. That is deliberately the same naming shape as the `__.POPS` containers that
-  hold your `.VCD` files, so there is only one convention to remember.
+  **On an internal APA/PFS drive**, where there is no filesystem root to copy a folder to, Ember
+  goes on a partition of its own: **`__.EMBER`**, or `__.EMBER0` … `__.EMBER9` if you want more than
+  one. That is deliberately the same naming shape as the `__.POPS` containers that hold your `.VCD`
+  files, so there is only one convention to remember.
 
-  The partition is self-contained — the layout inside it is exactly the one above, starting at the
-  partition root:
+  Each partition is self-contained and needs its own `ember.elf` and `bios.bin`. The files go
+  straight into the partition:
 
   ```
   hdd0:__.EMBER
-      EMBER/
-          ember.elf
-          bios.bin                   <- yours, 512 KB
-          games/
-              Spyro 2 (Ripto's Rage)/
-                  whatever.cue
-                  whatever.bin
+      ember.elf
+      bios.bin                       <- yours, 512 KB
+      games/
+          Spyro 2 (Ripto's Rage)/
+              whatever.cue
+              whatever.bin
   ```
+
+  An `EMBER/` folder in the partition that holds the same files works too; if there is one, RiptOPL
+  uses only that folder. Unlike on USB, capitals count here: the names must be written as above
+  (and `EMBER` in capitals). RiptOPL does not look for Ember in `__common`.
 
   Cover art is unchanged and does **not** go here — `ART/<Game Name>_COV.png` on your OPL data
   partition, the same place and the same key a `.VCD` uses.
@@ -419,7 +425,7 @@ This build layers several features on top of upstream OPL:
   | *Ember Controller* | **Auto**, **Analog**, **D2A** | yes |
   | *Ember Memory Cards* | **VMC** (files in the game's folder), **PS2** (PS1 saves on PS2 cards), **PS1** (PS1 cards in the slots), **MMCE** (the game's own PS1 card on an MMCE) | yes |
   | *Ember Menu* | **On** (L1+L2+R1+R2+SELECT+START), **Alt** (L2+R2+START+Right), **Off** | yes |
-  | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF`; empty is the PS2 browser | no |
+  | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF` or `hdd0:__common:pfs:/RIPTOPL.ELF`; empty is the PS2 browser | no |
   | *Ember Start-up Log* | **On**, **Off**: for problem reports | no |
 
   Launching a game writes the rows you changed to `<device>:/EMBER/settings.txt` and
@@ -578,7 +584,7 @@ home; it does not open these folders on the server. Availability also depends on
 
 ¹ **Folder-based devices** — USB, MMCE, MX4SIO, iLink, SMB, and the **exFAT** (BDM) HDD — keep games as files in the `CD`/`DVD` folders. The **APA/PFS** HDD instead stores games as HDLoader partitions (no `CD`/`DVD` folders), while still using `CFG`/`ART`/`VMC`/`THM`/`CHT`/`LNG`/`APPS` on the configured OPL data partition (`+OPL` root by default, or `__common/OPL/` for the legacy layout).
 
-² **PS1 folders** — `POPS` (plus optional `POPS0`…`POPS9` for VCD discovery) and `EMBER` sit at the **device root** on USB, MMCE, MX4SIO, iLink and the exFAT HDD, even when PS2 games use a prefix subfolder. On SMB and UDPFS Files they sit beside `CD`/`DVD` in the share's game folder. On UDPBD and UDPFS IMG, `EMBER` sits at the disk image's root even when a BDM prefix puts `CD`/`DVD` in a subfolder. The APA/PFS HDD uses partitions instead: `__.POPS`/`__.POPS0`…`__.POPS9` hold VCDs at their root, and `__.EMBER`/`__.EMBER0`…`__.EMBER9` each hold an `EMBER/` folder. UDPBD and UDPFS IMG list Ember games only. See [PS1/VCD](docs/VCD.md).
+² **PS1 folders** — `POPS` (plus optional `POPS0`…`POPS9` for VCD discovery) and `EMBER` sit at the **device root** on USB, MMCE, MX4SIO, iLink and the exFAT HDD, even when PS2 games use a prefix subfolder. On SMB and UDPFS Files they sit beside `CD`/`DVD` in the share's game folder. On UDPBD and UDPFS IMG, `EMBER` sits at the disk image's root even when a BDM prefix puts `CD`/`DVD` in a subfolder. The APA/PFS HDD uses partitions instead: `__.POPS`/`__.POPS0`…`__.POPS9` hold VCDs at their root, and `__.EMBER`/`__.EMBER0`…`__.EMBER9` each hold Ember's files, at their root or in an `EMBER/` folder. UDPBD and UDPFS IMG list Ember games only. See [PS1/VCD](docs/VCD.md).
 
 **Game listing limits:** PS2 filesystem lists and dynamically enumerated POPSTARTER/Ember libraries have no fixed title-count ceiling; available console memory and source restrictions still apply. See the complete [per-device listing limits](docs/GAME-LIBRARY.md#game-listing-limits-by-source), including HTTP, favourites and combined views.
 
@@ -975,6 +981,12 @@ hold **Triangle + Circle** instead: it forces **Auto**, the region's interlaced 
 choose a suitable menu mode under **Settings → Display → Screen** and save. **START** skips saved configuration and
 uses defaults if you need to undo a saved menu setup.
 
+If the screen stays black from wLaunchELF, try the same build's unpacked ELF on the same
+device (standard and player-variant unpacked ELFs are in the Variants archive; other
+editions use their own unpacked asset if shipped). If that also fails, start the
+[bug-report ELF](docs/LAUNCH-DIAGNOSTICS.md#bug-report-build). Report the launcher
+version, RiptOPL build, full ELF paths and last numbered step or colour, even if none appears.
+
 When you change the video mode, keeping it takes a **hold** of Accept (about 2 seconds, until the bar
 fills). A tap does nothing, and Back or 10 seconds without an answer restores the previous mode, so a
 mode your TV can't show can't be kept by pressing buttons blind. The prompt counts those seconds down;
@@ -1129,6 +1141,13 @@ With special and sincere thanks to:
   [PFS2 HDD Manager](https://github.com/GDX-X/PFS2-HDD-Manager).
 - **Ronaldo Marinho** — for the **game launch transition** idea: the cover expands and fades straight
   into the game, with only the theme's loading icon in the corner instead of a "Please wait" page.
+- **[Rob1ts](https://github.com/Rob1ts)** completed the Spanish fork overlay translation
+  (`lng/fork/Spanish.yml`, [#938](https://github.com/NathanNeurotic/RiptOPL/pull/938)), verified
+  the regenerated language file on real PS2 hardware, and reported the `mcemu` HDD VMC bounds and
+  FastIO DMA bugs ([#947](https://github.com/NathanNeurotic/RiptOPL/issues/947),
+  [#948](https://github.com/NathanNeurotic/RiptOPL/issues/948)). Rob1ts also reported issues
+  with VMC creation, card geometry and in-game I/O
+  ([#962](https://github.com/NathanNeurotic/RiptOPL/issues/962)–[#970](https://github.com/NathanNeurotic/RiptOPL/issues/970)).
 - **[Ifcaro](https://github.com/ifcaro)** and **[jimmikaelkael](https://github.com/jimmikaelkael)** — the original Open PS2 Loader authors — and every
   contributor across OPL's long history.
 

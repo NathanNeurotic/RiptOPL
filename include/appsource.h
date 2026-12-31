@@ -42,7 +42,7 @@ public:
     int nameLength(item_list_t *itemList, int id) override;
     char *startup(item_list_t *itemList, int id) override;
     void deleteGame(item_list_t *itemList, int id) override;
-    void rename(item_list_t *itemList, int id, char *newName) override;
+    int rename(item_list_t *itemList, int id, char *newName) override;
     void launch(item_list_t *itemList, int id, config_set_t *configSet) override;
     config_set_t *config(item_list_t *itemList, int id) override;
     int image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm) override;

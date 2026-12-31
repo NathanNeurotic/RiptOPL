@@ -278,9 +278,9 @@ IOP, so it needs no BDMA equip and no memory-card driver pair on any device.
 | USB / MMCE / MX4SIO / iLink / exFAT HDD | an **`EMBER`** folder at the device root, beside `POPS` |
 | SMB / NFS / UDPFS Files | an **`EMBER`** folder in the share's (or export's) game folder, beside `CD`/`DVD`. NFS lists Ember games only |
 | UDPBD / UDPFS IMG | an **`EMBER`** folder at the served disk image's root, even when a BDM prefix puts `CD`/`DVD` in a subfolder. These two list Ember games only |
-| Internal HDD (APA/PFS) | an exact **`__.EMBER`**, `__.EMBER0` … `__.EMBER9` partition holding an `EMBER` folder |
+| Internal HDD (APA/PFS) | an exact **`__.EMBER`**, `__.EMBER0` … `__.EMBER9` partition: the files below go straight into it, or into an `EMBER` folder there. With a `games` folder in both places, the one in `EMBER` counts. Capitals count, and each partition needs its own `ember.elf` and `bios.bin`. `__common` is not searched |
 
-Inside `EMBER/`:
+Inside `EMBER/`, or the APA partition:
 
 | Item | What it is |
 | --- | --- |
@@ -427,7 +427,7 @@ RetroGEM barcode; name the file `SLUS_123.45.Title.cue` if you want the ID shown
 | Optional file in the game's POPS folder | MC destination | Contents |
 | --- | --- | --- |
 | `IPCONFIG.DAT` | `mc?:/SYS-CONF/IPCONFIG.DAT` | PS2 IP, netmask, optional gateway |
-| `UDPFSCONFIG.DAT` | `mc?:/SYS-CONF/UDPFSCONFIG.DAT` | Server IP; absent/empty selects discovery |
+| `UDPFSCONFIG.DAT` | `mc?:/SYS-CONF/UDPFSCONFIG.DAT` | Server IP. `0.0.0.0`, or no file on either card, selects discovery. The driver skips an empty file, so the other card's would count: RiptOPL writes `0.0.0.0` into one before a start |
 
 Edit the supplied DAT examples for your LAN. Before launch, each file is checked
 independently: an existing copy on either MC is preserved; a missing file is

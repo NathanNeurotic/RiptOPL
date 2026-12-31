@@ -242,35 +242,51 @@ void cacheDestroyCache(image_cache_t *cache)
     free(cache);
 }
 
-// Does this cover ride SIO2 -- the CONTROLLER'S OWN BUS?
-//
-// Resolved on the GUI THREAD at enqueue, never on the worker: answering it reaches into the
-// support's private device data, and a background rescan rewrites that underneath. One byte copied
-// into the request is immune to that.
-//
-// FAV and APP rows are PROXIES -- their art lives on whatever device the underlying entry came from,
-// not on the proxy tab -- so resolve through to the real mode first.
-int cacheRequestIsSIO2(item_list_t *list, const char *value)
+// FAV and APP rows are PROXIES: their art lives on whatever device the underlying entry came from, not on the proxy
+// tab. appArtChosen: the user picked that device for app pictures (Apps Art Source, #585).
+static int cacheArtMode(item_list_t *list, const char *value, int *appArtChosen)
 {
-    int mode;
+    int mode = list->mode;
 
-    if (list == NULL)
-        return 0;
-
-    mode = list->mode;
-
+    *appArtChosen = 0;
     if (mode == FAV_MODE && value != NULL) {
         int src = favGetArtMode(value);
         if (src >= 0)
             mode = src;
     }
     if (mode == APP_MODE && value != NULL) {
-        int src = appGetArtMode(value);
+        int src = appGetArtMode(value, appArtChosen);
         if (src >= 0)
             mode = src;
     }
+    return mode;
+}
 
-    return isMmceMode(mode) ? ART_BUS_MMCE : bdmModeIsSIO2(mode) ? ART_BUS_MX4SIO : ART_BUS_OTHER;
+// Does this cover ride SIO2 -- the CONTROLLER'S OWN BUS?
+//
+// Resolved on the GUI THREAD at enqueue, never on the worker: answering it reaches into the
+// support's private device data, and a background rescan rewrites that underneath. One byte copied
+// into the request is immune to that.
+int cacheRequestIsSIO2(item_list_t *list, const char *value)
+{
+    int appArtChosen;
+
+    if (list == NULL)
+        return 0;
+
+    const int mode = cacheArtMode(list, value, &appArtChosen);
+    if (isMmceMode(mode))
+        return ART_BUS_MMCE;
+
+    // The archive the ordinary sweep found serves every row without one of its own (cacheResolveArtArchive), and it can
+    // be on a card the game is not on.
+    if (gEnableArtTar && !appArtChosen && mode != HDD_MODE && !gsOf(list)->hasArtArchivePath()) {
+        const char *archive = tarGetDevicePrefix(TAR_KIND_ART);
+        if (archive != NULL && strncmp(archive, "mmce", 4) == 0)
+            return ART_BUS_MMCE;
+    }
+
+    return bdmModeIsSIO2(mode) ? ART_BUS_MX4SIO : ART_BUS_OTHER;
 }
 
 // WHICH .tar archive serves this row -- resolved here, on the GUI thread at enqueue, under the same
@@ -285,7 +301,7 @@ int cacheRequestIsSIO2(item_list_t *list, const char *value)
 // generic sweep, which would serve another device's art), and 0 for the ordinary sweep.
 static int cacheResolveArtArchive(item_list_t *list, const char *value, char *path, int pathSize)
 {
-    int mode;
+    int appArtChosen;
 
     if (list == NULL)
         return 0;
@@ -294,21 +310,7 @@ static int cacheResolveArtArchive(item_list_t *list, const char *value, char *pa
     if (gsOf(list)->hasArtArchivePath())
         return gsOf(list)->artArchivePath(list, path, pathSize);
 
-    mode = list->mode;
-
-    if (mode == FAV_MODE && value != NULL) {
-        int src = favGetArtMode(value);
-        if (src >= 0)
-            mode = src;
-    }
-    int appArtChosen = 0;
-    if (mode == APP_MODE && value != NULL) {
-        int src = appGetArtMode(value, &appArtChosen);
-        if (src >= 0)
-            mode = src;
-    }
-
-    if (mode == HDD_MODE)
+    if (cacheArtMode(list, value, &appArtChosen) == HDD_MODE)
         return hddGetArtArchivePath(list, path, pathSize);
 
     // Apps Art Source (#585): the generic sweep serves the first device that has an archive, which may not be the

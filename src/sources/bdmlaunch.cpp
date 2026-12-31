@@ -124,7 +124,7 @@ void BdmLauncher::launchCue(item_list_t *itemList, const char *cueName, config_s
     // (it does not reset it when it starts), so the device it reads its game from must still be
     // mounted. KEEPIOP_EXCEPTION matches Ember's launcher: close our pad ports and leave the IOP pad
     // server running (unloadPadsEx(1)) instead of padEnd(). #624 did this for USB; every device now.
-    hddPrepareEmberHandoff(emberElf); // an hdd0: exit path needs APA drivers Ember can inherit
+    hddPrepareEmberHandoff(); // an hdd0: exit path needs APA drivers Ember can inherit
     host::app().deinit(UNMOUNT_EXCEPTION | KEEPIOP_EXCEPTION, itemList->mode);
     sysLaunchEmber(emberElf, launchName);
 }
@@ -461,13 +461,19 @@ int NeutrinoLauncher::tryLaunch(item_list_t *itemList, base_game_info_t *game, b
     if (game->format == GAME_FORMAT_USBLD || !strcasecmp(game->extension, ".zso")) {
         // isValidIsoName() admits .zso case-insensitively and game->extension is stored verbatim,
         // so an upper/mixed-case ".ZSO" must reject here too (Neutrino can't run it).
-        host::ui().warning(_l(failResult ? _STR_RA_UDPFS_NEUTRINO_BAD_FORMAT : _STR_NEUTRINO_BAD_FORMAT), 6);
+        if (failResult) // the start ends here, so the text stays until a button is pressed
+            host::ui().msgBox(_l(_STR_RA_UDPFS_NEUTRINO_BAD_FORMAT), 0, NULL);
+        else
+            host::ui().warning(_l(_STR_NEUTRINO_BAD_FORMAT), 6);
         return abortLaunch(failResult, configSet);
     }
 
     const char *neutrinoPath = sbResolveNeutrinoPath(pDeviceData->bdmPrefix); // #300: AUTO probes this device for a co-located install
     if (neutrinoPath == NULL) {
-        host::ui().warning(_l(failResult ? _STR_RA_UDPFS_NEUTRINO_NOT_FOUND : _STR_NEUTRINO_NOT_FOUND), 6);
+        if (failResult)
+            host::ui().msgBox(_l(_STR_RA_UDPFS_NEUTRINO_NOT_FOUND), 0, NULL);
+        else
+            host::ui().warning(_l(_STR_NEUTRINO_NOT_FOUND), 6);
         return abortLaunch(failResult, configSet);
     }
     // Everything Neutrino actually needs from the config/device, copied to THIS stack frame

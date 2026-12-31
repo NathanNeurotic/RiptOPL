@@ -20,10 +20,9 @@ the same RiptOPL as this release ({build}), built with the field diagnostics on:
   turns the screen dark red and writes RIPTOPL-CRASH.TXT the same way. Green means the file was
   written; orange means neither memory card took it.
 
-The ELF is not compressed, and its program starts 0x80 bytes into the file like a standard ps2sdk
-build. That is the layout of a test build that started from uLaunchELF on an MMCE where the
-compressed build showed a black screen; this build has not been tried on that console yet, so if it
-does not start for you either, say so when you report.
+This ELF starts without decompression. An unpacked test build started from uLaunchELF on an
+MMCE where a packed build showed a black screen. If no numbered line appears, report that
+along with the full path of the ELF and the launcher version.
 
 RiptOPL is licensed under the Academic Free License 3.0 (LICENSE; contributors in CREDITS). The ELF
 embeds the smb2man driver, built on usmb2 by Ronnie Sahlberg (https://github.com/sahlberg/usmb2),

@@ -1146,7 +1146,7 @@ struct UIItem diaUIConfig[] = {
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_CFG_TITLES}}},
     {UI_SPACER},
-    {UI_BOOL, UICFG_CFG_TITLES, 1, 1, _STR_HINT_CFG_TITLES, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BOOL, UICFG_CFG_TITLES, 1, 1, _STR_HINT_CFG_TITLES_RENAME, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_PS1_DUPLICATES}}},
@@ -2527,7 +2527,7 @@ struct UIItem diaAbout[] = {
     {UI_BREAK},
 
     {UI_SPACER},
-    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"sahlberg - saildot4k - seaweedflow - shaan", -1}}},
+    {UI_LABEL, 0, 1, 1, -1, 0, 15, {.label = {"Rob1ts - sahlberg - saildot4k - seaweedflow - shaan", -1}}},
     {UI_BREAK},
 
     {UI_SPACER},
@@ -2608,6 +2608,11 @@ struct UIItem diaControllerConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SCROLLING}}},
     {UI_SPACER},
     {UI_ENUM, UICFG_SCROLL, 1, 1, _STR_HINT_SCROLL, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LETTER_MENU_STAYS}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_LETTER_MENU_STAYS, 1, 1, _STR_HINT_LETTER_MENU_STAYS, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SELECTBUTTON}}},
@@ -2700,7 +2705,7 @@ struct UIItem diaNeutrinoArgs[] = {
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NARGS_DEV9}}},
     {UI_SPACER},
-    {UI_ENUM, NARGS_DEV9, 1, 1, _STR_HINT_NARGS_DEV9, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, NARGS_DEV9, 1, 1, _STR_HINT_NARGS_DEV9_ONLINE, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NARGS_LOG_UDP}}},

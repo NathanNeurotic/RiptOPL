@@ -282,6 +282,24 @@ int main(void)
         CHECK(created == 0, "and starts nothing");
     }
 
+    SCENARIO("bad_format_parameters_refused_before_worker") {
+        memset(&a, 0, sizeof(a));
+        a.VMC_card_slot = -1;
+        a.VMC_size_mb = 8;
+        CHECK(vmc_create(&a) < 0, "a plain format cannot divide by a zero block size");
+        a.VMC_flags = VMC_CREATE_PFS_RESERVE;
+        a.VMC_blocksize = 3;
+        CHECK(vmc_create(&a) < 0, "PFS must also use valid blocks");
+        a.VMC_blocksize = 16;
+        a.VMC_flags |= VMC_CREATE_CONTIGUOUS;
+        CHECK(vmc_create(&a) < 0, "the two reservation methods are mutually exclusive");
+        a.VMC_flags = VMC_CREATE_PFS_RESERVE;
+        a.VMC_size_mb = 0;
+        CHECK(vmc_create(&a) < 0, "zero size refused");
+        a.VMC_flags = 0;
+        a.VMC_card_slot = 2;
+        CHECK(vmc_create(&a) < 0 && !created && !removes, "only physical ports 0 and 1 can be copied");
+    }
     SCENARIO("invalid_native_allocation_request_refused") {
         memset(&a, 0, sizeof(a));
         strcpy(a.VMC_filename, "mass:VMC/A.bin");

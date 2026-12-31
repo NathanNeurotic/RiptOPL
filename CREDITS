@@ -248,8 +248,15 @@ Contributor:
     the way a PC does, in the OPL menu and in PADEMU.
 
   - masoodskio (Sofian Masood) - experimental Online Play for PS2 games loaded over UDPFS on the
-    <OPL> core (PR #910), porting smap_inet, smap_eenet and udpfs_smap frame muxing from
+    <OPL> core (PR #910) and the Neutrino review follow-up fixes for `smap_eenet` and `smap_inet`
+    (PR #950), porting smap_inet, smap_eenet and udpfs_smap frame muxing from
     https://github.com/masoodskio/neutrino.
+
+  - Rob1ts - completed the Spanish fork overlay translation (`lng/fork/Spanish.yml`, PR #938),
+    adding 15 missing fork labels, translating four remaining English entries, and verifying
+    the regenerated `lang_Spanish.lng` on real PS2 hardware; reported the `mcemu` HDD VMC
+    bounds and FastIO DMA bugs (#947, #948) and followed up with reports on VMC creation,
+    card geometry and in-game I/O (#962-#970).
 
 SDK and toolchain:
 
@@ -427,3 +434,4 @@ row has no confirmed public profile):
   matcxz               https://github.com/matcxz
   Joivsami             https://github.com/Joivsami
   masoodskio           https://github.com/masoodskio
+  Rob1ts               https://github.com/Rob1ts

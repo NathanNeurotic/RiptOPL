@@ -76,7 +76,8 @@ int configGetInt(config_set_t *cfg, const char *key, int *out) {
 }
 void mmceLoadModules() { ++loads; }
 constexpr int MMCE_MODE_COUNT = 2;
-int boots;
+int boots, waited, delayUs, skip;
+void mmceSleepReadingStart(int us, int *start) { delayUs += us; *start = skip; }
 int fileXioDevctl(const char *device, int cmd, void *data, int size, void *, int) {
     if (cmd == 1) ++pings;
     else if (cmd == 4) {
@@ -92,6 +93,12 @@ struct MmceSupport {
     int modLoaded;
     void loadModules() { modLoaded = 1; }
     void sendGameID(const char *, const char *, int, const char *);
+    int waitSwapDoneOn(const char *device, const char *, int *) {
+        int bit = 1 << (device[4] - '0');
+        assert(delayUs == 1000000 && (sends & bit) && !(waited & bit));
+        waited |= bit;
+        return 1;
+    }
 };
 MmceSupport gMmceSupport;
 const char *gNeutrinoArgs = "";
@@ -103,9 +110,12 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
            const char *path = "mass0:/neutrino.elf", int failure = 0,
            const char *extra = "") {
     gMMCEIGRSlot = LITE_HAS_MMCE_TOOLS ? 3 : 0;
-    gMMCEEnableGameID = loads = pings = sends = warnings = 0;
+    gMMCEEnableGameID = gMMCEIGRSlot;
+    loads = pings = sends = warnings = waited = delayUs = 0;
     failed = failure;
-    [[maybe_unused]] auto *configOPL = &cfg;
+    constexpr int CONFIG_OPL = 1;
+    [[maybe_unused]] const int ret = cfg.gameid == -100 ? 0 : CONFIG_OPL;
+    [[maybe_unused]] auto configGetByType = [&](int) { assert(ret); return &cfg; };
 """ + block + r"""
     if (!LITE_HAS_MMCE_TOOLS) target = igr = expected = 0;
     assert(gMMCEIGRSlot == igr && gMMCEEnableGameID == target && loads == !!target);
@@ -113,6 +123,9 @@ void check(config_set_t cfg, int target, int igr, int expected, int vmc = 0,
     m.sendGameID("SLUS_203.12", path, vmc, extra);
     if (!target || failure == 2) assert(!pings);
     if (failure != 8) assert(sends == expected);
+    // Neutrino gives all notified slots one shared second to start switching.
+    assert(delayUs == (path && expected ? 1000000 : 0));
+    assert(waited == (path && !skip ? expected : 0));
 }
 
 using u8 = unsigned char;
@@ -187,7 +200,8 @@ constexpr int HISTORY_MC_WAIT_MS = 2000;
 int main() {
     for (int mask = 0; mask <= 3; ++mask)
         check({mask, 1, 3 - mask}, mask, 3 - mask, mask);
-    check({-99, -99, -99}, 0, 3, 0);
+    check({-99, -99, -99}, 3, 3, 3); // master without a Game ID setting
+    check({-100, -99, -99}, 3, 3, 3); // no master, as on a fresh PSBBN install
     check({1, -99, 0}, 3, 0, 3); // legacy On
     check({-1, 1, 4}, 0, 0, 0);
     check({4, 1, -1}, 0, 0, 0);
@@ -205,6 +219,10 @@ int main() {
     assert(warnings == 0);
     for (int failure : {1, 2, 8}) check({1, 1, 1}, 1, 1, 0, 0, nullptr, failure);
     const char *elf = "mass0:/neutrino.elf";
+    for (int failure : {1, 2, 8}) check({1, 1, 1}, 1, 1, 0, 0, elf, failure);
+    skip = 1;
+    check({3, 1, 1}, 3, 1, 3);
+    skip = 0;
     gNeutrinoArgs = "-mc0=mass0:/a.bin -cwd=mc1:/files";
     check({3, 1, 1}, 3, 1, 0, 0, elf);
     check({3, 1, 1}, 3, 1, 2, 0, elf, 0, "-cwd=mass0:/");

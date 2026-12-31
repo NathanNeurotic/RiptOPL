@@ -5,7 +5,7 @@
   "asset": "NULD-neutrino-1.9.0-beta6.zip",
   "sha256": "9b3cac9aab0fb51a2a7faf08280c7b767c5b71de9f8d474348f2df375562652c",
   "neutrino": "v1.9.0-beta6",
-  "note": "RiptOPL built it from NULD's source with NULD pull request 93, four fixes for its in-game reset and the step to v1.9.0-beta6, until a NULD release has this Neutrino.",
+  "note": "RiptOPL built it from NULD's source with NULD pull request 93, four fixes for its in-game reset and the step to v1.9.0-beta6. NULD's own releases stopped using xeRAbora with v1.6.",
   "snapshot_bytes_max": 1216,
   "pointer_chains": false
 }

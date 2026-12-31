@@ -1,6 +1,8 @@
 """Guard Ember IGR return (deferred libcglue RTC/TZ) and keep-IOP handoff."""
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -79,9 +81,9 @@ for rel_path in (
         flags = deinit_flags(before)
         assert {"UNMOUNT_EXCEPTION", "KEEPIOP_EXCEPTION"} <= flags, f"{rel_path}: deinit flags {sorted(flags)}"
 
-# 4. Ember loads no storage driver of its own, so an hdd0: `exit path:` is readable only if ps2hdd
-#    and PS2FS are resident when it starts (PSBBN-Definitive-Project#771). Every non-APA Ember launch
-#    calls hddPrepareEmberHandoff(emberElf) right before its deinit(); the APA launch has them loaded.
+# 4. Ember opens its exit path as it stands: it loads no storage driver and mounts nothing, so hdd0:<partition>:pfs:/...
+#    never opened (PSBBN-Definitive-Project#771). Every Ember launch from a device other than APA brings the APA drivers
+#    up right before its deinit() when the path needs them; the APA launch has them loaded.
 for rel_path in (
     "src/sources/bdmlaunch.cpp",
     "src/sources/ethsupport.cpp",
@@ -93,12 +95,68 @@ for rel_path in (
         before = src[:m.start()]
         deinit_at = before.rindex("deinit(")
         statements = before[:deinit_at].rstrip().rsplit(";", 2)
-        assert "hddPrepareEmberHandoff(emberElf)" in statements[-2], f"{rel_path}: hddPrepareEmberHandoff(emberElf) must precede deinit()"
+        assert "hddPrepareEmberHandoff()" in statements[-2], f"{rel_path}: hddPrepareEmberHandoff() must precede deinit()"
 
-prepare = function_body(read("src/sources/hddsupport.cpp"), "void hddPrepareEmberHandoff(const char *emberElf)")
-# Only when Ember's own exit path is on APA, and modules only: never mounts, never creates a data home.
-assert prepare.index("supportModulesLoaded") < prepare.index("cueEmberExitPathIsApa(emberElf)") < prepare.index("loadCoreSupportModules()")
-assert "fileXioMount" not in prepare and "hddLoadSupportModules" not in prepare and "hddInspectSupportHome" not in prepare
+prepare = function_body(read("src/sources/hddsupport.cpp"), "void hddPrepareEmberHandoff(void)")
+assert prepare.index("supportModulesLoaded") < prepare.index("sysEmberExitOnApa(") < prepare.index("loadCoreSupportModules()")
+assert "fileXioMount" not in prepare, "a mount before deinit() does not survive it"
+
+#    The mount comes with the handoff itself, when deinit() has let go of pfs1: and nothing else runs any more.
+HARNESS = r"""
+#include <stdio.h>
+#include <string.h>
+#include "@ROOT@/include/igrexit_path.h"
+#define LOG(...) ((void)0)
+#define diagLog(...) ((void)0)
+#define FIO_MT_RDONLY 1
+#define APA_IDMAX 32
+char gEmberExitPath[256];
+int gEmberExitPathSet;
+static char calls[512];
+static int fileXioUmount(const char *slot) { strcat(strcat(calls, "umount "), slot); strcat(calls, ";"); return 0; }
+static int fileXioMount(const char *slot, const char *part, int flag)
+{
+    snprintf(calls + strlen(calls), sizeof(calls) - strlen(calls), "mount %s %s %s;", slot, part, flag == FIO_MT_RDONLY ? "ro" : "rw");
+    return 0;
+}
+static void sysLoadELFKeepIOP(const char *elf, const char *part, int argc, char *argv[])
+{
+    snprintf(calls + strlen(calls), sizeof(calls) - strlen(calls), "load %s %d %s;", elf, argc, argv[argc - 1]);
+}
+@FUNCTIONS@
+static int launch(const char *path, int set, const char *want)
+{
+    strcpy(gEmberExitPath, path);
+    gEmberExitPathSet = set;
+    calls[0] = 0;
+    sysLaunchEmber("mass0:/EMBER/ember.elf", "Game", 0);
+    if (!strcmp(calls, want))
+        return 0;
+    printf("FAIL exit path [%s]: %s\n", path, calls);
+    return 1;
+}
+int main(void)
+{
+    const char *plain = "load mass0:/EMBER/ember.elf 2 Game;";
+    gEmberExitPathSet = 1;
+    strcpy(gEmberExitPath, "hdd0:__.EMBER:pfs:/RIPTOPL.ELF");
+    sysLaunchEmber("pfs0:/ember.elf", "Game", 1);
+    if (strcmp(calls, "load pfs0:/ember.elf 2 Game;"))
+        return 1;
+    calls[0] = 0;
+    strcpy(gEmberExitPath, "hdd0:__system:pfs:/launcher/RIPTOPL.ELF");
+    sysLaunchEmber("pfs0:/ember.elf", "Game", 0);
+    if (strcmp(calls, "umount pfs1:;mount pfs1: hdd0:__system ro;load pfs0:/ember.elf 2 Game;"))
+        return 1;
+    return launch("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 1, "umount pfs0:;umount pfs1:;mount pfs1: hdd0:__system ro;load mass0:/EMBER/ember.elf 2 Game;") |
+           launch("hdd0:__system:pfs:/launcher/RIPTOPL.ELF", 0, plain) | launch("mass0:/RIPTOPL.ELF", 1, plain) | launch("", 1, plain);
+}
+"""
+functions = function_body(system, "int sysEmberExitOnApa(") + "\n" + function_body(system, "void sysLaunchEmber(")
+with tempfile.TemporaryDirectory() as tmp:
+    (Path(tmp) / "exit.c").write_text(HARNESS.replace("@ROOT@", ROOT.as_posix()).replace("@FUNCTIONS@", functions), encoding="utf-8")
+    subprocess.run(["gcc", "-std=gnu99", "-Wall", "-Werror", "-o", f"{tmp}/exit", f"{tmp}/exit.c"], check=True)
+    subprocess.run([f"{tmp}/exit"], check=True)
 
 # The check itself must reject a call missing either flag.
 for bad in ("deinit(UNMOUNT_EXCEPTION, mode);", "deinit(KEEPIOP_EXCEPTION, mode);"):

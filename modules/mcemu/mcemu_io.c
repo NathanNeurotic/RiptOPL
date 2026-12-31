@@ -24,15 +24,19 @@ int mc_configure(MemoryCard *mcds)
         DPRINTF("vmcSpec[%d].cspec.CardSize  = 0x%X\n", i, (unsigned int)vmcSpec[i].cspec.CardSize);
 
         if (vmcSpec[i].active == 1) {
+            // All backends share a sector buffer. File offsets must fit a signed 32-bit seek.
+            const McSpec *spec = &vmcSpec[i].cspec;
+            if (spec->PageSize != sizeof(mcdatabuf) || !spec->BlockSize || spec->BlockSize > spec->CardSize ||
+                spec->CardSize > 0x7fffffff / sizeof(mcdatabuf))
+                return 0;
             // Set virtual memorycard informations
             mcds->mcnum = i;
+            mcds->rpage = mcds->wpage = -1;
             mcds->tcode = 0x5A; /* 'Z' */
             mcds->cbufp = &mceccbuf[i][0];
             mcds->dbufp = &mcdatabuf[0];
             mcds->flags = vmcSpec[i].flags;
-            mcds->cspec.PageSize = vmcSpec[i].cspec.PageSize;
-            mcds->cspec.BlockSize = vmcSpec[i].cspec.BlockSize;
-            mcds->cspec.CardSize = vmcSpec[i].cspec.CardSize;
+            mcds->cspec = *spec;
         } else
             mcds->mcnum = -1;
     }

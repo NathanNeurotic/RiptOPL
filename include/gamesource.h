@@ -45,7 +45,10 @@ public:
     virtual int nameLength(item_list_t *itemList, int id) = 0;
     virtual char *startup(item_list_t *itemList, int id) = 0;
     virtual void deleteGame(item_list_t *itemList, int id);
-    virtual void rename(item_list_t *itemList, int id, char *newName) = 0;
+    // Whether a row's file, folder or ul.cfg entry can get another name. Asked before the keyboard opens.
+    virtual bool renames(item_list_t *, int) { return true; }
+    // 0, or the text that says why the row keeps its name. Never called on a row that renames() refuses.
+    virtual int rename(item_list_t *, int, char *) { return -1; }
     virtual void launch(item_list_t *itemList, int id, config_set_t *configSet) = 0;
     virtual config_set_t *config(item_list_t *itemList, int id) = 0;
     virtual int image(item_list_t *itemList, char *folder, int isRelative, char *value, char *suffix, GSTEXTURE *resultTex, short psm) = 0;

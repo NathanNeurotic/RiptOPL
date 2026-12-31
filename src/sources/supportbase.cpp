@@ -1476,42 +1476,68 @@ void sbDelete(base_game_info_t **list, const char *prefix, const char *sep, int 
     }
 }
 
-// Renames parts [0, count) of a game from one name to another; returns how many were renamed.
-static int sbRenameParts(const base_game_info_t *game, const char *prefix, const char *sep, int count, const char *from, const char *to)
+int sbRenameFile(const char *from, const char *to)
 {
-    char oldpath[256], newpath[256];
-    int part;
-    for (part = 0; part < count; part++) {
-        sbCreatePath_name(game, oldpath, prefix, sep, part, from);
-        sbCreatePath_name(game, newpath, prefix, sep, part, to);
-        if (rename(oldpath, newpath) != 0)
-            break;
+    const char *name = strchr(to, ':');
+    struct stat st;
+
+    // PFS and NFS can replace a different game, even if only the case differs.
+    const bool replaces = !strncmp(to, "pfs", 3) || !strncmp(to, "nfs:", 4);
+    if (replaces || strcasecmp(from, to) != 0) {
+        if (stat(to, &st) == 0)
+            return _STR_FM_ERR_EXISTS;
+        if (replaces && errno != ENOENT)
+            return _STR_FM_ERR_READ;
     }
-    return part;
+    if (rename(from, to) == 0)
+        return 0;
+    diagLog("rename: %s to %s, error %d", from, to, errno);
+    return strpbrk(name != NULL ? name + 1 : to, "\"*:<>?|") != NULL ? _STR_FM_ERR_NAME : _STR_FM_ERR_WRITE;
 }
 
-void sbRename(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id, char *newname)
+// Renames parts [0, *count) of a game from one name to another; *count is how many it renamed.
+static int sbRenameParts(const base_game_info_t *game, const char *prefix, const char *sep, int *count, const char *from, const char *to)
+{
+    char oldpath[256], newpath[256];
+    int part, why = 0;
+    for (part = 0; part < *count; part++) {
+        sbCreatePath_name(game, oldpath, prefix, sep, part, from);
+        sbCreatePath_name(game, newpath, prefix, sep, part, to);
+        if ((why = sbRenameFile(oldpath, newpath)) != 0)
+            break;
+    }
+    *count = part;
+    return why;
+}
+
+int sbRename(base_game_info_t **list, const char *prefix, const char *sep, int gamecount, int id, char *newname)
 {
     base_game_info_t *game = &(*list)[id];
     char oldname[UL_GAME_NAME_MAX + 1];
+    int renamed = game->parts;
 
     if (!sbCanChange(game, prefix))
-        return;
-    int renamed = sbRenameParts(game, prefix, sep, game->parts, game->name, newname);
-    if (renamed == game->parts) {
+        return _STR_FM_ERR_READ;
+    // A USBLD game's files carry a checksum of its name, all others the name itself, which must not lead to another folder.
+    if (game->format != GAME_FORMAT_USBLD && strpbrk(newname, "/\\") != NULL)
+        return _STR_FM_ERR_NAME;
+    int why = sbRenameParts(game, prefix, sep, &renamed, game->name, newname);
+    if (why == 0) {
         if (game->format != GAME_FORMAT_USBLD)
-            return;
+            return 0;
         memcpy(oldname, game->name, sizeof(oldname));
         memset(game->name, 0, UL_GAME_NAME_MAX + 1);
         memcpy(game->name, newname, UL_GAME_NAME_MAX);
         if (sbRebuildULCfg(list, prefix, gamecount, -1) >= 0)
-            return; // 1: the old ul.cfg is gone and ul.cfg.new lists the new name, so keep it
+            return 0; // 1: the old ul.cfg is gone and ul.cfg.new lists the new name, so keep it
 
         memcpy(game->name, oldname, sizeof(oldname));
+        why = _STR_FM_ERR_WRITE;
     }
     // A split game whose parts carry two names, or whose ul.cfg entry names neither, cannot be
     // found: put the renamed parts back and keep the old name.
-    sbRenameParts(game, prefix, sep, renamed, newname, game->name);
+    sbRenameParts(game, prefix, sep, &renamed, newname, game->name);
+    return why;
 }
 
 // When 0 (the default, used while scrolling the game list) sbPopulateConfig skips the
@@ -2936,6 +2962,8 @@ void neutrinoArgsParse(const char *in, neutrino_args_t *na)
             na->dev9 = 1;
         } else if (strcmp(tok, "-dev9=share") == 0) {
             na->dev9 = 2;
+        } else if (strcmp(tok, "-dev9=online") == 0) {
+            na->dev9 = 3;
         } else if (strcmp(tok, "-log=udp") == 0) {
             na->logUdp = 1;
         } else if (strncmp(tok, "-cwd=", 5) == 0) {
@@ -2973,6 +3001,8 @@ int neutrinoArgsAssemble(const neutrino_args_t *na, char *out, int outSize)
         ok &= naAppend(out, outSize, "-dev9=hide");
     else if (na->dev9 == 2)
         ok &= naAppend(out, outSize, "-dev9=share");
+    else if (na->dev9 == 3)
+        ok &= naAppend(out, outSize, "-dev9=online");
     if (na->logUdp)
         ok &= naAppend(out, outSize, "-log=udp");
     if (na->cwd[0])

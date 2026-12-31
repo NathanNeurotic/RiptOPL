@@ -47,14 +47,14 @@ comparison is more useful than repeatedly recreating cards. For POPStarter and E
 
 ### When RiptOPL waits for the card
 
-RiptOPL sends the GameID and starts the game, on every device (for Ember games only
-with **Ember GameID to MMCE** on). It does not wait for the card to switch, and apps
-start without asking the card at all.
+Before starting Neutrino, RiptOPL gives cards that accepted the GameID one second
+to start switching, then checks each of them. The OPL core and Ember skip this
+step. A game stored on MMCE can also wait for a card that failed to answer or
+open a configured VMC.
 
-One kind of launch can still wait: a game on the MMCE card itself, with either core, if
-the card does not answer at that moment or a VMC set for the game cannot be opened.
-RiptOPL waits up to 7.5 seconds for a silent card and up to 180 seconds for one
-that says it is busy. The wait is shown on screen, and **START** ends it.
+The retry limits per card are 7.5 seconds of silence and 180 seconds of busy
+status, plus device response time. A timeout lets the launch continue. In the
+menu, **START** skips the wait. Direct launches run without a screen or pad.
 
 [akilluminati47](https://gitlab.com/akilluminati247) added the busy wait after a
 Burnout 3 hang. The timing still needs verification on an SD2PSX with sd2psXtd.
@@ -76,11 +76,10 @@ RiptOPL will not start, stops on a black screen or freezes in the menu:
   card took it), and the README tells the tester to wait for that before restarting;
 - Drive Status and DIAG.TXT work as in the normal build.
 
-The ELF is not compressed and its program starts 0x80 bytes into the file, like a standard ps2sdk
-link. Volventura's console starts that layout from uLaunchELF on `mmce0:` where the compressed
-builds showed a black screen; the bug-report build has the same layout but has not been tried
-there yet, so its README asks the tester to say if it does not start. Copy it next to the normal
-`RIPTOPL.ELF`; both share settings. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) channel has none: RA builds have no
+This unpacked ELF skips decompression. Volventura reported starting an unpacked test build
+from uLaunchELF on `mmce0:` where packed builds showed a black screen. Install
+`APP_RIPTOPL-BUGREPORT` beside `APP_RIPTOPL` so its first start can read the normal settings.
+The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) channel has no
 `diag` configuration. Requested by Volventura on 2026-11-01. NOT TESTED on hardware.
 
 ## Drive Status and DIAG.TXT

@@ -19,6 +19,7 @@ root = Path(__file__).resolve().parents[2]
 genvmc = (root / 'modules/vmc/genvmc/genvmc.c').read_text(encoding='utf-8')
 rebuild = (root / 'src/sources/vmcrebuild.cpp').read_text(encoding='utf-8')
 bdm = (root / 'src/sources/bdmlaunch.cpp').read_text(encoding='utf-8')
+util = (root / 'src/platform/util.cpp').read_text(encoding='utf-8')
 
 
 def function(source, signature):
@@ -40,7 +41,7 @@ static int vmc_mccopy(char *filename, int slot, int *progress, char *msg)
 { (void)filename; (void)slot; (void)progress; (void)msg; assert(!"a rebuild never reads a memory card"); return -1; }
 '''
 iop += genvmc[genvmc.index('static int genvmc_init(iop_device_t *dev)\n{'):genvmc.index('int _start(')]
-ee = rebuild[rebuild.index('static struct\n{'):]
+ee = function(util, 'int syncPfs(const char *path)') + rebuild[rebuild.index('static struct\n{'):]
 limit = re.search(r'^#define BDM_MAX_FRAGS \d+', (root / 'modules/iopcore/common/cdvd_config.h').read_text(encoding='utf-8'), re.M).group(0)
 layout = limit + '\n' + function(bdm, 'int bdmCheckNativeVmcLayout(int iop_fd')
 

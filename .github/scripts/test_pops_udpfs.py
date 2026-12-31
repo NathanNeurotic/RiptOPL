@@ -173,9 +173,17 @@ int main(void) {
  CHECK(vcdReadPopsUdpfsNet(&c)==0&&!c.invalid&&c.gateway[0]==0);
  changed=c;changed.server[2]=2;CHECK(!vcdPopsUdpfsNetValid(&changed));
  changed=c;changed.ps2Ip[0]=127;CHECK(!vcdPopsUdpfsNetValid(&changed));
+ // Discovery is written as 0.0.0.0: the driver skips an empty file on mc0 and takes the server of mc1.
+ put(srv1,"192.168.1.99\n");
  changed=c;memset(changed.server,0,sizeof(changed.server));
- CHECK(vcdWritePopsUdpfsNet(&changed)==0 && equals(srv0,""));
+ CHECK(vcdWritePopsUdpfsNet(&changed)==0 && equals(srv0,"0.0.0.0\n") && equals(srv1,"192.168.1.99\n"));
  CHECK(vcdReadPopsUdpfsNet(&c)==0&&!c.invalid&&c.server[0]==0);
+ // The empty file an earlier RiptOPL left there gets the address before a start; the other card keeps its own.
+ put(srv0,"");CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,"0.0.0.0\n") && equals(srv1,"192.168.1.99\n"));
+ put(srv0,"");noSpace=1;CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(srv0,""));noSpace=0; // no room: as before
+ CHECK(vcdReadPopsUdpfsNet(&c)==0 && !c.invalid && c.server[3]==99);
+ unlink(srv1);
+ CHECK(vcdReadPopsUdpfsNet(&c)==0 && !c.invalid && c.server[0]==0);
  // Existing MC1 installation chooses MC1 for missing DATs.
  unlink(ip0);unlink(srv0);mkdir("MC1/POPSTARTER",0777);put("udpfs:/POPS/IPCONFIG.DAT",ip);
  CHECK(vcdInstallPopsUdpfsNet("udpfs:/POPS/")==0 && equals(ip1,ip)&&equals(srv1,srv));
@@ -234,7 +242,7 @@ int main(void) {
  CARD("192.168.1.10 255.255.255.0 192.168.1.1","192.168.1.11"); // the shipped examples, unedited
  answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && !said);
  CHECK(!strcmp(shown,"card 192.168.1.10, RiptOPL 10.13.24.35"));
- CHECK(equals(ip0,fixedIp) && equals(srv0,""));               // a server on the other network becomes discovery
+ CHECK(equals(ip0,fixedIp) && equals(srv0,"0.0.0.0\n"));      // a server on the other network becomes discovery
  asked=0;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && !asked); // and it is not asked again
  CARD("192.168.0.10 255.255.255.0 192.168.0.1","10.13.24.200"); // another program's IPCONFIG.DAT, the right server
  answer=1;CHECK(vcdConfirmPopsUdpfsNet(live,mask,gw,unknown)==1 && asked==1 && equals(ip0,fixedIp) && equals(srv0,"10.13.24.200\n"));

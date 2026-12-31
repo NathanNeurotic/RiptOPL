@@ -10,6 +10,13 @@ arguments. Missing, empty or invalid titles fall back to the existing name.
 Apps, app Favorites and folder rows retain their names. Game Favorites resolve
 the owning source's configuration; [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) badge prefixes remain.
 
+**Rename** (Triangle, with Write Operations on) changes what the row shows. On a
+row with a title it edits the `Title` in the game's CFG, and the file keeps its
+name. On a row without one it renames the file, or gives the game a title where
+the file cannot get another name: over UDPFS and HTTP, and for games on an APA
+drive that are a partition of their own. To rename the file of a game with a
+title, turn the setting off first or use the File Manager.
+
 Titles must be valid UTF-8 without control characters. Leading/trailing spaces
 and tabs are trimmed. Long titles are shortened at a character boundary to fit
 the 128-byte title buffer. Glyph display depends on the selected font.

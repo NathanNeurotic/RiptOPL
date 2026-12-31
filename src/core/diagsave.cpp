@@ -19,6 +19,7 @@
 #include "include/pad.h"
 #include "include/diaglog.h"
 #include "include/mmcesupport.h"
+#include "include/util.h"
 
 #define DIAG_SIZE       (16 * 1024) // as large as the ring, so a copy holds all of it
 #define DIAG_BACKUP_MAX (DIAG_SIZE + 8192)
@@ -300,6 +301,12 @@ int diagSaveReport(const char *dir, char *path, int pathSize, int (*writeSummary
         diagLog("diagSave: write/close %s failed (%s, errno %d)", openPath, diagSaveStage != NULL ? diagSaveStage : "write", err);
     }
     free(backup);
+    const int synced = ok ? syncPfs(openPath) : 0;
+    if (synced < 0) {
+        diagSaveStage = "sync";
+        diagSaveErr = -synced;
+        return 0;
+    }
     return ok;
 }
 

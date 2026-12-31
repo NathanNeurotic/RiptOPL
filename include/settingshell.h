@@ -105,6 +105,8 @@ private:
     struct UIItem *shownDialog_ = NULL;
     unsigned int shownAtRun_ = 0;
     SourceState sourceState_ = {};
+    menu_item_t *priorSelectedMenuItem_ = NULL;
+    int enteredFromStartMenu_ = 0;
 };
 
 extern SettingsShell gSettingsShell;

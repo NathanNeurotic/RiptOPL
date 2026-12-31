@@ -11,86 +11,81 @@
 /* do NOT change this value unless you are absolutely sure what you are doing */
 #define MC2_CLUSTER_SIZE 0x400
 
-/* size of memory to allocate for FastIO support */
-#define FIO_ALLOC_SIZE (MC2_CLUSTER_SIZE + LIBMC_RPC_BUFFER_SIZE + sizeof(SifRpcClientData_t))
+/* One allocation, in the same order as the libmc buffers. */
+typedef struct
+{
+    char data[MC2_CLUSTER_SIZE];
+    int rpc[LIBMC_RPC_BUFFER_SIZE / sizeof(int)];
+    SifRpcClientData_t client;
+} FastIO;
+
+static FastIO *fast;
 
 /* Replacement for MCMAN's library function #62 */
 int hookMcman62()
 {
-    register char *ptr;
-
-    /* checking if the memory block had been allocated */
-    if (pFastBuf == NULL) {
-        /* allocating memory for Fast I/O buffer, RPC buffer and RPC client data structure */
-        ptr = (char *)_SysAlloc((FIO_ALLOC_SIZE + 0xFF) & ~(u64)0xFF);
-        if (ptr == NULL) {
-            DPRINTF("Not enough memory for FastIO support.\n");
+    FastIO *buf = fast;
+    if (!buf) {
+        buf = _SysAlloc((sizeof(FastIO) + 0xff) & ~0xff);
+        if (!buf)
             return 0;
-        }
+    }
 
-        /* initializing buffer pointers */
-        pFastBuf = ptr;
-        pFastRpcBuf = &ptr[MC2_CLUSTER_SIZE];
-        pClientData = (SifRpcClientData_t *)&ptr[MC2_CLUSTER_SIZE + LIBMC_RPC_BUFFER_SIZE];
-    } else
-        ptr = NULL;
-
-    /* binding to EE libmc's RPC server */
-    if (SifBindRpc(pClientData, LIBMC_RPCNO, 0) < 0) {
-        if (ptr != NULL) {
-            /* freeing memory on RPC bind error */
-            pFastBuf = NULL;
-            _SysFree(ptr);
-        }
-
-        DPRINTF("libmc RPC bind error.\n");
+    if (SifBindRpc(&buf->client, LIBMC_RPCNO, 0) < 0 || !buf->client.server) {
+        if (!fast)
+            _SysFree(buf);
         return 0;
     }
 
+    fast = buf;
     return 1;
+}
+
+/* A failed notification can leave the previous DMA reading the shared buffer. */
+static int pendingDma;
+
+static int fastBufferReady(void)
+{
+    if (pendingDma && sceSifDmaStat(pendingDma) >= 0)
+        return 0;
+    pendingDma = 0;
+    return fast && fast->client.server;
 }
 
 /* Reads file to EE memory for sceMcReadFast() support */
 int hookMcman63(int fd, u32 eeaddr, int nbyte)
 {
-    int oldstate;
+    int oldstate, id;
     SifDmaTransfer_t sdd;
-    register int rlen;
-    register int rval;
-    register int size;
-    register u32 id __attribute__((unused));
-    register char *rpcbuf, *fiobuf;
-    SifRpcClientData_t *cldata;
 
-    // DPRINTF("sceMcReadFast(%d, 0x%X, 0x%X)\n", fd, eeaddr, nbyte);
+    if (!pMcRead || !fastBufferReady())
+        return -1;
 
-    cldata = pClientData;
-    rpcbuf = (char *)pFastRpcBuf;
-    fiobuf = (char *)pFastBuf;
+    while (nbyte > 0) {
+        int size = nbyte > MC2_CLUSTER_SIZE ? MC2_CLUSTER_SIZE : nbyte;
+        int rval = pMcRead(fd, fast->data, size);
+        if (rval != size)
+            return rval < 0 ? rval : -1;
 
-    for (rlen = nbyte; rlen > 0; rlen -= size) {
-        size = (rlen > MC2_CLUSTER_SIZE) ? MC2_CLUSTER_SIZE : rlen;
-
-        /* reading file with MCMAN's sceMcRead() call */
-        rval = pMcRead(fd, fiobuf, size);
-        if (rval < 0)
-            return rval;
-
-        /* preparing to transfer data to libmc */
-        sdd.dest = (void *)((u32)fiobuf);
-        sdd.src = (void *)eeaddr;
-        sdd.size = MC2_CLUSTER_SIZE;
+        /* libmc consumes each chunk from the same EE buffer. */
+        sdd.src = fast->data;
+        sdd.dest = (void *)eeaddr;
+        sdd.size = size;
         sdd.attr = 0;
 
-        *(int *)(&rpcbuf[0xC]) = size;
+        fast->rpc[3] = size; // libmc byte count at offset 0x0c
 
         /* sending data to EE */
         CpuSuspendIntr(&oldstate);
         id = sceSifSetDma(&sdd, 1);
         CpuResumeIntr(oldstate);
-
-        /* informing libmc on new data */
-        sceSifCallRpc(cldata, 2, 0, rpcbuf, LIBMC_RPC_BUFFER_SIZE, rpcbuf, LIBMC_RPC_BUFFER_SIZE, NULL, NULL);
+        if (!id)
+            return -1;
+        if (sceSifCallRpc(&fast->client, 2, 0, fast->rpc, sizeof(fast->rpc), fast->rpc, sizeof(fast->rpc), NULL, NULL) < 0) {
+            pendingDma = id;
+            return -1;
+        }
+        nbyte -= size;
     }
 
     return 0;
@@ -100,52 +95,24 @@ int hookMcman63(int fd, u32 eeaddr, int nbyte)
 int hookMcman68(int fd, u32 eeaddr, int nbyte)
 {
     SifRpcReceiveData_t od;
-    register int rval;
-    register int size;
-    register int wlen;
-    register u32 ea;
-    register char *fiobuf;
 
-    // DPRINTF("sceMcWriteFast(%d, 0x%X, 0x%X)\n", fd, eeaddr, nbyte);
+    if (!pMcWrite || !fastBufferReady())
+        return -1;
 
-    fiobuf = (char *)pFastBuf;
-
-    ea = eeaddr;
-    wlen = nbyte;
-
-    /* check for EE address alignment (64 bytes) */
-    rval = ea & 0x3F;
-    if (rval) {
-        /* getting unaligned data from EE side */
-        SifRpcGetOtherData(&od, (void *)(ea & ~(u32)0x3F), fiobuf, MC2_CLUSTER_SIZE, 0);
-
-        size = MC2_CLUSTER_SIZE - rval;
-        if (wlen < size)
-            size = wlen;
-
-        /* writing unaligned data to a file */
-        rval = pMcWrite(fd, &fiobuf[rval], size);
-        if (rval < 0) {
-            DPRINTF("sceMcWrite error %d\n", rval);
-            return rval;
-        }
-
-        wlen -= size;
-        ea += size;
-    }
-
-    for (; wlen > 0; wlen -= size, ea += size) {
-        size = (wlen > MC2_CLUSTER_SIZE) ? MC2_CLUSTER_SIZE : wlen;
-
-        /* receiving data from EE */
-        SifRpcGetOtherData(&od, (void *)ea, fiobuf, MC2_CLUSTER_SIZE, 0);
-
-        /* writing data to a file */
-        rval = pMcWrite(fd, fiobuf, size);
-        if (rval < 0) {
-            DPRINTF("sceMcWrite error %d\n", rval);
-            return rval;
-        }
+    while (nbyte > 0) {
+        /* Fetch from a 64-byte boundary. Only the first chunk can have a prefix. */
+        int offset = eeaddr & 0x3f;
+        int size = MC2_CLUSTER_SIZE - offset;
+        int rval;
+        if (size > nbyte)
+            size = nbyte;
+        if (SifRpcGetOtherData(&od, (void *)(eeaddr - offset), fast->data, offset + size, 0) < 0)
+            return -1;
+        rval = pMcWrite(fd, fast->data + offset, size);
+        if (rval != size)
+            return rval < 0 ? rval : -1;
+        nbyte -= size;
+        eeaddr += size;
     }
 
     return 0;

@@ -230,7 +230,7 @@ if 'int readOnly = support != NULL && !fav && (support->flags & MODE_FLAG_READ_O
         len(re.findall(r'&& !readOnly\)\)\n\s+submenuAppendItem\(&gameMenu, -1, NULL, GAME_(RENAME|DELETE)_GAME', game_menu)) != 2:
     failures.append('menuInitGameMenu: no Rename or Delete for a game on a read-only device')
 vcd_menu = function(MENUSYS, 'void menuInitVcdMenu(int isEmber, int readOnly)\n{', 'VCD menu')
-if 'if (isEmber && !readOnly)\n' not in vcd_menu or 'if (!readOnly)\n        submenuAppendItem(&appMenu, -1, NULL, APP_RENAME' not in vcd_menu:
+if 'if (isEmber && !readOnly)\n' not in vcd_menu or 'if (gEnableWrite && !readOnly)\n        submenuAppendItem(&appMenu, -1, NULL, APP_RENAME' not in vcd_menu:
     failures.append('menuInitVcdMenu: no Rename or Ember settings for a PS1 row on a read-only device')
 if 'menuInitVcdMenu(kind == FAV_KIND_CUE, bdmModeIsReadOnly(sourceMode) || (sourceMode == ETH_MODE && ethIsReadOnly()));' not in TRIANGLE:
     failures.append('Triangle: the PS1 menu must be told whether the row is on a read-only device')
