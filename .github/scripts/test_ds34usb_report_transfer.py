@@ -168,12 +168,19 @@ static void (*complete)(int, int, void *);
 static void usb_release(int pad) { ds34pad[pad].status = 0; release_count++; }
 enum { USB_DIR_IN = 128, USB_TYPE_VENDOR = 64, USB_RECIP_INTERFACE = 1, USB_REQ_GET_DESCRIPTOR = 6 };
 static int strings, last_string, configs, skip_string;
+static void (*on_str_refuse)(void);
 static u8 xinput_magic_buf[MAX_PADS][20];
 static int UsbControlTransfer(int endpoint, int type, int req, int value, int index, unsigned size, void *data,
                               void (*callback)(int, int, void *), void *arg)
 {
     if (type == USB_DIR_IN) { // a string descriptor
         assert(endpoint == 23 && req == USB_REQ_GET_DESCRIPTOR && size == 64 && data && index == (value == 0x300 ? 0 : 0x409));
+        if (on_str_refuse && value == 0x300) {
+            void (*fn)(void) = on_str_refuse;
+            on_str_refuse = NULL;
+            fn();
+            return 1;
+        }
         if (refuse || value == skip_string)
             return 1;
         strings++;
@@ -211,6 +218,8 @@ static int UsbInterruptTransfer(int endpoint, void *data, unsigned size, void (*
         test = r'''
 // LEDRUM stores the levels, then sends them; the menu driver also re-sends them on completion.
 #define RUMBLE(strong, weak) (ds34pad[P].lrum = (strong), ds34pad[P].rrum = (weak), gip_send_rumble(P, (strong), (weak)))
+
+static void bump_p_generation(void) { gip_generation[MAX_PADS - 1] += MAX_PADS; }
 
 int main(void)
 {
@@ -335,6 +344,14 @@ int main(void)
     gip_generation[P] += MAX_PADS; // unplugged while a string is queued
     complete(1, 0, argument);
     assert(strings == 6 && configs == 1);
+    // A disconnect during a refused descriptor stops further submits and does not release the replacement.
+    void *live_arg = gip_callback_arg(P);
+    int cfg_before = configs, rel_before = release_count;
+    skip_string = 0;
+    on_str_refuse = bump_p_generation;
+    xinput_str_step[P] = 0;
+    assert(xinput_configure(P, live_arg) && configs == cfg_before && release_count == rel_before);
+
     refuse = 1; // nothing can be queued: the slot is released
     xinput_str_step[P] = 0;
     assert(!xinput_configure(P, gip_callback_arg(P)));

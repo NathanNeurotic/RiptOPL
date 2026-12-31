@@ -697,28 +697,49 @@ static const u16 xinput_str_req[] = {0x0300, 0x0302, 0x0301, 0x0303}; // languag
 
 static void xinput_str_cb(int resultCode, int bytes, void *arg)
 {
-    int pad = gip_callback_pad(arg);
+    int state;
     (void)resultCode;
     (void)bytes;
 
+    CpuSuspendIntr(&state);
+    int pad = gip_callback_pad(arg);
+    CpuResumeIntr(state);
     if (pad < 0) // disconnected meanwhile
         return;
-    xinput_str_step[pad]++;
     if (!xinput_configure(pad, arg))
         usb_release(pad);
 }
 
-// Queues the next string descriptor, or SET_CONFIGURATION after the last one. 0 if nothing could be queued.
+// Queues the next string descriptor, or SET_CONFIGURATION after the last one.
+// Returns 1 if a request was queued or the token became stale; 0 if nothing could be queued for the live slot.
 static int xinput_configure(int pad, void *arg)
 {
-    while (xinput_str_step[pad] < sizeof(xinput_str_req) / sizeof(xinput_str_req[0])) {
+    int state;
+    for (;;) {
+        CpuSuspendIntr(&state);
+        if (gip_callback_pad(arg) != pad) {
+            CpuResumeIntr(state);
+            return 1; // disconnected meanwhile: leave any replacement untouched
+        }
         const int step = xinput_str_step[pad];
-        if (UsbControlTransfer(ds34pad[pad].controlEndp, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, xinput_str_req[step],
-                               step ? 0x0409 : 0, sizeof(xinput_str_buf[pad]), xinput_str_buf[pad], xinput_str_cb, arg) == USB_RC_OK)
+        const int endpoint = ds34pad[pad].controlEndp;
+        const u8 cfg = xinput_cfg_value[pad];
+        if (step < (int)(sizeof(xinput_str_req) / sizeof(xinput_str_req[0]))) {
+            xinput_str_step[pad] = step + 1;
+            CpuResumeIntr(state);
+            if (UsbControlTransfer(endpoint, USB_DIR_IN, USB_REQ_GET_DESCRIPTOR, xinput_str_req[step],
+                                   step ? 0x0409 : 0, sizeof(xinput_str_buf[pad]), xinput_str_buf[pad], xinput_str_cb, arg) == USB_RC_OK)
+                return 1;
+            continue;
+        }
+        CpuResumeIntr(state);
+        if (UsbSetDeviceConfiguration(endpoint, cfg, gip_config_set, arg) == USB_RC_OK)
             return 1;
-        xinput_str_step[pad]++;
+        CpuSuspendIntr(&state);
+        const int stillLive = (gip_callback_pad(arg) == pad);
+        CpuResumeIntr(state);
+        return stillLive ? 0 : 1;
     }
-    return UsbSetDeviceConfiguration(ds34pad[pad].controlEndp, xinput_cfg_value[pad], gip_config_set, arg) == USB_RC_OK;
 }
 
 // Once configured: XInput clones want a vendor control read before they report (xpad.c's "magic message");
