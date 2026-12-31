@@ -28,6 +28,7 @@
 #include "include/retroplore.h"
 #include "include/retroplore_args.h"
 #include "include/guigame.h"
+#include "include/pggsm.h"
 #include "include/ds34common.h"
 #include "include/vmc_groups.h"
 #include "include/gamesource.h"
