@@ -93,7 +93,7 @@ int main(void) {{
         exe = Path(tmp) / ('storage_bounds.exe' if sys.platform == 'win32' else 'storage_bounds')
         src.write_text(program, encoding='utf-8')
         build = subprocess.run(
-            ['gcc', '-std=gnu99', '-Wall', '-Werror', '-o', str(exe), str(src)],
+            ['gcc', '-std=gnu99', '-Wall', '-Werror', '-fsanitize=bounds', '-fsanitize-undefined-trap-on-error', '-o', str(exe), str(src)],
             capture_output=True,
             text=True,
             check=False,
