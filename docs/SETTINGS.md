@@ -347,6 +347,7 @@ setting. RiptOPL writes only what you changed to Ember's `settings.txt`, at the 
 | Row | What it does | Key |
 | --- | --- | --- |
 | Scrolling Speed | How fast the menu scrolls while a direction is held, and how fast the [letter menu](CONTROLS.md#the-letter-menu) runs. | `scrolling` |
+| Letter Menu Stays Open | Keep the letter menu open when you release L1 or R1. Use L1, R1, Left or Right to choose a letter. Confirm jumps to it and Cancel closes the menu. Off by default. | `letter_menu_stays` |
 | Select Button | Swaps Cross and Circle. | `swap_select_btn` |
 | Analog X-Axis Sensitivity, Analog Y-Axis Sensitivity | How easily the left stick moves the cursor. Off ignores that direction of the stick. | `x_sensitivity`, `y_sensitivity` |
 | Controller Vibration in Menus | A short vibration for moves and presses. It needs a DualShock in analog mode. | `enable_rumble` |
@@ -411,7 +412,10 @@ Opened from a game's Triangle menu, saved in the game's own CFG file. Most of th
   editions), the compatibility modes below, Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix,
   Neutrino Filesystem and Virtual Hard Drive ([guide](NEUTRINO.md#virtual-hard-drive)).
 * **Cheats**: PS2RD Cheat Engine and its mode, PS2RD Cheat Image (a prebuilt `.img` patch) and
-  PCSX2 `.pnach` patches.
+  PCSX2 `.pnach` patches (OPL core only; applies plain `byte`/`short`/`word` and `extended`
+  `0`/`1`/`2` writes for places `0`–`3` once at ELF load, applies all sections in a file together,
+  skips any section that writes below `0x00100000` so it cannot overwrite the game core, and uses
+  `<game ID>.pnach` on APA and HTTP).
 * **GSM**, **Controller Emulation**, **Controller Macros**, **OSD settings**,
   **Ember settings** and **VMC** each have their own page.
 

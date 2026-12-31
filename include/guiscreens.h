@@ -18,6 +18,7 @@ public:
     bool inMenu();
     bool inInfo() const;
     bool inMain() const;
+    bool onStartMenu() const;
     // Jump straight to a screen without the fade.
     void setCurrent(int screen);
     // Start the fade to `screen`; ignored while one is already running (or it could loop forever).

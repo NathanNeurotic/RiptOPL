@@ -196,31 +196,11 @@ int sysCheckVMCEx(const char *prefix, const char *sep, char *name, int createSiz
         if (fd >= 0) {
             size = lseek(fd, 0, SEEK_END);
             const bool formatProbe = createSize == SYS_VMC_PROBE_FORMAT;
+            // Size alone also matches an erased image left by failed formatting.
+            const bool sizeOnly = !vmc_superblock && size > 0 && size % 1048576 == 0;
             vmc_superblock_t autoSuperblock;
-            if (formatProbe && vmc_superblock == NULL)
+            if (!vmc_superblock && (formatProbe || sizeOnly))
                 vmc_superblock = &autoSuperblock;
-
-            // Size alone also matches an erased image left by failed formatting/cleanup.
-            // Validate whole-MB cards even for size-only callers (automatic assignment).
-            // Odd-size Neutrino cards retain their existing probe result and launch policy.
-            if (vmc_superblock == NULL && size > 0 && size % 1048576 == 0) {
-                vmc_superblock_t header;
-                bool headerValid = lseek(fd, 0, SEEK_SET) == 0;
-                unsigned received = 0;
-                while (headerValid && received < sizeof(header)) {
-                    int got = read(fd, (char *)&header + received, sizeof(header) - received);
-                    if (got <= 0 || (unsigned)got > sizeof(header) - received)
-                        headerValid = false;
-                    else
-                        received += got;
-                }
-                if (!headerValid || memcmp(header.magic, "Sony PS2 Memory Card Format", 27) != 0 ||
-                    header.mc_type != 2 || header.page_size != 512 || header.pages_per_cluster == 0 ||
-                    (u64)header.pages_per_cluster * header.clusters_per_card * header.page_size != (u64)size) {
-                    close(fd);
-                    return createSize > 0 ? SYS_VMC_REPLACE_REQUIRES_DELETE : SYS_VMC_CREATE_FAILED;
-                }
-            }
 
             bool valid = size > 0;
             if (vmc_superblock) {
@@ -243,23 +223,23 @@ int sysCheckVMCEx(const char *prefix, const char *sep, char *name, int createSiz
                 LOG("SYSTEM Block_size : 0x%X\n", vmc_superblock->pages_per_block);
                 LOG("SYSTEM Card_size  : 0x%X\n", vmc_superblock->pages_per_cluster * vmc_superblock->clusters_per_card);
 
-                // Widen before multiplying untrusted geometry. The formatter
-                // writes this header last, after IFC/FAT/root metadata.
+                // Native mcemu has a single 512-byte page buffer. A matching file size alone
+                // cannot validate the page and erase sizes returned to MCMAN.
                 valid = valid && !memcmp(vmc_superblock->magic, "Sony PS2 Memory Card Format", 27) &&
-                        vmc_superblock->mc_type == 0x2 && vmc_superblock->page_size != 0 &&
-                        vmc_superblock->pages_per_cluster != 0 && vmc_superblock->clusters_per_card != 0 &&
-                        (u64)size == (u64)vmc_superblock->pages_per_cluster * vmc_superblock->clusters_per_card * vmc_superblock->page_size;
-                if (formatProbe)
-                    valid = valid && vmc_superblock->page_size == 512 && vmc_superblock->pages_per_cluster == 2 &&
-                            vmc_superblock->pages_per_block >= 2 && vmc_superblock->pages_per_block % 2 == 0;
+                        vmc_superblock->mc_type == 2 && vmc_superblock->page_size == 512 && vmc_superblock->pages_per_cluster == 2 &&
+                        vmc_superblock->pages_per_block >= 2 && vmc_superblock->pages_per_block % 2 == 0 &&
+                        (u64)size == (u64)vmc_superblock->clusters_per_card * 1024;
+                // MCMAN stages up to 32 pages per erase. Keep the odd-size Neutrino probe separate.
+                if (valid && !formatProbe)
+                    valid = vmc_superblock->pages_per_block <= 32 && (size / 512) % vmc_superblock->pages_per_block == 0;
                 if (valid) {
                     LOG("SYSTEM VMC file structure valid: %s\n", path);
                 }
             }
             if (close(fd) < 0)
                 valid = false;
-            if (formatProbe && !valid)
-                return SYS_VMC_CREATE_FAILED;
+            if (!valid && (formatProbe || sizeOnly))
+                return createSize > 0 ? SYS_VMC_REPLACE_REQUIRES_DELETE : SYS_VMC_CREATE_FAILED;
             if (!valid)
                 size = 0;
             if (size % 1048576) // invalid size, should be a an integer (8, 16, 32, 64, ...)

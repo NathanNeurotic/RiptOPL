@@ -3349,3 +3349,7 @@ gui_strings:
 - comment: "Hint of DEV9 Access (NARGS_DEV9), in place of HINT_NARGS_DEV9."
   label: HINT_NARGS_DEV9_ONLINE
   string: "Controls what the game sees of DEV9 (HDD and network) on Neutrino v1.9.0-beta6+. Default: hide (or share with a virtual HDD). Share: lets an internal HDD game use the network, or a network game use the HDD. Online: a UDPFS game can also play online; needs masoodskio's Neutrino, the others stop with an error."
+- label: LETTER_MENU_STAYS
+  string: "Letter Menu Stays Open"
+- label: HINT_LETTER_MENU_STAYS
+  string: "Use L1, R1, Left or Right to choose a letter. Confirm jumps to it. Cancel closes the menu."

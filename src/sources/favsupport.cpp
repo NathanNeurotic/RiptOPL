@@ -991,6 +991,7 @@ void FavSupport::armAppsScan()
     if (!appsArmed_ && appMod != NULL && appMod->support != NULL && !appMod->support->enabled) {
         appsArmed_ = 1;
         gsOf(appMod->support)->init(appMod->support);
+        host::app().moduleUpdateMenu(APP_MODE, 0, 0);
         ioPutRequest(IO_MENU_UPDATE_DEFFERED, &appMod->support->mode);
     }
 }

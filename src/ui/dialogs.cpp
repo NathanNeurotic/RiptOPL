@@ -2610,6 +2610,11 @@ struct UIItem diaControllerConfig[] = {
     {UI_ENUM, UICFG_SCROLL, 1, 1, _STR_HINT_SCROLL, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LETTER_MENU_STAYS}}},
+    {UI_SPACER},
+    {UI_BOOL, CFG_LETTER_MENU_STAYS, 1, 1, _STR_HINT_LETTER_MENU_STAYS, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SELECTBUTTON}}},
     {UI_SPACER},
     {UI_ENUM, CFG_SELECTBUTTON, 1, 1, _STR_HINT_SELECTBUTTON, 0, 0, {.intvalue = {0, 0}}},

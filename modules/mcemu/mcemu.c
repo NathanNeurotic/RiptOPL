@@ -44,8 +44,6 @@ int _start(int argc, char *argv[])
     int thid;
     iop_thread_t param;
 
-    oplRegisterShutdownCallback(&mcemuShutdown);
-
     param.attr = TH_C;
     param.thread = StartNow;
     param.priority = 0x4f;
@@ -84,6 +82,9 @@ void StartNow(void *param)
         readyToGo = MODULE_NO_RESIDENT_END;
         return;
     }
+
+    // Only a resident module can handle a later shutdown.
+    oplRegisterShutdownCallback(&mcemuShutdown);
 
     /* hooking LOADCORE's RegisterLibraryEntires routine */
     pRegisterLibraryEntires = (PtrRegisterLibraryEntires)HookExportEntry(exp, 6, hookRegisterLibraryEntires);
@@ -211,11 +212,10 @@ static int CheckPatchMc2_s1()
     const char modname[8] = "mc2_s1";
     u32 start, end;
 
-    getModInfo("modload\0", &info);
-    if (info.version < 0x102)
+    if (!getModInfo("modload\0", &info) || info.version < 0x102)
         goto not_found; // I'm sure mc2_s1 won't work with this old iop kernel
 
-    if (getModInfo("mcman", &info))
+    if (getModInfo("mcman\0\0", &info))
         goto not_found; // mcman and mc2_s1 are mutually exclusive
 
     while (mod_table) {
@@ -233,7 +233,8 @@ static int CheckPatchMc2_s1()
     start = mod_table->text_start;
     end = start + mod_table->text_size + mod_table->data_size + mod_table->bss_size;
 
-    getModInfo("dmacman\0", &info);
+    if (!getModInfo("dmacman\0", &info))
+        goto not_found;
 
     // walk the import tables
     iop_library_t *lib = (iop_library_t *)((u32)info.exports - 0x14);
@@ -425,11 +426,11 @@ void hookSio2man(Sio2Packet *sd, Sio2McProc sio2proc, int ver)
         switch (ctrl & 0xF0) {
             /* getting command code from first DMA buffer */
             case 0x70:
-                ctrl = *(u8 *)sd->wrmaddr;
+                ctrl = sd->wrmaddr && sd->wrwords && sd->wrcount ? *(u8 *)sd->wrmaddr : 0;
                 break;
             /* getting command code from PIO buffer */
             case 0x40:
-                ctrl = *(u8 *)sd->pwr_buf;
+                ctrl = sd->pwr_buf ? *(u8 *)sd->pwr_buf : 0;
                 break;
             /* unknown transfer mode, setting wrong command code */
             default:
@@ -470,9 +471,10 @@ int hookSecrAuthCard(int port, int slot, int cnum)
 #define SIO2CTRL (*(volatile u32 *)(0xbf808268))
 #define SIO2STAT (*(volatile u32 *)(0xbf80826c))
 #define SIO2CMD  ((volatile u32 *)(0xbf808200))
-static Sio2Packet *temp_packet = NULL;
+// mc2_s1 sets up one input/output pair. A new input replaces any abandoned one.
+static Sio2Packet temp_packet;
 static int temp_packet_version = 0;
-static int skip_sema_wait = 0;
+static u32 pending_status;
 
 int hookDmac_request(u32 channel, void *addr, u32 size, u32 count, int dir)
 {
@@ -480,35 +482,36 @@ int hookDmac_request(u32 channel, void *addr, u32 size, u32 count, int dir)
     int port = SIO2CMD[0] & 1;
 
     DPRINTF("hookDmac_request port = %d, channel = %ld\n", port, channel);
+    if (channel == 11)
+        temp_packet.wrmaddr = NULL;
     if (memcards[port].mcnum == -1)
         return dmac_request(channel, addr, size, count, dir);
 
     switch (channel) {
         case 11: // sio2in
-            // may have to copy the dma buffer, but isn't a problem right now
-            temp_packet = _SysAlloc(sizeof(Sio2Packet));
+            if (!addr || !size || !count)
+                return 0;
             temp_packet_version = sio2TransferVersion;
-            temp_packet->wrmaddr = addr;
-            temp_packet->wrwords = size;
-            temp_packet->wrcount = count;
+            temp_packet.wrmaddr = addr;
+            temp_packet.wrwords = size;
+            temp_packet.wrcount = count;
             return 1;
         case 12: // sio2out
-            if (temp_packet == NULL) {
+            if (temp_packet.wrmaddr == NULL) {
                 DPRINTF("sio2out request without sio2in\n");
                 return 0;
             }
-            temp_packet->rdmaddr = addr;
-            temp_packet->rdwords = size;
-            temp_packet->rdcount = count;
+            temp_packet.rdmaddr = addr;
+            temp_packet.rdwords = size;
+            temp_packet.rdcount = count;
             for (i = 0; i < 16; i++)
-                temp_packet->ctrl[i] = SIO2CMD[i];
-            DPRINTF("hookDmac_request ctrl0 = %lX, cmd0 = %X, wrcount = %ld\n", temp_packet->ctrl[0], ((u8 *)temp_packet->wrmaddr)[1], temp_packet->wrcount);
-            Sio2McEmu(temp_packet, temp_packet_version);
+                temp_packet.ctrl[i] = SIO2CMD[i];
+            Sio2McEmu(&temp_packet, temp_packet_version);
             SIO2CTRL |= 0x40; // reset it, pcsx2 suggests it's reset after every write
-            _SysFree(temp_packet);
-            temp_packet = NULL;
-            skip_sema_wait = 1;
-            return 1;
+            temp_packet.wrmaddr = NULL;
+            // Keep mc2_s1's successful status unchanged. Report card errors at the status read.
+            pending_status = (temp_packet.iostatus & 0xf000) == 0x1000 ? 0x1000 : temp_packet.iostatus;
+            return 1; // DMA request accepted. Card status is separate.
         default:
             DPRINTF("dmac_request invalid channel\n");
             return 0;
@@ -525,7 +528,7 @@ void hookDmac_transfer(u32 channel)
         case 12:
             break;
         case 11:
-            if (temp_packet != NULL)
+            if (temp_packet.wrmaddr != NULL)
                 break;
         default:
             DPRINTF("dmac_transfer invalid transfer\n");
@@ -537,7 +540,7 @@ void hookDmac_transfer(u32 channel)
 u32 *hookSio2man67()
 {
     static u32 fake_stat;
-    if (skip_sema_wait) {
+    if (pending_status) {
         if ((SIO2STAT & 0xf000) != 0x1000) { // uh oh
             u32 *ra;
             __asm__("move %0, $ra\n"
@@ -556,8 +559,8 @@ u32 *hookSio2man67()
                 FlushIcache();
             }
         }
-        skip_sema_wait = 0;
-        fake_stat = 0x1000;
+        fake_stat = pending_status;
+        pending_status = 0;
         return (&fake_stat);
     }
     pSio2man67();
@@ -574,8 +577,10 @@ void Sio2McEmu(Sio2Packet *sd, int ver)
      */
     sio2McUnlock(ver);
 
-    if ((sd->ctrl[0] & 0xF0) == 0x70) {
+    if ((sd->ctrl[0] & 0xF0) == 0x70 && sd->wrmaddr && sd->rdmaddr && sd->wrcount && sd->wrcount <= 16 && sd->rdcount >= sd->wrcount &&
+        sd->wrwords && sd->wrwords <= 0xffff && sd->rdwords && sd->rdwords <= 0xffff) {
         register u32 ddi, *pctl, result, length;
+        const u32 in = sd->wrwords * 4, out = sd->rdwords * 4;
         register u8 *wdma, *rdma;
         register MemoryCard *mcd;
         int io_error = 0; /* a device page read, write or erase failed in this transfer */
@@ -584,14 +589,22 @@ void Sio2McEmu(Sio2Packet *sd, int ver)
         rdma = (u8 *)sd->rdmaddr; /* address of read buffers */
         pctl = &sd->ctrl[0];      /* address of control codes */
 
-        for (result = 1, ddi = 0; (ddi < sd->wrcount) && (ddi < 0x10) && (*pctl); ddi++, pctl++) {
+        for (result = 1, ddi = 0; ddi < sd->wrcount && *pctl; ddi++, pctl++) {
             if (wdma[0] == 0x81) {
                 mcd = &memcards[*pctl & 0x1];
                 length = (*pctl >> 18) & 0x1FF;
 
                 if (mcd->mcnum != -1) {
+                    // Each command has its own DMA slots. Check both directions before any I/O.
+                    u8 cmd = wdma[1];
+                    if (length < 2 || length > out || (cmd >= 0x21 && cmd <= 0x23 && in < 6) ||
+                        (cmd == 0x26 && length < 13) || (cmd == 0x28 && length < 5) ||
+                        (cmd == 0x42 && wdma[2] + 3u > in) || (cmd == 0x43 && wdma[2] + 6u > length)) {
+                        result = 0;
+                        break;
+                    }
                     /* handling MC2 command code */
-                    switch (wdma[1]) {
+                    switch (cmd) {
                         /* 0x81 0x12 - ? */
                         case 0x12: /* <- I/O status related */
                             SioResponse(mcd, rdma, length);
@@ -606,12 +619,11 @@ void Sio2McEmu(Sio2Packet *sd, int ver)
                             break;
                         /* 0x81 0x22 - Start writing to a memory card */
                         case 0x22: /* write start */
-                            result = MceStartWrite(mcd, GetInt(&wdma[2]));
-                            SioResponse(mcd, rdma, length);
-                            break;
                         /* 0x81 0x23 - Start reading from a memory card */
                         case 0x23: /* read start */
-                            result = MceStartRead(mcd, GetInt(&wdma[2]));
+                            result = cmd == 0x22 ? MceStartWrite(mcd, GetInt(&wdma[2])) : MceStartRead(mcd, GetInt(&wdma[2]));
+                            if (!result)
+                                io_error = 1;
                             SioResponse(mcd, rdma, length);
                             break;
                         /* 0x81 0x26 - Read memory card spec */
@@ -693,7 +705,7 @@ void Sio2McEmu(Sio2Packet *sd, int ver)
                             break;
                     }
                 } else {
-                    mips_memset(rdma, 0xFF, sd->rdwords * 4);
+                    mips_memset(rdma, 0xFF, out);
                     result = 0;
                 }
             } else {
@@ -701,8 +713,8 @@ void Sio2McEmu(Sio2Packet *sd, int ver)
                 DPRINTF("unsupported SIO2 command: 0x%02X\n", wdma[0]);
             }
 
-            wdma = &wdma[sd->wrwords * 4]; /* set address of next dma write-buffer */
-            rdma = &rdma[sd->rdwords * 4]; /* set address of next dma read-buffer */
+            wdma += in;
+            rdma += out;
         }
 
         /* A failed page read, write or erase fails the whole transfer. MCMAN puts a status command in
@@ -759,45 +771,36 @@ int MceEraseBlock(MemoryCard *mcd, int page)
 
     DPRINTF("erasing at 0x%X\n", page);
 
+    // Reject the entire erase before a backend can write even its first batch.
+    if ((u32)page >= mcd->cspec.CardSize || mcd->cspec.BlockSize > mcd->cspec.CardSize - (u32)page)
+        return 0;
+
     /* creating clear buffer */
     r = (mcd->flags & 0x10) ? 0x0 : 0xFF;
 
 #ifdef BDM_DRIVER
-    /* A BDM card is contiguous sectors, one page per sector, so the block's erased pages go out a
-       few sectors per device write instead of one write per page. A block is 16 pages: 4 writes
-       instead of 16, which on an SD card (MX4SIO) is most of an erase's cost, since every write
-       command waits for the card to program. The same bytes land, and the erase is finished before
-       MCMAN hears back, as before. 2 KB of IOP RAM, not a whole 8 KB block: some games (Jak and
-       Daxter) are tight on IOP memory with mcemu resident. */
-    if (mcd->cspec.PageSize == 0x200) {
-        static u8 erase_buf[4 * 0x200] __attribute__((aligned(64)));
-        int n;
+    /* mc_configure guarantees one sector per page. Batch four sectors per SD write
+       to keep MX4SIO fast with just 2 KB of IOP RAM in memory-tight games. */
+    enum { BATCH_PAGES = 4 };
+    static u8 erase_buf[BATCH_PAGES * sizeof(mcdatabuf)] __attribute__((aligned(64)));
+    int n;
 
-        mips_memset(erase_buf, r, sizeof(erase_buf));
-        for (i = 0; i < mcd->cspec.BlockSize; i += n) {
-            n = mcd->cspec.BlockSize - i;
-            if (n > (int)(sizeof(erase_buf) / 0x200))
-                n = sizeof(erase_buf) / 0x200;
-            if (!DeviceWritePages(mcd->mcnum, erase_buf, page + i, n)) {
-                DPRINTF("erase error\n");
-                return 0;
-            }
-        }
-
-        return 1;
+    mips_memset(erase_buf, r, sizeof(erase_buf));
+    for (i = 0; i < mcd->cspec.BlockSize; i += n) {
+        n = mcd->cspec.BlockSize - i;
+        if (n > BATCH_PAGES)
+            n = BATCH_PAGES;
+        if (!DeviceWritePages(mcd->mcnum, erase_buf, page + i, n))
+            return 0;
     }
-#endif
-
-    mips_memset(mcd->dbufp, r, mcd->cspec.PageSize);
+#else
+    mips_memset(mcd->dbufp, r, sizeof(mcdatabuf));
 
     for (i = 0; i < mcd->cspec.BlockSize; i++) {
-        r = DeviceWritePage(mcd->mcnum, mcd->dbufp, page + i);
-        if (!r) {
-            DPRINTF("erase error\n");
+        if (!DeviceWritePage(mcd->mcnum, mcd->dbufp, page + i))
             return 0;
-        }
     }
-
+#endif
     return 1;
 }
 //------------------------------
@@ -814,7 +817,7 @@ static int do_read(MemoryCard *mcd)
         DPRINTF("read error\n");
         return 0;
     }
-    for (r = 0, i = 0; r < mcd->cspec.PageSize; r += 128, i += 3)
+    for (r = 0, i = 0; r < (int)sizeof(mcdatabuf); r += 128, i += 3)
         CalculateECC(&(mcd->dbufp[r]), &(mcd->cbufp[i]));
     return 1;
 }
@@ -823,9 +826,8 @@ int MceStartRead(MemoryCard *mcd, int page)
 {
     mcd->rpage = page;
     mcd->rdoff = 0;
-    mcd->rcoff = 0;
 
-    return 1;
+    return (u32)page < mcd->cspec.CardSize;
 }
 //------------------------------
 // endfunc
@@ -833,37 +835,22 @@ int MceStartRead(MemoryCard *mcd, int page)
 /* Reads memory card page */
 int MceRead(MemoryCard *mcd, void *buf, u32 size)
 {
-    u32 tot_size = size;
-restart:
-    DPRINTF("read sector %X size %ld\n", mcd->rpage, size);
-    if (mcd->rcoff && !mcd->rdoff) {
-        u32 csize = (size < 16) ? size : 16;
-        mips_memcpy(buf, mcd->cbufp, csize);
-        mcd->rcoff = (csize > 12) ? 0 : (mcd->rcoff - csize);
-        buf = (void *)((u8 *)buf + csize);
-        size -= csize;
-        if (size <= 0)
-            return 1;
-    }
-    if (mcd->rdoff < mcd->cspec.PageSize) {
-        if (mcd->rdoff == 0)
-            if (!do_read(mcd))
-                return 0;
-
-        if ((size + mcd->rdoff) > mcd->cspec.PageSize)
-            size = mcd->cspec.PageSize - mcd->rdoff;
-
-        mips_memcpy(buf, &mcd->dbufp[mcd->rdoff], size);
-        mcd->rdoff += size;
-        mcd->rcoff += 3;
-    }
-    if (mcd->rdoff == mcd->cspec.PageSize) {
-        buf = (void *)((u8 *)buf + size);
-        size = tot_size - size;
-        mcd->rpage++;
-        mcd->rdoff = 0;
-        if (size > 0)
-            goto restart;
+    const int page = sizeof(mcdatabuf);
+    while (size) {
+        int off = mcd->rdoff;
+        u32 n = (off < page ? page : page + 16) - off;
+        if ((u32)mcd->rpage >= mcd->cspec.CardSize || (!off && !do_read(mcd)))
+            return 0;
+        if (n > size)
+            n = size;
+        mips_memcpy(buf, off < page ? mcd->dbufp + off : mcd->cbufp + (off - page), n);
+        buf = (u8 *)buf + n;
+        size -= n;
+        mcd->rdoff += n;
+        if (mcd->rdoff == page + 16) {
+            mcd->rpage++;
+            mcd->rdoff = 0;
+        }
     }
 
     return 1;
@@ -875,9 +862,8 @@ int MceStartWrite(MemoryCard *mcd, int page)
 {
     mcd->wpage = page;
     mcd->wroff = 0;
-    mcd->wcoff = 0;
 
-    return 1;
+    return (u32)page < mcd->cspec.CardSize;
 }
 //------------------------------
 // endfunc
@@ -885,41 +871,28 @@ int MceStartWrite(MemoryCard *mcd, int page)
 /* Writes memory card page */
 int MceWrite(MemoryCard *mcd, void *buf, u32 size)
 {
-    u32 tot_size = size;
-restart:
-    DPRINTF("write sector %X size %ld\n", mcd->wpage, size);
-    if (mcd->wcoff && !mcd->wroff) {
-        u32 csize = (size < 16) ? size : 16;
-        mcd->wcoff = (csize > 12) ? 0 : (mcd->wcoff - csize);
-        buf += csize;
-        size -= csize;
-        if (size <= 0)
-            return 1;
-    }
-    if (mcd->wroff < mcd->cspec.PageSize) {
-        if ((size + mcd->wroff) > mcd->cspec.PageSize)
-            size = mcd->cspec.PageSize - mcd->wroff;
-
-        mips_memcpy(&mcd->dbufp[mcd->wroff], buf, size);
-        mcd->wroff += size;
-        mcd->wcoff += 3;
-    }
-    if (mcd->wroff == mcd->cspec.PageSize) {
-        register int r;
-
-        buf += size;
-        size = tot_size - size;
-        mcd->wroff = 0;
-
-        r = DeviceWritePage(mcd->mcnum, mcd->dbufp, mcd->wpage);
-        if (!r) {
-            DPRINTF("write error.\n");
+    const int page = sizeof(mcdatabuf);
+    while (size) {
+        int off = mcd->wroff;
+        u32 n = (off < page ? page : page + 16) - off;
+        if ((u32)mcd->wpage >= mcd->cspec.CardSize)
+            return 0;
+        if (n > size)
+            n = size;
+        if (off < page)
+            mips_memcpy(mcd->dbufp + off, buf, n);
+        buf = (u8 *)buf + n;
+        size -= n;
+        mcd->wroff += n;
+        // Commit the page immediately. The spare bytes are only present on the wire.
+        if (mcd->wroff == page && !DeviceWritePage(mcd->mcnum, mcd->dbufp, mcd->wpage)) {
+            mcd->wpage = -1;
             return 0;
         }
-
-        mcd->wpage++;
-        if (size > 0)
-            goto restart;
+        if (mcd->wroff == page + 16) {
+            mcd->wpage++;
+            mcd->wroff = 0;
+        }
     }
 
     return 1;

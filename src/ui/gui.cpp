@@ -215,6 +215,11 @@ int Gui::defer(struct gui_update_t *op)
     return ops_.enqueue(op);
 }
 
+void Gui::cancelDeferred(gui_op_type_t type)
+{
+    ops_.cancel(type);
+}
+
 void Gui::handleOp(struct gui_update_t *item)
 {
     submenu_list_t *result = NULL;
@@ -274,6 +279,8 @@ void Gui::handleOp(struct gui_update_t *item)
             break;
 
         case GUI_OP_SELECT_MENU:
+            if (item->menu.requireShown && (item->menu.menu == NULL || !menuItemShown(item->menu.menu)))
+                break;
             menuSetSelectedItem(item->menu.menu);
             gScreens.setCurrent(GUI_SCREEN_MAIN);
             break;
@@ -570,6 +577,7 @@ void guiMainLoop(void) { gGui.mainLoop(); }
 void guiSetFrameHook(gui_callback_t cback) { gGui.setFrameHook(cback); }
 int guiDeferUpdate(struct gui_update_t *op) { return gGui.defer(op); }
 void guiExecDeferredOps(void) { gGui.execDeferred(); }
+void guiCancelDeferredSelectMenu(void) { gGui.cancelDeferred(GUI_OP_SELECT_MENU); }
 int guiInitComplete(void) { return gGui.initComplete(); }
 int guiShowKeyboard(char *value, int maxLength) { return gGui.showKeyboard(value, maxLength); }
 void guiShowAbout() { gGui.showAbout(); }

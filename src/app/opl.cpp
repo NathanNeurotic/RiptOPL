@@ -328,6 +328,7 @@ int gPadMacroSource;
 int gPadMacroSettings;
 #endif
 int gScrollSpeed;
+int gLetterMenuStays;
 char gExitPath[256];
 int gExitMenu; // EXIT_MENU_*: where the main menu's Exit goes
 int gClockZone = CLOCK_ZONE_CONSOLE;
@@ -523,25 +524,11 @@ void initSupport(item_list_t *itemList, int mode, int force_reinit)
         startMode = gMMCEStartMode;
 
     if (startMode) {
+        const int hadVisible = menuHasVisibleItems();
         if (!mod->support) {
             mod->support = itemList;
             mod->support->owner = mod;
             initMenuForListSupport(mod);
-
-            // First-ever tab while the GUI sits on the start menu (fresh/default config, every
-            // mode OFF): take the user TO the new tab, or they stay on the "default interface"
-            // with no visible way to it (#254 follow-up: "Apps section does not appear in the
-            // default interface even if enabled, until a theme is applied" -- the theme apply was
-            // just the thing that returned them to the tab screen). Boot is unaffected:
-            // deferredInit's default-device select queues AFTER this one and wins; multi-mode
-            // enables land on the last registered tab.
-            if (!menuHasRegisteredItems()) {
-                struct gui_update_t *sel = guiOpCreate(GUI_OP_SELECT_MENU);
-                if (sel) {
-                    sel->menu.menu = &mod->menuItem;
-                    guiDeferUpdate(sel);
-                }
-            }
         } else {
             // Re-enable after a prior disable: the support + its menu item already exist (registered on
             // an earlier enable), so the !mod->support branch above -- the ONLY place that sets
@@ -552,6 +539,19 @@ void initSupport(item_list_t *itemList, int mode, int force_reinit)
             // this via bdmNeedsUpdate's per-refresh visibility (and bdmInitDevicesData overrides it on
             // its own path); ETH/UDPFS/APP/FAV/HDD have no such hook, so restore it here.
             mod->menuItem.visible = 1;
+        }
+
+        // First visible tab while the GUI sits on the start menu (fresh/default config, every
+        // mode OFF, or re-enabling after a prior discard left registered tabs hidden): take the
+        // user TO the new tab (#254). Boot is unaffected: deferredInit's default-device select
+        // queues AFTER this one and wins; requireShown drops the op if the tab is discarded first.
+        if (!hadVisible && mod->menuItem.visible) {
+            struct gui_update_t *sel = guiOpCreate(GUI_OP_SELECT_MENU);
+            if (sel) {
+                sel->menu.menu = &mod->menuItem;
+                sel->menu.requireShown = true;
+                guiDeferUpdate(sel);
+            }
         }
 
         if (((force_reinit) && (mod->support->enabled)) || (startMode == START_MODE_AUTO && !mod->support->enabled)) {
@@ -2161,15 +2161,6 @@ void miniInit(int mode, int ataOnly)
             // args as an interactive launch, or it silently boots a different/stale core without flags.
             configReadNeutrinoGlobals(configOPL);
             configReadRA(configOPL); // or an auto-launched game is never tracked
-#if LITE_HAS_MMCE_TOOLS
-            configReadMmceSlots(configOPL);
-            // Mini startup has no GUI or deferred menu worker. Load once here, before launch I/O.
-            if (gMMCEEnableGameID) {
-                diagLog("gameid: mini loading driver");
-                mmceLoadModules();
-                diagLog("gameid: mini driver %s", mmceModulesLoaded() ? "ready" : "load failed");
-            }
-#endif
             // The in-game menu is opt in: without these an argv launch always ran with it off, and its
             // confirm button on the region default instead of the saved swap (host.cpp passes both).
             configGetInt(configOPL, CONFIG_OPL_IGR_MENU, &gIgrMenu);
@@ -2185,6 +2176,15 @@ void miniInit(int mode, int ataOnly)
                 configGetInt(configOPL, CONFIG_OPL_HDD_CACHE, &hddCacheSize);
         }
     }
+#if LITE_HAS_MMCE_TOOLS
+    // Direct launches have no menu worker. Honor the default slots even without a saved master.
+    if (ret & CONFIG_OPL)
+        configReadMmceSlots(configGetByType(CONFIG_OPL));
+    if (gMMCEEnableGameID) {
+        mmceLoadModules();
+        diagLog("gameid: mini driver %s", mmceModulesLoaded() ? "ready" : "load failed");
+    }
+#endif
     // The saved network, as _loadConfig reads it. A tracked RA game raises the network before it
     // starts; without these it came up on the defaults (static 192.168.1.10), not the user's DHCP
     // or address, and the PC never heard it.

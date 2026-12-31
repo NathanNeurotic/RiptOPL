@@ -51,7 +51,6 @@ const u8 xortable[256] = {
 PtrSecrAuthCard pSecrAuthCard[MCEMU_PORTS] = {DummySecrAuthCard, DummySecrAuthCard}; /* Pointer to SecrAuthCard() handler */
 McImageSpec vmcSpec[MCEMU_PORTS] = {{0xC0DEFAC0}, {0xC0DEFAC1}};                     /* Virtual Memory Card Informations */
 MemoryCard memcards[MCEMU_PORTS] = {{0}, {0}};                                       /* Memory Card descriptors */
-void *pFastBuf = NULL;                                                               /* Pointer to Fast I/O buffer */
 
 PtrRegisterLibraryEntires pRegisterLibraryEntires; /* Pointer to RegisterLibraryEntires routine */
 Sio2McProc pSio2man25[2], pSio2man51[2];           /* Pointers to SIO2MAN routines */
@@ -60,9 +59,6 @@ void (*pSio2man67)();
 
 u8 mceccbuf[MCEMU_PORTS][0x20]; /* ECC buffers */
 u8 mcdatabuf[0x200];            /* Data buffer (Same buffer for both cards) */
-
-SifRpcClientData_t *pClientData; /* Pointer to RPC client data for libmc calls (FastIO support) */
-void *pFastRpcBuf;               /* Pointer to buffer for RPC data for libmc calls (FastIO support) */
 
 PtrMcIo pMcRead, pMcWrite; /* Pointers to MCMAN's file I/O functions */
 //------------------------------

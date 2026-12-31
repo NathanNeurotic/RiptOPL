@@ -15,6 +15,7 @@ public:
     // The operation is its own queue link. Enqueue takes ownership and returns its serial.
     int enqueue(struct gui_update_t *op);
     void drain(void (*apply)(struct gui_update_t *));
+    void cancel(gui_op_type_t type);
 
 private:
     struct gui_update_t *head_ = NULL;
