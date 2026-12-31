@@ -65,8 +65,9 @@ from the SD card itself does not need this: its `mx4sio_bd` already keeps the ga
 slot 2.
 
 The hook sits in `sio2man`. A game whose controller driver works the SIO2 by itself (`sio2d`,
-`dbcman`) goes past it, and a game started with Neutrino runs without it: *Hit & Run* then stays
-black at the start. It runs on RiptOPL's own core, or with the adapter out of slot 2.
+`dbcman`) goes past it, and a game started with Neutrino runs without it. *Hit & Run* stayed black
+at the start there, most likely for this reason. On RiptOPL's own core it runs; taking the adapter
+out of slot 2 should help as well.
 
 ## Verification boundary
 

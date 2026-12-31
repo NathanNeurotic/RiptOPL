@@ -215,7 +215,7 @@ NULD v1.2.14 can show an unlock box and pause the game for about 2.5 s when the 
 hands over no titles for it, and client support for `RAU1` is unverified. **The `RAU1` unlock-box/pause
 behavior remains untested on hardware.** The base NULD telemetry path is hardware-confirmed over UDPFS Files
 (#850) and from USB; see the launch-path table above. HD Loader, SMB and NFS games start on Neutrino without achievements, and
-RiptOPL says so; the OPL core tracks them.
+RiptOPL says so; the OPL core tracks them (for SMB and NFS read the next section first).
 
 ### Do not expect a game with achievements to run from a network share
 
