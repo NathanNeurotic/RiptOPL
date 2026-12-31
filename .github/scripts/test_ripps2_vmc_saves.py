@@ -261,7 +261,7 @@ int main(int argc, char **argv)
 }
 '''
 
-ERR = {'READ_ONLY': 3, 'WRITE': 5, 'NO_ROOM': 6, 'EXISTS': 8, 'NAME': 10, 'PSU': 12}
+ERR = {'READ_ONLY': 3, 'READ': 4, 'WRITE': 5, 'NO_ROOM': 6, 'EXISTS': 8, 'NAME': 10, 'PSU': 12}
 
 
 def psu_entry(mode, length, name, stamp=struct.pack('<BBBBBBH', 0, 9, 8, 7, 6, 5, 2025)):
@@ -365,7 +365,7 @@ with tempfile.TemporaryDirectory(prefix='vmcsaves-') as t:
     # a damaged or hand-made card: a file name that leads out of the folder is refused
     bad = t / 'bad.vmc'
     bad.write_bytes(card.read_bytes().replace(b'empty.dat', b'../x.dat\0'))
-    assert run('export', bad, 'BASLUS-20062GAME', full.as_posix() + '/') == '0 %d' % ERR['NAME'] and not list(full.iterdir())
+    assert run('export', bad, 'BASLUS-20062GAME', full.as_posix() + '/') == '0 %d' % ERR['READ'] and not list(full.iterdir())
 
     # 4. delete, then the slot is reused
     assert run('delete', card, 'BASLUS-20062GAME') == '1 0'

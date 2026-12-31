@@ -475,7 +475,7 @@ static int vsLoadVmc(vs_save_t *s, const char *image, const char *name)
         snprintf(f->name, sizeof(f->name), "%.32s", e.name);
         if (!vsNameOk(f->name)) { // "../x" would leave the folder an export makes
             vsClose(&v);
-            return vsFail(VMCSAVES_ERR_NAME);
+            return vsFail(VMCSAVES_ERR_READ);
         }
         f->size = e.length;
         memcpy(f->created, e.created, 8);
