@@ -21,6 +21,8 @@ chain ends, every entry's size fits its chain, and the free count adds up.
 from pathlib import Path
 import hashlib
 import os
+import resource
+import signal
 import struct
 import subprocess
 import tempfile
@@ -259,7 +261,7 @@ int main(int argc, char **argv)
 }
 '''
 
-ERR = {'READ_ONLY': 3, 'NO_ROOM': 6, 'EXISTS': 8, 'NAME': 10, 'PSU': 12}
+ERR = {'READ_ONLY': 3, 'WRITE': 5, 'NO_ROOM': 6, 'EXISTS': 8, 'NAME': 10, 'PSU': 12}
 
 
 def psu_entry(mode, length, name, stamp=struct.pack('<BBBBBBH', 0, 9, 8, 7, 6, 5, 2025)):
@@ -354,6 +356,12 @@ with tempfile.TemporaryDirectory(prefix='vmcsaves-') as t:
     before = hashlib.sha256(card.read_bytes()).hexdigest()
     assert run('import', saves.as_posix() + '/', 'BASLUS-20062GAME', card) == '-1 %d' % ERR['EXISTS']
     assert hashlib.sha256(card.read_bytes()).hexdigest() == before
+    # a file that cannot be written takes the folder with it, so the next try is not refused
+    full = t / 'FULL'
+    full.mkdir()
+    r = subprocess.run([str(exe), 'export', str(card), 'BASLUS-20062GAME', full.as_posix() + '/'], capture_output=True, text=True, preexec_fn=lambda: (
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN), resource.setrlimit(resource.RLIMIT_FSIZE, (5000, 5000)))).stdout.strip()
+    assert r == '0 %d' % ERR['WRITE'] and not list(full.iterdir()), r
 
     # 4. delete, then the slot is reused
     assert run('delete', card, 'BASLUS-20062GAME') == '1 0'

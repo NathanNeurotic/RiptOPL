@@ -715,8 +715,8 @@ static int vsLoadFolder(vs_save_t *s, const char *parent, const char *name)
     return 1;
 }
 
-// A new folder <parent><name>/ holding the save; -1 when one of that name is already there. A folder that
-// fails part way is left as far as it got (each file it did write is whole) and the error says so.
+// A new folder <parent><name>/ holding the save; -1 when one of that name is already there. If a file cannot
+// be written, the folder goes again: half a save would only be in the way of the next try.
 static int vsWriteFolder(const vs_save_t *s, const char *parent)
 {
     char path[384];
@@ -738,16 +738,21 @@ static int vsWriteFolder(const vs_save_t *s, const char *parent)
         int ok;
         snprintf(path, sizeof(path), "%s%s/%s", parent, s->name, f->name);
         fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-        if (fd < 0)
-            return vsFail(VMCSAVES_ERR_WRITE);
-        ok = vsWriteAll(fd, f->data, f->size);
-        close(fd);
-        if (!ok) {
-            unlink(path);
-            return vsFail(VMCSAVES_ERR_WRITE);
-        }
+        ok = fd >= 0 && vsWriteAll(fd, f->data, f->size);
+        if (fd >= 0)
+            close(fd);
+        if (!ok)
+            break;
     }
-    return 1;
+    if (i == s->count)
+        return 1;
+    for (; i >= 0; i--) {
+        snprintf(path, sizeof(path), "%s%s/%s", parent, s->name, s->files[i].name);
+        unlink(path);
+    }
+    snprintf(path, sizeof(path), "%s%s", parent, s->name);
+    rmdir(path);
+    return vsFail(VMCSAVES_ERR_WRITE);
 }
 
 // ---- a PSU file ----
