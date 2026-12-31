@@ -128,7 +128,7 @@ Review the LICENSE file for further details.<br>
 
 ## See RiptOPL
 
-The built-in PSBBN theme shares the same library across List, Grid, Coverflow and PSBBN Flow. Change **Settings → Theme & Artwork → Theme → Theme View**, or hold **L3** while browsing.
+The built-in `<OPL>` theme shares the same library across List, Grid, Coverflow and PSBBN Flow. Change **Settings → Theme & Artwork → Theme → Theme View**, or hold **L3** while browsing.
 
 | List | Grid |
 | --- | --- |
@@ -219,7 +219,7 @@ the PS2 and supported backward-compatible PS3 units (see [PS3 BC](#ps3-bc)). Rip
 | Internal HDD, APA | OPL or Neutrino | HDLoader partitions | OPL supports VMC; Neutrino drops APA/PFS VMC with a warning |
 | SMB | OPL; Neutrino per game or by global Loader Core (experimental: needs an SMB 3.0 server on port 445) | ISO, ZSO, UL (Neutrino: plain ISO only) | Server must permit writes for VMC saves; Neutrino uses a card in slot 1 only, and an older Neutrino that cannot write over SMB asks whether to use the physical memory card instead |
 | NFS (version 4.0) | OPL; Neutrino per game or by global Loader Core (experimental) | ISO, ZSO, UL (Neutrino: plain ISO only) | Only with **NFS Writes** On and a server that allows writes; Off (the default) means no VMC, saves go to the real memory card |
-| UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
+| UDPFS Files / IMG and UDPBD | Either; follows Loader Core (`<OPL>` unless changed; Neutrino by default for UDPFS in RetroAchievements editions) | Files under `CD/` / `DVD/`, or a served FAT/exFAT disk image | Depends on backend and write access; see [Neutrino](docs/NEUTRINO.md) |
 | HTTP | OPL | ISO listed in `games.csv`; compressed images refuse to launch | No VMC; use physical memory cards |
 | PC CARD CF (experimental, off by default) | OPL only | ISO on MBR FAT32/exFAT CF, same `CD/`/`DVD/` layout; read-only | CF VMCs refused; use a physical memory card. Japanese SCPH-10000/15000/18000 only; see [PC CARD CF](docs/PC-CARD-CF.md) |
 | PSX DESR DVR ISOs (experimental, off by default) | Neutrino, with a companion build for the DVR drive | `.iso` files on the DVR partitions, mounted read-only | Needs `bsd-dvr.toml` plus the `dvrdrv`/`dvrfile` modules; see [DESR DVR](docs/DESR-DVR.md) |
@@ -282,8 +282,8 @@ This build layers several features on top of upstream OPL:
   from every device into one list, and a star marks favorited titles everywhere. Favorites
   are stored in a shared `favourites.bin`, and RiptOPL will **import an existing uOPL / wOPL
   `favourites.bin` file** if it finds one. This is a **one-way import**: the next favorites write replaces that file with RiptOPL’s `OFAV` format, which those loaders cannot read back. Keep a copy of the original if you also use them.
-  Favorites always has its own independent **L3** ring: **PS2 → PS1 → ELF → All in One**, opening
-  on **PS2** until you move it. The selected row's real type controls its actions and launcher even
+  Favorites has its own **L3** ring: **PS2 → PS1 → ELF → All → Recent** (or **All → PS2 → PS1 → APP → Favourites → Recent** with All Games List on), opening
+  on **All** until you move it. The selected row's real type controls its actions and launcher even
   in All in One; the global device-game display setting does not pin or disable this page. In the
   mixed **All in One** shelf each row's cover is drawn at its **own** media's size — PS2 cases stay
   portrait while PS1 cases and app boxes stay square — instead of one shape being stretched onto
@@ -484,7 +484,7 @@ This build layers several features on top of upstream OPL:
 - **Core-aware per-game settings:** the per-game screen adapts to the selected **Loader Core** —
   under Neutrino it leaves out what Neutrino can't do (PADEMU, OSD Language and the
   OPL-only compat modes) and offers a structured **Neutrino Video** picker (Off / 240p / 480p /
-  1080i) plus Neutrino-only **Mode 7** (`-gc=7`) and **Mode 10** (`-gc=0`, fast reads).
+  1080i x1 / 1080i x2 / 1080i x3 / Default) plus Neutrino-only **Mode 7** (`-gc=7`) and **Mode 10** (`-gc=0`, fast reads).
   See **[docs/NEUTRINO.md](docs/NEUTRINO.md)**.
 - **Category settings layout:** Settings is one screen with ten categories: **Library** (the lists and
   what they show), **Devices** (which drives and pages start), **Network**, **Display**,
@@ -672,7 +672,7 @@ it after one has been used asks for a restart. **Default Menu → ETH Games** op
 
 Share a folder on the PC or NAS, for example `games`, with `CD/` and `DVD/` in it. Read access is enough to play; saving to a
 VMC and changing files on the share need write access. ISO, ZSO and USB Advance/Extreme images work. The defaults are share
-`games`, user `guest` and port **445**; with **Advanced Options** on (the default) you can change the port: select the row,
+`games`, user `guest` and port **445**; with **Advanced Options** on (the default) you can change the port: edit the row with Confirm,
 then press Triangle.
 
 | **SMB Version** | Use it for |

@@ -344,7 +344,7 @@ per-game**, so a game can extend the global set.
 `$NeutrinoArgs` in the game's `.cfg`).
 
 Both rows are **buttons** that open the same structured sub-screen rather than one raw text
-field: **Quick Boot** (`-qb`), **Debug Colors** (`-dbc`), **PS2 Logo** (`-logo`), **Working Dir**
+field: **Quick Boot** (`-qb`), **Debug Colors** (`-dbc`), **PS2 Logo** (`-logo`), **DEV9 Access (-dev9)** (`-dev9`), **UDP Log (-log=udp)** (`-log=udp`), **Working Dir**
 (`-cwd`), **Config** (`-cfg`), **Boot ELF** (`-elf`), **Virtual HDD Image** (`-ata0`), **Virtual HDD ID**
 (`-ata0id`), **Virtual HDD 2 Image** (`-ata1`), plus a free-text **Extra** field for everything else. OPL reassembles the fields in the order Neutrino
 accepts, with the Extra / `--b` tail last. Select any text field to edit its full value with the
@@ -353,7 +353,7 @@ example `mass0:/NEUTRINO`; a folder on the internal drive (`pfs0:`) only works w
 is on that drive too. The complete assembled argument string must
 fit its 255-character saved limit, and the editor refuses to save an overlong result instead of
 silently truncating it. **Back** keeps what you typed, as **OK** does. At launch, OPL composes the full global, per-game, and automatic arguments
-and checks the 14-entry / 256-byte ExecPS2 budget before leaving the menu. If either limit is
+and checks the 13-entry / 256-byte ExecPS2 budget before leaving the menu. If either limit is
 exceeded, a manual launch shows a warning and stays in the menu so no requested argument is
 silently lost. HDD autolaunch falls back to the native core, as it does for other Neutrino
 preflight failures.

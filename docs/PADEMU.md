@@ -20,21 +20,20 @@ you need PADEMU for a game, that game has to launch on the OPL core. On RA editi
 default to Neutrino. Choose **<OPL>** in the game's **Loader Core** to use PADEMU there. UDPBD and
 UDPFS in other editions follow the global Loader Core.
 
-PADEMU is compiled in by default (`PADEMU ?= 1`), so stock builds have it.
+PADEMU is compiled in by default (`PADEMU` in `ps2.yaml`), so stock builds have it.
 
 ---
 
 ## Setting it up
 
 PADEMU is configured per game: Triangle on a title → **Controller Emulation**. The first row,
-**Settings Mode**, chooses between **Global** (follow the defaults set in *Settings → Controller
-Settings → Controller Emulation*) and **Per Game** (this
+**Settings Mode**, chooses between **Global** (follow the defaults set in *Settings → Controller → Controller Emulation*) and **Per Game** (this
 title's own settings).
 
 | Option | What it does |
 |---|---|
-| **Pad Emulator** | The master on/off switch for this game. Everything below is greyed out while it is off. |
-| **Pad Emulator Mode** | **DualShock3/4 USB** or **DualShock3/4 BT** (Bluetooth). |
+| **Pad Emulator** | The master on/off switch for this game. Everything below is greyed out (or hidden, for Bluetooth-only rows) while it is off. |
+| **Pad Emulator Mode** | **DualShock3/4 USB**, **DualShock3/4 BT** (Bluetooth), or (in RetroAchievements editions) **Network (xeRAbora)**. |
 | **Emulation** | Enable emulation on the selected pad port. Set this per port. |
 | **Vibration** | Vibration for the selected port. Only available once that port's Emulation is on. |
 | **Multitap Emulation** | Present a multitap to the game, for titles that support more than two players. |
@@ -69,7 +68,7 @@ Some counterfeit DualShock 4 units send nothing until they are started the way a
 **Fake DS4 Workaround** does that. It is off by default, appears only when the mode is set to USB,
 and a genuine DualShock 4 does not need it.
 
-Turned on under *Settings → Controller Settings → Controller Emulation* and saved, it also starts the
+Turned on under *Settings → Controller → Controller Emulation* and saved, it also starts the
 pad for RiptOPL's own menus. If a game does not find the pad, plug it in again once the game runs:
 such a pad gives up about 8 seconds after it was plugged in if nothing has started it by then.
 
@@ -78,7 +77,7 @@ such a pad gives up about 8 seconds after it was plugged in if nothing has start
 ## DualSense (DualShock 5)
 
 DS5 over USB is supported in the code, and has been hardware-validated, but it is **off in the
-default build** (`DUALSENSE ?= 0`). The entire DS5 path is behind `#ifdef DS5_ENABLE`, so a default
+default build** (`DS5_ENABLE` is only added to `ds34usb` for the `ds5` and `extras_ds5` configurations in `tools/build_configuration.py`). The entire DS5 path is behind `#ifdef DS5_ENABLE`, so a default
 build behaves identically to the build that is already hardware-proven.
 
 **You do not have to build it yourself.** CI bundles the ready-made DualSense loaders inside the
@@ -100,7 +99,7 @@ connected (USB vs BT). A counterfeit DualShock 4 on USB may also need
 
 **No vibration.** Vibration is per port and only becomes available once that port's Emulation is on.
 Confirm the port is right, then that vibration is enabled on it. Note this is separate from the
-menu's own **Rumble** setting, which is about the RiptOPL browser rather than the game — see
+menu's own **Controller Vibration in Menus** setting, which is about the RiptOPL browser rather than the game — see
 [CONTROLS.md](CONTROLS.md#rumble).
 
 **A Bluetooth controller will not pair.** Confirm the adapter is one PADEMU supports and is plugged
