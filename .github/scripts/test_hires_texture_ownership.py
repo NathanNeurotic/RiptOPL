@@ -205,6 +205,10 @@ int main() {
     gifNext = 3; // the ordinary modes send the frame here, so the wait has to come after it
     plain.endFrame();
     CHECK(gifSleeps == 6 && sleeps == 3 && spun == 0);
+    // A HIRES frame that takes the GS longer than a pass is sent again without a pause: only the flip ends that.
+    gifBusy = 1000000;
+    renderer.endFrame();
+    CHECK(gifSleeps < 100 && flips == 3);
     if (!failures) std::printf("PASS: starved frame resets without flipping, then completes normally; the VSync wakes the thread that drew\n");
     return failures ? 1 : 0;
 }

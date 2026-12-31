@@ -268,10 +268,11 @@ static void waitUpdaterVsync()
 }
 
 // Sleep while the GS takes the frame just sent. gsKit spins there, and nothing below the menu thread, such as the
-// covers' and the music's threads, runs in that time.
+// covers' and the music's threads, runs in that time. About 8 ms at most, a HIRES pass: a frame that takes longer is
+// sent again without a pause, so the channel never looks free, and only the flip can end that.
 static void waitForDraw()
 {
-    while (*R_EE_D2_CHCR & 0x100) // the GIF channel's transfer
+    for (int i = 0; i < 32 && (*R_EE_D2_CHCR & 0x100); i++) // the GIF channel's transfer
         DelayThread(250);
 }
 
