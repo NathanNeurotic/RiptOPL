@@ -17,6 +17,7 @@ body = source[source.index("\n", source.index("#include <fileXio_rpc.h>")):sourc
 
 harness = r'''
 #include <cassert>
+#include <cstdarg>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -33,6 +34,16 @@ harness = r'''
 typedef uint8_t u8;
 typedef uint32_t u32;
 #define LOG(...) ((void)0)
+static std::vector<std::string> diagLines;
+static void diagLog(const char *fmt, ...)
+{
+    char buf[128];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    diagLines.push_back(buf);
+}
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD };
 enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };
@@ -227,7 +238,7 @@ static Ranet client;
 static char info[64], info2[64];
 static void reset()
 {
-    sent.clear(); pending.clear(); respond = xerabora; serverIp = PC;
+    sent.clear(); pending.clear(); diagLines.clear(); respond = xerabora; serverIp = PC;
     gRAMode = RA_MODE_XERABORA; memset(gRAHostIp, 0, sizeof(gRAHostIp));
     pc_ip[0] = 192; pc_ip[1] = 168; pc_ip[2] = 1; pc_ip[3] = 20;
     gNetworkProtocol = NET_PROTO_SMB; udpbdLoaded = udpfsLoaded = 0; bdmNetProto = NET_BOOT_UDPBD; mstackVersion = -19; mstackGetIp = 4;
@@ -544,6 +555,12 @@ int main()
         assert(gPadHold == 0);
         gPadThread = -1;
     }
+
+    /* An mstack: error must be recorded in diagLog instead of silently discarded. */
+    reset(); gNetworkProtocol = NET_PROTO_UDPFS; udpfsLoaded = 1; mstackVersion = 1; mstackGetIp = 4;
+    respond = [](const Packet &) -> std::vector<Packet> { return {}; };
+    assert(check() < 0);
+    assert(!diagLines.empty() && diagLines[0].find("-116") != std::string::npos);
 
     puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch, RAL1/RAL2 and link test");
     return 0;
