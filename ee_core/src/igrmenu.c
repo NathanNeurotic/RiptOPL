@@ -980,7 +980,7 @@ static int igrmPowerButton(int *latched)
 {
     int pending, pressed;
 
-    DIntr(); // any interrupt would hand the EE back in user mode, and a game's film keeps sending them under the menu
+    DIntr(); // an interrupt hands the EE back in user mode, and some games keep sending them here (Black: 190 a second)
     ee_kmode_enter();
     pending = (*CDVD_R_NDIN & 0x20) && (*CDVD_R_POFF & 0x04);
     pressed = pending && !*latched;
