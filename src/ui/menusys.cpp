@@ -3904,7 +3904,7 @@ static int letterKey, letterRunKey;             // the button that opened it, an
 static uint32_t letterNext;                     // when that one picks again while it is held
 
 // Letter Menu Speed is the letters a second (a settings file can hold anything).
-static uint32_t letterWait() { return CLOCKS_PER_SEC / std::max(1, gLetterMenuSpeed); }
+static uint32_t letterWait() { return CLOCKS_PER_SEC / std::clamp(gLetterMenuSpeed, 1, 20); }
 
 // Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
 // the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted

@@ -142,11 +142,13 @@ int main()
     frames(50);
     assert(letterSel == 22);
     letterCount = down = 0;
-    gLetterMenuSpeed = 0; // from a settings file written by hand
-    assert(open(KEY_R1));
-    frames(1000);
-    assert(letterSel == 1);
-    letterCount = down = 0;
+    for (int speed : {0, 2000000000}) { // from a settings file written by hand
+        gLetterMenuSpeed = speed;
+        assert(open(KEY_R1));
+        frames(1000);
+        assert(letterSel == (speed == 0 ? 1 : 20));
+        letterCount = down = 0;
+    }
 
     gLetterMenuStays = 0;
     gLetterMenuSpeed = 5;
