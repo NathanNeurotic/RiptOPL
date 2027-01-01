@@ -752,7 +752,9 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
             snprintf(info, infosz, "%s", len > 0 ? title : _l(_STR_RA_SUPPORTED));
 
         if (info2 != NULL && info2sz > 0) {
-            if (nunlocked >= 0)
+            if (!gRATelemetry) // the game would start untracked
+                snprintf(info2, info2sz, "%s", _l(_STR_RA_DISC_ENABLE));
+            else if (nunlocked >= 0)
                 snprintf(info2, info2sz, _l(_STR_RA_ACHIEVEMENTS_FULL),
                          nach, nunlocked, nunsupported);
             else

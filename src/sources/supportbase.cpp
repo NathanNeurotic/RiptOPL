@@ -3344,7 +3344,7 @@ static void sbShowAskResult(int q, const char *hash, const char *info, const cha
 static void sbHashGame(const char *path, const char *name, const char *ext, const char *startup, int format)
 {
     static const char *dirs[] = {"DVD", "CD", NULL};
-    char iso[256], hash[33], info[96], info2[96];
+    char iso[256], hash[33], info[96], info2[256];
     char last_err[64] = "NOT HASHED";
     int i;
 
@@ -3527,7 +3527,7 @@ int sbHashGameDeferred(const char *path, const char *name, const char *ext, cons
    APA extents, and raHashHdl reads through that map without mounting or writing anything. */
 static void sbHashHdlGame(const char *path, const char *name, const char *startup, unsigned int start_sector)
 {
-    char hash[33], info[96] = "", info2[96] = "", result[64];
+    char hash[33], info[96] = "", info2[256] = "", result[64];
     int status;
 
     raHashLogOpen(path);
