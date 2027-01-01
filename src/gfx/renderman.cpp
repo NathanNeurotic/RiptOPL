@@ -797,6 +797,11 @@ int rmCoverCropUV(GSTEXTURE *txt, float uv[4])
     return coverCropUV(txt, uv, sCropAspect);
 }
 
+int rmCoverCropActive(const GSTEXTURE *txt)
+{
+    return txt != NULL && txt == sCropCover;
+}
+
 // A plain pixmap of the cropped cover: the art fills the whole box. Only its texture coordinates change; the quad
 // stays the box, so the cover meets its frame, ring and reflection with no empty strip (FifthFox, Beta-4403: Cover
 // Art Crop drew a shorter quad inside the box and left a bar above and below every cover).
@@ -827,10 +832,10 @@ void Renderer::drawOverlayPixmap(GSTEXTURE *overlay, float x, float y, short ali
     color = faded(color);                 // the inlay's; drawQuad fades the frame's own
     float origBly = fbly, origBry = fbry; // unscaled inlay lower corners (element/texture space) for the reflection
     // The inlay's corners, cut to whole display pixels the same way as the frame (setupQuad).
-    int ulx = displayW(fulx, SCALING_RATIO);
-    int urx = displayW(furx, SCALING_RATIO);
-    int blx = displayW(fblx, SCALING_RATIO);
-    int brx = displayW(fbrx, SCALING_RATIO);
+    int ulx = displayW(fulx, scaled);
+    int urx = displayW(furx, scaled);
+    int blx = displayW(fblx, scaled);
+    int brx = displayW(fbrx, scaled);
     int uly = displayY(fuly);
     int ury = displayY(fury);
     int bly = displayY(fbly);
@@ -1333,6 +1338,13 @@ int rmUse16BitArt(void)
 int rmIsWideDisplay(void)
 {
     return gRenderer.wideDisplay();
+}
+
+int rmVModeIsWide(int vmode)
+{
+    if (vmode < RM_VMODE_AUTO || vmode >= NUM_RM_VMODES)
+        vmode = RM_VMODE_AUTO;
+    return rm_mode_table[vmode].aratio == RM_ARATIO_16_9;
 }
 
 int rmWideScale(int x)

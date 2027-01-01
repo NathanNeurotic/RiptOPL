@@ -1519,7 +1519,7 @@ theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *
    undefined, since covers vary in size. One flat square at the cover's upper-right corner,
    case overlay or not. */
 static void drawRAMark(struct submenu_list *item, struct theme_element *elem,
-                       mutable_image_t *img, GSTEXTURE *cover)
+                       mutable_image_t *img, GSTEXTURE *cover, int fitW, int fitH)
 {
     GSTEXTURE *mark, *geom;
     image_texture_t *ovl;
@@ -1550,19 +1550,32 @@ static void drawRAMark(struct submenu_list *item, struct theme_element *elem,
     if (elem->scaled & SCALING_RATIO)
         w = rmWideScale(w);
 
-    if (elem->aligned & ALIGN_HCENTER)
-        x0 = elem->posX - (w >> 1);
-    else if (elem->aligned & ALIGN_RIGHT)
-        x0 = elem->posX - w;
-    else
-        x0 = elem->posX;
+    if (ovl == NULL && elem->width > 0 && elem->height > 0 && fitW > 0 && fitH > 0 &&
+        (fitW != elem->width || fitH != elem->height)) {
+        int cx = elem->posX, cy = elem->posY;
+        if (!(elem->aligned & ALIGN_HCENTER))
+            cx += (elem->aligned & ALIGN_RIGHT) ? -w / 2 : w / 2;
+        if (!(elem->aligned & ALIGN_VCENTER))
+            cy += (elem->aligned & ALIGN_BOTTOM) ? -h / 2 : h / 2;
+        w = (elem->scaled & SCALING_RATIO) ? rmWideScale(fitW) : fitW;
+        h = fitH;
+        x0 = cx - (w >> 1);
+        y0 = cy - (h >> 1);
+    } else {
+        if (elem->aligned & ALIGN_HCENTER)
+            x0 = elem->posX - (w >> 1);
+        else if (elem->aligned & ALIGN_RIGHT)
+            x0 = elem->posX - w;
+        else
+            x0 = elem->posX;
 
-    if (elem->aligned & ALIGN_VCENTER)
-        y0 = elem->posY - (h >> 1);
-    else if (elem->aligned & ALIGN_BOTTOM)
-        y0 = elem->posY - h;
-    else
-        y0 = elem->posY;
+        if (elem->aligned & ALIGN_VCENTER)
+            y0 = elem->posY - (h >> 1);
+        else if (elem->aligned & ALIGN_BOTTOM)
+            y0 = elem->posY - h;
+        else
+            y0 = elem->posY;
+    }
 
     /* The origin is computed HERE from the COVER's size: passing elem->width/height on to the
        renderer would not do, because rmSetupQuad resolves DIM_UNDEF from the texture it is given,
@@ -1646,8 +1659,9 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         if (keepArtwork)
             texture = holdLastBackground(gameImage, menu, &item->item, texture, !isBackground);
         // Cover Shape crops a game's cover art (COV), not its placeholder and not its other pictures.
-        int isCover = !isBackground && texture != NULL && texture->Mem != NULL && gameImage->cache->suffix() != NULL &&
-                      !strcmp(gameImage->cache->suffix(), "COV");
+        int isCoverElem = !isBackground && gameImage->cache != NULL && gameImage->cache->suffix() != NULL &&
+                          !strcmp(gameImage->cache->suffix(), "COV");
+        int isCover = isCoverElem && texture != NULL && texture->Mem != NULL;
 
         if (!texture || !texture->Mem) {
             // Keep the configured/default cover visible when art is absent. This is also the
@@ -1666,36 +1680,44 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         if (isCover)
             thmCoverCropBegin(menu, item, texture, thmCoverAspect(drawElem));
 
-        // The game's cover picture (a list layout's) takes part in a hold L3 layout switch (coverglide.h): while it is on
-        // its way it is drawn at its box, centred, the case frame's corners scaled with it.
-        if (!isBackground && drawElem->type == ELEM_TYPE_GAME_IMAGE && gameImage->cache->suffix() != NULL &&
-            !strcmp(gameImage->cache->suffix(), "COV") && drawElem->width > 0 && drawElem->height > 0) {
-            int ratio = drawElem->scaled & SCALING_RATIO, dw = ratio ? rmWideScale(drawElem->width) : drawElem->width, dh = drawElem->height;
-            float cx = drawElem->posX, cy = drawElem->posY;
+        int fitW = drawElem->width, fitH = drawElem->height;
+        if (isCoverElem && !gameImage->overlayTexture && !rmCoverCropActive(texture) && fitW > 0 && fitH > 0)
+            thmCoverFitBox(fitW, fitH, texture->Width, texture->Height, &fitW, &fitH);
+        int fitted = (fitW != drawElem->width || fitH != drawElem->height);
+        float boxCx = drawElem->posX, boxCy = drawElem->posY;
+
+        if (isCoverElem && drawElem->width > 0 && drawElem->height > 0) {
+            int ratio = drawElem->scaled & SCALING_RATIO;
+            int dw = ratio ? rmWideScale(drawElem->width) : drawElem->width, dh = drawElem->height;
             if (!(drawElem->aligned & ALIGN_HCENTER))
-                cx += (drawElem->aligned & ALIGN_RIGHT) ? -dw / 2 : dw / 2;
+                boxCx += (drawElem->aligned & ALIGN_RIGHT) ? -dw / 2 : dw / 2;
             if (!(drawElem->aligned & ALIGN_VCENTER))
-                cy += (drawElem->aligned & ALIGN_BOTTOM) ? -dh / 2 : dh / 2;
-            glide_box_t at = {cx, cy, ratio ? (float)drawElem->width : (float)drawElem->width * 1000 / rmWideScale(1000), (float)dh};
-            glide_box_t to = at;
-            int alpha = coverGlide(item->item.text, item->item.id, 0, &at);
-            if (alpha < 0x80 || at.x != to.x || at.y != to.y || at.w != to.w || at.h != to.h) {
-                // Drawn at its box as it is, fractions included: the renderer puts it on whole display pixels.
-                float x = at.x, y = at.y, w = at.w, h = at.h;
-                int ew = drawElem->width, eh = drawElem->height;
-                u64 color = (gDefaultCol & ~(0xffULL << 24)) | ((u64)alpha << 24);
-                image_texture_t *ov = gameImage->overlayTexture;
-                if (ov) {
-                    rmDrawOverlayPixmap(&ov->source, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, texture, glideCorner(ov->upperLeft_x, w, ew),
-                                        glideCorner(ov->upperLeft_y, h, eh), glideCorner(ov->upperRight_x, w, ew), glideCorner(ov->upperRight_y, h, eh),
-                                        glideCorner(ov->lowerLeft_x, w, ew), glideCorner(ov->lowerLeft_y, h, eh), glideCorner(ov->lowerRight_x, w, ew),
-                                        glideCorner(ov->lowerRight_y, h, eh), 0);
-                    if (gameImage->overlayTexture2)
-                        rmDrawPixmap(&gameImage->overlayTexture2->source, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, 0);
-                } else
-                    rmDrawPixmap(texture, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, 0);
-                thmCoverCropEnd();
-                return;
+                boxCy += (drawElem->aligned & ALIGN_BOTTOM) ? -dh / 2 : dh / 2;
+
+            // The game's cover picture (a list layout's) takes part in a hold L3 layout switch (coverglide.h): while it is on
+            // its way it is drawn at its box, centred, the case frame's corners scaled with it.
+            if (drawElem->type == ELEM_TYPE_GAME_IMAGE) {
+                glide_box_t at = {boxCx, boxCy, ratio ? (float)fitW : (float)fitW * 1000 / rmWideScale(1000), (float)fitH};
+                glide_box_t to = at;
+                int alpha = coverGlide(item->item.text, item->item.id, 0, &at);
+                if (alpha < 0x80 || at.x != to.x || at.y != to.y || at.w != to.w || at.h != to.h) {
+                    // Drawn at its box as it is, fractions included: the renderer puts it on whole display pixels.
+                    float x = at.x, y = at.y, w = at.w, h = at.h;
+                    int ew = drawElem->width, eh = drawElem->height;
+                    u64 color = (gDefaultCol & ~(0xffULL << 24)) | ((u64)alpha << 24);
+                    image_texture_t *ov = gameImage->overlayTexture;
+                    if (ov) {
+                        rmDrawOverlayPixmap(&ov->source, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, texture, glideCorner(ov->upperLeft_x, w, ew),
+                                            glideCorner(ov->upperLeft_y, h, eh), glideCorner(ov->upperRight_x, w, ew), glideCorner(ov->upperRight_y, h, eh),
+                                            glideCorner(ov->lowerLeft_x, w, ew), glideCorner(ov->lowerLeft_y, h, eh), glideCorner(ov->lowerRight_x, w, ew),
+                                            glideCorner(ov->lowerRight_y, h, eh), 0);
+                        if (gameImage->overlayTexture2)
+                            rmDrawPixmap(&gameImage->overlayTexture2->source, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, 0);
+                    } else
+                        rmDrawPixmap(texture, x, y, ALIGN_CENTER, w, h, SCALING_RATIO, color, 0);
+                    thmCoverCropEnd();
+                    return;
+                }
             }
         }
 
@@ -1705,7 +1727,9 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
                                 gameImage->overlayTexture->lowerLeft_x, gameImage->overlayTexture->lowerLeft_y, gameImage->overlayTexture->lowerRight_x, gameImage->overlayTexture->lowerRight_y, 0);
             if (gameImage->overlayTexture2)
                 rmDrawPixmap(&gameImage->overlayTexture2->source, drawElem->posX, drawElem->posY, drawElem->aligned, drawElem->width, drawElem->height, drawElem->scaled, gDefaultCol, 0);
-        } else
+        } else if (fitted)
+            rmDrawPixmap(texture, boxCx, boxCy, ALIGN_CENTER, fitW, fitH, drawElem->scaled, gDefaultCol, 0);
+        else
             rmDrawPixmap(texture, drawElem->posX, drawElem->posY, drawElem->aligned, drawElem->width, drawElem->height, drawElem->scaled, gDefaultCol, 0);
         thmCoverCropEnd();
 
@@ -1713,7 +1737,7 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
         /* The RA mark over the cover of a tracked game. Only elements whose pattern is
            COV (raIsCover); drawn after the cover so it lands on top. */
         if (gameImage->raIsCover)
-            drawRAMark(item, drawElem, gameImage, texture);
+            drawRAMark(item, drawElem, gameImage, texture, fitW, fitH);
 #endif
 
     } else if (elem->type == ELEM_TYPE_BACKGROUND) {
@@ -1965,6 +1989,27 @@ theme_element_t *thmGetElemForItem(struct menu_list *menu, struct submenu_list *
         return elem;
     theme_element_t *kindElem = thmFindElemBySuffix(family, img->cache->suffix(), elem);
     return (kindElem != NULL) ? kindElem : elem;
+}
+
+// Fit a texture's native aspect ratio inside a (boxW x boxH) box without stretching or exceeding either side.
+// Leaves *outW / *outH at (boxW, boxH) when dimensions are unknown or invalid.
+void thmCoverFitBox(int boxW, int boxH, int texW, int texH, int *outW, int *outH)
+{
+    *outW = boxW;
+    *outH = boxH;
+    if (boxW <= 0 || boxH <= 0 || texW <= 0 || texH <= 0)
+        return;
+    long long lhs = (long long)texW * boxH;
+    long long rhs = (long long)boxW * texH;
+    if (lhs > rhs) {
+        int h = (int)((rhs + texW / 2) / texW);
+        *outW = boxW;
+        *outH = h > 0 ? h : 1;
+    } else if (lhs < rhs) {
+        int w = (int)((lhs + texH / 2) / texH);
+        *outW = w > 0 ? w : 1;
+        *outH = boxH;
+    }
 }
 
 // The box's width / height an element draws a cover in: its case overlay's cover window, else the element; 0 unknown.

@@ -3113,6 +3113,16 @@ reshow_sources:
     return gSettingsShell.pageResult(result);
 }
 
+static int sDisplayVModeShown;
+static int sDisplayWideSaved;
+
+static void syncWidescreenRow(struct UIItem *ui, int vmode, int savedWide)
+{
+    int nativeWide = rmVModeIsWide(vmode);
+    diaSetInt(ui, UICFG_WIDESCREEN, nativeWide ? 1 : savedWide);
+    diaSetEnabled(ui, UICFG_WIDESCREEN, !nativeWide);
+}
+
 static int guiSettingsDisplayUpdater(int modified)
 {
     int temp, x, y;
@@ -3136,11 +3146,19 @@ static int guiSettingsDisplayUpdater(int modified)
         rmSetOverscan(gOverscan);
         guiUpdateScreenScale();
     }
-    diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp);
-    if (temp != gWideScreen) {
-        gWideScreen = temp;
-        rmSetAspectRatio(rmIsWideDisplay() ? RM_ARATIO_16_9 : RM_ARATIO_4_3);
-        guiUpdateScreenScale();
+    int vmode = gVMode;
+    if (diaGetInt(activeDialog, UICFG_VMODE, &vmode) && vmode != sDisplayVModeShown) {
+        sDisplayVModeShown = vmode;
+        syncWidescreenRow(activeDialog, vmode, sDisplayWideSaved);
+    }
+    if (!rmVModeIsWide(vmode)) {
+        diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp);
+        if (temp != gWideScreen) {
+            sDisplayWideSaved = temp;
+            gWideScreen = temp;
+            rmSetAspectRatio(rmIsWideDisplay() ? RM_ARATIO_16_9 : RM_ARATIO_4_3);
+            guiUpdateScreenScale();
+        }
     }
     if (diaGetInt(activeDialog, UICFG_FONT_SIZE, &temp)) {
         int percent = fntFontSizePercentFromIndex(temp);
@@ -3191,8 +3209,10 @@ static int guiSettingsShowInterface(void)
     diaSetEnum(ui, UICFG_PS1_DUPLICATES, ps1DupNames);
     diaSetInt(ui, UICFG_PS1_DUPLICATES, gPs1Duplicates);
     diaSetInt(ui, UICFG_GAME_TYPE_LABELS, gGameTypeLabels);
+    sDisplayVModeShown = gVMode;
+    sDisplayWideSaved = gWideScreen;
     diaSetInt(ui, UICFG_VMODE, gVMode);
-    diaSetInt(ui, UICFG_WIDESCREEN, gWideScreen);
+    syncWidescreenRow(ui, gVMode, sDisplayWideSaved);
     // diaSetEnum retains the labels and their pointer array while the page is open.
     static char fontSizeLabels[FONT_SIZE_COUNT][8];
     static const char *fontSizeNames[FONT_SIZE_COUNT + 1];
@@ -3240,7 +3260,10 @@ static int guiSettingsShowInterface(void)
         diaGetInt(ui, UICFG_CRT_FILTER, &gCrtFilter);   // the same
         const int allGamesChanged = guiReadLibraryPicker(ui);
         diaGetInt(ui, UICFG_VMODE, &gVMode);
-        diaGetInt(ui, UICFG_WIDESCREEN, &gWideScreen);
+        if (!rmVModeIsWide(gVMode))
+            diaGetInt(ui, UICFG_WIDESCREEN, &gWideScreen);
+        else
+            gWideScreen = sDisplayWideSaved;
         int fontSizeIndex = fntFontSizeIndex(gFontSize);
         diaGetInt(ui, UICFG_FONT_SIZE, &fontSizeIndex);
         gFontSize = fntFontSizePercentFromIndex(fontSizeIndex);

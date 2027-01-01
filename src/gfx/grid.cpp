@@ -86,6 +86,14 @@ static void gridCoverSize(theme_element_t *elem, theme_element_t *coverElem, int
         *w = cw * *h / ch;
 }
 
+// Fit an unframed, uncropped cover texture into the (w x h) cell box. Must be called inside
+// thmCoverCropBegin / thmCoverCropEnd so rmCoverCropActive reflects Cover Shape and Cover Art.
+static void gridFitTexture(const mutable_image_t *image, const GSTEXTURE *tex, int flipped, int *w, int *h)
+{
+    if ((flipped || image->overlayTexture == NULL) && tex != NULL && tex->Mem != NULL && !rmCoverCropActive(tex))
+        thmCoverFitBox(*w, *h, tex->Width, tex->Height, w, h);
+}
+
 // ---- back covers (COV2), a small cache of their own for each Grid element ------------------------------
 static struct
 {
@@ -336,10 +344,26 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
     gridCoverSize(elem, coverElem, &w, &h);
     w = w * scale / 100;
     h = h * scale / 100;
+    const bool flipped = (back != NULL && fabsf(turn) > 1.5708f);
+    const bool leaving = (steps < 0);
+    GSTEXTURE *texture = NULL;
+    GSTEXTURE *art = NULL;
+    if (flipped) {
+        texture = back;
+    } else {
+        texture = leaving ? getGameImageCached(image->cache, &item->item) : getGameImageTextureEx(image->cache, thmGetItemSource(menu, item), &item->item, ART_RANK_VISIBLE + steps);
+        art = texture != NULL && texture->Mem != NULL ? texture : NULL; // Cover Shape crops art only
+        if (art == NULL && !gTheme->gridCoverless)
+            texture = image->defaultTexture ? &image->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
+    }
+
+    thmCoverCropBegin(menu, item, art, h > 0 ? (float)w / (float)h : 0.0f); // the cell's box, before a turn squashes it
+    gridFitTexture(image, texture, flipped, &w, &h);
+
     if (steps >= 0) { // a cover on the page now (not the one sliding out) takes part in a layout switch
         // It flies as the whole case, as the other layouts draw it, and its cover window is found from that.
         int ow = w, oh = h, dx = 0, dy = 0;
-        if (image->overlayTexture && coverElem->width > 0 && coverElem->height > 0) {
+        if (!flipped && image->overlayTexture && coverElem->width > 0 && coverElem->height > 0) {
             int left, top, right, bottom;
             gridCoverWindow(coverElem, &left, &top, &right, &bottom);
             gridCaseRect(w, h, coverElem->width, coverElem->height, left, top, right, bottom, &ow, &oh, &dx, &dy);
@@ -360,30 +384,19 @@ static void drawCell(struct menu_list *menu, struct submenu_list *item, theme_el
     if (tw < 1)
         tw = 1;
 
-    if (back != NULL && fabsf(turn) > 1.5708f) { // turned over: its back cover, the art alone
+    if (flipped) { // turned over: its back cover, the art alone
         rmDrawPixmap(back, x, y, ALIGN_CENTER, tw, h, SCALING_RATIO, color, 0);
+        thmCoverCropEnd();
         return;
     }
-    const bool leaving = (steps < 0);
-    GSTEXTURE *texture = leaving ? getGameImageCached(image->cache, &item->item)
-                                 : getGameImageTextureEx(image->cache, thmGetItemSource(menu, item), &item->item, ART_RANK_VISIBLE + steps);
-    GSTEXTURE *art = texture != NULL && texture->Mem != NULL ? texture : NULL; // Cover Shape crops art only
     if (texture == NULL || texture->Mem == NULL) {
-        if (gTheme->gridCoverless) {
+        thmCoverCropEnd();
+        if (gTheme->gridCoverless)
             drawCoverlessTile(menu, item, elem, (int)x, (int)y, tw, h, (color & 0xFFFFFF) == (gDefaultCol & 0xFFFFFF), (color >> 24) & 0xFF);
-            if (!leaving && fabsf(turn) < 0.2f)
-                thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
-            return;
-        }
-        texture = image->defaultTexture ? &image->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
-    }
-    if (texture == NULL || texture->Mem == NULL) {
         if (!leaving && fabsf(turn) < 0.2f)
             thmDrawDiscDecorator(elem, menu, item, x, y, tw, h, 3, color);
         return;
     }
-
-    thmCoverCropBegin(menu, item, art, h > 0 ? (float)w / (float)h : 0.0f); // the cell's box, before a turn squashes it
 
     // The case picture is drawn so its cover window lands on the cover's place in the cell (w by h): the
     // whole picture when the window is the whole element, a larger one round it when it is not. Frame
@@ -691,10 +704,22 @@ static void drawGrid(struct menu_list *menu, struct submenu_list *item, config_s
         float turn = gridFlipTurn(item);
         if (selBack == NULL && fabsf(turn) > 1.5708f)
             turn = 0.0f; // turned, but its back is not in memory yet: its front until it is
+        theme_element_t *selCoverElem = thmGetElemForItem(menu, item, elem);
+        mutable_image_t *selImage = (mutable_image_t *)selCoverElem->extended;
         int coverW, coverH;
-        gridCoverSize(elem, thmGetElemForItem(menu, item, elem), &coverW, &coverH);
+        gridCoverSize(elem, selCoverElem, &coverW, &coverH);
         coverW = coverW * GRID_SELECTED_SCALE / 100;
         coverH = coverH * GRID_SELECTED_SCALE / 100;
+        if (selImage != NULL) {
+            const bool flipped = (selBack != NULL && fabsf(turn) > 1.5708f);
+            GSTEXTURE *selArt = (!flipped && selFront != NULL && selFront->Mem != NULL) ? selFront : NULL;
+            GSTEXTURE *selTex = flipped ? selBack : selArt;
+            if (!flipped && selTex == NULL && !gTheme->gridCoverless)
+                selTex = selImage->defaultTexture ? &selImage->defaultTexture->source : thmGetTexture(COVER_DEFAULT);
+            thmCoverCropBegin(menu, item, selArt, coverH > 0 ? (float)coverW / (float)coverH : 0.0f);
+            gridFitTexture(selImage, selTex, flipped, &coverW, &coverH);
+            thmCoverCropEnd();
+        }
         int frameW = (int)(coverW * fabsf(cosf(turn)) + 0.5f);
         int drawnSelW = rmWideScale(frameW > 1 ? frameW : 1);
         // The selection frame waits for a layout switch's covers to land.

@@ -123,6 +123,9 @@ void rmSetCoverCrop(GSTEXTURE *cover, const float *trim, float aspect);
  * box; returns 1 if it did. */
 int rmCoverCropUV(GSTEXTURE *txt, float uv[4]);
 
+/** 1 when txt currently has an active cover crop set by rmSetCoverCrop. */
+int rmCoverCropActive(const GSTEXTURE *txt);
+
 /** Vertical pixel offset applied to the coverflow reflection (0 = flush under the cover, - = up, + = down). */
 void rmSetReflectionYOffset(int yoff);
 
@@ -177,6 +180,9 @@ int rmUse16BitArt(void);
 
 /** 1 when the screen is 16:9: the Widescreen setting is on, or the video mode is natively 16:9 (720p, 1080i) */
 int rmIsWideDisplay(void);
+
+/** 1 when the given video mode index is natively 16:9 (720p, 1080i). */
+int rmVModeIsWide(int vmode);
 
 /** Widescreen scaling */
 int rmWideScale(int x);
