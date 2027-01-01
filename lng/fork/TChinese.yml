@@ -1186,5 +1186,7 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "控制遊戲在 Neutrino v1.9.0-beta6+ 中看到 DEV9（HDD 和網路）的哪些內容。預設：隱藏（或與虛擬 HDD 共用）。共用：允許內部 HDD 遊戲使用網路，或網路遊戲使用 HDD。線上：UDPFS 遊戲也可以線上遊玩；需要 masoodskio 的 Neutrino，其他版本會發生錯誤並停止。"
   LETTER_MENU_STAYS: "字母選單保持開啟"
   HINT_LETTER_MENU_STAYS: "使用 L1、R1、左或右選擇字母。確定會跳至該字母。取消會關閉選單。"
+  LETTER_MENU_SPEED: "字母選單速度"
+  HINT_LETTER_MENU_SPEED: "按住按鍵時每秒移動的字母數。"
   HINT_IP_ADDR_TYPE_ALL: "靜態使用下面的位址；DHCP 向你的路由器取得。"
   UDP_NO_DHCP: "路由器沒有為 PS2 分配位址 (DHCP)。使用已儲存的位址："

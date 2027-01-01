@@ -1193,6 +1193,8 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Mengontrol apa yang dilihat game dari DEV9 (HDD dan jaringan) di Neutrino v1.9.0-beta6+. Default: sembunyikan (atau bagikan dengan HDD virtual). Bagikan: mengizinkan game HDD internal memakai jaringan, atau game jaringan memakai HDD. Online: game UDPFS juga bisa main online; butuh Neutrino milik masoodskio, lainnya berhenti dengan error."
   LETTER_MENU_STAYS: "Menu Huruf Tetap Terbuka"
   HINT_LETTER_MENU_STAYS: "Gunakan L1, R1, Kiri, atau Kanan untuk memilih huruf. OK melompat ke sana. Batal menutup menu."
+  LETTER_MENU_SPEED: "Kecepatan Menu Huruf"
+  HINT_LETTER_MENU_SPEED: "Jumlah huruf per detik saat kamu menahan tombol."
   HINT_IP_ADDR_TYPE_ALL: "Statis memakai alamat di bawah; DHCP meminta ke router-mu."
   UDP_NO_DHCP: "Router-mu tidak memberi alamat ke PS2 (DHCP). Alamat yang tersimpan dipakai:"
 overrides:

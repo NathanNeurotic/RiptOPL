@@ -1176,5 +1176,7 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Neutrino v1.9.0-beta6+ でゲームが DEV9（HDD とネットワーク）から何が見えるかを制御します。既定：非表示（または仮想 HDD と共有）。共有：内部 HDD ゲームがネットワークを使えるか、ネットワークゲームが HDD を使えるようにします。オンライン：UDPFS ゲームはオンラインプレイも可能です。masoodskio の Neutrino が必要で、他の版ではエラーで停止します。"
   LETTER_MENU_STAYS: "文字メニューを開いたまま"
   HINT_LETTER_MENU_STAYS: "L1、R1、左、または右で文字を選びます。「分かった」でそこへ移動します。「キャンセル」でメニューを閉じます。"
+  LETTER_MENU_SPEED: "文字メニューの速さ"
+  HINT_LETTER_MENU_SPEED: "ボタンを押し続けたときに1秒間に進む文字数。"
   HINT_IP_ADDR_TYPE_ALL: "固定は下のアドレスを使い、DHCP はルーターに尋ねます。"
   UDP_NO_DHCP: "ルーターから PS2 のアドレスを取得できませんでした (DHCP)。保存済みのアドレスを使います:"

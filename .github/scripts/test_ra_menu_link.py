@@ -47,14 +47,14 @@ static void diagLog(const char *fmt, ...)
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD };
 enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };
-enum { _STR_RA_SUPPORTED, _STR_RA_ACHIEVEMENTS_FULL, _STR_RA_ACHIEVEMENTS, _STR_RA_WL_NOT_SAVED,
+enum { _STR_RA_SUPPORTED, _STR_RA_ACHIEVEMENTS_FULL, _STR_RA_ACHIEVEMENTS, _STR_RA_WL_NOT_SAVED, _STR_RA_DISC_ENABLE,
        _STR_RA_NO_LINK_UNTRACKED, _STR_CAD_UNTRACKED, _STR_RA_NET_BUSY, _STR_RA_UDPFS_LOAD_FIRST,
        _STR_RA_NET_BUSY2, _STR_RA_NO_SOCKET, _STR_RA_NO_SOCKET2, _STR_RA_NO_IP, _STR_RA_NO_IP2,
        _STR_RA_CADUCEUS_OFFLINE, _STR_RA_TEST_NO_ANSWER, _STR_RA_CADUCEUS_SIGN_IN,
        _STR_RA_TEST_NO_ANSWER2, _STR_RA_TEST_FOUND, _STR_RA_TEST_FOUND2 };
 static const char *_l(int id)
 {
-    static const char *text[] = {"supported", "%d %d %d", "%d achievements", "NOT SAVED", "no link",
+    static const char *text[] = {"supported", "%d %d %d", "%d achievements", "NOT SAVED", "ENABLE", "no link",
                                  "cad untracked", "busy", "LOAD FIRST", "busy2", "nosock", "nosock2",
                                  "noip", "noip2", "OFFLINE", "no answer", "SIGN IN", "Console%s.",
                                  "found%s%s %s", "%u ms%s"};
@@ -321,6 +321,10 @@ int main()
     /* A short write is removed and reported; the PC still confirmed the game. */
     reset(); writeShort = 1;
     assert(check() == 0 && unlinked == 2 && !strcmp(info2, "NOT SAVED"));
+    /* With telemetry off a game with a saved list starts untracked, and the answer says so. */
+    reset(); gRATelemetry = 0;
+    assert(check() == 0 && opens == 2 && !strcmp(info, "Game") && !strcmp(info2, "ENABLE"));
+    gRATelemetry = 1;
 
     /* Launch: a busy NIC or a Caduceus session that is not ready drops the telemetry. */
     reset(); watchCount = 1; tcpipReady = ethInitMakesReady = 0; ethInitResult = -1;

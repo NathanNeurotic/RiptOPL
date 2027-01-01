@@ -325,6 +325,14 @@ if ra_size and toast_size and name_max:
     print('buffers: RA notices %s bytes (longest needs %d: %s %s), toasts %s bytes (longest needs %d: %s %s)' %
           (ra_size.group(1), ra_need + 1, ra_lang, ra_label, toast_size.group(1), toast_need, toast_lang, toast_label))
 
+# What a support check writes into its second line before the notice copies it.
+if RIPTOPL:
+    line_ids = re.findall(r'snprintf\(info2, info2sz, "%s", _l\(_STR_([A-Z0-9_]+)\)\)', read('src/sources/ranet.cpp'))
+    line_sizes = [int(n) for name in ('supportbase', 'discsupport') for n in re.findall(r'info2\[([1-9]\d*)\]', read(f'src/sources/{name}.cpp'))]
+    need, lang, label = longest(line_ids)
+    if len(line_ids) < 2 or len(line_sizes) < 3 or need + 1 > min(line_sizes):
+        failures.append('the support check lines hold %s bytes; %s %s needs %d' % (line_sizes, lang, label, need + 1))
+
 # The Neutrino fragment-budget prompt: "%d/%d ... VMC %s ... slot %d" formatted into char error[N] in bdmlaunch.
 # Worst case: a 4-digit total, kMaxFrags, a full vmcName and a 1-digit slot, plus the NUL.
 if RIPTOPL:

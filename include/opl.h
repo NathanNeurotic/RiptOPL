@@ -513,6 +513,7 @@ extern int gPadMacroSettings;
 
 // 0,1,2 scrolling speed
 extern int gScrollSpeed;
+extern int gLetterMenuSpeed;
 extern int gLetterMenuStays;
 // Exit path
 extern char gExitPath[256];

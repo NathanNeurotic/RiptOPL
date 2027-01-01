@@ -827,10 +827,10 @@ void Renderer::drawOverlayPixmap(GSTEXTURE *overlay, float x, float y, short ali
     color = faded(color);                 // the inlay's; drawQuad fades the frame's own
     float origBly = fbly, origBry = fbry; // unscaled inlay lower corners (element/texture space) for the reflection
     // The inlay's corners, cut to whole display pixels the same way as the frame (setupQuad).
-    int ulx = displayW(fulx, SCALING_RATIO);
-    int urx = displayW(furx, SCALING_RATIO);
-    int blx = displayW(fblx, SCALING_RATIO);
-    int brx = displayW(fbrx, SCALING_RATIO);
+    int ulx = displayW(fulx, scaled);
+    int urx = displayW(furx, scaled);
+    int blx = displayW(fblx, scaled);
+    int brx = displayW(fbrx, scaled);
     int uly = displayY(fuly);
     int ury = displayY(fury);
     int bly = displayY(fbly);
@@ -1092,10 +1092,12 @@ void Renderer::setAspectRatio(enum rm_aratio dar)
 // screen whatever the Widescreen setting says; treat them as wide so art keeps its shape there too.
 int Renderer::wideDisplay() const
 {
-    int mode = (vmode_ >= 0) ? vmode_ : gVMode;
-    if (mode < RM_VMODE_AUTO || mode >= NUM_RM_VMODES)
-        mode = RM_VMODE_AUTO;
-    return gWideScreen != 0 || rm_mode_table[mode].aratio == RM_ARATIO_16_9;
+    return gWideScreen != 0 || rmVModeIsWide(vmode_ >= 0 ? vmode_ : gVMode);
+}
+
+int rmVModeIsWide(int vmode)
+{
+    return vmode >= RM_VMODE_AUTO && vmode < NUM_RM_VMODES && rm_mode_table[vmode].aratio == RM_ARATIO_16_9;
 }
 
 int Renderer::wideScale(int x)

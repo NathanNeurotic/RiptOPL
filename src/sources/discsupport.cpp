@@ -95,7 +95,7 @@ int DiscSupport::checkSupportDeferred()
 
 void DiscSupport::checkWorker()
 {
-    char bootPath[64], startup[16], prefix[120], hash[33], info[96], info2[96];
+    char bootPath[64], startup[16], prefix[120], hash[33], info[96], info2[256];
     int result;
     auto releaseBusy = raii::scopeExit([this] { busy_ = 0; }); // every exit clears the busy latch
     if (discSupportPrefix(prefix, sizeof(prefix)) < 0) {
