@@ -4,6 +4,10 @@ The shipped core-locked stack dispatches API messages synchronously, so a
 TCP receive must restore exactly the received window credit without using a
 shared API-message slot. Keep the mailbox build's previous allocation and
 error behavior. Neither timeout, EOF nor UDP receives grant TCP credit.
+
+Before it waits, a TCP receive confirms what has come in so far: some servers
+send the rest of their answer only after that, and the stack would hold the
+confirmation back for up to 160 ms.
 """
 from pathlib import Path
 import os
@@ -54,9 +58,13 @@ typedef uint16_t u16_t;
 #define MEMP_API_MSG 2
 #define API_MSG_RECV 5
 #define SYS_ARCH_DEC(v, n) ((v) -= (n))
+#define TF_ACK_DELAY 1
+#define LOCK_TCPIP_CORE() (assert(!locked), locked = 1)
+#define UNLOCK_TCPIP_CORE() (assert(locked), locked = 0)
+#define tcp_ack_now(p) confirm(p)
 
 struct pbuf { u16_t tot_len; };
-struct tcp_pcb { int state; };
+struct tcp_pcb { int state, flags; };
 struct netbuf { struct pbuf *p, *ptr; u16_t fromport; void *fromaddr; };
 struct netconn {
     int recvmbox, err, type, recv_timeout, recv_timedout;
@@ -76,6 +84,13 @@ static struct netbuf udpbuf;
 static void *queued;
 static int timeout, exhaust_api, netbuf_allocs, netbuf_frees, api_allocs, api_frees;
 static int credit_calls, credit_total, events, event_bytes, mailbox_frees;
+static int locked, confirmed;
+void confirm(struct tcp_pcb *p)
+{
+    assert(locked && p == &pcb && (p->flags & TF_ACK_DELAY));
+    p->flags &= ~TF_ACK_DELAY;
+    ++confirmed;
+}
 
 static void *memp_malloc(int type)
 {
@@ -99,7 +114,7 @@ static void memp_free(int type, void *ptr)
 }
 static unsigned sys_arch_mbox_fetch(int mbox, void **out, int ms)
 {
-    assert(mbox == 7 && ms == 100);
+    assert(mbox == 7 && ms == 100 && !locked);
     if (timeout)
         return SYS_ARCH_TIMEOUT;
     *out = queued;
@@ -142,6 +157,17 @@ static void begin(int type)
     conn.recv_avail = 1460;
     queued = &packet;
     timeout = exhaust_api = 0;
+    pcb.flags = 0;
+}
+/* One receive with `waiting` bytes already here and the last packet confirmed or not: how many confirmations? */
+static int confirmations(int waiting, int flags)
+{
+    begin(NETCONN_TCP);
+    conn.recv_avail = waiting;
+    pcb.flags = flags;
+    confirmed = 0;
+    memp_free(MEMP_NETBUF, netconn_recv(&conn));
+    return confirmed;
 }
 int main(void)
 {
@@ -191,7 +217,11 @@ int main(void)
     queued = &udpbuf;
     assert(netconn_recv(&conn) == &udpbuf && conn.recv_avail == 0);
     assert(credit_calls == previous && api_allocs == previous_allocs);
-    assert(netbuf_allocs == netbuf_frees);
+
+    assert(confirmations(0, TF_ACK_DELAY) == LWIP_TCPIP_CORE_LOCKING); /* about to wait, one is held back */
+    assert(confirmations(0, 0) == 0);                                  /* everything is confirmed already */
+    assert(confirmations(1460, TF_ACK_DELAY) == 0);                    /* no wait: the stack's own rhythm */
+    assert(!locked && netbuf_allocs == netbuf_frees);
     puts("SMSTCPIP TCP receive credit: PASS");
     return 0;
 }
