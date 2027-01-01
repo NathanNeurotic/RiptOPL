@@ -165,6 +165,7 @@ int diaHasChanges(struct UIItem *ui);
 // How many dialogs diaExecuteDialog has run so far: lets a caller tell whether another one ran in between.
 unsigned int diaExecuteCount(void);
 int diaSetInt(struct UIItem *ui, int id, int value);
+int diaSetIntCurrent(struct UIItem *ui, int id, int value);
 int diaGetString(struct UIItem *ui, int id, char *value, int length);
 int diaSetString(struct UIItem *ui, int id, const char *text);
 int diaGetColor(struct UIItem *ui, int id, unsigned char *col);

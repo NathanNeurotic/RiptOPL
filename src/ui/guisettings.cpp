@@ -3114,13 +3114,20 @@ reshow_sources:
 }
 
 static int sDisplayVModeShown;
+static int sDisplayWideOpened;
 static int sDisplayWideSaved;
 
-static void syncWidescreenRow(struct UIItem *ui, int vmode, int savedWide)
+static void syncWidescreenRow(struct UIItem *ui, int vmode, int savedWide, int openedWide)
 {
     int nativeWide = rmVModeIsWide(vmode);
-    diaSetInt(ui, UICFG_WIDESCREEN, nativeWide ? 1 : savedWide);
-    diaSetEnabled(ui, UICFG_WIDESCREEN, !nativeWide);
+    if (nativeWide) {
+        diaSetInt(ui, UICFG_WIDESCREEN, 1);
+        diaSetEnabled(ui, UICFG_WIDESCREEN, 0);
+    } else {
+        diaSetInt(ui, UICFG_WIDESCREEN, openedWide);
+        diaSetIntCurrent(ui, UICFG_WIDESCREEN, savedWide);
+        diaSetEnabled(ui, UICFG_WIDESCREEN, 1);
+    }
 }
 
 static int guiSettingsDisplayUpdater(int modified)
@@ -3149,7 +3156,7 @@ static int guiSettingsDisplayUpdater(int modified)
     int vmode = gVMode;
     if (diaGetInt(activeDialog, UICFG_VMODE, &vmode) && vmode != sDisplayVModeShown) {
         sDisplayVModeShown = vmode;
-        syncWidescreenRow(activeDialog, vmode, sDisplayWideSaved);
+        syncWidescreenRow(activeDialog, vmode, sDisplayWideSaved, sDisplayWideOpened);
     }
     if (!rmVModeIsWide(vmode)) {
         diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp);
@@ -3210,9 +3217,10 @@ static int guiSettingsShowInterface(void)
     diaSetInt(ui, UICFG_PS1_DUPLICATES, gPs1Duplicates);
     diaSetInt(ui, UICFG_GAME_TYPE_LABELS, gGameTypeLabels);
     sDisplayVModeShown = gVMode;
+    sDisplayWideOpened = gWideScreen;
     sDisplayWideSaved = gWideScreen;
     diaSetInt(ui, UICFG_VMODE, gVMode);
-    syncWidescreenRow(ui, gVMode, sDisplayWideSaved);
+    syncWidescreenRow(ui, gVMode, sDisplayWideSaved, sDisplayWideOpened);
     // diaSetEnum retains the labels and their pointer array while the page is open.
     static char fontSizeLabels[FONT_SIZE_COUNT][8];
     static const char *fontSizeNames[FONT_SIZE_COUNT + 1];

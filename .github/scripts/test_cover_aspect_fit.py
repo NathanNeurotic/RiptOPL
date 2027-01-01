@@ -86,6 +86,7 @@ enum {
 };
 struct UIItem {
     int vals[16];
+    int defs[16];
     int enabled[16];
 };
 static struct UIItem sDialog;
@@ -104,7 +105,8 @@ static int diaGetInt(struct UIItem *ui, int id, int *v)
     *v = ui->vals[id];
     return 1;
 }
-static void diaSetInt(struct UIItem *ui, int id, int v) { ui->vals[id] = v; }
+static void diaSetInt(struct UIItem *ui, int id, int v) { ui->defs[id] = v; ui->vals[id] = v; }
+static void diaSetIntCurrent(struct UIItem *ui, int id, int v) { ui->vals[id] = v; }
 static void diaSetEnabled(struct UIItem *ui, int id, int en) { ui->enabled[id] = en; }
 static void rmSetDisplayOffset(int, int) {}
 static void rmSetOverscan(int) {}
@@ -114,6 +116,7 @@ static void guiUpdateScreenScale(void) { sScaleCalls++; }
 static int fntFontSizePercentFromIndex(int i) { return 100 + i; }
 
 static int sDisplayVModeShown;
+static int sDisplayWideOpened;
 static int sDisplayWideSaved;
 @SYNC_FN@
 @UPDATER_FN@
@@ -192,49 +195,63 @@ static void test_vmode_wide_and_ui(void)
     gVMode = 10;
     gWideScreen = 0;
     sDisplayVModeShown = gVMode;
+    sDisplayWideOpened = gWideScreen;
     sDisplayWideSaved = gWideScreen;
     diaSetInt(&sDialog, UICFG_VMODE, gVMode);
-    syncWidescreenRow(&sDialog, gVMode, sDisplayWideSaved);
-    assert(sDialog.vals[UICFG_WIDESCREEN] == 1);
+    syncWidescreenRow(&sDialog, gVMode, sDisplayWideSaved, sDisplayWideOpened);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 1);
     assert(sDialog.enabled[UICFG_WIDESCREEN] == 0);
     assert(gWideScreen == 0);
 
-    // 2. Switch VMode in dialog to 480i (2) -> Widescreen re-enabled & restored to saved Off (0).
-    diaSetInt(&sDialog, UICFG_VMODE, 2);
+    // 2. Switch VMode in dialog to 480i (2) -> Widescreen re-enabled & restored to saved Off (0), clean baseline.
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 2);
     guiSettingsDisplayUpdater(1);
-    assert(sDialog.vals[UICFG_WIDESCREEN] == 0);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 0 && sDialog.defs[UICFG_WIDESCREEN] == 0);
     assert(sDialog.enabled[UICFG_WIDESCREEN] == 1);
     assert(gWideScreen == 0);
 
-    // 3. Toggle Widescreen to On (1) while on 480i -> saved state updates to 1.
-    diaSetInt(&sDialog, UICFG_WIDESCREEN, 1);
+    // 3. Toggle Widescreen to On (1) while on 480i -> saved state updates to 1 and row stays dirty (def=0, current=1).
+    diaSetIntCurrent(&sDialog, UICFG_WIDESCREEN, 1);
     guiSettingsDisplayUpdater(1);
     assert(gWideScreen == 1);
     assert(sDisplayWideSaved == 1);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 0);
 
-    // 4. Switch to 1080i (11) -> locked On & disabled, saved state stays 1.
-    diaSetInt(&sDialog, UICFG_VMODE, 11);
+    // 4. Switch to EDTV (3) and back to 480i (2) -> Widescreen edit remains dirty (def=0, current=1).
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 3);
     guiSettingsDisplayUpdater(1);
-    assert(sDialog.vals[UICFG_WIDESCREEN] == 1);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 0);
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 2);
+    guiSettingsDisplayUpdater(1);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 0);
+
+    // 5. Switch to 1080i (11) -> locked On & disabled, forced value not flagged dirty; back to 480i restores dirty edit.
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 11);
+    guiSettingsDisplayUpdater(1);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 1);
     assert(sDialog.enabled[UICFG_WIDESCREEN] == 0);
     assert(sDisplayWideSaved == 1);
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 2);
+    guiSettingsDisplayUpdater(1);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 0);
 
-    // 5. Open in 480i with gWideScreen = 0, switch to 720p -> saved state remains 0 (no clobber).
+    // 6. Open in 480i with gWideScreen = 0, switch to 720p -> saved state remains 0 and Widescreen not flagged dirty.
     gVMode = 2;
     gWideScreen = 0;
     sDisplayVModeShown = gVMode;
+    sDisplayWideOpened = gWideScreen;
     sDisplayWideSaved = gWideScreen;
     diaSetInt(&sDialog, UICFG_VMODE, gVMode);
-    syncWidescreenRow(&sDialog, gVMode, sDisplayWideSaved);
-    assert(sDialog.vals[UICFG_WIDESCREEN] == 0 && sDialog.enabled[UICFG_WIDESCREEN] == 1);
-    diaSetInt(&sDialog, UICFG_VMODE, 10);
+    syncWidescreenRow(&sDialog, gVMode, sDisplayWideSaved, sDisplayWideOpened);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 0 && sDialog.defs[UICFG_WIDESCREEN] == 0 && sDialog.enabled[UICFG_WIDESCREEN] == 1);
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 10);
     guiSettingsDisplayUpdater(1);
-    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.enabled[UICFG_WIDESCREEN] == 0);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 1 && sDialog.defs[UICFG_WIDESCREEN] == 1 && sDialog.enabled[UICFG_WIDESCREEN] == 0);
     assert(gWideScreen == 0 && sDisplayWideSaved == 0);
-    // Switch back to 480i -> Off restored and re-enabled.
-    diaSetInt(&sDialog, UICFG_VMODE, 2);
+    // Switch back to 480i -> Off restored, re-enabled, clean baseline.
+    diaSetIntCurrent(&sDialog, UICFG_VMODE, 2);
     guiSettingsDisplayUpdater(1);
-    assert(sDialog.vals[UICFG_WIDESCREEN] == 0 && sDialog.enabled[UICFG_WIDESCREEN] == 1);
+    assert(sDialog.vals[UICFG_WIDESCREEN] == 0 && sDialog.defs[UICFG_WIDESCREEN] == 0 && sDialog.enabled[UICFG_WIDESCREEN] == 1);
 }
 
 int main(void)
@@ -329,7 +346,7 @@ if "gridFitTexture(selImage, selTex, flipped, &coverW, &coverH);" not in draw_gr
 
 # 6. Display settings save path must not clobber gWideScreen while in 720p/1080i.
 show_iface = extract_function(guisettings, "static int guiSettingsShowInterface(")
-if "syncWidescreenRow(ui, gVMode, sDisplayWideSaved);" not in show_iface:
+if "syncWidescreenRow(ui, gVMode, sDisplayWideSaved, sDisplayWideOpened);" not in show_iface:
     failures.append("guiSettingsShowInterface: must initialize Widescreen row via syncWidescreenRow")
 if not re.search(
     r"if \(!rmVModeIsWide\(gVMode\)\)\s+diaGetInt\(ui, UICFG_WIDESCREEN, &gWideScreen\);\s+else\s+gWideScreen = sDisplayWideSaved;",
