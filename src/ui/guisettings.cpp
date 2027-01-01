@@ -3124,7 +3124,8 @@ static int displayWideRow(struct UIItem *ui)
     const int settable = !rmVModeIsWide(vmode);
     if (row->enabled && !settable) {
         own = row->intvalue;
-        row->intvalue.def = row->intvalue.current = 1;
+        row->intvalue.current = 1;
+        row->intvalue.def = own.current == own.def; // locked, it counts as changed when its own value is
     } else if (!row->enabled && settable)
         row->intvalue = own;
     return row->enabled = settable;
@@ -3137,8 +3138,6 @@ static int guiSettingsDisplayUpdater(int modified)
 
     if (!modified)
         return 0;
-
-    gSettingsShell.markSavePending();
 
     diaGetInt(activeDialog, UICFG_XOFF, &x);
     diaGetInt(activeDialog, UICFG_YOFF, &y);

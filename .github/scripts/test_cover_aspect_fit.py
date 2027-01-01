@@ -106,10 +106,13 @@ int main()
     row(10, 0, 1, 1), row(2, 1, 0, 0);
     opened(11, 1);
     row(11, 0, 1, 1), row(2, 1, 1, 1);
-    // Changed: still changed after a look at 720p.
+    // Changed: 720p locks it and still counts it as changed.
     opened(2, 0);
     page[UICFG_WIDESCREEN].intvalue.current = 1;
-    row(2, 1, 0, 1), row(10, 0, 1, 1), row(2, 1, 0, 1);
+    row(2, 1, 0, 1), row(10, 0, 0, 1), row(2, 1, 0, 1);
+    opened(2, 1);
+    page[UICFG_WIDESCREEN].intvalue.current = 0;
+    row(11, 0, 0, 1), row(2, 1, 1, 0);
 }
 """
 )
@@ -127,6 +130,8 @@ for path, function, call in (
 ):
     draw = body(path, function)
     assert draw.index(call) < draw.index("coverGlide("), path
+# The rows say what was changed: a video mode only looked at leaves nothing to save.
+assert "markSavePending" not in body(settings, "static int guiSettingsDisplayUpdater(")
 # A case and the cover in it are scaled alike.
 assert "SCALING_RATIO" not in body(render, "void Renderer::drawOverlayPixmap(")
 print("PASS: covers keep their own shape, and Widescreen keeps its value in 720p and 1080i")
