@@ -76,6 +76,7 @@ print('PASS: IGR thread ignores stray wakeups; Fatal Fury BA2 defaults to Mode 6
 # The in-game menu reads the button itself, with interrupts on around it
 menu = (ROOT / 'ee_core/src/igrmenu.c').read_text()
 button = menu[menu.index('static int igrmPowerButton('):]
-assert button.index('~0x10018') < button.index('*CDVD_R_NDIN') and 'ee_kmode_enter(' not in menu, \
-    'the menu must turn interrupts off with the switch to kernel mode (a real EE stops otherwise)'
+steps = [button.index(s) for s in ('DIntr();', 'ee_kmode_enter();', '*CDVD_R_NDIN', 'ee_kmode_exit();', 'EIntr();')]
+assert steps == sorted(steps) and menu.count('ee_kmode_enter(') == 1, \
+    'the menu must turn interrupts off before it switches to kernel mode (a real EE stops otherwise)'
 print('PASS: the in-game menu reads the power button with interrupts off')

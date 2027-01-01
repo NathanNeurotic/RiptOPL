@@ -37,7 +37,7 @@ typedef struct
     int (*LoadOPLModule)(int id, int mode, int arg_len, const char *args);
     const u64 *gsRegs;         // GSMSourceGSRegs[11]
     const u16 *setGsCrt;       // GSMSourceSetGsCrt[3]
-    int (*FlushCache)(int op); // the kernel calls too, so the overlay links no libkernel (4 KB of syscall stubs)
+    int (*FlushCache)(int op); // the kernel calls too: libkernel's stubs for them would take 4 KB
     u64 (*GsGetIMR)(void);
     u64 (*GsPutIMR)(u64 imr);
     s32 *gsmXY; // GSM's live X and Y offsets (GSMFlags): SCREEN POSITION (ABI 2)
