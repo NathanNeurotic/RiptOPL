@@ -197,7 +197,7 @@ int main(void)
     check("address, netmask, first router",
           memcmp(lease.ip, ip, 4) == 0 && memcmp(lease.netmask, mask, 4) == 0 && memcmp(lease.gateway, gateway, 4) == 0);
     check("the EE gets address, netmask and router as the first twelve bytes of sixteen",
-          sizeof(lease) == 16 && offsetof(dhcp_lease_t, netmask) == 4 && offsetof(dhcp_lease_t, gateway) == 8);
+          sizeof(lease) == 16 && offsetof(dhcp_lease_t, ip) == 0 && offsetof(dhcp_lease_t, netmask) == 4 && offsetof(dhcp_lease_t, gateway) == 8);
 
     check("a router without netmask and router option will do", ask(bare, &lease) == 1 && memcmp(lease.ip, ip, 4) == 0);
     check("... and gives 255.255.255.0 and no router",

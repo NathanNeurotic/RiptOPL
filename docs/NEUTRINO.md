@@ -588,7 +588,7 @@ effect** (OPL shows the usual restart-to-apply notice).
 - A missing `neutrino.elf` or a `.zso` image triggers the OPL fallback on UDPBD and on UDPFS in
   editions without [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)). On UDPFS in RA editions, the same errors return to the menu.
   To play through OPL without achievements, set that game's **Loader Core** to **<OPL>**.
-  A missing or unwritable bsd toml returns to the menu in every edition.
+  A missing or unreadable bsd toml returns to the menu in every edition.
 
 ### UDPBD and UDPFS Image on the `<OPL>` core
 
@@ -648,9 +648,10 @@ How it works, following Neutrino's own `udpfs_fhi` design:
 > to the external Neutrino, which reads the toml for the active mode — **Files** uses the stock
 > `config/bsd-udpfs.toml`; **Image** uses the bundled `config/bsd-udpfsbd.toml`. Both ship hardcoding
 > `ip=192.168.1.10`, which historically meant games *listed* fine in OPL but failed to *boot* on any
-> other subnet. **RiptOPL now rewrites the active toml's `ip=` to your configured PS2 IP at every UDPFS
-> launch**, so no hand-edit is needed; if the toml has been restructured so the `"ip=` token isn't
-> found, OPL logs it and leaves the file alone (the old hand-edit contract applies).
+> other subnet. **RiptOPL now rewrites the active toml's `ip=` to the PS2 IP its menu uses at every UDPFS
+> launch**, so no hand-edit is needed. If the toml cannot be written (on a read-only server, for example) or
+> has been restructured so the `"ip=` token isn't found, OPL logs it and leaves the file alone: the address
+> in it must then belong to your network.
 
 For Neutrino installed on `mc0:` or `mc1:`, an IP rewrite recreates the TOML
 so a shorter IP cannot leave bytes from its previous ending. The short-write
