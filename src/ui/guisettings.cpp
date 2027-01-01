@@ -3312,10 +3312,10 @@ static int guiSettingsThemeUpdater(int modified)
 {
     if (modified) {
         struct UIItem *ui = gSettingsShell.activeDialog();
-        gSettingsShell.markSavePending();
         diaGetInt(ui, UICFG_GLYPH_SET, &gGlyphSet);
         // Selection: one of Colored, Cursor and Highlight always stays on. Turning off the last one
-        // (one press toggles one row, so sSelShown holds only that row) turns it straight back on.
+        // (one press toggles one row, so sSelShown holds only that row) turns it straight back on, and the row
+        // keeps the value it opened with: the page compares the two when it closes.
         int sel = 0;
         for (int i = 0; i < 3; i++) {
             int on = 0;
@@ -3325,7 +3325,7 @@ static int guiSettingsThemeUpdater(int modified)
         if (sel == 0) {
             for (int i = 0; i < 3; i++)
                 if (sSelShown & (1 << i))
-                    diaSetInt(ui, UICFG_SEL_COLOR + i, 1);
+                    diaFindByID(ui, UICFG_SEL_COLOR + i)->intvalue.current = 1;
         } else
             sSelShown = sel;
     }

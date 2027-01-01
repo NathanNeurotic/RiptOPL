@@ -130,8 +130,10 @@ for path, function, call in (
 ):
     draw = body(path, function)
     assert draw.index(call) < draw.index("coverGlide("), path
-# The rows say what was changed: a video mode only looked at leaves nothing to save.
-assert "markSavePending" not in body(settings, "static int guiSettingsDisplayUpdater(")
+# The rows say what was changed: a video mode or a theme only looked at leaves nothing to save.
+for page in ("Display", "Theme"):
+    updater = body(settings, f"static int guiSettings{page}Updater(")
+    assert "markSavePending" not in updater and "diaSetInt" not in updater, page
 # A case and the cover in it are scaled alike.
 assert "SCALING_RATIO" not in body(render, "void Renderer::drawOverlayPixmap(")
 print("PASS: covers keep their own shape, and Widescreen keeps its value in 720p and 1080i")
