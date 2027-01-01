@@ -1,8 +1,8 @@
 """The letter menu (hold L1 / R1 in a sorted list): how fast it runs, where letting go lands, and when it does not open.
 
 Compiles the real menuLettersOpen, menuLettersInput and menuRenderMain's refresh of src/ui/menusys.cpp on the host.
-The letters run at Scrolling Speed, five a second at most (issue 927: they were too fast to stop on the right one),
-and stand still while the pad does not answer: the button may have been let go. That goes for whichever button was
+Letter Menu Speed is the letters a second (issue 927: no speed of the lists suited both). They stand still while
+the pad does not answer: the button may have been let go. That goes for whichever button was
 pressed last, also with Letter Menu Stays Open, where one letter a press was not enough for a long list.
 Letting go lands on the first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset
 by GUI_OP_SORT and by both ways to clear a list), the list stays where it is, because the row numbers kept for the letters
@@ -44,7 +44,7 @@ struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
 struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
 static unsigned down, on; // the buttons that are held, and those of them pressed since the last frame
 static bool missed;       // the pad gave no answer, and what it last reported still counts as pressed
-static int gScrollSpeed = 1, gLetterMenuStays, gSelectButton = KEY_CROSS;
+static int gLetterMenuSpeed = 3, gLetterMenuStays, gSelectButton = KEY_CROSS;
 static clock_t ticks;
 #define clock() ticks
 static bool libViewSorted(int) { return true; }
@@ -117,27 +117,39 @@ int main()
     for (char c = 'A'; c <= 'Z'; c++)
         alphabet.push_back(std::string(1, c));
     show(alphabet, 0);
-    const int letters3s[] = {6, 10, 15}; // Slow, Medium, Fast
     for (int run = 0; run < 6; run++) {
         gLetterMenuStays = run / 3; // the letters run alike in both
-        gScrollSpeed = run % 3;
-        const int ran = letters3s[gScrollSpeed];
+        gLetterMenuSpeed = std::vector<int>{2, 5, 10}[run % 3];
+        const int ran = 2 * gLetterMenuSpeed;
         assert(open(KEY_R1));
-        frames(3000);
+        frames(2000);
         assert(letterSel == ran);
         tap(KEY_LEFT); // takes over at once, and the held button stops
-        frames(3000);
+        frames(2000);
         assert(letterSel == ran - 1);
         press(KEY_RIGHT); // held, it runs on: after 600 ms, as any button of a list
         frames(590);
         assert(letterSel == ran);
-        frames(10 + 1500);
-        assert(letterSel == std::min(ran + 1 + ran / 2, 25));
+        frames(10 + 1000);
+        assert(letterSel == std::min(ran + 1 + gLetterMenuSpeed, 25));
         letterCount = down = 0;
     }
+    gLetterMenuSpeed = 3; // no whole number of frames a letter
+    assert(open(KEY_R1));
+    frames(7000);
+    assert(letterSel == 21);
+    ticks += CLOCKS_PER_SEC; // the console was busy: one letter, not all that were due
+    frames(50);
+    assert(letterSel == 22);
+    letterCount = down = 0;
+    gLetterMenuSpeed = 0; // from a settings file written by hand
+    assert(open(KEY_R1));
+    frames(1000);
+    assert(letterSel == 1);
+    letterCount = down = 0;
 
     gLetterMenuStays = 0;
-    gScrollSpeed = 2;
+    gLetterMenuSpeed = 5;
     assert(open(KEY_R1));
     frames(190);
     missed = true;
@@ -180,7 +192,7 @@ int main()
     titles.push_back("\xD4\x80");
     show(titles, 0);
     assert(!open(KEY_L1) && letterCount == 0); // one too many: L1 and R1 turn pages
-    puts("PASS: the letter menu runs at Scrolling Speed and lands on the first title of its letter, and nowhere after a refresh");
+    puts("PASS: the letter menu runs at its own speed and lands on the first title of its letter, and nowhere after a refresh");
 }
 """
 

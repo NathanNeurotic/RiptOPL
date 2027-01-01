@@ -3903,8 +3903,8 @@ static int letterCount, letterSel, letterStart; // letterCount is 0 while the me
 static int letterKey, letterRunKey;             // the button that opened it, and the one that picks
 static uint32_t letterNext;                     // when that one picks again while it is held
 
-// As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
-static uint32_t letterWait() { return std::max(200, 500 - gScrollSpeed * 200) * (CLOCKS_PER_SEC / 1000); }
+// Letter Menu Speed is the letters a second (a settings file can hold anything).
+static uint32_t letterWait() { return CLOCKS_PER_SEC / std::max(1, gLetterMenuSpeed); }
 
 // Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
 // the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted
@@ -3955,7 +3955,7 @@ static void menuLettersInput(void)
         const uint32_t now = (uint32_t)clock();
         bool pick = getKeyHeld(letterRunKey) && (int32_t)(now - letterNext) >= 0;
         if (pick)
-            letterNext = now + letterWait();
+            letterNext = now + letterWait() - (now - letterNext) % letterWait(); // in step with the clock, not with the frames
         for (int key : {KEY_LEFT, KEY_RIGHT, KEY_L1, KEY_R1}) {
             if (getKeyOn(key)) {
                 pick = true;

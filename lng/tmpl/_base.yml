@@ -3356,3 +3356,7 @@ gui_strings:
 - comment: "Message when a PS1 game stored on an MMCE is started while the setting Ember Memory Cards (EMBER_MEMORY_CARD) is MMCE."
   label: EMBER_MMCE_CARD
   string: "Ember Memory Cards is set to MMCE. That cannot work for a game stored on the MMCE itself. Choose VMC, PS1 or PS2."
+- label: LETTER_MENU_SPEED
+  string: "Letter Menu Speed"
+- label: HINT_LETTER_MENU_SPEED
+  string: "Letters a second while you hold a button."
