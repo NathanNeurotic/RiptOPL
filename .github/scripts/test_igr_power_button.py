@@ -80,3 +80,9 @@ steps = [button.index(s) for s in ('DIntr();', 'ee_kmode_enter();', '*CDVD_R_NDI
 assert steps == sorted(steps) and menu.count('ee_kmode_enter(') == 1, \
     'the menu must turn interrupts off before it switches to kernel mode (a real EE stops otherwise)'
 print('PASS: the in-game menu reads the power button with interrupts off')
+
+# It holds the game's performance counter too: stopped before the menu's first wait, back after its last one
+run = menu[menu.index('int IGR_MenuRun(u16 (*buttons)(void))\n{'):]
+steps = [run.index(s) for s in ('mfc0 %0, $25\\n\\tmtc0 $0, $25', 'igrmFindFrame();', 'done:', 'igrmWaitFor(IGRM_GIF_STAT', 'mtc0 %0, $25')]
+assert steps == sorted(steps) and run.count('$25') == 3, 'the menu must pause the performance counter while it is open'
+print("PASS: the in-game menu pauses the game's performance counter")
