@@ -211,7 +211,7 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
             "name": "igrovl", "type": "ee",
             "sources": ["ee_core/igrovl/igrovl_main.c", "ee_core/src/igrmenu.c", "ee_core/src/igrmbox.c"],
             "include_dirs": list(core["include_dirs"]), "headers": list(core["headers"]),
-            "defines": [*core["defines"], "IGR_OVERLAY_SIDE"], "libs": ["gcc"],
+            "defines": [*core["defines"], "IGR_OVERLAY_SIDE"], "libs": ["kernel", "gcc"],
             "linkfile": "ee_core/igrovl/linkfile", "opt": core["opt"],
             "cflags": ["-G0", "-ffunction-sections", "-fdata-sections"],
             "ldflags": ["-nostartfiles", "-nostdlib", "-Wl,--gc-sections", "-Wl,-Map,igrovl.map"]})
