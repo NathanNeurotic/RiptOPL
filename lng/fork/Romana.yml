@@ -1220,6 +1220,7 @@ translations:
   EMBER_SHADING_24D: "24 biți (întunecat)"
   EMBER_MEMORY_CARD: "Carduri de memorie Ember"
   HINT_EMBER_MEMORY_CARD: "Unde salvează jocurile PS1. VMC: fișiere de card în dosarul jocului. PS2: salvările PS1 de pe cardurile tale PS2. PS1: carduri PS1 în sloturi. MMCE: cardul PS1 propriu al jocului pe un MMCE în modul PS2. Necesită Ember 0.81."
+  EMBER_MMCE_CARD: "Carduri de memorie Ember este setat pe MMCE. Nu funcționează pentru un joc aflat chiar pe MMCE. Alege VMC, PS1 sau PS2."
   EMBER_MENU: "Meniu Ember"
   HINT_EMBER_MENU: "Butoanele care deschid meniul Ember în joc. Pornit: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Dreapta, pentru un joc care folosește deja cealaltă combinație. Oprit: fără meniu, deci fără Exit Game."
   EMBER_EXIT_PATH: "Cale IGR Ember"

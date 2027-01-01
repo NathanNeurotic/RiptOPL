@@ -1161,6 +1161,7 @@ translations:
   EMBER_SHADING_24D: "24bitová (tmavá)"
   EMBER_MEMORY_CARD: "Paměťové karty Ember"
   HINT_EMBER_MEMORY_CARD: "Kam hry PS1 ukládají. VMC: soubory karet ve složce hry. PS2: uložené pozice PS1 na tvých kartách PS2. PS1: karty PS1 ve slotech. MMCE: vlastní karta PS1 dané hry na MMCE v režimu PS2. Vyžaduje Ember 0.81."
+  EMBER_MMCE_CARD: "Paměťové karty Ember jsou nastaveny na MMCE. To nefunguje u hry uložené na samotném MMCE. Zvolte VMC, PS1 nebo PS2."
   EMBER_MENU: "Nabídka Ember"
   HINT_EMBER_MENU: "Tlačítka, která ve hře otevřou nabídku Ember. Zap: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Vpravo, pro hru, která používá tu druhou kombinaci sama. Vyp: bez nabídky, tedy i bez Exit Game."
   EMBER_EXIT_PATH: "Cesta k IGR pro Ember"

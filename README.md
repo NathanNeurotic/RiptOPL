@@ -402,7 +402,7 @@ This build layers several features on top of upstream OPL:
   memory cards and `settings.txt` are written straight through it.
 
   **Credit and licence — [Ember](https://github.com/Gageformer/Ember) is created by [Gageformer](https://github.com/Gageformer). The
-  kit carries [Ember 0.81](https://github.com/Gageformer/Ember/releases/tag/v0.81).**
+  kit carries [Ember 0.812](https://github.com/Gageformer/Ember/releases/tag/v0.812).**
   The repository shortcut ships as `EMBER/Ember Official Webpage.url`. Ember is an
   independent PS1 emulator written from scratch for the PS2. It is bundled unmodified under the **Ember
   Licence 1.0**, which ships in the release package as `EMBER/LICENSE.txt` and governs
@@ -423,7 +423,7 @@ This build layers several features on top of upstream OPL:
   | *Ember Dithering* | **On**, **Off** | yes |
   | *Ember Timing* | **Auto**, **NTSC**, **PAL** | yes |
   | *Ember Controller* | **Auto**, **Analog**, **D2A** | yes |
-  | *Ember Memory Cards* | **VMC** (files in the game's folder), **PS2** (PS1 saves on PS2 cards), **PS1** (PS1 cards in the slots), **MMCE** (the game's own PS1 card on an MMCE) | yes |
+  | *Ember Memory Cards* | **VMC** (files in the game's folder), **PS2** (PS1 saves on PS2 cards), **PS1** (PS1 cards in the slots), **MMCE** (the game's own PS1 card on an MMCE; not for a game stored on it) | yes |
   | *Ember Menu* | **On** (L1+L2+R1+R2+SELECT+START), **Alt** (L2+R2+START+Right), **Off** | yes |
   | *Ember IGR Path* | the program Exit Game starts, such as `mc0:/APPS/RIPTOPL.ELF` or `hdd0:__common:pfs:/RIPTOPL.ELF`; empty is the PS2 browser | no |
   | *Ember Start-up Log* | **On**, **Off**: for problem reports | no |
@@ -434,7 +434,7 @@ This build layers several features on top of upstream OPL:
   stay. For a game, **Default means inherit the global Ember setting**. Its choices are kept in
   `CFG/<Folder Name>.cfg`; a Favourites entry edits the same file.
 
-  **Progressive**, *Deflicker*, **Alt** and *Memory Cards* need Ember 0.81, so update an older `ember.elf`
+  **Progressive**, *Deflicker*, **Alt** and *Memory Cards* need Ember 0.81 or newer, so update an older `ember.elf`
   on your drive.
 
   *Ember GameID to MMCE* (**Off** by default) is RiptOPL's own: an Ember start sends the GameID to the MMCE

@@ -2,7 +2,8 @@
 
 Compiles the real menuLettersOpen, menuLettersInput and menuRenderMain's refresh of src/ui/menusys.cpp on the host.
 The letters run at Scrolling Speed, five a second at most (issue 927: they were too fast to stop on the right one),
-and stand still while the pad does not answer: the button may have been let go.
+and stand still while the pad does not answer: the button may have been let go. That goes for whichever button was
+pressed last, also with Letter Menu Stays Open, where one letter a press was not enough for a long list.
 Letting go lands on the first title of the letter; on the letter it opened on, and after a list refresh (page_gen, reset
 by GUI_OP_SORT and by both ways to clear a list), the list stays where it is, because the row numbers kept for the letters
 are the old list's. A refresh comes after the page is drawn or, from the I/O thread, before.
@@ -41,16 +42,16 @@ struct submenu_list_t { struct { bool isFolder, lastPlayed; } item; std::string 
 struct menu_item_t { void *userdata; submenu_list_t *submenu, *current, *pagestart; unsigned int page_gen; } page;
 struct { menu_item_t *item; } selection = {&page}, *selected_item = &selection;
 struct { int coverflow; unsigned int artGeneration; } theme = {0, 3}, *gTheme = &theme;
-static bool held, missed; // missed: the pad gave no answer, and what it last reported still counts as pressed
-static int pressed = -1, repeated = -1, gScrollSpeed = 1, gLetterMenuStays, gSelectButton = KEY_CROSS;
-static clock_t now;
-#define clock() now
+static unsigned down, on; // the buttons that are held, and those of them pressed since the last frame
+static bool missed;       // the pad gave no answer, and what it last reported still counts as pressed
+static int gScrollSpeed = 1, gLetterMenuStays, gSelectButton = KEY_CROSS;
+static clock_t ticks;
+#define clock() ticks
 static bool libViewSorted(int) { return true; }
 static const char *submenuSortText(const submenu_list_t *row, item_list_t *) { return row->title.c_str(); }
-static int getKeyPressed(int) { return held; }
-static int getKeyHeld(int) { return held && !missed; }
-static int getKey(int key) { return key == pressed || key == repeated; }
-static int getKeyOn(int key) { return key == pressed; }
+static int getKeyPressed(int key) { return down >> key & 1; }
+static int getKeyHeld(int key) { return getKeyPressed(key) && !missed; }
+static int getKeyOn(int key) { return on >> key & 1; }
 static void sfxPlay(int) {}
 static void menuFillPage() {}
 static void thmTriggerCoverflowAnim(int) {}
@@ -69,49 +70,47 @@ static void show(const std::vector<std::string> &titles, int current)
     }
     page = {&list, &rows[0], &rows[current], &rows[current], theme.artGeneration};
 }
-static void frame(int key) { pressed = key; menuLettersInput(); pressed = -1; }
-static void repeat(int key) { repeated = key; menuLettersInput(); repeated = -1; }
-static void hold(int key, int ms) // 10 ms a frame; the pad repeats a held button every 200 ms
+static void frames(int ms) // 10 ms each
 {
-    for (int t = 10; t <= ms; t += 10) {
-        now += CLOCKS_PER_SEC / 100;
-        repeat(t % 200 == 0 ? key : -1);
+    for (; ms > 0 && letterCount > 0; ms -= 10) {
+        ticks += CLOCKS_PER_SEC / 100;
+        menuLettersInput();
     }
 }
-static void letGo()
+static bool open(int key) { return down |= 1 << key, menuLettersOpen(key); }
+static void press(int key) { down |= on = 1 << key, menuLettersInput(), on = 0; }
+static void letGo(int key)
 {
-    held = false;
+    down &= ~(1 << key);
     if (letterCount > 0) // as in menuHandleInputMain
         menuLettersInput();
-    held = true;
-    assert(letterCount == 0);
 }
+static void tap(int key) { press(key), frames(300), letGo(key); }
 
 int main()
 {
-    held = true;
     show({"Alpha", "Bravo", "Zebra", "Zelda"}, 0);
-    assert(menuLettersOpen(KEY_R1) && letterCount == 3);
-    hold(KEY_R1, 700);
-    letGo();
-    assert(page.current == &rows[2] && page.pagestart == &rows[2]); // the first title of Z
+    assert(open(KEY_R1) && letterCount == 3);
+    frames(700);
+    letGo(KEY_R1);
+    assert(letterCount == 0 && page.current == &rows[2] && page.pagestart == &rows[2]); // the first title of Z
 
     page.current = &rows[3];
-    assert(menuLettersOpen(KEY_L1));
-    letGo();
-    assert(page.current == &rows[3]); // nothing chosen, nothing moved
+    assert(open(KEY_L1));
+    letGo(KEY_L1);
+    assert(letterCount == 0 && page.current == &rows[3]); // nothing chosen, nothing moved
 
     for (bool before : {false, true}) {
         show({"Alpha", "Bravo", "Charlie"}, 0);
-        assert(menuLettersOpen(KEY_R1));
-        frame(KEY_RIGHT);
-        frame(KEY_RIGHT);
+        assert(open(KEY_R1));
+        tap(KEY_RIGHT);
+        tap(KEY_RIGHT);
         show({"Aardvark", "Alpha", "Bravo", "Charlie"}, 1);
         page.page_gen = 0;
         if (before)
             draw();
-        letGo();
-        assert(page.current == &rows[1]); // a refresh in between: the old number would be another title
+        letGo(KEY_R1);
+        assert(letterCount == 0 && page.current == &rows[1]); // a refresh in between: the old number would be another title
     }
 
     std::vector<std::string> alphabet;
@@ -119,58 +118,54 @@ int main()
         alphabet.push_back(std::string(1, c));
     show(alphabet, 0);
     const int letters3s[] = {6, 10, 15}; // Slow, Medium, Fast
-    for (gScrollSpeed = 0; gScrollSpeed < 3; gScrollSpeed++) {
-        assert(menuLettersOpen(KEY_R1));
-        hold(KEY_R1, 3000);
-        assert(letterSel == letters3s[gScrollSpeed]);
-        frame(KEY_LEFT); // takes over at once, and the held button stops
-        hold(KEY_R1, 3000);
-        assert(letterSel == letters3s[gScrollSpeed] - 1);
-        letterCount = 0;
+    for (int run = 0; run < 6; run++) {
+        gLetterMenuStays = run / 3; // the letters run alike in both
+        gScrollSpeed = run % 3;
+        const int ran = letters3s[gScrollSpeed];
+        assert(open(KEY_R1));
+        frames(3000);
+        assert(letterSel == ran);
+        tap(KEY_LEFT); // takes over at once, and the held button stops
+        frames(3000);
+        assert(letterSel == ran - 1);
+        press(KEY_RIGHT); // held, it runs on: after 600 ms, as any button of a list
+        frames(590);
+        assert(letterSel == ran);
+        frames(10 + 1500);
+        assert(letterSel == std::min(ran + 1 + ran / 2, 25));
+        letterCount = down = 0;
     }
 
-    show(alphabet, 0);
+    gLetterMenuStays = 0;
     gScrollSpeed = 2;
-    assert(menuLettersOpen(KEY_R1));
-    hold(KEY_R1, 190);
+    assert(open(KEY_R1));
+    frames(190);
     missed = true;
-    hold(KEY_R1, 100);
+    frames(100);
     assert(letterSel == 0); // the button may be up already
     missed = false;
-    hold(KEY_R1, 10);
+    frames(10);
     assert(letterSel == 1); // it was not
-    letterCount = 0;
+    letterCount = down = 0;
 
-    gLetterMenuStays = 1; // it stays open: one letter a press, the confirm button jumps, the other one closes it
+    gLetterMenuStays = 1; // letting go leaves it open: the confirm button jumps, the other one closes it
     for (int confirm : {KEY_CROSS, KEY_CIRCLE}) {
         gSelectButton = confirm;
         show(alphabet, 0);
-        assert(menuLettersOpen(KEY_R1));
-        hold(KEY_R1, 3000); // still held while clock advances: must not auto-cycle
-        assert(letterCount == 26 && letterSel == letterStart);
-        held = false;
-        frame(KEY_R1);
-        assert(letterSel == letterStart + 1);
-        frame(KEY_R1);
-        assert(letterSel == letterStart + 2);
-        frame(KEY_RIGHT);
-        assert(letterSel == letterStart + 3);
-        repeat(KEY_RIGHT);
-        assert(letterSel == letterStart + 3); // held D-pad repeat does not advance in stay-open mode
-        frame(KEY_LEFT);
-        assert(letterSel == letterStart + 2);
-        repeat(KEY_LEFT);
-        assert(letterSel == letterStart + 2);
-        frame(KEY_L1);
-        assert(letterSel == letterStart + 1);
-        frame(KEY_R1);
-        assert(letterCount == 26 && letterSel == letterStart + 2);
-        frame(confirm);
+        assert(open(KEY_R1));
+        letGo(KEY_R1);
+        const struct { int key, letter; } taps[] = {{KEY_R1, 1}, {KEY_RIGHT, 2}, {KEY_R1, 3}, {KEY_LEFT, 2}, {KEY_L1, 1}, {KEY_L1, 0}, {KEY_L1, 0}, {KEY_RIGHT, 1}, {KEY_R1, 2}};
+        for (const auto &t : taps) {
+            tap(t.key);
+            assert(letterCount == 26 && letterSel == t.letter);
+        }
+        tap(confirm);
         assert(letterCount == 0 && page.current == &rows[2]);
-        held = true;
-        assert(menuLettersOpen(KEY_L1));
-        frame(KEY_L1);
-        frame(confirm == KEY_CROSS ? KEY_CIRCLE : KEY_CROSS);
+        assert(open(KEY_L1));
+        letGo(KEY_L1);
+        tap(KEY_L1);
+        assert(letterSel == 1);
+        tap(confirm == KEY_CROSS ? KEY_CIRCLE : KEY_CROSS);
         assert(letterCount == 0 && page.current == &rows[2]);
     }
     gLetterMenuStays = 0;
@@ -180,11 +175,11 @@ int main()
         titles.push_back({(char)(0xD0 + i / 64), (char)(0x80 + i % 64)});
     titles.push_back(titles.back() + "2");
     show(titles, 256);
-    assert(menuLettersOpen(KEY_L1) && letterCount == 256 && letterSel == 255);
-    letGo();
+    assert(open(KEY_L1) && letterCount == 256 && letterSel == 255);
+    letGo(KEY_L1);
     titles.push_back("\xD4\x80");
     show(titles, 0);
-    assert(!menuLettersOpen(KEY_L1) && letterCount == 0); // one too many: L1 and R1 turn pages
+    assert(!open(KEY_L1) && letterCount == 0); // one too many: L1 and R1 turn pages
     puts("PASS: the letter menu runs at Scrolling Speed and lands on the first title of its letter, and nowhere after a refresh");
 }
 """

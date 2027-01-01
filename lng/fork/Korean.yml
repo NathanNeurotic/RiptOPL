@@ -1162,6 +1162,7 @@ translations:
   EMBER_SHADING_24D: "24비트 (어둡게)"
   EMBER_MEMORY_CARD: "Ember 메모리 카드"
   HINT_EMBER_MEMORY_CARD: "PS1 게임이 저장하는 곳. VMC: 게임 폴더의 카드 파일. PS2: PS2 메모리 카드에 있는 PS1 세이브. PS1: 슬롯의 PS1 메모리 카드. MMCE: PS2 모드 MMCE에 있는 그 게임의 PS1 카드. Ember 0.81이 필요합니다."
+  EMBER_MMCE_CARD: "Ember 메모리 카드가 MMCE로 설정되어 있습니다. MMCE 자체에 저장된 게임에는 쓸 수 없습니다. VMC, PS1 또는 PS2를 선택하세요."
   EMBER_MENU: "Ember 메뉴"
   HINT_EMBER_MENU: "게임 중 Ember 메뉴를 여는 버튼. 켜기: L1+L2+R1+R2+SELECT+START. Alt(Ember 0.81): L2+R2+START+오른쪽, 다른 조합을 게임이 쓰는 경우. 끄기: 메뉴가 없으므로 Exit Game도 없습니다."
   EMBER_EXIT_PATH: "Ember IGR 경로"

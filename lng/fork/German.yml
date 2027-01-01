@@ -1165,6 +1165,7 @@ translations:
   EMBER_SHADING_24D: "24 Bit (dunkel)"
   EMBER_MEMORY_CARD: "Ember-Memory-Cards"
   HINT_EMBER_MEMORY_CARD: "Wo PS1-Spiele speichern. VMC: Kartendateien im Ordner des Spiels. PS2: die PS1-Spielstände auf deinen PS2-Memory-Cards. PS1: PS1-Memory-Cards in den Steckplätzen. MMCE: die eigene PS1-Karte des Spiels auf einer MMCE im PS2-Modus. Braucht Ember 0.81."
+  EMBER_MMCE_CARD: "Ember-Memory-Cards steht auf MMCE. Das geht nicht bei einem Spiel, das auf der MMCE selbst liegt. Wähle VMC, PS1 oder PS2."
   EMBER_MENU: "Ember-Menü"
   HINT_EMBER_MENU: "Tasten für Embers Menü im Spiel. Ein: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Rechts, für ein Spiel, das die andere Kombination selbst nutzt. Aus: kein Menü, also auch kein Exit Game."
   EMBER_EXIT_PATH: "Ember-IGR-Pfad"

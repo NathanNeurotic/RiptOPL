@@ -1210,6 +1210,7 @@ translations:
   EMBER_SHADING_24D: "24-bit (tối)"
   EMBER_MEMORY_CARD: "Thẻ nhớ của Ember"
   HINT_EMBER_MEMORY_CARD: "Nơi trò chơi PS1 lưu. VMC: tệp thẻ trong thư mục trò chơi. PS2: các bản lưu PS1 trên thẻ nhớ PS2 của bạn. PS1: thẻ nhớ PS1 trong khe. MMCE: thẻ PS1 riêng của trò chơi trên MMCE ở chế độ PS2. Cần Ember 0.81."
+  EMBER_MMCE_CARD: "Thẻ nhớ của Ember đang đặt là MMCE. Không dùng được cho game nằm trên chính MMCE. Hãy chọn VMC, PS1 hoặc PS2."
   EMBER_MENU: "Menu của Ember"
   HINT_EMBER_MENU: "Các nút mở menu của Ember trong trò chơi. Bật: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Phải, cho trò chơi tự dùng tổ hợp kia. Tắt: không có menu, nên cũng không có Exit Game."
   EMBER_EXIT_PATH: "Đường dẫn IGR của Ember"

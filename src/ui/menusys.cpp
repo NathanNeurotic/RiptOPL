@@ -3890,18 +3890,21 @@ void menuQueueIdleTitle()
 }
 
 // ---- The letter menu: hold L1 / R1 in a list sorted by title ---------------------------------------------------
-// The held button's own repeat opens it. Then it runs through the letters at Scrolling Speed until Left / Right takes
-// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between. With Letter Menu
-// Stays Open it does not run: L1 / R1 and Left / Right pick, the confirm button jumps and the other one closes it.
+// The held button's own repeat opens it and goes on through the letters. L1 / R1 and Left / Right take over at a press:
+// one letter, then more while the button is held. Letting go of the one that opened it lands on the first title of the
+// letter, so nothing loads for the letters in between. With Letter Menu Stays Open the confirm button does that, and the
+// other one closes it.
 static struct
 {
     char text[5];
     int row; // the number of its first title
 } letters[256];                                 // the list's letters, in its order
 static int letterCount, letterSel, letterStart; // letterCount is 0 while the menu is closed
-static int letterKey;
-static bool letterRuns;
-static clock_t letterTime; // when it last ran on
+static int letterKey, letterRunKey;             // the button that opened it, and the one that picks
+static uint32_t letterNext;                     // when that one picks again while it is held
+
+// As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
+static uint32_t letterWait() { return std::max(200, 500 - gScrollSpeed * 200) * (CLOCKS_PER_SEC / 1000); }
 
 // Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
 // the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted
@@ -3935,9 +3938,8 @@ static bool menuLettersOpen(int key)
     if (count < 2)
         return false;
     letterCount = count;
-    letterKey = key;
-    letterRuns = !gLetterMenuStays;
-    letterTime = clock();
+    letterKey = letterRunKey = key;
+    letterNext = (uint32_t)clock() + letterWait();
     return true;
 }
 
@@ -3950,17 +3952,19 @@ static void menuLettersInput(void)
     }
     const bool cancel = gLetterMenuStays && getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE);
     if (gLetterMenuStays ? !cancel && !getKeyOn(gSelectButton) : getKeyPressed(letterKey)) {
-        const int back = gLetterMenuStays ? (getKeyOn(KEY_LEFT) || getKeyOn(KEY_L1)) : getKey(KEY_LEFT);
-        const int on = gLetterMenuStays ? (getKeyOn(KEY_RIGHT) || getKeyOn(KEY_R1)) : getKey(KEY_RIGHT);
-        if (back || on)
-            letterRuns = false;
-        // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
-        const uint32_t wait = std::max(200, 500 - gScrollSpeed * 200) * (CLOCKS_PER_SEC / 1000);
-        const bool runOn = letterRuns && getKeyHeld(letterKey) && (uint32_t)clock() - (uint32_t)letterTime >= wait;
-        if (runOn)
-            letterTime = clock();
-        const int dir = back ? -1 : on ? 1 : runOn ? (letterKey == KEY_L1 ? -1 : 1) : 0;
-        if (dir != 0 && letterSel + dir >= 0 && letterSel + dir < letterCount) {
+        const uint32_t now = (uint32_t)clock();
+        bool pick = getKeyHeld(letterRunKey) && (int32_t)(now - letterNext) >= 0;
+        if (pick)
+            letterNext = now + letterWait();
+        for (int key : {KEY_LEFT, KEY_RIGHT, KEY_L1, KEY_R1}) {
+            if (getKeyOn(key)) {
+                pick = true;
+                letterRunKey = key;
+                letterNext = now + 600 * (CLOCKS_PER_SEC / 1000); // a tap is one letter
+            }
+        }
+        const int dir = letterRunKey == KEY_LEFT || letterRunKey == KEY_L1 ? -1 : 1;
+        if (pick && letterSel + dir >= 0 && letterSel + dir < letterCount) {
             letterSel += dir;
             sfxPlay(SFX_CURSOR);
         }
