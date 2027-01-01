@@ -1201,3 +1201,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Përdor L1, R1, Majtas ose Djathtas për të zgjedhur një shkronjë. OK kalon tek ajo. Anulo mbyll menynë."
   LETTER_MENU_SPEED: "Shpejtësia e menysë së shkronjave"
   HINT_LETTER_MENU_SPEED: "Shkronja në sekondë ndërsa mban shtypur një buton."
+  HINT_IP_ADDR_TYPE_ALL: "Statike përdor adresën më poshtë; DHCP pyet ruterin tënd."
+  UDP_NO_DHCP: "Ruteri yt nuk i dha PS2 adresë (DHCP). Përdoret adresa e ruajtur:"

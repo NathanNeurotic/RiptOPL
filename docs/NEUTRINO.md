@@ -578,19 +578,17 @@ effect** (OPL shows the usual restart-to-apply notice).
   games on the `<OPL>` core; Neutrino does not get that address. xeRAbora 2.6.0 and later run a UDPFS server of
   their own, for starting games from the PC. If a Neutrino game finds the wrong server, stop the other one or set
   that game's **Loader Core** to **<OPL>**.
-- A **static** PS2 IP. UDPFS/UDPBD have no DHCP client — they use the static address fields from
-  **Settings → Network**. When either UDP protocol is selected, RiptOPL locks **IP Address Type** to
-  **Static** and enables those address fields. The user's DHCP choice is preserved as the SMB/HTTP
-  preference and is restored when switching back, so testing UDP does not silently rewrite normal
-  network behavior. If DHCP is that preserved preference, the boot notice reminds you that UDP is
-  using the saved static address. SMB's server / port / share / credentials fields hide automatically
-  when either UDP protocol is selected.
+- A PS2 IP from the same network as the server, for example both `192.168.1.x`. Type it in under **Settings →
+  Network**, or set **IP Address Type** there to **DHCP** and your router gives the PS2 one. RiptOPL asks the router
+  once, when UDPFS or UDPBD starts, and hands the address to games and Neutrino as a fixed one
+  ([details](SETTINGS.md#this-console)). SMB's server / port / share / credentials fields hide automatically when
+  either UDP protocol is selected.
 - You can start the server **after** the console: the UDPFS drivers keep re-discovering in the
   background (both Files and Image), so the games page appears when the server comes up — no reboot.
 - A missing `neutrino.elf` or a `.zso` image triggers the OPL fallback on UDPBD and on UDPFS in
   editions without [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)). On UDPFS in RA editions, the same errors return to the menu.
   To play through OPL without achievements, set that game's **Loader Core** to **<OPL>**.
-  A missing or unwritable bsd toml returns to the menu in every edition.
+  A missing or unreadable bsd toml returns to the menu in every edition.
 
 ### UDPBD and UDPFS Image on the `<OPL>` core
 
@@ -605,7 +603,7 @@ On the OPL core:
 - The game keeps the network. After the IOP reset OPL reloads the same block driver the menu used
   (`smap_udpbd` for UDPBD; `udpfs_smap`, `udpfs_ministack` and `udpfs_bd` for UDPFS Image) and fakes
   the game's own DEV9 and SMAP modules, as it does for SMB.
-- It uses the static PS2 IP from **Settings → Network**, like the menu.
+- It uses the same PS2 IP as the menu.
 - There is no [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) telemetry and no in-game UDPTTY or DECI2 output: both need the SMB
   network stack, which cannot share the adapter with the block driver.
 - PADEMU, OPL-core cheats and patches, and VMCs work as on USB. A VMC needs a server that is not
@@ -618,7 +616,7 @@ On the OPL core:
   (when that settings home is writable), and VMCs are skipped on both the OPL core and Neutrino so saves
   stay on the physical memory card instead of being silently dropped.
 - UDPBD reads at most 32 sectors (16 KiB) per request, in the menu and in game (YAOPL `12cc6fb`).
-- If the block driver does not start after the reset (for example a bad static IP), the screen
+- If the block driver does not start after the reset (for example a bad PS2 IP), the screen
   blinks red and the console stops, instead of hanging on a black screen.
 
 > **Not tested on hardware yet.** Report results with the game, the server and the protocol.
@@ -650,9 +648,10 @@ How it works, following Neutrino's own `udpfs_fhi` design:
 > to the external Neutrino, which reads the toml for the active mode — **Files** uses the stock
 > `config/bsd-udpfs.toml`; **Image** uses the bundled `config/bsd-udpfsbd.toml`. Both ship hardcoding
 > `ip=192.168.1.10`, which historically meant games *listed* fine in OPL but failed to *boot* on any
-> other subnet. **RiptOPL now rewrites the active toml's `ip=` to your configured PS2 IP at every UDPFS
-> launch**, so no hand-edit is needed; if the toml has been restructured so the `"ip=` token isn't
-> found, OPL logs it and leaves the file alone (the old hand-edit contract applies).
+> other subnet. **RiptOPL now rewrites the active toml's `ip=` to the PS2 IP its menu uses at every UDPFS
+> launch**, so no hand-edit is needed. If the toml cannot be written (on a read-only server, for example) or
+> has been restructured so the `"ip=` token isn't found, OPL logs it and leaves the file alone: the address
+> in it must then belong to your network.
 
 For Neutrino installed on `mc0:` or `mc1:`, an IP rewrite recreates the TOML
 so a shorter IP cannot leave bytes from its previous ending. The short-write
@@ -807,10 +806,13 @@ Rules that follow from Neutrino's design (verified against Neutrino's source, no
   remains tracked in [migration issue #20](https://github.com/NathanNeurotic/RiptOPL/issues/20).
   A list that was read stays on screen while the server is away (its covers do not load), and a
   game started then only gets the message that the UDPFS server does not answer.
+- **PS2 and server in different networks:** the PS2's search reaches the server even when its own address belongs to
+  another network, but the answer does not come back. If your home network is not `192.168.1.x`, set **IP Address
+  Type** to **DHCP** or type an address from your network.
 - **Another device using the PS2's IP:** before each discovery the PS2 announces its IP. If another
   device answers for that same address, the server's replies go to it and the list stays empty;
   RiptOPL then shows a notice with the IP and the other device's MAC address. Pick a free PS2 IP in
-  **Network Settings** (an address outside your router's DHCP range is safest).
+  **Network Settings** (an address outside your router's DHCP range is safest), or use **DHCP** there.
 - **[RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build:** while UDPFS or UDPBD is the selected protocol, RA menu actions (support
   check and link test) report the network as busy instead of starting SMB, which
   would otherwise take the network adapter until the next boot.

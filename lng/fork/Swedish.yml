@@ -1199,3 +1199,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Använd L1, R1, Vänster eller Höger för att välja en bokstav. Bekräfta hoppar till den. Avbryt stänger menyn."
   LETTER_MENU_SPEED: "Bokstavsmenyns hastighet"
   HINT_LETTER_MENU_SPEED: "Bokstäver per sekund medan du håller en knapp."
+  HINT_IP_ADDR_TYPE_ALL: "Statisk använder adressen nedan; DHCP frågar din router."
+  UDP_NO_DHCP: "Din router gav inte PS2:an någon adress (DHCP). Den sparade adressen används:"

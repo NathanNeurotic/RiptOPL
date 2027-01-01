@@ -1181,3 +1181,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Use L1, R1, Esquerda ou Direita para escolher uma letra. Ok pula para ela. Cancelar fecha o menu."
   LETTER_MENU_SPEED: "Velocidade do menu de letras"
   HINT_LETTER_MENU_SPEED: "Letras por segundo quando você segura um botão."
+  HINT_IP_ADDR_TYPE_ALL: "Fixo usa o endereço abaixo; DHCP pede ao seu roteador."
+  UDP_NO_DHCP: "Seu roteador não deu um endereço ao PS2 (DHCP). O endereço salvo é usado:"

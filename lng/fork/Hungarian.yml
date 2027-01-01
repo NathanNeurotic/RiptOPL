@@ -1188,3 +1188,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Használd az L1, R1, Balra vagy Jobbra gombot betű választásához. Az OK odaugrik. A Vissza bezárja a menüt."
   LETTER_MENU_SPEED: "Betűmenü sebessége"
   HINT_LETTER_MENU_SPEED: "Betűk száma másodpercenként, amikor nyomva tartasz egy gombot."
+  HINT_IP_ADDR_TYPE_ALL: "A Statikus az alábbi címet használja; a DHCP a routertől kér."
+  UDP_NO_DHCP: "A router nem adott címet a PS2-nek (DHCP). A mentett cím lesz használva:"

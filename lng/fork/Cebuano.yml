@@ -1207,3 +1207,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Gamita ang L1, R1, Wala o Tuo aron mopili og letra. Ayos molukso ngadto niini. Kansel mosira sa menu."
   LETTER_MENU_SPEED: "Katulin sa Menu sa Letra"
   HINT_LETTER_MENU_SPEED: "Pila ka letra kada segundo samtang gikuptan nimo ang usa ka buton."
+  HINT_IP_ADDR_TYPE_ALL: "Gigamit sa Static ang address sa ubos; mangutana ang DHCP sa imong router."
+  UDP_NO_DHCP: "Walay gihatag nga address ang imong router sa PS2 (DHCP). Gigamit ang na-save nga address:"

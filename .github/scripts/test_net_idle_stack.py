@@ -58,6 +58,7 @@ static int gNetworkStartup = 77;
 /* The saved settings: a fixed address. */
 static int gETHOpMode, ps2_ip_use_dhcp;
 static int ps2_ip[4] = {192, 168, 1, 10}, ps2_netmask[4] = {255, 255, 255, 0}, ps2_gateway[4] = {192, 168, 1, 1}, ps2_dns[4] = {192, 168, 1, 1};
+static const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps2_gateway;
 
 /* lwIP's address helpers. */
 struct ip4_addr { u32 addr; };
@@ -259,6 +260,8 @@ static int bdmGetLoadedNetProtocol() { return NET_BOOT_UDPBD; }
 static int ethGetRequestedSmbDialect() { return -1; }
 static int udpfsServerIpNeedsRestart() { return 0; }
 static int bdmUdpfsServerIpNeedsRestart() { return 0; }
+static int typeChanged; /* Static and DHCP changed places since a UDP driver was loaded */
+static int udpNetIpTypeNeedsRestart() { return typeChanged; }
 ''' + busy + function(gui, 'static int guiGetResidentNetProtocol(void)') + function(gui, 'int guiNetProtocolNeedsRestart(void)') + r'''
 static int asks(int protocol) { gNetworkProtocol = protocol; return guiNetProtocolNeedsRestart(); }
 int main()
@@ -280,6 +283,14 @@ int main()
     tcpip = 0; stackReady = 0; resident = NET_PROTO_OFF;
     udpbd = 1;
     assert(!asks(NET_PROTO_UDPBD) && asks(NET_PROTO_SMB) && asks(NET_PROTO_OFF));
+    typeChanged = 1; /* the driver keeps the address it was loaded with; TCP/IP takes a new one without a restart */
+    assert(asks(NET_PROTO_UDPBD));
+    udpbd = 0; udpfs = 1;
+    assert(asks(NET_PROTO_UDPFS));
+    udpfs = 0;
+    assert(!asks(NET_PROTO_UDPFS) && !asks(NET_PROTO_UDPBD)); /* nothing loaded yet */
+    tcpip = 1; stackReady = 1; resident = NET_PROTO_SMB;
+    assert(!asks(NET_PROTO_SMB));
     return 0;
 }
 ''')

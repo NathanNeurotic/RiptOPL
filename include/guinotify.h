@@ -10,7 +10,7 @@ class Notifications
 public:
     // Arm the theme / language popups when the setting names a file worth announcing (no-op with notifications off).
     void check(bool theme, bool lang);
-    // Forget the theme/language popups and the timer (the config/partition/DHCP flags clear themselves on expiry).
+    // Forget the theme/language popups and the timer (the config/partition flags clear themselves on expiry).
     void reset();
     void showPartition() { showPart_ = true; }
     // One frame: draw whatever is pending and expire it after 5 s.

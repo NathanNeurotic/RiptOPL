@@ -1094,3 +1094,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Koristite L1, R1, Levo ili Desno da izaberete slovo. Potvrda skače na njega. Otkaži zatvara meni."
   LETTER_MENU_SPEED: "Brzina menija slova"
   HINT_LETTER_MENU_SPEED: "Slova u sekundi dok držite dugme."
+  HINT_IP_ADDR_TYPE_ALL: "Statička koristi adresu ispod; DHCP pita vaš ruter."
+  UDP_NO_DHCP: "Vaš ruter nije dao adresu konzoli PS2 (DHCP). Koristi se sačuvana adresa:"

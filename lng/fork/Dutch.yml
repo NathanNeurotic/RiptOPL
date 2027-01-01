@@ -1245,3 +1245,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Gebruik L1, R1, Links of Rechts om een letter te kiezen. OK springt ernaartoe. Annuleer sluit het menu."
   LETTER_MENU_SPEED: "Snelheid lettermenu"
   HINT_LETTER_MENU_SPEED: "Letters per seconde terwijl je een knop vasthoudt."
+  HINT_IP_ADDR_TYPE_ALL: "Vast gebruikt het adres hieronder; DHCP vraagt het aan je router."
+  UDP_NO_DHCP: "Je router gaf de PS2 geen adres (DHCP). Het opgeslagen adres wordt gebruikt:"

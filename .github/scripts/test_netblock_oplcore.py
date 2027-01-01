@@ -233,7 +233,7 @@ check('sysHandOffAddress(config, mode_str, local_ip_address, local_netmask, loca
 
 # The address the game gets, through the production cache (NetSupport::getConfig) and the production handoff.
 # The cache outlives lwIP: a PC launch tears lwIP down and still needs its DHCP lease, but once a UDP chain
-# owns the adapter, only the static address that chain was loaded with is right.
+# owns the adapter, only the address that chain was loaded with is right: the typed one, or with DHCP the router's.
 netsupport = read('src/sources/netsupport.cpp')
 address_program = r'''
 #include <assert.h>
@@ -249,6 +249,7 @@ struct ip4_addr { unsigned int addr; };
 static int udpbd, udpfs, lwipResult;
 static struct ip4_addr live[3];
 static int ps2_ip[4] = {10, 0, 0, 5}, ps2_netmask[4] = {255, 0, 0, 0}, ps2_gateway[4] = {10, 0, 0, 1};
+static const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps2_gateway;
 static int bdmIsUDPBDLoaded(void) { return udpbd; }
 static int udpfsGetModulesLoaded(void) { return udpfs; }
 struct NetSupport {
@@ -295,6 +296,12 @@ int main(void) {
         for (const char *mode : blocks)
             assert(launch(mode) == fixed && result < 0);
         assert(launch("BDM_USB_MODE") == fixed && result < 0);
+        /* With DHCP the router gave the chain another address than the one typed in. */
+        const int router[3][4] = {{192, 168, 0, 42}, {255, 255, 254, 0}, {192, 168, 0, 1}};
+        udp_ip = router[0], udp_netmask = router[1], udp_gateway = router[2];
+        for (const char *mode : blocks)
+            assert(launch(mode) == "192.168.0.42 255.255.254.0 192.168.0.1" && result < 0);
+        udp_ip = ps2_ip, udp_netmask = ps2_netmask, udp_gateway = ps2_gateway;
     }
     udpbd = udpfs = 0;
 

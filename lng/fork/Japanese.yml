@@ -1178,3 +1178,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "L1、R1、左、または右で文字を選びます。「分かった」でそこへ移動します。「キャンセル」でメニューを閉じます。"
   LETTER_MENU_SPEED: "文字メニューの速さ"
   HINT_LETTER_MENU_SPEED: "ボタンを押し続けたときに1秒間に進む文字数。"
+  HINT_IP_ADDR_TYPE_ALL: "固定は下のアドレスを使い、DHCP はルーターに尋ねます。"
+  UDP_NO_DHCP: "ルーターから PS2 のアドレスを取得できませんでした (DHCP)。保存済みのアドレスを使います:"

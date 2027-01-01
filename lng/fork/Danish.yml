@@ -1194,3 +1194,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Brug L1, R1, Venstre eller Højre til at vælge et bogstav. OK hopper til det. Annuller lukker menuen."
   LETTER_MENU_SPEED: "Bogstavmenuens hastighed"
   HINT_LETTER_MENU_SPEED: "Bogstaver i sekundet, mens du holder en knap nede."
+  HINT_IP_ADDR_TYPE_ALL: "Statisk bruger adressen nedenfor; DHCP spørger din router."
+  UDP_NO_DHCP: "Din router gav ikke PS2'en en adresse (DHCP). Den gemte adresse bruges:"

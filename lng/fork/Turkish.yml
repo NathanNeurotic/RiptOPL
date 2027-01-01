@@ -1183,3 +1183,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Harf seçmek için L1, R1, Sol veya Sağ kullanın. Onayla o harfe atlar. İptal menüyü kapatır."
   LETTER_MENU_SPEED: "Harf Menüsü Hızı"
   HINT_LETTER_MENU_SPEED: "Bir tuşu basılı tuttuğunuzda saniyedeki harf sayısı."
+  HINT_IP_ADDR_TYPE_ALL: "Statik aşağıdaki adresi kullanır; DHCP yönlendiricinize sorar."
+  UDP_NO_DHCP: "Yönlendiriciniz PS2'ye adres vermedi (DHCP). Kayıtlı adres kullanılıyor:"

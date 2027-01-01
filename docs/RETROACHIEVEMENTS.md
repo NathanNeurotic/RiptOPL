@@ -199,8 +199,8 @@ For a game with a saved watch list, RiptOPL writes `ript-ra.wl` and `ript-ra.tom
 (`config/` under the effective `-cwd`, or beside `neutrino.elf` without one) and adds `-cfg=ript-ra -ra=...`;
 the generated config keeps the user's `-cfg` and the cheats config through `depends`. That folder must be
 writable, and a raw `hdd0:` path is refused. Both RA modes work: Caduceus's engine receives the same wire
-protocol. The agent sends to the RA companion IP, else the verified peer. Network games (UDPFS, UDPBD) need
-a static console IP; other devices raise the menu network first, unless a UDP transport holds the adapter.
+protocol. The agent sends to the RA companion IP, else the verified peer. Network games (UDPFS, UDPBD) keep
+the menu's address; other devices raise the menu network first, unless a UDP transport holds the adapter.
 
 The agent sends each snapshot in one packet, so a set whose **direct values exceed 1,216 bytes** cannot be
 tracked. It reads the direct entries only and ignores a pointer-chain tail, as xeRAbora's protocol defines

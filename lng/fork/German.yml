@@ -1181,3 +1181,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Nutze L1, R1, Links oder Rechts, um einen Buchstaben zu wählen. Okay springt dorthin. Abbruch schließt das Menü."
   LETTER_MENU_SPEED: "Tempo des Buchstabenmenüs"
   HINT_LETTER_MENU_SPEED: "Buchstaben pro Sekunde, solange du eine Taste hältst."
+  HINT_IP_ADDR_TYPE_ALL: "Fest nutzt die Adresse unten; DHCP fragt deinen Router."
+  UDP_NO_DHCP: "Dein Router hat der PS2 keine Adresse gegeben (DHCP). Die gespeicherte Adresse wird genutzt:"

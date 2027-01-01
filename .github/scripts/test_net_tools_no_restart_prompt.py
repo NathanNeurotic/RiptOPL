@@ -162,6 +162,7 @@ static int ps2_ip[4] = {192, 168, 1, 10};
 static int ps2_netmask[4] = {255, 255, 255, 0};
 static int ps2_gateway[4] = {192, 168, 1, 1};
 static int ps2_dns[4] = {192, 168, 1, 1};
+static const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps2_gateway;
 
 static int udpbdLoaded = 0, udpfsLoaded = 0, dev9Up = 0, irxLoads = 0, httpReady = 1;
 static int linkState = 1, linkMode = NETMAN_NETIF_ETH_LINK_MODE_AUTO;
@@ -175,6 +176,7 @@ static struct ip4_addr liveDns = {};
 static int bdmIsUDPBDLoaded() { return udpbdLoaded; }
 static int udpfsServerIpNeedsRestart() { return 0; }
 static int bdmUdpfsServerIpNeedsRestart() { return 0; }
+static int udpNetIpTypeNeedsRestart() { return 0; }
 static int bdmGetLoadedNetProtocol() { return NET_BOOT_UDPBD; }
 static int udpfsGetModulesLoaded() { return udpfsLoaded; }
 static int requestedSmbDialect = -1;

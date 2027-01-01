@@ -2116,13 +2116,6 @@ void _loadConfig()
             configReadNetwork(configGetByType(CONFIG_NETWORK));
     }
 
-    // UDP transports bind their ministack to the saved STATIC PS2 IP fields and never consult DHCP.
-    // ps2_ip_use_dhcp is preserved as the user's SMB/HTTP preference, so when that preference is DHCP
-    // surface an informational boot toast reminding them which address UDP will actually use.
-    showNetDhcpPopup = (ps2_ip_use_dhcp &&
-                        (gNetworkProtocol == NET_PROTO_UDPFS || gNetworkProtocol == NET_PROTO_UDPFSBD ||
-                         gNetworkProtocol == NET_PROTO_UDPBD));
-
     diagLog("settings: applying (theme, language, device start-up)");
     applyConfig(themeID, langID, 0);
     diagBootSettings(bootHybridProbe, gBootHomeWhy, result & CONFIG_OPL);

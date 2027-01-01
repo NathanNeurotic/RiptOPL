@@ -165,8 +165,17 @@ Rows of a protocol appear only while that protocol is selected. See [HTTP.md](HT
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| IP Address Type | DHCP or static. | `ps2_ip_use_dhcp` *(net)* |
-| IP Address, Mask, Gateway, DNS Server | The console's static address. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
+| IP Address Type | Static (the default): the address in the next row. DHCP: your router gives the PS2 its address. Both work with every protocol. | `ps2_ip_use_dhcp` *(net)* |
+| IP Address, Mask, Gateway, DNS Server | The console's static address. UDPFS and UDPBD also use it when the router does not answer. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
+
+With DHCP, RiptOPL asks the router once, when UDPFS or UDPBD starts for the first time. If it does not answer within a
+few seconds, RiptOPL uses the static address and says so. Games and Neutrino get the same address as a fixed one.
+Neutrino's folder must be writable so its `ip=` can be updated; on write-protected media it keeps the old one. It
+stays the same until you restart RiptOPL and is not renewed: to play for longer than your router lends an address (often
+a day), reserve one for the PS2 in the router or use Static. POPSTARTER reads its own address from the memory card; if
+that one is from another network, RiptOPL asks whether to use its own there
+([details](VCD.md#pops-udpfs-with-bdm-udpfs-assault)). A PS2 connected straight to the PC has no router to ask and needs
+Static. Changing the type after UDPFS or UDPBD has started needs a restart, which RiptOPL offers when you save.
 
 ### Server
 
@@ -190,8 +199,8 @@ Protocol and Access are here too, so that the right rows can be brought up witho
 
 On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**, but the
 remembered Protocol is **UDPFS Files**. RiptOPLite editions have their own source-specific
-startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must configure a reachable
-UDPFS server and static PS2 IP. Boot does not start the network while Connectivity is Off, unless
+startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must set up a reachable
+UDPFS server and a PS2 IP that fits the network (typed in, or from the router with DHCP). Boot does not start the network while Connectivity is Off, unless
 **Set at Startup** is on in Date and Time. Three features can still bring the SMB stack up on their own: the [RetroAchievements](https://retroachievements.org/) lookup,
 **Set from Internet** and **Check for Updates**. Existing installations keep their saved protocol; legacy configurations with no saved
 protocol pick retain their previous SMB fallback.

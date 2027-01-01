@@ -1226,3 +1226,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Dùng L1, R1, Trái hoặc Phải để chọn chữ cái. Xác nhận sẽ nhảy tới chữ đó. Hủy sẽ đóng menu."
   LETTER_MENU_SPEED: "Tốc độ menu chữ cái"
   HINT_LETTER_MENU_SPEED: "Số chữ cái mỗi giây khi bạn giữ một nút."
+  HINT_IP_ADDR_TYPE_ALL: "Tĩnh dùng địa chỉ bên dưới; DHCP hỏi bộ định tuyến của bạn."
+  UDP_NO_DHCP: "Bộ định tuyến của bạn không cấp địa chỉ cho PS2 (DHCP). Dùng địa chỉ đã lưu:"

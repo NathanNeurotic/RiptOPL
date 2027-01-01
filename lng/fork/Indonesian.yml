@@ -1195,6 +1195,8 @@ translations:
   HINT_LETTER_MENU_STAYS: "Gunakan L1, R1, Kiri, atau Kanan untuk memilih huruf. OK melompat ke sana. Batal menutup menu."
   LETTER_MENU_SPEED: "Kecepatan Menu Huruf"
   HINT_LETTER_MENU_SPEED: "Jumlah huruf per detik saat kamu menahan tombol."
+  HINT_IP_ADDR_TYPE_ALL: "Statis memakai alamat di bawah; DHCP meminta ke router-mu."
+  UDP_NO_DHCP: "Router-mu tidak memberi alamat ke PS2 (DHCP). Alamat yang tersimpan dipakai:"
 overrides:
   ERROR_SAVING_SETTINGS: Error menyimpan pengaturan!
   SETTINGS: Pengaturan

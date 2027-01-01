@@ -155,7 +155,7 @@ struct UIItem diaNetConfig[] = {
     // ---- IP address type ----
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_IP_ADDRESS_TYPE}}},
     {UI_SPACER},
-    {UI_ENUM, NETCFG_PS2_IP_ADDR_TYPE, 1, 1, _STR_HINT_IP_ADDR_TYPE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, NETCFG_PS2_IP_ADDR_TYPE, 1, 1, _STR_HINT_IP_ADDR_TYPE_ALL, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // ---- IP address ----

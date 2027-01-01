@@ -1188,3 +1188,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "使用 L1、R1、左或右選擇字母。確定會跳至該字母。取消會關閉選單。"
   LETTER_MENU_SPEED: "字母選單速度"
   HINT_LETTER_MENU_SPEED: "按住按鍵時每秒移動的字母數。"
+  HINT_IP_ADDR_TYPE_ALL: "靜態使用下面的位址；DHCP 向你的路由器取得。"
+  UDP_NO_DHCP: "路由器沒有為 PS2 分配位址 (DHCP)。使用已儲存的位址："

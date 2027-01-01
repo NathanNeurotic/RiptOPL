@@ -1217,3 +1217,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Gamitin ang L1, R1, Kaliwa o Kanan para pumili ng letra. Lumilipat dito ang Kumpirmahin. Isinasara ng Kanselahin ang menu."
   LETTER_MENU_SPEED: "Bilis ng Menu ng Letra"
   HINT_LETTER_MENU_SPEED: "Ilang letra bawat segundo habang hawak mo ang isang button."
+  HINT_IP_ADDR_TYPE_ALL: "Ginagamit ng Static ang address sa ibaba; nagtatanong ang DHCP sa iyong router."
+  UDP_NO_DHCP: "Walang ibinigay na address ang iyong router sa PS2 (DHCP). Ginagamit ang naka-save na address:"

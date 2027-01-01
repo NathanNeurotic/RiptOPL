@@ -1199,3 +1199,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Koristi L1, R1, Lijevo ili Desno za odabir slova. U redu skače na njega. Otkaži zatvara izbornik."
   LETTER_MENU_SPEED: "Brzina izbornika slova"
   HINT_LETTER_MENU_SPEED: "Slova u sekundi dok držiš tipku."
+  HINT_IP_ADDR_TYPE_ALL: "Statička koristi adresu ispod; DHCP pita tvoj usmjerivač."
+  UDP_NO_DHCP: "Usmjerivač nije dao adresu PS2-u (DHCP). Koristi se spremljena adresa:"

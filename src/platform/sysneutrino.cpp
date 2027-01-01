@@ -254,8 +254,8 @@ static int neutrinoEffectiveBsdfs(const char *deviceName, int neutrinoBsdfs, con
 // buffer for both -bsd=ata and -bsdfs=hdl, clobbering -bsd=ata on HDD); argv[32]
 // with per-append bounds guards (wOPL's argv[6] was exactly full). User-supplied
 // flags (global gNeutrinoArgs + the per-game extraArgs) are tokenized and appended last.
-// Rewrite the "ip=A.B.C.D" token inside <neutrino dir>/config/bsd-<device>.toml to the PS2's configured
-// static IP. Neutrino's ministack takes its IP from that toml -- hardcoded 192.168.1.10 in the stock and
+// Rewrite the "ip=A.B.C.D" token inside <neutrino dir>/config/bsd-<device>.toml to the PS2's address in
+// the menu (udp_ip). Neutrino's ministack takes its IP from that toml -- hardcoded 192.168.1.10 in the stock and
 // bundled files -- NOT from anything OPL used while browsing, so any mismatch means the UDPFS server's
 // discovery reply never routes back and the game black-screens after a perfectly healthy list. Δ6: now
 // runs PRE-deinit via sysNeutrinoPreflight (every mount is up, the GUI is alive), so a hard failure can
@@ -439,7 +439,7 @@ static int sysSyncNeutrinoUdpfsToml(const char *neutrinoPath, const char *device
     while (*valEnd == '.' || (*valEnd >= '0' && *valEnd <= '9'))
         valEnd++;
 
-    snprintf(newIp, sizeof(newIp), "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+    snprintf(newIp, sizeof(newIp), "%d.%d.%d.%d", udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
     if (!repaired && (int)strlen(newIp) == (int)(valEnd - valStart) && !strncmp(valStart, newIp, strlen(newIp)))
         return 0; // already in sync -- don't touch the file
 

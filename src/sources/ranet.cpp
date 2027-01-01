@@ -513,7 +513,7 @@ int Ranet::openPcSocket(char *myaddr, int sz, unsigned char ip[4])
 }
 
 /* The menu-side link: a socket while the NIC is free; the mstack: device
-   while a UDPFS chain owns it (own address = the ministack's static IP);
+   while a UDPFS chain owns it (own address = the ministack's);
    RA_LINK_BUSY when the NIC is reserved and there is no mstack: (UDPBD, or a
    UDPFS chain not loaded yet). */
 int Ranet::openPcLink(char *myaddr, int sz, unsigned char ip[4])
@@ -529,7 +529,7 @@ int Ranet::openPcLink(char *myaddr, int sz, unsigned char ip[4])
     /* The address the ministack was loaded with: the chain loads once per boot, so a PS2 IP
        edited since then is not the one the PC must reply to. An older driver falls back. */
     for (int i = 0; i < 4; i++)
-        ip[i] = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_GET_IP, NULL, 0, own, 4) == 4 ? own[i] : (u8)ps2_ip[i];
+        ip[i] = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_GET_IP, NULL, 0, own, 4) == 4 ? own[i] : (u8)udp_ip[i];
     snprintf(myaddr, sz, " %d.%d.%d.%d %d", ip[0], ip[1], ip[2], ip[3], RA_MY_PORT);
     return RA_LINK_MSTACK;
 }

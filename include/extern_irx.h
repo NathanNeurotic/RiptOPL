@@ -137,6 +137,7 @@ IMPORT_BIN2C(pccf_game_irx);
 IMPORT_BIN2C(smap_irx);
 
 IMPORT_BIN2C(smap_udpbd_irx);
+IMPORT_BIN2C(udp_dhcp_irx);
 IMPORT_BIN2C(udpfs_smap_irx);
 IMPORT_BIN2C(udpfs_ministack_irx);
 IMPORT_BIN2C(udpfs_bd_irx);

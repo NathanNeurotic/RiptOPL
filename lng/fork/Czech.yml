@@ -1177,3 +1177,5 @@ translations:
   HINT_LETTER_MENU_STAYS: "Pomocí L1, R1, Vlevo nebo Vpravo vyberte písmeno. OK na něj skočí. Zrušit nabídku zavře."
   LETTER_MENU_SPEED: "Rychlost nabídky písmen"
   HINT_LETTER_MENU_SPEED: "Počet písmen za sekundu, když držíte tlačítko."
+  HINT_IP_ADDR_TYPE_ALL: "Statická použije adresu níže; DHCP se zeptá routeru."
+  UDP_NO_DHCP: "Router nepřidělil PS2 žádnou adresu (DHCP). Použije se uložená adresa:"
