@@ -387,7 +387,7 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
 
     switch (id) {
         case IT_RESUME:
-            igrmInfo(I0_TEXT "BACK TO THE GAME\0" I2_DIM "L1+L2+R1+R2+SELECT+START\0" I3_DIM "OPENS THIS MENU AGAIN\0");
+            igrmInfo(I0_TEXT "BACK TO THE GAME\0" I2_DIM "THE SAME BUTTONS OPEN\0" I3_DIM "THIS MENU AGAIN\0");
             break;
         case IT_CHEATS:
             p = igrmNum(s, igrmCheatsOn(in->cheats));
