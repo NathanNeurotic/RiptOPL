@@ -132,16 +132,30 @@ load_program = r'''
 #include <cstring>
 
 static bool connected;
-static int localRes, remoteRes, localReads, remoteReads, stateCalls, netUps;
+static int localRes, remoteRes, localHunt, remoteHunt, sbRaHuntTotal;
+static int localReads, remoteReads, huntRestores, stateCalls, netUps;
+
+static void sbLoadRaHunt(const char *path, const char *)
+{
+    if (strncmp(path, "smb0:", 5) == 0)
+        sbRaHuntTotal = remoteHunt;
+    else {
+        sbRaHuntTotal = localHunt;
+        ++huntRestores;
+    }
+}
 
 static int sbReadWatchList(const char *path, const char *file)
 {
+    sbRaHuntTotal = 0;
     if (!path || !file)
         return -1;
     if (strncmp(path, "smb0:", 5) == 0) {
+        sbRaHuntTotal = remoteHunt;
         ++remoteReads;
         return remoteRes;
     }
+    sbRaHuntTotal = localHunt;
     ++localReads;
     return localRes;
 }
@@ -159,12 +173,15 @@ static void raLaunchNetworkUp()
 
 @FUNCTION@
 
-static void reset(bool mounted, int local, int remote)
+static void reset(bool mounted, int local, int remote, int lHunt = 0, int rHunt = 0)
 {
     connected = mounted;
     localRes = local;
     remoteRes = remote;
-    localReads = remoteReads = stateCalls = netUps = 0;
+    localHunt = lHunt;
+    remoteHunt = rHunt;
+    sbRaHuntTotal = 0;
+    localReads = remoteReads = huntRestores = stateCalls = netUps = 0;
 }
 
 int main()
@@ -179,7 +196,20 @@ int main()
 
     reset(true, -1, 9);
     assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
-    assert(localReads == 1 && remoteReads == 1 && stateCalls == 1 && netUps == 1);
+    assert(localReads == 1 && remoteReads == 1 && stateCalls == 1 && netUps == 1 && huntRestores == 0);
+
+    /* Preserve local hunt list when the share has no .ach; keep share's when it does. */
+    reset(true, -1, 9, 12, 0);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
+    assert(sbRaHuntTotal == 12 && huntRestores == 1 && netUps == 1);
+
+    reset(true, -1, 9, 12, 20);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
+    assert(sbRaHuntTotal == 20 && huntRestores == 0 && netUps == 1);
+
+    reset(true, -1, -1, 12, 0);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") < 0);
+    assert(sbRaHuntTotal == 12 && huntRestores == 1 && netUps == 0);
 
     reset(true, -1, -1);
     assert(sbLoadWatchList("mass0:/", "SLUS_123.45") < 0);

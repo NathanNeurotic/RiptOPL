@@ -3219,8 +3219,12 @@ void sbSettleNetPad(config_set_t *configSet, int modeSupportsRa)
 int sbLoadWatchList(const char *path, const char *file)
 {
     int result = sbReadWatchList(path, file);
-    if (result < 0 && path != NULL && strncmp(path, "smb0:", 5) != 0 && ethIsSMBShareConnected())
+    if (result < 0 && path != NULL && file != NULL && strncmp(path, "smb0:", 5) != 0 && ethIsSMBShareConnected()) {
+        int hadHunt = sbRaHuntTotal > 0;
         result = sbReadWatchList("smb0:", file); // the copy the support check left on the share, as the badge counts it
+        if (hadHunt && sbRaHuntTotal == 0)
+            sbLoadRaHunt(path, file);
+    }
     if (result >= 0)
         raLaunchNetworkUp(); // the in-game DEV9 driver needs the adapter already up
     return result;
