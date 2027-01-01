@@ -200,7 +200,7 @@ apply (a cut-short or badly named <code>.psu</code> is refused, a PSU is written
 <h2 id="safety">Safety</h2>
 <ul>
 <li>Everything that changes a drive needs <strong>Write Operations</strong> on (Settings). With it off the File Manager
-only browses, copies to the clipboard and runs ELFs.</li>
+only browses and runs ELFs.</li>
 <li>The File Manager asks for the Parental Lock password when one is set.</li>
 <li>A name already in the target folder is never replaced: that entry is skipped, the rest still go, and the
 first one skipped is named afterwards.</li>
@@ -209,8 +209,9 @@ pulled card) removes the cut-short file.</li>
 <li>A move is a rename on the same drive. Across drives it is a copy, and the source is removed only once the
 whole copy is made; a copy that fails is taken back and the source stays.</li>
 <li>A folder is never copied or moved into itself, and a drive's root is never deleted.</li>
-<li>A file over 4 GB is refused before it starts on a FAT32 drive, and so is a file bigger than a BDM
-drive's free space.</li>
+<li>A file over 4 GB is refused before it starts on a FAT drive, and a file 16 MiB or larger is checked
+against a BDM drive's free space before it starts (smaller files fail on write and remove the
+partial file).</li>
 </ul>
 <h2 id="scope-and-limits">Scope and limits</h2>
 <p>File Manager focuses on file operations in an ordinary dialog and leaves out tile grids, search, <code>.tar</code> browsing,
