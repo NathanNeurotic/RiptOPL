@@ -417,6 +417,9 @@ GSTEXTURE *thmResidentCover(const theme_elems_t *family, struct menu_list *menu,
 float thmCoverAspect(const theme_element_t *coverElem);
 void thmCoverCropBegin(struct menu_list *menu, struct submenu_list *item, GSTEXTURE *art, float aspect);
 void thmCoverCropEnd(void);
+/* The size a row's cover art takes in its box, *w by *h: its own shape inside it. Where a case or a crop fills the box,
+   and for a placeholder (art NULL), the box stays as it is. Not between thmCoverCropBegin and thmCoverCropEnd. */
+void thmCoverFit(struct menu_list *menu, struct submenu_list *item, const theme_element_t *coverElem, GSTEXTURE *art, int *w, int *h);
 int thmIsBackdropElem(const theme_elems_t *family, const theme_element_t *elem);
 // Both families start with the same background (the same backdrop elements, drawing the same pictures), so a switch
 // between them can fade only what is in front of it.

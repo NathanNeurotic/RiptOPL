@@ -3113,21 +3113,21 @@ reshow_sources:
     return gSettingsShell.pageResult(result);
 }
 
-static int sDisplayVModeShown;
-static int sDisplayWideOpened;
-static int sDisplayWideSaved;
-
-static void syncWidescreenRow(struct UIItem *ui, int vmode, int savedWide, int openedWide)
+// 720p and 1080i are 16:9 whatever Widescreen says: its row shows On there, locked, and gets its own value back with
+// the next 4:3 mode. Returns 1 while the row is the user's to set.
+static int displayWideRow(struct UIItem *ui)
 {
-    int nativeWide = rmVModeIsWide(vmode);
-    if (nativeWide) {
-        diaSetInt(ui, UICFG_WIDESCREEN, 1);
-        diaSetEnabled(ui, UICFG_WIDESCREEN, 0);
-    } else {
-        diaSetInt(ui, UICFG_WIDESCREEN, openedWide);
-        diaSetIntCurrent(ui, UICFG_WIDESCREEN, savedWide);
-        diaSetEnabled(ui, UICFG_WIDESCREEN, 1);
-    }
+    static decltype(UIItem::intvalue) own;
+    struct UIItem *row = diaFindByID(ui, UICFG_WIDESCREEN);
+    int vmode = gVMode;
+    diaGetInt(ui, UICFG_VMODE, &vmode);
+    const int settable = !rmVModeIsWide(vmode);
+    if (row->enabled && !settable) {
+        own = row->intvalue;
+        row->intvalue.def = row->intvalue.current = 1;
+    } else if (!row->enabled && settable)
+        row->intvalue = own;
+    return row->enabled = settable;
 }
 
 static int guiSettingsDisplayUpdater(int modified)
@@ -3153,19 +3153,10 @@ static int guiSettingsDisplayUpdater(int modified)
         rmSetOverscan(gOverscan);
         guiUpdateScreenScale();
     }
-    int vmode = gVMode;
-    if (diaGetInt(activeDialog, UICFG_VMODE, &vmode) && vmode != sDisplayVModeShown) {
-        sDisplayVModeShown = vmode;
-        syncWidescreenRow(activeDialog, vmode, sDisplayWideSaved, sDisplayWideOpened);
-    }
-    if (!rmVModeIsWide(vmode)) {
-        diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp);
-        if (temp != gWideScreen) {
-            sDisplayWideSaved = temp;
-            gWideScreen = temp;
-            rmSetAspectRatio(rmIsWideDisplay() ? RM_ARATIO_16_9 : RM_ARATIO_4_3);
-            guiUpdateScreenScale();
-        }
+    if (displayWideRow(activeDialog) && diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp) && temp != gWideScreen) {
+        gWideScreen = temp;
+        rmSetAspectRatio(rmIsWideDisplay() ? RM_ARATIO_16_9 : RM_ARATIO_4_3);
+        guiUpdateScreenScale();
     }
     if (diaGetInt(activeDialog, UICFG_FONT_SIZE, &temp)) {
         int percent = fntFontSizePercentFromIndex(temp);
@@ -3216,11 +3207,9 @@ static int guiSettingsShowInterface(void)
     diaSetEnum(ui, UICFG_PS1_DUPLICATES, ps1DupNames);
     diaSetInt(ui, UICFG_PS1_DUPLICATES, gPs1Duplicates);
     diaSetInt(ui, UICFG_GAME_TYPE_LABELS, gGameTypeLabels);
-    sDisplayVModeShown = gVMode;
-    sDisplayWideOpened = gWideScreen;
-    sDisplayWideSaved = gWideScreen;
     diaSetInt(ui, UICFG_VMODE, gVMode);
-    syncWidescreenRow(ui, gVMode, sDisplayWideSaved, sDisplayWideOpened);
+    diaSetInt(ui, UICFG_WIDESCREEN, gWideScreen);
+    displayWideRow(ui);
     // diaSetEnum retains the labels and their pointer array while the page is open.
     static char fontSizeLabels[FONT_SIZE_COUNT][8];
     static const char *fontSizeNames[FONT_SIZE_COUNT + 1];
@@ -3268,10 +3257,8 @@ static int guiSettingsShowInterface(void)
         diaGetInt(ui, UICFG_CRT_FILTER, &gCrtFilter);   // the same
         const int allGamesChanged = guiReadLibraryPicker(ui);
         diaGetInt(ui, UICFG_VMODE, &gVMode);
-        if (!rmVModeIsWide(gVMode))
+        if (displayWideRow(ui))
             diaGetInt(ui, UICFG_WIDESCREEN, &gWideScreen);
-        else
-            gWideScreen = sDisplayWideSaved;
         int fontSizeIndex = fntFontSizeIndex(gFontSize);
         diaGetInt(ui, UICFG_FONT_SIZE, &fontSizeIndex);
         gFontSize = fntFontSizePercentFromIndex(fontSizeIndex);

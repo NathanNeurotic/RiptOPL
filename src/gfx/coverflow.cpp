@@ -241,18 +241,13 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         else if (cfIsAnimating && leavingIndex >= 0 && leavingIndex < coverTotal && i == leavingIndex)
             scaleAdd = (int)(gCoverflowCenterScale * (1.0f - eased));
 
-        int slotW = coverWidth + scaleAdd;
+        int drawW = coverWidth + scaleAdd;
         // Height tracks THIS cover's OWN element aspect (csh/csw), so a mixed tab -- Favourites,
         // which interleaves portrait game covers and square app covers -- honors each cover's shape
         // instead of stamping the base element's aspect on every cover. Width stays uniform
         // (coverWidth) for even carousel spacing. On single-type tabs coverElem == elem, so this is
         // identical to the old coverHeight*drawW/coverWidth. csw is div-guarded >= 1 above.
-        int slotH = csh * slotW / csw;
-        int drawW = slotW, drawH = slotH;
-        if (hasArt)
-            thmCoverCropBegin(menu, covers[i], texture, thmCoverAspect(coverElem));
-        if (!cimg->overlayTexture && !rmCoverCropActive(texture))
-            thmCoverFitBox(slotW, slotH, texture->Width, texture->Height, &drawW, &drawH);
+        int drawH = csh * drawW / csw;
 
         // Auto-center the VISIBLE cover (case frame box) from THIS cover's overlay corners: the
         // frame can sit off-center (e.g. apps_case = top-left 186 of 256). No overlay => no shift.
@@ -271,7 +266,9 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         // (#643). On a single-kind page coverElem == elem, the shift is 0 and elem->posY stays the
         // cover's center, so nothing moves there.
         int pageW = (elem->width > 0) ? elem->width : csw;
-        int pageDrawH = ((elem->height > 0) ? elem->height : csh) * slotW / pageW;
+        int pageDrawH = ((elem->height > 0) ? elem->height : csh) * drawW / pageW;
+        if (hasArt)
+            thmCoverFit(menu, covers[i], coverElem, texture, &drawW, &drawH); // on the same floor line
         int posY = elem->posY + (pageDrawH - drawH) / 2 + recenterY * drawH / csh;
 
         // Dim Side Covers darkens the colour and keeps the cover opaque. Half alpha let the page behind
@@ -288,6 +285,8 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         auto cornerY = [&](int v) { return glideCorner(v, box.h, csh); };
         coverColor = (coverColor & ~(0xffULL << 24)) | ((u64)glideAlpha << 24);
 
+        if (hasArt)
+            thmCoverCropBegin(menu, covers[i], texture, thmCoverAspect(coverElem));
         if (cimg->overlayTexture) {
             // Scale the inlay (cover) corner offsets to the drawn overlay size so the case
             // window tracks the cover at every scale. HW-verify alignment with real case art.

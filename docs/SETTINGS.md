@@ -203,7 +203,7 @@ protocol pick retain their previous SMB fallback.
 | Row | What it does | Key |
 | --- | --- | --- |
 | Video Mode | The menu's video mode (not the games'; that is GSM Defaults on PS2 Games → Starting). | `vmode` |
-| Widescreen | 16:9 menu. | `wide_screen` |
+| Widescreen | 16:9 menu. 720p and 1080i are always 16:9: there the row shows On and is locked, and your setting stays as it is. | `wide_screen` |
 | H-POS, V-POS | Moves the picture (kept per video mode). | `xoff`, `yoff` |
 | Overscan | Shrinks the picture to fit the TV. | `overscan` |
 | CRT Filter | Off by default. On draws scanlines over the menu for a CRT look on flat screens. Games are never filtered. | `crt_filter` |

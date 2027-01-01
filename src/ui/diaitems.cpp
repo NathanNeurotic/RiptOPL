@@ -110,21 +110,6 @@ int diaSetInt(struct UIItem *ui, int id, int value)
     return 0;
 }
 
-int diaSetIntCurrent(struct UIItem *ui, int id, int value)
-{
-    struct UIItem *item = diaFindByID(ui, id);
-
-    if (!item)
-        return 0;
-
-    if ((item->type == UI_INT) || (item->type == UI_BOOL) || (item->type == UI_ENUM)) {
-        item->intvalue.current = value;
-        return 1;
-    }
-
-    return 0;
-}
-
 int diaGetString(struct UIItem *ui, int id, char *value, int length)
 {
     struct UIItem *item = diaFindByID(ui, id);

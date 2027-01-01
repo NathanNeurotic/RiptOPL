@@ -797,11 +797,6 @@ int rmCoverCropUV(GSTEXTURE *txt, float uv[4])
     return coverCropUV(txt, uv, sCropAspect);
 }
 
-int rmCoverCropActive(const GSTEXTURE *txt)
-{
-    return txt != NULL && txt == sCropCover;
-}
-
 // A plain pixmap of the cropped cover: the art fills the whole box. Only its texture coordinates change; the quad
 // stays the box, so the cover meets its frame, ring and reflection with no empty strip (FifthFox, Beta-4403: Cover
 // Art Crop drew a shorter quad inside the box and left a bar above and below every cover).
@@ -1097,10 +1092,12 @@ void Renderer::setAspectRatio(enum rm_aratio dar)
 // screen whatever the Widescreen setting says; treat them as wide so art keeps its shape there too.
 int Renderer::wideDisplay() const
 {
-    int mode = (vmode_ >= 0) ? vmode_ : gVMode;
-    if (mode < RM_VMODE_AUTO || mode >= NUM_RM_VMODES)
-        mode = RM_VMODE_AUTO;
-    return gWideScreen != 0 || rm_mode_table[mode].aratio == RM_ARATIO_16_9;
+    return gWideScreen != 0 || rmVModeIsWide(vmode_ >= 0 ? vmode_ : gVMode);
+}
+
+int rmVModeIsWide(int vmode)
+{
+    return vmode >= RM_VMODE_AUTO && vmode < NUM_RM_VMODES && rm_mode_table[vmode].aratio == RM_ARATIO_16_9;
 }
 
 int Renderer::wideScale(int x)
@@ -1338,13 +1335,6 @@ int rmUse16BitArt(void)
 int rmIsWideDisplay(void)
 {
     return gRenderer.wideDisplay();
-}
-
-int rmVModeIsWide(int vmode)
-{
-    if (vmode < RM_VMODE_AUTO || vmode >= NUM_RM_VMODES)
-        vmode = RM_VMODE_AUTO;
-    return rm_mode_table[vmode].aratio == RM_ARATIO_16_9;
 }
 
 int rmWideScale(int x)
