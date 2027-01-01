@@ -763,7 +763,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Az Előtag "RA " jelet tesz a név elé. Az Utótag " [RA]" jelet tesz utána. Mindkettő megtartja az ábécérendet.
   HINT_SMB_PORT: 'A PC SMB portja. Windows, Samba és NAS: 445. PS2 Servers: a kártyáján látható port. Jelöld ki, majd nyomd meg a Háromszöget a szám beírásához.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: A DVR-indítás saját háttérrendszert választ. Töröld a -bsd= és -bsdfs= opciót a globális és játékonkénti Neutrino-argumentumokból.
-  RA_NEUTRINO_HDL_UNTRACKED: A Neutrino nem követi az achievementeket HDD (HD Loader) játékoknál. Indítás achievementek nélkül. Az OPL mag követi őket.
+  RA_NEUTRINO_HDL_UNTRACKED: A Neutrino nem követi az achievementeket HDD (HD Loader), SMB, NFS játékoknál. Indítás achievementek nélkül. Az OPL mag követi őket.
   MMCE_GAMEID_CARD_WAIT: Az MMCE előkészíti a játék memóriakártyáját (%d mp). A játék utána indul; a START most elindítja.
   POPS_FILES_MISSING: 'A POPSTARTER-nek kellenek a Sony POPS fájljai, és ezek hiányoznak: %s (itt: %s%s). Nélkülük a játék fekete képernyőt mutat. Mégis indítod?'
   SORT_AZ: A-tól Z-ig

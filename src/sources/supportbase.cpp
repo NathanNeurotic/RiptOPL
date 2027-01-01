@@ -2194,9 +2194,10 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
     // No saved watch list: nothing to track, so launch quietly before any runtime check could warn.
     if (sbReadWatchList(prefix, startup) <= 0)
         return;
-    // NULD parity (launcher.c ra_game_ok): achievements through Neutrino never run for HD Loader games.
-    if (!strcmp(driver, "apa")) {
-        LOG("[RA] HD Loader game %s: Neutrino launch stays untracked (NULD parity)\n", startup);
+    // NULD parity (launcher.c ra_game_ok): achievements through Neutrino never run for HD Loader games. The agent has
+    // not been tried beside Neutrino's SMB and NFS modules.
+    if (!strcmp(driver, "apa") || !strcmp(driver, "smb") || !strcmp(driver, "nfs")) {
+        LOG("[RA] %s game %s: Neutrino launch stays untracked\n", driver, startup);
         host::ui().warningId(_STR_RA_NEUTRINO_HDL_UNTRACKED, 6);
         return;
     }

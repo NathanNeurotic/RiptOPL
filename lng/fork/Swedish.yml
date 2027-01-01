@@ -774,7 +774,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Prefix sätter "RA " före namnet. Suffix sätter " [RA]" efter. Båda behåller bokstavsordningen.
   HINT_SMB_PORT: 'Datorns SMB-port. Windows, Samba och en NAS använder 445. PS2 Servers: porten som dess kort visar. Markera den och tryck Triangel för att skriva in numret.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR-start väljer sin egen backend. Ta bort -bsd= och -bsdfs= från globala och spelvisa Neutrino-argument.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino spårar inte prestationer för HDD-spel (HD Loader). Startar utan prestationer. OPL-kärnan spårar dem.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino spårar inte prestationer för HDD-spel (HD Loader), SMB, NFS. Startar utan prestationer. OPL-kärnan spårar dem.
   MMCE_GAMEID_CARD_WAIT: MMCE förbereder spelets minneskort (%d s). Spelet startar när det är klart; START startar det nu.
   POPS_FILES_MISSING: 'POPSTARTER behöver Sonys POPS-filer och dessa saknas: %s (i %s%s). Utan dem visar spelet svart skärm. Starta ändå?'
   SORT_AZ: A till Ö

@@ -754,7 +754,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: 前缀在名称前加上 "RA "，后缀在名称后加上 " [RA]"。两者都保持字母顺序。
   HINT_SMB_PORT: 电脑的 SMB 端口。Windows、Samba 和 NAS 使用 445。PS2 Servers：其卡片上显示的端口。选中后按三角键输入数字。
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR 启动会自行选择后端。请从 Neutrino 的全局和单游戏参数中移除 -bsd= 和 -bsdfs=。
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino 不追踪硬盘（HD Loader）游戏的成就。将不带成就启动。OPL 核心会追踪。
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino 不追踪硬盘（HD Loader）、SMB、NFS 游戏的成就。将不带成就启动。OPL 核心会追踪。
   MMCE_GAMEID_CARD_WAIT: MMCE 正在准备此游戏的记忆卡（%d 秒）。完成后游戏开始；按 START 立即开始。
   POPS_FILES_MISSING: POPSTARTER 需要 Sony 的 POPS 文件，以下缺失：%s（位于 %s%s）。缺少它们游戏会黑屏。仍然启动吗？
   SORT_AZ: A 到 Z

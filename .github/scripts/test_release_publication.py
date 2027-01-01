@@ -114,6 +114,8 @@ class PublicationTests(unittest.TestCase):
                 self.assertIn(f"Included build: {runtime} -- [NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}]"
                               f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']})", body)
                 self.assertIn("by [danielnuld](https://github.com/danielnuld)", body)
+                self.assertIn("based on Neutrino " + pin["neutrino"], body)
+                self.assertIn(pin.get("note", ""), body)
             else:
                 self.assertIn("Included build: v1.8.0 -- Neutrino.", body)
                 self.assertNotIn("ORBIT", body)

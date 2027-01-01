@@ -810,7 +810,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: البادئة تضع "RA " قبل الاسم. اللاحقة تضع " [RA]" بعده. كلاهما يحافظ على الترتيب الأبجدي.
   HINT_SMB_PORT: 'منفذ SMB على الحاسوب. ويندوز وSamba وNAS تستخدم 445. PS2 Servers: المنفذ الظاهر على بطاقته. اختره ثم اضغط المثلث لكتابة الرقم.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: تشغيل DVR يختار واجهته الخلفية بنفسه. أزل -bsd= و-bsdfs= من وسائط Neutrino العامة والخاصة بكل لعبة.
-  RA_NEUTRINO_HDL_UNTRACKED: لا يتتبع Neutrino الإنجازات لألعاب القرص الصلب (HD Loader). التشغيل بدون إنجازات. نواة OPL تتتبعها.
+  RA_NEUTRINO_HDL_UNTRACKED: لا يتتبع Neutrino الإنجازات لألعاب القرص الصلب (HD Loader)، SMB، NFS. التشغيل بدون إنجازات. نواة OPL تتتبعها.
   MMCE_GAMEID_CARD_WAIT: يجهّز MMCE بطاقة ذاكرة هذه اللعبة (%d ث). تبدأ اللعبة عند الانتهاء؛ زر START يبدؤها الآن.
   POPS_FILES_MISSING: 'يحتاج POPSTARTER ملفات POPS من Sony وهذه مفقودة: %s (في %s%s). بدونها تظهر شاشة سوداء. التشغيل على أي حال؟'
   SORT_AZ: من A إلى Z

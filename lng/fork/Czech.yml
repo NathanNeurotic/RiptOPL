@@ -752,7 +752,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Předpona dá "RA " před název. Přípona dá " [RA]" za něj. Obě zachovají abecední pořadí.
   HINT_SMB_PORT: 'Port SMB počítače. Windows, Samba a NAS používají 445. PS2 Servers: port uvedený na jeho kartě. Vyberte ho a stiskněte Trojúhelník pro zadání čísla.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Spuštění DVR si volí vlastní backend. Odstraňte -bsd= a -bsdfs= z globálních i herních argumentů Neutrina.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nesleduje úspěchy u her z HDD (HD Loader). Spouští se bez úspěchů. Jádro OPL je sleduje.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nesleduje úspěchy u her z HDD (HD Loader), SMB, NFS. Spouští se bez úspěchů. Jádro OPL je sleduje.
   MMCE_GAMEID_CARD_WAIT: MMCE připravuje paměťovou kartu této hry (%d s). Hra se spustí po dokončení; START ji spustí hned.
   POPS_FILES_MISSING: 'POPSTARTER potřebuje soubory POPS od Sony a tyto chybí: %s (v %s%s). Bez nich hra ukáže černou obrazovku. Přesto spustit?'
   SORT_AZ: A až Z

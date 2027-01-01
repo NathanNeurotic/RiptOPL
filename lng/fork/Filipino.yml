@@ -792,7 +792,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Ang Unlapi ay naglalagay ng "RA " bago ang pangalan. Ang Hulapi ay naglalagay ng " [RA]" pagkatapos nito. Parehong napapanatili ang alpabetikong ayos.
   HINT_SMB_PORT: 'Ang SMB port ng PC. Gumagamit ng 445 ang Windows, Samba at NAS. PS2 Servers: ang port na ipinapakita ng card nito. Piliin ito, saka pindutin ang Triangle para i-type ang numero.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Ang DVR launch ay pumipili ng sariling backend. Alisin ang -bsd= at -bsdfs= sa global at per-game na Neutrino argument.
-  RA_NEUTRINO_HDL_UNTRACKED: Hindi sinusubaybayan ng Neutrino ang achievements para sa HDD (HD Loader) na laro. Ilulunsad nang walang achievements. Sinusubaybayan ito ng OPL core.
+  RA_NEUTRINO_HDL_UNTRACKED: Hindi sinusubaybayan ng Neutrino ang achievements para sa HDD (HD Loader), SMB, NFS na laro. Ilulunsad nang walang achievements. Sinusubaybayan ito ng OPL core.
   MMCE_GAMEID_CARD_WAIT: Inihahanda ng MMCE ang memory card ng larong ito (%d s). Magsisimula ang laro kapag tapos na; sinisimulan ito agad ng START.
   POPS_FILES_MISSING: 'Kailangan ng POPSTARTER ang POPS files ng Sony at nawawala ang mga ito: %s (sa %s%s). Kung wala ang mga ito, itim na screen ang laro. Ilunsad pa rin?'
   SORT_AZ: A hanggang Z

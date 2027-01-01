@@ -62,10 +62,9 @@ bundles the newest published archive, including named betas and the moving devel
 with its GitHub SHA-256 verified at packaging time. It ships under [Neutrino](https://github.com/ps2max32/neutrino)'s
 **AFL-3.0** licence. We add one file to that folder — `config/bsd-udpfsbd.toml`, because
 Neutrino ships `udpfs_bd.irx` without a matching `-bsd` token and RiptOPL launches UDPFS as
-`-bsd=udpfsbd`. For Neutrino v1.9.0-beta6 and later standard kits (which removed
-`config/i_dev9_hidden.toml` in favour of `dev9_use = "net"`), `tools/package_edition.py`
-writes `dev9_use = "net"` with `depends = ["i_bdm"]`; the RA kit's v1.8.0-based runtime keeps
-`depends = ["i_bdm", "i_dev9_hidden"]`. The i.LINK pair (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is
+`-bsd=udpfsbd`. Neutrino v1.9.0-beta6 removed `config/i_dev9_hidden.toml` in favour of
+`dev9_use = "net"`, so `tools/package_edition.py` writes `dev9_use = "net"` with
+`depends = ["i_bdm"]` into both kits. The i.LINK pair (`modules/IEEE1394_bd_mini.irx` and `modules/iLinkman.irx`) is
 Neutrino's own, unchanged. Kits built before 2026-12-05 replaced it with RiptOPL's modified pair
 (`ship/neutrino-ilink/`), and with that pair an i.LINK drive the stock pair finds was not found after a
 game's IOP reset. An i.LINK launch from a Neutrino folder that still holds the modified pair shows a note
@@ -234,8 +233,9 @@ Neutrino's SMB backend was merged on 2026-10-31 in
 [Neutrino v1.9.0-beta](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta) is the
 first official release to include this backend. Check the release notes for the version included in
 your standard kit. An installed folder
-without the SMB files falls back to `<OPL>` with a warning. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) kit uses the pinned
-NULD (formerly ORBIT) runtime and needs its own SMB backend update. **Hardware validation is pending.**
+without the SMB files falls back to `<OPL>` with a warning. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) kit's
+runtime has the SMB and NFS modules in kits newer than RiptOPL 1.0.9. Achievements are not carried there: RiptOPL says
+so and starts the game without them. **Hardware validation is pending.**
 
 How a game gets there:
 
@@ -428,10 +428,11 @@ same row in **Settings → PS2 Games → Neutrino → Neutrino Advanced Argument
 - Games take the drive for one of Sony's. **Virtual HDD ID** is only for software that checks which drive it is, such as
   HDD-OSD: a file with the 512 bytes of the drive's ID.
 - **Virtual HDD 2 Image** is passed on, but Neutrino shows the game one drive only.
-- RetroAchievements kits: NULD's Neutrino gives the drive the size of the game's own file when the game is on UDPFS
-  **Files** or MMCE, so a game can refuse to install for lack of space. The other kits' Neutrino has the right size.
-- Tested on a PS2: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto the drive and plays from it. The
-  installed file is identical to the data on its disc (with NULD's Neutrino and that size corrected).
+- A game that refuses to install for lack of space points to the `neutrino/` folder of a RetroAchievements kit up to
+  RiptOPL 1.0.9. Its drive has the size of the game's own file when the game is on UDPFS **Files** or MMCE. Copy the whole
+  folder from a newer kit.
+- Tested on a PS2 with NULD's Neutrino: Kingdom Hearts Final Mix on UDPFS **Files** installed itself onto a drive that
+  RiptOPL had just created, and plays from it. The installed file is identical to the data on its disc.
 - Over the network, Neutrino hides the expansion bay from the game by default. From v1.9.0-beta6 on
   (Neutrino PR #283), passing `-ata0`/`-ata1` with `-bsd=udpfs` or `-bsd=udpbd` selects `-dev9=share`
   automatically and the old `-hdd` driver variants were removed. On earlier Neutrino builds that still ship
@@ -702,8 +703,7 @@ When a game's core is **Neutrino**:
   From v1.8.0 to v1.9.0-beta4 its loader looked each mode up under a name with no end, did not find
   it and ignored the option without a message ([Neutrino #281](https://github.com/ps2max32/neutrino/issues/281)).
   With an older `neutrino/` folder, Modes 3, 7 and 10 do nothing on Neutrino; copy the folder from
-  a current standard kit. The RA kits' NULD v1.4 runtime is built on Neutrino 7be8de2 (v1.8.0) with
-  that lookup unchanged, so it ignores them too. Beta5 also stops the launch when a digit has no
+  a current kit. RetroAchievements kits have this fix if they are newer than RiptOPL 1.0.9. Beta5 also stops the launch when a digit has no
   `MODE<n>` entry in `compat.toml`. RiptOPL's own `-gc=` carries only 0, 3 and 7, and the shipped
   `compat.toml` defines MODE0 to MODE9, so keep that file as shipped.
 
@@ -715,8 +715,8 @@ When a game's core is **Neutrino**:
   instead adds a measured, global CDVDMAN drive-timing and read-ahead model; it does not add or use
   `-gc=9`. It applies automatically in every Neutrino release from
   [v1.9.0-beta4](https://github.com/ps2max32/neutrino/releases/tag/v1.9.0-beta4) on, so standard kits
-  built from beta4 or later have it. An older `neutrino/` folder does not, and neither does the RA
-  kits' NULD runtime, which is built on Neutrino 7be8de2, before the change.
+  built from beta4 or later have it, and so do RetroAchievements kits newer than RiptOPL 1.0.9. An older
+  `neutrino/` folder does not.
   The standard rolling manifest records the exact archive filename and SHA-256, and Neutrino Watch
   compares both so a same-name archive replacement triggers a rebuild.
   The archive is picked by `tools/neutrino_archive.py`, which accepts the names upstream has used

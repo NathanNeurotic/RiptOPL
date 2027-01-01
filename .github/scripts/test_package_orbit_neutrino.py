@@ -22,13 +22,14 @@ class OrbitStagingTests(unittest.TestCase):
         self.destination = self.root / "neutrino"
         self.pin = json.loads(package_edition.ORBIT_PIN.read_text())
 
-    def archive(self, missing=None, extra=None, loader=b"ELF -ra=<file>"):
+    def archive(self, missing=None, extra=None, loader=b"ELF -ra=<file>", neutrino=None):
         archive = self.root / "runtime.zip"
         files = {name: b"payload" for name in (
             "neutrino.elf", "modules/ee_core.elf", "modules/raagent.irx", "modules/IEEE1394_bd_mini.irx",
             "modules/iLinkman.irx",
             "config/system.toml", "config/bsd-udpfs.toml", "LICENSE")}
         files["neutrino.elf"] = loader
+        files["version.txt"] = (neutrino or self.pin["neutrino"]).encode() + b"\n"
         files.pop(missing, None)
         with zipfile.ZipFile(archive, "w") as z:
             for name, data in files.items():
@@ -50,7 +51,8 @@ class OrbitStagingTests(unittest.TestCase):
         label = (self.destination / "RA-EDITION-NEUTRINO.txt").read_text()
         self.assertIn("RETROACHIEVEMENTS EDITION", label)
         self.assertIn("NOT the standard RiptOPL", label)
-        self.assertIn("Neutrino v1.8.0", label)
+        self.assertIn("Neutrino " + self.pin["neutrino"], label)
+        self.assertIn(self.pin.get("note", ""), label)
         self.assertIn(f"https://github.com/{self.pin['repository']}/releases/tag/{self.pin['tag']}", label)
 
     def test_install_built_agent(self):
@@ -112,7 +114,7 @@ class OrbitStagingTests(unittest.TestCase):
             package_edition.stage_orbit(archive, self.destination, self.pin)
         self.assertFalse(self.destination.exists())
         for kwargs in ({"missing": "modules/raagent.irx"}, {"missing": "modules/IEEE1394_bd_mini.irx"},
-                       {"missing": "modules/iLinkman.irx"},
+                       {"missing": "modules/iLinkman.irx"}, {"missing": "version.txt"}, {"neutrino": "v1.8.0-61-g7be8de2"},
                        {"loader": b"stock"}, {"extra": "ORBIT-test/neutrino/../escape"},
                        {"extra": "/absolute"}, {"extra": "bad\\windows"},
                        {"extra": "ORBIT-test/neutrino/LICENSE"}):
@@ -121,9 +123,11 @@ class OrbitStagingTests(unittest.TestCase):
             self.assertFalse(self.destination.exists())
 
     def test_pin_is_well_formed(self):
-        # Its shape rather than one release, so moving the pin needs no change here.
-        self.assertEqual(self.pin["repository"], "danielnuld/nuld")
-        self.assertRegex(self.pin["tag"], r"^v\d+(\.\d+)*$")
+        # Its shape rather than one release, so moving the pin needs no change here. A runtime we built ourselves
+        # comes from our fork, with a note that says so.
+        self.assertEqual(self.pin["repository"], "NathanNeurotic/nuld" if "note" in self.pin else "danielnuld/nuld")
+        self.assertRegex(self.pin["tag"], r"^neutrino-[\w.-]+$" if "note" in self.pin else r"^v\d+(\.\d+)*$")
+        self.assertRegex(self.pin["neutrino"], r"^v\d+\.\d+")
         self.assertEqual(self.pin["asset"], "NULD-" + self.pin["tag"] + ".zip")
         self.assertRegex(self.pin["sha256"], r"^[0-9a-f]{64}$")
         self.assertRegex(self.pin["source_commit"], r"^[0-9a-f]{40}$")

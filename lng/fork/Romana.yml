@@ -811,7 +811,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Prefix pune "RA " înainte de nume. Sufix pune " [RA]" după. Ambele păstrează ordinea alfabetică.
   HINT_SMB_PORT: 'Portul SMB al PC-ului. Windows, Samba și un NAS folosesc 445. PS2 Servers: portul afișat pe cardul său. Selectează-l, apoi apasă Triunghi pentru a scrie numărul.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Lansarea DVR își alege propriul backend. Elimină -bsd= și -bsdfs= din argumentele Neutrino globale și per joc.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nu urmărește realizările pentru jocurile HDD (HD Loader). Lansare fără realizări. Nucleul OPL le urmărește.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nu urmărește realizările pentru jocurile HDD (HD Loader), SMB, NFS. Lansare fără realizări. Nucleul OPL le urmărește.
   MMCE_GAMEID_CARD_WAIT: MMCE pregătește Memory Card-ul acestui joc (%d s). Jocul pornește când e gata; START îl pornește acum.
   POPS_FILES_MISSING: 'POPSTARTER are nevoie de fișierele POPS de la Sony și acestea lipsesc: %s (în %s%s). Fără ele jocul afișează un ecran negru. Lansezi oricum?'
   SORT_AZ: De la A la Z

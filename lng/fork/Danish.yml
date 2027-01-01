@@ -769,7 +769,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Præfiks sætter "RA " foran navnet. Suffiks sætter " [RA]" efter det. Begge bevarer alfabetisk orden.
   HINT_SMB_PORT: 'Pc''ens SMB-port. Windows, Samba og en NAS bruger 445. PS2 Servers: porten, som dens kort viser. Markér den, og tryk på Trekant for at skrive tallet.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR-start vælger sin egen backend. Fjern -bsd= og -bsdfs= fra globale og spilspecifikke Neutrino-argumenter.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino sporer ikke achievements for HDD-spil (HD Loader). Starter uden achievements. OPL-kernen sporer dem.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino sporer ikke achievements for HDD-spil (HD Loader), SMB, NFS. Starter uden achievements. OPL-kernen sporer dem.
   MMCE_GAMEID_CARD_WAIT: MMCE gør spillets hukommelseskort klar (%d s). Spillet starter, når det er færdigt; START starter det nu.
   POPS_FILES_MISSING: 'POPSTARTER skal bruge Sonys POPS-filer, og disse mangler: %s (i %s%s). Uden dem viser spillet sort skærm. Start alligevel?'
   SORT_AZ: A til Å
