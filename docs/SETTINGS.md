@@ -159,7 +159,7 @@ Rows of a protocol appear only while that protocol is selected. See [HTTP.md](HT
 | Access | UDPFS only: Files (filesystem share) or IMG (block image). | `udpfs_access` |
 | SMB Version | SMB only: SMB2/3 (new installs) or SMBv1. | `smb_dialect` |
 | Advanced Options | On when Network Settings opens; turning it off locks Ethernet Link Mode and the SMB port. Not saved. | |
-| Ethernet Link Mode | Auto or a fixed speed and duplex. | `eth_linkmode` *(net)* |
+| Ethernet Link Mode | Auto or a fixed speed and duplex. Leave it on Auto unless the link keeps dropping: most routers answer a fixed full-duplex mode with half duplex, and games over the network get very slow. | `eth_linkmode` *(net)* |
 
 ### This console
 
