@@ -1,6 +1,6 @@
 # RiptOPL documentation
 
-Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (380 rows pinned to `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf` with the 2026-12-12 re-audit, the 2026-12-13 FGOPL coverage pass and the 2026-12-18 Neutrino release refresh; 0 `UNKNOWN/UNVERIFIED`). Source/branch/release evidence and console acceptance are recorded separately.
+Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (390 rows, compared with `rebuild/main@128e614f4adbfd6a360eed276ffceb5ca49b4143`; its header says which parts of the 2027-01-01 pass are still open). Source/branch/release evidence and console acceptance are recorded separately.
 
 Start with [installation and first boot](https://nathanneurotic.github.io/RiptOPL/install.html)
 and [your first game](https://nathanneurotic.github.io/RiptOPL/getting-started.html).
@@ -57,7 +57,7 @@ See the [project CREDITS](../CREDITS) and [Credits & Sources](https://nathanneur
 
 [ps2build migration](PS2BUILD-MIGRATION.md) and the [C++ conversion plan](CPP-CONVERSION-PLAN.md)
 record how RiptOPL transitioned from the legacy Open-PS2-Loader build.
-[RiptOPL fork-gap register](FORK-GAPS.md) is the current comparison against `rebuild/main@17957e31fa126fc1b6bb7c9c8468ca30d24499cf`.
+[RiptOPL fork-gap register](FORK-GAPS.md) is the current comparison against `rebuild/main@128e614f4adbfd6a360eed276ffceb5ca49b4143`.
 [Learning across PS2 loader projects](FORK-COLLABORATION.md) says what evidence a candidate from
 another fork needs before it is ported, and [Maintaining documentation](MAINTAINING-DOCS.md) says
 where each page of the website, wiki and these references is edited and how the wiki is rebuilt.
