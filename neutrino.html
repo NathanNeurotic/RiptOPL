@@ -293,7 +293,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <p>Arguments are space-separated. Example:</p>
 <pre>-gsm=fp2</pre>
 
-<div class="callout info"><div class="h">Editing long argument strings</div>Each text row opens a full-value keyboard; its visible row is a preview. The complete saved global or per-game string must fit 255 characters. The editor refuses an overlong result. Before teardown, launch preflight checks the combined automatic, global, per-game and VMC arguments against ExecPS2's 14-entry / 256-byte budget; an interactive overflow stays in the menu rather than silently dropping flags.</div>
+<div class="callout info"><div class="h">Editing long argument strings</div>Each text row opens a full-value keyboard; its visible row is a preview. The complete saved global or per-game string must fit 255 characters. The editor refuses an overlong result. Before teardown, launch preflight checks the combined automatic, global, per-game and VMC arguments against ExecPS2's 13-entry / 256-byte budget; an interactive overflow stays in the menu rather than silently dropping flags.</div>
 
 <h3 id="args-subscreen">Structured Neutrino Args sub-screen</h3>
 
@@ -357,7 +357,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 
 <ul class="checklist">
 <li><b>Accept</b> launches. <b>Back</b> stays in the menu.</li>
-<li>A list too long for the hand-over (14 entries or 256 bytes) is refused before the preview, as it always is.</li>
+<li>A list too long for the hand-over (13 entries or 256 bytes) is refused before the preview, as it always is.</li>
 <li>Auto Loading never asks: there is nobody at the menu to answer.</li>
 </ul>
 

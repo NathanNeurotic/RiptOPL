@@ -146,7 +146,7 @@ them into tabs.</p>
 <b>Circle</b> goes back to the list. (Cross and Circle swap with the <a href="#controller-settings">Select Button</a> row.)</li>
 <li><b>Start</b> saves from anywhere. <b>Circle</b> on the category list leaves Settings. With unsaved changes it
 asks whether to save, exit without saving or keep editing, and lists the rows that changed.</li>
-<li>Most changes take effect when you leave the tab. Nothing is written to the memory card or device until you
+<li>Most changes take effect when you leave the tab; sound, screen position, overscan, widescreen and font size follow as you change them. Nothing is written to the memory card or device until you
 save, apart from <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/SETTINGS.md#how-the-screen-works">a few rows that write at once</a>.</li>
 </ul>
 
@@ -290,7 +290,7 @@ selected.</p>
 <tr><td>Protocol</td><td>SMB / UDPFS / UDPBD / HTTP / NFS</td><td>Only one protocol can own the network adapter in a session. First activation can start live; changing an already loaded protocol needs a restart. UDPFS and UDPBD need a static PS2 IP. See <a href="network-boot.html">Network</a> and <a href="http.html">HTTP</a>.</td></tr>
 <tr><td>Access</td><td>Files / IMG</td><td><em>Files</em> serves loose ISOs from a folder (<code>-bsd=udpfs</code>); <em>IMG</em> serves a disk image as a block device (<code>-bsd=udpfsbd</code>). Only UDPFS lets you choose: SMB, HTTP and NFS lock it to <em>Files</em>, UDPBD to <em>IMG</em>.</td></tr>
 <tr><td>SMB Version</td><td>SMBv1 / SMB2/3</td><td>Which SMB dialect OPL's core speaks, for browsing and in game. A new install starts on <em>SMB2/3</em>, which means SMB 2.0.2 or 2.1, with an unsigned SMB 3.0 fallback; a settings file from before this row keeps <em>SMBv1</em>. Greyed unless <em>Protocol</em> is SMB, but the value is kept. Changing it while an SMB driver is loaded offers a restart. Neutrino's experimental SMB path uses SMB 3.0 instead. See <a href="network-boot.html#smb-version">SMB Version</a>.</td></tr>
-<tr><td>Advanced Options</td><td>Off / On</td><td>Makes <em>Ethernet Link Mode</em> and the SMB <em>Port</em> editable. Not saved.</td></tr>
+<tr><td>Advanced Options</td><td>Off / On</td><td>On when Network opens. <em>Off</em> locks <em>Ethernet Link Mode</em> and the SMB <em>Port</em>. Not saved.</td></tr>
 <tr><td>Ethernet Link Mode</td><td>Auto / 100Mbit Full-duplex / 100Mbit Half-duplex / 10Mbit Full-duplex / 10Mbit Half-duplex</td><td>Forces a link speed and duplex. <em>Auto</em> negotiates.</td></tr>
 </tbody>
 </table>
@@ -323,13 +323,13 @@ selected.</p>
 <tr><td>Ember Export</td><td>text</td><td>NFS only, optional: a second export holding <code>EMBER/</code> and its <code>ART/</code>, as <code>/export</code> on the same server or <code>server:/export</code> on another. Blank keeps Ember games on NFS Export.</td></tr>
 <tr><td>NFS Writes</td><td>Off / On</td><td>NFS only. <em>Off</em> (the default): read only, no Rename or Delete, no VMC on the export, game settings kept next to RiptOPL's own. <em>On</em>: writes where the server allows them.</td></tr>
 <tr><td>UDPFS server</td><td>four octets</td><td>UDPFS only, optional: the address of your server, for a network with more than one. 0.0.0.0 (the default) takes the first to answer. It covers the menu and games on the <code>&lt;OPL&gt;</code> core, not games on Neutrino.</td></tr>
-<tr><td>Reconnect</td><td>[button]</td><td>Restarts the network connection with the new values. If a network page already shows a failed connection, <b>Select / Refresh</b> retries it there, without opening Settings.</td></tr>
+<tr><td>Reconnect</td><td>[button]</td><td>SMB and NFS only. Restarts the network connection with the new values. If a network page already shows a failed connection, <b>Select / Refresh</b> retries it there, without opening Settings.</td></tr>
 </tbody>
 </table>
 
 <h3 id="http-settings">HTTP server</h3>
 <p>Shown only when <b>Protocol</b> is HTTP: <b>HTTP server</b> (IP), <b>HTTP port</b> (default 1100),
-<b>HTTP base path</b> (default <code>/</code>) and <b>Test HTTP server</b>. They are separate from the SMB
+<b>HTTP base path</b> (default <code>/</code>) and <b>Test HTTP server</b> (its button says <b>Test Changes</b>). They are separate from the SMB
 fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HTTP</a>.</p>
 
 <h2 id="display-settings">Display</h2>
@@ -738,7 +738,7 @@ rejected with <em>"Error - this password cannot be used."</em></div>
 <tbody>
 <tr><td>Time Zone</td><td>Console / UTC-12:00 to UTC+14:00</td><td><em>Console</em>, the default, follows the time zone and summer time of the console's own System Configuration, and the row shows which zone that is. Changing the zone moves the time shown, not the clock. If the time is hours off after an internet update, the zone is wrong, not the update.</td></tr>
 <tr><td>Summer Time</td><td>Off / On</td><td>Adds an hour. For a zone you picked yourself.</td></tr>
-<tr><td>Set from Internet</td><td>[button]</td><td>Sets the clock over RiptOPL's network settings. Not available while UDPBD or UDPFS owns the network adapter.</td></tr>
+<tr><td>Set from Internet</td><td>[button]</td><td>Sets the clock over RiptOPL's network settings. While UDPBD or UDPFS owns the network adapter, only builds with the updater can do it: they take the adapter for the request and give it back.</td></tr>
 <tr><td>Set at Startup</td><td>Off / On</td><td>Off by default. Does the same once each time RiptOPL starts, in the background, for a console whose clock battery is dead. A failed update shows nothing and leaves the clock as it was. The network adapter stays on afterwards.</td></tr>
 </tbody>
 </table>
