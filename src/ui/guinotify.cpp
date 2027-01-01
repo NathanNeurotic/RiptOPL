@@ -112,7 +112,7 @@ void Notifications::show()
     int y = 10;
     int yadd = 35;
 
-    if (showPart_ || showTheme_ || showLang_ || showCfgPopup || showNetDhcpPopup) {
+    if (showPart_ || showTheme_ || showLang_ || showCfgPopup) {
         if (!popupArmed_) {
             popupStart_ = clock();
             popupArmed_ = true;
@@ -151,17 +151,10 @@ void Notifications::show()
             y = render(notification, y, yadd);
         }
 
-        // One-time network notice set at config load: UDP transports always use the saved static PS2
-        // IP fields. If DHCP is the preserved SMB/HTTP preference, remind the user which address UDP uses.
-        if (showNetDhcpPopup) {
-            y = render(_l(_STR_UDPBD_NEEDS_STATIC_IP), y, yadd);
-        }
-
         if ((clock() - popupStart_) >= (clock_t)5000 * (CLOCKS_PER_SEC / 1000)) {
             reset();
             showPart_ = false;
             showCfgPopup = 0;
-            showNetDhcpPopup = 0;
         }
     }
 }

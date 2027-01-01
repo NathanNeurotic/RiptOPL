@@ -249,6 +249,15 @@ struct ip4_addr { unsigned int addr; };
 static int udpbd, udpfs, lwipResult;
 static struct ip4_addr live[3];
 static int ps2_ip[4] = {10, 0, 0, 5}, ps2_netmask[4] = {255, 0, 0, 0}, ps2_gateway[4] = {10, 0, 0, 1};
+static int udpHasLease;
+static u8 udpLease[3][4];
+static void udpNetGetActiveConfig(u8 ip[4], u8 mask[4], u8 gw[4]) {
+    for (int i = 0; i < 4; i++) {
+        if (ip) ip[i] = udpHasLease ? udpLease[0][i] : (u8)ps2_ip[i];
+        if (mask) mask[i] = udpHasLease ? udpLease[1][i] : (u8)ps2_netmask[i];
+        if (gw) gw[i] = udpHasLease ? udpLease[2][i] : (u8)ps2_gateway[i];
+    }
+}
 static int bdmIsUDPBDLoaded(void) { return udpbd; }
 static int udpfsGetModulesLoaded(void) { return udpfs; }
 struct NetSupport {
@@ -305,6 +314,16 @@ int main(void) {
     /* Up, but no address yet: all of the static one. */
     live[0].addr = 0;
     assert(launch("UDPFS_MODE") == fixed);
+
+    /* Ministack DHCP lease overrides static fallback for all UDP modes. */
+    net.tcpipReady_ = false;
+    udpHasLease = 1;
+    udpLease[0][0] = 192; udpLease[0][1] = 168; udpLease[0][2] = 0; udpLease[0][3] = 42;
+    udpLease[1][0] = 255; udpLease[1][1] = 255; udpLease[1][2] = 255; udpLease[1][3] = 0;
+    udpLease[2][0] = 192; udpLease[2][1] = 168; udpLease[2][2] = 0; udpLease[2][3] = 1;
+    for (const char *mode : blocks)
+        assert(launch(mode) == "192.168.0.42 255.255.255.0 192.168.0.1");
+    udpHasLease = 0;
     return 0;
 }
 '''
@@ -330,7 +349,7 @@ typedef uint32_t u32;
 struct iomanX_iop_file_t;
 static uint32_t ms_ip_get_ip(void) { return 0xC0A8010A; }
 int mstack_xchg(const mstack_xchg_req_t *, mstack_xchg_reply_t *) { return -EIO; }
-''' + between(xchg, 'static volatile uint32_t xchg_udpfs_server', 'xchg_udpfs_epoch;', 'ministack_xchg.c') + '\n' + \
+''' + between(xchg, 'static volatile uint32_t xchg_udpfs_server', 'xchg_dhcp_state = MSTACK_NET_STATIC;', 'ministack_xchg.c') + '\n' + \
     function(xchg, 'void mstack_set_udpfs_server(uint32_t ip)', 'ministack_xchg.c') + \
     function(xchg, 'static int xchg_devctl(', 'ministack_xchg.c') + r'''
 enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };

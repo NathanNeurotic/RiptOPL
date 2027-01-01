@@ -105,9 +105,13 @@ compile_run("conflict_notice", r'''
 #define _STR_UDPFS_IP_CONFLICT 1
 const char* _l(int) { return "IP conflict"; }
 static int udpfsIpConflictWarned, udpfsIomanModLoaded, conflict, queries, notices;
-static volatile int udpfsIpConflictNotice;
-static char udpfsIpConflictText[320];
+static volatile int udpfsIpConflictNotice, udpDhcpFallbackNotice;
+static char udpfsIpConflictText[320], udpDhcpFallbackText[320];
 static int ps2_ip[] = {192,168,1,10};
+static void udpNetGetActiveConfigInt(int ip[4], int mask[4], int gw[4]) {
+    if (ip) memcpy(ip, ps2_ip, sizeof(ps2_ip));
+    (void)mask; (void)gw;
+}
 int fileXioDevctl(const char*, int cmd, void*, int, void* buffer, int size) {
     assert(cmd == UDPFS_DEVCTL_IP_CONFLICT && size == 6);
     ++queries;

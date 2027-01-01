@@ -23,6 +23,12 @@
  * uint32_t owner epoch at offset 4 (success = 8), to detect changes even if the address returns to its original value. */
 #define MSTACK_DEVCTL_UDPFS_SERVER 0x4D530003
 
+/* buf <- 16 bytes: ip[4], netmask[4], gateway[4], state[4] (state[0] = MSTACK_NET_*). Returns 16. */
+#define MSTACK_DEVCTL_GET_NET    0x4D530004
+#define MSTACK_NET_STATIC        0
+#define MSTACK_NET_DHCP_OK       1
+#define MSTACK_NET_DHCP_FALLBACK 2
+
 /* dst_ip and src_ip are in network byte order, as sin_addr.s_addr. */
 typedef struct
 {
@@ -46,5 +52,7 @@ typedef struct
 
 /* IOP only: udpfs_bd records that server here (IP_ADDR order). */
 void mstack_set_udpfs_server(uint32_t ip);
+/* IOP only: main.c records DHCP netmask, gateway and state after startup. */
+void mstack_set_net_info(uint32_t netmask, uint32_t gateway, uint8_t dhcp_state);
 
 #endif /* MSTACK_XCHG_H */

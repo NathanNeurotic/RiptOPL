@@ -16,8 +16,15 @@ typedef struct
     vmc_spec_t specs; /* Card specifications */
 } udpfs_vmc_infos_t;
 
-// GUI thread: show a one-shot notice queued by the background UDPFS scan.
+// GUI thread: show a one-shot notice queued by the background UDPFS scan or DHCP fallback.
 void udpfsShowPendingNotice(void);
+
+// Shared UDPFS / UDPFSBD / UDPBD menu-side DHCP helpers (static fallback when DHCP is off or silent).
+int udpNetBuildLoadArgs(char *buf, size_t cap);
+void udpNetSyncFromMinistack(void);
+void udpNetResetLease(void);
+void udpNetGetActiveConfig(u8 ip[4], u8 mask[4], u8 gw[4]);
+void udpNetGetActiveConfigInt(int ip[4], int mask[4], int gw[4]);
 
 // Reuse ETH's refresh cadence: this is a network filesystem, so the same slow-poll delay applies.
 #define UDPFS_MODE_UPDATE_DELAY 300

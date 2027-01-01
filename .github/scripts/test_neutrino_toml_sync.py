@@ -43,7 +43,14 @@ static char gNeutrinoArgs[256];
 static int netProtocol;
 static int bdmGetLoadedNetProtocol() { return netProtocol; }
 static int sysNeutrinoDvrPreflight(const char *, const char *) { return 0; }
+typedef unsigned char u8;
 static int ps2_ip[4];
+static void udpNetGetActiveConfig(u8 ip[4], u8 mask[4], u8 gw[4]) {
+    if (ip) {
+        for (int i = 0; i < 4; i++) ip[i] = (u8)ps2_ip[i];
+    }
+    (void)mask; (void)gw;
+}
 static std::string bytes, openedPath;
 static bool mc, live;
 static int pos, opens, writes, closes, failOpen, failWrite, writeResult, readResult, readChunk;

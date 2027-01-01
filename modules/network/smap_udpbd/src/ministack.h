@@ -186,6 +186,7 @@ typedef struct udp_socket
  * @return pointer to socket, or NULL on error
  */
 udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handler_arg);
+void udp_unbind(udp_socket_t *socket);
 
 /**
  * Initialize UDP packet

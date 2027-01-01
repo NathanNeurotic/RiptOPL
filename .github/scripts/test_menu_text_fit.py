@@ -281,8 +281,8 @@ for call in calls:
         failures.append('%s: a notice that wraps must move the next one down: %s' % (LAYOUT['notify'], call))
 if re.search(r'\b%s\([^;]*\);\s*\n\s*y \+= yadd;' % re.escape(RENDER), notify):
     failures.append('%s: y += yadd after a notice ignores the lines it wrapped onto' % LAYOUT['notify'])
-if len(calls) < 7 or not any(LAYOUT['ra_line'] in call for call in calls):
-    failures.append('%s: expected the partition, config, theme, language, network, toast and RA notices'
+if len(calls) < 6 or not any(LAYOUT['ra_line'] in call for call in calls):
+    failures.append('%s: expected the partition, config, theme, language, toast and RA notices'
                     % LAYOUT['notify'])
 
 # --- 3. the buffers hold the longest translation ------------------------------------------------------------------

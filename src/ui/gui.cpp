@@ -388,10 +388,8 @@ void Gui::mainLoop()
         menuWatchStep(MENUWATCH_OVERLAYS);
         guiDrawOverlays();
 
-        // The DHCP notice is a misconfiguration warning, not a courtesy popup -- show it even
-        // when the user has notifications off (it explains an otherwise-silent empty games page).
         menuWatchStep(MENUWATCH_NOTIFICATIONS);
-        if (gEnableNotifications || showNetDhcpPopup)
+        if (gEnableNotifications)
             gNotifications.show();
 
 #ifdef RETROACHIEVEMENTS

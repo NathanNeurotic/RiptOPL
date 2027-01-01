@@ -324,13 +324,6 @@ static void guiNetProtocolApplied(int netProtocolWas)
     if (gNetworkProtocol == netProtocolWas)
         return;
 
-    // UDP transports always use the saved static PS2 IP fields. If the user's preserved SMB/HTTP
-    // preference is DHCP, explain that the UDP transport is using Static by design.
-    int nowUdp = (gNetworkProtocol == NET_PROTO_UDPFS || gNetworkProtocol == NET_PROTO_UDPFSBD || gNetworkProtocol == NET_PROTO_UDPBD);
-    int wasUdp = (netProtocolWas == NET_PROTO_UDPFS || netProtocolWas == NET_PROTO_UDPFSBD || netProtocolWas == NET_PROTO_UDPBD);
-    if (nowUdp && !wasUdp && ps2_ip_use_dhcp)
-        guiMsgBox(_l(_STR_UDPBD_NEEDS_STATIC_IP), 0, NULL);
-
     // Each network transport loads its IOP module chain once per boot (the load latch is not cleared
     // live). If a stack is already up and the protocol changed away from the one actually running,
     // the new protocol's page cannot connect until a restart -- so the "open its page" hints below
@@ -670,10 +663,6 @@ static int httpTestBusy;
 static int httpTestIp[4], httpTestPort;
 static char httpTestBase[HTTP_BASE_PATH_MAX], httpTestMessage[128];
 
-// UDPFS/UDPBD use a ministack with no DHCP client, but SMB/HTTP can still use DHCP.
-// Keep the user's full-stack preference separate from the transport-effective UI value so
-// selecting a UDP protocol can force Static without permanently clobbering that preference.
-static int netConfigDhcpPreference;
 static int netConfigLastProtocol = -1;
 static int netConfigUdpfsAccess; // pending UDPFS Files/IMG preference, not UDPBD's forced IMG
 
@@ -698,7 +687,7 @@ static void httpTestWorker(void)
 
 static int netConfigUpdater(int modified)
 {
-    int showAdvancedOptions, isNetBIOS, isDHCPEnabled, netProto, isSMB, isHTTP, isNFS, isServer, isUDPFS, isUdp, i;
+    int showAdvancedOptions, isNetBIOS, isDHCPEnabled, netProto, isSMB, isHTTP, isNFS, isServer, isUDPFS, i;
 
     if (modified) {
         diaGetInt(diaNetConfig, NETCFG_SHOW_ADVANCED_OPTS, &showAdvancedOptions);
@@ -720,7 +709,6 @@ static int netConfigUpdater(int modified)
         isHTTP = netProto == 3;
         isNFS = netProto == 4;
         isServer = isSMB || isNFS; // the server's address rows serve both
-        isUdp = netProto == 1 || netProto == 2;
 
         // Preserve UDPFS Access across in-dialog switches. A forced UDPBD IMG
         // never overwrites a user-selected UDPFS Files (or explicit IMG).
@@ -729,25 +717,7 @@ static int netConfigUpdater(int modified)
         if (netProto == 1 && netConfigLastProtocol != 1)
             diaSetInt(diaNetConfig, CFG_UDPFSMODE, netConfigUdpfsAccess);
 
-        // UDPFS/UDPBD always bind the configured static PS2 IP; their ministack has no DHCP client.
-        // Force the effective row to Static while either protocol is selected, but remember the
-        // user's DHCP choice so switching back to SMB/HTTP restores it instead of silently changing
-        // their normal network preference.
-        if (isUdp) {
-            if (netConfigLastProtocol != 1 && netConfigLastProtocol != 2)
-                netConfigDhcpPreference = isDHCPEnabled;
-            diaSetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, 0);
-            diaSetEnabled(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, 0);
-            isDHCPEnabled = 0;
-        } else {
-            if (netConfigLastProtocol == 1 || netConfigLastProtocol == 2) {
-                diaSetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, netConfigDhcpPreference);
-                isDHCPEnabled = netConfigDhcpPreference;
-            } else {
-                netConfigDhcpPreference = isDHCPEnabled;
-            }
-            diaSetEnabled(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, 1);
-        }
+        diaSetEnabled(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, 1);
         netConfigLastProtocol = netProto;
 
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NB_ADDR, isNetBIOS);
@@ -1003,7 +973,6 @@ int guiShowNetConfig(void)
     // netConfigUpdater, so without this the first frame flashes every row enabled.
     diaSetEnabled(diaNetConfig, CFG_UDPFSMODE, netProtoVal == 1);
     diaSetEnabled(diaNetConfig, CFG_SMBDIALECT, netProtoVal == 0 || (!LITE_HAS_NET_SOURCE && LITE_HAS_SMB_SHARE));
-    netConfigDhcpPreference = ps2_ip_use_dhcp;
     const int udpfsAccessBefore = gUdpfsAccessMode;
     int udpfsServerBefore[4];
     memcpy(udpfsServerBefore, gUdpfsServerIp, sizeof(udpfsServerBefore));
@@ -1035,13 +1004,13 @@ reshow_network:
         guiMsgBox(httpTestMessage, 0, NULL);
         goto reshow_network;
     }
-    // The updater snaps the Access and IP Address Type rows (def too) on a protocol switch, so a pending
-    // UDPFS Access or DHCP choice made before switching back is invisible to diaHasChanges: check it here.
+    // The updater snaps the Access row (def too) on a protocol switch, so a pending
+    // UDPFS Access choice made before switching back is invisible to diaHasChanges: check it here.
     if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||
                    strcmp(nfsEmberExportEdit, gNfsEmberExport) != 0 ||
-                   netConfigUdpfsAccess != gUdpfsAccessMode || netConfigDhcpPreference != ps2_ip_use_dhcp)) {
-        // Back/L1/R1 reach here only with something changed, and neither a long NFS export nor the two
-        // choices above need show as a changed row. OK and Reconnect are settled at the end of the page.
+                   netConfigUdpfsAccess != gUdpfsAccessMode)) {
+        // Back/L1/R1 reach here only with something changed, and neither a long NFS export nor the
+        // choice above need show as a changed row. OK and Reconnect are settled at the end of the page.
         if (gSettingsShell.isShellResult(result))
             gSettingsShell.markSavePending();
         // Seeded with what the page showed: a RiptOPLite page has no Protocol row, and only UDPFS has Access.
@@ -1049,13 +1018,7 @@ reshow_network:
         diaGetInt(diaNetConfig, CFG_NETPROTOCOL, &netProtoVal2);
         diaGetInt(diaNetConfig, CFG_UDPFSMODE, &netAccessVal2);
 
-        // Under UDPFS/UDPBD the visible row is transport-effectively Static, but ps2_ip_use_dhcp
-        // remains the user's SMB/HTTP preference. The UDP stacks never consult it; they always use
-        // ps2_ip[] directly. This lets a DHCP user test UDP and return to SMB without losing DHCP.
-        if (netProtoVal2 == 1 || netProtoVal2 == 2)
-            ps2_ip_use_dhcp = netConfigDhcpPreference;
-        else
-            diaGetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, &ps2_ip_use_dhcp);
+        diaGetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, &ps2_ip_use_dhcp);
 
         // Store values
         diaGetInt(diaNetConfig, NETCFG_SHARE_ADDR_TYPE, &gPCShareAddressIsNetBIOS);

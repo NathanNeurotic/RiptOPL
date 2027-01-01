@@ -165,8 +165,8 @@ Rows of a protocol appear only while that protocol is selected. See [HTTP.md](HT
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| IP Address Type | DHCP or static. | `ps2_ip_use_dhcp` *(net)* |
-| IP Address, Mask, Gateway, DNS Server | The console's static address. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
+| IP Address Type | DHCP or static. Applies to SMB, HTTP, NFS, UDPFS and UDPBD. With DHCP on UDPFS or UDPBD, RiptOPL asks the router for an address when the menu connects and hands that fixed address to games, Neutrino and POPSTARTER; if the router does not answer, it falls back to the static address below and says so once. | `ps2_ip_use_dhcp` *(net)* |
+| IP Address, Mask, Gateway, DNS Server | The console's static address (also used as the fallback if DHCP does not answer on UDPFS or UDPBD). | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
 
 ### Server
 
@@ -190,8 +190,7 @@ Protocol and Access are here too, so that the right rows can be brought up witho
 
 On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**, but the
 remembered Protocol is **UDPFS Files**. RiptOPLite editions have their own source-specific
-startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must configure a reachable
-UDPFS server and static PS2 IP. Boot does not start the network while Connectivity is Off, unless
+startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; set IP Address Type to DHCP on a home router or enter a static PS2 IP for a direct PC cable, with a reachable UDPFS server. Boot does not start the network while Connectivity is Off, unless
 **Set at Startup** is on in Date and Time. Three features can still bring the SMB stack up on their own: the [RetroAchievements](https://retroachievements.org/) lookup,
 **Set from Internet** and **Check for Updates**. Existing installations keep their saved protocol; legacy configurations with no saved
 protocol pick retain their previous SMB fallback.

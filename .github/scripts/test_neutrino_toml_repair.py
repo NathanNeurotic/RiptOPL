@@ -134,7 +134,17 @@ PROGRAM = r'''
 #define O_TRUNC  0x0400
 
 #define LOG(...) ((void)0)
+typedef unsigned char u8;
 static int ps2_ip[4];
+static void udpNetGetActiveConfig(u8 ip[4], u8 mask[4], u8 gw[4])
+{
+    if (ip) {
+        for (int i = 0; i < 4; i++)
+            ip[i] = (u8)ps2_ip[i];
+    }
+    (void)mask;
+    (void)gw;
+}
 
 /* One fake file. mc = 1 behaves like mcman: O_TRUNC is ignored unless O_CREAT is set, and O_CREAT
    recreates the file empty. mc = 0 behaves like FAT: O_TRUNC empties it. */

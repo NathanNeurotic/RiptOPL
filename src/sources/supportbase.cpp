@@ -2208,11 +2208,8 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
         goto untracked;
     networkGame = !strcmp(driver, "udpfs") || !strcmp(driver, "udp") || !strcmp(driver, "udpbd") || !strcmp(driver, "udpfsbd");
     if (networkGame) {
-        // The game's transport brings the adapter up with the static address; DHCP has none to hand over.
-        if (ps2_ip_use_dhcp)
-            goto untracked;
-        for (int i = 0; i < 4; i++)
-            ip[i] = ps2_ip[i];
+        // Hand over the active fixed address (DHCP lease or static fallback) that the menu resolved.
+        udpNetGetActiveConfig(ip, mask, gateway);
     } else {
         // A resident UDP transport owns the NIC: raLaunchNetworkUp would drop the list without a word.
         if (raNetNicBusy())

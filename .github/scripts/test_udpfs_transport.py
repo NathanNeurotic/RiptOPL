@@ -47,6 +47,7 @@ def main():
         run("announce", TESTS / "test_ministack_announce.c", [])
         run("conflict", TESTS / "test_ministack_conflict.c", [])
         run("xchg", TESTS / "test_ministack_xchg.c", ["-I" + str(NETWORK / "udpfs_ministack/src")])
+        run("dhcp", TESTS / "test_ministack_dhcp.c", ["-I" + str(NETWORK / "udpfs_shared/include")])
         run("rx_length", TESTS / "test_ministack_rx_length.c", [])
         run("ack_wrap", NETWORK / "udpfs_ioman/tests/test_ack_sequence.c", [])
     print("PASS: UDPFS Files/IMG sessions, stat on open-only servers, the server udpfs_bd names, ACK wrap, discovery ARP, real IP-conflict handler, frame length and mstack: exchange")

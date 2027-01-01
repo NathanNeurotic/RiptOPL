@@ -374,6 +374,13 @@ static void CheckLinkStatus(struct SmapDriverData *SmapDrivPrivData)
     }
 }
 
+volatile int g_smap_defer_udpbd = 0;
+
+int smap_is_ready(void)
+{
+    return SmapDriverData.SmapIsInitialized && SmapDriverData.LinkStatus;
+}
+
 static void IntrHandlerThread(struct SmapDriverData *SmapDrivPrivData)
 {
     unsigned int ResetCounterFlag, IntrReg;
@@ -410,7 +417,8 @@ static void IntrHandlerThread(struct SmapDriverData *SmapDrivPrivData)
                 udptty_init();
 #endif
 #ifndef NO_BDM
-                udpbd_init();
+                if (!g_smap_defer_udpbd)
+                    udpbd_init();
 #endif
 
                 if (!SmapDrivPrivData->EnableLinkCheckTimer) {

@@ -873,7 +873,8 @@ int bdmUdpfsServerIpNeedsRestart(void)
 
 int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
 {
-    char ipArg[24];
+    char ipArg[32];
+    int ipArgLen;
     char root[BDM_DEVICE_ROOT_MAX];
     int result = -1;
     u64 start;
@@ -902,7 +903,7 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
             return 0;
     } else {
         int dev9Ready = sysInitDev9();
-        snprintf(ipArg, sizeof(ipArg), "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+        ipArgLen = udpNetBuildLoadArgs(ipArg, sizeof(ipArg));
 
         if (!dev9Ready) {
             LOG("BDMSUPPORT: DEV9 failed -- not loading the network block chain\n");
@@ -916,8 +917,11 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
                 udpbdNicClaimed = 1;
                 udpbdLoadedProtocol_ = NET_BOOT_UDPFS;
             }
-            if (result >= 0)
-                result = bdmLoadOptionalModuleArgs("UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg);
+            if (result >= 0) {
+                result = bdmLoadOptionalModuleArgs("UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, ipArgLen, ipArg);
+                if (result >= 0)
+                    udpNetSyncFromMinistack();
+            }
             if (result >= 0) {
                 char serverArg[24];
                 if ((serverIp[0] | serverIp[1] | serverIp[2] | serverIp[3]) != 0) {
@@ -929,7 +933,9 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
                 }
             }
         } else {
-            result = bdmLoadOptionalModuleArgs("SMAP_UDPBD", &smap_udpbd_irx, size_smap_udpbd_irx, (int)strlen(ipArg) + 1, ipArg);
+            result = bdmLoadOptionalModuleArgs("SMAP_UDPBD", &smap_udpbd_irx, size_smap_udpbd_irx, ipArgLen, ipArg);
+            if (result >= 0)
+                udpNetSyncFromMinistack();
         }
 
         if (result >= 0) {
@@ -1508,15 +1514,17 @@ void bdmLoadBlockDeviceModules(void)
 
     // Network block device (UDPBD or UDPFS, picked by gNetBootProtocol). NIC-exclusive with the SMB/ETH
     // stack (smap registers "SMAP_driver"), so only load when SMB isn't up. dev9 is refcounted (shared
-    // with ATA-HDD). Both need the PS2's static IP as an "ip=" arg -- the ministack has no DHCP client.
+    // with ATA-HDD). Pass the static IP as ip=A.B.C.D and, when DHCP is on, dhcp=1 so the module asks
+    // the router for a lease and falls back to that static IP if the router does not answer.
     if (gEnableUDPBD && !udpbdNicClaimed && !ethGetModulesLoaded() && !udpfsGetModulesLoaded()) {
-        char ipArg[24];
+        char ipArg[32];
+        int ipArgLen;
         int networkResult = -1;
         const char *networkStage = gNetBootProtocol == NET_BOOT_UDPFS ? "UDPFS-BD chain" : "UDPBD";
 
         bdmDiagBootStageBegin(networkStage);
         int dev9Ready = sysInitDev9();
-        snprintf(ipArg, sizeof(ipArg), "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+        ipArgLen = udpNetBuildLoadArgs(ipArg, sizeof(ipArg));
         if (!dev9Ready) {
             // Leave networkResult negative; the shared failure path releases our reference.
             LOG("BDMSUPPORT: DEV9 failed -- not loading %s\n", networkStage);
@@ -1531,8 +1539,11 @@ void bdmLoadBlockDeviceModules(void)
                 udpbdNicClaimed = 1;
                 gBdmSupport.setLoadedNetProtocol(NET_BOOT_UDPFS);
             }
-            if (networkResult >= 0)
-                networkResult = bdmDiagLoadOptionalModuleArgs("UDPFS_MINISTACK", "UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg);
+            if (networkResult >= 0) {
+                networkResult = bdmDiagLoadOptionalModuleArgs("UDPFS_MINISTACK", "UDPFS_MINISTACK", &udpfs_ministack_irx, size_udpfs_ministack_irx, ipArgLen, ipArg);
+                if (networkResult >= 0)
+                    udpNetSyncFromMinistack();
+            }
             if (networkResult >= 0) {
                 char serverArg[24];
                 if ((serverIp[0] | serverIp[1] | serverIp[2] | serverIp[3]) != 0) {
@@ -1550,8 +1561,9 @@ void bdmLoadBlockDeviceModules(void)
             }
         } else {
             // UDPBD: the self-contained smap_udpbd monolith (smap + ministack + udpbd in one irx).
-            networkResult = bdmDiagLoadOptionalModuleArgs("SMAP_UDPBD", "SMAP_UDPBD", &smap_udpbd_irx, size_smap_udpbd_irx, (int)strlen(ipArg) + 1, ipArg);
+            networkResult = bdmDiagLoadOptionalModuleArgs("SMAP_UDPBD", "SMAP_UDPBD", &smap_udpbd_irx, size_smap_udpbd_irx, ipArgLen, ipArg);
             if (networkResult >= 0) {
+                udpNetSyncFromMinistack();
                 udpbdModLoaded = 1;
                 udpbdNicClaimed = 1;
                 gBdmSupport.setLoadedNetProtocol(NET_BOOT_UDPBD);

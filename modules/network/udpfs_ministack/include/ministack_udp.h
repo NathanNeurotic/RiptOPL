@@ -40,6 +40,11 @@ typedef struct udp_socket
 udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handler_arg);
 
 /**
+ * Release a UDP port slot bound with udp_bind.
+ */
+void udp_unbind(udp_socket_t *socket);
+
+/**
  * Initialize UDP packet
  */
 void udp_packet_init(udp_packet_t *pkt, uint32_t ip_dst, uint16_t port_dst);

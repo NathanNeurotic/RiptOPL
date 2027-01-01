@@ -19,6 +19,7 @@
 #include "include/lang.h"       // _l(_STR_...) -- Neutrino preflight abort toasts
 #include "include/launchdiag.h" // UDPBD hang-triage stage markers (gated on gLaunchDiag)
 #include "include/ethsupport.h"
+#include "include/udpfssupport.h"
 #include "include/hddsupport.h"
 #include "include/util.h"
 #include "include/pad.h"
@@ -757,14 +758,16 @@ static int sysModeIsNetBlock(const char *mode_str)
 }
 
 // The console's address for the game: the one the menu last had, DHCP lease included, so a game started
-// from the PC keeps it (the launch takes lwIP down just before this). The network block chain has no DHCP:
-// with no such address it gets the static PS2 IP, netmask and gateway, the same ip= the menu passed it.
+// from the PC keeps it (the launch takes lwIP down just before this). For UDPFS/UDPBD launches where
+// lwIP was not used, hand over the active address from ministack (DHCP lease or static fallback).
 static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)
 {
     if (sysModeIsNetBlock(mode_str) && (ip[0] | ip[1] | ip[2] | ip[3]) == 0) {
-        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
-        sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
-        sprintf(config->g_ps2_gateway, "%d.%d.%d.%d", ps2_gateway[0], ps2_gateway[1], ps2_gateway[2], ps2_gateway[3]);
+        u8 activeIp[4], activeMask[4], activeGw[4];
+        udpNetGetActiveConfig(activeIp, activeMask, activeGw);
+        sprintf(config->g_ps2_ip, "%u.%u.%u.%u", activeIp[0], activeIp[1], activeIp[2], activeIp[3]);
+        sprintf(config->g_ps2_netmask, "%u.%u.%u.%u", activeMask[0], activeMask[1], activeMask[2], activeMask[3]);
+        sprintf(config->g_ps2_gateway, "%u.%u.%u.%u", activeGw[0], activeGw[1], activeGw[2], activeGw[3]);
         return;
     }
     sprintf(config->g_ps2_ip, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
