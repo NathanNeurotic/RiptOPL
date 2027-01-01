@@ -71,12 +71,15 @@ against a simulated device and fails on the SDK original):
 7. src/part_driver_mbr.c and src/part_driver_gpt.c stop when a table's sector was not read. The
    drivers return the number of sectors, so 0 is a failure too, and it left the sector before in the
    buffer. Partitions found before that sector stay. Worth offering upstream to ps2sdk.
-Changes 2-4 and 7 are pinned by .github/scripts/test_bdm_partitions.py.
+8. src/part_driver_gpt.c (#993, reported by Rob1ts): a partition is not searched for a GPT of its own,
+   as the MBR parser already has it, and an entry that ends before it starts is skipped. Upstream has
+   both since 12e45c43 and 288ffea0.
+Changes 2-4, 7 and 8 are pinned by .github/scripts/test_bdm_partitions.py.
 
 DELIBERATELY UNCHANGED: the MBR/GPT parsers are otherwise the SDK's (change 4 aside). In particular, never require an
-MBR partition to fit inside bd->sectorCount: the ATA driver reports 0xffffffff sectors on drives
-past 2 TiB, a maximum-size MBR partition ends one sector beyond that, and the check would hide the
-whole drive (the test pins this).
+MBR partition to fit inside bd->sectorCount: a drive's reported
+size can be less than it holds (#870; the ATA driver reported 0xffffffff sectors past 2 TiB until
+#993), and the check would hide the whole drive (the test pins this).
 
 RE-VENDOR: fetch the files above from the new pin, clang-format 12, build and cmp against the
 container's prebuilt to re-establish the baseline, then re-apply LOCAL CHANGES and update the pin.

@@ -1379,6 +1379,11 @@ static int ata_init_devices(ata_devinfo_t *devinfo)
         } else {
             total_sectors_lba48 = (ata_param[ATA_ID_48BIT_SECTOTAL_MI] << 16) | ata_param[ATA_ID_48BIT_SECTOTAL_LO];
         }
+#ifdef ATA_ENABLE_BDM
+        /* FORK: BDM takes the full 48-bit count. The SDK adds word 103, which LBA48 never uses and an adapter may fill with text (#870). */
+        u64 total_sectors_lba48_64 = ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_HI] << 32) |
+                                     ((u64)ata_param[ATA_ID_48BIT_SECTOTAL_MI] << 16) | ata_param[ATA_ID_48BIT_SECTOTAL_LO];
+#endif
 
         devinfo[i].security_status = ata_param[ATA_ID_SECURITY_STATUS];
 
@@ -1431,7 +1436,7 @@ static int ata_init_devices(ata_devinfo_t *devinfo)
 
 #ifdef ATA_ENABLE_BDM
         g_ata_bd[i].sectorSize = ata_logical_sector_size[i];
-        g_ata_bd[i].sectorCount = devinfo[i].total_sectors_lba48;
+        g_ata_bd[i].sectorCount = devinfo[i].lba48 ? total_sectors_lba48_64 : total_sectors_nonlba48;
         if (!g_ata_bd_connected[i]) { /* FORK: connect at most once per unit across re-probes */
             bdm_connect_bd(&g_ata_bd[i]);
             g_ata_bd_connected[i] = 1;
