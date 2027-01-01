@@ -226,7 +226,7 @@ program in <a href="settings.html#ps1-ember">Ember IGR Path</a>, such as RiptOPL
 
 <h2 id="igs">In-game screenshots (IGS)</h2>
 <p>The <b>L1+L2+R1+R2 + Up</b> combination captures the current frame to a bitmap on <b>memory card slot
-1</b>, named from the game's ID with a zero-padded sequence number starting at 001 — for example
+2</b>, named from the game's ID with a zero-padded sequence number starting at 001 — for example
 <code>mc1:/SLUS_012.34_GS(001).bmp</code>. The number increments to a maximum of 255 per game.</p>
 
 <p>Two conditions gate it, and both catch people out:</p>
@@ -254,7 +254,7 @@ achievements or in-game screenshots, not both. See <a href="retroachievements.ht
 <h2 id="in-game-menu">The in-game menu (beta)</h2>
 <p><b>Settings → PS2 Games → In-game reset → In-Game Menu (Beta)</b>, off by default. With it on,
 <b>L1 + L2 + R1 + R2 + Start + Select</b> no longer leaves the game at once: it <b>pauses</b> the game under a small panel.
-NOT TESTED on hardware yet: please report games where pausing misbehaves.</p>
+Please report games where pausing misbehaves.</p>
 
 <table>
 <thead><tr><th>Item</th><th>What it does</th></tr></thead>
@@ -303,9 +303,9 @@ Left To Hunt. See <a href="retroachievements.html">RetroAchievements</a>.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 
 <p><b>Nothing happens when I press the combination.</b> Check, in order: the game has actually started (past
-the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in a RetroAchievements edition; Mode 6 is not set for this game; and — for
-the power-off combination specifically — the controller is in analog mode, since L3 and R3 are the stick
-clicks. The screenshot combination uses <b>Up</b>, so it needs no analog mode.</p>
+the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in a RetroAchievements edition; Mode 6 is not set for this game; the
+controller is in port 1, the only one watched; and — for the power-off combination specifically — it is in analog
+mode, since L3 and R3 are the stick clicks. The screenshot combination uses <b>Up</b>, so it needs no analog mode.</p>
 
 <p>Try the console power button as a cross-check: if that resets and the pad combination does not, the sampler is
 active; check the pad hook and controller behavior.</p>
