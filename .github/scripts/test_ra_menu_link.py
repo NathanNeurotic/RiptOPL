@@ -556,11 +556,11 @@ int main()
         gPadThread = -1;
     }
 
-    /* An mstack: error must be recorded in diagLog instead of silently discarded. */
+    /* An mstack: error is written down, once for a request and not for each of its attempts. */
     reset(); gNetworkProtocol = NET_PROTO_UDPFS; udpfsLoaded = 1; mstackVersion = 1; mstackGetIp = 4;
     respond = [](const Packet &) -> std::vector<Packet> { return {}; };
     assert(check() < 0);
-    assert(!diagLines.empty() && diagLines[0].find("-116") != std::string::npos);
+    assert(diagLines.size() == 1 && diagLines[0].find("-116") != std::string::npos);
 
     puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch, RAL1/RAL2 and link test");
     return 0;
