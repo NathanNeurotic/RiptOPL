@@ -1186,6 +1186,13 @@ translations:
   HINT_EMBER_DEBUG: "Hidup: Ember menampilkan log awalnya di TV. Berguna saat melaporkan masalah."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
+  RENAME_UNSUPPORTED: "Game ini tidak bisa diubah namanya dari sini. Aktifkan Tampilkan Judul CFG di Daftar Game untuk memberinya judul sebagai gantinya."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Game tidak dimulai: server UDPFS tidak merespons."
+  HINT_CFG_TITLES_RENAME: "Menampilkan Judul dari CFG setiap game alih-alih nama filenya, dan mengurutkan berdasarkan itu. Membaca setiap CFG saat daftar disegarkan, jadi daftar dimuat lebih lambat. Ubah nama lalu mengganti judul game yang memilikinya, dan nama file untuk game lainnya."
+  HINT_NARGS_DEV9_ONLINE: "Mengontrol apa yang dilihat game dari DEV9 (HDD dan jaringan) di Neutrino v1.9.0-beta6+. Default: sembunyikan (atau bagikan dengan HDD virtual). Bagikan: mengizinkan game HDD internal memakai jaringan, atau game jaringan memakai HDD. Online: game UDPFS juga bisa main online; butuh Neutrino milik masoodskio, lainnya berhenti dengan error."
+  LETTER_MENU_STAYS: "Menu Huruf Tetap Terbuka"
+  HINT_LETTER_MENU_STAYS: "Gunakan L1, R1, Kiri, atau Kanan untuk memilih huruf. OK melompat ke sana. Batal menutup menu."
 overrides:
   ERROR_SAVING_SETTINGS: Error menyimpan pengaturan!
   SETTINGS: Pengaturan

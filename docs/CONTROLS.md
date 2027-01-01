@@ -53,7 +53,7 @@ on the active device it only returns to the covers. **Circle** returns without a
 drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows, and
 Left on the first column stays there.
 
-Custom layouts that display only one title row also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
+Custom layouts that display one or two title rows (or hide the list) also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
 
 Every other button is unchanged, including **R3 = toggle Favorite**. While the Grid's device sidebar is open, only Up/Down, Right, Cross, Circle, START and R3 work; go back to the covers for the rest. In the sidebar, Up/Down pick a device and Right (or the confirm button) opens it, so the D-pad alone moves between the covers and the devices; the other face button goes back without changing device. With Circle set as the confirm button in Controller settings, Circle opens and Cross goes back.
 
@@ -77,8 +77,9 @@ letter, a held L1 or R1 keeps turning pages.
 
 **Triangle** adapts to what is selected. On a PS2 title it opens per-game settings; on a PS1 title it
 opens the VCD menu, which offers **Global PS Emulation Settings** (straight to the global PS
-emulation settings page, because the PS2 per-game options do not apply to PS1 games) and, with **Write
-Operations** on, **Rename**;
+emulation settings page, because the PS2 per-game options do not apply to PS1 games), **Ember Game Settings** on Ember
+titles whose device can be written, **Rename** with **Write Operations** on, **Hide Game** / **Unhide Game** when available,
+and RetroAchievements actions on POPSTARTER VCDs in RetroAchievements editions;
 on an entry in Apps it opens the app menu. Folder rows have no settings screen, so Triangle does
 nothing on them.
 
@@ -92,7 +93,7 @@ itself, R3 removes the selected entry. See [the Favorites docs](https://nathanne
 On the All Games page R3 stars or unstars the row in place, and on a Recent row it adds the game to
 Favourites; see [Game library](GAME-LIBRARY.md).
 
-**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) browser and disc actions (in [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) builds), **Start NBD Server** (in builds with NBD), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), **Load MMCE BootCard** (while the MMCE page or **Send GameID on Launch** is on: switches the cards chosen under **IGR Bootcard Slot(s)**, or both when that is off, back to their boot card), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
+**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Launch Disc with Neutrino**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) browser and disc actions (in [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) builds), **Start NBD Server** (in builds with NBD), **Manage Hidden Games** (when a writable game list is enabled), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), **Load MMCE BootCard** (while the MMCE page or **Send GameID on Launch** is on: switches the cards chosen under **IGR Bootcard Slot(s)**, or both when that is off, back to their boot card), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
 
 **Select / Refresh** is also the retry for a device page that failed to populate — a network share
 that was not up when RiptOPL started, for example. A USB, MX4SIO, iLink, UDPBD or BDM HDD page whose
@@ -114,14 +115,14 @@ Menus have two states, and the same buttons do different things in each.
 | **Left / Right** | Move between controls |
 | **Cross** | Activate the highlighted control — start editing it |
 | **Circle** | Back / cancel |
-| **Start** | Confirm and close |
+| **Start** | Confirm and close (in Settings only; ignored in ordinary dialogs) |
 
 **Editing a control** (after Cross):
 
 | Button | Action |
 |---|---|
 | **Left / Right** | Cycle the value of a list or number |
-| **Triangle** | Open the on-screen keyboard on a text field |
+| **Triangle** | Open the number pad on a numeric field (Confirm opens the keyboard on a text field) |
 | **Cross** | Accept and stop editing |
 
 This is why Left/Right sometimes moves the cursor and sometimes changes a setting: it depends on whether
@@ -154,15 +155,15 @@ is not a screen of its own — Circle still cancels that box.
 
 ### On-screen keyboard
 
-Opened with Triangle from any text field.
+Opened with the confirm button from any text field.
 
 | Button | Action |
 |---|---|
-| **D-pad** | Move around the key grid (wraps within the row and column) |
+| **D-pad** | Move around the key grid (Up/Down wrap; Left/Right cross into the right-hand command column) |
 | **Select button** | Type the highlighted character |
 | **Square** | Backspace — deletes to the left of the caret |
 | **Triangle** | Insert a **space** |
-| **Select** | Cycle the character set (lower case, upper case, symbols) |
+| **Select** | Toggle between the two layouts (digits/lowercase/symbols and shifted symbols/uppercase) |
 | **L1 / R1** | Move the caret left / right |
 | **Start** | Accept and close |
 | **Cancel button** | Discard and close |
@@ -214,7 +215,7 @@ loader on startup.
 ### Triangle + Cross — force 480p
 
 Hold both while RiptOPL starts and it ignores the saved video mode, forcing **480p progressive**
-(640×448p60) and writing that back to the config. This is the recovery path for a blank screen after
+(640×448p60) for this boot (until you save settings). This is the recovery path for a blank screen after
 setting a video mode the display cannot sync.
 
 Two things to know: it forces 480p specifically, not Auto — Auto resolves to the region-default
@@ -227,8 +228,8 @@ VGA, or a capable HDMI adapter) for this to help.
 
 The recovery for the displays 480p cannot help: a TV that only takes interlaced signals, such as a
 CRT on composite or S-Video. Hold both while RiptOPL starts and it forces the video mode to **Auto**,
-the region's standard interlaced mode (NTSC 640×448i or PAL 640×512i), and writes that back to the
-config. Like Triangle + Cross, it affects the RiptOPL menu only.
+the region's standard interlaced mode (NTSC 640×448i or PAL 640×512i), for this boot (until you save settings).
+Like Triangle + Cross, it affects the RiptOPL menu only.
 
 ### Keeping a new video mode
 
