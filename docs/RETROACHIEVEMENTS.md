@@ -36,8 +36,9 @@ The console side of xeRAbora v3.0.0 ran on an SCPH-39001 on December 26, 2026: T
 core, from UDPFS Files and USB, with made-up lists and a stand-in for the PC client. A list of 1,200 watches and
 900 nodes, operations among them, arrived complete in every frame with the right values, and the game kept its pace.
 The console also recovered from packets dropped on purpose. An unlock with a real v3.0.0 set has not been confirmed
-yet. From an MMCE card v3.0.0 is not confirmed: the console sent everything there too, but Hit & Run itself ran out
-of I/O processor memory and stayed black. [Numbers](RA-RUNTIME-BUDGETS.md#measured-on-a-console).
+yet. From an MMCE card the console sent everything too, but Hit & Run itself ran out of I/O processor memory and
+stayed black. Need for Speed: Most Wanted (SLUS_213.51) ran from that card on January 1, 2027: 9,537 snapshots in
+160 seconds, none missing, and a test unlock flashed gold on the TV. [Numbers](RA-RUNTIME-BUDGETS.md#measured-on-a-console).
 
 | Part | State |
 | --- | --- |
@@ -45,10 +46,10 @@ of I/O processor memory and stayed black. [Numbers](RA-RUNTIME-BUDGETS.md#measur
 | In-game telemetry (`raudp`, ee_core snapshots) | **hardware-tested** from MMCE, USB (#702–#704) and UDPFS Files, static IP |
 | Watch-list loading from `<device>/RA/<serial>.wl` | done |
 | Image hashing (ISO9660 walk + MD5) | done; images on a share and on a USB stick hashed to matching values on hardware ([hacan359](https://github.com/hacan359), 2026-09-10) |
-| Menu actions: check game support, test PC link | both used on hardware: the support check's hashing by [hacan359](https://github.com/hacan359), the PC link test in #704 |
-| List badges and the cover mark | written, **not yet confirmed on hardware** |
+| Menu actions: check game support, test PC link | both used on hardware: the support check's hashing by [hacan359](https://github.com/hacan359), the PC link test in #704; both with the menu on UDPFS Files on January 1, 2027 |
+| List badges and the cover mark | **seen on hardware** on January 1, 2027 |
 | Unlock overlay | **hardware-tested**: the gold overlay showed over the running game on an unlock (#704) |
-| Settings: RA telemetry, RA badges | done; on the **Network** page since #705, where switching telemetry off and on was checked on hardware. They now have a **[RetroAchievements](https://retroachievements.org/)** page of their own, **not yet tried on hardware** |
+| Settings: RA telemetry, RA badges | done; on the **Network** page since #705, where switching telemetry off and on was checked on hardware. They are on a **[RetroAchievements](https://retroachievements.org/)** tab under **PS2 Games** now, used on hardware on January 1, 2027 |
 | Disc in the tray | implemented in the RA build; **not hardware-tested** |
 
 ---
@@ -60,7 +61,7 @@ of I/O processor memory and stayed black. [Numbers](RA-RUNTIME-BUDGETS.md#measur
 1. Start **RIPTOPL-RA.ELF** from the [RetroAchievements](https://retroachievements.org/) kit (`rolling-ra`). The standard RiptOPL kit runs without achievement telemetry or a companion PC.
 2. Run **[xeRAbora v3.0.0](https://github.com/hacan359/xerabora/releases/tag/v3.0.0)** on the companion PC and sign in to your [RetroAchievements](https://retroachievements.org/)
    account in its Settings page. Keep it running.
-3. In **Settings → [RetroAchievements](https://retroachievements.org/)**, leave **RA Mode** on **Xerabora**, turn **[RetroAchievements](https://retroachievements.org/)
+3. In **Settings → PS2 Games → [RetroAchievements](https://retroachievements.org/)**, leave **RA Mode** on **Xerabora**, turn **[RetroAchievements](https://retroachievements.org/)
    telemetry** on and save. Telemetry is Off on a fresh start. Give the PS2 working network
    settings on the same LAN as the PC, and set **RA companion IP** to the PC's IPv4 address to
    target it directly (0.0.0.0 finds it by broadcast).
@@ -81,7 +82,7 @@ run one achievement service per PC.
 
 ### Settings and menu actions
 
-The settings, on the **[RetroAchievements](https://retroachievements.org/)** settings page ([RetroAchievements](https://retroachievements.org/) builds list it in the Settings hub, right after Network):
+The settings, on the **[RetroAchievements](https://retroachievements.org/)** tab of **Settings → PS2 Games** ([RetroAchievements](https://retroachievements.org/) builds only):
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -95,14 +96,11 @@ The settings, on the **[RetroAchievements](https://retroachievements.org/)** set
 Two actions on a game's own menu:
 
 * **check game support** — hashes the image (ISO or ZSO), asks the PC client about it, and writes
-  `<device>/RA/<serial>.wl` if the game is tracked.
+  `<device>/RA/<serial>.wl` if the game is tracked. While telemetry is off the answer says so, because the
+  game would start untracked.
 * **test PC link** — confirms the console can find the client at all, without touching a game.
 
-With **UDPFS Files** selected, the menu-side `mstack:` exchange is intended to carry these requests, but
-[#850](https://github.com/NathanNeurotic/RiptOPL/issues/850) reports that both menu actions time out on
-hardware even though the subsequent NULD game launch streams telemetry. Until that menu-side path is
-verified, use SMB to generate the `.wl`: switch to SMB, restart RiptOPL, run the support check, then switch
-back to UDPFS and restart before launching. The `.wl` remains in the shared folder's `RA/` directory.
+Both also work while the menu is on **UDPFS Files**, without changing the network protocol.
 
 A game the console has a watch list for shows the badge and the cover mark after the next list
 refresh. Switch telemetry on and launch it.
@@ -376,7 +374,7 @@ network driver would otherwise make the game wait for a cable, for a limited tim
 
 ### RA Mode and the companion PC
 
-**Settings → [RetroAchievements](https://retroachievements.org/) → RA Mode** picks the PC service: **Xerabora** (the default; configurations
+**Settings → PS2 Games → [RetroAchievements](https://retroachievements.org/) → RA Mode** picks the PC service: **Xerabora** (the default; configurations
 without `ra_mode` keep it) or **Caduceus**. It does not switch telemetry on by itself; **RA Telemetry**
 still does. **RA companion IP** names the PC that runs the service; **0.0.0.0** keeps the fallback.
 
@@ -393,7 +391,7 @@ watch lists, telemetry, in-game notices and the achievement browser below. **Cad
 console tracking is NOT TESTED on hardware.**
 
 In the game an unlock shows as a gold pulse by default, with either client. **Settings →
-[RetroAchievements](https://retroachievements.org/) → Experimental achievement cards** (Off by default, saved as `ra_experimental_cards=1`; any other
+PS2 Games → [RetroAchievements](https://retroachievements.org/) → Experimental achievement cards** (Off by default, saved as `ra_experimental_cards=1`; any other
 value reads as Off) instead draws a small card in the upper right: "ACHIEVEMENT UNLOCKED", the
 achievement's title and its points. xeRAbora (the upstream client and PS2 Servers' xeRAbora mode alike)
 sends the achievement's number and points but no title, so its card shows the points in the title's
@@ -416,7 +414,7 @@ another achievement. See [#623](https://github.com/NathanNeurotic/RiptOPL/issues
 
 ### Network gamepad (experimental)
 
-**Settings → [RetroAchievements](https://retroachievements.org/) → RA network gamepad (experimental)** (Off by default, saved as
+**Settings → PS2 Games → [RetroAchievements](https://retroachievements.org/) → RA network gamepad (experimental)** (Off by default, saved as
 `ra_netpad=1`; any other value reads as Off) lets the PAD tab of the xeRAbora 2.3.0 account page press
 buttons on the console. It follows upstream's design ([hacan359's OPL fork](https://github.com/hacan359/Open-PS2-Loader/tree/5132cf4782acdae681d3c1f08842450556a9d308)):
 
@@ -609,6 +607,7 @@ Most of the list below is still open. [oMrRexD](https://github.com/oMrRexD)'s ha
 thing to **3**, launched from MMCE rather than USB (25,200 snapshots with none lost after a cold boot
 and a straight launch; the same build also tracked the game from USB), and **13**, the unlock overlay
 over a running game; a launch with telemetry switched off sent nothing, which is part of **2**.
+**8a** and **12** were seen on January 1, 2027.
 Everything else still needs a PlayStation 2. Emulator testing gets you as far as: the menu boots, the
 RA entries render and navigate, the flag-off build is unchanged, and a game with no `.wl` does not
 crash. That is the ceiling — GS raster timing and real SMAP behaviour are not testable there.
@@ -625,7 +624,7 @@ Hand testers a **run-pinned nightly.link build**, never a bare artifact link.
 | 6 | Menu check, protocol = SMB | title + counts, `.wl` written |
 | 7 | Menu check, protocol = Off | RA raises the stack, same result |
 | 8 | Menu check, protocol = UDPBD | clean refusal + hash written to `RA/hashes.txt`, no wedge |
-| 8a | Menu check, protocol = UDPFS Files | the `mstack:` exchange reaches xeRAbora and writes `.wl`; #850 reports both menu actions timing out on hardware, so this remains unverified (use the SMB workaround above) |
+| 8a | Menu check, protocol = UDPFS Files | the `mstack:` exchange reaches xeRAbora and writes `.wl` |
 | 8b | UDPFS Files game through RA-kit NULD, valid `.wl` | xeRAbora LIVE shows the active set and receives snapshots; #850 observed 2,712 snapshots and 2 skipped on SCPH-90010. Verify unlock/overlay separately. |
 | 9 | Neutrino-core game | clean refusal, no hash attempt |
 | 10 | PS1/VCD entry | clean refusal |
