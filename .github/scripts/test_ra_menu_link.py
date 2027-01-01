@@ -62,6 +62,7 @@ static const char *_l(int id)
 }
 static int gNetworkProtocol, gRAMode, gRATelemetry = 1, ps2_ip_use_dhcp;
 static int gRAHostIp[4], pc_ip[4], ps2_ip[4] = {192, 168, 1, 10};
+static const int *udp_ip = ps2_ip;
 static int udpbdLoaded, udpfsLoaded, bdmNetProto = NET_BOOT_UDPBD, ethInits, warnings, lastWarning = -1, watchCount, cleared;
 static int bdmIsUDPBDLoaded() { return udpbdLoaded; }
 static int bdmGetLoadedNetProtocol() { return bdmNetProto; }

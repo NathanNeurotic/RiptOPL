@@ -4,7 +4,6 @@ I_smap_transmit
 I_smap_register_rx_callback
 I_smap_fifo_read
 I_smap_set_host_ip
-I_smap_get_link_status
 I_smap_reserve_host_udp_port
 smap_IMPORTS_end
 
@@ -24,8 +23,6 @@ thsemap_IMPORTS_end
 sysclib_IMPORTS_start
 I_strncmp
 I_memcpy
-I_memset
-I_memcmp
 sysclib_IMPORTS_end
 
 stdio_IMPORTS_start
@@ -34,7 +31,6 @@ stdio_IMPORTS_end
 
 thbase_IMPORTS_start
 I_DelayThread
-I_GetSystemTime
 thbase_IMPORTS_end
 
 loadcore_IMPORTS_start

@@ -1175,3 +1175,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Contrôle ce que le jeu voit de DEV9 (HDD et réseau) dans Neutrino v1.9.0-beta6+. Par défaut : masquer (ou partager avec un HDD virtuel). Partager : permet à un jeu HDD interne d'utiliser le réseau, ou à un jeu réseau d'utiliser le HDD. En ligne : un jeu UDPFS peut aussi jouer en ligne ; nécessite le Neutrino de masoodskio, les autres s'arrêtent sur une erreur."
   LETTER_MENU_STAYS: "Menu lettres ouvert"
   HINT_LETTER_MENU_STAYS: "Utilisez L1, R1, Gauche ou Droite pour choisir une lettre. Valider y accède directement. Annuler ferme le menu."
+  HINT_IP_ADDR_TYPE_ALL: "Statique utilise l'adresse ci-dessous ; DHCP la demande à votre routeur."
+  UDP_NO_DHCP: "Votre routeur n'a pas donné d'adresse à la PS2 (DHCP). L'adresse enregistrée est utilisée :"

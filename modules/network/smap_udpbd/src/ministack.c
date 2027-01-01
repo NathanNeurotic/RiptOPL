@@ -108,15 +108,6 @@ udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handle
     return NULL;
 }
 
-void udp_unbind(udp_socket_t *socket)
-{
-    if (socket == NULL)
-        return;
-    socket->handler = NULL;
-    socket->handler_arg = NULL;
-    socket->port_src = 0;
-}
-
 int udp_packet_send_ll(udp_socket_t *socket, udp_packet_t *pkt, uint16_t pktdatasize, const void *data, uint16_t datasize)
 {
     pkt->udp.port_src = socket->port_src;
@@ -227,7 +218,7 @@ static inline int handle_rx_udp(uint16_t pointer)
     dport = SMAP_REG16(SMAP_R_RXFIFO_DATA);
 
     for (i = 0; i < UDP_MAX_PORTS; i++) {
-        if (udp_ports[i].handler != NULL && dport == udp_ports[i].port_src)
+        if (dport == udp_ports[i].port_src)
             return udp_ports[i].handler(&udp_ports[i], pointer, udp_ports[i].handler_arg);
     }
 

@@ -1205,3 +1205,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Ikontrol ang nakita sa dula gikan sa DEV9 (HDD ug network) sa Neutrino v1.9.0-beta6+. Default: itago (o ipakigbahin sa usa ka virtual HDD). Share: tugot ang usa ka internal HDD game nga makagamit sa network, o ang usa ka network game nga makagamit sa HDD. Online: ang dula nga UDPFS makadula usab online; nagkinahanglan sa Neutrino ni masoodskio, ang uban mohunong nga may sayop."
   LETTER_MENU_STAYS: "Abri ang Menu sa Letra"
   HINT_LETTER_MENU_STAYS: "Gamita ang L1, R1, Wala o Tuo aron mopili og letra. Ayos molukso ngadto niini. Kansel mosira sa menu."
+  HINT_IP_ADDR_TYPE_ALL: "Gigamit sa Static ang address sa ubos; mangutana ang DHCP sa imong router."
+  UDP_NO_DHCP: "Walay gihatag nga address ang imong router sa PS2 (DHCP). Gigamit ang na-save nga address:"

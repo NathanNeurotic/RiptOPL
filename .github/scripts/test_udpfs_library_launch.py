@@ -249,15 +249,10 @@ static int vcdResolvePopstarter(const char *root, char *elf, int size) {
 }
 static void vcdDescribePopstarterLookup(const char*, char *elf, int size) { snprintf(elf, size, "missing"); }
 static int vcdInstallPopsUdpfsNet(const char *pops) { assert(!strcmp(pops, "udpfs:/POPS/")); ++configs; return configError; }
-static int ps2_ip[4], ps2_netmask[4], ps2_gateway[4], netStops;
-static void udpNetGetActiveConfigInt(int ip[4], int mask[4], int gateway[4]) {
-    if (ip) memcpy(ip, ps2_ip, sizeof(ps2_ip));
-    if (mask) memcpy(mask, ps2_netmask, sizeof(ps2_netmask));
-    if (gateway) memcpy(gateway, ps2_gateway, sizeof(ps2_gateway));
-}
+static int udp_ip[4], udp_netmask[4], udp_gateway[4], netStops;
 static void udpfsConnectedServer(int ip[4]) { ip[0] = 10; ip[1] = 13; ip[2] = 24; ip[3] = 200; }
 static int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4]) {
-    assert(memcmp(ip, ps2_ip, sizeof(ps2_ip)) == 0 && memcmp(mask, ps2_netmask, sizeof(ps2_netmask)) == 0 && memcmp(gateway, ps2_gateway, sizeof(ps2_gateway)) == 0);
+    assert(ip == udp_ip && mask == udp_netmask && gateway == udp_gateway);
     assert(server[0] == 10 && server[1] == 13 && server[2] == 24 && server[3] == 200); events.push_back(3); return !netStops;
 }
 static int vcdEquipBdmaFromPops(const char *pops, int mode, char*, int) {

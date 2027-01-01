@@ -171,6 +171,7 @@ int ps2_ip_use_dhcp;
 int ps2_ip[4];
 int ps2_netmask[4];
 int ps2_gateway[4];
+const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps2_gateway;
 int ps2_dns[4];
 int gETHOpMode; // See ETH_OP_MODES.
 int gPCShareAddressIsNetBIOS;

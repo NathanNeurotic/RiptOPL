@@ -2208,8 +2208,9 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
         goto untracked;
     networkGame = !strcmp(driver, "udpfs") || !strcmp(driver, "udp") || !strcmp(driver, "udpbd") || !strcmp(driver, "udpfsbd");
     if (networkGame) {
-        // Hand over the active fixed address (DHCP lease or static fallback) that the menu resolved.
-        udpNetGetActiveConfig(ip, mask, gateway);
+        // The game's transport brings the adapter up with this address.
+        for (int i = 0; i < 4; i++)
+            ip[i] = udp_ip[i];
     } else {
         // A resident UDP transport owns the NIC: raLaunchNetworkUp would drop the list without a word.
         if (raNetNicBusy())

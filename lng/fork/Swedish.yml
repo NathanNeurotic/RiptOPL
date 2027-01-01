@@ -1197,3 +1197,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Styr vad spelet ser av DEV9 (HDD och nätverk) i Neutrino v1.9.0-beta6+. Standard: dölj (eller dela med en virtuell HDD). Dela: låter ett internt HDD-spel använda nätverket eller ett nätverksspel använda HDD:n. Online: ett UDPFS-spel kan också spela online; kräver Neutrino från masoodskio, de andra stoppar med ett fel."
   LETTER_MENU_STAYS: "Bokstavsmeny öppen"
   HINT_LETTER_MENU_STAYS: "Använd L1, R1, Vänster eller Höger för att välja en bokstav. Bekräfta hoppar till den. Avbryt stänger menyn."
+  HINT_IP_ADDR_TYPE_ALL: "Statisk använder adressen nedan; DHCP frågar din router."
+  UDP_NO_DHCP: "Din router gav inte PS2:an någon adress (DHCP). Den sparade adressen används:"

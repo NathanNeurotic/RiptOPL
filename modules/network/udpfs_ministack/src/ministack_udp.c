@@ -26,10 +26,8 @@ udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handle
             udp_ports[i].port_src = port_src;
             udp_ports[i].handler = handler;
             udp_ports[i].handler_arg = handler_arg;
-            /* Online play: datagrams for this port are the disc's, also where the game uses the same address.
-               Port 68 is only used briefly for menu-side DHCP before any game starts. */
-            if (port_src != 68)
-                smap_reserve_host_udp_port(port_src);
+            /* Online play: datagrams for this port are the disc's, also where the game uses the same address. */
+            smap_reserve_host_udp_port(port_src);
             return &udp_ports[i];
         }
     }
@@ -37,21 +35,12 @@ udp_socket_t *udp_bind(uint16_t port_src, udp_port_handler handler, void *handle
     return NULL;
 }
 
-void udp_unbind(udp_socket_t *socket)
-{
-    if (socket == NULL)
-        return;
-    socket->handler = NULL;
-    socket->handler_arg = NULL;
-    socket->port_src = 0;
-}
-
 int udp_packet_send_ll(udp_socket_t *socket, udp_packet_t *pkt, uint16_t pktdatasize, const void *data, uint16_t datasize)
 {
     // A broadcast from a bound socket is a UDPRDMA DISCOVERY: the server answers it with a unicast
     // INFORM, so make sure its ARP cache maps our IP to this PS2 first. udptty broadcasts console
     // output from an unbound socket (port 0) and is not announced.
-    if (socket->port_src != 0 && ms_ip_get_ip() != 0 &&
+    if (socket->port_src != 0 &&
         pkt->ip.addr_dst.addr[0] == 0xff && pkt->ip.addr_dst.addr[1] == 0xff &&
         pkt->ip.addr_dst.addr[2] == 0xff && pkt->ip.addr_dst.addr[3] == 0xff)
         arp_announce();

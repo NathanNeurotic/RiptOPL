@@ -43,14 +43,7 @@ static char gNeutrinoArgs[256];
 static int netProtocol;
 static int bdmGetLoadedNetProtocol() { return netProtocol; }
 static int sysNeutrinoDvrPreflight(const char *, const char *) { return 0; }
-typedef unsigned char u8;
-static int ps2_ip[4];
-static void udpNetGetActiveConfig(u8 ip[4], u8 mask[4], u8 gw[4]) {
-    if (ip) {
-        for (int i = 0; i < 4; i++) ip[i] = (u8)ps2_ip[i];
-    }
-    (void)mask; (void)gw;
-}
+static int udp_ip[4];
 static std::string bytes, openedPath;
 static bool mc, live;
 static int pos, opens, writes, closes, failOpen, failWrite, writeResult, readResult, readChunk;
@@ -101,7 +94,7 @@ static std::string config(const char *ip) {
 static void reset(const std::string &text, bool card) {
     assert(!live); bytes = text; mc = card;
     pos = opens = writes = closes = failOpen = failWrite = writeResult = readResult = readChunk = 0;
-    ps2_ip[0] = 10; ps2_ip[1] = 0; ps2_ip[2] = 0; ps2_ip[3] = 5;
+    udp_ip[0] = 10; udp_ip[1] = 0; udp_ip[2] = 0; udp_ip[3] = 5;
 }
 static int sync(const char *path, const char *device) {
     int rc = sysSyncNeutrinoUdpfsToml(path, device);
@@ -120,9 +113,9 @@ int main() {
                 assert(openedPath == base.substr(0, slash + 1) + "config" + base[slash] + "bsd-" + device + ".toml");
                 assert(writes == 1);
                 assert(sync(path, device) == 0 && writes == 1); // in sync: no recreation/write
-                ps2_ip[0] = ps2_ip[1] = ps2_ip[2] = ps2_ip[3] = 255;
+                udp_ip[0] = udp_ip[1] = udp_ip[2] = udp_ip[3] = 255;
                 assert(sync(path, device) == 0 && bytes == config("255.255.255.255"));
-                ps2_ip[0] = 1; ps2_ip[1] = ps2_ip[2] = ps2_ip[3] = 0;
+                udp_ip[0] = 1; udp_ip[1] = udp_ip[2] = udp_ip[3] = 0;
                 assert(sync(path, device) == 0 && bytes == config("1.0.0.0"));
             }
         }
@@ -132,7 +125,7 @@ int main() {
         // A partial longer update can exceed the old file size. Restore must truncate too.
         for (int result : {-1, 0, (int)longer.size() - 1}) {
             reset(original, card);
-            ps2_ip[0] = ps2_ip[1] = ps2_ip[2] = ps2_ip[3] = 255;
+            udp_ip[0] = udp_ip[1] = udp_ip[2] = udp_ip[3] = 255;
             failWrite = 1; writeResult = result;
             assert(sync(path, "udpfs") < 0 && bytes == original && writes == 2);
         }

@@ -1224,3 +1224,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Điều khiển trò chơi thấy gì từ DEV9 (HDD và mạng) trong Neutrino v1.9.0-beta6+. Mặc định: ẩn (hoặc chia sẻ với HDD ảo). Chia sẻ: cho phép trò HDD nội bộ dùng mạng, hoặc trò mạng dùng HDD. Trực tuyến: trò UDPFS cũng có thể chơi trực tuyến; cần Neutrino của masoodskio, các bản khác sẽ dừng với lỗi."
   LETTER_MENU_STAYS: "Giữ mở menu chữ cái"
   HINT_LETTER_MENU_STAYS: "Dùng L1, R1, Trái hoặc Phải để chọn chữ cái. Xác nhận sẽ nhảy tới chữ đó. Hủy sẽ đóng menu."
+  HINT_IP_ADDR_TYPE_ALL: "Tĩnh dùng địa chỉ bên dưới; DHCP hỏi bộ định tuyến của bạn."
+  UDP_NO_DHCP: "Bộ định tuyến của bạn không cấp địa chỉ cho PS2 (DHCP). Dùng địa chỉ đã lưu:"

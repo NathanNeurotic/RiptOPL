@@ -1092,3 +1092,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Upravlja šta igra vidi od DEV9 (HDD i mreža) u Neutrino v1.9.0-beta6+. Podrazumevano: sakrij (ili podeli sa virtualnim HDD-om). Podeli: dozvoljava internoj HDD igri korišćenje mreže ili mrežnoj igri korišćenje HDD-a. Online: UDPFS igra može i da igra online; potreban je masoodskio Neutrino, ostali se zaustavljaju sa greškom."
   LETTER_MENU_STAYS: "Meni slova otvoren"
   HINT_LETTER_MENU_STAYS: "Koristite L1, R1, Levo ili Desno da izaberete slovo. Potvrda skače na njega. Otkaži zatvara meni."
+  HINT_IP_ADDR_TYPE_ALL: "Statička koristi adresu ispod; DHCP pita vaš ruter."
+  UDP_NO_DHCP: "Vaš ruter nije dao adresu konzoli PS2 (DHCP). Koristi se sačuvana adresa:"

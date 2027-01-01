@@ -45,9 +45,6 @@ static uint8_t xchg_rx[MSTACK_XCHG_REPLY_MAX + 8] __attribute__((aligned(64)));
 
 static volatile uint32_t xchg_udpfs_server; /* IP_ADDR order; 0 = none yet */
 static volatile uint32_t xchg_udpfs_epoch;  /* even = stable, odd = publishing */
-static uint32_t xchg_netmask = 0xFFFFFF00U;
-static uint32_t xchg_gateway = 0;
-static uint8_t xchg_dhcp_state = MSTACK_NET_STATIC;
 
 #define XCHG_FIFO_OFFSET 40 /* ETH 14 + IP 20 + UDP 8 = 42: read from the word below */
 #define XCHG_ANY_SOURCE  0xFFFFFFFF
@@ -137,13 +134,6 @@ void mstack_set_udpfs_server(uint32_t ip)
     }
 }
 
-void mstack_set_net_info(uint32_t netmask, uint32_t gateway, uint8_t dhcp_state)
-{
-    xchg_netmask = netmask;
-    xchg_gateway = gateway;
-    xchg_dhcp_state = dhcp_state;
-}
-
 static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *arg, unsigned int arglen, void *buf, unsigned int buflen)
 {
     const mstack_xchg_req_t *req = (const mstack_xchg_req_t *)arg;
@@ -152,29 +142,6 @@ static int xchg_devctl(iomanX_iop_file_t *f, const char *name, int cmd, void *ar
     (void)name;
     if (cmd == MSTACK_DEVCTL_VERSION)
         return MSTACK_XCHG_VERSION;
-    if (cmd == MSTACK_DEVCTL_GET_NET) {
-        uint32_t ip = ms_ip_get_ip();
-        uint8_t *out = (uint8_t *)buf;
-        if (out == NULL || buflen < 16)
-            return -EINVAL;
-        out[0] = ip >> 24;
-        out[1] = ip >> 16;
-        out[2] = ip >> 8;
-        out[3] = ip;
-        out[4] = xchg_netmask >> 24;
-        out[5] = xchg_netmask >> 16;
-        out[6] = xchg_netmask >> 8;
-        out[7] = xchg_netmask;
-        out[8] = xchg_gateway >> 24;
-        out[9] = xchg_gateway >> 16;
-        out[10] = xchg_gateway >> 8;
-        out[11] = xchg_gateway;
-        out[12] = xchg_dhcp_state;
-        out[13] = 0;
-        out[14] = 0;
-        out[15] = 0;
-        return 16;
-    }
     if (cmd == MSTACK_DEVCTL_GET_IP || cmd == MSTACK_DEVCTL_UDPFS_SERVER) {
         uint32_t epoch = xchg_udpfs_epoch;
         uint32_t ip = cmd == MSTACK_DEVCTL_GET_IP ? ms_ip_get_ip() : xchg_udpfs_server;

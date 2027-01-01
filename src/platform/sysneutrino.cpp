@@ -21,7 +21,6 @@
 #include "include/util.h"
 #include "include/pad.h"
 #include "include/system.h"
-#include "include/udpfssupport.h"
 #include "include/sysexec.h"
 #include "include/elfldr_args.h"
 #ifdef RETROACHIEVEMENTS
@@ -440,9 +439,7 @@ static int sysSyncNeutrinoUdpfsToml(const char *neutrinoPath, const char *device
     while (*valEnd == '.' || (*valEnd >= '0' && *valEnd <= '9'))
         valEnd++;
 
-    u8 activeIp[4];
-    udpNetGetActiveConfig(activeIp, NULL, NULL);
-    snprintf(newIp, sizeof(newIp), "%u.%u.%u.%u", activeIp[0], activeIp[1], activeIp[2], activeIp[3]);
+    snprintf(newIp, sizeof(newIp), "%d.%d.%d.%d", udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
     if (!repaired && (int)strlen(newIp) == (int)(valEnd - valStart) && !strncmp(valStart, newIp, strlen(newIp)))
         return 0; // already in sync -- don't touch the file
 

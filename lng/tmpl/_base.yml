@@ -3356,3 +3356,9 @@ gui_strings:
 - comment: "Message when a PS1 game stored on an MMCE is started while the setting Ember Memory Cards (EMBER_MEMORY_CARD) is MMCE."
   label: EMBER_MMCE_CARD
   string: "Ember Memory Cards is set to MMCE. That cannot work for a game stored on the MMCE itself. Choose VMC, PS1 or PS2."
+- comment: "Hint of IP Address Type (IP_ADDRESS_TYPE), in place of HINT_IP_ADDR_TYPE."
+  label: HINT_IP_ADDR_TYPE_ALL
+  string: "Static uses the address below; DHCP asks your router."
+- comment: "Message after the start, with the saved IP address on the next line: IP Address Type (IP_ADDRESS_TYPE) is DHCP, but the router did not answer."
+  label: UDP_NO_DHCP
+  string: "Your router gave the PS2 no address (DHCP). The saved address is used:"

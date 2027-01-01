@@ -60,16 +60,8 @@ static int sysNeutrinoRANetworkGame, sysNeutrinoRAHddGame;
 static void (*netDownSet)(void);
 static void ethDeinitModules(void){}
 static void sysNeutrinoSetRANetDown(void (*f)(void)){netDownSet=f;}
-static int gRATelemetry=1, gRAMode, gRAHostIp[4]={192,168,1,2}, ps2_ip[4]={192,168,1,10}, ps2_ip_use_dhcp;
-static unsigned char udpLeaseIp[4];
-static int udpHasLease;
-static void udpNetGetActiveConfig(unsigned char ip[4], unsigned char mask[4], unsigned char gw[4]) {
-    for (int i = 0; i < 4; i++) {
-        if (ip) ip[i] = udpHasLease ? udpLeaseIp[i] : (unsigned char)ps2_ip[i];
-        if (mask) mask[i] = 255;
-        if (gw) gw[i] = 1;
-    }
-}
+static int gRATelemetry=1, gRAMode, gRAHostIp[4]={192,168,1,2}, ps2_ip[4]={192,168,1,10};
+static const int *udp_ip=ps2_ip;
 static int count=2, bytes=5, warning, networkCalls, writes, missingMarker, failWrite, failClose, flat;
 static int nicBusy, sessionFail, noAtaNet, beta6; /* noAtaNet: the kit has no bsd-ata-net.toml. beta6: it has the dev9-*.toml of v1.9.0-beta6 instead */ /* a resident UDP transport; a Caduceus bridge reporting OFFLINE */
 static const char *marker="RiptOPL ORBIT RA handoff v1\nORBIT credits\n";
@@ -179,10 +171,13 @@ int main(void) {
     marker="not a supported runtime";prepare("usb", "");assert(!sysNeutrinoRAArg[0] && !writes && warning);
     marker="RiptOPL ORBIT RA handoff v12\n";prepare("usb", "");assert(!sysNeutrinoRAArg[0] && !writes && warning);
     marker="RiptOPL ORBIT RA handoff v1\n";prepare("usb", "");assert(sysNeutrinoRAArg[0]);
-    /* UDPFS with DHCP hands over the menu's leased IP (no extra menu network start needed). */
-    ps2_ip_use_dhcp=1;udpHasLease=1;udpLeaseIp[0]=192;udpLeaseIp[1]=168;udpLeaseIp[2]=0;udpLeaseIp[3]=42;
-    prepare("udpfs", "");assert(sysNeutrinoRAArg[0] && writes && !networkCalls && !warning && strstr(cfg,"me=192.168.0.42"));
-    udpHasLease=0;ps2_ip_use_dhcp=0;
+    /* A network game keeps the address its driver has in the menu, with DHCP the one from the router. */
+    const int router[4]={192,168,0,42};udp_ip=router;
+    const char *drivers[]={"udpfs","udpfsbd","udpbd"};
+    for(const char *driver:drivers){
+        prepare(driver, "");assert(sysNeutrinoRAArg[0] && writes==2 && !networkCalls && !warning && strstr(cfg,"me=192.168.0.42"));
+    }
+    udp_ip=ps2_ip;
     failWrite=1;prepare("usb", "");assert(!sysNeutrinoRAArg[0] && warning);failWrite=0;
     failClose=1;prepare("usb", "");assert(!sysNeutrinoRAArg[0] && warning);failClose=0;
     prepare("usb", "-cwd=hdd0:");assert(!sysNeutrinoRAArg[0] && !writes && warning);

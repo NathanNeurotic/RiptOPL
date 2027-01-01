@@ -661,8 +661,8 @@ RiptOPL loads games over the LAN with **SMB**, **NFS**, **UDPFS** and **UDPBD**,
    **Off**). Turning it off later keeps your protocol.
 2. **Settings → Network → Connection**: pick the **Protocol**. **Access** (**Files** for a shared folder, **IMG** for a served
    disk image) is only a choice with UDPFS.
-3. **Settings → Network → This console**: the PS2's address, static `192.168.1.10` unless you change it. UDPFS and UDPBD
-   always use a static address.
+3. **Settings → Network → This console**: the PS2's address, static `192.168.1.10` unless you change it. With
+   **IP Address Type** on **DHCP** your router gives the PS2 one. A PS2 connected straight to the PC needs a static address.
 4. **Settings → Network → Server**: the PC's address (`192.168.1.100` unless you change it) and what the protocol needs.
 
 Confirming the page reconnects at once; **Select** on the network page tries again. One protocol is loaded at a time, so changing

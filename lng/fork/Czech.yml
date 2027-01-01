@@ -1175,3 +1175,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Řídí, co hra vidí z DEV9 (HDD a síť) v Neutrino v1.9.0-beta6+. Výchozí: skrýt (nebo sdílet s virtuálním HDD). Sdílet: dovolí interní HDD hře používat síť nebo síťové hře používat HDD. Online: hra UDPFS může hrát také online; vyžaduje Neutrino od masoodskio, ostatní skončí chybou."
   LETTER_MENU_STAYS: "Nabídka písmen otevřená"
   HINT_LETTER_MENU_STAYS: "Pomocí L1, R1, Vlevo nebo Vpravo vyberte písmeno. OK na něj skočí. Zrušit nabídku zavře."
+  HINT_IP_ADDR_TYPE_ALL: "Statická použije adresu níže; DHCP se zeptá routeru."
+  UDP_NO_DHCP: "Router nepřidělil PS2 žádnou adresu (DHCP). Použije se uložená adresa:"

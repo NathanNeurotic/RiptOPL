@@ -32,7 +32,6 @@
 #include "include/bdmsupport.h"  // bdmIsUDPBDLoaded() for the UDPFS<->UDPBD NIC interlock
 #include "include/mmcesupport.h" // mmceSendGameID() cross-device game-id (#261), mmceMcemuSlots
 #include "include/nativevmc.h"   // nativeVmcSlotWord: mmce_mcemu VMC slots
-#include "modules/network/udpfs_ministack/include/mstack_xchg.h"
 #ifdef RETROACHIEVEMENTS
 #include "include/rapatch.h"
 #endif
@@ -84,116 +83,51 @@ static int udpfsIpConflictWarned = 0;
 static volatile int udpfsIpConflictNotice = 0;
 static char udpfsIpConflictText[512];
 
-static int udpNetHasLease = 0;
-static u8 udpNetLeaseIp[4];
-static u8 udpNetLeaseMask[4];
-static u8 udpNetLeaseGw[4];
-static int udpDhcpFallbackWarned = 0;
-static volatile int udpDhcpFallbackNotice = 0;
-static char udpDhcpFallbackText[256];
-
-int udpNetBuildLoadArgs(char *buf, size_t cap)
-{
-    int n;
-
-    if (buf == NULL || cap < 24)
-        return 0;
-    n = snprintf(buf, cap, "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
-    if (n < 0 || (size_t)n + 1 >= cap)
-        return 0;
-    n++; // include NUL terminator
-    if (ps2_ip_use_dhcp && (size_t)n + 7 <= cap) {
-        memcpy(buf + n, "dhcp=1", 7);
-        n += 7;
-    }
-    return n;
-}
-
-void udpNetResetLease(void)
-{
-    udpNetHasLease = 0;
-    udpDhcpFallbackWarned = 0;
-    udpDhcpFallbackNotice = 0;
-}
-
-void udpNetSyncFromMinistack(void)
-{
-    static u8 net[64] __attribute__((aligned(64)));
-
-    if (!ps2_ip_use_dhcp) {
-        udpNetHasLease = 0;
-        return;
-    }
-    if (fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_GET_NET, NULL, 0, net, 16) != 16) {
-        udpNetHasLease = 0;
-        return;
-    }
-    if (net[12] == MSTACK_NET_DHCP_OK && (net[0] | net[1] | net[2] | net[3]) != 0) {
-        memcpy(udpNetLeaseIp, net, 4);
-        memcpy(udpNetLeaseMask, net + 4, 4);
-        memcpy(udpNetLeaseGw, net + 8, 4);
-        udpNetHasLease = 1;
-        LOG("UDPNET: DHCP leased %u.%u.%u.%u (mask %u.%u.%u.%u, gw %u.%u.%u.%u)\n",
-            udpNetLeaseIp[0], udpNetLeaseIp[1], udpNetLeaseIp[2], udpNetLeaseIp[3],
-            udpNetLeaseMask[0], udpNetLeaseMask[1], udpNetLeaseMask[2], udpNetLeaseMask[3],
-            udpNetLeaseGw[0], udpNetLeaseGw[1], udpNetLeaseGw[2], udpNetLeaseGw[3]);
-    } else if (net[12] == MSTACK_NET_DHCP_FALLBACK) {
-        udpNetHasLease = 0;
-        if (!udpDhcpFallbackWarned) {
-            udpDhcpFallbackWarned = 1;
-            snprintf(udpDhcpFallbackText, sizeof(udpDhcpFallbackText),
-                     "DHCP did not answer; using static IP %d.%d.%d.%d",
-                     ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
-            LOG("UDPNET: %s\n", udpDhcpFallbackText);
-            udpDhcpFallbackNotice = 1;
-        }
-    } else {
-        udpNetHasLease = 0;
-    }
-}
-
-void udpNetGetActiveConfig(u8 ip[4], u8 mask[4], u8 gw[4])
-{
-    int i;
-
-    if (udpNetHasLease) {
-        for (i = 0; i < 4; i++) {
-            if (ip != NULL)
-                ip[i] = udpNetLeaseIp[i];
-            if (mask != NULL)
-                mask[i] = udpNetLeaseMask[i];
-            if (gw != NULL)
-                gw[i] = udpNetLeaseGw[i];
-        }
-        return;
-    }
-    for (i = 0; i < 4; i++) {
-        if (ip != NULL)
-            ip[i] = (u8)ps2_ip[i];
-        if (mask != NULL)
-            mask[i] = (u8)ps2_netmask[i];
-        if (gw != NULL)
-            gw[i] = (u8)ps2_gateway[i];
-    }
-}
-
-void udpNetGetActiveConfigInt(int ip[4], int mask[4], int gw[4])
-{
-    u8 a[4], m[4], g[4];
-    int i;
-
-    udpNetGetActiveConfig(a, m, g);
-    for (i = 0; i < 4; i++) {
-        if (ip != NULL)
-            ip[i] = a[i];
-        if (mask != NULL)
-            mask[i] = m[i];
-        if (gw != NULL)
-            gw[i] = g[i];
-    }
-}
+static int udpNetDhcp = 0; // ps2_ip_use_dhcp when udp_ip was last settled
+static volatile int udpNetNoDhcpNotice = 0;
 
 UdpfsSupport gUdpfsSupport;
+
+// The drivers know only a fixed address and are loaded in games too. So with DHCP a module of its own
+// (modules/network/udp_dhcp) asks the router, hands the answer over and is gone again before they load.
+// Once: a later load, after an IOP reset or a failure, keeps the answer.
+void udpNetIpArg(char *arg, size_t size, int *nicClaimed)
+{
+    static u8 answer[64] __attribute__((aligned(64))); // written by the IOP: address, netmask, gateway
+    static int lease[3][4];
+
+    if (udpNetDhcp != ps2_ip_use_dhcp) {
+        udpNetDhcp = ps2_ip_use_dhcp;
+        udp_ip = ps2_ip;
+        udp_netmask = ps2_netmask;
+        udp_gateway = ps2_gateway;
+        if (udpNetDhcp) {
+            char target[9];
+
+            memset(answer, 0, sizeof(answer));
+            SyncDCache(answer, answer + sizeof(answer));
+            snprintf(target, sizeof(target), "%08X", (unsigned int)answer);
+            LOG("[UDP_DHCP]:\n");
+            *nicClaimed = 1;
+            sysLoadModuleBuffer(&udp_dhcp_irx, size_udp_dhcp_irx, sizeof(target), target);
+            *nicClaimed = 0;
+            if (answer[0] != 0) {
+                for (int i = 0; i < 12; i++)
+                    lease[i / 4][i % 4] = answer[i];
+                udp_ip = lease[0];
+                udp_netmask = lease[1];
+                udp_gateway = lease[2];
+            } else
+                udpNetNoDhcpNotice = 1;
+        }
+    }
+    snprintf(arg, size, "ip=%d.%d.%d.%d", udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
+}
+
+int udpNetIpTypeNeedsRestart(void)
+{
+    return udpNetDhcp != ps2_ip_use_dhcp;
+}
 
 // Load the UDPFS ioman IRX chain ONCE per boot. Mirrors bdmsupport's udpfs_bd chain load
 // (bdmLoadBlockDeviceModules), but loads udpfs_ioman (the FILESYSTEM variant) instead of udpfs_bd (the
@@ -205,8 +139,7 @@ UdpfsSupport gUdpfsSupport;
 // set it stays set for the life of the boot.
 static void udpfsLoadModules(void)
 {
-    char ipArg[32];
-    int ipArgLen;
+    char ipArg[24];
 
     LOG("UDPFSSUPPORT LoadModules\n");
 
@@ -234,14 +167,13 @@ static void udpfsLoadModules(void)
         return;
     }
 
-    // dev9 is refcounted (shared with ATA-HDD). Pass the static IP as ip=A.B.C.D and, when DHCP is
-    // selected, dhcp=1 so ministack requests a lease from the router and falls back to that IP if silent.
+    // dev9 is refcounted (shared with ATA-HDD).
     if (!sysInitDev9()) {
         LOG("UDPFSSUPPORT: DEV9 failed -- not loading the UDPFS ioman stack\n");
         sysShutdownDev9();
         return;
     }
-    ipArgLen = udpNetBuildLoadArgs(ipArg, sizeof(ipArg));
+    udpNetIpArg(ipArg, sizeof(ipArg), &udpfsNicClaimed);
 
     int serverIp[4];
     memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
@@ -250,8 +182,7 @@ static void udpfsLoadModules(void)
         memcpy(udpfsLoadedServerIp, serverIp, sizeof(udpfsLoadedServerIp));
         udpfsNicClaimed = 1;
         LOG("[UDPFS_MINISTACK]:\n");
-        if (sysLoadModuleBuffer(&udpfs_ministack_irx, size_udpfs_ministack_irx, ipArgLen, ipArg) >= 0) {
-            udpNetSyncFromMinistack();
+        if (sysLoadModuleBuffer(&udpfs_ministack_irx, size_udpfs_ministack_irx, (int)strlen(ipArg) + 1, ipArg) >= 0) {
             char serverArg[24];
             int serverArgLen = 0;
             char *serverArgPtr = NULL;
@@ -284,7 +215,6 @@ void udpfsIopWasReset(void)
 {
     udpfsIomanModLoaded = udpfsNicClaimed = 0;
     memset(udpfsLoadedServerIp, 0, sizeof(udpfsLoadedServerIp));
-    udpNetResetLease();
 }
 
 int udpfsGetModulesLoaded(void)
@@ -345,10 +275,8 @@ static void udpfsCheckIpConflict(void)
     if (fileXioDevctl("udpfs:", UDPFS_DEVCTL_IP_CONFLICT, NULL, 0, mac, 6) != 1)
         return;
     udpfsIpConflictWarned = 1;
-    int activeIp[4];
-    udpNetGetActiveConfigInt(activeIp, NULL, NULL);
     snprintf(udpfsIpConflictText, sizeof(udpfsIpConflictText), "%s\n%d.%d.%d.%d  /  %02X:%02X:%02X:%02X:%02X:%02X",
-             _l(_STR_UDPFS_IP_CONFLICT), activeIp[0], activeIp[1], activeIp[2], activeIp[3],
+             _l(_STR_UDPFS_IP_CONFLICT), udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3],
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     LOG("UDPFSSUPPORT: IP conflict -- %s\n", udpfsIpConflictText);
     udpfsIpConflictNotice = 1;
@@ -366,9 +294,12 @@ static void udpfsConnectedServer(int ip[4])
 
 void udpfsShowPendingNotice(void)
 {
-    if (udpDhcpFallbackNotice) {
-        udpDhcpFallbackNotice = 0;
-        host::ui().warning(udpDhcpFallbackText, 6);
+    if (udpNetNoDhcpNotice) {
+        char text[256];
+
+        udpNetNoDhcpNotice = 0;
+        snprintf(text, sizeof(text), "%s\n%d.%d.%d.%d", _l(_STR_UDP_NO_DHCP), udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
+        host::ui().warning(text, 16);
     }
     if (!udpfsIpConflictNotice)
         return;
@@ -1051,10 +982,9 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
     }
     // The driver starts on its own after POPSTARTER resets the IOP, from the card's files alone.
-    int activeIp[4], activeMask[4], activeGw[4], server[4];
-    udpNetGetActiveConfigInt(activeIp, activeMask, activeGw);
+    int server[4];
     udpfsConnectedServer(server);
-    if (!vcdConfirmPopsUdpfsNet(activeIp, activeMask, activeGw, server))
+    if (!vcdConfirmPopsUdpfsNet(udp_ip, udp_netmask, udp_gateway, server))
         return;
     // POPS UDPFS has no RA integration yet: a module a tracked launch left in the server's POPS/
     // would report telemetry for a game it does not see.

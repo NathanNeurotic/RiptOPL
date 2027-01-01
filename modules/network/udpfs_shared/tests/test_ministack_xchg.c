@@ -281,21 +281,6 @@ int main(void)
         own_ip = IP_ADDR(192, 168, 1, 10);
     }
 
-    /* get_net: IP + netmask + gateway + DHCP state */
-    {
-        uint8_t net[16];
-        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_NET, NULL, 0, net, 15) == -EINVAL);
-        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_NET, NULL, 0, NULL, 16) == -EINVAL);
-        mstack_set_net_info(IP_ADDR(255, 255, 255, 0), IP_ADDR(192, 168, 0, 1), MSTACK_NET_DHCP_OK);
-        own_ip = IP_ADDR(192, 168, 0, 42);
-        assert(xchg_devctl(NULL, "", MSTACK_DEVCTL_GET_NET, NULL, 0, net, 16) == 16);
-        assert(net[0] == 192 && net[1] == 168 && net[2] == 0 && net[3] == 42);
-        assert(net[4] == 255 && net[5] == 255 && net[6] == 255 && net[7] == 0);
-        assert(net[8] == 192 && net[9] == 168 && net[10] == 0 && net[11] == 1);
-        assert(net[12] == MSTACK_NET_DHCP_OK);
-        own_ip = IP_ADDR(192, 168, 1, 10);
-    }
-
     /* udpfs_server: the server udpfs_bd recorded, in the same byte order; 0 while there is none */
     {
         uint8_t ip[4];

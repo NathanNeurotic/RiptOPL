@@ -39,9 +39,3 @@ export slot 8 (slots 4-7 unchanged), and the "mstack:" device answers it to the 
 A launch pins the game's own udpfs_bd to that server; with no address set it would take the first to answer.
 Host tests: ../udpfs_shared/tests/test_ministack_xchg.c, ../udpfs_shared/tests/test_udpfs_bd_server.c and
 .github/scripts/test_netblock_oplcore.py. Keep this change when re-vendoring.
-
-Local menu-side DHCP support: passing optional dhcp=1 alongside ip= runs the shared minimal DHCPv4 client
-(../udpfs_shared/src/ministack_dhcp.c) on UDP port 68 (unbound immediately after), falling back to the ip=
-address if no router answers, and reports IP/netmask/gateway/state through MSTACK_DEVCTL_GET_NET on "mstack:".
-Without dhcp=1 (static mode, in-game launches, LaunchStation), startup stays unchanged with zero DHCP traffic.
-Host test: ../udpfs_shared/tests/test_ministack_dhcp.c. Keep this change when re-vendoring.

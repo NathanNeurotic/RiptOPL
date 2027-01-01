@@ -1243,3 +1243,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Bepaalt wat het spel van DEV9 (HDD en netwerk) ziet in Neutrino v1.9.0-beta6+. Standaard: verberg (of deel met een virtuele HDD). Delen: laat een intern HDD-spel het netwerk gebruiken, of een netwerkspel de HDD. Online: een UDPFS-spel kan ook online spelen; vereist Neutrino van masoodskio, de andere stoppen met een foutmelding."
   LETTER_MENU_STAYS: "Lettermenu blijft open"
   HINT_LETTER_MENU_STAYS: "Gebruik L1, R1, Links of Rechts om een letter te kiezen. OK springt ernaartoe. Annuleer sluit het menu."
+  HINT_IP_ADDR_TYPE_ALL: "Vast gebruikt het adres hieronder; DHCP vraagt het aan je router."
+  UDP_NO_DHCP: "Je router gaf de PS2 geen adres (DHCP). Het opgeslagen adres wordt gebruikt:"

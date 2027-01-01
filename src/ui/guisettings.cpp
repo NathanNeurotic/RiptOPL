@@ -243,6 +243,10 @@ int guiNetProtocolNeedsRestart(void)
     if (resident == NET_PROTO_UDPFSBD && gNetworkProtocol == NET_PROTO_UDPFSBD && bdmUdpfsServerIpNeedsRestart())
         return 1;
 
+    // A UDP driver keeps the address it was loaded with.
+    if (!ethGetModulesLoaded() && udpNetIpTypeNeedsRestart())
+        return 1;
+
     return gNetworkProtocol != resident;
 }
 
@@ -311,8 +315,8 @@ static void guiNetProtocolOfferRestart(void)
 }
 
 // After either page set gNetworkProtocol: re-derive the legacy shadows downstream consumers read, then
-// give the same notices in the same order from both pages -- the UDP static-IP note, then EITHER the
-// restart offer (another stack is already resident) OR what to expect from the new page.
+// give the same notices from both pages -- EITHER the restart offer (another stack is already resident)
+// OR what to expect from the new page.
 static void guiNetProtocolApplied(int netProtocolWas)
 {
     gEnableUDPBD = (gNetworkProtocol == NET_PROTO_UDPBD || gNetworkProtocol == NET_PROTO_UDPFSBD);
@@ -717,7 +721,6 @@ static int netConfigUpdater(int modified)
         if (netProto == 1 && netConfigLastProtocol != 1)
             diaSetInt(diaNetConfig, CFG_UDPFSMODE, netConfigUdpfsAccess);
 
-        diaSetEnabled(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, 1);
         netConfigLastProtocol = netProto;
 
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NB_ADDR, isNetBIOS);
@@ -1099,7 +1102,7 @@ reshow_network:
 
     gSettingsShell.endDialog();
     // OK or Reconnect on a page left as it opened still reconnects above, but has nothing to save. The
-    // updater rewrites some rows (Access, IP Address Type), so the applied values are compared too.
+    // updater rewrites the Access row, so the applied values are compared too.
     if (!gSettingsShell.isShellResult(result) && !diaHasChanges(diaNetConfig) && !guiSmbLinkChanged(&smbBefore) &&
         gUdpfsAccessMode == udpfsAccessBefore && memcmp(gUdpfsServerIp, udpfsServerBefore, sizeof(udpfsServerBefore)) == 0)
         result = UIID_BTN_CANCEL;

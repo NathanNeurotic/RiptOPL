@@ -1183,3 +1183,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Steruje tym, co gra widzi z DEV9 (HDD i sieć) w Neutrino v1.9.0-beta6+. Domyślnie: ukryj (lub udostępnij z wirtualnym HDD). Udostępnij: pozwala grze z wewnętrznego HDD użyć sieci lub grze sieciowej użyć HDD. Online: gra UDPFS może też grać online; wymaga Neutrino od masoodskio, inne wersje zatrzymują się z błędem."
   LETTER_MENU_STAYS: "Menu liter zostaje otwarte"
   HINT_LETTER_MENU_STAYS: "Użyj L1, R1, Lewo lub Prawo, aby wybrać literę. OK przenosi do niej. Anuluj zamyka menu."
+  HINT_IP_ADDR_TYPE_ALL: "Statyczny używa adresu poniżej; DHCP pyta router."
+  UDP_NO_DHCP: "Router nie przydzielił PS2 adresu (DHCP). Używany jest zapisany adres:"

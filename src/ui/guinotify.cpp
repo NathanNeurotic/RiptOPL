@@ -46,10 +46,10 @@ void Notifications::reset()
 
 int Notifications::render(const char *string, int y, int yadd, int iconId)
 {
-    // Right-aligned with nothing to stop it, a notice wider than the screen started off its left edge: the UDPBD
-    // static-IP note is about 1020 wide on the 640 grid, the CF notice from the game menu about 890. Size the box to
-    // the text but never wider than the screen less its margins, and wrap a longer notice onto more lines, the way
-    // the settings hint box does (diaDrawHint). A notice that fits is drawn exactly as before.
+    // Right-aligned with nothing to stop it, a notice wider than the screen started off its left edge: the CF
+    // notice from the game menu is about 890 wide on the 640 grid. Size the box to the text but never wider than the
+    // screen less its margins, and wrap a longer notice onto more lines, the way the settings hint box does
+    // (diaDrawHint). A notice that fits is drawn exactly as before.
     int iconH = 20;
     GSTEXTURE *icon = iconId >= 0 ? thmGetTexture(iconId) : nullptr;
     int iconW = icon && icon->Mem && icon->Height ? icon->Width * iconH / icon->Height : 0;

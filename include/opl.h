@@ -121,6 +121,8 @@ extern int ps2_ip_use_dhcp;
 extern int ps2_ip[4];
 extern int ps2_netmask[4];
 extern int ps2_gateway[4];
+// The PS2's address for UDPFS and UDPBD: the three above, or with DHCP what the router gave (udpNetIpArg).
+extern const int *udp_ip, *udp_netmask, *udp_gateway;
 extern int ps2_dns[4];
 extern int gETHOpMode; // See ETH_OP_MODES.
 extern int gPCShareAddressIsNetBIOS;

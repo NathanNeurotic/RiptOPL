@@ -103,15 +103,12 @@ compile_run("conflict_notice", r'''
 #define LOG(...) ((void)0)
 #define UDPFS_DEVCTL_IP_CONFLICT 0x55460001
 #define _STR_UDPFS_IP_CONFLICT 1
+#define _STR_UDP_NO_DHCP 2
 const char* _l(int) { return "IP conflict"; }
 static int udpfsIpConflictWarned, udpfsIomanModLoaded, conflict, queries, notices;
-static volatile int udpfsIpConflictNotice, udpDhcpFallbackNotice;
-static char udpfsIpConflictText[320], udpDhcpFallbackText[320];
-static int ps2_ip[] = {192,168,1,10};
-static void udpNetGetActiveConfigInt(int ip[4], int mask[4], int gw[4]) {
-    if (ip) memcpy(ip, ps2_ip, sizeof(ps2_ip));
-    (void)mask; (void)gw;
-}
+static volatile int udpfsIpConflictNotice, udpNetNoDhcpNotice;
+static char udpfsIpConflictText[320];
+static const int address[] = {192,168,1,10}, *udp_ip = address;
 int fileXioDevctl(const char*, int cmd, void*, int, void* buffer, int size) {
     assert(cmd == UDPFS_DEVCTL_IP_CONFLICT && size == 6);
     ++queries;
