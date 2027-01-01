@@ -406,7 +406,9 @@ static void IntrHandlerThread(struct SmapDriverData *SmapDrivPrivData)
                 DelayThread(10000);
                 SmapDrivPrivData->SmapIsInitialized = 1;
 
+#ifdef UDPTTY
                 udptty_init();
+#endif
 #ifndef NO_BDM
                 udpbd_init();
 #endif

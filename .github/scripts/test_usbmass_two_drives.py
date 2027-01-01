@@ -258,8 +258,8 @@ int main(void) {
     pthread_create(&usb, NULL, usb_thread, NULL);
     pthread_create(&t0, NULL, issue, (void *)0);
     pthread_create(&t1, NULL, issue, (void *)1);
-    clock_gettime(CLOCK_REALTIME, &until); until.tv_sec += 20;
-    if (pthread_timedjoin_np(t0, NULL, &until) || pthread_timedjoin_np(t1, NULL, &until)) {
+    clock_gettime(CLOCK_MONOTONIC, &until); until.tv_sec += 20;
+    if (pthread_clockjoin_np(t0, NULL, CLOCK_MONOTONIC, &until) || pthread_clockjoin_np(t1, NULL, CLOCK_MONOTONIC, &until)) {
         printf("FAIL two drives: a command never finished (wrong commands: drive0 %d, drive1 %d)\n", drives[0].wrong, drives[1].wrong);
         bad = 1;
     } else if (failures[0] || failures[1] || drives[0].wrong || drives[1].wrong) {
@@ -296,8 +296,8 @@ int main(void) {
         static u8 buf[512]; unsigned char cdb[12] = {READ_10}; int r2; pthread_t t;
         cut_csw_once = 1;
         pthread_create(&t, NULL, cut_read, NULL);
-        clock_gettime(CLOCK_REALTIME, &until); until.tv_sec += 10;
-        if (pthread_timedjoin_np(t, NULL, &until)) {
+        clock_gettime(CLOCK_MONOTONIC, &until); until.tv_sec += 10;
+        if (pthread_clockjoin_np(t, NULL, CLOCK_MONOTONIC, &until)) {
             printf("FAIL cut status: a read whose status was cut off never finished\n");
             return 1;
         }
@@ -323,8 +323,8 @@ int main(void) {
 
     offline.name = "usb"; offline.get_max_lun = offline_lun; offline.queue_cmd = offline_cmd;
     pthread_create(&t2, NULL, offline_startup, &offline);
-    clock_gettime(CLOCK_REALTIME, &until); until.tv_sec += 20;
-    if (pthread_timedjoin_np(t2, NULL, &until)) {
+    clock_gettime(CLOCK_MONOTONIC, &until); until.tv_sec += 20;
+    if (pthread_clockjoin_np(t2, NULL, CLOCK_MONOTONIC, &until)) {
         printf("FAIL offline drive: start-up never gave up (%d delays)\n", delays);
         return 1;
     }

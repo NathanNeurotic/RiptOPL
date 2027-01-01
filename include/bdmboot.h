@@ -19,7 +19,7 @@ public:
     // missing first-run config reaches defaults promptly. Contract: see bdmResolveBootDirBootstrap.
     int resolveBootstrap(char *bootDir, int bootDirSize, const char *elfName, int *ioBdmType);
 
-    // Public for the ELF-proof probe of an empty literal slot (bdmboot.cpp).
+    // Public for the search for the booted ELF's slot (bdmboot.cpp).
     static int slotIdentity(int slot, int *outType) { return readLiteralMassIdentity(slot, outType); }
     static int elfOnSlot(int slot, const char *tail, const char *elfName) { return bootElfPresent(slot, tail, elfName); }
 
@@ -33,6 +33,7 @@ private:
     static int readLiteralMassIdentity(int slot, int *outType);
     static int bootDirPresent(int slot, const char *tail);
     static int bootElfPresent(int slot, const char *tail, const char *elfName);
+    static int movedBootSlot(int slot, const char *tail, const char *elfName, u32 waitMs);
     static void rewriteBootDir(char *bootDir, int bootDirSize, int slot, const char *tail);
 };
 

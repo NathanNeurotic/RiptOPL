@@ -332,7 +332,7 @@ static void fmFill(void)
     else {
         int n = snprintf(fmStatusText, sizeof(fmStatusText), _l(_STR_FM_PAGE), fmPage + 1, fmPages(), fmCount);
         if (n > 0 && n < (int)sizeof(fmStatusText))
-            snprintf(fmStatusText + n, sizeof(fmStatusText) - n, "   %s   %s", clip, marked);
+            snprintf(fmStatusText + n, sizeof(fmStatusText) - n, "%s   %s   %s", fmCount == FM_MAX ? " (+)" : "", clip, marked); // there may be more
     }
     diaSetLabel(diaFileManager, FM_STATUS, fmStatusText);
 

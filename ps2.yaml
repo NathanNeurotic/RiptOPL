@@ -228,7 +228,7 @@ targets:
 
   - name: smap_udpbd
     type: iop
-    sources: [modules/network/smap_udpbd/src/main.c, modules/network/smap_udpbd/src/smap.c, modules/network/smap_udpbd/src/xfer.c, modules/network/smap_udpbd/src/ministack.c, modules/network/smap_udpbd/src/udpbd.c, modules/network/smap_udpbd/src/udptty.c]
+    sources: [modules/network/smap_udpbd/src/main.c, modules/network/smap_udpbd/src/smap.c, modules/network/smap_udpbd/src/xfer.c, modules/network/smap_udpbd/src/ministack.c, modules/network/smap_udpbd/src/udpbd.c]
     include_dirs: [modules/network/smap_udpbd/src, modules/network/smap_udpbd/src/include]
     headers: *iop_headers
     cflags: [-mno-check-zero-division]
@@ -246,7 +246,7 @@ targets:
 
   - name: udpfs_ministack
     type: iop
-    sources: [modules/network/udpfs_ministack/src/main.c, modules/network/udpfs_ministack/src/ministack_arp.c, modules/network/udpfs_ministack/src/ministack_eth.c, modules/network/udpfs_ministack/src/ministack_ip.c, modules/network/udpfs_ministack/src/ministack_udp.c, modules/network/udpfs_ministack/src/ministack_xchg.c, modules/network/udpfs_ministack/src/udptty.c]
+    sources: [modules/network/udpfs_ministack/src/main.c, modules/network/udpfs_ministack/src/ministack_arp.c, modules/network/udpfs_ministack/src/ministack_eth.c, modules/network/udpfs_ministack/src/ministack_ip.c, modules/network/udpfs_ministack/src/ministack_udp.c, modules/network/udpfs_ministack/src/ministack_xchg.c]
     include_dirs: [modules/network/udpfs_ministack/src, modules/network/udpfs_ministack/include, modules/network/udpfs_smap/include]
     headers: *iop_headers
     cflags: [-mno-check-zero-division]

@@ -437,6 +437,12 @@ static int vsReadIn(vs_vmc_t *v, const vs_ent_t *dir, const char *name, void *bu
     return -1;
 }
 
+// A name a card folder or file may take: 1 to 32 bytes, no '/', not "." or ".."
+static int vsNameOk(const char *name)
+{
+    return name[0] != '\0' && strlen(name) <= 32 && strchr(name, '/') == NULL && strcmp(name, ".") && strcmp(name, "..");
+}
+
 static int vsLoadVmc(vs_save_t *s, const char *image, const char *name)
 {
     vs_vmc_t v;
@@ -467,6 +473,10 @@ static int vsLoadVmc(vs_save_t *s, const char *image, const char *name)
         }
         f = &s->files[s->count];
         snprintf(f->name, sizeof(f->name), "%.32s", e.name);
+        if (!vsNameOk(f->name)) { // "../x" would leave the folder an export makes
+            vsClose(&v);
+            return vsFail(VMCSAVES_ERR_READ);
+        }
         f->size = e.length;
         memcpy(f->created, e.created, 8);
         memcpy(f->modified, e.modified, 8);
@@ -715,8 +725,8 @@ static int vsLoadFolder(vs_save_t *s, const char *parent, const char *name)
     return 1;
 }
 
-// A new folder <parent><name>/ holding the save; -1 when one of that name is already there. A folder that
-// fails part way is left as far as it got (each file it did write is whole) and the error says so.
+// A new folder <parent><name>/ holding the save; -1 when one of that name is already there. If a file cannot
+// be written, the folder goes again: half a save would only be in the way of the next try.
 static int vsWriteFolder(const vs_save_t *s, const char *parent)
 {
     char path[384];
@@ -738,16 +748,21 @@ static int vsWriteFolder(const vs_save_t *s, const char *parent)
         int ok;
         snprintf(path, sizeof(path), "%s%s/%s", parent, s->name, f->name);
         fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-        if (fd < 0)
-            return vsFail(VMCSAVES_ERR_WRITE);
-        ok = vsWriteAll(fd, f->data, f->size);
-        close(fd);
-        if (!ok) {
-            unlink(path);
-            return vsFail(VMCSAVES_ERR_WRITE);
-        }
+        ok = fd >= 0 && vsWriteAll(fd, f->data, f->size);
+        if (fd >= 0)
+            close(fd);
+        if (!ok)
+            break;
     }
-    return 1;
+    if (i == s->count)
+        return 1;
+    for (; i >= 0; i--) {
+        snprintf(path, sizeof(path), "%s%s/%s", parent, s->name, s->files[i].name);
+        unlink(path);
+    }
+    snprintf(path, sizeof(path), "%s%s", parent, s->name);
+    rmdir(path);
+    return vsFail(VMCSAVES_ERR_WRITE);
 }
 
 // ---- a PSU file ----
@@ -761,12 +776,6 @@ static int vsPsuHead(int fd, vs_ent_t *e)
     if (read(fd, e, ENT_SIZE) != ENT_SIZE)
         return 0;
     return (e->mode & MC_DIR) && e->length >= 2 && e->length <= DIR_MAX && e->name[0] != '\0';
-}
-
-// A name a card folder or file may take: 1 to 32 bytes, no '/', not "." or ".."
-static int vsNameOk(const char *name)
-{
-    return name[0] != '\0' && strlen(name) <= 32 && strchr(name, '/') == NULL && strcmp(name, ".") && strcmp(name, "..");
 }
 
 // The "." or ".." entry that follows a PSU's folder entry: a folder with that name
