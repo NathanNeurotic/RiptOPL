@@ -506,7 +506,7 @@ launch or a network settings change waits until the page has loaded.
 
 **The browser is NOT TESTED on hardware.**
 
-The PS2 console core follows **xeRAbora v0.1.0-alpha.15** (client
+The PS2 console core started from **xeRAbora v0.1.0-alpha.15** (current supported client: **v3.0.0**, with v2.4.0 to v2.8.0 also accepted per `tools/xerabora.json`) (client
 [`d36ee3a5`](https://github.com/hacan359/xerabora/commit/d36ee3a54c8769825c99756f908367b2cc2622f3),
 which pins console [`f4d559a3`](https://github.com/hacan359/Open-PS2-Loader/commit/f4d559a38f510bf644ac0f3f23431f15f6c9dc3a)),
 and the Mode 6 snapshot handling follows alpha.17. The console fix in alpha.18 (console

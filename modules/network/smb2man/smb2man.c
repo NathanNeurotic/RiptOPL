@@ -62,6 +62,7 @@
 #include <sys/select.h>
 #include <sys/ioctl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <arpa/inet.h>
 #define SMB2MAN_IOCTL(fd, cmd, arg) ioctl(fd, cmd, arg)
 #define SMB2MAN_CLOSE(fd)           close(fd)
@@ -598,7 +599,7 @@ static int smb2man_negotiate(struct usmb2_context *u, uint16_t d0, uint16_t d1, 
 static int smb2man_tcp_connect(void)
 {
     struct sockaddr_in sin;
-    int fd, rv, err = 0, on = 1, off = 0;
+    int fd, rv, err = 0, on = 1;
     socklen_t errlen = sizeof(err);
 
     fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -619,7 +620,9 @@ static int smb2man_tcp_connect(void)
             return -1;
         }
     }
-    (void)off; // stays non-blocking: see smb2man_sock_read()
+    // Each request goes out as header + payload in two writes; Nagle would hold the second behind
+    // the server's delayed ACK on the first. Keep the socket non-blocking (see smb2man_sock_read).
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
 
     return fd;
 }
@@ -1021,6 +1024,13 @@ static int smb2man_read(iop_file_t *f, void *buffer, int size)
     if (slot < 0)
         return slot;
     file = &file_table[slot];
+
+    if (file->pos >= file->size) {
+        UNLOCK();
+        return 0;
+    }
+    if ((uint64_t)size > file->size - file->pos)
+        size = (int)(file->size - file->pos);
 
     while (done < size) {
         n = size - done;

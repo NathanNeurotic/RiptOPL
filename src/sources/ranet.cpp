@@ -74,6 +74,7 @@
 #ifdef RETROACHIEVEMENTS
 
 #include "include/host.h"
+#include "include/diaglog.h"
 #include "include/opl.h"
 #include "include/util.h"
 #include "include/ioman.h"
@@ -351,9 +352,10 @@ int Ranet::askMstack(struct sockaddr_in *to, const char *req, char *out, int ask
     xreq_.len = len;
     memcpy(xreq_.data, req, len);
 
+    int got = 0;
     for (int t = 0; t < attempts; t++) {
-        int got = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDP_XCHG, &xreq_, MSTACK_XCHG_REQ_HDR + len,
-                                &xreply_, sizeof(xreply_));
+        got = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDP_XCHG, &xreq_, MSTACK_XCHG_REQ_HDR + len,
+                            &xreply_, sizeof(xreply_));
         if (got <= 0)
             continue;
         if (to->sin_addr.s_addr != htonl(INADDR_BROADCAST) && xreply_.src_ip != to->sin_addr.s_addr)
@@ -366,6 +368,7 @@ int Ranet::askMstack(struct sockaddr_in *to, const char *req, char *out, int ask
         return got;
     }
 
+    diagLog("ra: mstack %.4s: %d", req, got);
     return -1;
 }
 

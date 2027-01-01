@@ -61,7 +61,7 @@ apply (a cut-short or badly named `.psu` is refused, a PSU is written whole befo
 ## Safety
 
 - Everything that changes a drive needs **Write Operations** on (Settings). With it off the File Manager
-  only browses, copies to the clipboard and runs ELFs.
+  only browses and runs ELFs.
 - The File Manager asks for the Parental Lock password when one is set.
 - A name already in the target folder is never replaced: that entry is skipped, the rest still go, and the
   first one skipped is named afterwards.
@@ -70,8 +70,9 @@ apply (a cut-short or badly named `.psu` is refused, a PSU is written whole befo
 - A move is a rename on the same drive. Across drives it is a copy, and the source is removed only once the
   whole copy is made; a copy that fails is taken back and the source stays.
 - A folder is never copied or moved into itself, and a drive's root is never deleted.
-- A file over 4 GB is refused before it starts on a FAT32 drive, and so is a file bigger than a BDM
-  drive's free space.
+- A file over 4 GB is refused before it starts on a FAT drive, and a file 16 MiB or larger is checked
+  against a BDM drive's free space before it starts (smaller files fail on write and remove the
+  partial file).
 
 ## Scope and limits
 

@@ -434,6 +434,18 @@ netconn_recv(struct netconn *conn)
             return NULL;
         }
 
+#if LWIP_TCPIP_CORE_LOCKING
+        /* About to wait: confirm what has come in so far. The stack confirms every second packet at once but holds a
+           last odd one back for up to 160 ms, and some servers send the rest of their answer only after that. */
+        if (conn->recv_avail == 0) {
+            LOCK_TCPIP_CORE();
+            if (conn->pcb.tcp != NULL && (conn->pcb.tcp->flags & TF_ACK_DELAY)) {
+                tcp_ack_now(conn->pcb.tcp);
+            }
+            UNLOCK_TCPIP_CORE();
+        }
+#endif
+
         /* With a receive timeout, wake when data comes or the timeout passes (the caller keeps its deadline),
            instead of the caller polling with MSG_DONTWAIT and sleeping between polls. */
         if (conn->recv_timeout != 0) {

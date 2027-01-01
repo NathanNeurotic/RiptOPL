@@ -747,7 +747,6 @@ void tcp_fasttmr(void)
     for (pcb = tcp_active_pcbs; pcb != NULL; pcb = pcb->next) {
         if (pcb->flags & TF_ACK_DELAY) {
             tcp_ack_now(pcb);
-            pcb->flags &= ~(TF_ACK_DELAY | TF_ACK_NOW);
         }
     }
 }
