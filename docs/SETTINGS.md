@@ -168,10 +168,12 @@ Rows of a protocol appear only while that protocol is selected. See [HTTP.md](HT
 | IP Address Type | Static (the default): the address in the next row. DHCP: your router gives the PS2 its address. Both work with every protocol. | `ps2_ip_use_dhcp` *(net)* |
 | IP Address, Mask, Gateway, DNS Server | The console's static address. UDPFS and UDPBD also use it when the router does not answer. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
 
-With DHCP, UDPFS and UDPBD ask the router once, when they start. If it does not answer within a few seconds, RiptOPL
-uses the static address and says so. Games, Neutrino and POPSTARTER get the same address as a fixed one. RiptOPL keeps
-it until the next start and does not renew it: to play for longer than your router lends an address (often a day),
-reserve one for the PS2 in the router or use Static. A PS2 connected straight to the PC has no router to ask and needs
+With DHCP, RiptOPL asks the router once, when UDPFS or UDPBD starts for the first time. If it does not answer within a
+few seconds, RiptOPL uses the static address and says so. Games and Neutrino get the same address as a fixed one. It
+stays the same until you restart RiptOPL and is not renewed: to play for longer than your router lends an address (often
+a day), reserve one for the PS2 in the router or use Static. POPSTARTER reads its own address from the memory card; if
+that one is from another network, RiptOPL asks whether to use its own there
+([details](VCD.md#pops-udpfs-with-bdm-udpfs-assault)). A PS2 connected straight to the PC has no router to ask and needs
 Static. Changing the type after UDPFS or UDPBD has started needs a restart, which RiptOPL offers when you save.
 
 ### Server

@@ -2,6 +2,7 @@
  * Host test for modules/network/udp_dhcp/src/dhcp.c: the frames the PS2 sends, and a router that answers,
  * refuses, is slow, loses a frame or stays silent. Frames meant for somebody else, or damaged, must not count.
  */
+#include <stddef.h>
 #include <stdio.h>
 
 #include "../../udp_dhcp/src/dhcp.c"
@@ -196,7 +197,7 @@ int main(void)
     check("address, netmask, first router",
           memcmp(lease.ip, ip, 4) == 0 && memcmp(lease.netmask, mask, 4) == 0 && memcmp(lease.gateway, gateway, 4) == 0);
     check("the EE gets address, netmask and router as the first twelve bytes of sixteen",
-          sizeof(lease) == 16 && lease.netmask == lease.ip + 4 && lease.gateway == lease.ip + 8);
+          sizeof(lease) == 16 && offsetof(dhcp_lease_t, netmask) == 4 && offsetof(dhcp_lease_t, gateway) == 8);
 
     check("a router without netmask and router option will do", ask(bare, &lease) == 1 && memcmp(lease.ip, ip, 4) == 0);
     check("... and gives 255.255.255.0 and no router",
