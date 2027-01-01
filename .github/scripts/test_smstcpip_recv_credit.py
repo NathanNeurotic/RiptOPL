@@ -7,7 +7,7 @@ error behavior. Neither timeout, EOF nor UDP receives grant TCP credit.
 
 Before it waits, a TCP receive confirms what has come in so far: some servers
 send the rest of their answer only after that, and the stack would hold the
-confirmation back for up to 160 ms.
+confirmation back for up to 160 ms. One that finds no memory is still owed.
 """
 from pathlib import Path
 import os
@@ -17,6 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 API = (ROOT / "modules/network/SMSTCPIP/api_lib.c").read_text(encoding="utf-8")
 CORE = (ROOT / "modules/network/SMSTCPIP/tcpip.c").read_text(encoding="utf-8")
+OUT = (ROOT / "modules/network/SMSTCPIP/tcp_out.c").read_text(encoding="utf-8")
 
 
 def extract(source, marker):
@@ -45,6 +46,7 @@ header = r'''
 #include <string.h>
 
 typedef uint16_t u16_t;
+typedef uint32_t u32_t;
 #define ERR_OK 0
 #define ERR_CONN -1
 #define ERR_MEM -2
@@ -54,10 +56,7 @@ typedef uint16_t u16_t;
 #define NETCONN_TCP 1
 #define NETCONN_UDP 2
 #define NETCONN_EVT_RCVMINUS 3
-#define CLOSED 0
 #define LISTEN 4
-#define ESTABLISHED 5
-#define TIME_WAIT 10
 #define MEMP_NETBUF 1
 #define MEMP_API_MSG 2
 #define API_MSG_RECV 5
@@ -66,9 +65,24 @@ typedef uint16_t u16_t;
 #define TF_ACK_NOW 2
 #define LOCK_TCPIP_CORE() (assert(!locked), locked = 1)
 #define UNLOCK_TCPIP_CORE() (assert(locked), locked = 0)
+#define tcp_ack_now(p) ((p)->flags |= TF_ACK_NOW, tcp_output(p))
 
-struct pbuf { u16_t tot_len; };
-struct tcp_pcb { int state, flags; };
+/* What the real "send an empty confirmation" part of tcp_output() needs. */
+#define LWIP_DEBUGF(level, message) ((void)0)
+#define htons(x) (x)
+#define htonl(x) (x)
+#define ntohl(x) (x)
+#define TCPH_FLAGS_SET(header, flags) ((void)(header))
+#define TCPH_HDRLEN_SET(header, words) ((void)(header))
+#define inet_chksum_pseudo(...) 0
+#define pbuf_alloc(...) (no_memory ? NULL : &ack)
+#define pbuf_free(p) ((void)(p))
+#define ip_output(...) (assert(locked), ++confirmed)
+
+struct pbuf { u16_t tot_len; void *payload; };
+struct tcp_hdr { u32_t seqno, ackno; u16_t src, dest, wnd, urgp, chksum; };
+struct tcp_seg { struct tcp_hdr *tcphdr; u32_t len; };
+struct tcp_pcb { int state, flags; u32_t lastack, snd_nxt, rcv_nxt; u16_t local_port, remote_port, rcv_wnd; };
 struct netbuf { struct pbuf *p, *ptr; u16_t fromport; void *fromaddr; };
 struct netconn {
     int recvmbox, err, type, recv_timeout, recv_timedout;
@@ -88,17 +102,9 @@ static struct netbuf udpbuf;
 static void *queued;
 static int timeout, exhaust_api, netbuf_allocs, netbuf_frees, api_allocs, api_frees;
 static int credit_calls, credit_total, events, event_bytes, mailbox_frees;
-static int locked, confirmed, fail_output, expect_before_wait;
-int tcp_output(struct tcp_pcb *p)
-{
-    assert(locked && p == &pcb && (p->flags & TF_ACK_NOW));
-    /* Match real tcp_output(): flags are cleared before pbuf_alloc(). */
-    p->flags &= ~(TF_ACK_DELAY | TF_ACK_NOW);
-    if (fail_output)
-        return ERR_BUF;
-    ++confirmed;
-    return ERR_OK;
-}
+static int locked, confirmed, confirmed_before_wait, no_memory;
+static struct tcp_hdr ack_header;
+static struct pbuf ack = {20, &ack_header};
 
 static void *memp_malloc(int type)
 {
@@ -123,7 +129,7 @@ static void memp_free(int type, void *ptr)
 static unsigned sys_arch_mbox_fetch(int mbox, void **out, int ms)
 {
     assert(mbox == 7 && ms == 100 && !locked);
-    assert(confirmed == expect_before_wait);
+    confirmed_before_wait = confirmed;
     if (timeout)
         return SYS_ARCH_TIMEOUT;
     *out = queued;
@@ -132,7 +138,7 @@ static unsigned sys_arch_mbox_fetch(int mbox, void **out, int ms)
 static void sys_mbox_fetch(int mbox, void **out)
 {
     assert(mbox == 7 && !locked);
-    assert(confirmed == expect_before_wait);
+    confirmed_before_wait = confirmed;
     *out = queued;
 }
 static void sys_mbox_free(int mbox)
@@ -166,23 +172,20 @@ static void begin(int type)
     packet.tot_len = 1460;
     conn.recv_avail = 1460;
     queued = &packet;
-    timeout = exhaust_api = fail_output = 0;
-    confirmed = expect_before_wait = 0;
-    pcb.state = ESTABLISHED;
+    timeout = exhaust_api = 0;
     pcb.flags = 0;
 }
-/* One receive with `waiting` bytes already here and the last packet confirmed or not: how many confirmations? */
-static int confirmations(int waiting, int flags, int rcv_timeout, int state, int fail_out, int expect_wait)
+/* One receive with `waiting` bytes already here and the last packet confirmed or not: how many confirmations went
+   out before it waited? */
+static int confirmations(int waiting, int flags, int recv_timeout)
 {
     begin(NETCONN_TCP);
     conn.recv_avail = waiting;
-    conn.recv_timeout = rcv_timeout;
-    pcb.state = state;
+    conn.recv_timeout = recv_timeout;
     pcb.flags = flags;
-    fail_output = fail_out;
-    expect_before_wait = expect_wait;
     confirmed = 0;
     memp_free(MEMP_NETBUF, netconn_recv(&conn));
+    assert(confirmed == confirmed_before_wait);
     return confirmed;
 }
 int main(void)
@@ -234,17 +237,15 @@ int main(void)
     assert(netconn_recv(&conn) == &udpbuf && conn.recv_avail == 0);
     assert(credit_calls == previous && api_allocs == previous_allocs);
 
-    for (i = 0; i < 2; ++i) {
-        int rcv_to = i ? 0 : 100; /* cover both timed and untimed mailbox fetches */
-        assert(confirmations(0, TF_ACK_DELAY, rcv_to, ESTABLISHED, 0, LWIP_TCPIP_CORE_LOCKING) == LWIP_TCPIP_CORE_LOCKING);
+    for (i = 0; i <= 100; i += 100) { /* without and with a time limit */
+        assert(confirmations(0, TF_ACK_DELAY, i) == LWIP_TCPIP_CORE_LOCKING); /* about to wait, one is held back */
         assert(pcb.flags == (LWIP_TCPIP_CORE_LOCKING ? 0 : TF_ACK_DELAY));
-        assert(confirmations(0, 0, rcv_to, ESTABLISHED, 0, 0) == 0);
-        assert(confirmations(1460, TF_ACK_DELAY, rcv_to, ESTABLISHED, 0, 0) == 0);
-        assert(pcb.flags == TF_ACK_DELAY);
-        assert(confirmations(0, TF_ACK_DELAY, rcv_to, ESTABLISHED, 1, 0) == 0);
-        assert(pcb.flags == TF_ACK_DELAY); /* retained for tcp_fasttmr retry on ERR_BUF */
-        assert(confirmations(0, TF_ACK_DELAY, rcv_to, CLOSED, 0, 0) == 0);
-        assert(confirmations(0, TF_ACK_DELAY, rcv_to, TIME_WAIT, 0, 0) == 0);
+        assert(confirmations(0, 0, i) == 0);            /* everything is confirmed already */
+        assert(confirmations(1460, TF_ACK_DELAY, i) == 0); /* no wait: the stack's own rhythm */
+        no_memory = 1;
+        assert(confirmations(0, TF_ACK_DELAY, i) == 0);
+        assert(pcb.flags & TF_ACK_DELAY); /* still owed: the 160 ms timer looks for this flag */
+        no_memory = 0;
     }
     assert(!locked && netbuf_allocs == netbuf_frees);
     puts("SMSTCPIP TCP receive credit: PASS");
@@ -252,7 +253,17 @@ int main(void)
 }
 '''
 
-function = extract(API, "struct netbuf *\nnetconn_recv(struct netconn *conn)")
+function = """int tcp_output(struct tcp_pcb *pcb)
+{
+    struct pbuf *p;
+    struct tcp_hdr *tcphdr;
+    struct tcp_seg *seg = NULL;
+    u32_t wnd = 0;
+
+    """ + extract(OUT, "if (pcb->flags & TF_ACK_NOW &&") + """
+    return ERR_OK;
+}
+""" + extract(API, "struct netbuf *\nnetconn_recv(struct netconn *conn)")
 with tempfile.TemporaryDirectory(prefix="riptopl-recv-credit-") as temp:
     source = Path(temp) / "test.c"
     binary = Path(temp) / "test"

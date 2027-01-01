@@ -439,13 +439,8 @@ netconn_recv(struct netconn *conn)
            last odd one back for up to 160 ms, and some servers send the rest of their answer only after that. */
         if (conn->recv_avail == 0) {
             LOCK_TCPIP_CORE();
-            if (conn->recv_avail == 0 && conn->pcb.tcp != NULL &&
-                conn->pcb.tcp->state != CLOSED && conn->pcb.tcp->state != LISTEN &&
-                conn->pcb.tcp->state != TIME_WAIT && (conn->pcb.tcp->flags & TF_ACK_DELAY)) {
-                conn->pcb.tcp->flags |= TF_ACK_NOW;
-                if (tcp_output(conn->pcb.tcp) != ERR_OK) {
-                    conn->pcb.tcp->flags |= TF_ACK_DELAY;
-                }
+            if (conn->pcb.tcp != NULL && (conn->pcb.tcp->flags & TF_ACK_DELAY)) {
+                tcp_ack_now(conn->pcb.tcp);
             }
             UNLOCK_TCPIP_CORE();
         }
