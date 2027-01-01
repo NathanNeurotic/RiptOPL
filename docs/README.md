@@ -1,6 +1,6 @@
 # RiptOPL documentation
 
-Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (390 rows, compared with `rebuild/main@128e614f4adbfd6a360eed276ffceb5ca49b4143`; its header says which parts of the 2027-01-01 pass are still open). Source/branch/release evidence and console acceptance are recorded separately.
+Current comparison: [RiptOPL fork-gap register](FORK-GAPS.md) (514 rows, compared with `rebuild/main@128e614f4adbfd6a360eed276ffceb5ca49b4143`; its header says what the 2027-01-01 pass left open). Source/branch/release evidence and console acceptance are recorded separately.
 
 Start with [installation and first boot](https://nathanneurotic.github.io/RiptOPL/install.html)
 and [your first game](https://nathanneurotic.github.io/RiptOPL/getting-started.html).
