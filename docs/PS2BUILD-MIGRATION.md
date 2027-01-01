@@ -73,6 +73,9 @@ CI (GitHub Actions):
   [NathanNeurotic/old-ps2build-mirror](https://github.com/NathanNeurotic/old-ps2build-mirror), read with the
   `PS2BUILD_MIRROR_TOKEN` repository secret (a fine-grained token with read-only Contents access to the mirror only).
   Pull requests from forks never get the secret; they use the cache or the ps2build releases.
+- `fixes` in that list is ours: drivers of sdk-core with corrections that ps2build does not have yet (v1: the memory
+  card driver with ps2dev/ps2sdk#973 and #997). It goes over the other packages and is only in the mirror, so an SDK
+  installed without the secret has ps2build's own drivers. Our builds of `rebuild/main` and the releases fail without it.
 - To change a version, edit its lines in `.github/ps2build-sdk.txt`. The new package also has to be in the mirror, in
   the release `rel-ps2build-<component>-<version>`.
 - `flavours.yml` builds the main flavour only; the PS2DEV/OFFICIAL x PINNED/ROLLING container matrix, DIAG and RA are gone until

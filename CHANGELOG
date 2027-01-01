@@ -9,6 +9,7 @@
 === Changelog ===
 
 ==== Unreleased ====
+* Memory cards in the menu: a page with one damaged bit is repaired when it is read. The driver found the bit, but changed one near the check bytes instead, so the damaged data counted as good, and RiptOPL could hang while it started (ps2dev/ps2sdk#973 by uyjulian and #997 by AKuHAK).
 * Covers keep their own shape in List, Coverflow and Grid, as they do when a game starts. One that is narrower or wider than its box, a 3D picture of the case for example, was stretched to fill it. Covers in a case, and covers cropped by Cover Shape or Cover Art, fill their box as before (#1014, reported by denben0487).
 * Settings > Display > Screen: Widescreen shows On and is locked while the video mode is 720p or 1080i, which are always 16:9. Your own setting is kept and comes back with the other modes. Looking through the video modes and going back to yours no longer asks to save, and neither does the Theme page.
 * Themes: a cover in a case picture with `scaled=0` stays inside the case in 16:9.

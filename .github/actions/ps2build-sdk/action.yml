@@ -22,6 +22,10 @@ runs:
       env:
         PS2BUILD_SDK_TOKEN: ${{ inputs.token }}
       run: sh tools/ps2build_sdk.sh ${{ inputs.toolchain == 'llvm' && '--llvm' || '' }} "$PS2BUILD_HOME"
+    - name: Our own builds have our corrected drivers
+      if: github.repository == 'NathanNeurotic/RiptOPL' && github.event_name != 'pull_request'
+      shell: sh
+      run: grep fixes "$PS2BUILD_HOME/versions.yaml"
     - name: Cache the SDK
       # Only rebuild/main saves it: every pull request can restore that copy.
       if: github.ref == 'refs/heads/rebuild/main' && steps.cache.outputs.cache-hit != 'true'

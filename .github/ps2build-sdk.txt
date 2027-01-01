@@ -12,3 +12,5 @@ f3aaa7ec62e1bbdc1b2d1f97c92cea9147cf099320051fea5e4665bd62ae2904 tools v2026.11.
 4b6854e6e21b2a03d1bb7594d1682679b47b553267e5c8c10a8b1862e5b2300c sdk-world v0.2.0 sdk-world-v0.2.0-gcc.zip
 d43e1d5f4508cecf399c6e5b515e75d565fe4c7eba5f440e41356e72b94585da sdk-world v0.2.0 sdk-world-v0.2.0-llvm.zip
 6c751ad00512307c41f9823f39138f7c9098902b08bc17334fdd0d783508bcab llvm-toolchain v1.0.0 ps2-llvm-toolchain-1.0.0-linux-amd64.zip
+# Our corrected drivers, over the packages above. Only our own builds have them: they are in the private copy.
+c0e7f61e78ca4a3c0a321fc3aeae8c2d2280dcff11ce76a6a960fd9f2e4d0965 fixes v1 fixes-v1.zip
