@@ -519,12 +519,12 @@ int sysGetDiscID(char *hexDiscID)
         return -1;
 
     {
-        int detecting = 0;
-        while (sceCdGetDiskType() == SCECdDETCT && detecting++ < 50)
+        int type, detecting = 0;
+        while ((type = sceCdGetDiskType()) >= SCECdDETCT && type <= SCECdDETCTDVDD && detecting++ < 50)
             DelayThread(20 * 1000); // ~1 s cap, yields (issue #465: bound DETCT, preserve NODISC budget)
+        if (type == SCECdNODISC)
+            return -1;
     }
-    if (sceCdGetDiskType() == SCECdNODISC)
-        return -1;
 
     sceCdDiskReady(0);
     LOG("SYSTEM Disc drive is ready\n");
@@ -964,10 +964,12 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 
 #ifdef PADEMU
 #define PADEMU_ARG || gEnablePadEmu
+#define PADEMU_USB || (gEnablePadEmu && (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET)
 #else
 #define PADEMU_ARG
+#define PADEMU_USB
 #endif
-    if ((modules & CORE_IRX_USB) PADEMU_ARG) {
+    if ((modules & CORE_IRX_USB) PADEMU_USB) {
         irxptr_tab[modcount].info = size_usbd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_USBD);
         irxptr_tab[modcount++].ptr = (void *)&usbd_irx;
     }
@@ -1094,8 +1096,8 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #ifdef PADEMU
     if (gEnablePadEmu) {
 #ifdef RETROACHIEVEMENTS
-        // The network gamepad: raudp's export 5 feeds it. ee_core still loads USBD for any pad
-        // emulator and the game's USBD stays faked, exactly as for the USB source.
+        // The network gamepad uses no USB (raudp's export 5 feeds it), so USBD is not packed or
+        // faked unless the game itself is on USB; ee_core's LoadOPLModule skips an unpacked module.
         if ((gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET) {
             irxptr_tab[modcount].info = size_net_pademu_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_PADEMU);
             irxptr_tab[modcount++].ptr = (void *)&net_pademu_irx;

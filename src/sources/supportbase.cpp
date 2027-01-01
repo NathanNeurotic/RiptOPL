@@ -1267,7 +1267,7 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
     }
 #endif
 
-    if (gEnablePadEmu) {
+    if (gEnablePadEmu && (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET) { // the network gamepad uses no USB
         settings->fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
     }
 #endif
@@ -3197,7 +3197,7 @@ int sbGameRAOff(config_set_t *configSet)
     return 1;
 }
 
-void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings, int modeSupportsRa)
+void sbSettleNetPad(config_set_t *configSet, int modeSupportsRa)
 {
 #ifdef PADEMU
     int raOff = 0;
@@ -3210,10 +3210,8 @@ void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *set
     LOG("RA: no network gamepad in this game (%s)\n",
         !modeSupportsRa ? "unsupported mode" : (raOff ? "RetroAchievements off" : "no usable network"));
     gEnablePadEmu = 0;
-    settings->fakemodule_flags &= ~FAKE_MODULE_FLAG_USBD; // sbPrepare set it for the emulator
 #else
     (void)configSet;
-    (void)settings;
     (void)modeSupportsRa;
 #endif
 }
@@ -3221,6 +3219,8 @@ void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *set
 int sbLoadWatchList(const char *path, const char *file)
 {
     int result = sbReadWatchList(path, file);
+    if (result < 0 && path != NULL && strncmp(path, "smb0:", 5) != 0 && ethIsSMBShareConnected())
+        result = sbReadWatchList("smb0:", file); // the copy the support check left on the share, as the badge counts it
     if (result >= 0)
         raLaunchNetworkUp(); // the in-game DEV9 driver needs the adapter already up
     return result;

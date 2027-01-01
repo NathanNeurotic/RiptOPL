@@ -159,6 +159,11 @@ int bdmModeIsPCCF(int mode);                       // 1 if this BDM mode slot is
 int bdmModeIsUSB(int mode);                        // 1 if this BDM mode slot is a USB mass-storage device
 int bdmModeIsATA(int mode);                        // 1 if this BDM mode slot is the internal drive (exFAT/FAT32)
 int bdmModeIsUDPBD(int mode);                      // 1 if this BDM mode slot is the UDPBD block device
+// 1 if achievements can follow a game on this BDM mode slot: the CF card and UDPBD own the network adapter.
+static inline int bdmModeTracksRA(int mode)
+{
+    return mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeIsPCCF(mode) && !bdmModeIsUDPBD(mode);
+}
 int bdmModeIsReadOnly(int mode);                   // 1 if this BDM mode slot does not keep what is written (MODE_FLAG_READ_ONLY)
 int bdmIsReadOnlyPath(const char *path);           // 1 if a "massN:..." path is on such a device
 // RA editions require a per-game <OPL> choice for UDPFS (Files and Image).

@@ -334,7 +334,7 @@ run('physical_neutrino_media', r'''
 #include <stdio.h>
 #include <string.h>
 constexpr int SYS_DISC_CANCELLED = -4;
-constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdDVDV = 0xfe, SCECdNODISC = 0;
+constexpr int SCECdPS2DVD = 0x14, SCECdPS2CD = 0x12, SCECdPS2CDDA = 0x13, SCECdDVDV = 0xfe, SCECdNODISC = 0;
 constexpr int MMCE_GAMEID_OFF = 0;
 static int gMMCEEnableGameID;
 static int media, reads, readResult;
@@ -363,6 +363,10 @@ int main(void) {
     assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !lastId[0] && reads == 1);
     gMMCEEnableGameID = 1;
     assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74") && reads == 2);
+    media = SCECdPS2CDDA;
+    assert(sysProbeNeutrinoDisc(NULL, true, lastId, sizeof(lastId)) == -2 && reads == 2);
+    assert(sysGetDiscBootPath(path, sizeof(path), NULL) == 0 && !strcmp(path, boot) && reads == 3);
+    assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == 0 && !strcmp(lastId, "SLUS_201.74") && reads == 4);
     media = SCECdPS2DVD;
     readResult = -3;
     assert(sysGetDiscBootPath(path, sizeof(path), NULL) == -3);
@@ -373,6 +377,88 @@ int main(void) {
     media = -1;
     assert(sysProbeNeutrinoDisc(NULL, false, lastId, sizeof(lastId)) == -1);
     puts("PASS: optical media selection, cancellation, native boot-path contract and ESR bypass");
+}
+''')
+
+# All four "still identifying" states (SCECdDETCT..SCECdDETCTDVDD) must be waited out in sysdisc.cpp and sysGetDiscID,
+# while SCECdGDTFUNCFAIL (-1) breaks out immediately instead of spinning until timeout.
+disc_budgets = disc_source[disc_source.index('constexpr int SYS_DISC_DETECT_MS'):disc_source.index('#include "include/host.h"')]
+disc_waits = disc_source[disc_source.index('static int sysDiscProbeWait('):disc_source.index('static int sysReadDiscBootPath(')]
+sys_source = (root / 'src/platform/system.cpp').read_text(encoding='utf-8')
+sys_discid_at = sys_source.index('int sysGetDiscID(char *hexDiscID)')
+sys_discid = sys_source[sys_discid_at:sys_source.index('\n}', sys_discid_at) + 2]
+run('disc_detect_states', r'''
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+typedef uint8_t u8;
+typedef uint32_t u32;
+#define LOG(...) ((void)0)
+constexpr int SYS_DISC_CANCELLED = -4;
+constexpr int SCECdErOPENS = 0x10, SCECdTrayClose = 1;
+enum {
+    SCECdGDTFUNCFAIL = -1,
+    SCECdNODISC = 0x00,
+    SCECdDETCT = 0x01,
+    SCECdDETCTCD = 0x02,
+    SCECdDETCTDVDS = 0x03,
+    SCECdDETCTDVDD = 0x04,
+    SCECdPS2CD = 0x12,
+    SCECdPS2CDDA = 0x13,
+    SCECdPS2DVD = 0x14
+};
+static clock_t fakeClock;
+static clock_t fake_clock(void) { return fakeClock; }
+#define clock fake_clock
+static void DelayThread(int us) { fakeClock += (clock_t)us * (CLOCKS_PER_SEC / 1000000); }
+static int sceCdStatus(void) { return 0; }
+static int sceCdTrayReq(int, u32 *chk) { *chk = 0; return 1; }
+static int sceCdSync(int) { return 0; }
+static int sceCdDiskReady(int) { return 0; }
+static int sceCdStop(void) { return 0; }
+static int sceCdStandby(void) { return 0; }
+static int sysReadDiscKey(int, int, int, u8 *key) { memset(key, 0xAB, 16); return 1; }
+static const int *seq;
+static int seqLen, seqPos;
+static void setSeq(const int *s, int n) { seq = s; seqLen = n; seqPos = 0; fakeClock = 0; }
+static int sceCdGetDiskType(void) { return seqPos < seqLen ? seq[seqPos++] : seq[seqLen - 1]; }
+''' + disc_budgets + '\n' + disc_waits + '\n' + sys_discid + r'''
+int main(void) {
+    int cancelled = 0;
+    const int allDetect[] = {SCECdDETCT, SCECdDETCTCD, SCECdDETCTDVDS, SCECdDETCTDVDD, SCECdPS2CDDA};
+    setSeq(allDetect, 5);
+    assert(sysDiscSettle(NULL, SYS_DISC_DETECT_MS, &cancelled) == SCECdPS2CDDA && !cancelled);
+
+    /* Re-detect after NODISC: seeing DETCTCD/DVDS/DVDD earns the full 4 s budget past the 2 s NODISC cap. */
+    int slowSpin[130];
+    slowSpin[0] = SCECdNODISC;       /* initial sysDiscSettle */
+    slowSpin[1] = SCECdDETCTCD;      /* first re-detect poll -> sawDetct = 1 */
+    for (int i = 2; i < 120; i++) slowSpin[i] = SCECdDETCTDVDS;
+    slowSpin[120] = SCECdDETCTDVDD;
+    slowSpin[121] = SCECdPS2DVD;
+    setSeq(slowSpin, 122);
+    assert(sysDiscMediaType(NULL) == SCECdPS2DVD);
+    assert(fakeClock >= (clock_t)SYS_DISC_NODISC_MS * (CLOCKS_PER_SEC / 1000));
+
+    /* SCECdGDTFUNCFAIL (-1) during re-detect breaks immediately instead of waiting out the budget. */
+    const int failAfterNodisc[] = {SCECdNODISC, SCECdGDTFUNCFAIL};
+    setSeq(failAfterNodisc, 2);
+    assert(sysDiscMediaType(NULL) == SCECdGDTFUNCFAIL && fakeClock == 0);
+
+    /* Unbroken NODISC stops at SYS_DISC_NODISC_MS, not SYS_DISC_REDETECT_MS. */
+    const int emptyTray[] = {SCECdNODISC};
+    setSeq(emptyTray, 1);
+    assert(sysDiscMediaType(NULL) == SCECdNODISC);
+    assert(fakeClock == (clock_t)SYS_DISC_NODISC_MS * (CLOCKS_PER_SEC / 1000));
+
+    /* sysGetDiscID waits through DETCTCD/DVDS/DVDD as well as DETCT. */
+    char hex[16] = "";
+    const int discIdSeq[] = {SCECdDETCTCD, SCECdDETCTDVDS, SCECdDETCTDVDD, SCECdPS2CDDA, SCECdPS2CDDA};
+    setSeq(discIdSeq, 5);
+    assert(sysGetDiscID(hex) == 1 && !strcmp(hex, "AB AB AB AB AB"));
+    puts("PASS: all four detecting states, CDDA, GDTFUNCFAIL bailout and sysGetDiscID wait");
 }
 ''')
 

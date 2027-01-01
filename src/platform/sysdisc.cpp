@@ -138,7 +138,7 @@ static int sysDiscSettle(int (*progress)(void), int budgetMs, int *cancelled)
     const clock_t start = clock(); // elapsed, not a deadline: clock_t wraps (32-bit microseconds)
     int type = sceCdGetDiskType();
 
-    while (type == SCECdDETCT && clock() - start < (clock_t)budgetMs * (CLOCKS_PER_SEC / 1000)) {
+    while (type >= SCECdDETCT && type <= SCECdDETCTDVDD && clock() - start < (clock_t)budgetMs * (CLOCKS_PER_SEC / 1000)) {
         if (sysDiscProbeWait(progress)) {
             *cancelled = 1;
             break;
@@ -183,9 +183,9 @@ static int sysDiscMediaType(int (*progress)(void))
         while (clock() - start < (clock_t)SYS_DISC_REDETECT_MS * (CLOCKS_PER_SEC / 1000)) {
             spin++;
             type = sceCdGetDiskType();
-            if (type != SCECdNODISC && type != SCECdDETCT)
+            if (type < 0 || type > SCECdDETCTDVDD)
                 break;
-            if (type == SCECdDETCT)
+            if (type != SCECdNODISC)
                 sawDetct = 1; // the drive is working on something -- it has earned the full budget
             // Nothing to identify: unbroken NODISC past the shorter cap is an empty tray, and the
             // remaining budget buys only dead time. See SYS_DISC_NODISC_MS.
@@ -267,7 +267,7 @@ int sysGetDiscBootPath(char *path, int pathSize, int (*progress)(void))
     const int type = sysDiscMediaType(progress);
     if (type < 0)
         return type;
-    if (type != SCECdPS2DVD && type != SCECdPS2CD)
+    if (type != SCECdPS2DVD && type != SCECdPS2CD && type != SCECdPS2CDDA)
         return -2;
     return sysReadDiscBootPath(path, pathSize);
 }
@@ -286,7 +286,7 @@ int sysProbeNeutrinoDisc(int (*progress)(void), bool esr, char *gameid, int game
     const int type = sysDiscMediaType(progress);
     if (type < 0)
         return type;
-    if (esr ? type != SCECdDVDV : (type != SCECdPS2DVD && type != SCECdPS2CD))
+    if (esr ? type != SCECdDVDV : (type != SCECdPS2DVD && type != SCECdPS2CD && type != SCECdPS2CDDA))
         return -2;
 
     // Original media can supply a GameID for MMCE, but Neutrino itself owns

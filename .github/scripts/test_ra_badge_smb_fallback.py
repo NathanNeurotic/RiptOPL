@@ -120,3 +120,86 @@ with tempfile.TemporaryDirectory(prefix="ra-badge-smb-") as directory:
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-Wall", "-Wextra",
                     "-Werror", str(cpp), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True, timeout=10)
+
+# Exercise the actual sbLoadWatchList fallback against the same connected/disconnected share rules.
+sb_source = (ROOT / "src/sources/supportbase.cpp").read_text()
+sb_start = sb_source.index("int sbLoadWatchList(")
+sb_fn = sb_source[sb_start:sb_source.index("\n}", sb_start) + 2]
+
+load_program = r'''
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+
+static bool connected;
+static int localRes, remoteRes, localReads, remoteReads, stateCalls, netUps;
+
+static int sbReadWatchList(const char *path, const char *file)
+{
+    if (!path || !file)
+        return -1;
+    if (strncmp(path, "smb0:", 5) == 0) {
+        ++remoteReads;
+        return remoteRes;
+    }
+    ++localReads;
+    return localRes;
+}
+
+static int ethIsSMBShareConnected()
+{
+    ++stateCalls;
+    return connected;
+}
+
+static void raLaunchNetworkUp()
+{
+    ++netUps;
+}
+
+@FUNCTION@
+
+static void reset(bool mounted, int local, int remote)
+{
+    connected = mounted;
+    localRes = local;
+    remoteRes = remote;
+    localReads = remoteReads = stateCalls = netUps = 0;
+}
+
+int main()
+{
+    reset(false, 4, 9);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 4);
+    assert(localReads == 1 && remoteReads == 0 && stateCalls == 0 && netUps == 1);
+
+    reset(false, -1, 9);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") < 0);
+    assert(localReads == 1 && remoteReads == 0 && stateCalls == 1 && netUps == 0);
+
+    reset(true, -1, 9);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
+    assert(localReads == 1 && remoteReads == 1 && stateCalls == 1 && netUps == 1);
+
+    reset(true, -1, -1);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") < 0);
+    assert(localReads == 1 && remoteReads == 1 && stateCalls == 1 && netUps == 0);
+
+    reset(true, -1, -1);
+    assert(sbLoadWatchList("smb0:", "SLUS_123.45") < 0);
+    assert(localReads == 0 && remoteReads == 1 && stateCalls == 0 && netUps == 0);
+
+    reset(true, -1, 9);
+    assert(sbLoadWatchList(nullptr, "SLUS_123.45") < 0);
+    assert(localReads == 0 && remoteReads == 0 && stateCalls == 0 && netUps == 0);
+    puts("PASS: sbLoadWatchList SMB fallback");
+}
+'''
+
+with tempfile.TemporaryDirectory(prefix="ra-load-smb-") as directory:
+    cpp = Path(directory) / "load.cpp"
+    exe = Path(directory) / "load"
+    cpp.write_text(load_program.replace("@FUNCTION@", sb_fn))
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-Wall", "-Wextra",
+                    "-Werror", str(cpp), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)

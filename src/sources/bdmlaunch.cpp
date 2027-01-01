@@ -241,13 +241,13 @@ void BdmLauncher::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         return;
 #ifdef RETROACHIEVEMENTS
     // A module left by an earlier tracked launch must not report for this one; a user's own
-    // MODULE_9.IRX is never touched. Only USB VCDs are tracked (POPStarter's USB stack).
+    // MODULE_9.IRX is never touched. BDM VCDs POPStarter can read are tracked (CF and UDPBD own the network adapter).
     int raModule = vcdRemoveRaModule(vcdPrefix);
     if (raModule == -2) {
         host::ui().msgBox(_l(_STR_PS1_RA_REMOVE_PREVIOUS), 0, NULL);
         return;
     }
-    if (pDeviceData->bdmDeviceType == BDM_TYPE_USB && !sbGameRAOff(configSet) && raPopsPrepare(vcdPrefix, pDeviceData->bdmPrefix, vcdFullPath, raModule == 0) < 0) {
+    if (bdmModeTracksRA(itemList->mode) && !sbGameRAOff(configSet) && raPopsPrepare(vcdPrefix, pDeviceData->bdmPrefix, vcdFullPath, raModule == 0) < 0) {
         host::ui().msgBox(_l(_STR_PS1_RA_PREPARE_FAILED), 0, NULL);
         return;
     }
@@ -1029,7 +1029,7 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     RaPatchLaunch patch(pDeviceData->bdmPrefix, game->startup, configSet, localIso ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(pDeviceData->bdmPrefix, game->startup);
-    sbSettleNetPad(configSet, &settings->common, modeSupportsRa);
+    sbSettleNetPad(configSet, modeSupportsRa);
 #endif
     if ((result = sbLoadCheats(pDeviceData->bdmPrefix, game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does

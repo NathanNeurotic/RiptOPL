@@ -498,6 +498,13 @@ int main(void) {
     # use the VCD filename; only the RA watch files use the P key.
     header = re.sub(r'^#include.*$', '', (root/'include/rabadge.h').read_text(), flags=re.M)
     badge_source = re.sub(r'^#include.*$', '', (root/'src/sources/rabadge.cpp').read_text(), flags=re.M)
+    bdm_h = (root/'include/bdmsupport.h').read_text()
+    tracks_at = bdm_h.index('static inline int bdmModeTracksRA(')
+    tracks_ra = bdm_h[tracks_at:bdm_h.index('\n}', tracks_at) + 2]
+    bdm_launch = (root/'src/sources/bdmlaunch.cpp').read_text()
+    menusys = (root/'src/ui/menusys.cpp').read_text()
+    assert 'bdmModeTracksRA(itemList->mode)' in bdm_launch
+    assert menusys.count('bdmModeTracksRA(') >= 3
     run('badge_ps1', r'''
 /* constexpr: compiled as C++, like the source */
 #include <assert.h>
@@ -560,7 +567,12 @@ static const char *vcdDisplayNameForRow(item_list_t *x,int i,const char *text) {
 }
 static int favGetItemKind(int i){(void)i;return favkind;}
 static int favGetItemSourceMode(int i){(void)i;return favmode;}
-static int bdmModeIsUSB(int m){return m==0;}
+#define BDM_MODE 0
+#define BDM_MODE_LAST 7
+static int pccf_mode=-1, udpbd_mode=-1;
+static int bdmModeIsPCCF(int m){return m==pccf_mode;}
+static int bdmModeIsUDPBD(int m){return m==udpbd_mode;}
+''' + tracks_ra + r'''
 static int smb_connected=1;
 static int ethIsSMBShareConnected(void){return smb_connected;}
 static int raVcdWatchKey(const char *p,char *out,int sz) {
@@ -618,7 +630,20 @@ int main(void) {
     favkind=2; /* Ember CUE cannot be tracked by the POPStarter bridge. */
     raBadgeRefresh(&favorite,1);
     assert(raBadgeText(&favorite,0)==NULL);
-    favkind=FAV_KIND_VCD;favmode=5; /* A VCD favourite from a non-USB device. */
+    /* Non-USB block devices POPStarter reads (MX4SIO, iLink, exFAT HDD) get badges; CF, UDPBD and non-BDM do not. */
+    item_list_t mx4sio={1};
+    raBadgeRefresh(&mx4sio,1);
+    assert(raBadgeText(&mx4sio,0) && !strcmp(raBadgeText(&mx4sio,0),"RA First"));
+    favkind=FAV_KIND_VCD;favmode=1;
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
+    pccf_mode=2;favmode=2;
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0)==NULL);
+    pccf_mode=-1;udpbd_mode=3;favmode=3;
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0)==NULL);
+    udpbd_mode=-1;favmode=8; /* outside BDM_MODE..BDM_MODE_LAST */
     raBadgeRefresh(&favorite,1);
     assert(raBadgeText(&favorite,0)==NULL);
     favmode=0;

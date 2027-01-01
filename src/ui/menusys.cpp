@@ -1805,8 +1805,7 @@ void menuReinitMainMenu(void)
 #ifdef RETROACHIEVEMENTS
 static bool menuPatchSource(int mode)
 {
-    return mode == HDD_MODE || isMmceMode(mode) ||
-           (mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeIsPCCF(mode) && !bdmModeIsUDPBD(mode));
+    return mode == HDD_MODE || isMmceMode(mode) || mode == UDPFS_MODE || bdmModeTracksRA(mode);
 }
 #endif
 
@@ -4694,7 +4693,7 @@ static void menuCheckSelectedGameSupportLocked(void)
         }
     }
     if (rowView == LIB_VIEW_PS1) {
-        /* PS1 rows never reach ee_core. A USB VCD carries its own telemetry module into
+        /* PS1 rows never reach ee_core. A tracked BDM VCD carries its own telemetry module into
            POPStarter (rapopslaunch.cpp); Ember rows and other devices are untracked. */
         item_list_t ownerView;
         item_list_t *owner = support->mode == FAV_MODE ? gFavSupport.ownerView(gid, &ownerView) : support;
@@ -4712,7 +4711,7 @@ static void menuCheckSelectedGameSupportLocked(void)
             }
         } else if (gsOf(support)->hasGame())
             g = (base_game_info_t *)gsOf(support)->game(support, gid);
-        if (owner != NULL && bdmModeIsUSB(owner->mode) && g && g->name[0] && prefix && !strcasecmp(g->extension, ".VCD")) {
+        if (owner != NULL && bdmModeTracksRA(owner->mode) && g && g->name[0] && prefix && !strcasecmp(g->extension, ".VCD")) {
             if (sbHashGameDeferred(prefix, g->name, g->extension, g->startup, g->format))
                 guiShowRANotice(_l(_STR_RA_CHECKING_IMAGE), NULL);
             else
@@ -4800,7 +4799,7 @@ static void menuPatchSelectedGame()
         guiShowRANotice(_l(_STR_RA_PATCH_UNAVAILABLE), NULL);
 }
 
-// A USB VCD's set, from the PS1 menu (or a VCD favourite). Other PS1 rows cannot be tracked.
+// A tracked BDM VCD's set, from the PS1 menu (or a VCD favourite). Other PS1 rows cannot be tracked.
 // Under guiLock, as menuCheckSelectedGameSupportLocked.
 static void menuOpenSelectedVcdAchievementsLocked(void)
 {
@@ -4813,7 +4812,7 @@ static void menuOpenSelectedVcdAchievementsLocked(void)
     const char *colon = prefix ? strchr(prefix, ':') : NULL;
     char path[256], root[64];
 
-    if (owner == NULL || !bdmModeIsUSB(owner->mode) || colon == NULL || name == NULL || !name[0] ||
+    if (owner == NULL || !bdmModeTracksRA(owner->mode) || colon == NULL || name == NULL || !name[0] ||
         menuSelectedRowView(support) != LIB_VIEW_PS1 || (support->mode == FAV_MODE && favGetItemKind(gid) != FAV_KIND_VCD) ||
         snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
         !vcdBuildGamePath(root, name, vcdLaunchGameFolder(owner, root, name), ".VCD", path, sizeof(path))) {

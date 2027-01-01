@@ -417,8 +417,8 @@ int main()
     fakeClockMs = 1200;
     padMenuTake("RAJ1 0000000a 4000 80808080", 27); /* older seq rejected, gPadSeen unchanged */
     assert(gPadSeq == 11 && gPadSeen == 1000 && raNetPadMenuButtons() == 0);
-    padMenuTake("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq rejected */
-    assert(gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 0000000b 4000 80808080", 27); /* repeated seq refreshes freshness for held buttons */
+    assert(gPadSeq == 11 && gPadSeen == 1200 && raNetPadMenuButtons() == 0x4000);
     padMenuTake("RAJ1 7fffffff 4000 80808080", 27);
     padMenuTake("RAJ1 80000000 4000 80808080", 27);
     padMenuTake("RAJ1 ffffffff 4000 80808080", 27);
