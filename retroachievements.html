@@ -327,11 +327,15 @@ path. Disc boot, telemetry across game IOP resets and the IGR return path still 
 </tr>
 <tr>
 <td>Neutrino core (<code>$CoreLoader</code>)</td>
-<td>RA kit's NULD (formerly ORBIT) runtime only (below); <strong>hardware-tested over UDPFS Files</strong> (#850). Other Neutrino launch paths remain unverified.</td>
+<td>RA kit's NULD (formerly ORBIT) runtime only (below); <strong>hardware-tested over UDPFS Files and from USB</strong>. Other Neutrino launch paths remain unverified.</td>
 </tr>
 <tr>
 <td>UDPFS Files → NULD</td>
-<td>Default core; <strong>hardware-tested</strong> on SCPH-90010 with Persona 3 FES (SLUS_216.21 undub), xeRAbora v2.5.0: LIVE showed the console and set active; 2,712 snapshots, 2 skipped (#850). The report does not confirm an achievement unlock or gold overlay.</td>
+<td>Default core; <strong>hardware-tested</strong> on SCPH-90010 with Persona 3 FES (SLUS_216.21 undub), xeRAbora v2.5.0: LIVE showed the console and set active; 2,712 snapshots, 2 skipped (#850). v1.9.0-beta5 on SCPH-39001 with Jackie Chan Adventures (SCES_524.12) and a test listener in place of xeRAbora: 193,113 snapshots in 64 minutes, 211 frames missing. The current runtime (v1.9.0-beta6), same console, game and listener: 23,200 snapshots in 8 minutes, 6 missing; the listener's test unlock reached the agent. An unlock with xeRAbora itself has not been confirmed.</td>
+</tr>
+<tr>
+<td>USB → NULD</td>
+<td><strong>hardware-tested</strong> with v1.9.0-beta6 on SCPH-39001 with Kingdom Hearts (SLUS_203.70) and the same test listener: 33,020 snapshots in 9 minutes, none missing; the test unlock reached the agent. The game froze in its opening film because the USB drive stopped answering; that happens without tracking and on the OPL core as well.</td>
 </tr>
 <tr>
 <td>UDPFS Image → NULD</td>
@@ -359,14 +363,16 @@ path. Disc boot, telemetry across game IOP resets and the IGR return path still 
 ee_core has nothing to take a snapshot from. The RA kit's Neutrino carries its own agent (below), and a USB
 VCD carries its own reader into POPStarter (see <a href="#ps1-through-usb-popstarter">PS1 through USB POPStarter</a>).</p>
 <h3 id="neutrino-in-the-ra-edition">Neutrino in the RA edition</h3>
-<p>The <a href="https://retroachievements.org/">RetroAchievements</a> kit's <code>neutrino/</code> is <strong><a href="https://github.com/danielnuld/nuld/releases/tag/v1.5.2">ORBIT (now NULD) v1.5.2</a></strong>'s
+<p>The <a href="https://retroachievements.org/">RetroAchievements</a> kit's <code>neutrino/</code> is <strong><a href="https://github.com/NathanNeurotic/nuld/releases/tag/neutrino-1.9.0-beta6">NULD (formerly ORBIT) neutrino-1.9.0-beta6</a></strong>, the
 RA-Neutrino by <strong>Daniel / <a href="https://github.com/danielnuld">danielnuld</a></strong>, based on <a href="https://github.com/ps2max32/neutrino">Neutrino</a> by <strong><a href="https://github.com/rickgaiser">Maximus32</a></strong>, with an achievement agent
 (<code>raagent.irx</code>) that speaks <strong><a href="https://github.com/hacan359">hacan359</a> / <a href="https://github.com/hacan359/xerabora">xeRAbora</a></strong>'s protocol. Its AFL-3.0 licence, source commit and
 archive SHA-256 ship beside it (<code>neutrino/ORBIT-RA.json</code>). Standard kits keep ordinary upstream Neutrino,
 and an ELF-only update does not install this runtime: copy the RA kit's whole <code>neutrino/</code> folder.
-<code>neutrino/RA-EDITION-NEUTRINO.txt</code> labels it. ORBIT is built on Neutrino <strong>7be8de2</strong>, a development
-version between v1.8.0 and v1.9.0, so every Neutrino launch in the RA edition lacks later upstream changes. Cheats work, and
-its in-game reset is switched on by RiptOPL (<a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/IGR.md">IGR.md</a>). RiptOPL keeps NULD's
+<code>neutrino/RA-EDITION-NEUTRINO.txt</code> labels it and names the Neutrino it is built on. Up to RiptOPL 1.0.9 the kits
+had NULD's own releases, last v1.5.2, which are built on a development version after v1.8.0. Newer kits are on
+v1.9.0-beta6, with a build of NULD's source that includes <a href="https://github.com/danielnuld/nuld/pull/93">NULD pull request 93</a>.
+NULD's own releases stopped using xeRAbora with v1.6.
+Cheats work, and its in-game reset is switched on by RiptOPL (<a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/IGR.md">IGR.md</a>). RiptOPL keeps NULD's
 i.LINK pair and builds a modified <code>raagent.irx</code> from the sources linked in <code>ORBIT-RA.txt</code>.</p>
 <p>For xeRAbora, RiptOPL passes the saved watch list's validated image hash to the agent as
 <code>hash=&lt;32 hex digits&gt;</code>. The agent sends <code>RAI1 &lt;serial&gt; &lt;hash&gt;</code> with the first coherent snapshot and
@@ -390,7 +396,8 @@ console unlock cards, and remote reset is not provided by this runtime</strong>;
 NULD v1.2.14 can show an unlock box and pause the game for about 2.5 s when the client sends <code>RAU1</code>; RiptOPL
 hands over no titles for it, and client support for <code>RAU1</code> is unverified. <strong>The <code>RAU1</code> unlock-box/pause
 behavior remains untested on hardware.</strong> The base NULD telemetry path is hardware-confirmed over UDPFS Files
-in #850; see the launch-path table above.</p>
+(#850) and from USB; see the launch-path table above. HD Loader, SMB and NFS games start on Neutrino without achievements, and
+RiptOPL says so; the OPL core tracks them (for SMB and NFS read the next section first).</p>
 <h3 id="do-not-expect-a-game-with-achievements-to-run-from-a-network-share">Do not expect a game with achievements to run from a network share</h3>
 <p>A game that streams its own disc over the NIC is competing with telemetry for that NIC. This build no
 longer <em>reads</em> from the network in play on such a launch — <code>raudp</code> stops walking the SMAP receive ring
@@ -714,7 +721,7 @@ switching between RA and a standard edition needs no clean step. See
 <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/ROLLING_RELEASE.md">release channels and packaging</a> for packaging.</p>
 <p>The <code>rolling-ra</code> channel publishes the kit as <strong><code>RIPTOPL-RetroAchievements-&lt;version&gt;.zip</code></strong>, built to the same
 shape as the standard kit: <code>POPS/</code>, <code>EMBER/</code>, <code>neutrino/</code> (here the
-<a href="https://github.com/danielnuld/nuld/releases/tag/v1.5.2">NULD (formerly ORBIT) Neutrino RA runtime v1.5.2</a>, see
+<a href="https://github.com/NathanNeurotic/nuld/releases/tag/neutrino-1.9.0-beta6">NULD (formerly ORBIT) Neutrino RA runtime neutrino-1.9.0-beta6</a>, see
 <a href="#neutrino-in-the-ra-edition">Neutrino in the RA edition</a>) and the PC-tool shortcuts, with
 <code>APPS/APP_RIPTOPL-RA/RIPTOPL-RA.ELF</code>, matching <code>ART/RIPTOPL-RA.ELF_*.png</code> artwork, and
 <code>APP_RIPTOPL-RA.psu</code>. The PSU contains only the direct files of <code>APP_RIPTOPL-RA</code>; import it with a
