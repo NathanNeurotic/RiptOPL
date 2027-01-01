@@ -169,7 +169,8 @@ Rows of a protocol appear only while that protocol is selected. See [HTTP.md](HT
 | IP Address, Mask, Gateway, DNS Server | The console's static address. UDPFS and UDPBD also use it when the router does not answer. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
 
 With DHCP, RiptOPL asks the router once, when UDPFS or UDPBD starts for the first time. If it does not answer within a
-few seconds, RiptOPL uses the static address and says so. Games and Neutrino get the same address as a fixed one. It
+few seconds, RiptOPL uses the static address and says so. Games and Neutrino get the same address as a fixed one.
+Neutrino's folder must be writable so its `ip=` can be updated; on write-protected media it keeps the old one. It
 stays the same until you restart RiptOPL and is not renewed: to play for longer than your router lends an address (often
 a day), reserve one for the PS2 in the router or use Static. POPSTARTER reads its own address from the memory card; if
 that one is from another network, RiptOPL asks whether to use its own there
