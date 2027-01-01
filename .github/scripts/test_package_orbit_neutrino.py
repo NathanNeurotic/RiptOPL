@@ -121,7 +121,7 @@ class OrbitStagingTests(unittest.TestCase):
             self.assertFalse(self.destination.exists())
 
     def test_pin_is_well_formed(self):
-        # NULD Neutrino RA Watch moves the pin by itself, so check its shape rather than one release.
+        # Its shape rather than one release, so moving the pin needs no change here.
         self.assertEqual(self.pin["repository"], "danielnuld/nuld")
         self.assertRegex(self.pin["tag"], r"^v\d+(\.\d+)*$")
         self.assertEqual(self.pin["asset"], "NULD-" + self.pin["tag"] + ".zip")

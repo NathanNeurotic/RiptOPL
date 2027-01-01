@@ -74,7 +74,7 @@ jobs:
           popstarter = "https://www.psx-place.com/resources/popstarter.683/"
           neutrino = "https://github.com/ps2max32/neutrino"
           psumanager = "https://git.techwritescode.dev/techwritescode/PSUManager"
-          # The RA kits' pinned NULD release (NULD Neutrino RA Watch moves the pin).
+          # The RA kits' pinned NULD release.
           _pin = __import__("json").loads(Path("third_party/orbit-neutrino/release.json").read_text(encoding="utf-8"))
           nuld = f"https://github.com/{_pin['repository']}/releases/tag/{_pin['tag']}"
           badge = "[![CI](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/ps2build.yml/badge.svg?branch=rebuild/main)](https://github.com/NathanNeurotic/RiptOPL/actions/workflows/ps2build.yml)"
