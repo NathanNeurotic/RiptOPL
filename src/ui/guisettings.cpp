@@ -2320,6 +2320,7 @@ static int guiShowControllerConfig(void)
     diaSetEnum(diaControllerConfig, CFG_YSENSITIVITY, sensitivity);
 
     diaSetInt(diaControllerConfig, UICFG_SCROLL, gScrollSpeed);
+    diaSetInt(diaControllerConfig, CFG_LETTER_MENU_SPEED, gLetterMenuSpeed);
     diaSetInt(diaControllerConfig, CFG_LETTER_MENU_STAYS, gLetterMenuStays);
     diaSetInt(diaControllerConfig, CFG_SELECTBUTTON, gSelectButton == KEY_CIRCLE ? 0 : 1);
     diaSetInt(diaControllerConfig, CFG_XSENSITIVITY, gXSensitivity);
@@ -2332,6 +2333,7 @@ reshow_controller:
     result = diaExecuteDialog(diaControllerConfig, -1, 1, NULL);
     if (result) {
         diaGetInt(diaControllerConfig, UICFG_SCROLL, &gScrollSpeed);
+        diaGetInt(diaControllerConfig, CFG_LETTER_MENU_SPEED, &gLetterMenuSpeed);
         diaGetInt(diaControllerConfig, CFG_LETTER_MENU_STAYS, &gLetterMenuStays);
         diaGetInt(diaControllerConfig, CFG_XSENSITIVITY, &gXSensitivity);
         diaGetInt(diaControllerConfig, CFG_YSENSITIVITY, &gYSensitivity);
@@ -3113,6 +3115,24 @@ reshow_sources:
     return gSettingsShell.pageResult(result);
 }
 
+// 720p and 1080i are 16:9 whatever Widescreen says: its row shows On there, locked, and gets its own value back with
+// the next 4:3 mode. Returns 1 while the row is the user's to set.
+static int displayWideRow(struct UIItem *ui)
+{
+    static decltype(UIItem::intvalue) own;
+    struct UIItem *row = diaFindByID(ui, UICFG_WIDESCREEN);
+    int vmode = gVMode;
+    diaGetInt(ui, UICFG_VMODE, &vmode);
+    const int settable = !rmVModeIsWide(vmode);
+    if (row->enabled && !settable) {
+        own = row->intvalue;
+        row->intvalue.current = 1;
+        row->intvalue.def = own.current == own.def; // locked, it counts as changed when its own value is
+    } else if (!row->enabled && settable)
+        row->intvalue = own;
+    return row->enabled = settable;
+}
+
 static int guiSettingsDisplayUpdater(int modified)
 {
     int temp, x, y;
@@ -3120,8 +3140,6 @@ static int guiSettingsDisplayUpdater(int modified)
 
     if (!modified)
         return 0;
-
-    gSettingsShell.markSavePending();
 
     diaGetInt(activeDialog, UICFG_XOFF, &x);
     diaGetInt(activeDialog, UICFG_YOFF, &y);
@@ -3136,8 +3154,7 @@ static int guiSettingsDisplayUpdater(int modified)
         rmSetOverscan(gOverscan);
         guiUpdateScreenScale();
     }
-    diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp);
-    if (temp != gWideScreen) {
+    if (displayWideRow(activeDialog) && diaGetInt(activeDialog, UICFG_WIDESCREEN, &temp) && temp != gWideScreen) {
         gWideScreen = temp;
         rmSetAspectRatio(rmIsWideDisplay() ? RM_ARATIO_16_9 : RM_ARATIO_4_3);
         guiUpdateScreenScale();
@@ -3193,6 +3210,7 @@ static int guiSettingsShowInterface(void)
     diaSetInt(ui, UICFG_GAME_TYPE_LABELS, gGameTypeLabels);
     diaSetInt(ui, UICFG_VMODE, gVMode);
     diaSetInt(ui, UICFG_WIDESCREEN, gWideScreen);
+    displayWideRow(ui);
     // diaSetEnum retains the labels and their pointer array while the page is open.
     static char fontSizeLabels[FONT_SIZE_COUNT][8];
     static const char *fontSizeNames[FONT_SIZE_COUNT + 1];
@@ -3240,7 +3258,8 @@ static int guiSettingsShowInterface(void)
         diaGetInt(ui, UICFG_CRT_FILTER, &gCrtFilter);   // the same
         const int allGamesChanged = guiReadLibraryPicker(ui);
         diaGetInt(ui, UICFG_VMODE, &gVMode);
-        diaGetInt(ui, UICFG_WIDESCREEN, &gWideScreen);
+        if (displayWideRow(ui))
+            diaGetInt(ui, UICFG_WIDESCREEN, &gWideScreen);
         int fontSizeIndex = fntFontSizeIndex(gFontSize);
         diaGetInt(ui, UICFG_FONT_SIZE, &fontSizeIndex);
         gFontSize = fntFontSizePercentFromIndex(fontSizeIndex);
@@ -3295,10 +3314,10 @@ static int guiSettingsThemeUpdater(int modified)
 {
     if (modified) {
         struct UIItem *ui = gSettingsShell.activeDialog();
-        gSettingsShell.markSavePending();
         diaGetInt(ui, UICFG_GLYPH_SET, &gGlyphSet);
         // Selection: one of Colored, Cursor and Highlight always stays on. Turning off the last one
-        // (one press toggles one row, so sSelShown holds only that row) turns it straight back on.
+        // (one press toggles one row, so sSelShown holds only that row) turns it straight back on, and the row
+        // keeps the value it opened with: the page compares the two when it closes.
         int sel = 0;
         for (int i = 0; i < 3; i++) {
             int on = 0;
@@ -3308,7 +3327,7 @@ static int guiSettingsThemeUpdater(int modified)
         if (sel == 0) {
             for (int i = 0; i < 3; i++)
                 if (sSelShown & (1 << i))
-                    diaSetInt(ui, UICFG_SEL_COLOR + i, 1);
+                    diaFindByID(ui, UICFG_SEL_COLOR + i)->intvalue.current = 1;
         } else
             sSelShown = sel;
     }

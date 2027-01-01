@@ -1805,6 +1805,9 @@ static int thmLoad(const char *themePath)
 
         thmLoadResource(&newT->textures[L1_ICON], L1_ICON, themePath, GS_PSM_CT32, newT->useDefault);
         thmLoadResource(&newT->textures[R1_ICON], R1_ICON, themePath, GS_PSM_CT32, newT->useDefault);
+#ifdef RETROACHIEVEMENTS
+        thmLoadResource(&newT->textures[RA_MARK], RA_MARK, themePath, GS_PSM_CT32, 1);
+#endif
 
         if (thmGlyphSetFor(newT->glyphSetDef) != GLYPH_SET_THEME)
             thmGlyphSetLoad(newT, thmGlyphSetFor(newT->glyphSetDef), 0); // never drawn yet: no VRAM to drop

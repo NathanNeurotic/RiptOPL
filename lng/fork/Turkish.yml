@@ -1181,3 +1181,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Neutrino v1.9.0-beta6+ içinde oyunun DEV9'dan (HDD ve ağ) neyi görebileceğini denetler. Varsayılan: gizle (veya sanal bir HDD ile paylaş). Paylaş: dahili bir HDD oyununun ağı veya ağ oyununun HDD'yi kullanmasına izin verir. Çevrimiçi: bir UDPFS oyunu çevrimiçi de oynayabilir; masoodskio'nun Neutrino sürümü gerekir, diğerleri hatayla durur."
   LETTER_MENU_STAYS: "Harf Menüsü Açık Kalsın"
   HINT_LETTER_MENU_STAYS: "Harf seçmek için L1, R1, Sol veya Sağ kullanın. Onayla o harfe atlar. İptal menüyü kapatır."
+  LETTER_MENU_SPEED: "Harf Menüsü Hızı"
+  HINT_LETTER_MENU_SPEED: "Bir tuşu basılı tuttuğunuzda saniyedeki harf sayısı."

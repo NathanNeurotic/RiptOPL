@@ -1012,6 +1012,9 @@ place a SaveIcon; custom PSBBN Flow themes can add the element.
   fill the wider screen naturally.
   To place elements differently in 16:9, give them `_hd` keys or set `hd_autofit=1` (see
   [SD and HD layouts](#sd-and-hd-layouts-_sd--_hd--this-fork)).
+- A game's cover (`ItemCover`, `Coverflow`, `Grid`) without an `overlay` keeps its own shape inside
+  `width` x `height`. A case, and a crop by **Cover Shape** or **Cover Art**, fill the box, and so
+  does the `default` picture of a game without a cover.
 - Negative `x`/`y` and `POS_MID`/`DIM_INF` let you anchor to edges/center without hardcoding
   resolution-specific numbers.
 

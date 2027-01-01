@@ -178,6 +178,9 @@ int rmUse16BitArt(void);
 /** 1 when the screen is 16:9: the Widescreen setting is on, or the video mode is natively 16:9 (720p, 1080i) */
 int rmIsWideDisplay(void);
 
+/** 1 when the video mode (a gVMode value) is natively 16:9: 720p, 1080i */
+int rmVModeIsWide(int vmode);
+
 /** Widescreen scaling */
 int rmWideScale(int x);
 

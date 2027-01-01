@@ -1104,3 +1104,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Controla o que ve o xogo de DEV9 (HDD e rede) en Neutrino v1.9.0-beta6+. Por defecto: agochar (ou compartir cun HDD virtual). Compartir: permite que un xogo de HDD interno use a rede, ou que un xogo de rede use o HDD. En liña: un xogo UDPFS tamén pode xogar en liña; require o Neutrino de masoodskio, os demais detéñense cun erro."
   LETTER_MENU_STAYS: "Manter o menú de letras aberto"
   HINT_LETTER_MENU_STAYS: "Use L1, R1, Esquerda ou Dereita para elixir unha letra. Aceptar salta a ela. Cancelar pecha o menú."
+  LETTER_MENU_SPEED: "Velocidade do menú de letras"
+  HINT_LETTER_MENU_SPEED: "Letras por segundo mentres mantén un botón."

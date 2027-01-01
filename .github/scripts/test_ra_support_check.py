@@ -40,3 +40,8 @@ print("PASS: POPStarter rows have the RA entries; Ember rows do not")
 ask = body(ranet, "int Ranet::askPc(")
 assert "_STR_RA_WL_NOT_SAVED" in ask and "- label: RA_WL_NOT_SAVED" in base
 print("PASS: an unsaved watch list is reported")
+
+# The trophy on a cover: drawn from a picture that has to be loaded with the theme's others.
+themes = (ROOT / "src/gfx/themes.cpp").read_text(encoding="utf-8")
+assert "thmLoadResource(&newT->textures[RA_MARK], RA_MARK," in body(themes, "static int thmLoad(")
+print("PASS: the trophy's picture is loaded")

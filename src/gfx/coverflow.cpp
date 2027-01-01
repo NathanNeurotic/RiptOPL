@@ -267,6 +267,8 @@ static void drawCoverFlow(struct menu_list *menu, struct submenu_list *item, con
         // cover's center, so nothing moves there.
         int pageW = (elem->width > 0) ? elem->width : csw;
         int pageDrawH = ((elem->height > 0) ? elem->height : csh) * drawW / pageW;
+        if (hasArt)
+            thmCoverFit(menu, covers[i], coverElem, texture, &drawW, &drawH); // on the same floor line
         int posY = elem->posY + (pageDrawH - drawH) / 2 + recenterY * drawH / csh;
 
         // Dim Side Covers darkens the colour and keeps the cover opaque. Half alpha let the page behind

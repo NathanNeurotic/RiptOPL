@@ -1186,3 +1186,5 @@ translations:
   HINT_NARGS_DEV9_ONLINE: "Kontrollálja, hogy a játék mit lát a DEV9-ből (HDD és hálózat) a Neutrino v1.9.0-beta6+-ban. Alapértelmezett: elrejtés (vagy megosztás egy virtuális HDD-vel). Megosztás: lehetővé teszi, hogy belső HDD játék használja a hálózatot, vagy hálózatos játék a HDD-t. Online: egy UDPFS játék online is játszható; masoodskio Neutrinója kell hozzá, a többi hibával leáll."
   LETTER_MENU_STAYS: "Betűmenü nyitva marad"
   HINT_LETTER_MENU_STAYS: "Használd az L1, R1, Balra vagy Jobbra gombot betű választásához. Az OK odaugrik. A Vissza bezárja a menüt."
+  LETTER_MENU_SPEED: "Betűmenü sebessége"
+  HINT_LETTER_MENU_SPEED: "Betűk száma másodpercenként, amikor nyomva tartasz egy gombot."

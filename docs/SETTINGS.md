@@ -203,7 +203,7 @@ protocol pick retain their previous SMB fallback.
 | Row | What it does | Key |
 | --- | --- | --- |
 | Video Mode | The menu's video mode (not the games'; that is GSM Defaults on PS2 Games → Starting). | `vmode` |
-| Widescreen | 16:9 menu. | `wide_screen` |
+| Widescreen | 16:9 menu. 720p and 1080i are always 16:9: there the row shows On and is locked, and your setting stays as it is. | `wide_screen` |
 | H-POS, V-POS | Moves the picture (kept per video mode). | `xoff`, `yoff` |
 | Overscan | Shrinks the picture to fit the TV. | `overscan` |
 | CRT Filter | Off by default. On draws scanlines over the menu for a CRT look on flat screens. Games are never filtered. | `crt_filter` |
@@ -346,7 +346,8 @@ setting. RiptOPL writes only what you changed to Ember's `settings.txt`, at the 
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| Scrolling Speed | How fast the menu scrolls while a direction is held, and how fast the [letter menu](CONTROLS.md#the-letter-menu) runs. | `scrolling` |
+| Scrolling Speed | How fast the menu scrolls while a direction is held. | `scrolling` |
+| Letter Menu Speed | How many letters a second the [letter menu](CONTROLS.md#the-letter-menu) runs through while a button is held: 1 to 20, and 3 to start with. | `letter_menu_speed` |
 | Letter Menu Stays Open | Keep the letter menu open when you release L1 or R1. Use L1, R1, Left or Right to choose a letter. Confirm jumps to it and Cancel closes the menu. Off by default. | `letter_menu_stays` |
 | Select Button | Swaps Cross and Circle. | `swap_select_btn` |
 | Analog X-Axis Sensitivity, Analog Y-Axis Sensitivity | How easily the left stick moves the cursor. Off ignores that direction of the stick. | `x_sensitivity`, `y_sensitivity` |

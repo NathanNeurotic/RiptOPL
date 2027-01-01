@@ -328,6 +328,7 @@ int gPadMacroSource;
 int gPadMacroSettings;
 #endif
 int gScrollSpeed;
+int gLetterMenuSpeed;
 int gLetterMenuStays;
 char gExitPath[256];
 int gExitMenu; // EXIT_MENU_*: where the main menu's Exit goes
