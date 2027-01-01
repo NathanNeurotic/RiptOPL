@@ -258,6 +258,9 @@ Contributor:
     bounds and FastIO DMA bugs (#947, #948) and followed up with reports on VMC creation,
     card geometry and in-game I/O (#962-#970).
 
+  - RomuaIdo - fixed 8BitDo 2.4G XInput wireless dongle detection by reading USB string
+    descriptors before `SET_CONFIGURATION` in `ds34usb` and `pademu` (PR #997).
+
 SDK and toolchain:
 
   - RiptOPL is built with the ps2build SDK and toolchain by techwritescode.
@@ -435,3 +438,4 @@ row has no confirmed public profile):
   Joivsami             https://github.com/Joivsami
   masoodskio           https://github.com/masoodskio
   Rob1ts               https://github.com/Rob1ts
+  RomuaIdo             https://github.com/RomuaIdo
