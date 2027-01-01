@@ -7,7 +7,8 @@ error behavior. Neither timeout, EOF nor UDP receives grant TCP credit.
 
 Before it waits, a TCP receive confirms what has come in so far: some servers
 send the rest of their answer only after that, and the stack would hold the
-confirmation back for up to 160 ms. One that finds no memory is still owed.
+confirmation back for up to 160 ms. One that finds no memory goes out at a later
+tick of the stack's timer.
 """
 from pathlib import Path
 import os
@@ -17,6 +18,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 API = (ROOT / "modules/network/SMSTCPIP/api_lib.c").read_text(encoding="utf-8")
 CORE = (ROOT / "modules/network/SMSTCPIP/tcpip.c").read_text(encoding="utf-8")
+TCP = (ROOT / "modules/network/SMSTCPIP/tcp.c").read_text(encoding="utf-8")
 OUT = (ROOT / "modules/network/SMSTCPIP/tcp_out.c").read_text(encoding="utf-8")
 
 
@@ -82,7 +84,7 @@ typedef uint32_t u32_t;
 struct pbuf { u16_t tot_len; void *payload; };
 struct tcp_hdr { u32_t seqno, ackno; u16_t src, dest, wnd, urgp, chksum; };
 struct tcp_seg { struct tcp_hdr *tcphdr; u32_t len; };
-struct tcp_pcb { int state, flags; u32_t lastack, snd_nxt, rcv_nxt; u16_t local_port, remote_port, rcv_wnd; };
+struct tcp_pcb { struct tcp_pcb *next; int state, flags; u32_t lastack, snd_nxt, rcv_nxt; u16_t local_port, remote_port, rcv_wnd; };
 struct netbuf { struct pbuf *p, *ptr; u16_t fromport; void *fromaddr; };
 struct netconn {
     int recvmbox, err, type, recv_timeout, recv_timedout;
@@ -96,7 +98,7 @@ struct api_msg {
 };
 
 static struct pbuf packet;
-static struct tcp_pcb pcb;
+static struct tcp_pcb pcb, *tcp_active_pcbs = &pcb;
 static struct netconn conn;
 static struct netbuf udpbuf;
 static void *queued;
@@ -244,8 +246,13 @@ int main(void)
         assert(confirmations(1460, TF_ACK_DELAY, i) == 0); /* no wait: the stack's own rhythm */
         no_memory = 1;
         assert(confirmations(0, TF_ACK_DELAY, i) == 0);
-        assert(pcb.flags & TF_ACK_DELAY); /* still owed: the 160 ms timer looks for this flag */
+        LOCK_TCPIP_CORE();
+        tcp_fasttmr(); /* the next tick: still no memory */
+        assert(confirmed == 0);
         no_memory = 0;
+        tcp_fasttmr(); /* late, but not lost */
+        assert(confirmed == 1 && pcb.flags == 0);
+        UNLOCK_TCPIP_CORE();
     }
     assert(!locked && netbuf_allocs == netbuf_frees);
     puts("SMSTCPIP TCP receive credit: PASS");
@@ -263,7 +270,7 @@ function = """int tcp_output(struct tcp_pcb *pcb)
     """ + extract(OUT, "if (pcb->flags & TF_ACK_NOW &&") + """
     return ERR_OK;
 }
-""" + extract(API, "struct netbuf *\nnetconn_recv(struct netconn *conn)")
+""" + extract(TCP, "void tcp_fasttmr(void)") + "\n" + extract(API, "struct netbuf *\nnetconn_recv(struct netconn *conn)")
 with tempfile.TemporaryDirectory(prefix="riptopl-recv-credit-") as temp:
     source = Path(temp) / "test.c"
     binary = Path(temp) / "test"
