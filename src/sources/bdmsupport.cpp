@@ -878,6 +878,8 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
     int result = -1;
     u64 start;
 
+    if (gNetAdapter == NET_ADAPTER_USB_RNDIS)
+        return 0;
     if (protocol != NET_BOOT_UDPBD && protocol != NET_BOOT_UDPFS)
         return 0;
     if (ethGetModulesLoaded() || udpfsGetModulesLoaded())
@@ -1511,6 +1513,10 @@ void bdmLoadBlockDeviceModules(void)
     // stack (smap registers "SMAP_driver"), so only load when SMB isn't up. dev9 is refcounted (shared
     // with ATA-HDD).
     if (gEnableUDPBD && !udpbdNicClaimed && !ethGetModulesLoaded() && !udpfsGetModulesLoaded()) {
+        if (gNetAdapter == NET_ADAPTER_USB_RNDIS) {
+            LOG("BDMSUPPORT: USB Tethering active -- skipping SMAP UDPBD/UDPFS block chain\n");
+            goto skip_net_bdm;
+        }
         char ipArg[24];
         int networkResult = -1;
         const char *networkStage = gNetBootProtocol == NET_BOOT_UDPFS ? "UDPFS-BD chain" : "UDPBD";
@@ -1568,6 +1574,7 @@ void bdmLoadBlockDeviceModules(void)
         if (!udpbdNicClaimed)
             sysShutdownDev9();
     }
+skip_net_bdm:;
 
     int modsNow = iUSBModLoaded + iLinkModLoaded + mx4sioModLoaded + hddModLoaded + udpbdModLoaded + pccfModLoaded;
 

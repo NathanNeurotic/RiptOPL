@@ -107,6 +107,13 @@ void miniDeinit(config_set_t *configSet);
 
 extern char *gBaseMCDir;
 
+enum NET_ADAPTERS {
+    NET_ADAPTER_ETH = 0,
+    NET_ADAPTER_USB_RNDIS = 1,
+
+    NET_ADAPTER_COUNT
+};
+
 enum ETH_OP_MODES {
     ETH_OP_MODE_AUTO = 0,
     ETH_OP_MODE_100M_FDX,
@@ -124,7 +131,8 @@ extern int ps2_gateway[4];
 // The PS2's address for UDPFS and UDPBD: the three above, or with DHCP what the router gave (udpNetIpArg).
 extern const int *udp_ip, *udp_netmask, *udp_gateway;
 extern int ps2_dns[4];
-extern int gETHOpMode; // See ETH_OP_MODES.
+extern int gETHOpMode;  // See ETH_OP_MODES.
+extern int gNetAdapter; // See NET_ADAPTERS.
 extern int gPCShareAddressIsNetBIOS;
 extern int pc_ip[4];
 extern int gPCPort;

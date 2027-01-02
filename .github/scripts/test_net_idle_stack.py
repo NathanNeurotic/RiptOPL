@@ -52,8 +52,10 @@ typedef int32_t s32;
 #define LOG(...) ((void)0)
 #define LITE_HAS_TCPIP 1
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD, NET_PROTO_HTTP, NET_PROTO_NFS };
+enum { NET_ADAPTER_ETH = 0, NET_ADAPTER_USB_RNDIS = 1 };
 enum { ERROR_ETH_MODULE_NETIF_FAILURE = 300, ERROR_ETH_LINK_FAIL, ERROR_ETH_DHCP_FAIL };
 static int gNetworkStartup = 77;
+static int gNetAdapter = NET_ADAPTER_ETH;
 
 /* The saved settings: a fixed address. */
 static int gETHOpMode, ps2_ip_use_dhcp;
@@ -96,6 +98,7 @@ static int NetManIoctl(int, void *, int, void *, int) { return link; }
 static int NetManSetLinkMode(int) { linkModes++; if (linkDropsOnMode) link = 0; return 0; }
 static int NetManInit() { return 0; }
 static void NetManDeinit() {}
+static int NetManSetMainIF(const char *) { return 0; }
 static int HttpInit() { return 0; }
 static void HttpDeinit() {}
 static int HttpIsInitialized() { return 1; }
@@ -105,8 +108,8 @@ static int bdmIsUDPBDLoaded() { return udpbd; }
 static int udpfsGetModulesLoaded() { return udpfs; }
 static int sysInitDev9() { dev9++; return 1; }
 static void sysShutdownDev9() { dev9--; }
-static int netman_irx, smsutils_irx, smap_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
-static int size_netman_irx, size_smsutils_irx, size_smap_irx, size_ps2ip_irx, size_ps2ips_irx, size_httpclient_irx;
+static int netman_irx, smsutils_irx, smap_irx, usbrndis_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
+static int size_netman_irx, size_smsutils_irx, size_smap_irx, size_usbrndis_irx, size_ps2ip_irx, size_ps2ips_irx, size_httpclient_irx;
 static int loaded;
 static void *failing;
 static int sysLoadModuleBuffer(void *module, int, int, void *) { if (module == failing) return -1; loaded++; return 0; }
@@ -147,6 +150,7 @@ static void restart()
 {
     netDeinitModules(NULL);
     gNetworkStartup = 77;
+    gNetAdapter = NET_ADAPTER_ETH;
     gETHOpMode = ETH_OP_MODE_AUTO;
     ps2_ip_use_dhcp = 0;
     link = 1;
@@ -249,9 +253,11 @@ run('restart', r'''
 #include <initializer_list>
 #define LITE_HAS_TCPIP 1
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD, NET_PROTO_HTTP, NET_PROTO_NFS };
+enum { NET_ADAPTER_ETH = 0, NET_ADAPTER_USB_RNDIS = 1 };
 enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
-static int tcpip, stackReady, resident, udpfs, udpbd, gNetworkProtocol, gSMBDialect;
+static int tcpip, stackReady, resident, udpfs, udpbd, gNetworkProtocol, gSMBDialect, gNetAdapter;
 static int ethGetModulesLoaded() { return tcpip; }
+static int netGetLoadedAdapter() { return tcpip ? NET_ADAPTER_ETH : -1; }
 static int netGetStackReady() { return stackReady; }
 static int netGetResidentProtocol() { return resident; }
 static int udpfsGetModulesLoaded() { return udpfs; }

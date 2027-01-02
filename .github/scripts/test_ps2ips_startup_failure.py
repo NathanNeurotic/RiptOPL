@@ -68,9 +68,10 @@ run("cpp", r'''
 #include <initializer_list>
 #define LOG(...) ((void)0)
 enum { NET_PROTO_OFF=0, NET_PROTO_SMB=1, NET_PROTO_HTTP=2, ERROR_ETH_MODULE_NETIF_FAILURE=3 };
-static int gNetworkStartup, dev9 = 1, netman_result, bind_result, bind_calls, http_ready, udp;
-static int netman_irx, smsutils_irx, smap_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
-static int size_netman_irx=1, size_smsutils_irx=1, size_smap_irx=1, size_ps2ip_irx=1, size_ps2ips_irx=1, size_httpclient_irx=1;
+enum { NET_ADAPTER_ETH=0, NET_ADAPTER_USB_RNDIS=1 };
+static int gNetworkStartup, gNetAdapter = NET_ADAPTER_ETH, dev9 = 1, netman_result, bind_result, bind_calls, http_ready, udp;
+static int netman_irx, smsutils_irx, smap_irx, usbrndis_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
+static int size_netman_irx=1, size_smsutils_irx=1, size_smap_irx=1, size_usbrndis_irx=1, size_ps2ip_irx=1, size_ps2ips_irx=1, size_httpclient_irx=1;
 static void *fail_module;
 static int moduleLoads;
 static int sysLoadModuleBuffer(void *p, int, int, void *) { if (p == fail_module) return -400; ++moduleLoads; return 0; }
@@ -79,21 +80,26 @@ static int udpfsGetModulesLoaded() { return 0; }
 static int sysInitDev9() { return dev9; }
 static void sysShutdownDev9() {}
 static int NetManInit() { return netman_result; }
+static int NetManSetMainIF(const char *) { return 0; }
 static int ps2ip_init() { ++bind_calls; return bind_result; }
 static int HttpInit() { return http_ready ? 0 : -1; }
 static int HttpIsInitialized() { return http_ready; }
 struct NetSupport {
     unsigned char modulesLoaded_=0;
     bool resumeOnce_=false;
-    bool netmanIrx_=false, smsutilsIrx_=false, smapIrx_=false, ps2ipIrx_=false, ps2ipsIrx_=false, httpIrx_=false;
-    bool netmanReady_=false, tcpipReady_=false;
+    bool netmanIrx_=false, smsutilsIrx_=false, smapIrx_=false, usbrndisIrx_=false, ps2ipIrx_=false, ps2ipsIrx_=false, httpIrx_=false;
+    bool netmanReady_=false, tcpipReady_=false, tcpipAttempted_=false, dev9Claimed_=false;
     int residentProtocol_=0;
+    int loadedAdapter_=-1;
+    static int netGetNetIFLinkStatus() { return 1; }
     int applyNetifConfig() { return 0; }
     void allowResumeOnce() { resumeOnce_ = true; }
+    bool startNetIf();
+    bool startTcpip();
     bool startStack();
     int loadModules(int protocol);
 };
-''' + function(net, "bool NetSupport::startStack()") + function(net, "int NetSupport::loadModules(int protocol)") + r'''
+''' + function(net, "bool NetSupport::startNetIf()") + function(net, "bool NetSupport::startTcpip()") + function(net, "bool NetSupport::startStack()") + function(net, "int NetSupport::loadModules(int protocol)") + r'''
 int main() {
     for (void *module : {static_cast<void *>(&netman_irx), static_cast<void *>(&smsutils_irx), static_cast<void *>(&smap_irx), static_cast<void *>(&ps2ip_irx), static_cast<void *>(&ps2ips_irx)}) {
         NetSupport net;
@@ -135,6 +141,15 @@ int main() {
     assert(e.loadModules(NET_PROTO_SMB) < 0 && bind_calls==1);
     bind_result=0; e.allowResumeOnce();
     assert(e.loadModules(NET_PROTO_SMB) == 0 && bind_calls==2 && e.tcpipReady_);
+
+    // USB RNDIS: a failed PS2IPS bind is latched until an explicit resume request.
+    gNetAdapter = NET_ADAPTER_USB_RNDIS;
+    NetSupport u; bind_calls=0; bind_result=-1;
+    assert(u.loadModules(NET_PROTO_SMB) < 0 && u.modulesLoaded_ && !u.tcpipReady_ && bind_calls==1);
+    assert(u.loadModules(NET_PROTO_SMB) < 0 && bind_calls==1);
+    bind_result=0; u.allowResumeOnce();
+    assert(u.loadModules(NET_PROTO_SMB) == 0 && bind_calls==2 && u.tcpipReady_);
+    gNetAdapter = NET_ADAPTER_ETH;
 }
 ''')
 

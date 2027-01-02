@@ -37,7 +37,7 @@ struct SourceState
     int defaultDevice;
     int bdmStartMode, hddStartMode, appStartMode, mmceStartMode, favStartMode, liteStartMode, allGames, showHidden;
     int enableUSB, enableILK, enableMX4SIO, enablePCCF, enableDVR, enableBdmHDD;
-    int networkProtocol, netStartMode, netProtocolPick, smbDialect, udpfsAccessMode;
+    int networkProtocol, netStartMode, netProtocolPick, smbDialect, udpfsAccessMode, netAdapter;
     int ethStartMode, enableUDPBD, netBootProtocol;
     int mmceSlot, mmceIgrSlot, mmceEnableGameID, mmceAckWaitCycles, mmceUseAlarms;
     char mmcePrefix[sizeof(gMMCEPrefix)];

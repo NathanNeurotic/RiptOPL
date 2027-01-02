@@ -34,6 +34,12 @@ void netAllowResumeOnce(void);
 // Protocol that first made the shared stack resident; independent of mutable settings.
 int netGetResidentProtocol(void);
 
+// Adapter that made the shared stack resident (-1 if not loaded, else NET_ADAPTER_*).
+int netGetLoadedAdapter(void);
+
+// 1 if the menu network stack claimed a DEV9 reference (Ethernet), 0 for USB RNDIS or unloaded.
+int netClaimedDev9(void);
+
 // Bring the stack up WITHOUT applying the network configuration. Only for a protocol that applies
 // it later as part of its own connect sequence, which is what SMB does. Everything else wants
 // netLoadInitModules().
@@ -97,6 +103,8 @@ public:
     void allowResumeOnce() { resumeOnce_ = true; }
     int tcpipReady() const { return tcpipReady_; }
     int residentProtocol() const { return residentProtocol_; }
+    int loadedAdapter() const { return loadedAdapter_; }
+    int claimedDev9() const { return dev9Claimed_ ? 1 : 0; }
     void deinitModules(void (*protocolTeardown)(void));
     int loadInitModules(int protocol, int waitSeconds);
     int ensureModules(int protocol);
@@ -118,14 +126,20 @@ private:
     int netifLinkStatus();
     int applyIpConfig(int useDhcp = ps2_ip_use_dhcp);
 
+    bool startNetIf();
+    bool startTcpip();
     bool startStack();
 
     unsigned char modulesLoaded_ = 0;
     bool resumeOnce_ = false;
     // Steps of startStack() done this session (until deinitModules), so a resume never loads one twice.
-    bool netmanIrx_ = false, smsutilsIrx_ = false, smapIrx_ = false, ps2ipIrx_ = false, ps2ipsIrx_ = false, httpIrx_ = false;
+    bool netmanIrx_ = false, smsutilsIrx_ = false, smapIrx_ = false, usbrndisIrx_ = false;
+    bool ps2ipIrx_ = false, ps2ipsIrx_ = false, httpIrx_ = false;
     bool netmanReady_ = false;
     bool tcpipReady_ = false;
+    bool tcpipAttempted_ = false;
+    bool dev9Claimed_ = false;
+    int loadedAdapter_ = -1;
     int residentProtocol_ = NET_PROTO_OFF;
     struct ip4_addr lastIP_ = {};
     struct ip4_addr lastNM_ = {};

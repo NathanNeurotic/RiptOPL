@@ -147,6 +147,11 @@ struct UIItem diaNetConfig[] = {
     {UI_BOOL, NETCFG_SHOW_ADVANCED_OPTS, 1, 1, _STR_HINT_NET_ADVANCED, 0, 0, {.intvalue = {1, 0}}}, // RiptOPL: advanced ON by default (port/op-mode editable)
     {UI_BREAK},
 
+    {UI_LABEL, NETCFG_LBL_ADAPTER, 1, 1, -1, -40, 0, {.label = {NULL, _STR_NET_ADAPTER}}},
+    {UI_SPACER},
+    {UI_ENUM, NETCFG_ADAPTER, 1, 1, _STR_HINT_NET_ADAPTER, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_ETH_OPMODE}}},
     {UI_SPACER},
     {UI_ENUM, NETCFG_ETHOPMODE, 1, 1, _STR_HINT_ETH_LINK_MODE, 0, 0, {.intvalue = {0, 0}}},

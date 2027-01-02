@@ -148,6 +148,10 @@ static void udpfsLoadModules(void)
     (void)ipArg;
     return;
 #endif
+    if (gNetAdapter == NET_ADAPTER_USB_RNDIS) {
+        LOG("UDPFSSUPPORT: USB Tethering active -- UDPFS requires Ethernet\n");
+        return;
+    }
     if (udpfsIomanModLoaded)
         return;
     if (udpfsNicClaimed) {
