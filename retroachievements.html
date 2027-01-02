@@ -244,10 +244,10 @@ run one achievement service per PC.</p>
 </table>
 <p>Two actions on a game's own menu:</p>
 <ul>
-<li><strong>check game support</strong> — hashes the image (ISO or ZSO), asks the PC client about it, and writes
+<li><strong>Check RetroAchievements support</strong>: hashes the image (ISO, ZSO, or tracked POPStarter VCD), asks the PC client about it, and writes
 <code>&lt;device&gt;/RA/&lt;serial&gt;.wl</code> if the game is tracked. While telemetry is off the answer says so, because the
 game would start untracked.</li>
-<li><strong>test PC link</strong> — confirms the console can find the client at all, without touching a game.</li>
+<li><strong>Test RetroAchievements PC link</strong>: confirms the console can find the client at all, without touching a game.</li>
 </ul>
 <p>Both also work while the menu is on <strong>UDPFS Files</strong>, without changing the network protocol.</p>
 <p>A game the console has a watch list for shows the badge and the cover mark after the next list
@@ -623,7 +623,7 @@ network gamepad; three seconds after they stop it has the real pad again.</li>
 </ul>
 <p><strong>NOT TESTED on hardware or in PCSX2.</strong></p>
 <h3 id="games-from-the-pc-experimental">Games from the PC (experimental)</h3>
-<p><strong>Settings -&gt; <a href="https://retroachievements.org/">RetroAchievements</a> -&gt; Games from the PC (experimental)</strong> (Off by default, saved as
+<p><strong>Settings → PS2 Games → <a href="https://retroachievements.org/">RetroAchievements</a> → Games from the PC (experimental)</strong> (Off by default, saved as
 <code>ra_pc_games=1</code>; any other value reads as Off) lets xeRAbora v2.6.0 or later start a PS2 ISO hosted on the PC
 over UDPFS while the console is in the menu.</p>
 <ul>
@@ -658,7 +658,9 @@ Under Compatibility Mode 6, which has no IGR, the request is ignored.</p>
 <p>The main menu's <strong>Caduceus achievements</strong> or <strong><a href="https://retroachievements.org/">RetroAchievements</a> library (xeRAbora)</strong> entry (named
 after RA Mode) lists the account's games with progress; pick one to see its achievements, points,
 descriptions and unlock dates. <strong>View achievements</strong> in a game's menu hashes that ISO or ZSO and opens its
-set directly; HDLoader and PS1 rows use the library instead. <strong>L1/R1</strong> pages, <strong>Square</strong> cycles All /
+set directly; tracked POPStarter PS1 VCDs (USB, MX4SIO, iLink, exFAT HDD) hash their executable
+and open the set directly too. Ember rows omit this entry, and HDLoader or untracked PS1 rows use
+the library instead. <strong>L1/R1</strong> pages, <strong>Square</strong> cycles All /
 Earned / Locked / Hardcore, <strong>Select</strong> refreshes and Back returns. Pages load on the I/O thread, and a
 launch or a network settings change waits until the page has loaded.</p>
 <ul>
@@ -759,7 +761,7 @@ SDK module RiptOPL replaces.</p>
 <tr>
 <td><code>modules/usb/usbd-ra</code></td>
 <td>see below</td>
-<td><strong>nothing</strong> — byte-identical to ps2sdk <code>iop/usb/usbd</code> at <code>314d87e7</code> (2024-04-01); only the Makefile is ours</td>
+<td>ps2sdk <code>iop/usb/usbd</code> at <code>314d87e7</code> (2024-04-01) plus our root-port reset and IOP-reboot controller stop (<code>usbd.c</code>, <code>hcd.c</code>, <code>exports.tab</code>; see <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/PS2SDK-NOTES.md#usbd-usbd_mini">PS2SDK-NOTES.md</a>) and our <code>ps2.yaml</code> build entry</td>
 </tr>
 </tbody>
 </table>
@@ -975,9 +977,10 @@ is pending, before probing or tearing down devices.</p>
 and the PC client. Physical-disc integration follows the
 <a href="https://github.com/hacan359/Open-PS2-Loader/tree/cb713e686acb2fb63de20aa44b3fd4e8c59ca680">upstream disc implementation</a>.</li>
 <li><strong><a href="https://github.com/oMrRexD">oMrRexD</a></strong> — the real-hardware RA stabilization work merged through
-PRs #702–#705: ee_core stack recovery, MMCE DEV9, launch-time network readiness/fallback, and the
-RA settings-page correction, plus the hardware investigation that exposed those failures.</li>
-<li><code>src/md5.c</code>, <code>include/md5.h</code> — L. Peter Deutsch, zlib licence, vendored unchanged.</li>
+PRs #702–#705 (in the earlier Open-PS2-Loader fork history): ee_core stack recovery, MMCE DEV9,
+launch-time network readiness/fallback, and the RA settings-page correction, plus the hardware
+investigation that exposed those failures.</li>
+<li><code>src/platform/md5.c</code>, <code>include/md5.h</code>: L. Peter Deutsch, zlib licence, vendored unchanged.</li>
 </ul>
 </main>
   <aside class="toc"><div class="toc-h">On this page</div><nav id="toc-nav"></nav></aside>

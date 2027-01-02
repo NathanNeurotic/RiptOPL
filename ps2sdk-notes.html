@@ -785,9 +785,10 @@ is meant; probably unreachable.</li>
 </ul>
 <p>(All source.)</p>
 <h2 id="ilink">i.LINK</h2>
-<p>Our copies of <code>IEEE1394_bd</code> and <code>iLinkman</code> come from ps2sdk master <code>329e2bb</code>, which has not changed them
-since, so nothing below is fixed upstream. Every edition embeds both, and we also replace the copies in
-the bundled Neutrino. POPStarter's i.LINK driver comes from an older copy (BDMAssault) with the same
+<p>Our copies of <code>IEEE1394_bd</code> and <code>iLinkman</code> in <code>modules/ilink/</code> come from ps2sdk master <code>329e2bb</code>, which has not changed them
+since, so nothing below is fixed upstream. RiptOPL editions embed the stock ps2sdk pair
+(<code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code>) instead of those modified copies, and the bundled Neutrino
+keeps its own stock <code>iLinkman.irx</code> and <code>IEEE1394_bd_mini.irx</code>. POPStarter's i.LINK driver comes from an older copy (BDMAssault) with the same
 changes, plus ps2sdk's own SBP-2 direction fix (<code>5eb6bbc6</code>, <code>0123ebbc</code>).</p>
 <p>None of these changes is confirmed on hardware. Console reports so far are mixed. Before the changes,
 games listed and Ember booted, but native OPL, Neutrino and POPStarter did not. The latest report, after
