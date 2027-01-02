@@ -1349,7 +1349,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
     if (!coreLoader)
-        sbSettleNetPad(configSet, &settings->common, 1);
+        sbSettleNetPad(configSet, 1);
 #endif
     if ((result = sbLoadCheats(slot->prefix, game->startup, configSet)) < 0) {
         if (!sbCheatsMissingContinue(&settings->common, result)) {

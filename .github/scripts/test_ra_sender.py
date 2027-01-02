@@ -357,8 +357,11 @@ int main(void) {
     ra_handle_pc("RAJ1 0000000a 4000 80808080", 27); /* late older copy */
     assert(ra_pad_seq == 11 && ra_pad_ttl == ttl_before);
     assert(ra_pad_read(rep, RA_PAD_LEN) == 2 && (rep[1] & 0x40) == 0x40);
-    ra_handle_pc("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq does not refresh */
-    assert(ra_pad_ttl == ttl_before && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0x40);
+    ra_handle_pc("RAJ1 0000000c 4000 80808080", 27); /* held button pressed */
+    assert(ra_pad_seq == 12 && ra_pad_ttl == RA_PAD_HOLD_TICKS && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0);
+    ra_pad_ttl -= 10;
+    ra_handle_pc("RAJ1 0000000c 4000 80808080", 27); /* identical repeated seq refreshes hold */
+    assert(ra_pad_seq == 12 && ra_pad_ttl == RA_PAD_HOLD_TICKS && (ra_pad_read(rep, RA_PAD_LEN) == 2) && (rep[1] & 0x40) == 0);
     ra_handle_pc("RAJ1 7fffffff 4000 80808080", 27);
     assert(ra_pad_seq == 0x7FFFFFFFu);
     ra_handle_pc("RAJ1 80000000 4000 80808080", 27);

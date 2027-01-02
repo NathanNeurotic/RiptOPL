@@ -1427,8 +1427,8 @@ static void padMenuTake(const char *rx, int got)
     }
     if (gPadSeqValid) {
         u32 diff = seq - gPadSeq;
-        if (diff == 0 || diff >= 0x80000000u)
-            return; // duplicate or older copy
+        if (diff >= 0x80000000u)
+            return; // older copy
     }
     gPadSeq = seq;
     gPadSeqValid = 1;

@@ -417,8 +417,11 @@ int main()
     fakeClockMs = 1200;
     padMenuTake("RAJ1 0000000a 4000 80808080", 27); /* older seq rejected, gPadSeen unchanged */
     assert(gPadSeq == 11 && gPadSeen == 1000 && raNetPadMenuButtons() == 0);
-    padMenuTake("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq rejected */
-    assert(gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 0000000c 4000 80808080", 27); /* held button pressed */
+    assert(gPadSeq == 12 && gPadSeen == 1200 && raNetPadMenuButtons() == 0x4000);
+    fakeClockMs = 1400;
+    padMenuTake("RAJ1 0000000c 4000 80808080", 27); /* identical repeated seq refreshes freshness */
+    assert(gPadSeq == 12 && gPadSeen == 1400 && raNetPadMenuButtons() == 0x4000);
     padMenuTake("RAJ1 7fffffff 4000 80808080", 27);
     padMenuTake("RAJ1 80000000 4000 80808080", 27);
     padMenuTake("RAJ1 ffffffff 4000 80808080", 27);
@@ -426,7 +429,7 @@ int main()
     assert(gPadSeq == 0 && raNetPadMenuButtons() == 0);
     padMenuTake("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
     assert(gPadSeq == 0);
-    fakeClockMs = 1200 + RA_PAD_FRESH_MS + 1;
+    fakeClockMs = 1400 + RA_PAD_FRESH_MS + 1;
     padMenuTake("RAJ1 00000001 4000 80808080", 27); /* past 500 ms freshness: remounted PAD tab accepted */
     assert(gPadSeq == 1 && raNetPadMenuButtons() == 0x4000);
 

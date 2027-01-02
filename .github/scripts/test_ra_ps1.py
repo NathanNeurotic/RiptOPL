@@ -345,7 +345,9 @@ static const char *watch_hash="";
 static const char *GetWatchHash(void) {return watch_hash;}
 static unsigned int raNetPeerIP(void) {return 0;}
 static int ethGetNetConfig(unsigned char *ip,unsigned char *m,unsigned char *g) {
-    ip[0]=192;ip[1]=168;ip[2]=1;ip[3]=2;memset(m,255,4);memset(g,0,4);return network ? 0 : -1;
+    memset(ip,0,4);memset(m,255,4);memset(g,0,4);
+    if (network) {ip[0]=192;ip[1]=168;ip[2]=1;ip[3]=2;}
+    return network==1 ? 0 : -1; /* 2, UDPFS in the menu: a failure, but with the right address (netGetConfig) */
 }
 /* Match PS2 FAT's actual behavior: exclusive creation is ignored. */
 static int fail_create, fail_write;
@@ -380,6 +382,9 @@ int main(void) {
     unlink("POPS/MODULE_9.IRX");
     network=0;assert(raPopsPrepare("","","game.vcd",1)==0);
     assert(access("POPS/MODULE_9.IRX",0)!=0); /* Offline plays without tracking. */
+    network=2;assert(raPopsPrepare("","","game.vcd",1)==0);
+    read_back();unlink("POPS/MODULE_9.IRX"); /* UDPFS in the menu does not stop tracking. */
+    assert(!strcmp(cfg.ipcfg,"192.168.1.2"));
     network=1;
     link_up=0;assert(raPopsPrepare("","","game.vcd",0)==0);assert(access("POPS/MODULE_9.IRX",0)<0);
     link_up=1;count=1;dhcp_ready=0;assert(raPopsPrepare("","","game.vcd",1)==0);assert(access("POPS/MODULE_9.IRX",0)<0);
@@ -394,7 +399,8 @@ int main(void) {
     assert(raPopsPrepare("","","game.vcd",1)==0);
     read_back();watch_hash="";
     assert(!strcmp(cfg.host,"10.0.0.0,0123456789abcdef0123456789abcdef"));
-    assert(!memcmp(cfg.ipcfg,"192.168.1.2\0" "255.255.255.255\0" "0.0.0.0",cfg.ipcfg_len));
+    static const char args[]="192.168.1.2\0" "255.255.255.255\0" "0.0.0.0\0" "-ra_optional";
+    assert(cfg.ipcfg_len==(int)sizeof(args) && !memcmp(cfg.ipcfg,args,sizeof(args)));
     /* Every module present, in load order, 16-byte aligned and intact. */
     assert(cfg.blob_off[RAPOPS_DEV9]==0 && cfg.blob_size[RAPOPS_DEV9]==11);
     for (int i=1;i<RAPOPS_BLOBS;i++)
@@ -498,6 +504,13 @@ int main(void) {
     # use the VCD filename; only the RA watch files use the P key.
     header = re.sub(r'^#include.*$', '', (root/'include/rabadge.h').read_text(), flags=re.M)
     badge_source = re.sub(r'^#include.*$', '', (root/'src/sources/rabadge.cpp').read_text(), flags=re.M)
+    bdm_h = (root/'include/bdmsupport.h').read_text()
+    tracks_at = bdm_h.index('static inline int bdmModeTracksRA(')
+    tracks_ra = bdm_h[tracks_at:bdm_h.index('\n}', tracks_at) + 2]
+    bdm_launch = (root/'src/sources/bdmlaunch.cpp').read_text()
+    menusys = (root/'src/ui/menusys.cpp').read_text()
+    assert 'bdmModeTracksRA(itemList->mode)' in bdm_launch
+    assert menusys.count('bdmModeTracksRA(') >= 3
     run('badge_ps1', r'''
 /* constexpr: compiled as C++, like the source */
 #include <assert.h>
@@ -560,7 +573,12 @@ static const char *vcdDisplayNameForRow(item_list_t *x,int i,const char *text) {
 }
 static int favGetItemKind(int i){(void)i;return favkind;}
 static int favGetItemSourceMode(int i){(void)i;return favmode;}
-static int bdmModeIsUSB(int m){return m==0;}
+#define BDM_MODE 0
+#define BDM_MODE_LAST 7
+static int pccf_mode=-1, udpbd_mode=-1;
+static int bdmModeIsPCCF(int m){return m==pccf_mode;}
+static int bdmModeIsUDPBD(int m){return m==udpbd_mode;}
+''' + tracks_ra + r'''
 static int smb_connected=1;
 static int ethIsSMBShareConnected(void){return smb_connected;}
 static int raVcdWatchKey(const char *p,char *out,int sz) {
@@ -618,7 +636,20 @@ int main(void) {
     favkind=2; /* Ember CUE cannot be tracked by the POPStarter bridge. */
     raBadgeRefresh(&favorite,1);
     assert(raBadgeText(&favorite,0)==NULL);
-    favkind=FAV_KIND_VCD;favmode=5; /* A VCD favourite from a non-USB device. */
+    /* Non-USB block devices POPStarter reads (MX4SIO, iLink, exFAT HDD) get badges; CF, UDPBD and non-BDM do not. */
+    item_list_t mx4sio={1};
+    raBadgeRefresh(&mx4sio,1);
+    assert(raBadgeText(&mx4sio,0) && !strcmp(raBadgeText(&mx4sio,0),"RA First"));
+    favkind=FAV_KIND_VCD;favmode=1;
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0) && !strcmp(raBadgeText(&favorite,0),"RA First"));
+    pccf_mode=2;favmode=2;
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0)==NULL);
+    pccf_mode=-1;udpbd_mode=3;favmode=3;
+    raBadgeRefresh(&favorite,1);
+    assert(raBadgeText(&favorite,0)==NULL);
+    udpbd_mode=-1;favmode=8; /* outside BDM_MODE..BDM_MODE_LAST */
     raBadgeRefresh(&favorite,1);
     assert(raBadgeText(&favorite,0)==NULL);
     favmode=0;

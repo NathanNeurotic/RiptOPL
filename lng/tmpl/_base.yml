@@ -2010,10 +2010,10 @@ gui_strings:
 # RA through Neutrino skips HD Loader (APA), SMB and NFS games; the OPL core still tracks them.
 - label: RA_NEUTRINO_HDL_UNTRACKED
   string: "Neutrino does not track achievements for HDD (HD Loader), SMB or NFS games. Launching without achievements. The OPL core tracks them."
-# RA PS1: rapops in POPS/MODULE_9.IRX for tracked USB VCD launches (rapopslaunch.cpp); the clean-up
+# RA PS1: rapops in POPS/MODULE_9.IRX for tracked BDM VCD launches (rapopslaunch.cpp); the clean-up
 # prompts run in every edition, since a module an RA launch left behind would start with any POPStarter.
 - label: PS1_RA_USB_REQUIRED
-  string: "PS1 achievements require a USB VCD through POPStarter"
+  string: "PS1 achievements require a VCD on USB, MX4SIO, iLink or an exFAT drive through POPStarter"
 - label: PS1_RA_REMOVE_PREVIOUS
   string: "Cannot remove the previous PS1 achievement module"
 - label: PS1_RA_PREPARE_FAILED

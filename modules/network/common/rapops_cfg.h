@@ -32,7 +32,7 @@ struct rapops_cfg
 {
     char magic[8] __attribute__((nonstring)); /* RAPOPS_MAGIC */
     int ipcfg_len;                            /* 0: not configured, the module stays out */
-    char ipcfg[RAPOPS_IPCFG_MAX];             /* "ip\0mask\0gateway\0", as SMAP takes it */
+    char ipcfg[RAPOPS_IPCFG_MAX];             /* "ip\0mask\0gateway\0-ra_optional\0", as SMAP takes it */
     char game_id[16];                         /* the VCD watch key, e.g. "P123456789abcde" */
     unsigned int client_mode;
     unsigned int host_pinned;

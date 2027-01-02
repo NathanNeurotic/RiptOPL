@@ -100,7 +100,6 @@ harness = r'''
 #define CONFIG_ITEM_RA_DISABLE "@KEY@"
 #define LOG(...) ((void)0)
 @DEFS@
-struct cdvdman_settings_common { int fakemodule_flags; };
 typedef struct { int set, value; } config_set_t;
 static int configGetInt(config_set_t *s, const char *key, int *value)
 {
@@ -111,13 +110,10 @@ static int configGetInt(config_set_t *s, const char *key, int *value)
 static int gEnablePadEmu, gPadEmuSettings, usable, asked;
 static int raLaunchNetPadUsable(void) { asked++; return usable; }
 @BODY@
-#define OTHER FAKE_MODULE_FLAG_CDVDFSV
 static int pad(config_set_t set, int enabled, int source, int network, int supported)
 {
-    struct cdvdman_settings_common common = {OTHER | (enabled ? FAKE_MODULE_FLAG_USBD : 0)};
     gEnablePadEmu = enabled; gPadEmuSettings = source | (1 << 8); usable = network; asked = 0;
-    sbSettleNetPad(&set, &common, supported);
-    assert(common.fakemodule_flags == (OTHER | (gEnablePadEmu ? FAKE_MODULE_FLAG_USBD : 0))); /* USBD stays real without it */
+    sbSettleNetPad(&set, supported);
     return gEnablePadEmu;
 }
 int main(void)
@@ -146,30 +142,35 @@ with tempfile.TemporaryDirectory() as tmp:
     assert result.returncode == 0, result.stderr
     subprocess.run([str(exe)], check=True)
 # 2c. The choice before that, in sbPrepare, which a game started from the PC goes through too: telemetry is the
-# master switch, so while it is off neither the automatic gamepad nor a saved Network mode survives.
+# master switch, so while it is off neither the automatic gamepad nor a saved Network mode survives; and the
+# network gamepad uses no USB, so it leaves FAKE_MODULE_FLAG_USBD alone.
 at = supportbase.index("    int netModeSelected = ")
-choice = supportbase[at:supportbase.index("#endif", at)]
+usbd_end = supportbase.index("\n    }\n", supportbase.index("FAKE_MODULE_FLAG_USBD;", at)) + 7
+choice = supportbase[at:usbd_end].replace("#endif", "")
 harness = r'''
 #include <assert.h>
 @DEFS@
+struct { int fakemodule_flags; } s, *settings = &s;
 static int gEnablePadEmu, gPadEmuSettings, gRANetPad, gRATelemetry;
-static void choose(int telemetry, int automatic, int enabled, int settings)
+static void choose(int telemetry, int automatic, int enabled, int padSettings)
 {
-    gRATelemetry = telemetry; gRANetPad = automatic; gEnablePadEmu = enabled; gPadEmuSettings = settings;
+    s.fakemodule_flags = 0;
+    gRATelemetry = telemetry; gRANetPad = automatic; gEnablePadEmu = enabled; gPadEmuSettings = padSettings;
 @BODY@
 }
 int main(void)
 {
-    const int net = PADEMU_SOURCE_NET | (1 << 8), usb = 1 << 8;
-    choose(1, 0, 1, net); assert(gEnablePadEmu && gPadEmuSettings == net);
-    choose(1, 1, 0, 0);   assert(gEnablePadEmu && gPadEmuSettings == net);
-    choose(0, 0, 1, net); assert(!gEnablePadEmu);
-    choose(0, 1, 1, net); assert(!gEnablePadEmu);
-    choose(0, 1, 0, 0);   assert(!gEnablePadEmu);
-    choose(0, 1, 1, usb); assert(gEnablePadEmu && gPadEmuSettings == usb);
+    const int net = PADEMU_SOURCE_NET | (1 << 8), usb = 1 << 8, bt = 1 | (1 << 8);
+    choose(1, 0, 1, net); assert(gEnablePadEmu && gPadEmuSettings == net && !(s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
+    choose(1, 1, 0, 0);   assert(gEnablePadEmu && gPadEmuSettings == net && !(s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
+    choose(0, 0, 1, net); assert(!gEnablePadEmu && !(s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
+    choose(0, 1, 1, net); assert(!gEnablePadEmu && !(s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
+    choose(0, 1, 0, 0);   assert(!gEnablePadEmu && !(s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
+    choose(0, 1, 1, usb); assert(gEnablePadEmu && gPadEmuSettings == usb && (s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
+    choose(0, 1, 1, bt);  assert(gEnablePadEmu && gPadEmuSettings == bt && (s.fakemodule_flags & FAKE_MODULE_FLAG_USBD));
     return 0;
 }
-'''.replace("@DEFS@", net_source).replace("@BODY@", choice)
+'''.replace("@DEFS@", net_source + "\n" + flags).replace("@BODY@", choice)
 with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / "choice.c"
     exe = Path(tmp) / "choice"
@@ -177,7 +178,45 @@ with tempfile.TemporaryDirectory() as tmp:
     result = subprocess.run(["gcc", "-Wall", "-Werror", str(c), "-o", str(exe)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     subprocess.run([str(exe)], check=True)
-assert supportbase.index("FAKE_MODULE_FLAG_USBD;", at) > at
+
+# 2d. system.cpp packs USBD for USB games and USB/BT pad emulators, never for the network gamepad alone.
+system = read("src/platform/system.cpp")
+pack_start = system.index("#ifdef PADEMU\n#define PADEMU_ARG")
+usbd_cond_at = system.index("if ((modules & CORE_IRX_USB)", pack_start)
+usbd_cond = system[usbd_cond_at:system.index(" {", usbd_cond_at)]
+pack_defs = system[pack_start:system.index("#endif", pack_start) + 6]
+pack_harness = r'''
+#include <assert.h>
+#define PADEMU
+#define CORE_IRX_USB 1
+@DEFS@
+static int gEnablePadEmu, gPadEmuSettings;
+@PACKDEFS@
+static int packs(int modules, int enabled, int source)
+{
+    gEnablePadEmu = enabled; gPadEmuSettings = source | (1 << 8);
+    @COND@
+        return 1;
+    return 0;
+}
+int main(void)
+{
+    assert(packs(CORE_IRX_USB, 0, 0) == 1);
+    assert(packs(CORE_IRX_USB, 1, PADEMU_SOURCE_NET) == 1); /* USB game still keeps USBD */
+    assert(packs(0, 1, PADEMU_SOURCE_NET) == 0);            /* netpad alone leaves USBD out */
+    assert(packs(0, 1, 0) == 1);                            /* USB pad emulator keeps USBD */
+    assert(packs(0, 1, 1) == 1);                            /* BT pad emulator keeps USBD */
+    assert(packs(0, 0, 0) == 0);
+    return 0;
+}
+'''.replace("@DEFS@", net_source).replace("@PACKDEFS@", pack_defs).replace("@COND@", usbd_cond)
+with tempfile.TemporaryDirectory() as tmp:
+    c = Path(tmp) / "pack.c"
+    exe = Path(tmp) / "pack"
+    c.write_text(pack_harness)
+    result = subprocess.run(["gcc", "-Wall", "-Werror", str(c), "-o", str(exe)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    subprocess.run([str(exe)], check=True)
 
 # Every leg that starts a game on the OPL core settles it, after its own watch list had the network first and before
 # the launch. A game started from the PC has the network already: it arrived over it.
@@ -190,9 +229,13 @@ for rel in ("bdmlaunch", "hddsupport", "mmcesupport", "ethsupport", "httpsupport
 bdm_launch = read("src/sources/bdmlaunch.cpp")
 assert "const bool plainUdpbd = bdmDriverIsUDPBD(pDeviceData->bdmDriver) && bdmGetLoadedNetProtocol() != NET_BOOT_UDPFS;" in bdm_launch
 assert "const bool modeSupportsRa = pDeviceData->bdmDeviceType != BDM_TYPE_PCCF && !plainUdpbd;" in bdm_launch
-assert "sbSettleNetPad(configSet, &settings->common, modeSupportsRa);" in bdm_launch
-assert "sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)cdvdmanIrx + i), 0);" in read("src/sources/ethsupport.cpp")
-assert "sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)(&http_cdvdman_irx) + i), 0);" in read("src/sources/httpsupport.cpp")
+assert "sbSettleNetPad(configSet, modeSupportsRa);" in bdm_launch
+usb_branch = bdm_launch[bdm_launch.index("else if (bdmDriverIsUSB(bdmCurrentDriver))"):]
+assert "settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_USBD;" in usb_branch[:usb_branch.index("sysLaunchLoaderElf")]
+assert "sbSettleNetPad(configSet, 0);" in read("src/sources/ethsupport.cpp")
+assert "sbSettleNetPad(configSet, 0);" in read("src/sources/httpsupport.cpp")
+for rel in ("hddsupport", "mmcesupport", "udpfssupport"):
+    assert "sbSettleNetPad(configSet, 1);" in read("src/sources/" + rel + ".cpp"), rel
 hdd_launch = read("src/sources/hddsupport.cpp")
 no_home = hdd_launch.index("no persistent PFS data home")
 assert "ClearWatchList();" in hdd_launch[hdd_launch.rfind("} else {", 0, no_home):no_home]
