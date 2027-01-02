@@ -78,17 +78,16 @@ letter, a held L1 or R1 keeps turning pages.
 **Triangle** adapts to what is selected. On a PS2 title it opens per-game settings; on a PS1 title it
 opens the VCD menu, which offers **Global PS Emulation Settings** (straight to the global PS
 emulation settings page, because the PS2 per-game options do not apply to PS1 games), **Ember Game Settings** on Ember
-titles whose device can be written, **Rename** with **Write Operations** on, **Hide Game** / **Unhide Game** when available,
+titles whose device can be written, **Rename** with **Write Operations** on, **Hide Game** / **Show Game Again** when available,
 and RetroAchievements actions on POPSTARTER VCDs in RetroAchievements editions;
 on an entry in Apps it opens the app menu. Folder rows have no settings screen, so Triangle does
 nothing on them.
 
 **Square** opens the info page. Folder rows have no info page. The built-in theme shows the game's ID,
 such as `SLUS_213.17`, under the title. A PS1 title shows its name there until its ID has been read from
-the image, and an app shows the path of its ELF. On PS1 titles and direct HDD entries the size field is
-intentionally left blank rather than computed.
+the image, and an app shows the path of its ELF. PS2, PS1 and direct HDD entries show their size on the info page (measured on demand for PS1 titles); the size field is left blank only when no size can be measured.
 
-**R3** does nothing when Favorites is disabled — it never writes silently. On the Favorites page
+**R3** does nothing when both Favorites and All Games List are disabled, so it never writes silently. On the Favorites page
 itself, R3 removes the selected entry. See [the Favorites docs](https://nathanneurotic.github.io/RiptOPL/favourites.html).
 On the All Games page R3 stars or unstars the row in place, and on a Recent row it adds the game to
 Favourites; see [Game library](GAME-LIBRARY.md).
@@ -177,7 +176,7 @@ minus key toggles the leading sign when negative values are allowed.
 
 ## In-game
 
-These work inside a running game. Hold all four shoulder buttons, then press the second half.
+These are the default combinations inside a running game. Hold all four shoulder buttons, then press the second half. You can record your own **IGR Combo** and **IGR Power-Off Combo** (at least 3 buttons held for 3 seconds) under *Settings → PS2 Games → In-game reset*; setting a custom IGR Combo disables the default combos (and pad power-off stays off unless you set an IGR Power-Off Combo). Turning on **In-Game Menu (Beta)** in the same tab makes the reset combo pause an OPL-core game under a menu instead of leaving at once.
 
 | Hold | Then press | Result |
 |---|---|---|
@@ -207,10 +206,10 @@ Hold **Start** while RiptOPL boots and it does not read your settings file at al
 built-in defaults instead. This is the recovery path for a configuration that hangs or crashes the
 loader on startup.
 
-> Your settings file is **not erased** — it is only ignored for this boot. But if you then change
-> anything and save, you save the *defaults* over your old configuration. If you want your settings
-> back, fix the offending option and save; if you want them preserved, do not save while booted this
-> way.
+> Your settings file is **not erased**, only ignored for this boot, and none of your saved options
+> are loaded. If you change anything and save, you save the *defaults* over your old configuration.
+> Do not save while booted this way if you want to keep your old settings: edit `settings_riptopl.cfg`
+> on another device, or fix a bad video mode with Triangle + Cross or Triangle + Circle instead.
 
 ### Triangle + Cross — force 480p
 

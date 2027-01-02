@@ -71,7 +71,7 @@ saved as `ambient_effects=1`.
 In the flow views, Left/Right browse covers. Coverflow shows devices in a left vertical list and
 Up/Down switches them immediately; PSBBN Flow keeps its existing device navigation. Grid wraps between
 its first and last rows, and its device sidebar separates the highlighted device from the active page:
-Up/Down highlights, Cross activates an inactive device, and Right/Circle returns without activating it.
+Up/Down highlights, Cross or Right activates an inactive device, and Circle returns without activating it.
 L1/R1 move 2 titles in Coverflow (3), 4 in Coverflow (5) and 1 in PSBBN Flow; List and Grid use page jumps. R3 toggles Favorite. See [Controls](CONTROLS.md).
 **Layout Settings** tunes the `Coverflow` renderer; PSBBN Flow uses its fixed layout and
 25-frame glide. All four views share the editable palette, artwork and audio settings.

@@ -127,8 +127,8 @@ lower right corner.
 
 The devices sit in a slim sidebar on the left, one glyph each, the page on screen lit. Left from the
 grid's first column opens it into a drawer with the devices' names; Up/Down there only moves the highlight.
-Cross activates an inactive highlighted device and returns to its covers; on the active device it only returns
-to the covers. Right or Circle also returns without activating a different device. Hold the right stick to one
+Cross or Right activates an inactive highlighted device and returns to its covers; on the active device it only returns
+to the covers. Circle returns without activating a different device. Hold the right stick to one
 side for half a second and the selected case turns over to its back cover (`COV2`), the way the stick
 leans; it stays turned until the stick turns it home. *Settings → Theme & Artwork → Theme → Layout Settings → Grid
 Layout* swaps the theme's shape for 4 x 2, 5 x 2, 3 x 2 Large or 6 x 3 Compact (6 x 2, 7 x 2, 5 x 2 and
