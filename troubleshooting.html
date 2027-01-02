@@ -251,8 +251,8 @@ an empty folder is simply an empty list.</p>
 
 <p><b>Test control:</b> Earlier SCPH-39001 testing was on revision 2692 of the legacy C loader (Open-PS2-Loader),
 where Ember launched from an IEEE 1394 HDD across all four SDK builds while native OPL, Neutrino, and POPSTARTER
-failed at their reset/handoff boundaries. Current C++ RiptOPL builds embed updated <code>iLinkman_sdk</code> and
-<code>IEEE1394_bd_sdk</code> drivers for the menu and native OPL, auto-pass <code>-qb</code> with <code>-bsd=ilink</code>
+failed at their reset/handoff boundaries. Current C++ RiptOPL builds embed the stock ps2sdk drivers <code>iLinkman_sdk</code> and
+<code>IEEE1394_bd_sdk</code> for the menu and native OPL, auto-pass <code>-qb</code> with <code>-bsd=ilink</code>
 while keeping Neutrino's own i.LINK modules unchanged, and ship an updated POPSTARTER <code>usbhdfsd.irx.ilink</code>.
 RiptOPL's C++ builds still need a physical-console retest on iLink hardware.</p>
 
@@ -270,8 +270,8 @@ RiptOPL's C++ builds still need a physical-console retest on iLink hardware.</p>
   <code>usbhdfsd.irx</code> is 28,073 bytes (SHA-256
   <code>406DA0A4743DD0AB330F473DFB8923E071611786BF1BB7ADD4195338F6DC550E</code>). A mismatch is on
   RiptOPL's external-equip leg; exact files narrow the failure to POPSTARTER/BDMA after handoff.</li>
-  <li><b>Native OPL:</b> current C++ builds embed updated <code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code>
-  modules from <code>modules/ilink/</code>. Comparing against current official OPL on the same console, adapter,
+  <li><b>Native OPL:</b> current C++ builds embed the stock ps2sdk modules <code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code>,
+  not the changed copies in <code>modules/ilink/</code>. Comparing against current official OPL on the same console, adapter,
   disk, and ISO separates an upstream iLink reinitialization limitation from a RiptOPL regression.</li>
 </ul>
 
