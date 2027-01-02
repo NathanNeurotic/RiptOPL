@@ -140,6 +140,7 @@ IMPORT_BIN2C(usbrndis_irx);
 IMPORT_BIN2C(smap_udpbd_irx);
 IMPORT_BIN2C(udp_dhcp_irx);
 IMPORT_BIN2C(udpfs_smap_irx);
+IMPORT_BIN2C(usbrndis_smap_irx);
 IMPORT_BIN2C(udpfs_ministack_irx);
 IMPORT_BIN2C(udpfs_bd_irx);
 IMPORT_BIN2C(udpfs_ioman_irx);

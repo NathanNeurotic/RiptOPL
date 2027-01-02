@@ -46,7 +46,7 @@ DEVICES = {
 
 # The modules only some device needs. HTTP, PC Card CF and NFS have no lite build: their modules go everywhere.
 DEVICE_SPECIFIC = frozenset(name for options in DEVICES.values() for name in options["keep"]) | {
-    "http_cdvdman", "pccf_cdvdman", "pccf_bd", "pccf_game", "nfsman", "nfs_cdvdman"}
+    "http_cdvdman", "pccf_cdvdman", "pccf_bd", "pccf_game", "nfsman", "nfs_cdvdman", "usbrndis_smap"}
 
 # Never dropped, whatever DEVICE_SPECIFIC says (see the module docstring).
 ALWAYS = frozenset({
@@ -75,7 +75,7 @@ RA_MODULES = frozenset({"raudp", "raudp_ms", "rapull", "rapops", "igrovl", "net_
 DVR = {"pvrdrv", "dvrfile"}
 CF = {"pccf_bd", "pccf_game", "pccf_cdvdman"}
 NETWORK = (set().union(*(DEVICES[device]["keep"] for device in ("smb", "udpbd", "udpfs")))
-           - set(BDM_GAME)) | {"http_cdvdman", "nfsman", "nfs_cdvdman", "netman", "smap", "usbrndis",
+           - set(BDM_GAME)) | {"http_cdvdman", "nfsman", "nfs_cdvdman", "netman", "smap", "usbrndis", "usbrndis_smap",
                                "ps2ip-nm", "ps2ips_fork", "httpclient", "lwnbdsvr", "ata_bd"}
 MMCE = {"mmceman_fork", "mmcedrv", "mmceigr", "mmce_cdvdman", "mmce_mcemu"}
 MODULAR_FEATURES = {

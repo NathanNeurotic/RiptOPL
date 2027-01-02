@@ -3077,6 +3077,8 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // D8: Neutrino never reaches this point (hddTryNeutrinoLaunch handled it at the top) --
     // everything from here on is the NATIVE (embedded cdvdman) launch only.
 
+    const int onlinePlay = sbOnlinePlay(configSet); // read before deinit, which frees configSet's owner
+
     // MMCE cross-device game-id (#261): push the HDL disc id to a present MMCE card before the HDD
     // teardown (self-probes mmce0/mmce1; no-ops if no card / feature off). Read `game` before deinit.
     sysAddHistoryRecord(filename);
@@ -3099,6 +3101,12 @@ void HddSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
 
     // adjust ZSO cache
     settings->common.zso_cache = hddCacheSize;
+
+    if (gNetAdapter == NET_ADAPTER_USB_RNDIS && onlinePlay) {
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
+        settings->common.zso_cache = 0;
+        sysSetOnlinePlay(1);
+    }
 
     sysLaunchLoaderElf(filename, "HDD_MODE", size_irx, static_cast<void **>(irx), size_mcemu_irx, hdd_mcemu_irx, EnablePS2Logo, compatMode);
 }

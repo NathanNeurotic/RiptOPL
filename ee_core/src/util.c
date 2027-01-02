@@ -68,10 +68,16 @@ int _strcmp(const char *s1, const char *s2)
 /*----------------------------------------------------------------------------------------*/
 /* This function format g_ipconfig with ip, netmask, and gateway                          */
 /*----------------------------------------------------------------------------------------*/
+static __attribute__((noinline)) void append_ip_field(const char *field)
+{
+    strncpy(&g_ipconfig[g_ipconfig_len], field, 16);
+    g_ipconfig_len += strlen(field) + 1;
+}
+
 void set_ipconfig(void)
 {
     USE_LOCAL_EECORE_CONFIG;
-    const char *SmapLinkModeArgs[4] = {
+    static const char SmapLinkModeArgs[4][6] = {
         "0x100",
         "0x080",
         "0x040",
@@ -80,17 +86,9 @@ void set_ipconfig(void)
     memset(g_ipconfig, 0, IPCONFIG_MAX_LEN);
     g_ipconfig_len = 0;
 
-    // add ip to g_ipconfig buf
-    strncpy(&g_ipconfig[g_ipconfig_len], config->g_ps2_ip, 16);
-    g_ipconfig_len += strlen(config->g_ps2_ip) + 1;
-
-    // add netmask to g_ipconfig buf
-    strncpy(&g_ipconfig[g_ipconfig_len], config->g_ps2_netmask, 16);
-    g_ipconfig_len += strlen(config->g_ps2_netmask) + 1;
-
-    // add gateway to g_ipconfig buf
-    strncpy(&g_ipconfig[g_ipconfig_len], config->g_ps2_gateway, 16);
-    g_ipconfig_len += strlen(config->g_ps2_gateway) + 1;
+    append_ip_field(config->g_ps2_ip);
+    append_ip_field(config->g_ps2_netmask);
+    append_ip_field(config->g_ps2_gateway);
 
     // Add Ethernet operation mode to g_ipconfig buf
     if (config->g_ps2_ETHOpMode != ETH_OP_MODE_AUTO) {

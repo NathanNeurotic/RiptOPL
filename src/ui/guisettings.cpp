@@ -804,8 +804,8 @@ static int netConfigUpdater(int modified)
             diaSetVisible(diaNetConfig, NETCFG_UDPFS_DOT_0 + i, isUDPFS);
         for (i = 0; i < 4; i++)
             diaSetVisible(diaNetConfig, NETCFG_UDPFS_IP_0 + i, isUDPFS);
-        diaSetVisible(diaNetConfig, NETCFG_LBL_UDPFS_ONLINE, isUDPFS);
-        diaSetVisible(diaNetConfig, NETCFG_UDPFS_ONLINE, isUDPFS);
+        diaSetVisible(diaNetConfig, NETCFG_LBL_UDPFS_ONLINE, isUDPFS || isUsbTether);
+        diaSetVisible(diaNetConfig, NETCFG_UDPFS_ONLINE, isUDPFS || isUsbTether);
 
         // Protocol: lock Access to Files for SMB and to IMG for UDPBD (only UDPFS offers the free
         // toggle) -- snap the value so a stale IMG left over from UDPFS can never mis-derive to
