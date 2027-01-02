@@ -300,10 +300,11 @@ void itemExecRefresh(struct menu_item *curMenu)
     }
 }
 
-// L3: stage the page's next list and let the deferred worker commit it only after clearing the old
-// submenu. Until that clear, callbacks and rendering must continue resolving the visible row ids
-// through the old view; otherwise a valid row 0 from one list can silently become row 0 of another.
-void itemExecToggleView(struct menu_item *curMenu)
+// Stage the page's next list (dir -1: the one before, All Games only) and let the deferred worker commit
+// it only after clearing the old submenu. Until that clear, callbacks and rendering must continue resolving
+// the visible row ids through the old view; otherwise a valid row 0 from one list can silently become row 0
+// of another.
+void itemStepView(struct menu_item *curMenu, int dir)
 {
     item_list_t *support = static_cast<item_list_t *>(curMenu->userdata);
     if (!support || !libViewRingUsable(support->mode) || libViewPending(support->mode))
@@ -318,7 +319,7 @@ void itemExecToggleView(struct menu_item *curMenu)
     // Folder browsing: the VCD/POPS list has no folder tree, so drop any ISO-view subfolder position
     // back to root on a view toggle (the deferred rebuild below restores the plain device title).
     folderReset(support->mode);
-    if (!libViewStageAdvance(support->mode))
+    if (!libViewStageAdvance(support->mode, dir))
         return;
     menuNotifyLibViewStart(support->mode);
 
@@ -351,6 +352,12 @@ void itemExecToggleView(struct menu_item *curMenu)
             msg = (view == LIB_VIEW_PS1) ? _STR_VCD_ON : _STR_VCD_OFF;
         guiShowToast(_l(msg), L3_ICON);
     }
+}
+
+// L3
+void itemExecToggleView(struct menu_item *curMenu)
+{
+    itemStepView(curMenu, 1);
 }
 
 // Folder browsing: the cancel button (whichever of Cross/Circle is not Select) ascends a level.

@@ -71,7 +71,8 @@ int libViewRingUsable(int mode);
 // Stage one L3 stop without changing the view that owns the rows currently on screen. The IO
 // rebuild commits that target only after it has cleared those rows, so a stale row id can never be
 // resolved through the next view's backing array. Returns 1 when a transition was staged.
-int libViewStageAdvance(int mode);
+// dir -1 stages the stop before instead; only the All Games lists go both ways.
+int libViewStageAdvance(int mode, int dir);
 int libViewPending(int mode);
 // True only for an L3 transition with no coalesced explicit refresh.
 int libViewCanReusePending(int mode);

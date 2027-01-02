@@ -34,7 +34,7 @@ def function_text(source, signature):
     raise AssertionError(signature + " definition unterminated")
 
 
-toggle = function_text(opl, "void itemExecToggleView(")
+toggle = function_text(opl, "void itemStepView(") + "\n" + function_text(opl, "void itemExecToggleView(")
 tap = function_text((ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8"), "static void menuL3Tap(")
 assert "else if (thmCanCycleView())" in tap, "hold tip must not replace the filter toast"
 reset = function_text(folder, "void FolderBrowse::resetToRoot(")
@@ -97,8 +97,8 @@ static void folderReset(int mode) {
     (void)mode; record('F');
     if (folderDepth) { dirty++; folderDepth = 0; }
 }
-static int libViewStageAdvance(int mode) {
-    (void)mode; record('S');
+static int libViewStageAdvance(int mode, int dir) {
+    (void)mode; (void)dir; record('S');
     if (stageReject) return 0;
     staged = 1; pending = 1; record('D'); dirty++; return 1;
 }
@@ -183,36 +183,62 @@ static int gAllGames, gDefaultGameView;
 static unsigned char libDirty[MODE_COUNT], pendingView[MODE_COUNT], pendingViewValid[MODE_COUNT],
                      pendingViewReusable[MODE_COUNT], pendingViewUsesMixedRing[MODE_COUNT];
 static int libViewRingUsable(int mode) { return mode >= 0 && mode < MODE_COUNT; }
-static int libViewActive(int) { return LIB_VIEW_ISO; }
+static int view = LIB_VIEW_ISO;
+static int libViewActive(int) { return view; }
 ''' + "\n".join(function_text(libview, sig) for sig in (
     "int libViewStageAdvance(", "int libViewPending(", "int libViewCanReusePending(",
     "void libViewFinishPending(", "int libViewConsumeDirty(",
     "void libViewMarkDirty(", "void libViewMarkAllDirty(")) + r'''
+struct Page { int item; };
+static Page allGames, *selected_item = &allGames;
+static int onAllGames = 1;
+static int menuIsFavPage(const Page *) { return onAllGames; }
+static void itemStepView(int, int dir) { assert(libViewStageAdvance(FAV_MODE, dir)); }
+''' + function_text((ROOT / "src/ui/menusys.cpp").read_text(encoding="utf-8"), "static bool menuStepAllGames(") + r'''
 int main() {
     const int mode = 2;
     assert(!libViewCanReusePending(mode) && !libViewCanReusePending(-1));
-    assert(libViewStageAdvance(mode));
+    assert(libViewStageAdvance(mode, 1));
     assert(libViewCanReusePending(mode) && libViewConsumeDirty(mode));
     assert(libViewCanReusePending(mode) && !libViewConsumeDirty(mode));
     libViewFinishPending(mode);
     assert(!libViewCanReusePending(mode));
     // SELECT already queued before the L3 transition: no reuse.
     libViewMarkDirty(mode);
-    assert(libViewStageAdvance(mode) && !libViewCanReusePending(mode));
+    assert(libViewStageAdvance(mode, 1) && !libViewCanReusePending(mode));
     assert(libViewConsumeDirty(mode));
     libViewFinishPending(mode);
     // SELECT arrives after L3 is staged: also no reuse.
-    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    assert(libViewStageAdvance(mode, 1) && libViewCanReusePending(mode));
     libViewMarkDirty(mode);
     assert(!libViewCanReusePending(mode) && libViewConsumeDirty(mode));
     libViewFinishPending(mode);
     // Settings changes invalidate every pending page without discarding its target.
-    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    assert(libViewStageAdvance(mode, 1) && libViewCanReusePending(mode));
     libViewMarkAllDirty();
     assert(libViewPending(mode) && !libViewCanReusePending(mode));
     for (int i = 0; i < MODE_COUNT; ++i) assert(libViewConsumeDirty(i));
     libViewFinishPending(mode);
-    assert(libViewStageAdvance(mode) && libViewCanReusePending(mode));
+    assert(libViewStageAdvance(mode, 1) && libViewCanReusePending(mode));
+    // All Games: L3 goes round its six lists. Left and Right go through them too, and on to another page
+    // only from the ends.
+    const int order[] = {LIB_VIEW_ALL, LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_ELF, LIB_VIEW_FAVS, LIB_VIEW_RECENT};
+    assert(!menuStepAllGames(1) && !menuStepAllGames(-1)); // All Games off: the pages, as ever
+    gAllGames = 1;
+    for (int i = 0; i < 6; ++i) {
+        view = order[i];
+        assert(libViewStageAdvance(FAV_MODE, 1) && pendingView[FAV_MODE] == order[(i + 1) % 6]);
+        libViewFinishPending(FAV_MODE);
+        for (int dir = -1; dir <= 1; dir += 2) {
+            const int to = i + dir, moves = to >= 0 && to < 6;
+            assert(menuStepAllGames(dir) == moves && libViewPending(FAV_MODE) == moves);
+            assert(!moves || pendingView[FAV_MODE] == order[to]);
+            assert(!moves || (menuStepAllGames(dir) && pendingView[FAV_MODE] == order[to])); // one list at a time
+            libViewFinishPending(FAV_MODE);
+        }
+    }
+    onAllGames = 0; // another page
+    assert(!menuStepAllGames(1) && !menuStepAllGames(-1) && !libViewPending(FAV_MODE));
 }
 '''
 with tempfile.TemporaryDirectory(prefix="opl-l3-dirty-") as temp:
@@ -220,4 +246,4 @@ with tempfile.TemporaryDirectory(prefix="opl-l3-dirty-") as temp:
     src.write_text(protocol, encoding="utf-8")
     subprocess.run(["c++", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-    print("L3: explicit refresh before/after staging and global settings changes prevent reuse")
+    print("L3: explicit refresh before/after staging and global settings changes prevent reuse; Left/Right go through the All Games lists")

@@ -1289,7 +1289,25 @@ static FavSource *favInstance()
     return instance;
 }
 
-int FavSource::textId(item_list_t *itemList) { return gAllGames ? _STR_ALL_GAMES : _STR_FAV; }
+int FavSource::textId(item_list_t *itemList)
+{
+    if (!gAllGames)
+        return _STR_FAV;
+    switch (host::library().viewActive(FAV_MODE)) { // the page is named after the list it shows
+        case LIB_VIEW_ISO:
+            return _STR_SETNAV_PS2_GAMES;
+        case LIB_VIEW_PS1:
+            return _STR_SETNAV_PS1_GAMES;
+        case LIB_VIEW_ELF:
+            return _STR_APPS;
+        case LIB_VIEW_FAVS:
+            return _STR_FAV;
+        case LIB_VIEW_RECENT:
+            return _STR_SORT_LAST_PLAYED;
+        default:
+            return _STR_ALL_GAMES;
+    }
+}
 int FavSource::iconId(item_list_t *itemList) { return FAV_ICON; }
 
 int FavSource::needsUpdate(item_list_t *itemList)
