@@ -40,44 +40,44 @@ void InitGSMConfig(config_set_t *configSet)
     gGSMYOffset = 0;
     gGSMFIELDFix = 0;
 
-    if (configGetInt(configSet, CONFIG_ITEM_GSMSOURCE, &gGSMSource)) {
-        if (gGSMSource == SETTINGS_PERGAME_MIXED) {
-            // Per-key inheritance: a key present in the GAME's config wins, a key absent follows the
-            // GLOBAL block. Only reachable from $GSMSource == 2, which no config written by any
-            // existing build can contain -- so every config in the field still resolves through the
-            // two untouched branches below, bit for bit. That is the whole point of a new value:
-            // the half of this behaviour nobody can test on hardware yet is also the half nothing
-            // can reach by accident.
-            //
-            // Why NOT simply retrofit this onto SETTINGS_PERGAME: the per-game save leg removes
-            // zero-valued keys, so an absent key there means BOTH "never set" AND "explicitly 0",
-            // and 0 is a real choice in every one of these (mode 0 = NTSC, offsets 0 = centred,
-            // absent $EnableGSM is the GUI's only way to say "GSM off for this game"). Inheriting on
-            // absence would therefore have changed games that work today -- including pulling a
-            // global 1080p into a game that had deliberately chosen NTSC, bypassing the GUI's
-            // triple-confirm.
-            if (!configGetInt(configSet, CONFIG_ITEM_ENABLEGSM, &gEnableGSM))
-                if (!configGetInt(configGame, CONFIG_ITEM_ENABLEGSM, &gEnableGSM))
-                    gEnableGSM = 0;
+    configGetInt(configSet, CONFIG_ITEM_GSMSOURCE, &gGSMSource);
 
-            if (gEnableGSM) {
-                if (!configGetInt(configSet, CONFIG_ITEM_GSMVMODE, &gGSMVMode))
-                    configGetInt(configGame, CONFIG_ITEM_GSMVMODE, &gGSMVMode);
-                if (!configGetInt(configSet, CONFIG_ITEM_GSMXOFFSET, &gGSMXOffset))
-                    configGetInt(configGame, CONFIG_ITEM_GSMXOFFSET, &gGSMXOffset);
-                if (!configGetInt(configSet, CONFIG_ITEM_GSMYOFFSET, &gGSMYOffset))
-                    configGetInt(configGame, CONFIG_ITEM_GSMYOFFSET, &gGSMYOffset);
-                if (!configGetInt(configSet, CONFIG_ITEM_GSMFIELDFIX, &gGSMFIELDFix))
-                    configGetInt(configGame, CONFIG_ITEM_GSMFIELDFIX, &gGSMFIELDFix);
-            }
-        } else if (configGetInt(configSet, CONFIG_ITEM_ENABLEGSM, &gEnableGSM) && gEnableGSM) {
-            // LEGACY per-game ($GSMSource == 1): section-level, no inheritance. Unchanged.
+    if (gGSMSource == SETTINGS_PERGAME_MIXED) {
+        // Per-key inheritance ($GSMSource == 2, exposed in the GUI as "Per Game + Global"): a key
+        // present in the game's config wins (including explicit 0), and an absent key inherits
+        // from the global block.
+        //
+        // Why NOT simply retrofit this onto SETTINGS_PERGAME: the per-game save leg removes
+        // zero-valued keys, so an absent key there means BOTH "never set" AND "explicitly 0",
+        // and 0 is a real choice in every one of these (mode 0 = NTSC, offsets 0 = centred,
+        // absent $EnableGSM is the GUI's only way to say "GSM off for this game"). Inheriting on
+        // absence would therefore have changed games that work today -- including pulling a
+        // global 1080p into a game that had deliberately chosen NTSC, bypassing the GUI's
+        // triple-confirm.
+        if (!configGetInt(configSet, CONFIG_ITEM_ENABLEGSM, &gEnableGSM))
+            if (!configGetInt(configGame, CONFIG_ITEM_ENABLEGSM, &gEnableGSM))
+                gEnableGSM = 0;
+
+        if (gEnableGSM) {
+            if (!configGetInt(configSet, CONFIG_ITEM_GSMVMODE, &gGSMVMode))
+                configGetInt(configGame, CONFIG_ITEM_GSMVMODE, &gGSMVMode);
+            if (!configGetInt(configSet, CONFIG_ITEM_GSMXOFFSET, &gGSMXOffset))
+                configGetInt(configGame, CONFIG_ITEM_GSMXOFFSET, &gGSMXOffset);
+            if (!configGetInt(configSet, CONFIG_ITEM_GSMYOFFSET, &gGSMYOffset))
+                configGetInt(configGame, CONFIG_ITEM_GSMYOFFSET, &gGSMYOffset);
+            if (!configGetInt(configSet, CONFIG_ITEM_GSMFIELDFIX, &gGSMFIELDFix))
+                configGetInt(configGame, CONFIG_ITEM_GSMFIELDFIX, &gGSMFIELDFix);
+        }
+    } else if (gGSMSource == SETTINGS_PERGAME) {
+        // LEGACY per-game ($GSMSource == 1): section-level, no inheritance. Unchanged.
+        if (configGetInt(configSet, CONFIG_ITEM_ENABLEGSM, &gEnableGSM) && gEnableGSM) {
             configGetInt(configSet, CONFIG_ITEM_GSMVMODE, &gGSMVMode);
             configGetInt(configSet, CONFIG_ITEM_GSMXOFFSET, &gGSMXOffset);
             configGetInt(configSet, CONFIG_ITEM_GSMYOFFSET, &gGSMYOffset);
             configGetInt(configSet, CONFIG_ITEM_GSMFIELDFIX, &gGSMFIELDFix);
         }
     } else {
+        // Global ($GSMSource absent, 0, or unknown).
         if (configGetInt(configGame, CONFIG_ITEM_ENABLEGSM, &gEnableGSM) && gEnableGSM) {
             configGetInt(configGame, CONFIG_ITEM_GSMVMODE, &gGSMVMode);
             configGetInt(configGame, CONFIG_ITEM_GSMXOFFSET, &gGSMXOffset);
@@ -92,8 +92,11 @@ int GetGSMEnabled(void)
     return gEnableGSM;
 }
 
-void PrepareGSM(char *cmdline, struct GsmConfig_t *config)
+void PrepareGSM(struct GsmConfig_t *config)
 {
+    if (!config)
+        return;
+
     /* Preparing GSM */
     LOG("Preparing GSM...\n");
     // Pre-defined vmodes
@@ -138,7 +141,8 @@ void PrepareGSM(char *cmdline, struct GsmConfig_t *config)
         // $GSMVMode is a stored raw index -- a mid-list insert would silently remap every existing
         // saved VGA/HDTV config. display/syncv identical to the 1080i row; only the mode (0x54,
         // GSM-synthetic) + NONINTERLACED/FRAME differ. Emitted via the ee_core DTV_1080P handler,
-        // behind a triple-confirm in the GUI. EXPERIMENTAL / not HW-validated.
+        // behind a triple-confirm in the GUI. Hardware-confirmed on DESR-7000; still experimental
+        // because not every display accepts the synthetic raster.
 #ifdef GSM_1080P
         {GS_NONINTERLACED, GS_MODE_DTV_1080P,   GS_FRAME, makeDISPLAY(1079, 1919, 1,   2,   48,  238), makeSYNCV(10, 1080, 2,    28,  0,   5)},
         // 1080p 4:3 (issue #80 / OPL #433). Same raster as the row above; only the DISPLAY window
@@ -150,13 +154,26 @@ void PrepareGSM(char *cmdline, struct GsmConfig_t *config)
 #endif
     }; //ends predef_vmode definition
     // clang-format on
+    static_assert(sizeof(predef_vmode) / sizeof(predef_vmode[0]) == GSM_VMODE_COUNT,
+                  "predef_vmode count must match GSM_VMODE_COUNT");
     int k576p_fix, kGsDxDyOffsetSupported, fd, FIELD_fix;
-    char romver[16], romverNum[5], *pROMDate;
+    char romver[16], romverNum[5];
 
     // Clamp the externally-sourced video-mode index before it indexes predef_vmode[]
     // below; gGSMVMode comes from a user-editable config and is otherwise unbounded.
     if (gGSMVMode < 0 || gGSMVMode >= (int)(sizeof(predef_vmode) / sizeof(predef_vmode[0])))
         gGSMVMode = 0;
+
+    // Clamp externally-sourced H-POS/V-POS offsets to the UI's [-100, 100] range so
+    // hand-edited configs cannot wrap DISPLAY fields or overflow trapping add in GSHandler.
+    if (gGSMXOffset < -100)
+        gGSMXOffset = -100;
+    else if (gGSMXOffset > 100)
+        gGSMXOffset = 100;
+    if (gGSMYOffset < -100)
+        gGSMYOffset = -100;
+    else if (gGSMYOffset > 100)
+        gGSMYOffset = 100;
 
 #ifdef _DTL_T10000
     // Dev TOOLs implement neither 576P nor the synthetic 1080P raster -> fall back to PAL.
@@ -167,46 +184,47 @@ void PrepareGSM(char *cmdline, struct GsmConfig_t *config)
     k576p_fix = 0;
     kGsDxDyOffsetSupported = 0;
     if ((fd = open("rom0:ROMVER", O_RDONLY)) >= 0) {
-        // Read ROM version, leaving room for a terminator; rom0:ROMVER is not
-        // guaranteed to contain a NUL within the buffer.
+        // Read ROM version (fixed-width VVVVRTYYYYMMDD), leaving room for a NUL terminator.
         int romverLen = read(fd, romver, sizeof(romver) - 1);
         if (romverLen < 0)
             romverLen = 0;
         romver[romverLen] = '\0';
         close(fd);
 
-        strncpy(romverNum, romver, 4);
-        romverNum[4] = '\0';
+        if (romverLen >= 4) {
+            memcpy(romverNum, romver, 4);
+            romverNum[4] = '\0';
 
-        // ROMVER string format: VVVVRTYYYYMMDD\n
-        pROMDate = (strlen(romver) >= 9) ? &romver[strlen(romver) - 9] : romver;
+            /* Enable 576P add-on code for v2.00 and earlier. Note that the earlier PSX models already seem to support the 576P mode, despite being older than the SCPH-70000 series.
+               1. The PSX (v1.80) has the same GS as the SCPH-75000 (v2.20), which is also shared with one of the SCPH-70000 (v2.00) models.
+               2. The SCPH-50000a/b has v1.90, but that seemed to be actually older than the v1.80 from the early PSX models.
+               3. All SCPH-50000 and SCPH-70000 series consoles do not support 576P mode.
 
-        /* Enable 576P add-on code for v2.00 and earlier. Note that the earlier PSX models already seem to support the 576P mode, despite being older than the SCPH-70000 series.
-           1. The PSX (v1.80) has the same GS as the SCPH-75000 (v2.20), which is also shared with one of the SCPH-70000 (v2.00) models.
-           2. The SCPH-50000a/b has v1.90, but that seemed to be actually older than the v1.80 from the early PSX models.
-           3. All SCPH-50000 and SCPH-70000 series consoles do not support 576P mode.
+               However, it should be harmless to use the add-on code, even on consoles that support it.
+               Note that there are also PSX sets with v2.10, hence this check should only include v2.00 and earlier. */
+            k576p_fix = (strtoul(romverNum, NULL, 10) < 210);
+        }
 
-           However, it should be harmless to use the add-on code, even on consoles that support it.
-           Note that there are also PSX sets with v2.10, hence this check should only include v2.00 and earlier. */
-        k576p_fix = (strtoul(romverNum, NULL, 10) < 210);
-
-        // Record if the _GetGsDxDyOffset syscall is supported.
-        kGsDxDyOffsetSupported = (strtoul(pROMDate, NULL, 10) > 20010608);
+        if (romverLen >= 14) {
+            char romDate[9];
+            memcpy(romDate, romver + 6, 8);
+            romDate[8] = '\0';
+            // Record if the _GetGsDxDyOffset syscall is supported.
+            kGsDxDyOffsetSupported = (strtoul(romDate, NULL, 10) > 20010608);
+        }
     }
 
     FIELD_fix = gGSMFIELDFix != 0 ? 1 : 0;
 
-    if (config) {
-        config->interlace = predef_vmode[gGSMVMode].interlace;
-        config->mode = predef_vmode[gGSMVMode].mode;
-        config->ffmd = predef_vmode[gGSMVMode].ffmd;
-        config->display = predef_vmode[gGSMVMode].display;
-        config->syncv = predef_vmode[gGSMVMode].syncv;
-        config->smode2 = ((predef_vmode[gGSMVMode].ffmd) << 1) | (predef_vmode[gGSMVMode].interlace);
-        config->dx_offset = (u32)gGSMXOffset;
-        config->dy_offset = (u32)gGSMYOffset;
-        config->k576P_fix = k576p_fix;
-        config->kGsDxDyOffsetSupported = kGsDxDyOffsetSupported;
-        config->FIELD_fix = FIELD_fix;
-    }
+    config->interlace = predef_vmode[gGSMVMode].interlace;
+    config->mode = predef_vmode[gGSMVMode].mode;
+    config->ffmd = predef_vmode[gGSMVMode].ffmd;
+    config->display = predef_vmode[gGSMVMode].display;
+    config->syncv = predef_vmode[gGSMVMode].syncv;
+    config->smode2 = ((predef_vmode[gGSMVMode].ffmd) << 1) | (predef_vmode[gGSMVMode].interlace);
+    config->dx_offset = (u32)gGSMXOffset;
+    config->dy_offset = (u32)gGSMYOffset;
+    config->k576P_fix = k576p_fix;
+    config->kGsDxDyOffsetSupported = kGsDxDyOffsetSupported;
+    config->FIELD_fix = FIELD_fix;
 }

@@ -106,6 +106,9 @@ void UpdateGSMParams(s16 interlace, s16 mode, s16 ffmd, u64 display, u64 syncv, 
     GSMFlags.dx_offset = (u32)dx_offset; // X-axis offset -> Use it only when automatic adaptations formulas don't suffice
     GSMFlags.dy_offset = (u32)dy_offset; // Y-axis offset -> Use it only when automatic adaptations formulas don't suffice
     // 0 = Off, 1 = On
+    // BIOS SetGsCrt / DTV_* own the timing registers (SMODE1/SRFSH/SYNCH1/SYNCH2/SYNCV), and
+    // PMODE/DISPFB1/2 are only recorded into GSMSourceGSRegs for overlays; GSMFlags keeps the
+    // historical layout unchanged.
     GSMFlags.ADAPTATION_fix = 1; // Default = 1 = On
     GSMFlags.PMODE_fix = 0;      // Default = 0 = Off
     GSMFlags.SMODE1_fix = 0;     // Default = 0 = Off
@@ -121,7 +124,8 @@ void UpdateGSMParams(s16 interlace, s16 mode, s16 ffmd, u64 display, u64 syncv, 
     // GS_MODE_DTV_1080P (0x54) is GSM-synthetic -- the BIOS has no case for it (that is exactly why we
     // program its raster ourselves), so asking the ROM for its DX/DY offset is meaningless. The
     // pre-rewrite engine, whose 1080p worked on hardware, made no such call for it at all.
-    if (kGsDxDyOffsetSupported && mode != GS_MODE_DTV_1080P && (!(mode >= GS_MODE_NTSC && mode <= GS_MODE_PAL))) {
+    if (kGsDxDyOffsetSupported && mode != GS_MODE_DTV_1080P && (!(mode >= GS_MODE_NTSC && mode <= GS_MODE_PAL)) &&
+        GetSyscallHandler(__NR__GetGsDxDyOffset) != NULL) {
         _GetGsDxDyOffset(mode, &gs_DX, &gs_DY, &gs_DW, &gs_DH);
         GSMFlags.dx_offset += gs_DX;
         GSMFlags.dy_offset += gs_DY;

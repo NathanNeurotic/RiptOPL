@@ -18,6 +18,13 @@
 
 #define GSM_VERSION "0.40"
 constexpr int GSM_ARGS = 1;
+#ifdef GSM_1080P
+constexpr int GSM_VMODE_COUNT = 31;
+constexpr int GSM_VMODE_1080P_IDX = 29;
+constexpr int GSM_VMODE_1080P_43_IDX = 30;
+#else
+constexpr int GSM_VMODE_COUNT = 29;
+#endif
 #include "../ee_core/include/coreconfig.h"
 
 constexpr u64 makeSYNCV(u64 VS, u64 VDP, u64 VBPE, u64 VBP, u64 VFPE, u64 VFP)
@@ -42,6 +49,6 @@ typedef struct predef_vmode_struct
 
 void InitGSMConfig(config_set_t *configSet);
 int GetGSMEnabled(void);
-void PrepareGSM(char *cmdline, struct GsmConfig_t *config);
+void PrepareGSM(struct GsmConfig_t *config);
 
 #endif

@@ -543,23 +543,13 @@ normal_GS_write:
 
 
     addi    $v1, $v0, -GS_PMODE
-    beqz    $v1, have_PMODE_write                   # in case of  dest == GS_reg_PMODE
-    addi    $v1, $v0, -GS_SMODE1
-    beqz    $v1, have_SMODE1_write                  # in case of  dest == GS_reg_SMODE1
+    beqz    $v1, track_PMODE_write                  # record Source_PMODE for overlays and replay exact width
     addi    $v1, $v0, -GS_SMODE2
     beqz    $v1, have_SMODE2_write                  # in case of  dest == GS_reg_SMODE2
-    addi    $v1, $v0, -GS_SRFSH
-    beqz    $v1, have_SRFSH_write                   # in case of  dest == GS_reg_SRFSH
-    addi    $v1, $v0, -GS_SYNCH1
-    beqz    $v1, have_SYNCH1_write                  # in case of  dest == GS_reg_SYNCH1
-    addi    $v1, $v0, -GS_SYNCH2
-    beqz    $v1, have_SYNCH2_write                  # in case of  dest == GS_reg_SYNCH2
-    addi    $v1, $v0, -GS_SYNCV
-    beqz    $v1, have_SYNCV_write                   # in case of  dest == GS_reg_SYNCV
     addi    $v1, $v0, -GS_DISPFB1
-    beqz    $v1, have_DISPFB1_write                 # in case of  dest == GS_reg_DISPFB1
+    beqz    $v1, track_DISPFB1_write                # record Source_DISPFB1 for overlays and replay exact width
     addi    $v1, $v0, -GS_DISPFB2
-    beqz    $v1, have_DISPFB2_write                 # in case of  dest == GS_reg_DISPFB2
+    beqz    $v1, track_DISPFB2_write                # record Source_DISPFB2 for overlays and replay exact width
     addi    $v1, $v0, -GS_DISPLAY1
     beqz    $v1, have_DISPLAY1_write                # in case of  dest == GS_reg_DISPLAY1
     addi    $v1, $v0, -GS_DISPLAY2
@@ -597,43 +587,6 @@ ignore:                                             # We just ignore weird opcod
     nop
 
 # ----------------------------
-# PMODE
-# .-------.------.------------.----------------------------------------------.------.
-# | Name  | Pos. | Format     | Contents                                     | Mask |
-# |-------+------+------------+----------------------------------------------+------+
-# | EN1   | 0    | int 0:1:0  | Read Circuit 1 ON/OFF                        | 0x1  |
-# |       |      |            | 0 OFF                                        |      |
-# |       |      |            | 1 ON                                         |      |
-# | EN2   | 1    | int 0:1:0  | Read Circuit 2 ON/OFF                        | 0x1  |
-# |       |      |            | 0 OFF                                        |      |
-# |       |      |            | 1 ON                                         |      |
-# | CRTMD | 4:2  | int 0:3:0  | CRT Output Switching                         | 0x3  |
-# |       |      |            | Always 001                                   |      |
-# | MMOD  | 5    | int 0:1:0  | Alpha Value Selection for Alpha Blending     | 0x1  |
-# |       |      |            | 0 Alpha Value of Read Circuit 1              |      |
-# |       |      |            | 1 ALP Register Value                         |      |
-# | AMOD  | 6    | int 0:1:0  | OUT1 Alpha Output Selection                  | 0x1  |
-# |       |      |            | 0 Alpha Value of Read Circuit 1              |      |
-# |       |      |            | 1 Alpha Value of Read Circuit 2              |      |
-# | SLBG  | 7    | int 0:1:0  | Alpha Blending Method Selection              | 0x1  |
-# |       |      |            | 0 Blended with the output of Read Circuit 2. |      |
-# |       |      |            | 1 Blended with the background color          |      |
-# | ALP   | 15:8 | int 0:8:0  | Fixed Alpha Value (0xff = 1.0)               | 0xFF |
-# '-------^------^-------------^---------------------------------------------^------^
-have_PMODE_write:
-    sd      $a1, Source_PMODE($s0)                  # Source_PMODE = a1
-    lb      $v0, PMODE_fix($s2)                     # v0 = PMODE_fix
-    beql    $v0, $zero, store_v0_as_PMODE           # in case of PMODE_fix is disabled
-    or      $v0, $zero, $a1                         #   go use Source_PMODE
-    ld      $v0, Target_PMODE($s1)                  # v0 = Target_PMODE
-    beql    $v0, $zero, store_v0_as_PMODE           # in case of  Target_PMODE is zero
-    or      $v0, $zero, $a1                         #   go use Source_PMODE
-
-store_v0_as_PMODE:
-    b       exit_GSHandler                          # Now go exit
-    sd      $v0, 0($a3)                             # after storing
-
-# ----------------------------
 # SMODE2
 # .----.---.---------.-----------------------------------.
 # |Name|Pos|Format   |Contents                           |
@@ -666,30 +619,6 @@ have_SMODE2_write:
     or      $v0, $v0, $a1                           # v0 = Target_SMODE2 + Source FFMD
 
 store_v0_as_SMODE2:
-    b       exit_GSHandler                          # Now go exit
-    sd      $v0, 0($a3)                             # after storing
-
-# ----------------------------
-# DISPFB1
-#
-have_DISPFB1_write:
-    sd      $a1, Source_DISPFB1($s0)                # Source_DISPFB1 = a1
-
-jal have_DISPFB_write
-    ld      $v0, Target_DISPFB1($s1)                # v0 = Target_DISPFB1
-
-    b       exit_GSHandler                          # Now go exit
-    sd      $v0, 0($a3)                             # after storing
-
-# ----------------------------
-# DISPFB2
-#
-have_DISPFB2_write:
-    sd      $a1, Source_DISPFB2($s0)                # Source_DISPFB2 = a1
-
-jal have_DISPFB_write
-    ld      $v0, Target_DISPFB2($s1)                # v0 = Target_DISPFB2
-
     b       exit_GSHandler                          # Now go exit
     sd      $v0, 0($a3)                             # after storing
 
@@ -777,6 +706,7 @@ have_DISPLAY_write_1:
     dsrl32  $t0, $v1, 0
     andi    $t5, $t0, 0x0FFF
     mflo    $t4                                     # t4 = LO = Source_Pixels_Width
+    beqz    $t4, have_DISPLAY_write_fallback        # guard div-by-zero when Source_Width < Source_Width_Scale
     addi    $t6, $t5, 1                             # t6 = Target_Width = Target_DW + 1
     divu    $t6, $t4                                # LO = Target_Width_Scale = Target_Width / Source_Pixels_Width
     mflo    $t0                                     # t0 = LO = Target_Width_Scale
@@ -859,6 +789,7 @@ have_DISPLAY_write_7:
     dsrl32  $t0, $v1, 12
     andi    $t5, $t0, 0x07FF
     mflo    $t4                                     # t4 = LO = Source_Pixels_Height
+    beqz    $t4, have_DISPLAY_write_fallback        # guard div-by-zero when Source_Height < Source_Height_Scale
     addi    $t6, $t5, 1                             # t6 = Target_Height = Target_DH + 1
     divu    $t6, $t4                                # LO = Target_Height_Scale = Target_Height / Source_Pixels_Height
     mflo    $t0                                     # t0 = LO = Target_Height_Scale
@@ -937,41 +868,11 @@ have_DISPLAY_write_14:
     jr      $ra
     or      $v0, $v0, $t0                           # v0 = Adapted_DISPLAY = (Adapted_DISPLAY) OR (Calculated_DY)
 
-#  End of Patch to adapt request with the resulting request in v0
-
-# ----------------------------
-# DISPFBx
-#
-# .-------.-------.------------.----------------------------------------------.-------.
-# | Name  |  Pos. | Format     | Contents                                     | Mask  |
-# |-------+-------+------------+----------------------------------------------+-------+
-# | FBP   | 8:0   | int 0:9:0  | Base Pointer (Address/2048)                  | 0x1FF |
-# | FBW   | 14:9  | int 0:6:0  | Buffer Width (Width/64)                      | 0x3F  |
-# | PSM   | 19:15 | int 0:5:0  | Pixel Storage Format                         | 0x1F  |
-# |       |       |            | 00000 PSMCT32                                |       |
-# |       |       |            | 00001 PSMCT24                                |       |
-# |       |       |            | 00010 PSMCT16                                |       |
-# |       |       |            | 01010 PSMCT16S                               |       |
-# |       |       |            | 10010 PS-GPU24                               |       |
-# | DBX   | 42:32 | int 0:11:0 | X Position in Buffer of Upper Left Point of  | 0x7FF |
-# |       |       |            | Rectangular Area (in units of pixels)        |       |
-# | DBY   | 53:43 | int 0:11:0 | Y Position in Buffer of Upper Left Point of  | 0x7FF |
-# |       |       |            | Rectangular Area (in units of pixels)        |       |
-# '-------^------^-------------^---------------------------------------------^--------^
-have_DISPFB_write:
-
-#  Here a0=free, a1=Source_DISPFBx, a2->.gsm_engine, a3=dest_address
-#  Also v0=result_accumulator, v0=Target_DISPFBx, t0-t7=free
-
-    lb      $v1, DISPFB_fix($s2)                    # v1 = DISPFB_fix
-    beql    $v1, $zero, store_v0_as_DISPFB          # in case of DISPFB_fix is disabled
-    or      $v0, $zero, $a1                         #   go use v0=a1 for DISPFBx
-    beql    $v0, $zero, store_v0_as_DISPFB          # in case of  Target_DISPFBx is zero
-    or      $v0, $zero, $a1                         #   go use v0=a1 for DISPFBx
-
-store_v0_as_DISPFB:
+have_DISPLAY_write_fallback:
     jr      $ra
-    nop
+    move    $v0, $v1                                # fall back to forced Target_DISPLAY template
+
+#  End of Patch to adapt request with the resulting request in v0
 
 # ------------------------------------------------------------------------------------------------------
 
@@ -983,8 +884,8 @@ have_CSR_read:                                      # Here a1=pointer to rt reg,
     slti    $t0, $k0, 2                             # Cannot process byte loads (necessary bits will be missing)
     bnez    $t0, not_wanted_reg_read
 
-    lbu     $t0, Source_SMODE2($s0)                 # Only emulate if the game uses interlace, but a non-interlaced mode is selected.
-    lbu     $t1, Target_SMODE2($s1)                 # Whereby source interlace != selected interlace, selected interlace == 0 (not interlace)
+    lbu     $t0, Source_SMODE2($s0)                 # Not needed only when the game is not interlaced and the selected mode is.
+    lbu     $t1, Target_SMODE2($s1)                 # A 1080i target needs it too: the GS flips FIELD for NTSC and PAL signals alone (SMODE1.CMOD).
     xori    $t0, $t0, 1
     and     $t0, $t0, $t1
     andi    $t0, $t0, 1
@@ -1241,10 +1142,22 @@ B_BNE:
     nop
 
 #  ----------------------------
+B_BC1x:                                             # bc1f, bc1t, bc1fl, bc1tl (k0 bits 17-16 = 0, 1, 2, 3)
+    sll     $k1, $k0, 14
+    bltz    $k1, B_likely                           # in case of  bit 17 set, it is a 'likely' type
+    cfc1    $t0, $31                                # t0 = FCR31, bit 23 = condition
+    srl     $t0, $t0, 7                             # t0 bit 16 = condition
+    xor     $t0, $t0, $k0                           # t0 bit 16 = 0 when it is the one the branch wants
+    sll     $t0, $t0, 15                            # t0 bit 31 = that bit
+    bgez    $t0, B_taken
+    nop
+    b       B_not_taken
+    nop
+
+#  ----------------------------
 B_BC0x:                                             # At present we do not implement COP0 branches
-B_BC1x:                                             # At present we do not implement COP1 branches
 B_skip:                                             # Unrecognized opcode, so just pass it by
-    addiu   $t0, $t2, 4                             # t0 = $t2+4 (ErrorEPC+4) (-> next opcode)
+    addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot, which is done already)
 
 B_set_epc:
     mtc0    $t0, $30                                # store t0 in Error Exception Program Counter

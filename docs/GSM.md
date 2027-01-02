@@ -44,8 +44,10 @@ for everything else.
 | **Emulate FIELD Flipping** | Compatibility fix for games that shake, tear, or judder under a progressive mode. Try this first when a game looks wrong *after* GSM is applied. |
 
 On the per-game page the mode list ends with **Default**, which means "follow the global setting".
-Picking it removes the key rather than storing a value, so the game genuinely tracks the global from
-then on. That entry does not appear on the global page, where it would be meaningless.
+Under **Per Game + Global** (`$GSMSource=2`), picking it removes `$GSMVMode` so the game tracks
+the global setting from then on; under legacy **Per Game** (`$GSMSource=1`), it copies the current
+global mode at save time. That entry does not appear on the global page, where it would be
+meaningless.
 
 ### Available modes
 
@@ -216,7 +218,8 @@ targets drops the two 1080p rows and leaves 29.
 
 | File | Role |
 |---|---|
-| `ee_core/src/gsm_api.c`, `gsm_engine.S`, `gsm_engine_adv.S` | The GSM engine |
+| `ee_core/src/gsm_api.c`, `gsm_engine.S`, `gsm_engine_adv.S`, `main.c` | The GSM engine and startup hooks |
+| `src/core/gsm.cpp`, `src/app/host.cpp` | Config resolution, mode table, and ROMVER/config handoff to `ee_core` |
 | `src/ui/guigame.cpp` | The GSM settings page, the mode list, and the 1080p confirmation gate |
 | `src/ui/dialogs.cpp` | The six GSM dialog rows |
 

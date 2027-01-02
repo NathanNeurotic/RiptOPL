@@ -28,6 +28,7 @@
 #include "include/retroplore.h"
 #include "include/retroplore_args.h"
 #include "include/guigame.h"
+#include "include/pggsm.h"
 #include "include/ds34common.h"
 #include "include/vmc_groups.h"
 #include "include/gamesource.h"
@@ -975,13 +976,9 @@ static int guiGameGSMUpdater(int modified)
 // UI-only sentinel for "this row follows the global". Appended LAST to gsmvmodeNames below, so it
 // sits one past the final real mode. It is NEVER written to disk -- picking it REMOVES $GSMVMode --
 // so unlike the real modes its index does not have to stay stable across builds.
-// Index of the last REAL mode in gsmvmodeNames[] / predef_vmode[]: 28 for the 29 base modes, 30 when
-// the 1080p and 1080p 4:3 rows are compiled in (which is every shipped build -- Makefile GSM1080P ?= 1).
-#ifdef GSM_1080P
-#define GSM_VMODE_LAST_REAL_IDX 30
-#else
-#define GSM_VMODE_LAST_REAL_IDX 28
-#endif
+// Index of the last REAL mode in gsmvmodeNames[] / predef_vmode[] (GSM_VMODE_COUNT is 31 with
+// GSM_1080P, 29 without).
+#define GSM_VMODE_LAST_REAL_IDX (GSM_VMODE_COUNT - 1)
 #define GSM_VMODE_DEFAULT_IDX (GSM_VMODE_LAST_REAL_IDX + 1)
 
 // forceGlobal: shown from Settings -> Display Settings as the GLOBAL defaults page instead of from a
@@ -1039,6 +1036,8 @@ int guiGameShowGSConfig(int forceGlobal)
         _l(_STR_DEFAULT),
         NULL};
     // clang-format on
+    static_assert(sizeof(gsmvmodeNames) / sizeof(gsmvmodeNames[0]) == GSM_VMODE_COUNT + 2,
+                  "gsmvmodeNames must match GSM_VMODE_COUNT + Default + NULL");
 
     forceGlobalGSM = forceGlobal;
     if (forceGlobal) {
@@ -1672,9 +1671,6 @@ constexpr int NEUTRINO_GSMCOMP_DEFAULT_IDX = 4;
 // to 1, so every SHIPPED build has these entries and the list length no longer varies between
 // published flavours. Selecting either must clear a triple-confirm before it is saved.
 #ifdef GSM_1080P
-constexpr int GSM_VMODE_1080P_IDX = 29;
-constexpr int GSM_VMODE_1080P_43_IDX = 30;
-
 // 1080p is GSM-synthetic and hardware-confirmed, but it remains a non-standard raster that not every
 // display accepts. Force a THREE-STEP confirmation before it can reach disk, because a display that
 // cannot sync leaves the user with a black screen and no way to undo it from the console. Only fires
@@ -2078,6 +2074,13 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
     diaGetInt(diaGSConfig, GSMCFG_GSMYOFFSET, &GSMYOffset);
     diaGetInt(diaGSConfig, GSMCFG_GSMFIELDFIX, &GSMFIELDFix);
 
+    // Legacy Per Game ($GSMSource == 1) has no inherit state (an absent key means mode 0), so resolve
+    // "Default" to the global mode before guiGameConfirmGSM1080p() so 1080p cannot bypass confirmation.
+    if (gGSMSource == SETTINGS_PERGAME && GSMVMode == GSM_VMODE_DEFAULT_IDX) {
+        if (!configGetInt(configGame, CONFIG_ITEM_GSMVMODE, &GSMVMode))
+            GSMVMode = 0;
+    }
+
 #ifdef GSM_1080P
     guiGameConfirmGSM1080p();
 #endif
@@ -2103,10 +2106,6 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         else
             configRemoveKey(configSet, CONFIG_ITEM_ENABLEGSM);
 
-        // The legacy arm has no inherit state (an absent key means mode 0), so "Default" here is
-        // resolved to the global mode at save time instead of storing its out-of-range row index.
-        if (GSMVMode == GSM_VMODE_DEFAULT_IDX && !configGetInt(configGame, CONFIG_ITEM_GSMVMODE, &GSMVMode))
-            GSMVMode = 0;
         if (GSMVMode != 0)
             result = configSetInt(configSet, CONFIG_ITEM_GSMVMODE, GSMVMode);
         else
@@ -2127,6 +2126,15 @@ static int guiGameApplyConfig(config_set_t *configSet, item_list_t *support)
         else
             configRemoveKey(configSet, CONFIG_ITEM_GSMFIELDFIX);
     } else if (gGSMSource == SETTINGS_GLOBAL) {
+        // Strip any stray per-game GSM keys (including explicit $GSMSource=0) so the game cleanly
+        // uses global GSM; configRemoveKey is a no-op when a key is already absent.
+        configRemoveKey(configSet, CONFIG_ITEM_GSMSOURCE);
+        configRemoveKey(configSet, CONFIG_ITEM_ENABLEGSM);
+        configRemoveKey(configSet, CONFIG_ITEM_GSMVMODE);
+        configRemoveKey(configSet, CONFIG_ITEM_GSMXOFFSET);
+        configRemoveKey(configSet, CONFIG_ITEM_GSMYOFFSET);
+        configRemoveKey(configSet, CONFIG_ITEM_GSMFIELDFIX);
+
         configSetInt(configGame, CONFIG_ITEM_ENABLEGSM, EnableGSM);
         // "Default" (follow the global) on the global itself changes nothing: keep the stored mode
         // rather than writing the Default row's out-of-range index.
