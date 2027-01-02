@@ -825,7 +825,12 @@ void HttpSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // Real media size for CDVDMAN's out-of-bounds read emulation (upstream OPL #1763): the server
     // reported the exact image size, and .zso never launches over HTTP.
     settings->common.mediaLsnCount = (u32)(imageSize / 2048);
-    settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
+    if (gNetAdapter == NET_ADAPTER_USB_RNDIS) {
+        settings->common.flags |= IOPCORE_SKIP_DEV9;
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
+    } else {
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
+    }
     settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
 
     if (layer1Start != 0)

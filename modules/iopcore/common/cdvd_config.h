@@ -16,6 +16,7 @@
 #define IOPCORE_COMPAT_MX4SIO        0x0080 // MX4SIO is on: the SD card in slot 2 is no multitap (ioplib_util.c)
 #define IOPCORE_ENABLE_POFF          0x0100
 #define IOPCORE_SMB_FORMAT_USBLD     0x0200
+#define IOPCORE_SKIP_DEV9            0x0400
 
 // fakemodule_flags
 #define FAKE_MODULE_FLAG_DEV9    (1 << 0) // not used, compiled in

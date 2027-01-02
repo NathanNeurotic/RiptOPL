@@ -1253,7 +1253,8 @@ int _start(int argc, char **argv)
     RegisterLibraryEntries(&_exp_smsutils);
 #ifdef __USE_DEV9
     RegisterLibraryEntries(&_exp_dev9);
-    dev9d_init();
+    if (!(cdvdman_settings.common.flags & IOPCORE_SKIP_DEV9))
+        dev9d_init();
 #endif
 
     // Before the modules that load after this one. A game or PADEMU that loads USBD later sets it up again.

@@ -71,6 +71,9 @@ struct EECoreConfig_t
     char g_ps2_netmask[16];
     char g_ps2_gateway[16];
     unsigned char g_ps2_ETHOpMode;
+    /* Bit 0: load full-pool USBD for USB RNDIS. Bit 1: load USB Online Play shims.
+       Sits in the existing 3-byte alignment padding before gCheatList (0 bytes added to sizeof). */
+    unsigned char UsbNet;
 
     // const: the producer hands over a const buffer (GetCheatsList) and ee_core only READS this --
     // cheat_api.c indexes it, main.c and padhook.c NULL-test it. Without the qualifier the

@@ -1809,7 +1809,12 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     mmceSendGameID(game->startup, NULL, 0);     // the OPL-core leg: nothing to protect, no -mc args
     host::app().deinit(NO_EXCEPTION, ETH_MODE); // CAREFUL: deinit will call ethCleanUp, so the backing list (gEthSupport.games()) / game will be freed
 
-    settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
+    if (gNetAdapter == NET_ADAPTER_USB_RNDIS) {
+        settings->common.flags |= IOPCORE_SKIP_DEV9;
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
+    } else {
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9;
+    }
     settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_SMAP;
 
     // adjust ZSO cache

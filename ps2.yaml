@@ -213,6 +213,14 @@ targets:
     headers: *iop_headers
     imports_lst: modules/network/smap-ingame/imports.lst
 
+  - name: usbrndis_ingame
+    type: iop
+    sources: [modules/network/usbrndis/rndis_core.c, modules/network/usbrndis/usbrndis_ingame.c]
+    include_dirs: [modules/network/usbrndis/, modules/network/SMSTCPIP/include, modules/iopcore/common, modules/network/common]
+    headers: *iop_headers
+    defines: [RNDIS_BACKEND_INGAME]
+    imports_lst: modules/network/usbrndis/imports_ingame.lst
+
   - name: SMSTCPIP
     type: iop
     sources: [modules/network/SMSTCPIP/ps2ip.c, modules/network/SMSTCPIP/inet.S, modules/network/SMSTCPIP/ip.c, modules/network/SMSTCPIP/ip_addr.c, modules/network/SMSTCPIP/ip_frag.c, modules/network/SMSTCPIP/etharp.c, modules/network/SMSTCPIP/tcp_in.c, modules/network/SMSTCPIP/tcp_out.c, modules/network/SMSTCPIP/tcp.c, modules/network/SMSTCPIP/tcpip.c, modules/network/SMSTCPIP/mem.c, modules/network/SMSTCPIP/api_lib.c, modules/network/SMSTCPIP/api_msg.c, modules/network/SMSTCPIP/sockets.c, modules/network/SMSTCPIP/netif.c, modules/network/SMSTCPIP/udp.c, modules/network/SMSTCPIP/memp.c, modules/network/SMSTCPIP/icmp.c, modules/network/SMSTCPIP/pbuf.c, modules/network/SMSTCPIP/timers.c]
@@ -687,7 +695,7 @@ targets:
     ldflags: [-fdata-sections, -ffunction-sections, "-Wl,--gc-sections", "-Wl,-zmax-page-size=128", "-Wl,-Map,opl.map", -lpadx]
     libs: [gskit, dmakit, poweroff, filexio, patches, z, mc, freetype, vux, cdvd, netman, ps2ips, audsrv-compat, vorbisfile, vorbis, ogg, pad, ds34usb_ee, ds34bt_ee, debug]
     pack: true
-    embed_irx: [isofs, bdmevent, genvmc, nbns, httpclient, imgdrv, resetspu, igrmbox, apemodpatch, cleareffects, f2techioppatch, iremsndpatch, cdvdfsv, smbinit, SMSUTILS:smsutils, SMSTCPIP:ingame_smstcpip, smap_ingame, xhdd, smap_udpbd, udp_dhcp, udpfs_smap, udpfs_ministack, udpfs_bd, udpfs_ioman, udpfs_fhi, smap_inet, smap_eenet, lwnbdsvr, ps2ips_fork:ps2ips, bdm_drv:bdm, usbd_mini_fork:usbd, ata_bd:ps2atad, ps2hdd_osd:ps2hdd, hdd_cdvdman, hdd_hdpro_cdvdman, smb_cdvdman, smb2_cdvdman, nfs_cdvdman, http_cdvdman, bdm_cdvdman, bdm_ata_cdvdman, bdm_udp_cdvdman, udpfs_cdvdman, pccf_cdvdman, mmce_cdvdman, hdd_mcemu, smb_mcemu, bdm_mcemu, mmce_mcemu, usb_pademu, bt_pademu, ds34usb, ds34bt, pvrdrv:dvrdrv, dvrfile, eecore, elfldr, igrexit, smbman_ra:smbman, smb2man, nfsman, usbhdfsd, libsd, audio:audsrv, bdmfs_fatfs_fork:bdmfs_fatfs, iLinkman:iLinkman_sdk, IEEE1394_bd_mini:IEEE1394_bd_sdk, usbmass_bd_mini_fork:usbmass_bd, mx4sio_bd_mini_fork:mx4sio_bd, pccf_bd, pccf_game, hdpro_atad, poweroff, dev9:ps2dev9, ps2ip-nm:ps2ip, smap, usbrndis, netman, iomanx, filexio, sio2man, padman, mcman, mcserv, mmceman_fork:mmceman, mmcedrv, mmceigr, fs-osd:ps2fs, eesync-nano:eesync, udnl]
+    embed_irx: [isofs, bdmevent, genvmc, nbns, httpclient, imgdrv, resetspu, igrmbox, apemodpatch, cleareffects, f2techioppatch, iremsndpatch, cdvdfsv, smbinit, SMSUTILS:smsutils, SMSTCPIP:ingame_smstcpip, smap_ingame, usbrndis_ingame, xhdd, smap_udpbd, udp_dhcp, udpfs_smap, udpfs_ministack, udpfs_bd, udpfs_ioman, udpfs_fhi, smap_inet, smap_eenet, lwnbdsvr, ps2ips_fork:ps2ips, bdm_drv:bdm, usbd_mini_fork:usbd, ata_bd:ps2atad, ps2hdd_osd:ps2hdd, hdd_cdvdman, hdd_hdpro_cdvdman, smb_cdvdman, smb2_cdvdman, nfs_cdvdman, http_cdvdman, bdm_cdvdman, bdm_ata_cdvdman, bdm_udp_cdvdman, udpfs_cdvdman, pccf_cdvdman, mmce_cdvdman, hdd_mcemu, smb_mcemu, bdm_mcemu, mmce_mcemu, usb_pademu, bt_pademu, ds34usb, ds34bt, pvrdrv:dvrdrv, dvrfile, eecore, elfldr, igrexit, smbman_ra:smbman, smb2man, nfsman, usbhdfsd, libsd, audio:audsrv, bdmfs_fatfs_fork:bdmfs_fatfs, iLinkman:iLinkman_sdk, IEEE1394_bd_mini:IEEE1394_bd_sdk, usbmass_bd_mini_fork:usbmass_bd, mx4sio_bd_mini_fork:mx4sio_bd, pccf_bd, pccf_game, hdpro_atad, poweroff, dev9:ps2dev9, ps2ip-nm:ps2ip, smap, usbrndis, netman, iomanx, filexio, sio2man, padman, mcman, mcserv, mmceman_fork:mmceman, mmcedrv, mmceigr, fs-osd:ps2fs, eesync-nano:eesync, udnl]
 
 
   # ---- smb2probe: hardware test for the SMB2 menu freeze (tools/hwtest/smb2probe/README.md) ----

@@ -165,6 +165,8 @@ def definition(edition, configuration="standard", toolchain=None, device=None):
         # transmit mutex. Only RA carries the table: it changes the module's link layout.
         add(targets["smap_ingame"], "defines", "RETROACHIEVEMENTS")
         targets["smap_ingame"]["exports_tab"] = "modules/network/smap-ingame/exports.tab"
+        add(targets["usbrndis_ingame"], "defines", "RETROACHIEVEMENTS")
+        targets["usbrndis_ingame"]["exports_tab"] = "modules/network/smap-ingame/exports.tab"
         # sdk-core v2026.10.13 supplies POSIX sockets through libc's fdman.
         # Keep descriptor ownership/non-blocking callbacks in the SDK, not a second archive.
         for name in ("bdm_cdvdman", "mmce_cdvdman"):

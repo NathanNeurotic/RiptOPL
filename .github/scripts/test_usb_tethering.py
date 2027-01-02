@@ -68,6 +68,39 @@ check("NETMAN_NETIF_IOCTL_ETH_SET_LINK_MODE" not in netman_drv,
       "usbrndis_netman.c must not handle SET_LINK_MODE")
 check('"URN"' in netman_drv, "usbrndis_netman.c missing URN interface name")
 
+# 7. Stage 2 (in-game HTTP / SMB / NFS streaming over USB RNDIS)
+check("- name: usbrndis_ingame\n" in ps2_yaml, "ps2.yaml missing usbrndis_ingame target")
+check("usbrndis_ingame" in ps2_yaml.split("embed_irx:")[1], "riptopl embed_irx missing usbrndis_ingame")
+check("usbrndis_ingame" in lite_devices.DEVICES["smb"]["keep"], "usbrndis_ingame missing from lite_devices SMB keep")
+check("usbrndis_ingame" in lite_devices.RA_ALWAYS, "usbrndis_ingame missing from lite_devices.RA_ALWAYS")
+check("usbrndis_ingame" in lite_devices.NETWORK, "usbrndis_ingame missing from lite_devices.NETWORK")
+
+cdvd_cfg = read("modules/iopcore/common/cdvd_config.h")
+check("#define IOPCORE_SKIP_DEV9" in cdvd_cfg, "cdvd_config.h missing IOPCORE_SKIP_DEV9")
+cdvdman = read("modules/iopcore/cdvdman/cdvdman.c")
+check("if (!(cdvdman_settings.common.flags & IOPCORE_SKIP_DEV9))" in cdvdman,
+      "cdvdman.c must guard dev9d_init() with IOPCORE_SKIP_DEV9")
+
+corecfg = read("ee_core/include/coreconfig.h")
+check("unsigned char UsbNet;" in corecfg, "coreconfig.h missing UsbNet field")
+
+system = read("src/platform/system.cpp")
+check("usbrndis_ingame_irx" in system, "system.cpp must pack usbrndis_ingame_irx into OPL_MODULE_ID_SMAP")
+check("config->UsbNet = gSysUsbNet;" in system,
+      "system.cpp must pass gSysUsbNet into EECoreConfig_t")
+
+iopmgr = read("ee_core/src/iopmgr.c")
+check("config->UsbNet & 1" in iopmgr, "iopmgr.c must load USBD for USB RNDIS in-game modes")
+
+for rel in ("src/sources/ethsupport.cpp", "src/sources/httpsupport.cpp"):
+    src = read(rel)
+    check("IOPCORE_SKIP_DEV9" in src and "FAKE_MODULE_FLAG_USBD" in src,
+          f"{rel} must set IOPCORE_SKIP_DEV9 and FAKE_MODULE_FLAG_USBD for USB RNDIS launches")
+
+build_ed = read("tools/build_edition.py")
+check('targets["usbrndis_ingame"]["exports_tab"] = "modules/network/smap-ingame/exports.tab"' in build_ed,
+      "build_edition.py must export smap_driver table on usbrndis_ingame for RA")
+
 if failed:
     sys.exit(1)
-print("OK: USB tethering stage 1 checks passed")
+print("OK: USB tethering stage 1 + stage 2 checks passed")

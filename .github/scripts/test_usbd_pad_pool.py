@@ -262,10 +262,10 @@ usbd = read(USBD)
 
 lit = one(r'static (?:const )?char usbd_pad_args\[\] = "((?:[^"\\]|\\.)*)";', iopmgr, 'usbd_pad_args literal')
 args = lit.encode('latin-1').decode('unicode_escape').encode('latin-1')
-# One call: the default arguments for a game on USB, usbd_pad_args (full length) only when USBD serves just the pads.
-block = one(r'(    if \(config->GameMode == BDM_USB_MODE PADEMU_ARG\) \{\n.*?\n    \}\n)', iopmgr, 'USBD load block', re.S)
+# One call: the default arguments for a game on USB (or USB RNDIS network), usbd_pad_args (full length) only when USBD serves just the pads.
+block = one(r'(    if \(config->GameMode == BDM_USB_MODE \|\| \(config->UsbNet & 1\) PADEMU_ARG\) \{\n.*?\n    \}\n)', iopmgr, 'USBD load block', re.S)
 steps = ['const char *usbd_args = "thpri=2,3";', 'int usbd_args_len = 11;', '#ifdef PADEMU',
-         'if (config->GameMode != BDM_USB_MODE) {', 'usbd_args = usbd_pad_args;',
+         'if (config->GameMode != BDM_USB_MODE && !(config->UsbNet & 1)) {', 'usbd_args = usbd_pad_args;',
          'usbd_args_len = sizeof(usbd_pad_args);', '#endif',
          'LoadOPLModule(OPL_MODULE_ID_USBD, 0, usbd_args_len, usbd_args);']
 at = [block.find(s) for s in steps]

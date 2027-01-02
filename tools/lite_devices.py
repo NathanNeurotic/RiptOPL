@@ -32,7 +32,7 @@ DEVICES = {
                                 "hdd_hdpro_cdvdman", "hdd_mcemu", "pvrdrv", "dvrfile")},
     "smb": {"title": "SMB", "define": "RIPTOPLITE_SMB",
             "keep": ("nbns", "smbman_ra", "smb2man", "smb_cdvdman", "smb2_cdvdman", "smb_mcemu", "smbinit",
-                     "SMSTCPIP", "smap_ingame")},
+                     "SMSTCPIP", "smap_ingame", "usbrndis_ingame")},
     "udpbd": {"title": "UDPBD", "define": "RIPTOPLITE_UDPBD", "keep": BDM_GAME + ("smap_udpbd", "udp_dhcp", "bdm_udp_cdvdman")},
     # Both UDPFS accesses: Files (udpfs_ioman/fhi + udpfs_cdvdman) and IMG (udpfs_bd on BDM). The Files
     # launch borrows smb_cdvdman's buffer to prepare the game (udpfssupport.cpp), so it stays too.
@@ -65,7 +65,7 @@ assert not DEVICE_SPECIFIC & ALWAYS
 #   2.6.0 PC-initiated game launch (RAL1/RAL2) boots PC-hosted ISOs over UDPFS with raudp_ms.
 # RA's own modules (raudp, raudp_ms, rapull, rapops, igrovl, and net_pademu, the network gamepad's
 # pad emulator) and the Disc page are not device modules: they stay.
-RA_ALWAYS = frozenset({"SMSTCPIP", "smap_ingame", "smbman_ra", "smb2man", "nbns",
+RA_ALWAYS = frozenset({"SMSTCPIP", "smap_ingame", "usbrndis_ingame", "smbman_ra", "smb2man", "nbns",
                        "udpfs_smap", "udpfs_ministack", "udpfs_fhi", "udpfs_cdvdman"})
 RA_MODULES = frozenset({"raudp", "raudp_ms", "rapull", "rapops", "igrovl", "net_pademu"})
 
