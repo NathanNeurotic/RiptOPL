@@ -91,8 +91,10 @@ or whose start mode is Off, keeps its tab hidden until it comes back or is switc
 page goes away with it and the menu moves to the startup page (Settings → Devices → Start Modes → Default
 Menu), or to the first tab when that page is not available.
 
-L3 on All Games cycles **All**, **PS2**, **PS1**, **Apps**, **Favourites** and **Recent**. R3 stars
-or unstars a row in place, and starred rows draw the favourite star. If the star cannot be saved,
+**Left** and **Right** on All Games go through its lists: **All**, **PS2**, **PS1**, **Apps**, **Favourites**
+and **Recent** (**Up** and **Down** in Coverflow and PSBBN Flow). L3 goes round the same lists, also in Grid,
+where the D-pad moves between the covers. The page is named after the list it shows; Recent is *Last played*
+there. R3 stars or unstars a row in place, and starred rows draw the favourite star. If the star cannot be saved,
 the old state stays and a message says so. Favourites Page Start Mode can stay Off: All Games
 does not need it.
 

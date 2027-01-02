@@ -84,6 +84,7 @@ static int firstPages, lastPages;
 static void menuFirstPage() { firstPages++; }
 static void menuLastPage() { lastPages++; }
 @ACTIVATE_FALLBACK@
+static bool menuStepAllGames(int) { return false; } // All Games off
 @NEXT@
 @PREV@
 @GRID_ROW@

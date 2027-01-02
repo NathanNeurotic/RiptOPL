@@ -486,9 +486,7 @@ print('ok   the All Games page draws no page icon; Favourites and the tabs that 
 libview = (root / 'src/ui/libview.cpp').read_text()
 ring = libview[libview.index('if (mode == FAV_MODE && gAllGames) {'):]
 ring = ring[:ring.index('} else if (mode == FAV_MODE)')]
-stops = re.findall(r'\(cur == (LIB_VIEW_\w+)\)\s*\? (LIB_VIEW_\w+)', ring)
-assert stops == [('LIB_VIEW_ALL', 'LIB_VIEW_ISO'), ('LIB_VIEW_ISO', 'LIB_VIEW_PS1'), ('LIB_VIEW_PS1', 'LIB_VIEW_ELF'),
-                 ('LIB_VIEW_ELF', 'LIB_VIEW_FAVS'), ('LIB_VIEW_FAVS', 'LIB_VIEW_RECENT')], stops
+assert 'order[] = {LIB_VIEW_ALL, LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_ELF, LIB_VIEW_FAVS, LIB_VIEW_RECENT};' in ring
 assert 'if (gAllGames)\n        return LIB_VIEW_MIXED;' in libview, 'device pages must read both lists'
 print('ok   L3: All -> PS2 -> PS1 -> APP -> Favourites -> Recent; devices read PS2 and PS1')
 

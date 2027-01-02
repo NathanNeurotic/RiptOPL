@@ -1057,7 +1057,7 @@ RiptOPL is a **direct agglomeration** of the wider OPL family, bringing together
 and ideas from [rickgaiser's OPL](https://github.com/rickgaiser/Open-PS2-Loader),
 [neutrino](https://github.com/ps2max32/neutrino),
 [sOPL](https://github.com/mystyq/Stable-Open-PS2-Loader), uOPL,
-[wOPL](https://github.com/KrahJohlito), [OPL DB](https://github.com/Jay-Jay-OPL/OPL-Daily-Builds),
+[wOPL](https://github.com/ps2homebrew/wOPL), [OPL DB](https://github.com/Jay-Jay-OPL/OPL-Daily-Builds),
 [POPSLoader](https://github.com/NathanNeurotic/POPSLoader),
 [OPL RetroGEM ID by CosmicScale](https://github.com/CosmicScale/Open-PS2-Loader-Retro-GEM),
 [nhddl](https://github.com/pcm720/nhddl),
@@ -1078,14 +1078,14 @@ With special and sincere thanks to:
 
 - **[KrahJohlito](https://github.com/KrahJohlito)** — the legend, and the single biggest influence on this fork. Creator of
   **uOPL (Unofficial Open PS2 Loader)** and its continuation
-  **[wOPL](https://github.com/KrahJohlito)**, where the modern OPL experience was
+  **[wOPL](https://github.com/ps2homebrew/wOPL)**, where the modern OPL experience was
   invented. The [Neutrino](https://github.com/ps2max32/neutrino) external-core loader, the Coverflow interface, and the Favorites
   tab — the features that define RiptOPL — were designed and pioneered by him, and everything
   this fork does with them is a reimplementation of his work. Multi-view themes (one theme
   offering List, Coverflow, PSBBN Flow and Grid, switched with Theme View or a held L3) and
   the Grid view are his idea and design too. We learned more reading his
   code than anywhere else, and RiptOPL is, above all, a tribute to it. Thank you.
-- **[Wolf3s](https://github.com/Wolf3s)** — for contributions across the [wOPL](https://github.com/KrahJohlito) effort and the wider OPL scene, and for
+- **[Wolf3s](https://github.com/Wolf3s)** — for contributions across the [wOPL](https://github.com/ps2homebrew/wOPL) effort and the wider OPL scene, and for
   past work on an independent **uOPL** fork that kept
   unique features and unmerged work alive. Thank you.
 - **[bbsan2k](https://github.com/bbsan2k)** — for the **MMCE (Memory Card Mass Storage) protocol** that makes SD-via-memory-card

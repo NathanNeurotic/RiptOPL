@@ -52,6 +52,7 @@ enum { GUI_SCREEN_MAIN = 0 };
 static void guiSwitchScreen(int screen) { assert(screen==GUI_SCREEN_MAIN); }
 static void submenuDestroy(submenu_list_t **s) { *s=NULL; }
 static void menuReleaseConfig(config_set_t *cfg) { assert(cfg==itemConfig); itemConfigBorrowed=false; }
+static bool menuStepAllGames(int) { assert(!depth); return false; } // All Games off
 static int levels[3], reads, frees, switchDuringRead, refuseQueue;
 static menu_list_t *targetOnUnlock;
 #define IO_MENU_UPDATE_DEFFERED 2

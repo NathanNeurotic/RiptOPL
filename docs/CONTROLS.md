@@ -18,7 +18,7 @@ Two settings change what you read below, so check them first if the tables do no
 | Button | Action |
 |---|---|
 | **D-pad Up / Down** | Move through the game list |
-| **D-pad Left / Right** | Switch device page (USB, HDD, SMB, Apps, Favorites…) |
+| **D-pad Left / Right** | Switch device page (USB, HDD, SMB, Apps, Favorites…). On the All Games page: go through its lists, as **L3** does |
 | **Cross** | Launch the selected game *(or go up one folder level, if Circle is your select button)* |
 | **Circle** | Go up one folder level *(or launch, if Circle is your select button)* |
 | **Triangle** | Per-game settings for the selected title |
@@ -39,7 +39,7 @@ and every menu keep the standard layout.
 
 | Button | List view, such as `<OPL>` | Coverflow / PSBBN Flow | Grid |
 |---|---|---|---|
-| **Up / Down** | Move through the list | Switch device page; Coverflow uses its left vertical device list | Move one row, keeping the column and wrapping between the first and last rows |
+| **Up / Down** | Move through the list | Switch device page, or go through the lists of the All Games page; Coverflow uses its left vertical device list | Move one row, keeping the column and wrapping between the first and last rows |
 | **Left / Right** | Switch device page | Move through the covers | Move one cover; Left on the first column opens the device sidebar, when the theme shows one |
 | **L1 / R1** | Back / on a whole page, keeping your row on screen; stops on the first / last title, then wraps | Move 2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow; stops on the first / last title, then wraps | Turn a whole page of covers, keeping your place on it (or the last cover, on a short last page); with no page that way, stops on the first / last cover, then wraps. When every game fits in one jump (or one page of covers), L1/R1 move one title, like the D-pad |
 | **Right stick** | — | — | Hold to one side: turn the selected case over to its back cover, and back |
@@ -50,8 +50,8 @@ Coverflow shows devices in a left vertical list. **Up / Down** switches the acti
 Grid uses a separate device sidebar because its covers need all four directions. **Up / Down** moves only
 the device highlight. **Cross** or **Right** activates an inactive highlighted device and returns to the covers;
 on the active device it only returns to the covers. **Circle** returns without activation. A theme can
-drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows, and
-Left on the first column stays there.
+drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows (on All
+Games they go through its lists first), and Left on the first column stays there.
 
 Custom layouts that display one or two title rows (or hide the list) also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
 

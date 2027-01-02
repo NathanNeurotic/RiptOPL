@@ -2436,8 +2436,24 @@ static void menuActivateH(struct menu_list *target)
     }
 }
 
+// With All Games on, its lists take the place of the device pages: Left and Right go through them, and on to
+// another page only from the first and the last one.
+static bool menuStepAllGames(int dir)
+{
+    if (!gAllGames || !menuIsFavPage(selected_item))
+        return false;
+    if (!libViewPending(FAV_MODE)) {
+        if (libViewActive(FAV_MODE) == (dir < 0 ? LIB_VIEW_ALL : LIB_VIEW_RECENT))
+            return false;
+        itemStepView(selected_item->item, dir);
+    }
+    return true;
+}
+
 static void menuNextH()
 {
+    if (menuStepAllGames(1))
+        return;
     int moved = 0;
     {
         // Match the async config worker's snapshot/publish lock, including traversal.
@@ -2461,6 +2477,8 @@ static void menuNextH()
 
 static void menuPrevH()
 {
+    if (menuStepAllGames(-1))
+        return;
     int moved = 0;
     {
         // Match the async config worker's snapshot/publish lock, including traversal.

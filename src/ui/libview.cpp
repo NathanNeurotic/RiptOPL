@@ -173,7 +173,7 @@ int libViewRingUsable(int mode)
     return mode >= 0 && mode < MODE_COUNT && libViewRingSize(mode) > 1;
 }
 
-int libViewStageAdvance(int mode)
+int libViewStageAdvance(int mode, int dir)
 {
     int cur;
 
@@ -182,13 +182,12 @@ int libViewStageAdvance(int mode)
 
     cur = libViewActive(mode);
     if (mode == FAV_MODE && gAllGames) {
-        // All Games: All -> PS2 -> PS1 -> APP -> Favourites -> Recent -> All.
-        pendingView[mode] = (cur == LIB_VIEW_ALL)  ? LIB_VIEW_ISO :
-                            (cur == LIB_VIEW_ISO)  ? LIB_VIEW_PS1 :
-                            (cur == LIB_VIEW_PS1)  ? LIB_VIEW_ELF :
-                            (cur == LIB_VIEW_ELF)  ? LIB_VIEW_FAVS :
-                            (cur == LIB_VIEW_FAVS) ? LIB_VIEW_RECENT :
-                                                     LIB_VIEW_ALL;
+        static const unsigned char order[] = {LIB_VIEW_ALL, LIB_VIEW_ISO, LIB_VIEW_PS1, LIB_VIEW_ELF, LIB_VIEW_FAVS, LIB_VIEW_RECENT};
+        constexpr int stops = sizeof(order);
+        int at = 0;
+        while (at < stops - 1 && order[at] != cur)
+            at++;
+        pendingView[mode] = order[(at + dir + stops) % stops];
     } else if (mode == FAV_MODE) {
         // Explicit order: PS2 -> PS1 -> ELF -> All -> Recent -> PS2. The final arm is the fallback for
         // any value outside the ring (a hand-edited remembered position).
