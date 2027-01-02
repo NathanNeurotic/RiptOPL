@@ -95,10 +95,10 @@ The settings, on the **[RetroAchievements](https://retroachievements.org/)** tab
 
 Two actions on a game's own menu:
 
-* **check game support** — hashes the image (ISO or ZSO), asks the PC client about it, and writes
+* **Check RetroAchievements support**: hashes the image (ISO, ZSO, or tracked POPStarter VCD), asks the PC client about it, and writes
   `<device>/RA/<serial>.wl` if the game is tracked. While telemetry is off the answer says so, because the
   game would start untracked.
-* **test PC link** — confirms the console can find the client at all, without touching a game.
+* **Test RetroAchievements PC link**: confirms the console can find the client at all, without touching a game.
 
 Both also work while the menu is on **UDPFS Files**, without changing the network protocol.
 
@@ -443,7 +443,7 @@ What differs from upstream, because ee_core has no room to grow:
 
 ### Games from the PC (experimental)
 
-**Settings -> [RetroAchievements](https://retroachievements.org/) -> Games from the PC (experimental)** (Off by default, saved as
+**Settings → PS2 Games → [RetroAchievements](https://retroachievements.org/) → Games from the PC (experimental)** (Off by default, saved as
 `ra_pc_games=1`; any other value reads as Off) lets xeRAbora v2.6.0 or later start a PS2 ISO hosted on the PC
 over UDPFS while the console is in the menu.
 
@@ -481,7 +481,9 @@ Under Compatibility Mode 6, which has no IGR, the request is ignored.
 The main menu's **Caduceus achievements** or **[RetroAchievements](https://retroachievements.org/) library (xeRAbora)** entry (named
 after RA Mode) lists the account's games with progress; pick one to see its achievements, points,
 descriptions and unlock dates. **View achievements** in a game's menu hashes that ISO or ZSO and opens its
-set directly; HDLoader and PS1 rows use the library instead. **L1/R1** pages, **Square** cycles All /
+set directly; tracked POPStarter PS1 VCDs (USB, MX4SIO, iLink, exFAT HDD) hash their executable
+and open the set directly too. Ember rows omit this entry, and HDLoader or untracked PS1 rows use
+the library instead. **L1/R1** pages, **Square** cycles All /
 Earned / Locked / Hardcore, **Select** refreshes and Back returns. Pages load on the I/O thread, and a
 launch or a network settings change waits until the page has loaded.
 
@@ -587,7 +589,7 @@ SDK module RiptOPL replaces.
 | Module | Why | Diff from ps2sdk |
 |---|---|---|
 | `modules/network/smbman-ra` (every edition) | the held-image fix above; also a write now counts only the bytes the server's WRITE_ANDX Count says it stored, where ps2sdk's smbman takes any success status as the whole write. That matters on a server that answers a full disk, or a partial write, with success and a short or zero Count, which MS-CIFS allows; Samba, Windows (per MS-CIFS) and PS2-Servers answer a full disk with an error status, which both copies already fail. A write request also carries at most 65,534 bytes, so its 16-bit ByteCount no longer wraps to 0 | `smb.c` (+57/−8: the three fixes), `smb.h` (+4) and `auth.c` (+6/−1: an unmarked password-buffer bound); every other source file byte-identical to ps2sdk master, checked 2026-10-27 by the original's #1064; only the build file is ours |
-| `modules/usb/usbd-ra` | see below | **nothing** — byte-identical to ps2sdk `iop/usb/usbd` at `314d87e7` (2024-04-01); only the Makefile is ours |
+| `modules/usb/usbd-ra` | see below | ps2sdk `iop/usb/usbd` at `314d87e7` (2024-04-01) plus our root-port reset and IOP-reboot controller stop (`usbd.c`, `hcd.c`, `exports.tab`; see [PS2SDK-NOTES.md](PS2SDK-NOTES.md#usbd-usbd_mini)) and our `ps2.yaml` build entry |
 
 **The usbd swap is not a [RetroAchievements](https://retroachievements.org/) feature.** ps2sdk rewrote its USB host driver on
 2024-09-04 (`b1f7ff96`: 28 files, +4446/−3336), and since then a CD-era game run off a USB stick
@@ -698,6 +700,7 @@ Hand testers a **run-pinned nightly.link build**, never a bare artifact link.
   and the PC client. Physical-disc integration follows the
   [upstream disc implementation](https://github.com/hacan359/Open-PS2-Loader/tree/cb713e686acb2fb63de20aa44b3fd4e8c59ca680).
 * **[oMrRexD](https://github.com/oMrRexD)** — the real-hardware RA stabilization work merged through
-  PRs #702–#705: ee_core stack recovery, MMCE DEV9, launch-time network readiness/fallback, and the
-  RA settings-page correction, plus the hardware investigation that exposed those failures.
-* `src/md5.c`, `include/md5.h` — L. Peter Deutsch, zlib licence, vendored unchanged.
+  PRs #702–#705 (in the earlier Open-PS2-Loader fork history): ee_core stack recovery, MMCE DEV9,
+  launch-time network readiness/fallback, and the RA settings-page correction, plus the hardware
+  investigation that exposed those failures.
+* `src/platform/md5.c`, `include/md5.h`: L. Peter Deutsch, zlib licence, vendored unchanged.

@@ -337,8 +337,8 @@ def release_notes(stable, version, sha, out, neutrino, ra_neutrino, repo=REPO):
         "(development) build, and always the same build you run: RiptOPL stays RiptOPL, RetroAchievements "
         "stays RetroAchievements, a modular RiptOPLite build keeps its selected features, a variant keeps its variant, and a "
         "packed or unpacked loader stays packed or unpacked.\n\n"
-        f"Every loader here links [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
-        f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and embeds "
+        f"RetroAchievements builds and every loader with Check for Updates link [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
+        f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and full editions and network-enabled RiptOPLite builds embed "
         "[usmb2](https://github.com/sahlberg/usmb2) by [Ronnie Sahlberg](https://github.com/sahlberg), "
         "used under the MIT licence (LICENSE-USMB2.txt).\n\n"
         + rolling.included_neutrino(EDITIONS["riptopl"], neutrino)

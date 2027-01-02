@@ -742,8 +742,8 @@ positive magic values instead.
 ## i.LINK
 
 Our copies of `IEEE1394_bd` and `iLinkman` come from ps2sdk master `329e2bb`, which has not changed them
-since, so nothing below is fixed upstream. Every edition embeds both, and we also replace the copies in
-the bundled Neutrino. POPStarter's i.LINK driver comes from an older copy (BDMAssault) with the same
+since, so nothing below is fixed upstream. Every edition embeds both; the bundled Neutrino keeps its own stock
+`iLinkman.irx` and `IEEE1394_bd_mini.irx`. POPStarter's i.LINK driver comes from an older copy (BDMAssault) with the same
 changes, plus ps2sdk's own SBP-2 direction fix (`5eb6bbc6`, `0123ebbc`).
 
 None of these changes is confirmed on hardware. Console reports so far are mixed. Before the changes,

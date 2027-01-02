@@ -3,7 +3,7 @@
 > **Internal engineering document.** This is an implementation plan for contributors, not user
 > documentation. For how to *use* the feature, see [HTTP.md](HTTP.md).
 
-**Status:** phases 1-4 written and building; **nothing has run on a PlayStation 2.** See the ledger
+**Status:** STILL OPEN. Phases 1-6 are written, building, and host-tested, while PlayStation 2 hardware verification (section 9) and the open items in section 10 remain unfinished. See the ledger
 immediately below before picking anything up.
 
 ## Where this actually is

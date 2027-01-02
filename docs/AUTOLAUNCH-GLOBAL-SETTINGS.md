@@ -37,7 +37,7 @@ game starts sooner. Use it only when the game and the settings are on the intern
 ## MMCE memory cards
 
 The `ata`, `bdm` and `mini` launch modes use the same **Send GameID on Launch**
-and **IGR Bootcard Slot(s)** settings as the menu. GameID is off by default.
+and **IGR Bootcard Slot(s)** settings as the menu. **Send GameID on Launch** defaults to Both on a fresh install (saved settings keep their existing choice).
 Select the physical slot under **Settings → Devices → Start modes → MMCE Settings** and save before
 launching from an external menu. An MMCE game library is not required.
 The barcode setting for Pixel FX is independent.
@@ -144,7 +144,7 @@ written only when the user saves settings.
 
 ## Diagnostic build
 
-Build `make clean` followed by `make OPLDIAG=1 release`. `__DEBUG` is unnecessary. At the end
+Build with `python tools/build_edition.py riptopl --configuration diag`. At the end
 of `miniInit`, the diagnostic shows the following for eight seconds, then continues the launch:
 
 - the resolved `gBootDir`, the home before the first read, and the final `configGetHomePath()`;
@@ -159,7 +159,7 @@ HDD (exFAT) switch for about five seconds before the menu appears.
 
 ## Hardware gate
 
-Use **run-pinned nightly.link** downloads and check each archive's `BUILD-MANIFEST.txt`
+Use **run-pinned nightly.link** downloads and check each archive's `BUILD-MANIFEST.json`
 against the intended source revision.
 
 | Check | Setup | Status |

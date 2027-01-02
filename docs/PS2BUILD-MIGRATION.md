@@ -1,14 +1,13 @@
 # Migration plan: Makefile + ps2sdk -> ps2build
 
 > **Current release contract (2026-10-12):** this repository uses only ps2build.
-> Build Korium, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and IncebtIon with `tools/build_edition.py`;
+> Build RiptOPL, [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) and RiptOPLite with `tools/build_edition.py`;
 > see [ROLLING_RELEASE.md](../ROLLING_RELEASE.md). The planning sections below
-> describe earlier migration choices, including configurations still awaiting
-> parity. They are not the supported release build commands.
+> record earlier migration choices and are not the supported release build commands.
 
 Optional controller/diagnostic/debug configurations use the same edition builder;
 see [BUILD-CONFIGURATIONS.md](BUILD-CONFIGURATIONS.md). They have isolated candidate
-outputs and cannot be published as the three standard release kits.
+outputs and cannot be published as the standard release kits.
 
 Status: MAIN FLAVOUR PORTED (GSM1080P + PADEMU, no debug/RA/IGS/RTL/DTL). Other flavours still
 need SDK definitions; the legacy Makefile cannot compile the converted C++ sources. Build:
@@ -40,8 +39,9 @@ for translations, and the SDK's native `bin2c.exe`; WSL is not needed for this b
 The warning gate accepts UTF-8 and PowerShell UTF-16 logs, and Unix and Windows source paths.
 Its existing baseline is for GCC; passing a build or a warning check does not establish console
 acceptance, LLVM/GCC runtime equivalence, or full parity with the public repository.
-The `ps2build` CI workflow builds both compilers and uploads separately named artifacts. The
-existing GCC warning ratchet remains mandatory; LLVM needs its own reviewed warning policy.
+The `ps2build` CI workflow builds both compilers and uploads separately named artifacts. Both
+GCC (`tools/warnings_baseline.json`) and LLVM (`tools/warnings_baseline_llvm.json`) are gated
+by `tools/warning_gate.py` in `ps2build.yml`.
 Clang currently reports that `-fsingle-precision-constant` is unsupported, so floating-point code
 still needs a precision/performance audit before assuming the GCC and LLVM results are equivalent.
 ps2build `v2026.10.12.2` fixes project-header dependency tracking by using `-I`
@@ -78,12 +78,13 @@ CI (GitHub Actions):
   installed without the secret has ps2build's own drivers. Our builds of `rebuild/main` and the releases fail without it.
 - To change a version, edit its lines in `.github/ps2build-sdk.txt`. The new package also has to be in the mirror, in
   the release `rel-ps2build-<component>-<version>`.
-- `flavours.yml` builds the main flavour only; the PS2DEV/OFFICIAL x PINNED/ROLLING container matrix, DIAG and RA are gone until
-  `ps2.yaml` can express them. A transient HTTP/2 stream error while downloading the toolchain was seen once (re-run fixed it).
+- `flavours.yml` runs the migration host-test suite and a smoke build; all editions and configurations are built by
+  `rolling-release.yml` and `ps2build-configurations.yml` via `tools/build_edition.py` and `tools/build_configuration.py`.
 - `check-format.yml` (clang-format 12 on `.h`/`.c`): `tests/host` is ignored; headers must be formatted with clang-format 12.
-- `rolling-release.yml` still builds with `make` and will fail where it triggers; not ported.
+- `rolling-release.yml` is ported to `.github/actions/ps2build-sdk` and builds all editions, configurations, and modular RiptOPLite.
 
-Open items: other flavours (RA, debug/DIAG, DUALSENSE, pinned/rolling), `rolling-release` port, Makefile removal,
+Completed migration items: all editions and configurations (RA, debug/diag, DualSense, modular RiptOPLite), `rolling-release.yml` port, and legacy Makefile removal.
+Remaining notes:
 `usbd_mini` is built with -G0 (-G16384 broke ds34usb), audsrv (SDK `audio` + `audsrv-compat` replaces the old audsrv),
 `elfldr.elf` size (143 KB), hardware testing. `dist/` (handed-out test ELFs) is git-ignored and untracked.
 EE sources in src/ are now C++ (.cpp). Kept as C: src/platform/lz4.c and src/platform/zso.c (shared with the IOP

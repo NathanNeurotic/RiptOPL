@@ -163,7 +163,7 @@ then reports a disc error. It will not sit there reconnecting forever.
 
 ## Notes for anyone changing this code
 
-* **`src/httpcatalog.c` and `tools/pc/http/catalog_reference.py` are one contract.** The fixtures in
+* **`src/platform/httpcatalog.cpp` and `tools/pc/http/catalog_reference.py` are one contract.** The fixtures in
   `tools/pc/http/fixtures/` hold them to it and `tools/pc/http/tests/compare_catalog.py` proves it. Change one,
   change all three, in the same commit.
 * **Run the host tests.** `sh tools/pc/http/tests/run.sh` compiles the real sources and exercises the

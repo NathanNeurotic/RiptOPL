@@ -201,15 +201,16 @@ before configuration can be changed. Leave it blank to disable the lock.
 
 ### What it actually gates
 
-The parental lock guards **configuration and destructive actions, not game launching**. Anyone can
-still start any game on the list. Behind the password:
+The parental lock guards **configuration and destructive actions globally**, and can also lock
+individual PS2 games from launching when per-game **Parental Lock** is turned on in **Game Settings**
+(see [PARENTAL-LOCK.md](PARENTAL-LOCK.md)). Behind the password:
 
 * **Settings**, and the per-game / per-app settings screens (Triangle on a title)
-* **Rename** and **Delete** on a game entry
+* **Rename**, **Delete**, and **Manage Hidden Games**
 * **Check for Updates**, **Date and Time**, **File Manager**, and **Start NBD Server**
+* Launching any PS2 game with per-game **Parental Lock** enabled
 
-> It is not a content filter. If your aim is to stop a particular game being played, the parental
-> lock will not do it — it stops the library being *changed*, not played.
+> Unlocked games remain playable without a password; enable **Parental Lock** on each game you want to gate.
 
 ### Setting, using and clearing it
 
@@ -303,7 +304,7 @@ eight:
 | `bd_connect.adp` | A block device is connected |
 | `bd_disconnect.adp` | A block device is removed |
 
-The built-in themes use effects embedded in the ELF and read nothing from the card. A disk theme
+The built-in `<OPL>` theme uses effects embedded in the ELF and reads nothing from the card. A disk theme
 supplying only some of the eight falls back to the built-in sound for the rest.
 
 Sound effects, the boot sound, and background music each have their own on/off switch and their own
