@@ -98,10 +98,11 @@
     <a href="https://nathanneurotic.github.io/POPSLoader/"><span class="icon icon-book"></span>POPStarter docs ↗</a>
   </nav>
   <main class="content">
-<h1>PADEMU — DualShock 3 and 4 emulation</h1>
-<p class="lead">PADEMU lets a DualShock 3 or DualShock 4 stand in for a PS2 controller. The game sees an ordinary
-PS2 pad; PADEMU translates for it. Connect over USB or Bluetooth, on either pad port, with optional vibration
-and multitap emulation.</p>
+<h1>PADEMU: USB and Bluetooth controller emulation</h1>
+<p class="lead">PADEMU lets a DualShock 3, DualShock 4, wired Xbox One / Series, wired Xbox 360 / XInput, or
+ShanWan USB controller stand in for a PS2 pad (with DualSense over USB available in the DS5 variant). The game
+sees an ordinary PS2 pad; PADEMU translates for it. Connect over USB or Bluetooth (DualShock 3/4), on either
+pad port, with optional vibration and multitap emulation.</p>
 
 <p>PADEMU is the work of <b><a href="https://github.com/belek666">belek666</a></b> — see <a href="credits.html">Credits &amp; Sources</a>.</p>
 
@@ -135,8 +136,10 @@ Controller Emulation</em>) and <b>Per Game</b>
 <p>The port rows are per-port: select the pad port first, then set Emulation and Vibration for it.</p>
 
 <h2 id="usb-bt">USB or Bluetooth</h2>
-<p><b>USB</b> (<code>ds34usb</code>) is the simpler path — plug the controller into one of the console's USB
-ports. Start here if you are not sure.</p>
+<p><b>USB</b> (<code>ds34usb</code>) is the simpler path: plug the controller into one of the console's USB
+ports. In stock builds, USB supports DualShock 3, DualShock 4, wired Xbox One and Series pads, wired Xbox 360
+pads and XInput clones (including 8BitDo 2.4G XInput dongles, though not the Xbox 360 wireless receiver), and
+ShanWan <code>2563:0575</code> USB controllers. Start here if you are not sure.</p>
 
 <p><b>Bluetooth</b> (<code>ds34bt</code>) needs a compatible USB Bluetooth adapter plugged into the console.
 The controller is then paired to that adapter rather than to the console itself.</p>
@@ -164,10 +167,13 @@ build</b>. The entire DS5 path is compiled out, so a default build behaves ident
 already hardware-proven.</p>
 
 <div class="callout info"><div class="h">You do not have to build it yourself</div>
-The standard RiptOPL channel's <code>RIPTOPL-VARIANTS-&lt;version&gt;.zip</code> carries a ready-made DualSense loader in its
-<code>ds5</code> folder, and <code>extras_ds5</code> adds in-game screenshots and right-to-left language
-support. Each folder holds its own <code>RIPTOPL.ELF</code> and build manifest, built from the released
-commit. The same archive's <code>pademu0</code> folder is a loader with pad emulation compiled out.
+The standard RiptOPL channel's <code>RIPTOPL-VARIANTS-&lt;version&gt;.zip</code> carries a ready-made DualSense
+loader in <code>APP_RIPTOPL-DS5/RIPTOPL-DS5.ELF</code>, while
+<code>APP_RIPTOPL-EXTRAS-DS5/RIPTOPL-EXTRAS-DS5.ELF</code> adds in-game screenshots and right-to-left language
+support (replacing the in-game menu with the plain IGR button combo). Each <code>APP_*</code> folder holds its
+variant-named ELF and <code>BUILD-MANIFEST.json</code>, alongside an unpacked <code>-UNPAKT</code> copy and
+<code>.psu</code> save. The same archive also includes <code>APP_RIPTOPL-PADEMU0/RIPTOPL-PADEMU0.ELF</code> with
+pad emulation compiled out.
 See <a href="releases.html">Releases</a>.</div>
 
 <h2 id="troubleshooting">Troubleshooting</h2>

@@ -118,8 +118,8 @@ namespace alongside USB. If your adapter does not expose the MMCE protocol, see 
 tree at the card root: <code>DVD/</code>, <code>CD/</code>, <code>ART/</code>, <code>CFG/</code>, <code>VMC/</code>,
 <code>THM/</code>, <code>CHT/</code>, <code>APPS/</code>, and <code>EMBER/</code> (Ember PS1 games). Copy PS2 game ISOs into <code>DVD/</code> (DVD-format
 titles) or <code>CD/</code> (CD-format titles). Defragment game files — ideally copy to PC, reformat, copy back.
-Up to 64 fragments per file are tolerated since OPL v1.2.0 beta rev1893, but contiguous files are strongly
-preferred for reliability.</p></div>
+RiptOPL's native MMCE loader opens game files directly by handle rather than using BDM's fragment table, though
+keeping game files contiguous is still recommended for smooth streaming.</p></div>
 
 <div class="step"><h3>Seat the device and boot</h3>
 <p>Insert the SD2PSX or MemCard PRO2 (with the SD card loaded) into a memory-card slot. Boot the PS2 and launch
@@ -136,8 +136,9 @@ settings, VMC, and cheats all work identically to USB. An MX4SIO or SD adapter s
 </div>
 
 <h2 id="folder-layout">Folder layout</h2>
-<p>MMCE uses the same folder structure as USB and other folder-based devices. OPL creates any missing folders
-automatically on first launch.</p>
+<p>MMCE uses the same folder structure as USB and other folder-based devices. Once you enable <b>MMCE Start Mode</b>
+and scan the card, RiptOPL creates the missing standard folders for you (except <code>EMBER/</code>: copy the
+release's <code>EMBER/</code> folder to the card root and add your own BIOS).</p>
 <table data-sortable>
 <thead><tr><th>Folder</th><th>Contents</th></tr></thead>
 <tbody>
@@ -188,8 +189,9 @@ Useful when your SD card serves multiple purposes and you want to keep OPL files
 
 <h3 id="gameid-wait">Send GameID on Launch</h3>
 <p>Choose <b>1</b> for Slot 1, <b>2</b> for Slot 2, <b>Both</b> (the default) for both cards, or <b>Off</b>. A slot with no MMCE is skipped, and a choice you have saved is kept. For example, launch an ISO from Slot 2 and choose <b>1</b> to switch the save card in Slot 1 to the game's profile. The adapter must be configured to accept Game ID changes.</p>
-<p>RiptOPL sends the ID and starts the game, whichever device the game is on, on both PS2 cores and for Ember
-games. It does not wait for the card to switch, and apps start without asking the card at all. POPSTARTER
+<p>RiptOPL sends the ID and starts the game, whichever device the game is on, on both PS2 cores. Ember games
+send the ID only when <b>Ember GameID to MMCE</b> is turned on under <b>Settings → PS1 Games → Ember</b> (it is
+Off by default). It does not wait for the card to switch, and apps start without asking the card at all. POPSTARTER
 games do not send the ID, because POPSTARTER loads its drivers from the memory card.</p>
 <p>One kind of launch can still wait: a PS2 game stored on the MMCE card itself, with either core, if the card does not
 answer at that moment or a VMC set for the game cannot be opened. The wait is shown on screen, and
@@ -210,7 +212,7 @@ button inside a game.</p>
 <tr><td><b>Both</b></td><td>Both cards do (default).</td></tr>
 </tbody>
 </table>
-<div class="callout info"><div class="h">IGR only works when MMCE mode is enabled</div>
+<div class="callout info"><div class="h">IGR works even when MMCE Start Mode is Off</div>
 The MMCE IGR module (<code>mmceigr.irx</code>) is loaded alongside the MMCE driver on reset whenever IGR Bootcard
 Slot(s) is set to anything other than <b>Off</b>. If MMCE Start Mode is Off but you still want IGR, set the
 Slot(s) value — OPL will load the MMCE driver at launch specifically to support it.
@@ -249,7 +251,7 @@ separate PS2 / PS1 views, a combined list, or one locked type; L3 is available o
 and <b>Mixed</b>. See <a href="ps1-vcd.html">PS1 Games (VCD)</a> for the full setup walkthrough and cover-art
 fallback chain.</p>
 
-<p>POPStarter's MMCE BDMA driver reads the first present MMCE. With both connected, launch a POPStarter title from Slot 1. For a Slot 2 POPStarter title, remove the Slot 1 MMCE before launching. Ember can use either slot with both connected.</p>
+<p>POPStarter's MMCE BDMA driver reads the first present MMCE. With both connected, launch a POPStarter title from Slot 1. For a Slot 2 POPStarter title, remove the Slot 1 MMCE before launching. Ember can use either slot with both connected, as long as <b>Ember Memory Cards</b> is not set to <b>MMCE</b> (Ember cannot read games from an MMCE card while using MMCE for its PS1 memory card).</p>
 <p>RiptOPL reads and installs the BDMA module pair under <code>mc0:/POPSTARTER/</code> whenever a card occupies Slot 1. It uses <code>mc1:/POPSTARTER/</code> when Slot 1 is empty. See <a href="ps1-vcd.html#bdma">BDMA equip</a>.</p>
 
 <h2 id="neutrino">Neutrino on MMCE</h2>
@@ -277,18 +279,19 @@ device is found first. To use one specific copy, set Neutrino Path to its full p
 <a href="neutrino.html#neutrino-device">Neutrino Core</a>.</p>
 
 <div class="callout info"><div class="h">USBExtreme (.ul) and ZSO on MMCE</div>
-USBExtreme multi-chunk format (<code>ul.*</code>) and ZSO compressed images are both supported on MMCE, subject
-to the same rules as USB. ZSO is only compatible with OPL's built-in core — Neutrino cannot launch ZSO files.
+USBExtreme multi-chunk format (<code>ul.*</code>) and ZSO compressed images are both supported on MMCE for OPL's
+built-in core, subject to the same rules as USB. Neither format is supported by Neutrino (Neutrino launches only
+plain ISO files).
 See <a href="zso.html">ZSO Format</a> for details.
 </div>
 
 <h2 id="notes">Notes &amp; tips</h2>
 <ul class="checklist">
 <li>MMCE and the built-in memory-card emulation on the same device share the memory-card slot. If your SD2PSX
-or MemCard PRO2 is also acting as a virtual memory card, OPL can still use it as a game source — the drivers
-co-exist.</li>
-<li>Game files should be <b>defragmented</b>. The easiest method: copy all files to PC, reformat the SD card,
-copy all files back. Up to 64 fragments per file are supported, but performance degrades with fragmentation.</li>
+or MemCard PRO2 is also acting as a virtual memory card, OPL can still use it as a PS2 game source: the drivers
+co-exist (though Ember PS1 games stored on MMCE cannot start while <b>Ember Memory Cards</b> is set to <b>MMCE</b>).</li>
+<li>Game files should be kept <b>contiguous</b> for best speed. Copy all files to PC, reformat the SD card, and
+copy them back sequentially if loading stutters.</li>
 <li>If games larger than 4 GB must fit on a FAT32-formatted card, use the USBExtreme split format (tools:
 OPLUtil, USBUtil).</li>
 <li>Cover art, per-game settings, VMC, and cheats work identically to USB — OPL looks in the same relative
@@ -311,10 +314,11 @@ entirely distinct — each requires its own driver, and the device you own deter
 </details>
 
 <details class="deep"><summary>Why does OPL probe MMCE before BDM during config load?</summary>
-<p>The config-discovery order in RiptOPL checks both memory cards first (mc0/mc1), then the device OPL booted from (only if it booted from BDM or an APA HDD), then MMCE, then BDM (USB, MX4SIO, iLink), then exFAT (BDM) HDD, then APA HDD. MMCE is tried before BDM because in
-practice users who boot from an MMCE card want their config found there, and MMCE devices tend to respond
-quickly. If no config is found on any device, OPL falls back to defaults and creates a new config on the first
-save.</p>
+<p>RiptOPL first checks any saved <b>Custom Settings Path</b>, then the device it booted from (when booted from
+BDM, MMCE, or APA HDD). Only when a bare or unclassified boot has no config yet does recovery check
+<code>mc0:</code>/<code>mc1:</code> first, then USB, and then MMCE. When you boot from an MMCE card without a
+local config, RiptOPL still checks the memory cards for existing settings to carry over, then saves beside the
+ELF on the MMCE card. If no config is found, OPL uses defaults and writes a new config on the first save.</p>
 </details>
 </main>
   <aside class="toc"><div class="toc-h">On this page</div><nav id="toc-nav"></nav></aside>

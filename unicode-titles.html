@@ -121,7 +121,7 @@
 <h2 id="language-font">Two different Japanese font paths</h2>
 <table><thead><tr><th>Font</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>&lt;settings home&gt;/font_CJK.ttf</code></td><td>Unicode glyph fallback in game names with English or other menus (also works with custom themes).</td></tr>
-<tr><td><code>LNG/font_Japanese.ttf</code> beside <code>LNG/lang_Japanese.lng</code></td><td>Japanese <em>interface language</em> font, used when Japanese is selected in Settings → Language.</td></tr>
+<tr><td><code>LNG/font_Japanese.ttf</code> beside <code>LNG/lang_Japanese.lng</code></td><td>Japanese <em>interface language</em> font, used when Japanese is selected in <b>Settings → System → Language</b>.</td></tr>
 </tbody></table>
 <p>If you have a suitable Japanese font in the <a href="languages.html">language pack</a>, you can copy it into the settings directory under the name <code>font_CJK.ttf</code> if the font's license permits. Leave the original language font in <code>LNG/</code>.</p>
 <h2 id="capabilities">What is supported, and what is not</h2>
@@ -132,11 +132,11 @@
 <li>Per-game <code>CFG/&lt;game-id&gt;.cfg</code> <code>Title</code> metadata is available to themed info screens, and replaces the game-list row only when <a href="#cfg-titles">Show CFG Titles in Game Lists</a> is on. Do not overwrite <code>#Name</code> to force a translation.</li>
 </ul>
 <h2 id="cfg-titles">Show CFG Titles in Game Lists (optional)</h2>
-<p><b>Settings &rarr; Library &rarr; Lists &rarr; Show CFG Titles in Game Lists</b> (off by default) makes each game row show the <code>Title=</code> line from that game's CFG, such as a Japanese title written by OPL Manager, instead of its file name. With <b>Sort Games Alphabetically</b> on (the default), lists sort by what they show.</p>
+<p><b>Settings &rarr; Library &rarr; Lists &rarr; Show CFG Titles in Game Lists</b> (off by default) makes each game row show the <code>Title=</code> line from that game's CFG, such as a Japanese title written by OPL Manager, instead of its file name. With <b>Sort Games</b> set to <b>A to Z</b> (the default) or <b>Last played</b>, lists sort by what they show.</p>
 <ul>
-<li><strong>Display only.</strong> The file name stays the game's identity: renaming, Favorites, cover art, per-game settings and launching keep using it. Rows without a usable <code>Title</code> (missing, empty, not valid UTF-8, or containing control characters) show the file name. Titles are kept up to 127 bytes, cut on a character boundary.</li>
+<li><strong>Display only.</strong> The file name stays the game's identity for Favorites, cover art, per-game settings, and launching. Rows without a usable <code>Title</code> (missing, empty, not valid UTF-8, or containing control characters) show the file name. Titles are kept up to 127 bytes, cut on a character boundary.</li>
 <li><strong>Japanese titles need a font</strong>: the optional <code>font_CJK.ttf</code> above, or the Japanese interface language, exactly like a Japanese file name.</li>
-<li><strong>Renaming keeps the title.</strong> A PS2 game's CFG is keyed by its game ID, so a renamed game keeps its title. A PS1 (VCD) game's CFG is keyed by its file name, so renaming it leaves the old CFG, and its title, behind.</li>
+<li><strong>Rename edits what the row shows.</strong> On a row showing a CFG title, <b>Rename</b> edits <code>Title=</code> in the game's CFG while leaving the file name alone. On a row without a title it renames the file (or writes a CFG title where the file cannot be renamed, such as on UDPFS, HTTP, or an APA game partition). To rename the file of a game that shows a CFG title, turn <b>Show CFG Titles in Game Lists</b> off first or use the File Manager.</li>
 <li><strong>Slower list loads.</strong> Every list refresh reads every game's CFG once in the background. Rows appear with their file names first, then switch to their titles and re-sort. That is why the setting is off by default: on SMB, MMCE and MX4SIO a large library takes noticeably longer to settle.</li>
 <li>Folders and the Apps list are not affected. Turning the setting on or off rebuilds the game lists.</li>
 </ul>

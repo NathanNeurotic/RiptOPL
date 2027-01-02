@@ -147,7 +147,7 @@ RiptOPL mutes the audio library while the NBD server is active and restores it w
 </div>
 
 <h2 id="export-name">Export name</h2>
-<p>The NBD server exports a single device. By default the export name is <code>hdd0</code>. You can override this by setting <code>nbd_default_export</code> in <code>conf_network.cfg</code> (the network configuration file stored alongside your other config files on your boot device). Leave it blank or omit the key to keep the default <code>hdd0</code>.</p>
+<p>The NBD server exports a single device. By default the export name is <code>hdd0</code>. You can override this by setting <code>nbd_default_export</code> in <code>conf_network.cfg</code> (stored alongside <code>settings_riptopl.cfg</code> in your active settings folder). Leave it blank or omit the key to keep the default <code>hdd0</code>.</p>
 <pre>nbd_default_export=hdd0</pre>
 <p>When listing available exports (see the client sections below), the server will report whatever name is configured here.</p>
 
@@ -207,23 +207,22 @@ nbdfuse ps2/ nbd://192.168.1.45 &amp;</pre>
 </div>
 
 <details class="deep"><summary>What happens internally when the server starts?</summary>
-<p>Selecting <b>Start NBD Server</b> calls <code>handleLwnbdSrv()</code> in <code>src/app/lwnbdctl.cpp</code>. This function:</p>
+<p>Selecting <b>Start NBD Server</b> calls <code>handleLwnbdSrv()</code> in <code>src/app/lwnbdctl.cpp</code>, which delegates setup to <code>loadLwnbdSvr()</code>:</p>
 <ol>
-  <li>Suspends the audio library (<code>audioEnd()</code>).</li>
-  <li>Blocks pending I/O operations and waits for them to finish.</li>
-  <li>Unloads the gamepad drivers.</li>
-  <li>Loads the Ethernet modules via <code>ethLoadInitModules()</code> (the same path used for SMB / network boot).</li>
-  <li>Loads <code>ps2atad.irx</code> for low-level ATA access, then <code>lwnbdsvr.irx</code> — the lwNBD IOP module — passing a small config struct that sets the export name (defaulting to <code>hdd0</code> if <code>nbd_default_export</code> is blank) and the read-only flag (derived from <code>gEnableWrite</code>).</li>
-  <li>Displays "NBD Server running…" and blocks until the user dismisses the message box.</li>
-  <li>On dismissal, <code>unloadLwnbdSvr()</code> tears down the Ethernet modules and calls <code>reset()</code> to return OPL to its normal state.</li>
+  <li>Drains pending artwork and I/O requests and checks that PC CARD CF is not using the slot.</li>
+  <li>Loads the Ethernet modules via <code>ethLoadInitModules()</code> before dismantling the menu, so a failed link check leaves the menu running without an IOP reset.</li>
+  <li>Once connected, suspends audio (<code>audioEnd()</code>), tears down device supports, and unloads gamepads (<code>unloadPads()</code>).</li>
+  <li>Loads <code>bdm.irx</code>, <code>ps2atad.irx</code>, and <code>lwnbdsvr.irx</code>, passing the export name (defaulting to <code>hdd0</code> if <code>nbd_default_export</code> is blank) and the read-only flag (derived from <code>gEnableWrite</code>).</li>
+  <li>Restarts gamepads, displays <code>&lt;IP&gt;:10809</code> and "NBD Server running…", and waits until dismissed.</li>
+  <li>On dismissal, <code>unloadLwnbdSvr()</code> shuts down the network stack, unloads pads, calls <code>reset()</code>, restarts pads and I/O, reinitializes device supports, and restores audio.</li>
 </ol>
-<p>The lwNBD source is vendored from <a href="https://github.com/bignaux/lwNBD">github.com/bignaux/lwNBD</a> at a pinned commit, downloaded by <code>download_lwNBD.sh</code> into <code>modules/network/lwNBD/</code> at build time.</p>
+<p>The lwNBD source is vendored from <a href="https://github.com/bignaux/lwNBD">github.com/bignaux/lwNBD</a> at a pinned commit, downloaded by <code>tools/download_lwNBD.sh</code> (via <code>tools/assets.py</code>) into <code>modules/network/lwNBD/</code> before building.</p>
 </details>
 
 <h2 id="related">Related pages</h2>
 <div class="grid">
-  <a class="tile" href="hdd.html"><span class="icon icon-hdd"></span><b>Internal HDD</b><span>APA/PFS &amp; exFAT (BDMA) setup</span></a>
-  <a class="tile" href="network-boot.html"><span class="icon icon-netboot"></span><b>Network</b><span>Load games over LAN via SMB, UDPFS or UDPBD</span></a>
+  <a class="tile" href="hdd.html"><span class="icon icon-hdd"></span><b>Internal HDD</b><span>APA/PFS &amp; exFAT (BDM) setup</span></a>
+  <a class="tile" href="network-boot.html"><span class="icon icon-netboot"></span><b>Network</b><span>Load games over LAN via SMB, NFS, UDPFS or UDPBD</span></a>
   <a class="tile" href="settings.html"><span class="icon icon-settings"></span><b>Settings Reference</b><span>All settings including Write Operations</span></a>
 </div>
 </main>

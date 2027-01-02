@@ -116,8 +116,10 @@ Both methods match file names exactly, including letter case. <code>MYAPP.ELF</c
 reason an app does not appear or fails to launch.</div>
 
 <h2 id="title-cfg">The <code>title.cfg</code> method</h2>
-<p>One <code>title.cfg</code> per app folder. The ELF and its <code>title.cfg</code> must sit in the
-<b>same folder</b> under <code>APPS/</code>.</p>
+<p>One <code>title.cfg</code> per app folder. On game devices, put the ELF and its <code>title.cfg</code>
+in the <b>same folder</b> under <code>APPS/</code> (for example <code>APPS/MYAPP/</code>). On memory cards
+(<code>mc0:</code> and <code>mc1:</code>), RiptOPL does not scan <code>APPS/</code>: instead it scans root
+folders whose name contains an underscore (<code>_</code>), such as <code>mc0:/APP_RIPTOPL/</code>.</p>
 
 <ol>
 <li>In <code>APPS/</code>, create a folder for the app.</li>
@@ -147,14 +149,15 @@ boot=RIPTOPL.ELF</pre>
 <tr><td><code>argv1</code></td><td>No</td><td>A single argument passed to the ELF on launch, as its first argument. Useful for homebrew that takes a path or a mode on its command line.</td></tr>
 <tr><td><code>REBOOTIOP</code></td><td>No</td><td>Answers the <b>REBOOT IOP?</b> launch prompt for this app once and for all: <code>YES</code> or <code>NO</code>. Has no effect when <code>conf_apps.cfg</code> also lists the ELF. See <a href="#reboot-iop">Launching an app</a>.</td></tr>
 <tr><td><code>REBOOT_IOP</code></td><td>No</td><td>Alias for <code>REBOOTIOP</code>. Values <code>1</code>/<code>0</code>, <code>YES</code>/<code>NO</code>, <code>TRUE</code>/<code>FALSE</code>, and <code>ON</code>/<code>OFF</code> are accepted.</td></tr>
+<tr><td><code>HANDOFFPATH</code></td><td>No</td><td>Alias <code>HANDOFF_PATH</code>. Chooses whether a BDM app receives <code>massN:</code> (<code>LEGACY</code>, <code>MASS</code>, or <code>0</code>) or a typed device prefix such as <code>usb0:</code> or <code>ata0:</code> (<code>TYPED</code> or <code>1</code>) in <code>argv[0]</code>, overriding <b>Settings → PS2 Games → Starting → App Handoff Path</b>. For <code>conf_apps.cfg</code> entries, set it in <code>CFG/&lt;ELF name&gt;.cfg</code>.</td></tr>
 </tbody>
 </table>
 
-<div class="callout info"><div class="h"><code>argv1</code> and the per-app settings screen</div>
-<code>argv1</code> shares storage with the per-app <b>Custom ELF</b> field (<code>$AltStartup</code>), so an argument set in
-<code>title.cfg</code> shows up there and can be edited from the console. When a folder-based entry and a
-legacy entry resolve to the same ELF, the folder-based one donates its <code>argv1</code> to the legacy entry
-if that entry has none of its own.</div>
+<div class="callout info"><div class="h">Editing <code>argv1</code></div>
+Apps do not have a per-app settings screen on the console (the Triangle menu offers Rename and Delete only),
+so <code>argv1</code> cannot be edited from the console. Set <code>argv1</code> directly in
+<code>title.cfg</code>, or set <code>$AltStartup=</code> in <code>CFG/&lt;ELF name&gt;.cfg</code> for a
+<code>conf_apps.cfg</code> entry.</div>
 
 <h2 id="conf-apps">The <code>conf_apps.cfg</code> method (legacy)</h2>
 <p>A single text file listing one app per line, in the form <code>Display Name=DevicePathToELF</code>:</p>
@@ -173,7 +176,7 @@ OPL=mass:APPS/RIPTOPL.ELF</pre>
 <tr><td><code>mass:</code></td><td>USB, MX4SIO, iLink, exFAT HDD — any <a href="usb.html">BDM device</a></td></tr>
 <tr><td><code>mmce0:</code> / <code>mmce1:</code></td><td><a href="mmce.html">MMCE</a> (SD2PSX, MemCard PRO2)</td></tr>
 <tr><td><code>mc0:</code> / <code>mc1:</code></td><td>Memory card</td></tr>
-<tr><td><code>hdd0:</code> / <code>pfs0:</code></td><td><a href="hdd.html">APA HDD</a></td></tr>
+<tr><td><code>pfs0:</code></td><td><a href="hdd.html">APA HDD</a> (for example <code>pfs0:/APPS/MYAPP.ELF</code>; do not use <code>hdd0:</code> in <code>conf_apps.cfg</code>, as RiptOPL builds the <code>hdd0:&lt;partition&gt;:pfs:/...</code> handoff path automatically)</td></tr>
 </tbody>
 </table>
 
@@ -219,12 +222,13 @@ the same ELF: RiptOPL keeps the <code>conf_apps.cfg</code> entry, so a <code>REB
 gets the HDD cleanup before it starts, whichever answer you give.</p>
 
 <h2 id="art">Cover art for apps</h2>
-<p>Apps use the same <code>ART/</code> folder as games, on the device the app itself lives on. The lookup key
+<p>By default, apps use the same <code>ART/</code> folder as games on the device each app lives on (you can point all app artwork to one device under <b>Settings → Theme &amp; Artwork → Artwork → Apps Art Source</b>). The lookup key
 is the app's <b>ELF filename</b> rather than a game ID, so an app booting <code>MYAPP.ELF</code> looks for <code>MYAPP.ELF</code>-keyed art (for example <code>MYAPP.ELF_COV.png</code>). The suffix convention is unchanged — see <a href="coverflow.html">Coverflow &amp; PSBBN Flow</a>
 for the naming.</p>
 
-<p>An app box is <b>square</b>, where a PS2 case is portrait — 184×184 against 184×256 on the built-in theme —
-so a square image is the right shape for an app.</p>
+<p>An app box is <b>square</b>, where a PS2 case is portrait: 200×200 against 180×256 (List) or 184×256
+(Coverflow) on the built-in theme, and 120×120 against 107×150 in Grid, so a square image is the right shape
+for an app.</p>
 
 <h2 id="troubleshooting">Troubleshooting</h2>
 

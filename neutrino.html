@@ -136,11 +136,12 @@ The automatic lookup deliberately probes the active game device before the memor
 <tbody>
 <tr><td>1</td><td><b>Neutrino Path</b>, when it is set (<b>Settings → PS2 Games → Neutrino</b>) — see <a href="#neutrino-device">§3</a></td></tr>
 <tr><td>2</td><td>The active game's own device: <code>&lt;games prefix&gt;/neutrino/</code>, then <code>&lt;device root&gt;/neutrino/</code>. For an APA HDD game this is the OPL data home already mounted on <code>pfs0:</code> (<code>+OPL</code> or <code>__common/OPL</code>)</td></tr>
-<tr><td>3</td><td><code>mc0:</code> / <code>mc1:</code>: <code>NEUTRINO/neutrino.elf</code> and its lowercase / <code>NEUTRINO.ELF</code> variants</td></tr>
+<tr><td>3</td><td><code>mc0:</code> / <code>mc1:</code>: <code>NEUTRINO/neutrino.elf</code>, its lowercase / <code>NEUTRINO.ELF</code> variants, and NHDDL's <code>APPS/neutrino/neutrino.elf</code></td></tr>
+<tr><td>4</td><td>Any other mounted BDM device (<code>massN:/neutrino/neutrino.elf</code> and case variants), then <code>mmce0:</code> / <code>mmce1:</code> (skipped when the active game is on MX4SIO)</td></tr>
 </tbody>
 </table>
 
-<p>A Neutrino Path that is set but unavailable does not strand the launch: the lookup carries on to the game device and the memory cards. If none of them holds a complete install when you launch a game set to the Neutrino core, RiptOPL warns before using the native core where that source supports it. UDPFS, UDPBD and DESR DVR have no native fallback and return to the menu.</p>
+<p>A Neutrino Path that is set but unavailable does not strand the launch: the lookup carries on to the game device, the memory cards, and other mounted devices. If none of them holds a complete install when you launch a game set to the Neutrino core, RiptOPL warns before using the native core where that source supports it. DESR DVR (and UDPFS in RetroAchievements editions) have no native fallback and return to the menu.</p>
 
 <div class="callout amber"><div class="h">Upgrading with Neutrino on the APA HDD</div>
 Older builds also searched the APA HDD's OPL data home automatically for games on <em>other</em>
@@ -266,12 +267,12 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <table data-sortable>
 <thead><tr><th>Auto-emitted argument</th><th>When emitted</th></tr></thead>
 <tbody>
-<tr><td><code>-bsd=&lt;usb|ilink|mx4sio|ata|mmce|udpbd|udpfsbd|udpfs&gt;</code></td><td>Always (the storage backend)</td></tr>
+<tr><td><code>-bsd=&lt;usb|ilink|mx4sio|ata|mmce|udpbd|udpfsbd|udpfs|smb|nfs|dvr&gt;</code></td><td>Always (the storage backend; <code>-bsd=no</code> for physical discs)</td></tr>
 <tr><td><code>-bsdfs=hdl</code></td><td>Internal HDD (APA) only</td></tr>
 <tr><td><code>-bsdfs=&lt;exfat|hdl|bd&gt;</code></td><td>Only when the game's <b>Neutrino Filesystem</b> is set off Auto, or when you type <code>-bsdfs=</code> into the arguments — a typed one wins over the picker (per-game arguments over global ones, the last one wins, nothing after <code>--b</code>). Block devices only, never MMCE/UDPFS. <code>hdl</code>/<code>bd</code> also reshape <code>-dvd</code> to <code>hdl:</code>/<code>bdfs:</code>, and a typed <code>-dvd=</code> wins if it is forwarded (a long argument list can drop it). <code>bd</code> names the drive as <code>&lt;driver&gt;&lt;N&gt;p0</code> (a second USB stick is <code>usb1p0</code>) from the device number the drive reported; if it never reported one, the launch is refused while the menu is still up rather than guessed as device 0 — whether <code>bd</code> was picked or typed, even beside a typed <code>-dvd=</code>. ATA is exempt (one device, always 0).</td></tr>
 <tr><td><code>-dvd=&lt;path&gt;</code> / <code>-dvd=hdl:&lt;partition&gt;</code></td><td>Always (the game image or partition)</td></tr>
 <tr><td><code>-elf=cdrom0:\&lt;startup&gt;;1</code></td><td>When <b>Auto Boot ELF (-elf)</b> is on (the default, <b>Settings &rarr; PS2 Games &rarr; Neutrino</b>) and you have not forwarded an <code>-elf=</code> yourself. Neutrino uses it to find a per-title config.</td></tr>
-<tr><td><code>-qb</code></td><td>USB (including raw-BD launches), i.LINK, filesystem-backed internal ATA/exFAT, UDPBD and both UDPFS modes. Quick boot uses the existing mount to enter Neutrino’s load environment. Only ATA HDL and ATA raw-BD modes use the regular loader path. A user-supplied active flag is forwarded once.</td></tr>
+<tr><td><code>-qb</code></td><td>USB (including raw-BD launches), i.LINK, MX4SIO, filesystem-backed internal ATA/exFAT, UDPBD and both UDPFS modes. Quick boot uses the existing mount to enter Neutrino's load environment. ATA HDL, ATA raw-BD, MMCE, SMB, NFS and DVR use the regular loader path (DVR refuses <code>-qb</code>). A user-supplied active flag is forwarded once.</td></tr>
 <tr><td><code>-gc=&lt;modes&gt;</code></td><td>Only when Mode 3, 7 or 10 is on for the game</td></tr>
 <tr><td><code>-dbc</code></td><td>Only when <b>Debug Colors</b> is enabled</td></tr>
 <tr><td><code>-logo</code></td><td>When <b>PS2 Logo</b> is enabled. Automatic logo forwarding is suppressed on MMCE, UDPBD, DVR and both UDPFS modes because the logo pass can reset the resident backend stack. Manually adding the flag bypasses that suppression and carries the same risk. Internal ATA/exFAT supports the flag with quick boot, with a console retest pending.</td></tr>
@@ -297,14 +298,16 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 
 <h3 id="args-subscreen">Structured Neutrino Args sub-screen</h3>
 
-<p>Both the <b>global</b> entry (<b>Settings &rarr; PS2 Games &rarr; Neutrino &rarr; Neutrino Advanced Arguments</b>) and the <b>per-game</b> field (<b>Triangle &rarr; Game Settings &rarr; Neutrino Launch Args</b>) are buttons that open the <em>same</em> companion sub-screen. It breaks the argument string into named fields — Quick Boot (<code>-qb</code>), Debug Colors (<code>-dbc</code>), PS2 Logo (<code>-logo</code>), Working Dir (<code>-cwd</code>), Config (<code>-cfg</code>), Boot ELF (<code>-elf</code>), Virtual HDD Image (<code>-ata0</code>), Virtual HDD ID (<code>-ata0id</code>), Virtual HDD 2 Image (<code>-ata1</code>), plus a free-form <b>Extra</b> field — reassembles them in a valid canonical order with <code>--b</code> kept last, and writes the result back as a single flat string: the global into <code>neutrino_args</code>, the per-game value into <code>$NeutrinoArgs</code> (each game edited independently).</p>
+<p>Both the <b>global</b> entry (<b>Settings &rarr; PS2 Games &rarr; Neutrino &rarr; Neutrino Advanced Arguments</b>) and the <b>per-game</b> field (<b>Triangle &rarr; Game Settings &rarr; Neutrino Launch Args</b>) are buttons that open the <em>same</em> companion sub-screen. It breaks the argument string into named fields: Quick Boot (<code>-qb</code>), Debug Colors (<code>-dbc</code>), PS2 Logo (<code>-logo</code>), DEV9 Access (<code>-dev9</code>), UDP Log (<code>-log=udp</code>), Working Dir (<code>-cwd</code>), Config (<code>-cfg</code>), Boot ELF (<code>-elf</code>), Virtual HDD Image (<code>-ata0</code>), Virtual HDD ID (<code>-ata0id</code>), Virtual HDD 2 Image (<code>-ata1</code>), plus a free-form <b>Extra</b> field. It reassembles them in a valid canonical order with <code>--b</code> kept last, and writes the result back as a single flat string: the global into <code>neutrino_args</code>, the per-game value into <code>$NeutrinoArgs</code> (each game edited independently).</p>
 
 <table data-sortable>
 <thead><tr><th>Field</th><th>Argument emitted</th><th>Notes</th></tr></thead>
 <tbody>
-<tr><td>Quick Boot (-qb)</td><td><code>-qb</code></td><td>Enter Neutrino's load environment directly; emitted first if enabled and supplied automatically for USB, iLink, filesystem-backed internal ATA/exFAT, UDPBD and UDPFS</td></tr>
+<tr><td>Quick Boot (-qb)</td><td><code>-qb</code></td><td>Enter Neutrino's load environment directly; emitted first if enabled and supplied automatically for USB, iLink, MX4SIO, filesystem-backed internal ATA/exFAT, UDPBD and UDPFS</td></tr>
 <tr><td>Debug Colors (-dbc)</td><td><code>-dbc</code></td><td>Neutrino's debug colour output; forwarding it here suppresses OPL's own auto-emitted copy</td></tr>
 <tr><td>PS2 Logo (-logo)</td><td><code>-logo</code></td><td>Show the PS2 logo; forwarding it here suppresses OPL's own auto-emitted copy</td></tr>
+<tr><td>DEV9 Access (-dev9)</td><td><code>-dev9=hide|share|online</code></td><td>Controls expansion-bay / network-adapter access for the game on Neutrino v1.9.0-beta6+ (<code>online</code> requires masoodskio's Neutrino fork)</td></tr>
+<tr><td>UDP Log (-log=udp)</td><td><code>-log=udp</code></td><td>Sends Neutrino's diagnostic log over UDP (v1.9.0-beta6+)</td></tr>
 <tr><td>Working Dir (-cwd)</td><td><code>-cwd=&lt;path&gt;</code></td><td>Override Neutrino's working directory</td></tr>
 <tr><td>Config (-cfg)</td><td><code>-cfg=&lt;path&gt;</code></td><td>Point Neutrino at an alternate config file</td></tr>
 <tr><td>Boot ELF (-elf)</td><td><code>-elf=&lt;path&gt;</code></td><td>Launch a different ELF instead of the disc boot ELF</td></tr>
@@ -315,7 +318,7 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 </tbody>
 </table>
 
-<p>The canonical reassembly order is: <code>-qb</code> &rarr; <code>-dbc</code> &rarr; <code>-logo</code> &rarr; <code>-cwd</code> &rarr; <code>-cfg</code> &rarr; <code>-elf</code> &rarr; <code>-ata0</code> &rarr; <code>-ata0id</code> &rarr; <code>-ata1</code> &rarr; Extra. The Extra slot also collects any flags the parser does not recognise, preserving them verbatim. <code>--b</code> and everything following it is always kept at the tail (those tokens are arguments forwarded to the booted ELF, not to Neutrino itself).</p>
+<p>The canonical reassembly order is: <code>-qb</code> &rarr; <code>-dbc</code> &rarr; <code>-logo</code> &rarr; <code>-dev9</code> &rarr; <code>-log=udp</code> &rarr; <code>-cwd</code> &rarr; <code>-cfg</code> &rarr; <code>-elf</code> &rarr; <code>-ata0</code> &rarr; <code>-ata0id</code> &rarr; <code>-ata1</code> &rarr; Extra. The Extra slot also collects any flags the parser does not recognise, preserving them verbatim. <code>--b</code> and everything following it is always kept at the tail (those tokens are arguments forwarded to the booted ELF, not to Neutrino itself).</p>
 
 <div class="callout info"><div class="h">Automatic flags and expert overrides</div>RiptOPL derives backend, image, compatibility and VMC arguments. Expert overrides in Extra are supported for normal backends, with per-game values after global ones; disabled <code>$-</code> tokens and <code>--b</code> tails have distinct handling. DVR refuses backend/filesystem overrides and quick boot. Use <b>Show Launch Arguments</b> and the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/NEUTRINO.md#3-launch-arguments">complete precedence reference</a> before changing these values.</div>
 
@@ -339,7 +342,8 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <tbody>
 <tr><td>USB, MX4SIO, iLink, MMCE, UDPFS <b>Files</b>, UDPBD</td><td>Yes. A server must allow writing</td></tr>
 <tr><td>Internal HDD</td><td>No: a real and a virtual drive can't share the expansion bay</td></tr>
-<tr><td>SMB, NFS</td><td>No: Neutrino can only read from them</td></tr>
+<tr><td>SMB</td><td>No: RiptOPL leaves it out on SMB shares (Neutrino could only read from SMB before PR #297)</td></tr>
+<tr><td>NFS</td><td>No: Neutrino can only read from NFS</td></tr>
 <tr><td>UDPFS <b>IMG</b></td><td>No: Neutrino has no setup for it</td></tr>
 </tbody>
 </table>
@@ -370,13 +374,13 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <table data-sortable>
 <thead><tr><th>Picker value</th><th>Neutrino flag emitted</th></tr></thead>
 <tbody>
-<tr><td>Off (default)</td><td>(nothing emitted)</td></tr>
+<tr><td>Off</td><td>(nothing emitted; overrides the global default)</td></tr>
 <tr><td>240p</td><td><code>-gsm=fp1</code></td></tr>
 <tr><td>480p</td><td><code>-gsm=fp2</code></td></tr>
 <tr><td>1080i x1</td><td><code>-gsm=1080ix1</code></td></tr>
 <tr><td>1080i x2</td><td><code>-gsm=1080ix2</code></td></tr>
 <tr><td>1080i x3</td><td><code>-gsm=1080ix3</code></td></tr>
-<tr><td>Default</td><td><em>follows the global <b>Settings → PS2 Games → Neutrino → Neutrino Video</b> value (no per-game key saved)</em></td></tr>
+<tr><td>Default (per-game default)</td><td><em>follows the global <b>Settings → PS2 Games → Neutrino → Neutrino Video</b> value, which defaults to Off (no per-game key saved)</em></td></tr>
 </tbody>
 </table>
 
@@ -397,9 +401,9 @@ PS2 has one network adapter, so the other protocols stay unavailable until you r
 <ul class="checklist">
 <li><b>Neutrino Launch Args</b>, <b>Neutrino Video</b>, <b>Neutrino GSM Fix</b>, <b>Neutrino Filesystem</b> and <b>Virtual Hard Drive</b> are active.</li>
 <li><b>Modes 3, 7 and 10</b> are available. The other compatibility modes are greyed: they do nothing in Neutrino. Only RetroAchievements editions keep <b>Mode 6</b>, which switches off the <a href="igr.html">in-game reset</a> of their kit's Neutrino.</li>
-<li>The <b>Configure GSM</b>, <b>Controller Emulation</b> and <b>OSD Settings</b> screens show a "not used with the Neutrino core" message instead of dead controls. Use the Neutrino Video picker for video forcing.</li>
-<li><b>Cheat Settings</b> works on both cores; only its <b>PS2RD Cheat Image</b> row is greyed, because Neutrino has no cheat-image support. See <a href="cheats.html#neutrino">Cheats with the Neutrino core</a>.</li>
-<li><b>VMC</b> and the rest of <b>Game Settings</b> remain available: slot 1 VMC is passed to Neutrino as <code>-mc0</code> on BDM devices (USB/iLink/MX4SIO/exFAT&nbsp;HDD/UDPBD), MMCE and UDPFS (slot 2 VMC is skipped with a notice because Neutrino only emulates slot 1). The one exception is <b>APA HDD</b>: Neutrino has no APA/pfs backing store to open the <code>.bin</code> from, so the game boots <em>without</em> the VMC and OPL shows a warning (the OPL core honors the same card normally). See <a href="vmc.html#neutrino-vmc">VMC with the Neutrino core</a>.</li>
+<li>Selecting <b>Configure GSM</b> opens <b>Game Settings</b>, where the <b>Neutrino Video</b> and <b>Neutrino GSM Fix</b> pickers live. <b>Controller Emulation</b>, <b>Controller Macros</b> and <b>OSD Settings</b> show "This setting is not used with the Neutrino core."</li>
+<li><b>Cheat Settings</b> works on both cores; its <b>PS2RD Cheat Image</b> and <b>PCSX2 .pnach Patches</b> rows are greyed, because Neutrino runs text <code>.cht</code> cheats only. See <a href="cheats.html#neutrino">Cheats with the Neutrino core</a>.</li>
+<li><b>VMC</b> and the rest of <b>Game Settings</b> remain available: slot 1 VMC is passed to Neutrino as <code>-mc0</code> on BDM devices (USB/iLink/MX4SIO/exFAT&nbsp;HDD/UDPBD), MMCE, UDPFS and SMB (SMB requires a Neutrino build newer than v1.9.0-beta6 that supports SMB writes; slot 2 VMC is skipped with a notice because Neutrino only emulates slot 1). Exceptions: <b>APA HDD</b> has no APA/pfs backing store in Neutrino (the game boots without the VMC with a warning), and <b>NFS</b> is read-only under Neutrino (RiptOPL asks whether to launch with the physical memory card or return). The OPL core honors APA and writable-NFS VMCs normally. See <a href="vmc.html#neutrino-vmc">VMC with the Neutrino core</a>.</li>
 <li><b>UDPBD and UDPFS games</b> (Files and IMG) keep the selector open. <b>Default</b> follows the global <b>Default Loader Core</b>, except that RetroAchievements editions use Neutrino for UDPFS games.</li>
 </ul>
 

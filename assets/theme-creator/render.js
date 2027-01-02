@@ -302,6 +302,8 @@
     var p = e.props, it = pd.items[pd.sel];
     if (e.type === "StaticText") return p.value || "";
     if (e.type === "GameCountText") return String(pd.items.length);
+    if (e.type === "DateTimeText") return p.format === "date" ? "2027-01-01" : p.format === "time" ? "14:05" : "2027-01-01 14:05";
+    if (e.type === "TemperatureText") return "41.5C";
     if (e.type === "ItemText") return it.id;
     var a = p.attribute || "", label = p.title, v;
     var vals = { "#Name": it.name, Title: it.name, Developer: it.dev, Genre: it.genre, Release: it.rel, Description: "A stand-in description: the game's own CFG text shows here.", "#Size": it.size ? it.size + " MiB" : "", "#Startup": it.id, "#Format": it.format, "#Media": it.media, "#System": it.system };
@@ -331,7 +333,7 @@
     var hx = align === "center" ? q.x - wpx / 2 : align === "right" ? q.x - wpx : q.x;
     X.hit(e, { x: hx, y: q.al ? q.y - font.size / 2 : q.y, w: wpx, h: font.size + 2 });
   };
-  P.AttributeText = P.StaticText; P.GameCountText = P.StaticText; P.ItemText = P.StaticText;
+  P.AttributeText = P.StaticText; P.GameCountText = P.StaticText; P.DateTimeText = P.StaticText; P.TemperatureText = P.StaticText; P.ItemText = P.StaticText;
   P.MenuText = function (X, e, pd) {
     var p = e.props, q = X.pos(e), font = X.font(num(p.font, 0)), color = p.color ? textCss(p.color) : textCss(X.col.text);
     var name = DEVICES[pd.dev][1], style = p.style || "";

@@ -144,7 +144,7 @@ the build/SDK, console, game ID, source and core before changing anything.</p>
 <ol><li>Check the image against a known-good dump and verify that the copy completed.</li>
 <li>Try the title with game overrides disabled, checking inherited global defaults as well.</li>
 <li>If the loader reports a fragment-limit error, try a fresh sequential copy with sufficient free
-space. OPL's BDM table is shared across game image parts; Neutrino counts ISO and VMC fragments
+space. OPL's 66-entry BDM fragment table is shared across game image parts and up to two native VMCs; Neutrino counts ISO and slot 1 VMC fragments
 together against its 64-entry block-device budget.</li>
 <li>Compare a known-good build on the same setup and report where the launch stops.</li></ol>
 <p>Back up all data before considering a reformat. Do not reformat solely because of a screen colour.
@@ -197,7 +197,7 @@ the APA partition table, so the HDD library is managed from a PC with HDL-Dump.<
   </div>
   <div class="step">
     <h3>Check the folder — on BDM devices, the root, not your games prefix</h3>
-    <p>On BDM devices (USB, MMCE, MX4SIO, iLink, exFAT HDD), VCDs are scanned from <code>&lt;device-root&gt;:/POPS/*.VCD</code>. The game-folder prefix (<code>usb_prefix</code> etc.) is deliberately <b>not</b> applied, because POPSTARTER itself only reads <code>/POPS</code> at the root. On those devices a <code>POPS</code> folder inside your games subfolder will never be found. Ember games follow the same rule there: <code>&lt;device-root&gt;:/EMBER/games/&lt;Game Name&gt;/</code>. On SMB both <code>POPS</code> and <code>EMBER</code> sit in the share's game folder, under the ETH prefix if one is set. On an APA HDD, VCDs sit at the root of a <code>__.POPS</code> (or <code>__.POPS0</code>…<code>__.POPS9</code>) partition and Ember games in <code>EMBER/games/</code> on a <code>__.EMBER</code> (or <code>__.EMBER0</code>…<code>__.EMBER9</code>) partition.</p>
+    <p>On BDM devices (USB, MMCE, MX4SIO, iLink, exFAT HDD), VCDs are scanned from <code>&lt;device-root&gt;:/POPS/*.VCD</code>. The game-folder prefix (<code>usb_prefix</code> etc.) is deliberately <b>not</b> applied, because POPSTARTER itself only reads <code>/POPS</code> at the root. On those devices a <code>POPS</code> folder inside your games subfolder will never be found. Ember games follow the same rule there: <code>&lt;device-root&gt;:/EMBER/games/&lt;Game Name&gt;/</code>. On SMB, <code>POPS</code> and default <code>EMBER</code> sit in the share's game folder under the ETH prefix if one is set, unless a separate <b>Ember Share</b> is configured (without ETH prefix). On an APA HDD, VCDs sit at the root of a <code>__.POPS</code> (or <code>__.POPS0</code>…<code>__.POPS9</code>) or one-game <code>PP.*</code> / <code>__.*</code> partition, and Ember games sit in <code>EMBER/games/</code> or directly in <code>games/</code> at the root of a <code>__.EMBER</code> (or <code>__.EMBER0</code>…<code>__.EMBER9</code>) partition.</p>
   </div>
   <div class="step">
     <h3>Check the filename</h3>
@@ -247,32 +247,32 @@ an empty folder is simply an empty list.</p>
   </div>
 </div>
 
-<h2 id="ilink-handoff-status">iLink — revision 2692 handoff failures</h2>
+<h2 id="ilink-handoff-status">iLink handoff status</h2>
 
-<p><b>Test control:</b> These results come from the legacy C loader (Open-PS2-Loader). On an SCPH-39001 with the
-same IEEE 1394 HDD, Ember launched in all four of its revision 2692 SDK builds. Native OPL, Neutrino, and POPSTARTER
-did not. Both pinned and rolling builds from both SDK lineages failed, so the result is not isolated to one compiler
-image. RiptOPL's C++ builds have <b>NOT been tested</b> on iLink hardware.</p>
+<p><b>Test control:</b> Earlier SCPH-39001 testing was on revision 2692 of the legacy C loader (Open-PS2-Loader),
+where Ember launched from an IEEE 1394 HDD across all four SDK builds while native OPL, Neutrino, and POPSTARTER
+failed at their reset/handoff boundaries. Current C++ RiptOPL builds embed updated <code>iLinkman_sdk</code> and
+<code>IEEE1394_bd_sdk</code> drivers for the menu and native OPL, auto-pass <code>-qb</code> with <code>-bsd=ilink</code>
+while keeping Neutrino's own i.LINK modules unchanged, and ship an updated POPSTARTER <code>usbhdfsd.irx.ilink</code>.
+RiptOPL's C++ builds still need a physical-console retest on iLink hardware.</p>
 
 <ul class="checklist">
   <li><b>What Ember proves:</b> RiptOPL can enumerate and read the iLink disk, select the title, and
   transfer control while keeping the live stack. This rules out a blanket menu-side iLink or drive
   visibility failure.</li>
-  <li><b>Neutrino:</b> revision 2692 sent <code>-bsd=ilink</code> but did not auto-send
-  <code>-qb</code>. The post-2692 build corrects that source-confirmed RiptOPL-side mismatch so its
-  inherited-stack handoff enters Neutrino's load environment directly. Hardware retest must still
-  establish whether that mismatch was the complete cause.</li>
+  <li><b>Neutrino:</b> current builds auto-send <code>-qb</code> with <code>-bsd=ilink</code> and keep
+  Neutrino's own stock <code>iLinkman.irx</code> and <code>IEEE1394_bd_mini.irx</code>. Hardware retest is
+  still needed across different enclosures.</li>
   <li><b>POPSTARTER:</b> after a failed attempt, confirm
   <code>mc?:/POPSTARTER/bdma_config.txt</code> contains exactly <code>ilink</code>,
   <code>usbd.irx</code> is 48,500 bytes (SHA-256
   <code>5EA4818BA1CF5207F6D7CADB4C13B5AFA88C37C260750C21155B079A8C18F369</code>), and
-  <code>usbhdfsd.irx</code> is 27,833 bytes (SHA-256
-  <code>A5C741565A9015283610E400401C3BBDEA94D3E9C54CE483897F6DBA725AB544</code>). A mismatch is on
+  <code>usbhdfsd.irx</code> is 28,073 bytes (SHA-256
+  <code>406DA0A4743DD0AB330F473DFB8923E071611786BF1BB7ADD4195338F6DC550E</code>). A mismatch is on
   RiptOPL's external-equip leg; exact files narrow the failure to POPSTARTER/BDMA after handoff.</li>
-  <li><b>Native OPL:</b> the existing iLink alias and dependency corrections are present, but the
-  revision 2692 failures show they were not sufficient. No regular IOP module is replaced by this
-  follow-up. The next useful control is current official OPL on the same console, adapter, disk, and
-  ISO; that separates an upstream iLink reinitialization limitation from a RiptOPL regression.</li>
+  <li><b>Native OPL:</b> current C++ builds embed updated <code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code>
+  modules from <code>modules/ilink/</code>. Comparing against current official OPL on the same console, adapter,
+  disk, and ISO separates an upstream iLink reinitialization limitation from a RiptOPL regression.</li>
 </ul>
 
 <h2 id="bdma-module-not-found">BDMA — "module files not found on source device"</h2>
@@ -316,16 +316,16 @@ image. RiptOPL's C++ builds have <b>NOT been tested</b> on iLink hardware.</p>
 <ul class="checklist">
   <li>If <b>PS2/PS1 Game Display</b> is <b>PS2</b> or <b>PS1</b>, L3 is completely disabled by design — no hint, sound, notification, pause, or response. Choose <b>Both (L3)</b> or <b>Mixed</b> under <b>Settings → Library → Lists</b> to enable an L3 ring.</li>
   <li>Under <b>Both (L3)</b>, L3 switches PS2 / PS1. Under <b>Mixed</b>, it cycles Mixed / PS2 / PS1. A setting change queues the affected lists automatically; a separate restart is not required.</li>
-  <li>If the PS1 list still appears empty, confirm the <code>*.VCD</code> files are in a <code>POPS/</code> folder at the device root (USB / MMCE / MX4SIO / iLink), in the share's game folder on SMB (under the ETH prefix if one is set), or, for the internal APA HDD, inside the correct <code>__.POPS</code> / <code>__.POPS0</code>–<code>__.POPS9</code> partitions. Ember games belong in <code>EMBER/games/&lt;Game Name&gt;/</code> (on APA, inside a <code>__.EMBER</code> / <code>__.EMBER0</code>–<code>__.EMBER9</code> partition), and a game folder with no <code>.cue</code>, <code>.exe</code> or <code>.bin</code> at its top level is skipped. Files in any other location are not scanned.</li>
+  <li>If the PS1 list still appears empty, confirm the <code>*.VCD</code> files are in a <code>POPS/</code> folder at the device root (USB / MMCE / MX4SIO / iLink), in the share's game folder on SMB (under the ETH prefix if one is set), or, for the internal APA HDD, inside the correct <code>__.POPS</code> / <code>__.POPS0</code>–<code>__.POPS9</code> or one-game <code>PP.*</code> / <code>__.*</code> partitions. Ember games belong in <code>EMBER/games/&lt;Game Name&gt;/</code> (on SMB, a configured <b>Ember Share</b> uses its own share without the ETH prefix; on APA <code>__.EMBER</code> / <code>__.EMBER0</code>–<code>__.EMBER9</code> partitions, files may sit in <code>EMBER/games/&lt;Game Name&gt;/</code> or directly in <code>games/&lt;Game Name&gt;/</code> at the partition root), and a game folder with no <code>.cue</code>, <code>.exe</code> or <code>.bin</code> at its top level is skipped. Files in any other location are not scanned.</li>
   <li>For exFAT HDD, confirm <b>Internal HDD (exFAT)</b> is enabled under <b>Settings → Devices → Start modes</b> and that the HDD has mounted — the game list should show an <b>HDD Games</b> entry. VCDs on the exFAT HDD live in <code>massN:/POPS/</code>, Ember games in <code>massN:/EMBER/games/</code>.</li>
 </ul>
 
-<div class="callout info"><div class="h">PS1 over UDPFS versus UDPBD</div>UDPFS Files lists uppercase <code>POPS/*.VCD</code> alongside <a href="https://github.com/Gageformer/Ember">Ember</a>. <a href="https://www.psx-place.com/resources/popstarter.683/">POPSTARTER</a> needs <a href="https://github.com/Okeanos86">Okeanos</a>'s <code>.udpfs</code> pair on the memory card, its network files in <code>mc?:/SYS-CONF/</code> (missing ones are copied there at launch from the server's <code>POPS/</code>), and a same-subnet server that allows writes. Its VCD handoff has not been tested on a real console. UDPBD and UDPFS IMG remain Ember-only for PS1. See <a href="ps1-vcd.html#pops-udpfs">POPS UDPFS setup</a>.</div>
+<div class="callout info"><div class="h">PS1 over UDPFS versus UDPBD</div>UDPFS Files lists uppercase <code>POPS/*.VCD</code>, <code>POPS/*.cue</code>, and <code>POPS/*.CUE</code> alongside <a href="https://github.com/Gageformer/Ember">Ember</a>. <a href="https://www.psx-place.com/resources/popstarter.683/">POPSTARTER</a> needs <a href="https://github.com/Okeanos86">Okeanos</a>'s <code>.udpfs</code> pair on the memory card, its network files in <code>mc?:/SYS-CONF/</code> (missing ones are copied there at launch from the server's <code>POPS/</code>), and a same-subnet server that allows writes. Its VCD handoff has not been tested on a real console. UDPBD and UDPFS IMG remain Ember-only for PS1. See <a href="ps1-vcd.html#pops-udpfs">POPS UDPFS setup</a>.</div>
 
-<div class="callout info"><div class="h">i Favorites always has four views</div>
-Press L3 on Favorites to cycle <b>PS2 → PS1 → ELF → All in One</b>. This independent ring is not
-pinned or disabled by PS2/PS1 Game Display. The page opens on PS2 and then comes back to whichever
-shelf you last left it on.
+<div class="callout info"><div class="h">i Favorites keeps its own L3 ring</div>
+Press L3 on Favorites to cycle <b>PS2 → PS1 → ELF → All in One → Recent</b> (or six views when
+<b>All Games List</b> is on). This independent ring is not pinned or disabled by PS2/PS1 Game Display.
+Fresh configs open on <b>All in One</b> and then return to whichever shelf you last left it on.
 </div>
 
 <h2 id="unicode-titles">Japanese game names show squares or garbled characters</h2><p>Install an appropriate <code>font_CJK.ttf</code> beside the active <code>settings_riptopl.cfg</code>, not just the <code>LNG/</code> directory, and fully restart. Fonts don't convert Shift-JIS filenames to UTF-8. See <a href="unicode-titles.html">Unicode title troubleshooting</a>.</p>
@@ -375,7 +375,7 @@ shelf you last left it on.
   <a class="tile" href="https://www.psx-place.com/threads/open-ps2-loader-game-bug-reports.19401/"><span class="icon icon-start"></span><b>Bug report thread</b><span>Report game-specific compatibility issues</span></a>
 </div>
 <h2 id="vmc-errors">VMC creation or layout errors</h2>
-<ol><li>Back up any existing card. Record the exact error text and whether it appears during creation, after progress finishes, or during launch.</li><li>Check that the game's device has a writable <code>VMC/</code> directory and enough space. For network cards, verify the server/share allows writes.</li><li>Use the current rolling release before comparing MMCE behavior; its unsupported-query fix does not prove that a USB card is contiguous.</li><li>Record the core (OPL or Neutrino), transport and filesystem. New native BDM cards request a contiguous reservation before formatting; existing cards still need a valid single extent. Neutrino's game and card mappings instead share a 64-fragment budget, and its prompt can skip the named VMC for a physical card. See <a href="vmc.html#fragmentation">VMC layout checks</a>.</li><li>If retrying changes the result, include the before/after error, card filename and whether reboot brings it back. Avoid recreating a card containing the only copy of your saves.</li></ol>
+<ol><li>Back up any existing card. Record the exact error text and whether it appears during creation, after progress finishes, or during launch.</li><li>Check that the game's device has a writable <code>VMC/</code> directory and enough space. For network cards, verify the server/share allows writes.</li><li>Use the current rolling release before comparing MMCE behavior; its unsupported-query fix does not prove that a USB card is contiguous.</li><li>Record the core (OPL or Neutrino), transport and filesystem. New native BDM cards request a contiguous reservation before formatting; existing cards do not require a single extent on native OPL as long as the game parts and enabled VMC(s) fit together within the shared 66-entry fragment table. Neutrino's game and card mappings instead share a 64-fragment budget, and its prompt can skip the named VMC for a physical card. See <a href="vmc.html#fragmentation">VMC layout checks</a>.</li><li>If retrying changes the result, include the before/after error, card filename and whether reboot brings it back. Avoid recreating a card containing the only copy of your saves.</li></ol>
 <h2 id="report-details">Details to include in a bug report</h2>
 <pre>PS2 MODEL:
 OPL VERSION:

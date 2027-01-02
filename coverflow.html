@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Coverflow · RiptOPL Docs</title>
-<meta name="description" content="The built-in cover-carousel theme (the default).">
+<meta name="description" content="RiptOPL's built-in Coverflow and PSBBN Flow views of the <OPL> theme.">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <meta property="og:site_name" content="RiptOPL Docs">
 <meta property="og:type" content="website">
@@ -106,7 +106,7 @@ and widescreen. It is a <b>view of the built-in <code>&lt;OPL&gt;</code> theme</
 For the Collection-style perspective fan, see <a href="#psbbn-flow">PSBBN Flow</a> below.</p>
 
 <div class="callout info"><div class="h">A view of &lt;OPL&gt;, not a THM folder theme</div>
-List, Coverflow (3), Coverflow (5), PSBBN Flow, <a href="themes.html#grid">Grid and Grid (7×2)</a> are the six <a href="themes.html#views">views</a> of the built-in <code>&lt;OPL&gt;</code> theme. Pick one under <b>Settings → Theme &amp; Artwork → Theme → Theme View</b>, apply and save, or hold <b>L3</b> for half a second on the main page to step to the next one. The theme list shows <code>&lt;OPL&gt;</code> and any custom <code>THM/</code> themes; a disk theme offers the views its author declared. A configuration that saved the former <code>&lt;Coverflow&gt;</code> or <code>&lt;PSBBN Flow&gt;</code> theme loads <code>&lt;OPL&gt;</code> with that view. The <b>Layout Settings</b> button under <b>Settings → Theme &amp; Artwork → Theme</b> tunes <code>Coverflow</code> elements; PSBBN Flow has its own fixed presentation. Fresh configurations start with <code>&lt;OPL&gt;</code> in the List view, a 4:3 menu and Auto video mode. Widescreen is a separate choice; Coverflow also works in 4:3. Existing saved settings take precedence. Views arrived in <a href="https://github.com/NathanNeurotic/RiptOPL/pull/102">RiptOPL #102</a>; NOT TESTED on hardware.
+List, Coverflow (3), Coverflow (5), PSBBN Flow, <a href="themes.html#grid">Grid and Grid (7×2)</a> are the six <a href="themes.html#views">views</a> of the built-in <code>&lt;OPL&gt;</code> theme. Pick one under <b>Settings → Theme &amp; Artwork → Theme → Theme View</b>, apply and save, or hold <b>L3</b> for half a second on the main page to step to the next one. The theme list shows <code>&lt;OPL&gt;</code> and any custom <code>THM/</code> themes; a disk theme with <code>views=</code> offers the views its author declared, while one without <code>views=</code> offers all four views built from its layout. A configuration that saved the former <code>&lt;Coverflow&gt;</code> or <code>&lt;PSBBN Flow&gt;</code> theme loads <code>&lt;OPL&gt;</code> with that view. The <b>Layout Settings</b> button under <b>Settings → Theme &amp; Artwork → Theme</b> tunes <code>Coverflow</code> and <code>Grid</code> elements; PSBBN Flow has its own fixed presentation. Fresh configurations start with <code>&lt;OPL&gt;</code> in the List view, a 4:3 menu and Auto video mode. Widescreen is a separate choice; Coverflow also works in 4:3. Existing saved settings take precedence. Views arrived in <a href="https://github.com/NathanNeurotic/RiptOPL/pull/102">RiptOPL #102</a>; NOT TESTED on hardware.
 </div>
 
 <h2 id="how-it-works">How Coverflow works</h2>
@@ -121,10 +121,9 @@ the selection lands on the new title when the animation completes.</p>
 <div class="ui-capture-grid"><figure><a href="assets/ui/coverflow-three.png"><img src="assets/ui/coverflow-three.png" width="796" height="448" loading="lazy" decoding="async" alt="Three-cover carousel"></a><figcaption>Three-cover carousel</figcaption></figure></div>
 
 
-<p>Covers are drawn inside a <b>two-layer frame</b>: a plastic-case layer (<code>case</code>)
-sits over the raw cover art, and a second overlay layer (<code>case_overlay</code>) sits over
-that, keeping the frame visually aligned regardless of cover art dimensions. The engine
-keeps the frame <b>aspect-correct</b> automatically in both 4:3 and widescreen — it does
+<p>The built-in Coverflow view draws cover art directly without a plastic-case overlay; custom themes
+can optionally add a <b>two-layer frame</b> (<code>overlay</code> and <code>overlay2</code>). The engine
+keeps covers <b>aspect-correct</b> automatically in both 4:3 and widescreen: it does
 <b>not</b> apply an extra widescreen scale on top of what the PS2 already does, so covers
 never warp when widescreen is toggled.</p>
 
@@ -134,9 +133,9 @@ defines three variants of this element:</p>
 <table data-sortable>
   <thead><tr><th>Block</th><th>Used for</th><th>Box size</th><th>Default cover</th></tr></thead>
   <tbody>
-    <tr><td><code>main2</code></td><td>PS2 games</td><td>184 × 256 px (portrait)</td><td><code>cover</code></td></tr>
-    <tr><td><code>appsMain2</code></td><td>Apps</td><td>184 × 184 px (square)</td><td><code>coverapp</code></td></tr>
-    <tr><td><code>vcdMain2</code></td><td>PS1 / VCD games</td><td>184 × 184 px (square)</td><td><code>cover</code></td></tr>
+    <tr><td><code>coverflow.main4</code></td><td>PS2 games</td><td>184 × 256 px (portrait)</td><td><code>cover</code></td></tr>
+    <tr><td><code>coverflow.appsMain4</code></td><td>Apps</td><td>200 × 200 px (square)</td><td><code>coverapp</code></td></tr>
+    <tr><td><code>coverflow.vcdMain4</code></td><td>PS1 / VCD games</td><td>210 × 210 px (square)</td><td><code>cover</code></td></tr>
   </tbody>
 </table>
 
@@ -175,20 +174,14 @@ PSBBN Flow retains its fixed perspective, distance shading and 25-frame animatio
 See <a href="themes.html#psbbn-flow">PSBBNFlow authoring</a> for sizing, overlay and family rules.</p>
 
 <h2 id="coverflow-settings">Layout Settings</h2>
-<p>Open <b>Settings → Theme &amp; Artwork → Theme → Layout Settings</b>. These options affect <code>Coverflow</code> elements,
-including those in custom themes. PSBBN Flow uses its fixed layout and animation. Four options are available:</p>
+<p>Open <b>Settings → Theme &amp; Artwork → Theme → Layout Settings</b>. These four rows tune <code>Coverflow</code>
+and <code>Grid</code> elements, including custom themes (PSBBN Flow uses its fixed layout and animation). Cover Count
+(3 or 5 covers) is no longer a row here: pick <b>Coverflow (3)</b> or <b>Coverflow (5)</b> under
+<a href="settings.html#theme-view">Theme View</a> or by holding L3 (<a href="https://github.com/NathanNeurotic/RiptOPL/pull/199">RiptOPL #199</a>).</p>
 
 <table data-sortable>
   <thead><tr><th>Setting</th><th>Options</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr>
-      <td><b>Cover Count</b></td>
-      <td>3 / 5</td>
-      <td>Number of covers shown simultaneously. <b>3</b> = one centre + one each side;
-      <b>5</b> = one centre + two each side. This is now picked as the <b>Coverflow (3)</b> or
-      <b>Coverflow (5)</b> entry of <a href="settings.html#theme-view">Theme View</a> (or with a held L3);
-      it is no longer a row of Layout Settings. <a href="https://github.com/NathanNeurotic/RiptOPL/pull/199">RiptOPL #199</a>.</td>
-    </tr>
     <tr>
       <td><b>Center Scale</b></td>
       <td>None / Small / Medium / Large</td>
@@ -197,21 +190,26 @@ including those in custom themes. PSBBN Flow uses its fixed layout and animation
     <tr>
       <td><b>Animation Speed</b></td>
       <td>Off / Fast / Normal / Slow</td>
-      <td>Duration of the slide animation when the selection changes. <b>Off</b> = instant snap
+      <td>Duration of the slide animation in Coverflow and Grid. <b>Off</b> = instant snap
       (0 ms); <b>Fast</b> = 100 ms; <b>Normal</b> = 200 ms; <b>Slow</b> = 400 ms.</td>
     </tr>
     <tr>
       <td><b>Dim Side Covers</b></td>
       <td>On / Off</td>
-      <td>When on, non-centre covers are drawn darker to focus attention on the selected title.</td>
+      <td>When on, non-centre covers are drawn darker in Coverflow and Grid uses a full vignette.</td>
+    </tr>
+    <tr>
+      <td><b>Grid Layout</b></td>
+      <td>Theme / presets</td>
+      <td>Overrides the Grid row and column layout (Theme keeps the theme's own grid).</td>
     </tr>
   </tbody>
 </table>
 
-<p>These settings are saved to <code>settings_riptopl.cfg</code> under the keys
-<code>coverflow_count</code>, <code>coverflow_scale</code>, <code>coverflow_anim</code>, and
-<code>coverflow_dim</code>. They apply to <em>any</em> theme that uses a
-<code>type=Coverflow</code> element — not just the built-in one.</p>
+<p>Layout Settings saves to <code>settings_riptopl.cfg</code> under <code>coverflow_scale</code>,
+<code>coverflow_anim</code>, <code>coverflow_dim</code>, and <code>grid_layout</code> (while
+<code>coverflow_count</code> is saved by Theme View / held L3). They apply to <em>any</em> theme that uses
+<code>type=Coverflow</code> or <code>type=Grid</code>.</p>
 
 <h2 id="cover-art">Cover art</h2>
 <p>The carousel pulls cover art from the <code>ART/</code> folder on the active storage device
@@ -243,24 +241,24 @@ background, fonts, colors, and overlay art, with the same live settings above. S
   <li>The global <code>coverflow_cover_offset</code> key for horizontal nudging of the whole carousel</li>
   <li>Block family prefixes (<code>appsMain*</code>, <code>vcdMain*</code>, <code>favsMain*</code>, and the
   opt-in <code>favsVcdMain*</code> / <code>favsAppsMain*</code> for PS1 and app favorites) for per-view overrides</li>
-  <li>The two-layer overlay system (<code>overlay</code> + <code>overlay2</code>) used by the
-  built-in case frame</li>
+  <li>The optional two-layer overlay system (<code>overlay</code> + <code>overlay2</code>) for custom case frames</li>
 </ul>
 
-<p>The built-in theme's source, <code>misc/theme_coverflow.cfg</code> in the repository, is a
-complete working reference you can copy and modify.</p>
+<p>The built-in theme's source, <code>misc/conf_theme_OPL.cfg</code> in the repository (starting at the
+<code>coverflow.*</code> section), is a complete working reference you can copy and modify.</p>
 
 <h2 id="cfg-reference">Config key reference</h2>
-<p>The Layout Settings are stored in <code>settings_riptopl.cfg</code>. For completeness,
-the underlying keys and their value ranges:</p>
+<p>These keys are stored in <code>settings_riptopl.cfg</code> (<code>coverflow_count</code> is set via Theme View
+or held L3; the remaining four live under Layout Settings):</p>
 
 <table data-sortable>
   <thead><tr><th>Config key</th><th>Type</th><th>Values</th><th>Notes</th></tr></thead>
   <tbody>
-    <tr><td><code>coverflow_count</code></td><td>int</td><td>3 or 5</td><td>Visible covers in the carousel</td></tr>
+    <tr><td><code>coverflow_count</code></td><td>int</td><td>3 or 5</td><td>Visible covers in the carousel (picked via Theme View or held L3)</td></tr>
     <tr><td><code>coverflow_scale</code></td><td>int</td><td>0 / 15 / 30 / 45</td><td>Centre-cover grow amount (0 = None, 15 = Small, 30 = Medium, 45 = Large)</td></tr>
     <tr><td><code>coverflow_anim</code></td><td>int (ms)</td><td>0 / 100 / 200 / 400</td><td>Slide duration (0 = Off, 100 = Fast, 200 = Normal, 400 = Slow)</td></tr>
     <tr><td><code>coverflow_dim</code></td><td>bool</td><td>0 / 1</td><td>Dim non-centre covers</td></tr>
+    <tr><td><code>grid_layout</code></td><td>int</td><td>0 to 4</td><td>Grid preset (0 = Theme, 1 to 4 = Grid presets)</td></tr>
   </tbody>
 </table>
 

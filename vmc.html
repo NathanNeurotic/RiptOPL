@@ -111,9 +111,10 @@ A Virtual Memory Card (VMC) is a <code>.bin</code> file that the IOP mcemu drive
 <table data-sortable>
 <thead><tr><th>Device</th><th>VMC folder path</th></tr></thead>
 <tbody>
-<tr><td>USB / MX4SIO / iLink / MMCE / exFAT HDD (BDM)</td><td><code>&lt;drive root&gt;/VMC/</code></td></tr>
-<tr><td>SMB (network share)</td><td><code>&lt;share root&gt;\VMC\</code></td></tr>
-<tr><td>Internal HDD (APA/PFS)</td><td><code>pfs0:VMC/</code> (default <code>+OPL</code> partition) or <code>pfs0:OPL/VMC/</code> (custom non-<code>+</code> partition). OPL reads <code>hdd0:__common/OPL/conf_hdd.cfg</code> to discover the working partition; the default is <code>hdd0:+OPL</code>.</td></tr>
+<tr><td>USB / MX4SIO / iLink / MMCE / exFAT HDD (BDM)</td><td><code>&lt;drive root&gt;/VMC/</code> (or <code>&lt;prefix&gt;/VMC/</code> if <b>BDM Prefix Path</b> or <b>MMCE Prefix Path</b> is set)</td></tr>
+<tr><td>SMB / NFS (network share)</td><td><code>&lt;share root&gt;\VMC\</code> (or <code>&lt;share root&gt;\&lt;ETH Prefix Path&gt;\VMC\</code>; NFS requires <b>NFS Writes</b> On)</td></tr>
+<tr><td>UDPFS (Files)</td><td><code>&lt;share root&gt;/VMC/</code> (server must allow writes)</td></tr>
+<tr><td>Internal HDD (APA/PFS)</td><td><code>pfs0:VMC/</code> (when using <code>+OPL</code> or any custom partition set in <code>conf_hdd.cfg</code>) or <code>pfs0:OPL/VMC/</code> (when falling back to <code>hdd0:__common</code>). OPL checks <code>hdd0:__common/OPL/conf_hdd.cfg</code> first, then an existing <code>+OPL</code> partition, then <code>__common</code>.</td></tr>
 </tbody>
 </table>
 
@@ -204,7 +205,7 @@ If you change the <b>Size</b> of an existing VMC image and press <b>Modify</b>, 
 <h2 id="fragmentation">Creation errors and fragmentation warnings</h2>
 <p>New native OPL cards on FAT32/exFAT BDM storage request a single contiguous reservation before formatting. A bundled driver without the versioned capability, unsupported sector size or insufficient contiguous space fails explicitly. A new APA/PFS card asks for every zone in one request, best effort. Other core/source creation paths can allocate incrementally. Existing cards are preserved and never relocated by this request; to repair one, use <a href="#rebuild">Rebuild</a>.</p>
 <p>On FAT32/exFAT BDM storage, the native OPL core maps a VMC through the same 66-entry fragment table as the game image, so an existing card can lie in several pieces. The game takes its entries first, then the slot 1 card (leaving at least one entry free for slot 2). On RiptOPL's own core, choosing the same card for both slots maps it to slot 1 only and leaves slot 2 on the real memory card (names match case-insensitively except on PFS, and only the first 31 bytes count). The <b>Disable VMC 1</b> switch applies only to Neutrino. Prompts distinguish a card in too many pieces from out-of-range disk addresses, unavailable mapping queries and native PFS block-table limits. Accepting a rejected-card prompt uses the physical card in the named slot; declining returns to the menu. Do not bypass this check.</p>
-<pre>VMC %s file is fragmented. Continue with Memory Card in slot %d?</pre>
+<pre>VMC %s is in %d fragments. Continue with Memory Card in slot %d?</pre>
 <p>On MMCE, unsupported filesystem queries previously produced a false creation-time fragmentation warning. <a href="https://github.com/NathanNeurotic/Open-PS2-Loader/pull/877">PR #877</a> distinguishes unsupported queries from a definite layout result. It does not establish that USB or internal exFAT reports have the same cause.</p>
 <div class="callout amber"><div class="h">Preserve your saves</div>Back up an existing VMC before changing its allocation or recreating it. Changing the size of an existing image is refused without modifying it. Use an explicit confirmed Delete only after backing up its saves. Copying a backup back to the drive can change its layout, but does not guarantee a contiguous allocation; verify before use. Do not delete your only saved copy to try a different allocation.</div>
 <p><b>APA/PFS HDD:</b> the native HDD VMC driver has its own bounded inode/block mapping. It can also display a fragmentation warning when that mapping cannot be obtained; APA is not exempt from allocation limits. Internal exFAT HDD uses the BDM path instead.</p>
@@ -265,7 +266,7 @@ offered.</p>
 
 <ul class="checklist">
 <li><b>USB, MX4SIO, exFAT HDD (BDM), and MMCE</b>: slot 1 VMC is passed to Neutrino via <code>-mc0=</code> and is supported on the normal Neutrino launch path.</li>
-<li><b>iLink</b>: the same <code>-mc0=massN:…</code> path is emitted, but the post-2692 iLink launch correction still needs hardware retest, so the complete launch-and-save path is not yet claimed as proven.</li>
+<li><b>iLink</b>: the same <code>-mc0=massN:…</code> path is emitted, though iLink Neutrino launches still await physical-console confirmation, so the complete launch-and-save path is not yet claimed as proven.</li>
 <li><b>UDPBD and UDPFS</b>: the network-backed path is emitted. For UDPFS the card is a file under the PC server's shared folder (<code>VMC/&lt;name&gt;.bin</code>) and the server must <b>not</b> run in read-only mode, or saves fail; consult the <a href="neutrino.html">Neutrino page</a> for the current hardware-validation status of each network backend.</li>
 <li><b>SMB</b>: the slot 1 VMC stays on the share and the game saves to it, with a Neutrino newer than v1.9.0-beta6 that can write over SMB. With an older one, or a read-only share or card, RiptOPL asks whether to start with the physical memory card or go back. Not tested on hardware.</li>
 <li><b>NFS</b>: not possible, because Neutrino only reads there. With <b>NFS Writes</b> On and a VMC set, RiptOPL asks the same question.</li>

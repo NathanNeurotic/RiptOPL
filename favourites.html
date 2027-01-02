@@ -103,10 +103,10 @@
 title from every connected device into one list — no matter which drive it lives on.</p>
 
 <div class="callout info"><div class="h">Favorites Page Start Mode ships Off</div>
-The Favorites tab ships <b>Off</b> under <b>Settings → Devices → Start modes → Favorites Page Start Mode</b> — set it to
-<b>Manual</b> or <b>Auto</b> before the tab appears and R3 does anything. Use <b>Manual</b> to show the tab and
+The Favorites tab ships <b>Off</b> under <b>Settings → Devices → Start modes → Favorites Page Start Mode</b>: set it to
+<b>Manual</b> or <b>Auto</b> (or turn on <b>All Games List</b>) before the page appears and R3 does anything. Use <b>Manual</b> to show the tab and
 control it yourself, <b>Auto</b> to have OPL manage it the same way it manages other device tabs, or
-<b>Off</b> to hide the tab and disable R3 entirely.</div>
+<b>Off</b> to hide the Favorites tab and disable R3 unless <b>All Games List</b> is on.</div>
 
 <h2 id="quick-start">Quick start</h2>
 <div class="steps">
@@ -179,18 +179,15 @@ unreadable list cannot be silently saved over.</p>
 </table>
 
 <h3 id="storage-recovery">Saving and recovering Favorites</h3>
-<p>Each edit first writes <code>favourites.bin.new</code>, closes it and reads it back. Only after that copy
-matches does RiptOPL rewrite and verify <code>favourites.bin</code>. A failed primary write keeps the recovery
-copy. If the device has too little free space for staging, the edit fails and the old list stays intact;
-free space before retrying.</p>
-<p>A complete readable primary always wins, including a list edited on a PC or a valid empty OFAV list.
-If the primary is missing or structurally incomplete, a complete native OFAV recovery copy can supply the
-list. Before another edit, RiptOPL restores and verifies that copy as the primary. Unknown versions,
-oversized files and read or allocation failures keep edits blocked, even if recovery entries can be shown.</p>
-<div class="callout warning"><div class="h">Keep both files after a storage error</div>
-Copy <code>favourites.bin</code> and <code>favourites.bin.new</code> elsewhere before attempting manual
-recovery. Do not delete an unreadable primary just to make an edit succeed. Readback checks file contents;
-it does not prove that physical media has flushed writes or guarantee survival of a power cut.
+<p>Each edit writes <code>favourites.bin</code> directly in place (one open, write, and close). If the device
+cannot write the full replacement, the edit reports failure.</p>
+<p>A complete readable <code>favourites.bin</code> always wins, including a list edited on a PC or a valid empty
+OFAV list. If <code>favourites.bin</code> is missing, empty, or cut short, RiptOPL can still read a leftover
+<code>favourites.bin.new</code> from an older build, and never writes or deletes <code>.new</code>. Unknown
+versions, oversized files, and read or allocation failures keep edits blocked until fixed.</p>
+<div class="callout warning"><div class="h">Back up before manual recovery</div>
+Copy <code>favourites.bin</code> (and any older <code>favourites.bin.new</code>) elsewhere before attempting
+manual recovery. Do not delete an unreadable primary just to make an edit succeed.
 See the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/FAVORITES-STORAGE.md">storage reference</a>
 for the precedence and recovery rules.</div>
 
@@ -204,15 +201,15 @@ for the precedence and recovery rules.</div>
     <tr>
       <td><b>Favorites Page Start Mode</b></td>
       <td>Off / Manual / Auto</td>
-      <td><b>Off</b> (default) hides the tab and disables R3 entirely. <b>Manual</b> shows the tab but does not
-      auto-start into it. <b>Auto</b> behaves like Auto mode on a regular device tab.</td>
+      <td><b>Off</b> (default) hides the Favorites tab and disables R3 unless <b>All Games List</b> is on.
+      <b>Manual</b> shows the tab without auto-starting into it. <b>Auto</b> behaves like Auto mode on a regular device tab.</td>
     </tr>
   </tbody>
 </table>
 
-<div class="callout info"><div class="h">R3 only works when Favorites Page Start Mode is on</div>
-When Favorites Page Start Mode is set to <b>Off</b>, pressing R3 does nothing — no star is set and nothing is written
-to disk. Enable the tab first.</div>
+<div class="callout info"><div class="h">When R3 is active</div>
+When both <b>Favorites Page Start Mode</b> and <b>All Games List</b> are <b>Off</b>, pressing R3 does nothing:
+no star is set and nothing is written to disk. Enable one of them first.</div>
 
 <h2 id="views">PS2, PS1, ELF, and All in One views</h2>
 <p>Favorites keeps its own independent L3 ring. It is not pinned by the shared
@@ -275,7 +272,7 @@ automatically — no action needed on your part.</p></details>
 <p>Yes. PS1 titles shown on a device page can be starred with R3 just like PS2 games. In <b>Both (L3)</b> mode,
 L3 opens the PS1 page; in <b>Mixed</b> mode, L3 cycles to the PS1-only view. In <b>PS1</b> mode, the PS1 list is
 already shown and L3 is disabled. They appear in Favorites and launch through the same row-specific core: POPSTARTER for VCD rows, Ember for
-CUE/game-folder rows. UDPFS and UDPBD can contribute Ember favorites but never POPSTARTER rows. See
+CUE/game-folder rows. UDPFS Files can contribute both POPSTARTER and Ember favorites; UDPBD and UDPFS Image can contribute Ember favorites only. See
 <a href="ps1-vcd.html">PS1 Games</a> for how the PS1 view works.</p></details>
 
 <details class="deep"><summary>Can I favorite a Neutrino-backed game?</summary>

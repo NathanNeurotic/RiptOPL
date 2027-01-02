@@ -109,10 +109,10 @@ shows you a selection menu before the game boots.</p>
 <p>OPL looks for cheat files in the <code>CHT/</code> folder on your storage device (USB, MMCE,
 MX4SIO, iLink, SMB, or the internal HDD). The folder lives alongside <code>DVD/</code>,
 <code>CD/</code>, <code>CFG/</code>, and the other standard OPL folders. On an APA/PFS HDD it lives in
-the OPL data partition — <code>pfs0:CHT/</code>, i.e. <code>hdd0:+OPL</code> by default — and only
-becomes <code>pfs0:OPL/CHT/</code> (<code>hdd0:&lt;partition&gt;/OPL/CHT/</code>, e.g.
-<code>hdd0:__common/OPL/CHT/</code>) when <code>conf_hdd.cfg</code>
-points <code>hdd_partition</code> at a partition whose name does not start with <code>+</code>.</p>
+<code>pfs0:CHT/</code> at the root of the OPL data partition (<code>hdd0:+OPL</code> by default, or any
+other partition chosen in <code>conf_hdd.cfg</code>). It only uses <code>pfs0:OPL/CHT/</code>
+(<code>hdd0:__common/OPL/CHT/</code>) when the active partition is <code>hdd0:__common</code> (the fallback
+when <code>+OPL</code> does not exist, or when <code>conf_hdd.cfg</code> selects <code>__common</code>).</p>
 
 <p>Each file covers exactly one game. The filename must match the game's startup name (its disc
 ID, e.g. <code>SLUS_123.45</code>) with a <code>.cht</code> extension — <code>.CHT</code> is accepted
@@ -206,9 +206,9 @@ RiptOPL runs the PS2RD code handler, which implements these types (verified agai
   <tr><td><code>E</code></td><td>Conditional (legacy)</td><td>Older encoding of the <code>D</code> test; handled the same way.</td></tr>
 </tbody>
 </table>
-<p><b>Not implemented:</b> types <code>8</code>, <code>A</code>, and <code>B</code> are parsed but
-silently skipped — a cheat that relies on one of them simply won't do anything. (Type <code>F</code>
-is a Master-Code variant, handled like type&nbsp;<code>9</code>.) This matches upstream PS2RD; it is
+<p><b>Not implemented:</b> types <code>8</code>, <code>A</code>, <code>B</code>, and <code>F</code> are
+skipped by the cheat handler (only type&nbsp;<code>9</code>, <code>90xxxxxx</code>/<code>91xxxxxx</code>, is
+installed as a hook code). A cheat relying on those types will not run. This matches upstream PS2RD; it is
 not a RiptOPL limitation. If a known-good code doesn't work, check whether it uses one of these
 unsupported types.</p>
 </details>
@@ -244,9 +244,12 @@ lists known-working codes for specific titles.</p>
     The cheat mode selector below it becomes active once cheats are enabled.</p>
   </div>
   <div class="step">
-    <h3>Choose a cheat mode</h3>
+    <h3>Choose a cheat mode (and optional patches)</h3>
     <p>See the <a href="#cheat-modes">Cheat Modes</a> section below. Select <b>Auto Select Cheats</b>
-    or <b>Select Game Cheats</b> and save.</p>
+    or <b>Select Game Cheats</b>. On the OPL core you can also toggle <b>PS2RD Cheat Image</b>
+    (<code>.img</code>) or <b>PCSX2 .pnach Patches</b> (loads <code>.pnach</code> files from
+    <code>PATCHES/</code>, <code>PATCHES/patches.tar</code>, or the memory card settings folder's
+    <code>PATCHES/</code> without a mastercode; greyed out under Neutrino), then save.</p>
   </div>
 </div>
 
@@ -391,7 +394,12 @@ if the source is set to Global). The relevant config keys are:</p>
     <tr>
       <td><code>$EnableImage</code></td>
       <td>0 = Off, 1 = On</td>
-      <td>Loads and applies the prebuilt <code>.img</code> binary patch alongside (or instead of) text codes.</td>
+      <td>Loads and applies the prebuilt <code>.img</code> binary patch alongside (or instead of) text codes (OPL core only).</td>
+    </tr>
+    <tr>
+      <td><code>$EnablePnach</code></td>
+      <td>0 = Off, 1 = On</td>
+      <td>Loads and applies PCSX2 <code>.pnach</code> patches from <code>PATCHES/</code> or <code>PATCHES/patches.tar</code> (OPL core only).</td>
     </tr>
     <tr>
       <td><code>$CheatSel000</code>, <code>$CheatSel001</code>, &hellip;</td>

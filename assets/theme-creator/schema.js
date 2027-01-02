@@ -42,6 +42,8 @@
     StaticText:    { label: "Text", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, text: true, desc: "Fixed text from value=." },
     AttributeText: { label: "Game detail text", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, text: true, item: true, desc: "A game's details: title, developer, genre, release, description, size." },
     GameCountText: { label: "Game count", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, text: true, item: true, desc: "How many items the list holds." },
+    DateTimeText:  { label: "Date and time", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, text: true, desc: "Local date and time (shown when Clock is on)." },
+    TemperatureText:{ label: "Console temperature", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, text: true, desc: "Console temperature (shown when Console Temperature is on)." },
     GameImage:     { label: "Game artwork", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, image: true, item: true, desc: "A game's artwork chosen by pattern= (cover, screenshot, logo, disc...)." },
     AttributeImage:{ label: "Badge", x: 0, y: 0, aligned: 1, w: null, h: null, scaled: 1, image: true, item: true, desc: "A badge picked by a game attribute, such as PS2_#System.png." },
     MenuIcon:      { label: "Device icon", x: "MID", y: 400, aligned: 1, w: null, h: null, scaled: 1, desc: "The icon of the device page you are on." },
@@ -71,6 +73,8 @@
     ui_text_color:       { kind: "color", group: "Colours", label: "Menu and hint text", def: "#4F5A74" },
     sel_text_color:      { kind: "color", group: "Colours", label: "Selected text", def: "#FFFFFF" },
     title_color:         { kind: "color", group: "Colours", label: "List titles", def: "" },
+    panel_color:         { kind: "color", group: "Colours", label: "Menu box colour", def: "" },
+    panel_opacity:       { kind: "int", group: "Colours", label: "Menu box opacity (0 to 100)", min: 0, max: 100, def: "100" },
     default_font:        { kind: "font", group: "Fonts", label: "Main font file" },
     default_font_size:   { kind: "int", group: "Fonts", label: "Main font size (px)", min: 1, max: 96 },
     default_font_weight: { kind: "int", group: "Fonts", label: "Main font weight (100 to 900)", min: 100, max: 900 },
@@ -103,7 +107,7 @@
   // Keys a <view>. prefix may override (themeviews.cpp thmView* readers).
   // list_cfg_text is read per view too (thmLoad: thmViewGetInt(viewPrefix, "list_cfg_text")).
   var VIEW_GLOBALS = ["use_default", "use_real_height", "coverflow_cover_offset", "bg_color", "plasma_blend_color",
-    "text_color", "ui_text_color", "title_color", "sel_text_color", "hd_autofit", "inherit", "list_cfg_text"];
+    "text_color", "ui_text_color", "title_color", "sel_text_color", "panel_color", "panel_opacity", "hd_autofit", "inherit", "list_cfg_text"];
 
   // Element properties. "for" limits where the form shows them; the parser reads any key it knows.
   var PROPS = {
@@ -135,6 +139,7 @@
     reflection:  { kind: "bool", label: "Mirrored reflection", for: ["Coverflow", "GameImage", "ItemCover", "StaticImage"] },
     reflection_offset: { kind: "int", label: "Reflection offset", for: ["Coverflow", "GameImage", "ItemCover", "StaticImage"] },
     value:     { kind: "str", label: "Text", for: ["StaticText"] },
+    format:    { kind: "enum", label: "Clock format", for: ["DateTimeText"], values: ["", "datetime", "date", "time"] },
     attribute: { kind: "attr", label: "Attribute", for: ["AttributeText", "AttributeImage"] },
     display:   { kind: "enum", label: "Show", for: ["AttributeText", "StaticText", "GameCountText"], values: ["", "0", "1", "2"], names: { "0": "Label and value", "1": "Only when there is a value", "2": "Value only" } },
     wrap:      { kind: "bool", label: "Wrap long text", for: "text" },

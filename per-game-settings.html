@@ -208,9 +208,10 @@ duplicate — so a manually typed value suppresses the picker's output entirely.
 <code>$Compatibility</code>. Modes the chosen core does not use are greyed.</p>
 
 <div class="callout info"><div class="h">Some games start with a mode already on</div>
-A few titles are known to need a mode and default to it until you save your own choice. Today that is
-<b>Pro Evolution Soccer 2</b> (<code>SLES_511.14</code>), which defaults to <b>Accurate Reads</b> so its streamed
-audio plays correctly. The screen shows the default ticked. Untick it and save to turn it off, or use
+Several titles default to preset modes until you save your own choice, including
+<b>Pro Evolution Soccer 2</b> (<code>SLES_511.14</code>, Mode 1), <b>Shadow Hearts: Covenant</b> (Mode 1),
+<b>Klonoa 2</b> (Mode 2), <b>Fatal Fury: Battle Archives Volume 2</b> (Mode 6),
+<b>Jak and Daxter: The Precursor Legacy</b> (Modes 3 and 6), and additional titles on MX4SIO. The screen shows the default ticked. Untick it and save to turn it off, or use
 <b>Remove Settings</b> to return to the default.</div>
 
 <table data-sortable>
@@ -221,7 +222,7 @@ audio plays correctly. The screen shows the default ticked. Untick it and save t
     <tr><td>3</td><td>Unhook Syscalls</td><td>Removes the loader's hooks from the game's system calls after it has started. Needed by a small number of titles that patch or inspect syscalls themselves.</td><td>OPL + Neutrino (<code>-gc=3</code>)</td></tr>
     <tr><td>4</td><td>Skip Videos</td><td>Gives PSS video files a size of zero and also skips Bink (.BIK) videos, for games that hang on a video.</td><td><b>OPL core only</b></td></tr>
     <tr><td>5</td><td>Emulate DVD-DL</td><td>Tells the game it runs from a dual-layer disc. Needed by a handful of titles that check the layer-break position.</td><td><b>OPL core only</b></td></tr>
-    <tr><td>6</td><td>Disable IGR</td><td>Switches the <a href="igr.html">In-Game Reset</a> off, for games it disturbs.</td><td><b>OPL core only</b></td></tr>
+    <tr><td>6</td><td>Disable IGR</td><td>Switches the <a href="igr.html">In-Game Reset</a> off, for games it disturbs.</td><td><b>OPL core only</b> (also active under Neutrino in RetroAchievements editions)</td></tr>
     <tr><td>7</td><td>Neutrino only — fix games that overrun an IOP buffer</td><td>An IOP-side fix for games that overrun an IOP buffer.</td><td><b>Neutrino only</b> (<code>-gc=7</code>)</td></tr>
     <tr><td>8</td><td>Slow Reads</td><td>Accurate Reads at the speed of a CD (about 900 KB/s), for DVD games whose sound breaks under Mode 1.</td><td><b>OPL core only</b></td></tr>
     <tr><td>9</td><td>Seek Delay</td><td>Waits as long as a disc drive seeks (about 60 to 400 ms, by distance) before a read that jumps, for games that crash or lose sound on fast devices. Always on for Tales of the Abyss (USA).</td><td><b>OPL core only</b></td></tr>
@@ -237,16 +238,14 @@ kits' Neutrino, Mode 6 switches off the <a href="igr.html">in-game reset</a>.
 </div>
 
 <h3 id="dma-mode">DMA Mode</h3>
-<p>For HDD (APA/PFS) and exFAT (BDMA) games, a <b>DMA Mode</b> picker appears. It sets the ATA transfer
+<p>For HDD (APA/PFS) and exFAT (BDM) games, a <b>DMA Mode</b> picker appears. It sets the ATA transfer
 mode used to read the game partition. Options range from <b>MDMA 0</b> through <b>UDMA 4</b>
 (default UDMA 4). Lowering the DMA mode can resolve read errors on aging drives or cables. This
 picker is hidden for devices that do not support DMA (USB, SMB, MMCE, etc.).</p>
 
-<h3 id="game-id-alt-startup">Game ID &amp; Custom ELF</h3>
+<h3 id="game-id-alt-startup">Game ID, Console i.LINK ID, Custom ELF &amp; Online Play</h3>
 <p><b>DNAS ID</b> (<code>$DNAS</code>) is the disc authentication ID for DNAS online games, not the startup serial used for CFG/artwork lookup. Use <b>Load from Disc</b> to read it automatically from an inserted disc, or
-type it manually. <b>Custom ELF</b> (<code>$AltStartup</code>) overrides the ELF that is executed at boot —
-useful for multi-disc sets or non-standard disc layouts. Both fields are 31 characters maximum in the
-on-screen editor.</p>
+type it manually. <b>Console i.LINK ID</b> (<code>$ILinkID</code>) sets an optional 16-hex-digit console ID override (native OPL core only, ignored by Neutrino, saved uppercase; empty or all zeros uses the console's real ID). <b>Custom ELF</b> (<code>$AltStartup</code>) overrides the ELF that is executed at boot: useful for multi-disc sets or non-standard disc layouts (DNAS ID and Custom ELF are 31 characters maximum in the on-screen editor). <b>Online Play (UDPFS)</b> (<code>$OnlinePlay</code>) sets Off, On, or Default (follows <b>Settings → Network → Server</b>) for whether a UDPFS game on the OPL core can share the network adapter for its own online play.</p>
 
 <h3 id="parental-lock">Per-game parental lock</h3>
 <p>Set a password under Settings → System → General, then enable <b>Parental Lock</b> in the game's Compatibility settings and save. The stored <code>$ParentalLock=1</code> prompts for each PS2 launch, including Favorites and Last Played. Unlocking settings does not authorize later game launches. Test Changes checks a stored lock before applying an unsaved unlock, and saving/removing a stored lock also needs authorization. With no configured password, the saved game lock warns but is not effective. See <a href="settings.html#parental-lock">parental-lock behavior</a>.</p>
@@ -277,7 +276,7 @@ stay within the supported editor limit rather than relying on longer hand-edited
 <p>The <b>Cheat Settings</b> screen lets you enable or disable PS2RD cheat codes loaded from a
 <code>.cht</code> file in the <code>CHT/</code> folder. It works on <b>both cores</b>: OPL's built-in core applies
 the codes itself, and a Neutrino game gets them handed over in <code>riptopl-cheats.toml</code>. With the
-Neutrino core only the <b>PS2RD Cheat Image</b> row is greyed &mdash; Neutrino has no cheat-image support.</p>
+Neutrino core, both <b>PS2RD Cheat Image</b> and <b>PCSX2 .pnach Patches</b> are greyed out (Neutrino runs text <code>.cht</code> cheats only).</p>
 <div class="ui-capture-grid"><figure><a href="assets/ui/cheat-settings.png"><img src="assets/ui/cheat-settings.png" width="796" height="448" loading="lazy" decoding="async" alt="Cheat Settings"></a><figcaption>Cheat Settings</figcaption></figure></div>
 
 <p>In <b>Select Game Cheats</b> mode the cheats you pick are remembered for that game, by name, and are already
@@ -329,11 +328,12 @@ will be silently ignored at launch.</p>
     <tr><td>Neutrino Launch Args</td><td>Greyed (never read)</td><td><b>Active</b></td></tr>
     <tr><td>Neutrino Video picker</td><td>Greyed (never read)</td><td><b>Active</b></td></tr>
     <tr><td>Virtual Hard Drive</td><td>Greyed (never read)</td><td><b>Active</b></td></tr>
-    <tr><td>Modes 1, 2, 4, 5, 6, 8 and 9</td><td><b>Active</b></td><td>Greyed</td></tr>
+    <tr><td>Modes 1, 2, 4, 5, 8 and 9</td><td><b>Active</b></td><td>Greyed</td></tr>
+    <tr><td>Mode 6: Disable IGR</td><td><b>Active</b></td><td>Greyed (active in RetroAchievements editions)</td></tr>
     <tr><td>Mode 3 — Unhook Syscalls</td><td><b>Active</b></td><td><b>Active</b></td></tr>
     <tr><td>Modes 7 and 10</td><td>Greyed</td><td><b>Active</b></td></tr>
-    <tr><td>Cheats panel</td><td><b>Active</b></td><td><b>Active</b> (PS2RD Cheat Image row greyed)</td></tr>
-    <tr><td>GSM panel</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
+    <tr><td>Cheats panel</td><td><b>Active</b></td><td><b>Active</b> (PS2RD Cheat Image and PCSX2 .pnach Patches greyed)</td></tr>
+    <tr><td>GSM panel</td><td><b>Active</b></td><td>Opens Game Settings (Neutrino Video &amp; GSM Fix)</td></tr>
     <tr><td>PADEMU / Pad Macro panels</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>OSD Language panel</td><td><b>Active</b></td><td>Shows "not used with Neutrino core"</td></tr>
     <tr><td>VMC panel</td><td><b>Active</b></td><td><b>Active</b> (slot 1 via -mc0)</td></tr>
@@ -393,7 +393,9 @@ $NeutrinoBsdfs    0=Auto, 1=exfat, 2=hdl, 3=bd (key removed on Auto)
 $VMC_0            VMC name for slot 1
 $VMC_1            VMC name for slot 2
 $DNAS             DNAS disc authentication ID (not the CFG startup serial)
-$AltStartup       override ELF path at boot</pre>
+$ILinkID          optional 16-hex-digit Console i.LINK ID override (native OPL core only)
+$AltStartup       override ELF path at boot
+$OnlinePlay       0 = Off, 1 = On (absent = follow global udpfs_online_play)</pre>
 
 <details class="deep"><summary>How are compat modes stored as a bitmask?</summary>
 <p>Each mode maps to a power-of-two bit: Mode 1 = <code>0x01</code>, Mode 2 = <code>0x02</code>,
@@ -405,9 +407,9 @@ gives <code>$Compatibility=5</code>.</p>
 
 <details class="deep"><summary>Where exactly is the .cfg file stored?</summary>
 <p>On each game device, in a folder named <code>CFG/</code> at the root of the OPL directory tree.
-For USB that is <code>mass:/CFG/</code>, for HDD APA it is <code>pfs0:CFG/</code> on the default
-<code>+OPL</code> data partition (<code>pfs0:OPL/CFG/</code> only when <code>hdd_partition</code> names a
-partition that does not start with <code>+</code>, e.g. <code>__common</code>), for SMB it is
+For USB that is <code>mass:/CFG/</code>, for HDD APA it is <code>pfs0:CFG/</code> at the root of the active
+OPL data partition (<code>+OPL</code> by default, or any partition chosen in <code>conf_hdd.cfg</code>) and
+<code>pfs0:OPL/CFG/</code> only when the active partition is <code>hdd0:__common</code>, for SMB it is
 relative to the configured OPL share root, and so on. The filename is the game's startup ID with a
 <code>.cfg</code> extension (e.g. <code>SLUS_200.12.cfg</code>). Because all OPL-family builds read
 the same <code>CFG/</code> folder, per-game settings are shared between RiptOPL, wOPL, and stock OPL
