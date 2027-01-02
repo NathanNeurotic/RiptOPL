@@ -173,7 +173,8 @@ int ps2_netmask[4];
 int ps2_gateway[4];
 const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps2_gateway;
 int ps2_dns[4];
-int gETHOpMode; // See ETH_OP_MODES.
+int gETHOpMode;  // See ETH_OP_MODES.
+int gNetAdapter; // See NET_ADAPTERS.
 int gPCShareAddressIsNetBIOS;
 int pc_ip[4];
 int gPCPort;
@@ -1678,6 +1679,7 @@ static void setDefaults(void)
     // static defaults directly below; NetBIOS name resolution is the opt-in.
     ps2_ip_use_dhcp = 0;
     gETHOpMode = ETH_OP_MODE_AUTO;
+    gNetAdapter = NET_ADAPTER_ETH;
     gPCShareAddressIsNetBIOS = 0; // raw-IP SMB addressing by default (matches the static defaults below)
     gPCShareNBAddress[0] = '\0';
     ps2_ip[0] = 192;

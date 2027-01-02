@@ -130,6 +130,7 @@ static int netEnsureModules(int protocol)
     return 0;
 }
 static int netGetModulesLoaded() { return modulesLoaded; }
+static int netClaimedDev9() { return modulesLoaded; }
 static int netGetResidentProtocol() { return resident; }
 static void netDeinitModules(void (*protocolTeardown)(void))
 {

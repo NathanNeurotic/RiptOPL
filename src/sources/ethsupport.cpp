@@ -697,7 +697,8 @@ void EthSupport::loadModules(void)
 
     if (gSMBDialect == SMB_DIALECT_V2)
         diagLog("SMB2 init: network module loading enter");
-    ret = netEnsureModules(nfs() ? NET_PROTO_NFS : NET_PROTO_SMB);
+    const int netProto = nfs() ? NET_PROTO_NFS : NET_PROTO_SMB;
+    ret = (gNetAdapter == NET_ADAPTER_USB_RNDIS) ? netLoadInitModules(netProto, 10) : netEnsureModules(netProto);
     if (gSMBDialect == SMB_DIALECT_V2)
         diagLog("SMB2 init: network module loading returned %d", ret);
 
@@ -1926,11 +1927,11 @@ void EthSource::shutdown(item_list_t *itemList)
     }
 
     // UI may have initialized modules outside of ETH mode, so deinitialize regardless of the enabled status.
-    int ethWasLoaded = netGetModulesLoaded(); // capture BEFORE ethDeinitModules() tears the stack down
+    int claimedDev9 = netClaimedDev9(); // capture BEFORE ethDeinitModules() tears the stack down
     ethDeinitModules();
 
     // Only shut down dev9 from here, if it was initialized from here before.
-    if (ethWasLoaded)
+    if (claimedDev9)
         sysShutdownDev9();
 }
 

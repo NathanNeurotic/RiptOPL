@@ -1608,6 +1608,9 @@ void configReadNetwork(config_set_t *configNet)
     const char *temp;
 
     configGetInt(configNet, CONFIG_NET_ETH_LINKM, &gETHOpMode);
+    configGetInt(configNet, CONFIG_NET_ADAPTER, &gNetAdapter);
+    if (gNetAdapter != NET_ADAPTER_USB_RNDIS)
+        gNetAdapter = NET_ADAPTER_ETH;
 
     configGetInt(configNet, CONFIG_NET_PS2_DHCP, &ps2_ip_use_dhcp);
     configGetInt(configNet, CONFIG_NET_SMB_NBNS, &gPCShareAddressIsNetBIOS);
@@ -2437,6 +2440,7 @@ static void _saveConfig()
         configSetStr(configNet, CONFIG_NET_PS2_DNS, temp);
 
         configSetInt(configNet, CONFIG_NET_ETH_LINKM, gETHOpMode);
+        configSetInt(configNet, CONFIG_NET_ADAPTER, gNetAdapter);
         configSetInt(configNet, CONFIG_NET_PS2_DHCP, ps2_ip_use_dhcp);
         configSetInt(configNet, CONFIG_NET_SMB_NBNS, gPCShareAddressIsNetBIOS);
         configSetStr(configNet, CONFIG_NET_SMB_NB_ADDR, gPCShareNBAddress);

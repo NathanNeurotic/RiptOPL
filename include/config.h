@@ -292,6 +292,7 @@ enum CONFIG_INDEX {
 
 // Network config keys
 #define CONFIG_NET_ETH_LINKM          "eth_linkmode"
+#define CONFIG_NET_ADAPTER            "net_adapter"
 #define CONFIG_NET_PS2_DHCP           "ps2_ip_use_dhcp"
 #define CONFIG_NET_PS2_IP             "ps2_ip_addr"
 #define CONFIG_NET_PS2_NETM           "ps2_netmask"

@@ -108,6 +108,9 @@ net_harness = r'''
 #define LOG(...) ((void)0)
 #define ERROR_ETH_LINK_FAIL 501
 #define ERROR_ETH_DHCP_FAIL 502
+#define ERROR_ETH_MODULE_NETIF_FAILURE 503
+#define NET_ADAPTER_ETH 0
+#define NET_ADAPTER_USB_RNDIS 1
 
 static int gNetworkStartup, ps2_ip_use_dhcp;
 static int attempts, failures_left;
@@ -128,9 +131,18 @@ static int WaitSema(int) { wait_calls++; return 0; }
 static int link_always_down() { return 0; }
 
 struct NetSupport {
+    int loadedAdapter_ = NET_ADAPTER_ETH;
+    bool tcpipReady_ = true;
+    int tcpip_calls = 0;
+    bool tcpip_ok = true;
     int waitValidState(int (*checkingFunction)(void), int waitSeconds);
     int initApplyConfig(int waitSeconds);
     int waitValidLinkState(int waitSeconds) { assert(waitSeconds == 10 || waitSeconds == 30); return 0; }
+    bool startTcpip() {
+        tcpip_calls++;
+        if (tcpip_ok) tcpipReady_ = true;
+        return tcpip_ok;
+    }
     int applyNetifConfig() {
         attempts++;
         if (failures_left-- > 0) return -7;
@@ -171,6 +183,19 @@ int main()
     failures_left = 0;
     assert(support.initApplyConfig(10) == 0);
     assert(attempts == 1);
+
+    // USB RNDIS skips link-mode setup and starts TCP/IP once link is up.
+    NetSupport usb;
+    usb.loadedAdapter_ = NET_ADAPTER_USB_RNDIS;
+    usb.tcpipReady_ = false;
+    usb.tcpip_ok = false;
+    gNetworkStartup = attempts = 0;
+    assert(usb.initApplyConfig(10) == ERROR_ETH_MODULE_NETIF_FAILURE);
+    assert(usb.tcpip_calls == 1 && attempts == 0 && !usb.tcpipReady_);
+    usb.tcpip_ok = true;
+    assert(usb.initApplyConfig(10) == 0);
+    assert(usb.tcpip_calls == 2 && attempts == 0 && usb.tcpipReady_);
+
     std::puts("network link-mode retries: PASS");
     return 0;
 }

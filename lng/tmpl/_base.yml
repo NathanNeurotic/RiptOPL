@@ -3366,3 +3366,11 @@ gui_strings:
 - comment: "Message after the start, with the saved IP address on the next line: IP Address Type (IP_ADDRESS_TYPE) is DHCP, but the router did not answer."
   label: UDP_NO_DHCP
   string: "Your router gave the PS2 no address (DHCP). The saved address is used:"
+- label: NET_ADAPTER
+  string: "Network Adapter"
+- label: NET_ADAPTER_ETH
+  string: "Ethernet"
+- label: NET_ADAPTER_USB_RNDIS
+  string: "USB Tethering"
+- label: HINT_NET_ADAPTER
+  string: "Ethernet uses the built-in or Expansion Bay NIC. USB Tethering uses a phone connected to a PS2 USB port over RNDIS (DHCP recommended; SMB, HTTP and NFS only)."

@@ -281,8 +281,8 @@ static const short navDevModes[] = {CFG_DEFDEVICE, CFG_LITEMODE, CFG_HDDMODE, CF
                                     CFG_ENABLEDVR, CFG_ENABLEILK, CFG_NETSTART, CFG_APPMODE, CFG_FAVMODE, 0};
 static const short navDevFolders[] = {CFG_BDMPREFIX, CFG_ETHPREFIX, 0};
 static const short navDevDrives[] = {CFG_HDDSPINDOWN, CFG_BDMCACHE, CFG_HDDCACHE, CFG_SMBCACHE, CFG_ENWRITEOP, 0};
-static const short navNetLink[] = {CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALECT, NETCFG_SHOW_ADVANCED_OPTS,
-                                   NETCFG_ETHOPMODE, 0};
+static const short navNetLink[] = {NETCFG_ADAPTER, CFG_NETPROTOCOL, CFG_UDPFSMODE, CFG_SMBDIALECT,
+                                   NETCFG_SHOW_ADVANCED_OPTS, NETCFG_ETHOPMODE, 0};
 static const short navNetConsole[] = {NETCFG_PS2_IP_ADDR_TYPE, NETCFG_PS2_IP_ADDR_0, NETCFG_PS2_NETMASK_0,
                                       NETCFG_PS2_GATEWAY_0, NETCFG_PS2_DNS_0, 0};
 // UDPBD discovers the server without an address; UDPFS can optionally pin one. Keep the shared

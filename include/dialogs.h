@@ -470,6 +470,9 @@ enum UI_ITEMS {
     CFG_EMBER_MENU,
     CFG_EMBER_DEBUG,
     CFG_EMBER_EXIT_PATH,
+    // Network page: Ethernet vs USB Tethering (RNDIS). Appended last so no earlier id moves.
+    NETCFG_LBL_ADAPTER,
+    NETCFG_ADAPTER,
 };
 
 constexpr int COMPAT_NOEXIT = 0x70000000;

@@ -628,7 +628,7 @@ LINK_HARNESS = r'''
 #include <string.h>
 
 int ps2_ip_use_dhcp, ps2_ip[4], ps2_netmask[4], ps2_gateway[4], ps2_dns[4], pc_ip[4];
-int gPCPort, gPCShareAddressIsNetBIOS, gETHOpMode, gNetworkProtocol, gSMBDialect;
+int gPCPort, gPCShareAddressIsNetBIOS, gETHOpMode, gNetAdapter, gNetworkProtocol, gSMBDialect;
 char gPCShareNBAddress[17], gPCShareName[32], gPCEmberShareName[32], gPCUserName[32], gPCPassword[32];
 #define NFS_EXPORT_MAX 128
 int gNfsWrites;
@@ -653,6 +653,7 @@ static void seed(void)
     gPCPort = 445;
     gPCShareAddressIsNetBIOS = 0;
     gETHOpMode = 0;
+    gNetAdapter = 0;
     gNetworkProtocol = 0;
     gSMBDialect = 0;
     strcpy(gPCShareNBAddress, "PC");
@@ -683,6 +684,7 @@ static void emberShare(void) { strcpy(gPCEmberShareName, "EMBER"); }
 static void password(void) { strcpy(gPCPassword, "x"); }
 static void dhcp(void) { ps2_ip_use_dhcp = 1; }
 static void protocol(void) { gNetworkProtocol = 1; }
+static void adapter(void) { gNetAdapter = 1; }
 static void dialect(void) { gSMBDialect = 1; }
 static void sameString(void) { strcpy(gPCUserName, "GUEST"); }
 static void nfsExport(void) { strcpy(gNfsExport, "/srv/ps2"); }
@@ -699,6 +701,7 @@ int main(void)
     expect("password", password, 1);
     expect("DHCP", dhcp, 1);
     expect("protocol", protocol, 1);
+    expect("adapter", adapter, 1);
     expect("SMB dialect", dialect, 1);
     expect("NFS export", nfsExport, 1);
     expect("NFS Writes", nfsWrites, 1);

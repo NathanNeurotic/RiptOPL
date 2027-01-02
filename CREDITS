@@ -368,6 +368,8 @@ upstream work is open for everyone to learn from.
 
 PC CARD CompactFlash integration: mihhru / PS2CF 1.0 (driver and transfer tests).
 
+USB Tethering (RNDIS) host driver: nixietab / PS2RNDIS (https://github.com/nixietab/PS2RNDIS).
+
 -----------------------------------------------------------------------------
 
 Profile links for the people named above (verified 2026-10-31; a name with no
@@ -440,3 +442,4 @@ row has no confirmed public profile):
   masoodskio           https://github.com/masoodskio
   Rob1ts               https://github.com/Rob1ts
   RomuaIdo             https://github.com/RomuaIdo
+  nixietab             https://github.com/nixietab

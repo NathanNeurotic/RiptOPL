@@ -99,28 +99,41 @@ int NetSupport::initApplyConfig(int waitSeconds)
 {
     LOG("NETSUPPORT ApplyConfig\n");
 
-    // A link can be up while NetMan refuses the requested PHY mode.
-    // Do not hold the network initialization semaphore indefinitely.
-    const int kMaxLinkModeAttempts = 3;
-    for (int attempt = 0; attempt < kMaxLinkModeAttempts; attempt++) {
+    if (loadedAdapter_ == NET_ADAPTER_USB_RNDIS) {
         if (waitValidLinkState(waitSeconds) != 0) {
             gNetworkStartup = ERROR_ETH_LINK_FAIL;
             return ERROR_ETH_LINK_FAIL;
         }
-        int modeResult = applyNetifConfig();
-        if (modeResult == 0)
-            break;
-        LOG("NETSUPPORT: link mode apply failed (%d), attempt %d/%d\n", modeResult, attempt + 1, kMaxLinkModeAttempts);
-        if (attempt + 1 == kMaxLinkModeAttempts) {
+        // ps2ip-nm reads the NetMan MAC once during _start()/SMapIFInit(), so USB RNDIS loads
+        // ps2ip-nm only after the phone has attached and answered OID_802_3_PERMANENT_ADDRESS.
+        if (!tcpipReady_ && !startTcpip()) {
+            gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+            return ERROR_ETH_MODULE_NETIF_FAILURE;
+        }
+    } else {
+        // A link can be up while NetMan refuses the requested PHY mode.
+        // Do not hold the network initialization semaphore indefinitely.
+        const int kMaxLinkModeAttempts = 3;
+        for (int attempt = 0; attempt < kMaxLinkModeAttempts; attempt++) {
+            if (waitValidLinkState(waitSeconds) != 0) {
+                gNetworkStartup = ERROR_ETH_LINK_FAIL;
+                return ERROR_ETH_LINK_FAIL;
+            }
+            int modeResult = applyNetifConfig();
+            if (modeResult == 0)
+                break;
+            LOG("NETSUPPORT: link mode apply failed (%d), attempt %d/%d\n", modeResult, attempt + 1, kMaxLinkModeAttempts);
+            if (attempt + 1 == kMaxLinkModeAttempts) {
+                gNetworkStartup = ERROR_ETH_LINK_FAIL;
+                return ERROR_ETH_LINK_FAIL;
+            }
+        }
+
+        // Wait for the link to re-establish after applying the NIF link-mode setting.
+        if (waitValidLinkState(waitSeconds) != 0) {
             gNetworkStartup = ERROR_ETH_LINK_FAIL;
             return ERROR_ETH_LINK_FAIL;
         }
-    }
-
-    // Wait for the link to re-establish after applying the NIF link-mode setting.
-    if (waitValidLinkState(waitSeconds) != 0) {
-        gNetworkStartup = ERROR_ETH_LINK_FAIL;
-        return ERROR_ETH_LINK_FAIL;
     }
 
     applyIpConfig();
@@ -141,7 +154,7 @@ int NetSupport::applyNetConfig(int waitSeconds)
     const int sema = initSemaId_;
     if (sema < 0 || WaitSema(sema) < 0)
         return -1;
-    const int ret = tcpipReady_ ? initApplyConfig(waitSeconds) : -1;
+    const int ret = (tcpipReady_ || usbrndisIrx_) ? initApplyConfig(waitSeconds) : -1;
     SignalSema(sema);
     return ret;
 }
@@ -154,9 +167,13 @@ int NetSupport::pollConfig(bool lease)
     int ret = 0;
     if (lease && residentProtocol_ != NET_PROTO_OFF)
         ret = -1; // a share or server is reached through the saved address
-    else if (linkUp() && applyNetifConfig() == 0 && linkUp() && applyIpConfig(lease || ps2_ip_use_dhcp) >= 0 &&
-             dhcpStatus() != 0 && readNetConfig() >= 0)
-        ret = !ip4_addr_isany_val(lastIP_);
+    else {
+        if (loadedAdapter_ == NET_ADAPTER_USB_RNDIS && !tcpipReady_ && !tcpipAttempted_ && usbrndisIrx_ && netGetNetIFLinkStatus())
+            startTcpip();
+        if (tcpipReady_ && linkUp() && applyNetifConfig() == 0 && linkUp() &&
+            applyIpConfig(lease || ps2_ip_use_dhcp) >= 0 && dhcpStatus() != 0 && readNetConfig() >= 0)
+            ret = !ip4_addr_isany_val(lastIP_);
+    }
     SignalSema(sema);
     return ret;
 }
@@ -188,7 +205,7 @@ int netGetStackReady(void)
 
 int NetSupport::linkUp()
 {
-    return tcpipReady_ && netGetNetIFLinkStatus();
+    return (tcpipReady_ || usbrndisIrx_) && netGetNetIFLinkStatus();
 }
 
 int netGetLinkUp(void)
@@ -197,9 +214,7 @@ int netGetLinkUp(void)
 }
 
 // Caller must hold the init lock.
-// The NIC stack in load order. Each step that succeeds is remembered for this session, so a resumed start
-// (netAllowResumeOnce) carries on from the step that failed instead of loading a module twice.
-bool NetSupport::startStack()
+bool NetSupport::startNetIf()
 {
     LOG("[NETMAN]:\n");
     if (!netmanIrx_) {
@@ -218,15 +233,31 @@ bool NetSupport::startStack()
             return false;
         smsutilsIrx_ = true;
     }
-    LOG("[SMAP]:\n");
-    if (!smapIrx_) {
-        if (sysLoadModuleBuffer(&smap_irx, size_smap_irx, 0, NULL) < 0)
-            return false;
-        smapIrx_ = true;
-        // Before the network stack is loaded, attempt to set the link settings in order to avoid needing double-initialization of the IF.
-        // But do not fail here because there is currently no way to re-start initialization.
-        applyNetifConfig();
+    if (loadedAdapter_ == NET_ADAPTER_USB_RNDIS) {
+        LOG("[USBRNDIS]:\n");
+        if (!usbrndisIrx_) {
+            if (sysLoadModuleBuffer(&usbrndis_irx, size_usbrndis_irx, 0, NULL) < 0)
+                return false;
+            usbrndisIrx_ = true;
+            NetManSetMainIF("URN");
+        }
+    } else {
+        LOG("[SMAP]:\n");
+        if (!smapIrx_) {
+            if (sysLoadModuleBuffer(&smap_irx, size_smap_irx, 0, NULL) < 0)
+                return false;
+            smapIrx_ = true;
+            // Before the network stack is loaded, attempt to set the link settings in order to avoid needing double-initialization of the IF.
+            // But do not fail here because there is currently no way to re-start initialization.
+            applyNetifConfig();
+        }
     }
+    return true;
+}
+
+bool NetSupport::startTcpip()
+{
+    tcpipAttempted_ = true;
     LOG("[PS2IP]:\n");
     if (!ps2ipIrx_) {
         if (sysLoadModuleBuffer(&ps2ip_irx, size_ps2ip_irx, 0, NULL) < 0)
@@ -257,6 +288,16 @@ bool NetSupport::startStack()
     return true;
 }
 
+bool NetSupport::startStack()
+{
+    if (!startNetIf())
+        return false;
+    // USB RNDIS has no MAC until a tethered phone attaches; defer ps2ip-nm until link-up.
+    if (loadedAdapter_ == NET_ADAPTER_USB_RNDIS && !netGetNetIFLinkStatus())
+        return true;
+    return startTcpip();
+}
+
 int NetSupport::loadModules(int protocol)
 {
     LOG("NETSUPPORT LoadModules\n");
@@ -279,22 +320,43 @@ int NetSupport::loadModules(int protocol)
     }
 
     if (!modulesLoaded_) {
-        // Do not load SMAP or latch residency while PC CARD CF owns the DEV9 slot.
-        if (!sysInitDev9()) {
-            sysShutdownDev9();
-            gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
-            return -1;
+        const int adapter = (gNetAdapter == NET_ADAPTER_USB_RNDIS) ? NET_ADAPTER_USB_RNDIS : NET_ADAPTER_ETH;
+        if (adapter == NET_ADAPTER_ETH) {
+            // Do not load SMAP or latch residency while PC CARD CF owns the DEV9 slot.
+            if (!sysInitDev9()) {
+                sysShutdownDev9();
+                gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+                return -1;
+            }
+            dev9Claimed_ = true;
+        } else {
+            dev9Claimed_ = false;
         }
         modulesLoaded_ = 1;
+        loadedAdapter_ = adapter;
         residentProtocol_ = protocol;
         if (!startStack()) {
             gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
             return -1;
         }
-        if (protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
+        if (tcpipReady_ && protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
             gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
             return -1;
         }
+        return 0;
+    }
+
+    if (loadedAdapter_ == NET_ADAPTER_USB_RNDIS && usbrndisIrx_ && !tcpipReady_ && (!tcpipAttempted_ || resume)) {
+        if (netGetNetIFLinkStatus() && !startTcpip()) {
+            gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+            return -1;
+        }
+        if (tcpipReady_ && protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
+            gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+            return -1;
+        }
+        if (residentProtocol_ == NET_PROTO_OFF)
+            residentProtocol_ = protocol;
         return 0;
     }
 
@@ -319,6 +381,16 @@ int NetSupport::loadModules(int protocol)
 int netGetResidentProtocol(void)
 {
     return gNetSupport.residentProtocol();
+}
+
+int netGetLoadedAdapter(void)
+{
+    return gNetSupport.loadedAdapter();
+}
+
+int netClaimedDev9(void)
+{
+    return gNetSupport.claimedDev9();
 }
 
 // Slices netDeinitModules will wait for the init lock before giving up. One slice is 100 ms, so ~3 s
@@ -361,7 +433,9 @@ void NetSupport::deinitModules(void (*protocolTeardown)(void))
         if (netmanReady_)
             NetManDeinit();
         netmanReady_ = false;
-        netmanIrx_ = smsutilsIrx_ = smapIrx_ = ps2ipIrx_ = ps2ipsIrx_ = httpIrx_ = false;
+        netmanIrx_ = smsutilsIrx_ = smapIrx_ = usbrndisIrx_ = ps2ipIrx_ = ps2ipsIrx_ = httpIrx_ = false;
+        dev9Claimed_ = false;
+        loadedAdapter_ = -1;
         modulesLoaded_ = 0;
         residentProtocol_ = NET_PROTO_OFF;
         // The protocol's own state is cleared HERE, immediately after netModulesLoaded and before
@@ -382,6 +456,7 @@ void NetSupport::deinitModules(void (*protocolTeardown)(void))
             ps2ip_deinit();
         }
         tcpipReady_ = false;
+        tcpipAttempted_ = false;
     }
 }
 
@@ -401,6 +476,10 @@ int NetSupport::loadInitModules(int protocol, int waitSeconds)
 
     if ((ret = loadModules(protocol)) == 0) {
         ret = initApplyConfig(waitSeconds);
+        if (ret == 0 && protocol == NET_PROTO_HTTP && !HttpIsInitialized()) {
+            gNetworkStartup = ERROR_ETH_MODULE_NETIF_FAILURE;
+            ret = ERROR_ETH_MODULE_NETIF_FAILURE;
+        }
     }
 
     SignalSema(initSemaId_);
@@ -506,6 +585,9 @@ int netGetConfig(u8 *ip_address, u8 *netmask, u8 *gateway)
 int NetSupport::applyNetifConfig(void)
 {
     int mode, result;
+
+    if (loadedAdapter_ == NET_ADAPTER_USB_RNDIS)
+        return 0;
 
     switch (gETHOpMode) {
         case ETH_OP_MODE_100M_FDX:

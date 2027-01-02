@@ -130,7 +130,9 @@ void clockSyncStop(void)
     for (int ms = 0; ms < CLOCKSYNC_STOP_MS && !clockSyncReap(); ms += 10)
         DelayThread(10 * 1000);
     if (clockSyncReap() && netGetModulesLoaded() && netGetResidentProtocol() == NET_PROTO_OFF) {
+        int claimedDev9 = netClaimedDev9();
         netDeinitModules(NULL);
-        sysShutdownDev9();
+        if (claimedDev9)
+            sysShutdownDev9();
     }
 }

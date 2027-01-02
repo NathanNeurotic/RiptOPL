@@ -194,11 +194,8 @@ void *doGetDeviceStaticDescriptor(int devId, void *data, u8 type)
     else
         descBuf = (UsbDeviceDescriptor *)dev->staticDeviceDescPtr;
 
-    if (type == 0)
-        return descBuf;
-
     while (((u8 *)descBuf < (u8 *)dev->staticDeviceDescEndPtr) && (descBuf->bLength >= 2)) {
-        if (descBuf->bDescriptorType == type)
+        if ((type == 0) || (descBuf->bDescriptorType == type))
             return descBuf;
         descBuf = (UsbDeviceDescriptor *)((u8 *)descBuf + descBuf->bLength);
     }

@@ -885,9 +885,11 @@ void HttpSource::shutdown(item_list_t *itemList)
     cleanUp(itemList, NO_EXCEPTION);
 
     int httpWasLoaded = (netGetResidentProtocol() == NET_PROTO_HTTP);
+    int claimedDev9 = netClaimedDev9();
     if (httpWasLoaded) {
         netDeinitModules(NULL);
-        sysShutdownDev9();
+        if (claimedDev9)
+            sysShutdownDev9();
     }
 }
 

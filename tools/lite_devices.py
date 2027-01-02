@@ -51,7 +51,7 @@ DEVICE_SPECIFIC = frozenset(name for options in DEVICES.values() for name in opt
 # Never dropped, whatever DEVICE_SPECIFIC says (see the module docstring).
 ALWAYS = frozenset({
     "mmceman_fork", "mmcedrv", "mmceigr", "mmce_cdvdman", "mmce_mcemu",
-    "netman", "smap", "ps2ip-nm", "ps2ips_fork", "SMSUTILS", "httpclient", "lwnbdsvr", "ata_bd",
+    "netman", "smap", "usbrndis", "ps2ip-nm", "ps2ips_fork", "SMSUTILS", "httpclient", "lwnbdsvr", "ata_bd",
     "bdm_drv", "bdmfs_fatfs_fork", "bdmevent", "usbmass_bd_mini_fork", "usbd_mini_fork", "dev9"})
 assert not DEVICE_SPECIFIC & ALWAYS
 
@@ -75,7 +75,7 @@ RA_MODULES = frozenset({"raudp", "raudp_ms", "rapull", "rapops", "igrovl", "net_
 DVR = {"pvrdrv", "dvrfile"}
 CF = {"pccf_bd", "pccf_game", "pccf_cdvdman"}
 NETWORK = (set().union(*(DEVICES[device]["keep"] for device in ("smb", "udpbd", "udpfs")))
-           - set(BDM_GAME)) | {"http_cdvdman", "nfsman", "nfs_cdvdman", "netman", "smap",
+           - set(BDM_GAME)) | {"http_cdvdman", "nfsman", "nfs_cdvdman", "netman", "smap", "usbrndis",
                                "ps2ip-nm", "ps2ips_fork", "httpclient", "lwnbdsvr", "ata_bd"}
 MMCE = {"mmceman_fork", "mmcedrv", "mmceigr", "mmce_cdvdman", "mmce_mcemu"}
 MODULAR_FEATURES = {

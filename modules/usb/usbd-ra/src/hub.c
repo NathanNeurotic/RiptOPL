@@ -425,6 +425,10 @@ void fetchConfigDescriptors(IoRequest *req)
             readLen = 4;
 
         if ((u8 *)dev->staticDeviceDescEndPtr + readLen > (u8 *)dev->staticDeviceDescPtr + usbConfig.maxStaticDescSize) {
+            if (curDescNum > 0) {
+                connectNewDevice(dev);
+                return;
+            }
             dbg_printf("USBD: Device ignored, Device descriptors too large\n");
             return; // buffer is too small, silently ignore the device
         }

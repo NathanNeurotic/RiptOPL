@@ -208,6 +208,10 @@ int guiNetProtocolNeedsRestart(void)
 {
     if (!LITE_HAS_TCPIP)
         return 0;
+    if (ethGetModulesLoaded() && netGetLoadedAdapter() >= 0 && netGetLoadedAdapter() != gNetAdapter)
+        return 1;
+    if ((udpfsGetModulesLoaded() || bdmIsUDPBDLoaded()) && gNetAdapter == NET_ADAPTER_USB_RNDIS)
+        return 1;
     int resident = guiGetResidentNetProtocol();
 
     // A healthy stack loaded for no protocol (Set at Startup, Set from Internet, Check for Updates)
@@ -668,6 +672,7 @@ static int httpTestIp[4], httpTestPort;
 static char httpTestBase[HTTP_BASE_PATH_MAX], httpTestMessage[128];
 
 static int netConfigLastProtocol = -1;
+static int netConfigLastAdapter = -1;
 static int netConfigUdpfsAccess; // pending UDPFS Files/IMG preference, not UDPBD's forced IMG
 
 // The HTTP base row holds only UI_STRING_SIZE - 1 characters of the HTTP_BASE_PATH_MAX path: a longer saved
@@ -691,12 +696,20 @@ static void httpTestWorker(void)
 
 static int netConfigUpdater(int modified)
 {
-    int showAdvancedOptions, isNetBIOS, isDHCPEnabled, netProto, isSMB, isHTTP, isNFS, isServer, isUDPFS, i;
+    int showAdvancedOptions, isNetBIOS, isDHCPEnabled, netAdapter, isUsbTether, netProto, isSMB, isHTTP, isNFS, isServer, isUDPFS, i;
 
     if (modified) {
         diaGetInt(diaNetConfig, NETCFG_SHOW_ADVANCED_OPTS, &showAdvancedOptions);
 
+        netAdapter = gNetAdapter;
+        diaGetInt(diaNetConfig, NETCFG_ADAPTER, &netAdapter);
+        isUsbTether = netAdapter == NET_ADAPTER_USB_RNDIS;
         diaGetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, &isDHCPEnabled);
+        if (netConfigLastAdapter == NET_ADAPTER_ETH && isUsbTether && !isDHCPEnabled) {
+            isDHCPEnabled = 1;
+            diaSetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, 1);
+        }
+        netConfigLastAdapter = netAdapter;
         diaGetInt(diaNetConfig, NETCFG_SHARE_ADDR_TYPE, &isNetBIOS);
         // RiptOPLite has no Protocol row (dialogs.cpp): its one protocol is the shown one, and a build
         // without a network games source shows none of the protocol rows, only the PS2's own address.
@@ -764,7 +777,7 @@ static int netConfigUpdater(int modified)
             diaSetVisible(diaNetConfig, NETCFG_SHARE_IP_ADDR_DOT_0 + i, isServer && !isNetBIOS);
 
         diaSetEnabled(diaNetConfig, NETCFG_SHARE_PORT, isSMB && showAdvancedOptions);
-        diaSetEnabled(diaNetConfig, NETCFG_ETHOPMODE, showAdvancedOptions);
+        diaSetEnabled(diaNetConfig, NETCFG_ETHOPMODE, showAdvancedOptions && !isUsbTether);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_PORT, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SHARE_NAME, isSMB);
         diaSetVisible(diaNetConfig, NETCFG_SMB_EMBER_SHARE, isSMB);
@@ -820,7 +833,7 @@ static int netConfigUpdater(int modified)
 // struct, so bytes past a terminator can never read as a change.
 typedef struct
 {
-    int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, protocol, smbDialect, nfsWrites;
+    int dhcp, ps2Ip[4], netmask[4], gateway[4], dns[4], pcIp[4], pcPort, pcNetBIOS, opMode, adapter, protocol, smbDialect, nfsWrites;
     char pcNBAddress[17], shareName[32], emberShareName[32], userName[32], password[32], nfsExport[NFS_EXPORT_MAX],
         nfsEmberExport[NFS_EXPORT_MAX];
 } gui_smb_link_t;
@@ -837,6 +850,7 @@ static void guiSmbLinkCapture(gui_smb_link_t *link)
     link->pcPort = gPCPort;
     link->pcNetBIOS = gPCShareAddressIsNetBIOS;
     link->opMode = gETHOpMode;
+    link->adapter = gNetAdapter;
     link->protocol = gNetworkProtocol;
     link->smbDialect = gSMBDialect;
     snprintf(link->pcNBAddress, sizeof(link->pcNBAddress), "%s", gPCShareNBAddress);
@@ -895,11 +909,13 @@ int guiShowNetConfig(void)
     gui_smb_link_t smbBefore;
     guiSmbLinkCapture(&smbBefore);
     const char *ethOpModes[] = {_l(_STR_AUTO), _l(_STR_ETH_100MFDX), _l(_STR_ETH_100MHDX), _l(_STR_ETH_10MFDX), _l(_STR_ETH_10MHDX), NULL};
+    const char *netAdapters[] = {_l(_STR_NET_ADAPTER_ETH), _l(_STR_NET_ADAPTER_USB_RNDIS), NULL};
     const char *addrConfModes[] = {_l(_STR_ADDR_TYPE_IP), _l(_STR_ADDR_TYPE_NETBIOS), NULL};
     const char *ipAddrConfModes[] = {_l(_STR_IP_ADDRESS_TYPE_STATIC), _l(_STR_IP_ADDRESS_TYPE_DHCP), NULL};
     const char *udpfsModes[] = {"Files", "IMG", NULL}; // Access: Files=udpfs_ioman filesystem, IMG=udpfs_bd block
     // Index == enum SMB_DIALECT. Protocol names, not translated.
     const char *smbDialects[] = {"SMBv1", "SMB2/3", NULL};
+    diaSetEnum(diaNetConfig, NETCFG_ADAPTER, netAdapters);
     diaSetEnum(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, ipAddrConfModes);
     diaSetEnum(diaNetConfig, NETCFG_SHARE_ADDR_TYPE, addrConfModes);
     diaSetEnum(diaNetConfig, NETCFG_ETHOPMODE, ethOpModes);
@@ -944,6 +960,7 @@ int guiShowNetConfig(void)
     diaSetString(diaNetConfig, NETCFG_SMB_EMBER_SHARE, gPCEmberShareName);
     diaSetString(diaNetConfig, NETCFG_SHARE_USERNAME, gPCUserName);
     diaSetString(diaNetConfig, NETCFG_SHARE_PASSWORD, gPCPassword);
+    diaSetInt(diaNetConfig, NETCFG_ADAPTER, gNetAdapter);
     diaSetInt(diaNetConfig, NETCFG_ETHOPMODE, gETHOpMode);
 
     // Protocol rows, seeded from the authoritative gNetworkProtocol.
@@ -977,10 +994,12 @@ int guiShowNetConfig(void)
     diaSetEnabled(diaNetConfig, CFG_UDPFSMODE, netProtoVal == 1);
     diaSetEnabled(diaNetConfig, CFG_SMBDIALECT, netProtoVal == 0 || (!LITE_HAS_NET_SOURCE && LITE_HAS_SMB_SHARE));
     const int udpfsAccessBefore = gUdpfsAccessMode;
+    const int dhcpBefore = ps2_ip_use_dhcp;
     int udpfsServerBefore[4];
     memcpy(udpfsServerBefore, gUdpfsServerIp, sizeof(udpfsServerBefore));
     netConfigUdpfsAccess = udpfsAccessBefore;
     netConfigLastProtocol = -1;
+    netConfigLastAdapter = gNetAdapter;
     netConfigUpdater(1);
 
     // Update the OK button label (Reconnect visibility is owned by netConfigUpdater above).
@@ -1007,11 +1026,14 @@ reshow_network:
         guiMsgBox(httpTestMessage, 0, NULL);
         goto reshow_network;
     }
-    // The updater snaps the Access row (def too) on a protocol switch, so a pending
-    // UDPFS Access choice made before switching back is invisible to diaHasChanges: check it here.
+    // The updater snaps the Access and DHCP rows (def too) on protocol/adapter switches, so
+    // pending edits made before switching back are invisible to diaHasChanges: check them here.
+    int dhcpNow = ps2_ip_use_dhcp;
+    diaGetInt(diaNetConfig, NETCFG_PS2_IP_ADDR_TYPE, &dhcpNow);
     if (result && (!gSettingsShell.leftUntouched(diaNetConfig, result, nfsExportEdit, gNfsExport) ||
                    strcmp(nfsEmberExportEdit, gNfsEmberExport) != 0 ||
-                   netConfigUdpfsAccess != gUdpfsAccessMode)) {
+                   netConfigUdpfsAccess != gUdpfsAccessMode ||
+                   dhcpNow != dhcpBefore)) {
         // Back/L1/R1 reach here only with something changed, and neither a long NFS export nor the
         // choice above need show as a changed row. OK and Reconnect are settled at the end of the page.
         if (gSettingsShell.isShellResult(result))
@@ -1034,6 +1056,10 @@ reshow_network:
             diaGetInt(diaNetConfig, NETCFG_PS2_DNS_0 + i, &ps2_dns[i]);
             diaGetInt(diaNetConfig, NETCFG_SHARE_IP_ADDR_0 + i, &pc_ip[i]);
         }
+        int netAdapterWas = gNetAdapter;
+        diaGetInt(diaNetConfig, NETCFG_ADAPTER, &gNetAdapter);
+        if (gNetAdapter != NET_ADAPTER_USB_RNDIS)
+            gNetAdapter = NET_ADAPTER_ETH;
         diaGetInt(diaNetConfig, NETCFG_ETHOPMODE, &gETHOpMode);
 
         diaGetInt(diaNetConfig, NETCFG_SHARE_PORT, &gPCPort);
@@ -1073,7 +1099,7 @@ reshow_network:
         // the resident driver cannot be swapped live.
         const int udpfsServerChanged = memcmp(gUdpfsServerIp, udpfsServerBefore, sizeof(udpfsServerBefore)) != 0;
         if (gNetworkProtocol == netProtocolWas &&
-            (result == NETCFG_OK || result == NETCFG_RECONNECT || gSMBDialect != smbDialectWas || udpfsServerChanged) &&
+            (result == NETCFG_OK || result == NETCFG_RECONNECT || gSMBDialect != smbDialectWas || udpfsServerChanged || gNetAdapter != netAdapterWas) &&
             guiNetProtocolNeedsRestart())
             guiNetProtocolOfferRestart();
 
@@ -3809,6 +3835,7 @@ void SettingsShell::readSourceState(SourceState *state)
     state->netStartMode = gNetStartMode;
     state->netProtocolPick = gNetProtocolPick;
     state->udpfsAccessMode = gUdpfsAccessMode;
+    state->netAdapter = gNetAdapter;
     state->ethStartMode = gETHStartMode;
     state->enableUDPBD = gEnableUDPBD;
     state->netBootProtocol = gNetBootProtocol;
@@ -3865,6 +3892,7 @@ void SettingsShell::restoreSourceState()
     gNetStartMode = sourceState_.netStartMode;
     gNetProtocolPick = sourceState_.netProtocolPick;
     gUdpfsAccessMode = sourceState_.udpfsAccessMode;
+    gNetAdapter = sourceState_.netAdapter;
     gETHStartMode = sourceState_.ethStartMode;
     gEnableUDPBD = sourceState_.enableUDPBD;
     gNetBootProtocol = sourceState_.netBootProtocol;

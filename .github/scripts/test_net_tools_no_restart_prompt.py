@@ -94,6 +94,7 @@ enum {
     NET_PROTO_NFS = 6,
 };
 enum { NET_BOOT_UDPBD = 0, NET_BOOT_UDPFS = 1 };
+enum { NET_ADAPTER_ETH = 0, NET_ADAPTER_USB_RNDIS = 1 };
 enum { ETH_OP_MODE_AUTO = 0, ETH_OP_MODE_100M_FDX, ETH_OP_MODE_100M_HDX, ETH_OP_MODE_10M_FDX, ETH_OP_MODE_10M_HDX };
 enum {
     ERROR_ETH_NOT_STARTED = -1,
@@ -154,6 +155,7 @@ static int SetAlarm(int, void (*cb)(s32, u16, void *), void *arg) { cb(0, 0, arg
 static void DelayThread(int) {}
 
 static int gNetworkProtocol = NET_PROTO_OFF;
+static int gNetAdapter = NET_ADAPTER_ETH;
 static int gNetworkStartup = ERROR_ETH_NOT_STARTED;
 static int gETHOpMode = ETH_OP_MODE_AUTO;
 static int gSMBDialect = 0;
@@ -167,8 +169,8 @@ static const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps
 static int udpbdLoaded = 0, udpfsLoaded = 0, dev9Up = 0, irxLoads = 0, httpReady = 1;
 static int linkState = 1, linkMode = NETMAN_NETIF_ETH_LINK_MODE_AUTO;
 static int rpcReady = 0, leaseTicks = 0, netTimeAskResult = 1;
-static int netman_irx, smsutils_irx, smap_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
-static int size_netman_irx = 1, size_smsutils_irx = 1, size_smap_irx = 1;
+static int netman_irx, smsutils_irx, smap_irx, usbrndis_irx, ps2ip_irx, ps2ips_irx, httpclient_irx;
+static int size_netman_irx = 1, size_smsutils_irx = 1, size_smap_irx = 1, size_usbrndis_irx = 1;
 static int size_ps2ip_irx = 1, size_ps2ips_irx = 1, size_httpclient_irx = 1;
 static t_ip_info liveIp = {};
 static struct ip4_addr liveDns = {};
@@ -188,6 +190,7 @@ static void sysShutdownDev9() { dev9Up = 0; }
 static int sysLoadModuleBuffer(void *, int, int, const char *) { irxLoads++; return 1; }
 static int NetManInit() { return 0; }
 static void NetManDeinit() {}
+static int NetManSetMainIF(const char *) { return 0; }
 static int NetManSetLinkMode(int mode) { linkMode = mode; return 0; }
 static int NetManIoctl(int cmd, void *in, int, void *out, int)
 {
@@ -277,6 +280,7 @@ static void resetAll()
     netDeinitModules(NULL);
     netTimeForgetDhcp();
     gNetworkProtocol = NET_PROTO_OFF;
+    gNetAdapter = NET_ADAPTER_ETH;
     gNetworkStartup = ERROR_ETH_NOT_STARTED;
     gETHOpMode = ETH_OP_MODE_AUTO;
     ps2_ip_use_dhcp = 0;
