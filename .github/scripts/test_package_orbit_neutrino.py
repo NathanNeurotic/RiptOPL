@@ -14,6 +14,17 @@ sys.path.insert(0, str(ROOT / "tools"))
 import package_edition  # noqa: E402
 
 
+class KitReadmeTests(unittest.TestCase):
+    def test_links_to_files_the_kit_does_not_carry_go_to_github(self):
+        text = package_edition.kit_readme((ROOT / "README.md").read_text(encoding="utf-8"), "0123abc")
+        targets = set(re.findall(r'(?:\]\(|src=")([^)"]+)', text))
+        self.assertEqual({t for t in targets if not t.startswith(("http", "#"))}, {"LICENSE", "CREDITS"})
+        ours = [re.split(r"/(?:blob|raw)/0123abc/", t) for t in targets if "0123abc" in t]
+        self.assertTrue(ours)
+        for _, path in ours:
+            self.assertTrue((ROOT / path.split("#")[0]).exists(), path)
+
+
 class OrbitStagingTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,13 @@ NEUTRINO_COMPANIONS = ROOT / "ship/neutrino"
 # Every RiptOPL ELF embeds the smb2man driver over usmb2 (MIT), so its licence text travels
 # with every kit, bundle and standalone loader download, the way the RA kit carries mbedTLS's.
 USMB2_LICENCE = ROOT / "modules/network/smb2man/usmb2/LICENSE"
+
+
+def kit_readme(text, commit):
+    """The kit has no docs folder: the README's links into the repository go to GitHub there."""
+    repository = "https://github.com/NathanNeurotic/RiptOPL/%s/" + commit + "/"
+    text = re.sub(r'!\[[^\]]*\]\((?!https?:)|src="(?!https?:)', lambda found: found[0] + repository % "raw", text)
+    return re.sub(r"\]\((?!https?:|#|LICENSE\)|CREDITS\))", lambda found: found[0] + repository % "blob", text)
 
 
 def validate_neutrino_ilink_pair(destination):
@@ -361,8 +369,10 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             description="C++ ps2build migration; " + options["title"])
         app.stage(args)
         manifest["neutrino_archive"] = {"filename": neutrino_archive.name, "sha256": hashlib.sha256(neutrino_archive.read_bytes()).hexdigest()}
-        for name in ("LICENSE", "CREDITS", "README.md"):
+        for name in ("LICENSE", "CREDITS"):
             shutil.copyfile(ROOT / name, kit / name)
+        (kit / "README.md").write_text(
+            kit_readme((ROOT / "README.md").read_text(encoding="utf-8"), manifest["source_commit"]), encoding="utf-8", newline="\n")
         # The RA ELF, and every ELF with Check for Updates, links mbedTLS (Apache-2.0): its licence travels with it.
         mbedtls = options["ra"] or update_channel(edition, "standard", compiler) is not None
         if mbedtls:
