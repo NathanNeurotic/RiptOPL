@@ -53,7 +53,7 @@ on the active device it only returns to the covers. **Circle** returns without a
 drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows, and
 Left on the first column stays there.
 
-Custom layouts that display only one title row also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
+Custom layouts that display one or two title rows (or hide the list) also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
 
 Every other button is unchanged, including **R3 = toggle Favorite**. While the Grid's device sidebar is open, only Up/Down, Right, Cross, Circle, START and R3 work; go back to the covers for the rest. In the sidebar, Up/Down pick a device and Right (or the confirm button) opens it, so the D-pad alone moves between the covers and the devices; the other face button goes back without changing device. With Circle set as the confirm button in Controller settings, Circle opens and Cross goes back.
 
@@ -61,12 +61,14 @@ Every other button is unchanged, including **R3 = toggle Favorite**. While the G
 
 Hold **L1** or **R1** in a list sorted by title and a row of letters comes up: only those your titles start with, **#** for
 digits and signs, **/** for folders and **\*** for the games played last. The selection runs back (L1) or on (R1) while you
-hold the button, at the [Scrolling Speed](SETTINGS.md#controller) of the lists; **Left / Right** stops it and picks a letter. Let go, and the list jumps to the first title of that letter;
+hold the button, at [Letter Menu Speed](SETTINGS.md#controller). **Left / Right** stops it and moves one letter,
+or runs on while held. Let go of L1 or R1, and the list jumps to the first title of that letter;
 on the letter it started from, it stays where it is. A tag in front, such as the `[APP]` of an app, does not count. The list
 is sorted by tag first, so the letters start again with each tag.
 
 Turn on **Letter Menu Stays Open** under **Settings → Controller** to keep the letters on screen after releasing
-L1 or R1. Choose a letter with **L1 / R1** or **Left / Right**. Confirm jumps to it. Cancel closes the menu.
+L1 or R1. **L1 / R1** and **Left / Right** move one letter at a press and run on while held. Confirm jumps to the letter.
+Cancel closes the menu.
 
 It works in every view, with **Sort Games** on A to Z or Last played. In a list without that order, or with a single
 letter, a held L1 or R1 keeps turning pages.
@@ -75,22 +77,22 @@ letter, a held L1 or R1 keeps turning pages.
 
 **Triangle** adapts to what is selected. On a PS2 title it opens per-game settings; on a PS1 title it
 opens the VCD menu, which offers **Global PS Emulation Settings** (straight to the global PS
-emulation settings page, because the PS2 per-game options do not apply to PS1 games) and, with **Write
-Operations** on, **Rename**;
+emulation settings page, because the PS2 per-game options do not apply to PS1 games), **Ember Game Settings** on Ember
+titles whose device can be written, **Rename** with **Write Operations** on, **Hide Game** / **Show Game Again** when available,
+and RetroAchievements actions on POPSTARTER VCDs in RetroAchievements editions;
 on an entry in Apps it opens the app menu. Folder rows have no settings screen, so Triangle does
 nothing on them.
 
 **Square** opens the info page. Folder rows have no info page. The built-in theme shows the game's ID,
 such as `SLUS_213.17`, under the title. A PS1 title shows its name there until its ID has been read from
-the image, and an app shows the path of its ELF. On PS1 titles and direct HDD entries the size field is
-intentionally left blank rather than computed.
+the image, and an app shows the path of its ELF. PS2, PS1 and direct HDD entries show their size on the info page (measured on demand for PS1 titles); the size field is left blank only when no size can be measured.
 
-**R3** does nothing when Favorites is disabled — it never writes silently. On the Favorites page
+**R3** does nothing when both Favorites and All Games List are disabled, so it never writes silently. On the Favorites page
 itself, R3 removes the selected entry. See [the Favorites docs](https://nathanneurotic.github.io/RiptOPL/favourites.html).
 On the All Games page R3 stars or unstars the row in place, and on a Recent row it adds the game to
 Favourites; see [Game library](GAME-LIBRARY.md).
 
-**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) browser and disc actions (in [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) builds), **Start NBD Server** (in builds with NBD), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), **Load MMCE BootCard** (while the MMCE page or **Send GameID on Launch** is on: switches the cards chosen under **IGR Bootcard Slot(s)**, or both when that is off, back to their boot card), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
+**Start** opens the main menu, which holds **Settings**, **Launch PS2 Disc**, **Launch Disc with Neutrino**, **Random Game** (moves the cursor to a random game on this page; Cross launches it), [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) browser and disc actions (in [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) builds), **Start NBD Server** (in builds with NBD), **Manage Hidden Games** (when a writable game list is enabled), **Drive Status** (free space on every started drive, and **Save Diagnostics**; see [Launch diagnostics](LAUNCH-DIAGNOSTICS.md#drive-status-and-diagtxt)), **Load MMCE BootCard** (while the MMCE page or **Send GameID on Launch** is on: switches the cards chosen under **IGR Bootcard Slot(s)**, or both when that is off, back to their boot card), the **File Manager** (Square marks, Triangle shows the actions, L1/R1 turn pages, Circle goes up a folder; see [File Manager](FILE_MANAGER.md)), **Check for Updates** (in updater builds), **Date and Time**, **About and Credits**, **Exit**, and **Power Off**.
 
 **Select / Refresh** is also the retry for a device page that failed to populate — a network share
 that was not up when RiptOPL started, for example. A USB, MX4SIO, iLink, UDPBD or BDM HDD page whose
@@ -112,14 +114,14 @@ Menus have two states, and the same buttons do different things in each.
 | **Left / Right** | Move between controls |
 | **Cross** | Activate the highlighted control — start editing it |
 | **Circle** | Back / cancel |
-| **Start** | Confirm and close |
+| **Start** | Confirm and close (in Settings only; ignored in ordinary dialogs) |
 
 **Editing a control** (after Cross):
 
 | Button | Action |
 |---|---|
 | **Left / Right** | Cycle the value of a list or number |
-| **Triangle** | Open the on-screen keyboard on a text field |
+| **Triangle** | Open the number pad on a numeric field (Confirm opens the keyboard on a text field) |
 | **Cross** | Accept and stop editing |
 
 This is why Left/Right sometimes moves the cursor and sometimes changes a setting: it depends on whether
@@ -152,15 +154,15 @@ is not a screen of its own — Circle still cancels that box.
 
 ### On-screen keyboard
 
-Opened with Triangle from any text field.
+Opened with the confirm button from any text field.
 
 | Button | Action |
 |---|---|
-| **D-pad** | Move around the key grid (wraps within the row and column) |
+| **D-pad** | Move around the key grid (Up/Down wrap; Left/Right cross into the right-hand command column) |
 | **Select button** | Type the highlighted character |
 | **Square** | Backspace — deletes to the left of the caret |
 | **Triangle** | Insert a **space** |
-| **Select** | Cycle the character set (lower case, upper case, symbols) |
+| **Select** | Toggle between the two layouts (digits/lowercase/symbols and shifted symbols/uppercase) |
 | **L1 / R1** | Move the caret left / right |
 | **Start** | Accept and close |
 | **Cancel button** | Discard and close |
@@ -174,7 +176,7 @@ minus key toggles the leading sign when negative values are allowed.
 
 ## In-game
 
-These work inside a running game. Hold all four shoulder buttons, then press the second half.
+These are the default combinations inside a running game. Hold all four shoulder buttons, then press the second half. You can record your own **IGR Combo** and **IGR Power-Off Combo** (at least 3 buttons held for 3 seconds) under *Settings → PS2 Games → In-game reset*; setting a custom IGR Combo disables the default combos (and pad power-off stays off unless you set an IGR Power-Off Combo). Turning on **In-Game Menu (Beta)** in the same tab makes the reset combo pause an OPL-core game under a menu instead of leaving at once, though some games or launches without room for the menu overlay still reset immediately (see [IGR.md](IGR.md#the-in-game-menu-beta) for limits).
 
 | Hold | Then press | Result |
 |---|---|---|
@@ -204,15 +206,15 @@ Hold **Start** while RiptOPL boots and it does not read your settings file at al
 built-in defaults instead. This is the recovery path for a configuration that hangs or crashes the
 loader on startup.
 
-> Your settings file is **not erased** — it is only ignored for this boot. But if you then change
-> anything and save, you save the *defaults* over your old configuration. If you want your settings
-> back, fix the offending option and save; if you want them preserved, do not save while booted this
-> way.
+> Your settings file is **not erased**, only ignored for this boot, and none of your saved options
+> are loaded. If you change anything and save, you save the *defaults* over your old configuration.
+> Do not save while booted this way if you want to keep your old settings: edit `settings_riptopl.cfg`
+> on another device, or fix a bad video mode with Triangle + Cross or Triangle + Circle instead.
 
 ### Triangle + Cross — force 480p
 
 Hold both while RiptOPL starts and it ignores the saved video mode, forcing **480p progressive**
-(640×448p60) and writing that back to the config. This is the recovery path for a blank screen after
+(640×448p60) for this boot (until you save settings). This is the recovery path for a blank screen after
 setting a video mode the display cannot sync.
 
 Two things to know: it forces 480p specifically, not Auto — Auto resolves to the region-default
@@ -225,8 +227,8 @@ VGA, or a capable HDMI adapter) for this to help.
 
 The recovery for the displays 480p cannot help: a TV that only takes interlaced signals, such as a
 CRT on composite or S-Video. Hold both while RiptOPL starts and it forces the video mode to **Auto**,
-the region's standard interlaced mode (NTSC 640×448i or PAL 640×512i), and writes that back to the
-config. Like Triangle + Cross, it affects the RiptOPL menu only.
+the region's standard interlaced mode (NTSC 640×448i or PAL 640×512i), for this boot (until you save settings).
+Like Triangle + Cross, it affects the RiptOPL menu only.
 
 ### Keeping a new video mode
 

@@ -1663,8 +1663,20 @@ void drawGameImage(struct menu_list *menu, struct submenu_list *item, config_set
             }
         }
 
-        if (isCover)
+        theme_element_t fit; // the element at the size its cover takes (thmCoverFit), in the middle of its box
+        if (isCover) {
+            fit = *drawElem;
+            thmCoverFit(menu, item, drawElem, texture, &fit.width, &fit.height);
+            int dx = (drawElem->width - fit.width) / 2, dy = (drawElem->height - fit.height) / 2;
+            if (fit.scaled & SCALING_RATIO)
+                dx = rmWideScale(dx);
+            if (!(fit.aligned & ALIGN_HCENTER))
+                fit.posX += (fit.aligned & ALIGN_RIGHT) ? -dx : dx;
+            if (!(fit.aligned & ALIGN_VCENTER))
+                fit.posY += (fit.aligned & ALIGN_BOTTOM) ? -dy : dy;
+            drawElem = &fit;
             thmCoverCropBegin(menu, item, texture, thmCoverAspect(drawElem));
+        }
 
         // The game's cover picture (a list layout's) takes part in a hold L3 layout switch (coverglide.h): while it is on
         // its way it is drawn at its box, centred, the case frame's corners scaled with it.
@@ -2007,6 +2019,22 @@ void thmCoverCropBegin(struct menu_list *menu, struct submenu_list *item, GSTEXT
 void thmCoverCropEnd(void)
 {
     rmSetCoverCrop(NULL, NULL, 0.0f);
+}
+
+void thmCoverFit(struct menu_list *menu, struct submenu_list *item, const theme_element_t *coverElem, GSTEXTURE *art, int *w, int *h)
+{
+    const mutable_image_t *image = (const mutable_image_t *)coverElem->extended;
+    if (art == NULL || art->Mem == NULL || image->overlayTexture != NULL || *w <= 0 || *h <= 0)
+        return;
+    float uv[4] = {0.0f, 0.0f, (float)art->Width, (float)art->Height};
+    thmCoverCropBegin(menu, item, art, (float)*w / *h);
+    rmCoverCropUV(art, uv); // what a crop leaves of the art already has the box's shape
+    thmCoverCropEnd();
+    float aspect = (uv[2] - uv[0]) / (uv[3] - uv[1]);
+    if (*h * aspect < *w)
+        *w = (int)(*h * aspect + 0.5f);
+    else
+        *h = (int)(*w / aspect + 0.5f);
 }
 
 // AttributeImage ///////////////////////////////////////////////////////////////////////////////////////////////////////////

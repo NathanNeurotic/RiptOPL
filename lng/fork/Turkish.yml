@@ -758,7 +758,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Önek, adın önüne "RA " koyar. Sonek, adın arkasına " [RA]" koyar. İkisi de alfabetik sırayı korur.
   HINT_SMB_PORT: 'Bilgisayarın SMB bağlantı noktası. Windows, Samba ve NAS 445 kullanır. PS2 Servers: kartında gösterilen bağlantı noktası. Seçip numarayı yazmak için Üçgen''e basın.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR başlatması kendi arka ucunu seçer. Genel ve oyuna özel Neutrino bağımsız değişkenlerinden -bsd= ve -bsdfs= kaldırın.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino, HDD (HD Loader) oyunlarında başarımları izlemez. Başarımlar olmadan başlatılıyor. OPL çekirdeği bunları izler.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino, HDD (HD Loader), SMB, NFS oyunlarında başarımları izlemez. Başarımlar olmadan başlatılıyor. OPL çekirdeği bunları izler.
   MMCE_GAMEID_CARD_WAIT: MMCE bu oyunun hafıza kartını hazırlıyor (%d sn). Bitince oyun başlar; START hemen başlatır.
   POPS_FILES_MISSING: 'POPSTARTER''ın Sony POPS dosyalarına ihtiyacı var ve şunlar eksik: %s (%s%s içinde). Onlarsız oyun siyah ekran gösterir. Yine de başlatılsın mı?'
   SORT_AZ: A'dan Z'ye
@@ -1167,9 +1167,21 @@ translations:
   EMBER_SHADING_24D: "24 bit (koyu)"
   EMBER_MEMORY_CARD: "Ember hafıza kartları"
   HINT_EMBER_MEMORY_CARD: "PS1 oyunları nereye kaydeder. VMC: oyunun klasöründeki kart dosyaları. PS2: PS2 hafıza kartlarındaki PS1 kayıtları. PS1: yuvalardaki PS1 hafıza kartları. MMCE: PS2 modundaki bir MMCE'de oyunun kendi PS1 kartı. Ember 0.81 gerekir."
+  EMBER_MMCE_CARD: "Ember hafıza kartları MMCE olarak ayarlı. MMCE'nin kendisindeki bir oyunda bu çalışmaz. VMC, PS1 veya PS2 seçin."
   EMBER_MENU: "Ember menüsü"
   HINT_EMBER_MENU: "Oyunda Ember menüsünü açan tuşlar. Açık: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Sağ, diğerlerini kendisi kullanan oyun için. Kapalı: menü yok, yani Exit Game de yok."
   EMBER_EXIT_PATH: "Ember IGR yolu"
   HINT_EMBER_EXIT_PATH: "Ember menüsündeki Exit Game'in başlattığı program: bir ELF'in tam yolu, örneğin mc0:/APPS/RIPTOPL.ELF. Boş: PS2 tarayıcısı. Hafıza kartlarında büyük ve küçük harf fark eder."
   EMBER_DEBUG: "Ember başlangıç günlüğü"
   HINT_EMBER_DEBUG: "Açık: Ember başlangıç günlüğünü TV'de gösterir. Sorun bildirirken işe yarar."
+  RENAME_UNSUPPORTED: "Bu oyun buradan yeniden adlandırılamaz. Bunun yerine bir başlık vermek için Oyun Listelerinde CFG Başlıklarını Göster seçeneğini açın."
+  NARGS_DEV9_ONLINE: "Çevrimiçi"
+  UDPFS_NO_ANSWER: "Oyun başlatılmadı: UDPFS sunucusu yanıt vermiyor."
+  HINT_CFG_TITLES_RENAME: "Dosya adı yerine her oyunun CFG'sindeki Başlığı gösterir ve ona göre sıralar. Bir liste yenilendiğinde her CFG'yi okur, bu yüzden listeler daha yavaş yüklenir. Yeniden adlandır ise başlığı olan bir oyunun başlığını, diğerlerinin dosya adını değiştirir."
+  HINT_NARGS_DEV9_ONLINE: "Neutrino v1.9.0-beta6+ içinde oyunun DEV9'dan (HDD ve ağ) neyi görebileceğini denetler. Varsayılan: gizle (veya sanal bir HDD ile paylaş). Paylaş: dahili bir HDD oyununun ağı veya ağ oyununun HDD'yi kullanmasına izin verir. Çevrimiçi: bir UDPFS oyunu çevrimiçi de oynayabilir; masoodskio'nun Neutrino sürümü gerekir, diğerleri hatayla durur."
+  LETTER_MENU_STAYS: "Harf Menüsü Açık Kalsın"
+  HINT_LETTER_MENU_STAYS: "Harf seçmek için L1, R1, Sol veya Sağ kullanın. Onayla o harfe atlar. İptal menüyü kapatır."
+  LETTER_MENU_SPEED: "Harf Menüsü Hızı"
+  HINT_LETTER_MENU_SPEED: "Bir tuşu basılı tuttuğunuzda saniyedeki harf sayısı."
+  HINT_IP_ADDR_TYPE_ALL: "Statik aşağıdaki adresi kullanır; DHCP yönlendiricinize sorar."
+  UDP_NO_DHCP: "Yönlendiriciniz PS2'ye adres vermedi (DHCP). Kayıtlı adres kullanılıyor:"

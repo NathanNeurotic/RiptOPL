@@ -109,8 +109,8 @@ are not available, and an MMCE card stays on the game's card (**IGR Bootcard Slo
 switches it off for a game, and an `-igr=` typed in the launch arguments replaces RiptOPL's. It is left out for
 physical discs, and when the start has no room left for its arguments.
 
-That Neutrino also has a small menu of its own (`-igrmenu=`). RiptOPL doesn't use it: games that switch to progressive
-scan are reported to turn black with it ([NULD #85](https://github.com/danielnuld/nuld/issues/85)).
+That Neutrino also has a small menu of its own (`-igrmenu=`), which RiptOPL doesn't use. In kits from before RiptOPL
+1.0.9, games that switch to progressive scan turn black with it ([NULD #85](https://github.com/danielnuld/nuld/issues/85)).
 
 PS1 titles are a separate case again: they run under POPSTARTER or Ember, each of which has its own
 independent IGR behaviour built into that binary. RiptOPL's hook is not involved. See
@@ -120,7 +120,7 @@ independent IGR behaviour built into that binary. RiptOPL's hook is not involved
 
 ## In-Game Screenshots (IGS)
 
-The **L1+L2+R1+R2 + Up** combination captures the current frame to a bitmap on **memory card slot 1**,
+The **L1+L2+R1+R2 + Up** combination captures the current frame to a bitmap on **memory card slot 2**,
 named from the game's ID with a zero-padded sequence number starting at 001 — for example
 `mc1:/SLUS_012.34_GS(001).bmp`. The number increments to a maximum of 255 per game.
 
@@ -193,7 +193,7 @@ game's own last values, and GSM moves it by the new offset. Only the position: G
 itself stay as launched (switching modes live needs a new timing setup and can lose the signal). The standard
 editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
-**Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
+**Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, NFS, HTTP, MMCE,
 UDPBD/UDPFS). PS1 games use POPStarter's or Ember's own. The menu draws
 into the picture the game is showing, which it finds through the same GS write breakpoint GSM uses:
 
@@ -243,8 +243,8 @@ Credit for the menu, silent pause, framebuffer restore (implemented here as its 
 
 **Nothing happens when I press the combination.** Check, in order: the game has actually started
 (past the early boot logos); the Loader Core is OPL, or the RA kit's Neutrino in an RA edition; Mode 6 is not set for this
-game; and — for the power-off combination specifically — the controller is in analog mode, since L3
-and R3 are the stick clicks. The screenshot combination uses **Up**, so it needs no analog mode.
+game; the controller is in port 1, the only one watched; and — for the power-off combination specifically — it is in
+analog mode, since L3 and R3 are the stick clicks. The screenshot combination uses **Up**, so it needs no analog mode.
 
 Try the console power button as a cross-check: if that resets and the pad combination does not, the
 hook is fine and the problem is in the pad half.

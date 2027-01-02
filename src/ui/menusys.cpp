@@ -1805,8 +1805,7 @@ void menuReinitMainMenu(void)
 #ifdef RETROACHIEVEMENTS
 static bool menuPatchSource(int mode)
 {
-    return mode == HDD_MODE || isMmceMode(mode) ||
-           (mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeIsPCCF(mode) && !bdmModeIsUDPBD(mode));
+    return mode == HDD_MODE || isMmceMode(mode) || mode == UDPFS_MODE || bdmModeTracksRA(mode);
 }
 #endif
 
@@ -1885,7 +1884,7 @@ void menuInitVcdMenu(int isEmber, int readOnly)
     if (menuHiddenState(&hidden))
         submenuAppendItem(&appMenu, -1, NULL, APP_HIDE_GAME, hidden ? _STR_UNHIDE_GAME : _STR_HIDE_GAME);
 #ifdef RETROACHIEVEMENTS
-    // POPStarter VCDs can be tracked (USB only, said on use); Ember launches carry no telemetry.
+    // POPStarter VCDs can be tracked (which drives: said on use); Ember launches carry no telemetry.
     if (!isEmber) {
         submenuAppendItem(&appMenu, -1, NULL, GAME_RA_CHECK, _STR_RA_CHECK_GAME);
         submenuAppendItem(&appMenu, -1, NULL, GAME_RA_TEST, _STR_RA_TEST_LINK);
@@ -3890,18 +3889,21 @@ void menuQueueIdleTitle()
 }
 
 // ---- The letter menu: hold L1 / R1 in a list sorted by title ---------------------------------------------------
-// The held button's own repeat opens it. Then it runs through the letters at Scrolling Speed until Left / Right takes
-// over. Letting go lands on the first title of the letter, so nothing loads for the letters in between. With Letter Menu
-// Stays Open it does not run: L1 / R1 and Left / Right pick, the confirm button jumps and the other one closes it.
+// The held button's own repeat opens it and goes on through the letters. L1 / R1 and Left / Right take over at a press:
+// one letter, then more while the button is held. Letting go of the one that opened it lands on the first title of the
+// letter, so nothing loads for the letters in between. With Letter Menu Stays Open the confirm button does that, and the
+// other one closes it.
 static struct
 {
     char text[5];
     int row; // the number of its first title
 } letters[256];                                 // the list's letters, in its order
 static int letterCount, letterSel, letterStart; // letterCount is 0 while the menu is closed
-static int letterKey;
-static bool letterRuns;
-static clock_t letterTime; // when it last ran on
+static int letterKey, letterRunKey;             // the button that opened it, and the one that picks
+static uint32_t letterNext;                     // when that one picks again while it is held
+
+// Letter Menu Speed is the letters a second (a settings file can hold anything).
+static uint32_t letterWait() { return CLOCKS_PER_SEC / std::clamp(gLetterMenuSpeed, 1, 20); }
 
 // Not in an unsorted list, or one with a single letter or too many: L1 / R1 go on turning pages there. The folders and
 // the last played games stand in front of the sorted titles, each under a sign of their own. Titles with tags are sorted
@@ -3935,9 +3937,8 @@ static bool menuLettersOpen(int key)
     if (count < 2)
         return false;
     letterCount = count;
-    letterKey = key;
-    letterRuns = !gLetterMenuStays;
-    letterTime = clock();
+    letterKey = letterRunKey = key;
+    letterNext = (uint32_t)clock() + letterWait();
     return true;
 }
 
@@ -3950,17 +3951,19 @@ static void menuLettersInput(void)
     }
     const bool cancel = gLetterMenuStays && getKeyOn(gSelectButton == KEY_CIRCLE ? KEY_CROSS : KEY_CIRCLE);
     if (gLetterMenuStays ? !cancel && !getKeyOn(gSelectButton) : getKeyPressed(letterKey)) {
-        const int back = gLetterMenuStays ? (getKeyOn(KEY_LEFT) || getKeyOn(KEY_L1)) : getKey(KEY_LEFT);
-        const int on = gLetterMenuStays ? (getKeyOn(KEY_RIGHT) || getKeyOn(KEY_R1)) : getKey(KEY_RIGHT);
-        if (back || on)
-            letterRuns = false;
-        // As fast as Up / Down in the list, but five letters a second at most: faster, and nobody stops on the right one.
-        const uint32_t wait = std::max(200, 500 - gScrollSpeed * 200) * (CLOCKS_PER_SEC / 1000);
-        const bool runOn = letterRuns && getKeyHeld(letterKey) && (uint32_t)clock() - (uint32_t)letterTime >= wait;
-        if (runOn)
-            letterTime = clock();
-        const int dir = back ? -1 : on ? 1 : runOn ? (letterKey == KEY_L1 ? -1 : 1) : 0;
-        if (dir != 0 && letterSel + dir >= 0 && letterSel + dir < letterCount) {
+        const uint32_t now = (uint32_t)clock();
+        bool pick = getKeyHeld(letterRunKey) && (int32_t)(now - letterNext) >= 0;
+        if (pick)
+            letterNext = now + letterWait() - (now - letterNext) % letterWait(); // in step with the clock, not with the frames
+        for (int key : {KEY_LEFT, KEY_RIGHT, KEY_L1, KEY_R1}) {
+            if (getKeyOn(key)) {
+                pick = true;
+                letterRunKey = key;
+                letterNext = now + 600 * (CLOCKS_PER_SEC / 1000); // a tap is one letter
+            }
+        }
+        const int dir = letterRunKey == KEY_LEFT || letterRunKey == KEY_L1 ? -1 : 1;
+        if (pick && letterSel + dir >= 0 && letterSel + dir < letterCount) {
             letterSel += dir;
             sfxPlay(SFX_CURSOR);
         }
@@ -4690,7 +4693,7 @@ static void menuCheckSelectedGameSupportLocked(void)
         }
     }
     if (rowView == LIB_VIEW_PS1) {
-        /* PS1 rows never reach ee_core. A USB VCD carries its own telemetry module into
+        /* PS1 rows never reach ee_core. A tracked BDM VCD carries its own telemetry module into
            POPStarter (rapopslaunch.cpp); Ember rows and other devices are untracked. */
         item_list_t ownerView;
         item_list_t *owner = support->mode == FAV_MODE ? gFavSupport.ownerView(gid, &ownerView) : support;
@@ -4708,7 +4711,7 @@ static void menuCheckSelectedGameSupportLocked(void)
             }
         } else if (gsOf(support)->hasGame())
             g = (base_game_info_t *)gsOf(support)->game(support, gid);
-        if (owner != NULL && bdmModeIsUSB(owner->mode) && g && g->name[0] && prefix && !strcasecmp(g->extension, ".VCD")) {
+        if (owner != NULL && bdmModeTracksRA(owner->mode) && g && g->name[0] && prefix && !strcasecmp(g->extension, ".VCD")) {
             if (sbHashGameDeferred(prefix, g->name, g->extension, g->startup, g->format))
                 guiShowRANotice(_l(_STR_RA_CHECKING_IMAGE), NULL);
             else
@@ -4796,7 +4799,7 @@ static void menuPatchSelectedGame()
         guiShowRANotice(_l(_STR_RA_PATCH_UNAVAILABLE), NULL);
 }
 
-// A USB VCD's set, from the PS1 menu (or a VCD favourite). Other PS1 rows cannot be tracked.
+// A tracked BDM VCD's set, from the PS1 menu (or a VCD favourite). Other PS1 rows cannot be tracked.
 // Under guiLock, as menuCheckSelectedGameSupportLocked.
 static void menuOpenSelectedVcdAchievementsLocked(void)
 {
@@ -4809,7 +4812,7 @@ static void menuOpenSelectedVcdAchievementsLocked(void)
     const char *colon = prefix ? strchr(prefix, ':') : NULL;
     char path[256], root[64];
 
-    if (owner == NULL || !bdmModeIsUSB(owner->mode) || colon == NULL || name == NULL || !name[0] ||
+    if (owner == NULL || !bdmModeTracksRA(owner->mode) || colon == NULL || name == NULL || !name[0] ||
         menuSelectedRowView(support) != LIB_VIEW_PS1 || (support->mode == FAV_MODE && favGetItemKind(gid) != FAV_KIND_VCD) ||
         snprintf(root, sizeof(root), "%.*s/", (int)(colon - prefix) + 1, prefix) >= (int)sizeof(root) ||
         !vcdBuildGamePath(root, name, vcdLaunchGameFolder(owner, root, name), ".VCD", path, sizeof(path))) {

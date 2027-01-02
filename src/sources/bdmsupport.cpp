@@ -902,7 +902,8 @@ int BdmSupport::ensureNetworkSourceModules(int protocol, u32 timeoutMs)
             return 0;
     } else {
         int dev9Ready = sysInitDev9();
-        snprintf(ipArg, sizeof(ipArg), "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+        if (dev9Ready)
+            udpNetIpArg(ipArg, sizeof(ipArg), &udpbdNicClaimed);
 
         if (!dev9Ready) {
             LOG("BDMSUPPORT: DEV9 failed -- not loading the network block chain\n");
@@ -1508,7 +1509,7 @@ void bdmLoadBlockDeviceModules(void)
 
     // Network block device (UDPBD or UDPFS, picked by gNetBootProtocol). NIC-exclusive with the SMB/ETH
     // stack (smap registers "SMAP_driver"), so only load when SMB isn't up. dev9 is refcounted (shared
-    // with ATA-HDD). Both need the PS2's static IP as an "ip=" arg -- the ministack has no DHCP client.
+    // with ATA-HDD).
     if (gEnableUDPBD && !udpbdNicClaimed && !ethGetModulesLoaded() && !udpfsGetModulesLoaded()) {
         char ipArg[24];
         int networkResult = -1;
@@ -1516,7 +1517,8 @@ void bdmLoadBlockDeviceModules(void)
 
         bdmDiagBootStageBegin(networkStage);
         int dev9Ready = sysInitDev9();
-        snprintf(ipArg, sizeof(ipArg), "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+        if (dev9Ready)
+            udpNetIpArg(ipArg, sizeof(ipArg), &udpbdNicClaimed);
         if (!dev9Ready) {
             // Leave networkResult negative; the shared failure path releases our reference.
             LOG("BDMSUPPORT: DEV9 failed -- not loading %s\n", networkStage);

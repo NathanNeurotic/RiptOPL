@@ -435,10 +435,9 @@ def included_neutrino(options, neutrino):
     pin = json.loads(ORBIT_PIN.read_text(encoding="utf-8"))
     if neutrino != Path(pin["asset"]).stem:
         raise ValueError(f"RA kit carries {neutrino}, not the pinned NULD {pin['asset']}")
-    owner = pin["repository"].split("/", 1)[0]
     return (f"Included build: {neutrino} -- [NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}]"
-            f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']}) by [{owner}](https://github.com/{owner}), "
-            "based on Neutrino v1.8.0; it replaces upstream Neutrino in the RA kits.\n\n")
+            f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']}) by [danielnuld](https://github.com/danielnuld), "
+            f"based on Neutrino {pin['neutrino']}; it replaces upstream Neutrino in the RA kits. {pin.get('note', '')}".rstrip() + "\n\n")
 
 
 def channel_assets(edition, channel="rolling"):
@@ -481,8 +480,8 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         # Every published loader links Mbed TLS (RA lookup or Check for Updates): its Apache-2.0 licence,
         # pinned to the built commit, for those who take only the standalone ELF or PSU. The usmb2 licence
         # (MIT), whose notice must travel with copies of the loaders, is LICENSE-USMB2.txt in the table.
-        + f"Every loader here links [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
-        f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and embeds "
+        + f"The RetroAchievements edition and every loader with Check for Updates link [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
+        f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and every full loader here embeds "
         "[usmb2](https://github.com/sahlberg/usmb2) by [Ronnie Sahlberg](https://github.com/sahlberg), "
         "used under the MIT licence.\n\n"
         + included_neutrino(options, neutrino)

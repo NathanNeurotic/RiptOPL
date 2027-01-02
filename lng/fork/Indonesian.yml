@@ -776,7 +776,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Awalan menaruh "RA " sebelum nama. Akhiran menaruh " [RA]" sesudahnya. Keduanya menjaga urutan abjad.
   HINT_SMB_PORT: 'Port SMB PC. Windows, Samba, dan NAS memakai 445. PS2 Servers: port yang ditampilkan kartunya. Pilih, lalu tekan Segitiga untuk mengetik angkanya.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Peluncuran DVR memilih backend-nya sendiri. Hapus -bsd= dan -bsdfs= dari argumen Neutrino global dan per game.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino tidak melacak pencapaian untuk game HDD (HD Loader). Meluncurkan tanpa pencapaian. Core OPL melacaknya.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino tidak melacak pencapaian untuk game HDD (HD Loader), SMB, NFS. Meluncurkan tanpa pencapaian. Core OPL melacaknya.
   MMCE_GAMEID_CARD_WAIT: MMCE sedang menyiapkan memory card game ini (%d dtk). Game mulai saat selesai; START memulainya sekarang.
   POPS_FILES_MISSING: 'POPSTARTER memerlukan berkas POPS milik Sony dan ini hilang: %s (di %s%s). Tanpanya game menampilkan layar hitam. Tetap luncurkan?'
   SORT_AZ: A ke Z
@@ -1177,6 +1177,7 @@ translations:
   EMBER_SHADING_24D: "24-bit (gelap)"
   EMBER_MEMORY_CARD: "Memory card Ember"
   HINT_EMBER_MEMORY_CARD: "Tempat game PS1 menyimpan. VMC: file kartu di folder game. PS2: simpanan PS1 di memory card PS2 Anda. PS1: memory card PS1 di slot. MMCE: kartu PS1 milik game itu di MMCE dalam mode PS2. Perlu Ember 0.81."
+  EMBER_MMCE_CARD: "Memory card Ember disetel ke MMCE. Itu tidak bisa untuk game yang tersimpan di MMCE itu sendiri. Pilih VMC, PS1, atau PS2."
   EMBER_MENU: "Menu Ember"
   HINT_EMBER_MENU: "Tombol yang membuka menu Ember dalam game. Hidup: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Kanan, untuk game yang memakai kombinasi lainnya. Mati: tanpa menu, jadi tanpa Exit Game."
   EMBER_EXIT_PATH: "Path IGR Ember"
@@ -1185,6 +1186,17 @@ translations:
   HINT_EMBER_DEBUG: "Hidup: Ember menampilkan log awalnya di TV. Berguna saat melaporkan masalah."
 # Corrections reviewed by a native Indonesian speaker (2026-11). These replace the upstream
 # OPL language pack strings too; see lng/README.md.
+  RENAME_UNSUPPORTED: "Game ini tidak bisa diubah namanya dari sini. Aktifkan Tampilkan Judul CFG di Daftar Game untuk memberinya judul sebagai gantinya."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Game tidak dimulai: server UDPFS tidak merespons."
+  HINT_CFG_TITLES_RENAME: "Menampilkan Judul dari CFG setiap game alih-alih nama filenya, dan mengurutkan berdasarkan itu. Membaca setiap CFG saat daftar disegarkan, jadi daftar dimuat lebih lambat. Ubah nama lalu mengganti judul game yang memilikinya, dan nama file untuk game lainnya."
+  HINT_NARGS_DEV9_ONLINE: "Mengontrol apa yang dilihat game dari DEV9 (HDD dan jaringan) di Neutrino v1.9.0-beta6+. Default: sembunyikan (atau bagikan dengan HDD virtual). Bagikan: mengizinkan game HDD internal memakai jaringan, atau game jaringan memakai HDD. Online: game UDPFS juga bisa main online; butuh Neutrino milik masoodskio, lainnya berhenti dengan error."
+  LETTER_MENU_STAYS: "Menu Huruf Tetap Terbuka"
+  HINT_LETTER_MENU_STAYS: "Gunakan L1, R1, Kiri, atau Kanan untuk memilih huruf. OK melompat ke sana. Batal menutup menu."
+  LETTER_MENU_SPEED: "Kecepatan Menu Huruf"
+  HINT_LETTER_MENU_SPEED: "Jumlah huruf per detik saat kamu menahan tombol."
+  HINT_IP_ADDR_TYPE_ALL: "Statis memakai alamat di bawah; DHCP meminta ke router-mu."
+  UDP_NO_DHCP: "Router-mu tidak memberi alamat ke PS2 (DHCP). Alamat yang tersimpan dipakai:"
 overrides:
   ERROR_SAVING_SETTINGS: Error menyimpan pengaturan!
   SETTINGS: Pengaturan

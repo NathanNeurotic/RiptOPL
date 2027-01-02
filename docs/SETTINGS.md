@@ -23,10 +23,10 @@ table in `src/core/settings.cpp` or through `src/app/settingsio.cpp`.
   top right. The count is of changed rows; a "+" after it means a sub-page (a *Modify* button)
   changed something too.
 * Sub-pages opened by a *Modify* button (MMCE Settings, Layout Settings, Colors, GSM Defaults,
-  OSD Defaults, Controller Emulation, Controller Macros, VCD Games List Settings, POPSTARTER
-  Network Settings) fill the whole screen.
+  OSD Defaults, Neutrino Advanced Arguments, Controller Emulation, Controller Macros, VCD Games
+  List Settings, POPSTARTER Network Settings) fill the whole screen.
 * Most changes take effect when you leave the tab: Back to the category list, L1/R1, or Start. The
-  Sound rows and the screen position, overscan and widescreen rows apply as you change them.
+  Sound rows and the screen position, overscan, widescreen and Font Size rows apply as you change them.
   Nothing is written to the memory card or device until **Save Changes**, except for the list below.
 * Leaving Settings with unsaved changes asks whether to save, exit without saving, or keep editing,
   and lists the rows that changed.
@@ -158,15 +158,24 @@ Rows of a protocol appear only while that protocol is selected. See [HTTP.md](HT
 | Protocol | SMB, UDPFS, UDPBD, HTTP or NFS. | `network_protocol`, `net_protocol_pick` |
 | Access | UDPFS only: Files (filesystem share) or IMG (block image). | `udpfs_access` |
 | SMB Version | SMB only: SMB2/3 (new installs) or SMBv1. | `smb_dialect` |
-| Advanced Options | Unlocks Ethernet Link Mode and the SMB port. Not saved. | |
-| Ethernet Link Mode | Auto or a fixed speed and duplex. | `eth_linkmode` *(net)* |
+| Advanced Options | On when Network Settings opens; turning it off locks Ethernet Link Mode and the SMB port. Not saved. | |
+| Ethernet Link Mode | Auto or a fixed speed and duplex. Leave it on Auto unless the link keeps dropping: most routers answer a fixed full-duplex mode with half duplex, and games over the network get very slow. | `eth_linkmode` *(net)* |
 
 ### This console
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| IP Address Type | DHCP or static. | `ps2_ip_use_dhcp` *(net)* |
-| IP Address, Mask, Gateway, DNS Server | The console's static address. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
+| IP Address Type | Static (the default): the address in the next row. DHCP: your router gives the PS2 its address. Both work with every protocol. | `ps2_ip_use_dhcp` *(net)* |
+| IP Address, Mask, Gateway, DNS Server | The console's static address. UDPFS and UDPBD also use it when the router does not answer. | `ps2_ip_addr`, `ps2_netmask`, `ps2_gateway`, `ps2_dns` *(net)* |
+
+With DHCP, RiptOPL asks the router once, when UDPFS or UDPBD starts for the first time. If it does not answer within a
+few seconds, RiptOPL uses the static address and says so. Games and Neutrino get the same address as a fixed one.
+Neutrino's folder must be writable so its `ip=` can be updated; on write-protected media it keeps the old one. It
+stays the same until you restart RiptOPL and is not renewed: to play for longer than your router lends an address (often
+a day), reserve one for the PS2 in the router or use Static. POPSTARTER reads its own address from the memory card; if
+that one is from another network, RiptOPL asks whether to use its own there
+([details](VCD.md#pops-udpfs-with-bdm-udpfs-assault)). A PS2 connected straight to the PC has no router to ask and needs
+Static. Changing the type after UDPFS or UDPBD has started needs a restart, which RiptOPL offers when you save.
 
 ### Server
 
@@ -183,15 +192,15 @@ Protocol and Access are here too, so that the right rows can be brought up witho
 | Ember Export | NFS only, optional: a second export with the `EMBER/` folder for Ember PS1 games and an `ART/` folder for them, as `/export` on the same server or `server:/export` (IP address or NetBIOS name) on another. Empty (the default): Ember games come from the NFS Export. | `nfs_ember_export` *(net)* |
 | NFS Writes | NFS only. Off (the default): read only, no Rename or Delete, no VMC on the export, game settings kept next to RiptOPL's own. On: writes where the server allows them. | `nfs_writes` *(net)* |
 | HTTP server, HTTP port, HTTP base path | HTTP only: the catalogue server. | `http_ip`, `http_port`, `http_base_path` *(net)* |
-| Test HTTP server *(button)* | Fetches the catalogue once and reports the result. | |
+| Test HTTP server *(button labelled Test Changes)* | Fetches the catalogue once and reports the result. | |
 | UDPFS server | UDPFS only, optional: the IP address of your server, for a network with more than one. 0.0.0.0 (the default) takes the first to answer. It covers the menu and games on the `<OPL>` core, not games on Neutrino ([why](NEUTRINO.md#requirements)). | `udpfs_ip` *(net)* |
 | Online Play (UDPFS) | UDPFS only, experimental. Off (the default): PS2 games on the `<OPL>` core find no network adapter, as on Neutrino. On: they can use it for their own online play, with an IP address of their own in the game's network profile; it takes some IOP memory, and the In-Game Read Buffer is off for these games. A game's own **Online Play (UDPFS)** (Off, On or Default) overrides it. It does not cover games that xeRAbora launches from the PC. | `udpfs_online_play` |
-| Reconnect | Restarts the network connection with the new values. | |
+| Reconnect | SMB and NFS only: restarts the network connection with the new values. | |
 
 On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**, but the
-remembered Protocol is **UDPFS Files**. RiptOPLite editions have their own source-specific
-startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must configure a reachable
-UDPFS server and static PS2 IP. Boot does not start the network while Connectivity is Off, unless
+remembered Protocol is **UDPFS Files**. Modular RiptOPLite editions keep the same default
+(Off) for every included device; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must set up a reachable
+UDPFS server and a PS2 IP that fits the network (typed in, or from the router with DHCP). Boot does not start the network while Connectivity is Off, unless
 **Set at Startup** is on in Date and Time. Three features can still bring the SMB stack up on their own: the [RetroAchievements](https://retroachievements.org/) lookup,
 **Set from Internet** and **Check for Updates**. Existing installations keep their saved protocol; legacy configurations with no saved
 protocol pick retain their previous SMB fallback.
@@ -203,7 +212,7 @@ protocol pick retain their previous SMB fallback.
 | Row | What it does | Key |
 | --- | --- | --- |
 | Video Mode | The menu's video mode (not the games'; that is GSM Defaults on PS2 Games → Starting). | `vmode` |
-| Widescreen | 16:9 menu. | `wide_screen` |
+| Widescreen | 16:9 menu. 720p and 1080i are always 16:9: there the row shows On and is locked, and your setting stays as it is. | `wide_screen` |
 | H-POS, V-POS | Moves the picture (kept per video mode). | `xoff`, `yoff` |
 | Overscan | Shrinks the picture to fit the TV. | `overscan` |
 | CRT Filter | Off by default. On draws scanlines over the menu for a CRT look on flat screens. Games are never filtered. | `crt_filter` |
@@ -324,7 +333,7 @@ protocol pick retain their previous SMB fallback.
 | Ember Deinterlacing | How a game's 480i screens are shown at 480p: Blend, Weave or Progressive. | `ember_deinterlace` |
 | Ember Deflicker | On: calmer, slightly softer 480i screens. Does nothing at 480p. | `ember_deflicker` |
 | Ember Shading, Ember Dithering, Ember Timing, Ember Controller | Colour depth (15-bit, 24-bit, 24-bit dark), dithering, video timing (Auto, NTSC, PAL) and controller mode (Auto, Analog, D2A). | `ember_shading`, `ember_dither`, `ember_timing`, `ember_controller` |
-| Ember Memory Cards | Where PS1 games save. VMC: files in the game's folder. PS2: the PS1 saves on your PS2 memory cards. PS1: PS1 memory cards in the slots. MMCE: the game's own PS1 card on an MMCE in PS2 mode (PS1 GameID on, sd2psXtd 1.4.0 or newer). | `ember_memory_card` |
+| Ember Memory Cards | Where PS1 games save. VMC: files in the game's folder. PS2: the PS1 saves on your PS2 memory cards. PS1: PS1 memory cards in the slots. MMCE: the game's own PS1 card on an MMCE in PS2 mode (PS1 GameID on, sd2psXtd 1.4.0 or newer). Not for a game stored on the MMCE itself: it has no file access in PS1 mode, so RiptOPL does not start the game then. | `ember_memory_card` |
 | Ember Menu | Buttons that open Ember's menu in a game. On: L1+L2+R1+R2+SELECT+START. Alt: L2+R2+START+Right. Off: no menu, so no Exit Game. | `ember_menu` |
 | Ember IGR Path | The program Exit Game in Ember's menu starts: the full path of an ELF, on an APA hard drive as `hdd0:__common:pfs:/RIPTOPL.ELF`. Empty: the PS2 browser. The keyboard then starts with RiptOPL's own path, unless RiptOPL's launcher did not say which APA partition that is on. Not from the `__.EMBER` partition the game itself is on. Global only. | `ember_exit_path` |
 | Ember Start-up Log | On: Ember shows its start-up log on the TV, for a problem report. Global only. | `ember_debug` |
@@ -340,13 +349,14 @@ setting. RiptOPL writes only what you changed to Ember's `settings.txt`, at the 
 | VCD BDMA Apply on Launch | On (the default): puts the driver POPSTARTER needs for the game's device on the memory card when the game starts. Off: you choose with the next two rows. See [VCD.md](VCD.md). | `bdma_apply_launch` |
 | BDMA Source | The device whose `POPS` folder the driver files come from. Shown while the row above is off. | `bdma_source` |
 | BDMA Mode | The driver on the memory card now. Another one replaces the files there. Shown while Apply on Launch is off. | (POPSTARTER's files) |
-| USB BDMA Driver | FAT32 or exFAT: the driver Apply on Launch uses for a USB drive. | `vcd_usb_bdma` |
+| USB BDMA Driver | Ask (the default), exFAT or fat32: the driver Apply on Launch uses for a USB drive. Ask prompts on every USB VCD launch. | `vcd_usb_bdma` |
 
 ## Controller
 
 | Row | What it does | Key |
 | --- | --- | --- |
-| Scrolling Speed | How fast the menu scrolls while a direction is held, and how fast the [letter menu](CONTROLS.md#the-letter-menu) runs. | `scrolling` |
+| Scrolling Speed | How fast the menu scrolls while a direction is held. | `scrolling` |
+| Letter Menu Speed | How many letters a second the [letter menu](CONTROLS.md#the-letter-menu) runs through while a button is held: 1 to 20, and 3 to start with. | `letter_menu_speed` |
 | Letter Menu Stays Open | Keep the letter menu open when you release L1 or R1. Use L1, R1, Left or Right to choose a letter. Confirm jumps to it and Cancel closes the menu. Off by default. | `letter_menu_stays` |
 | Select Button | Swaps Cross and Circle. | `swap_select_btn` |
 | Analog X-Axis Sensitivity, Analog Y-Axis Sensitivity | How easily the left stick moves the cursor. Off ignores that direction of the stick. | `x_sensitivity`, `y_sensitivity` |
@@ -389,8 +399,9 @@ example `Console (UTC-05:00)`. Pick any other zone (`clock_zone`, minutes east o
 instead; **Summer Time** (`clock_summer`) then adds an hour. Changing the zone moves the time shown,
 not the clock. Choose **Set from Internet** to sync using RiptOPL's network settings; the clock gets
 the same worldwide time whatever the zone, and the zone decides how it is shown. If the time shown
-after a sync is hours off, the zone is wrong, not the sync. Internet sync is unavailable while UDPBD
-or UDPFS owns the adapter.
+after a sync is hours off, the zone is wrong, not the sync. In builds without the updater, internet sync is unavailable while UDPBD or UDPFS owns the
+adapter. In updater builds, Set from Internet resets the IOP to take the adapter for the request
+and resets it again afterwards.
 
 **Set at Startup** (`clock_sync`, off by default) does the same once each time RiptOPL starts, for a
 console whose clock battery is dead. It runs in the background: the network drivers load after the
@@ -440,7 +451,7 @@ OPL core only ([why](NEUTRINO.md)). Mode 6 also works with the RA kit's Neutrino
 All of these sit in RiptOPL's settings home: the folder RiptOPL was started from, unless
 System → General → Custom Settings Path moved it (`config.path` beside the ELF, and a copy on the
 memory card for network boots, records where). A first start with no settings reads, without
-writing, an older home on the same device: a sibling `APP_RIPTOPL` folder for variant builds,
+writing, an older home on the same device: a sibling `APP_RIPTOPL` folder (`APP_RIPTOPL-RA` for RetroAchievements editions) for variant builds,
 then `<device>:/OPL`, then the device root. Started from a USB, MMCE or other drive, it then reads
 what is still missing from `mc0:/OPL` and `mc1:/OPL` (an APA + exFAT hybrid keeps its APA
 carry-over instead). The next save writes beside the ELF.

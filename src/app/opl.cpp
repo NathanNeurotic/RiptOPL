@@ -171,6 +171,7 @@ int ps2_ip_use_dhcp;
 int ps2_ip[4];
 int ps2_netmask[4];
 int ps2_gateway[4];
+const int *udp_ip = ps2_ip, *udp_netmask = ps2_netmask, *udp_gateway = ps2_gateway;
 int ps2_dns[4];
 int gETHOpMode; // See ETH_OP_MODES.
 int gPCShareAddressIsNetBIOS;
@@ -320,7 +321,6 @@ int gPadEmuSource;
 int gFadeDelay;
 int toggleSfx;
 int showCfgPopup;
-int showNetDhcpPopup; // a UDP transport is selected but IP Type is DHCP -- ministack needs a static IP
 #ifdef PADEMU
 int gEnablePadEmu;
 int gPadEmuSettings;
@@ -328,6 +328,7 @@ int gPadMacroSource;
 int gPadMacroSettings;
 #endif
 int gScrollSpeed;
+int gLetterMenuSpeed;
 int gLetterMenuStays;
 char gExitPath[256];
 int gExitMenu; // EXIT_MENU_*: where the main menu's Exit goes
@@ -1669,11 +1670,10 @@ static void setDefaults(void)
     gBaseMCDir = (char *)"mc?:OPL";
 
 
-    // Network defaults are ONE coherent set, not four independent knobs -- restoring the fork's
-    // opinionated fresh-install profile (this had reverted to the upstream 192.168.0.x / DHCP one).
-    // Static addressing on 192.168.1.x, the far more common home subnet, with the PS2 and the PC on
-    // the same wire: the UDP transports (UDPBD / UDPFS / NBD) run on a ministack that needs a STATIC
-    // ip, so defaulting to DHCP hands a fresh install a config those transports cannot use.
+    // Network defaults are ONE coherent set, not four independent knobs: Static on 192.168.1.x so
+    // direct PC-to-PS2 Ethernet setups (no DHCP router) connect immediately without a DHCP timeout
+    // on every boot. Users on a home router can switch IP Address Type to DHCP for SMB, HTTP, NFS,
+    // UDPFS and UDPBD alike (UDP transports fall back to the static IP below if the router is silent).
     // gPCShareAddressIsNetBIOS follows the same logic -- raw-IP SMB addressing is what matches the
     // static defaults directly below; NetBIOS name resolution is the opt-in.
     ps2_ip_use_dhcp = 0;

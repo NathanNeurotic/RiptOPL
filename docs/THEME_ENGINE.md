@@ -8,9 +8,8 @@ value token, and built-in asset name the engine understands, including this fork
 - A theme is a folder in the `THM` directory containing a **`conf_theme.cfg`** plus its
   image/font assets.
 - Anything not supplied by the theme falls back to OPL's embedded defaults.
-- OPL ships the built-in `<OPL>` theme with four views you can study as references: List
-  (`misc/conf_theme_OPL.cfg`), Coverflow (`misc/theme_coverflow.cfg`), PSBBN Flow
-  (`misc/theme_psbbn_flow.cfg`) and Grid (`misc/theme_grid.cfg`). Fresh configurations start with the List view; choosing a flow
+- OPL ships the built-in `<OPL>` theme with four views in [`misc/conf_theme_OPL.cfg`](../misc/conf_theme_OPL.cfg): List
+  (base blocks), Coverflow (`coverflow.*`), PSBBN Flow (`psbbn.*`), and Grid (`grid.*`). Fresh configurations start with the List view; choosing a flow
   view does not change the menu aspect-ratio setting. Configurations that saved the former
   `<Coverflow>` or `<PSBBN Flow>` themes load `<OPL>` with that view. A theme of your own can offer several views
   too: see [Views](#views-multi-view-themes--this-fork). See
@@ -48,7 +47,7 @@ the native title/navigation row. `pattern`, `default`, `count` and overlays use 
 loader. `x` / `y` place the centre of the focal cover (default `x=-186`, `y=POS_MID`, which is
 454, 240 on the 640×480 canvas), and `width` sets its side (default 204, up to 60% of the screen
 height). Height and alignment do not set the cover shape or anchor. See the property table below and
-[the built-in configuration](../misc/theme_psbbn_flow.cfg).
+the `psbbn.*` section of [the built-in configuration](../misc/conf_theme_OPL.cfg).
 The existing Cover Flow count/scale settings belong to `Coverflow`; PSBBN Flow retains Collection's
 fixed perspective layout.
 
@@ -109,7 +108,7 @@ main2:
 
 The built-in configuration adds the nebula background, a header label, the one-row title above
 the cover, hints, a loading icon and an info-page layout.
-See [`misc/theme_psbbn_flow.cfg`](../misc/theme_psbbn_flow.cfg) for the full example.
+See the `psbbn.*` section of [`misc/conf_theme_OPL.cfg`](../misc/conf_theme_OPL.cfg) for the full built-in view.
 
 ## Grid
 
@@ -127,8 +126,8 @@ lower right corner.
 
 The devices sit in a slim sidebar on the left, one glyph each, the page on screen lit. Left from the
 grid's first column opens it into a drawer with the devices' names; Up/Down there only moves the highlight.
-Cross activates an inactive highlighted device and returns to its covers; on the active device it only returns
-to the covers. Right or Circle also returns without activating a different device. Hold the right stick to one
+Cross or Right activates an inactive highlighted device and returns to its covers; on the active device it only returns
+to the covers. Circle returns without activating a different device. Hold the right stick to one
 side for half a second and the selected case turns over to its back cover (`COV2`), the way the stick
 leans; it stays turned until the stick turns it home. *Settings → Theme & Artwork → Theme → Layout Settings → Grid
 Layout* swaps the theme's shape for 4 x 2, 5 x 2, 3 x 2 Large or 6 x 3 Compact (6 x 2, 7 x 2, 5 x 2 and
@@ -186,7 +185,7 @@ main2:
 ```
 
 `rows=` written inside the block is the same key as `main1_rows` (the parser prefixes it). See
-[the built-in configuration](../misc/theme_grid.cfg).
+the `grid.*` section of [the built-in configuration](../misc/conf_theme_OPL.cfg).
 
 > Quick mental model: a theme is a flat list of **elements**, each positioned on a virtual
 > **640×480** canvas. OPL scales that canvas to the real screen, and (with `scaled=1`)
@@ -360,18 +359,16 @@ where neither the view nor the base has a block.
 - Only the active view is built. Switching views reloads the theme, so it costs no extra memory.
 - Names stay within 47 characters. The longest prefixed key,
   `coverflow.favsVcdMain12_reflection_offset`, is 41.
-- The built-in `<OPL>` theme offers List, Coverflow, PSBBN Flow and Grid as views. Each still lives in its own
-  file (`misc/conf_theme_OPL.cfg`, `misc/theme_coverflow.cfg`, `misc/theme_psbbn_flow.cfg`,
-  `misc/theme_grid.cfg`), which are
-  good references for a view's blocks.
+- The built-in `<OPL>` theme offers List, Coverflow, PSBBN Flow and Grid as views in
+  `misc/conf_theme_OPL.cfg` (base List layout plus `coverflow.*`, `psbbn.*`, and `grid.*` view overrides),
+  which is a good reference for a view's blocks.
 
 #### Fallback views
 
 A theme without `views=` offers all four views, even when it only describes one. A view it does not
 declare is built from its own layout when the user picks it: background, colours, fonts, menu icons,
-hints, text and the whole info page stay the theme's; only the **presenter** is swapped for the one
-in the built-in `<OPL>` theme's file for that view (`misc/theme_coverflow.cfg`,
-`misc/theme_psbbn_flow.cfg`, `misc/theme_grid.cfg`, or `misc/conf_theme_OPL.cfg` for List).
+hints, text and the whole info page stay the theme's; only the **presenter** is swapped for the
+matching view section in the built-in `<OPL>` theme (`misc/conf_theme_OPL.cfg`).
 
 - In each of `main`, `appsMain`, `vcdMain`, `favsMain`, `favsVcdMain` and `favsAppsMain`, the first
   `ItemCover`, `Coverflow`, `PSBBNFlow` or `Grid` block becomes that file's presenter for the family, in
@@ -864,7 +861,7 @@ SIO2 bus quiet — those covers still load on selection, as before.
 | `reflection` | `1` to draw the mirrored reflection below each cover (alpha-faded). |
 | `x`, `y`, `width`, `height` | Position and per-cover size. `width`/`height` should match your case art's pixel size so the overlay corners line up. `y` is the vertical **center of a cover of this element's own shape**. On a mixed shelf (Favorites *All*, a Mixed device page) a cover of another shape stands on that cover's **bottom edge**, so every cover rests on one baseline and the reflections line up. On a single-kind page every cover is this shape, so `y` is simply each cover's center. |
 
-A minimal example (this fork's `<Coverflow>` theme uses values like these):
+A minimal example (a custom Coverflow view can use values like these; see `coverflow.*` in `misc/conf_theme_OPL.cfg` for the built-in view):
 
 ```ini
 main2:
@@ -997,9 +994,8 @@ main19:
 	height=52
 ```
 
-The `<OPL>` and `<Coverflow>` built-ins place one: `<OPL>` above the cover and `<Coverflow>` under the centre cover, and
-both between the two screenshots of the info page. The built-in `<PSBBN Flow>` layout does not
-place a SaveIcon; custom PSBBN Flow themes can add the element.
+The built-in `<OPL>` theme places a `SaveIcon` in its List, Coverflow, PSBBN Flow (`psbbn.main6`), and Grid views,
+as well as on the info page.
 
 ---
 
@@ -1012,8 +1008,11 @@ place a SaveIcon; custom PSBBN Flow themes can add the element.
   fill the wider screen naturally.
   To place elements differently in 16:9, give them `_hd` keys or set `hd_autofit=1` (see
   [SD and HD layouts](#sd-and-hd-layouts-_sd--_hd--this-fork)).
+- A game's cover (`ItemCover`, `Coverflow`, `Grid`) without an `overlay` keeps its own shape inside
+  `width` x `height`. A case, and a crop by **Cover Shape** or **Cover Art**, fill the box, and so
+  does the `default` picture of a game without a cover.
 - Negative `x`/`y` and `POS_MID`/`DIM_INF` let you anchor to edges/center without hardcoding
   resolution-specific numbers.
 
-For a complete, working reference, open the bundled `<OPL>` and `<Coverflow>` themes and the
-`misc/conf_theme_OPL.cfg` / `misc/theme_coverflow.cfg` sources in the repository.
+For a complete, working reference covering all four built-in views of `<OPL>`, open
+`misc/conf_theme_OPL.cfg` in the repository.

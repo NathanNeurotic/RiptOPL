@@ -59,3 +59,15 @@ jobs:
       - name: Dispatch rolling release for a changed Neutrino archive
         if: steps.compare.outputs.changed == 'true'
         run: gh workflow run rolling-release.yml --repo "$GITHUB_REPOSITORY" --ref rebuild/main -f publish=true
+      # Two versions move by hand: third_party/orbit-neutrino/README.md and docs/MAINTAINING-DOCS.md. A red run reminds of them.
+      - name: Compare what the RetroAchievements kits are made for
+        run: |
+          status=0
+          remind() { # what, its newest version, ours
+            case "$2" in "" | latest | "$3") return 0 ;; esac # "": GitHub did not answer
+            echo "::error title=Neutrino Watch::$1 $2 is out. The RetroAchievements kits are made for $3."
+            status=1
+          }
+          remind Neutrino "$(cut -f1 "$RUNNER_TEMP/neutrino-watch/upstream.tsv")" "$(jq -r .neutrino third_party/orbit-neutrino/release.json)"
+          remind xeRAbora "$(gh release view --repo hacan359/xerabora --json tagName --jq .tagName)" "$(jq -r .supported tools/xerabora.json)"
+          exit $status

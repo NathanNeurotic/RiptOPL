@@ -4,7 +4,7 @@ part_driver.c, part_driver_mbr.c and part_driver_gpt.c are compiled unmodified a
 headers and a simulated 512-byte-sector device. These pin: partition writes that cannot cross into
 the next partition, reads that can (#870: a table that gives less than the file system uses hid
 games), inclusive GPT lengths (without which the write bound would cut off the last sector of every
-GPT partition), MBR partitions past the 2 TiB mark still mounting on a drive whose
+GPT partition), no tables looked for inside a partition, no GPT entry that ends before it starts, MBR partitions past the 2 TiB mark still mounting on a drive whose
 reported size saturates at 0xffffffff sectors, tables whose sector was not read (the driver returned
 0) mounting nothing from it, and bd_cache refusing devices whose sectors are not 512 bytes.
 """
@@ -212,7 +212,7 @@ int main(void)
     assert(p->read(p, 0ull - 11, buf, 4) == -1 && last_io_sector == 0ull - 5);
     assert(p->read(p, 0ull - 8, buf, 1) == -1 && last_io_sector == 0ull - 5);
 
-    /* MBR on a drive past 2 TiB: the ATA driver reports 0xffffffff sectors there, and a maximum-size
+    /* MBR on a drive that reports 0xffffffff sectors, as the ATA driver did past 2 TiB: a maximum-size
        MBR partition (1 MiB to the 2 TiB mark) ends one sector beyond that. It must still mount; a
        "whole partition fits the device" check would hide the entire drive. */
     reset();
@@ -287,6 +287,27 @@ int main(void)
     gpt_entry(0, 10, 19);
     gpt_entry(2, 30, 39);
     assert(part_connect_gpt(&raw) == 0 && nconnected == 1 && connected[0]->sectorOffset == 10);
+
+    /* Neither parser looks for a table inside a partition. BDM offers them one whose file system it does not know,
+       and what looks like a table in there is that partition's own data (#993). */
+    reset();
+    gpt_header(1, 128);
+    gpt_entry(0, 10, 19);
+    mbr_entry(0, 0x07, 8, 40);
+    raw.parNr = 1;
+    assert(part_connect_gpt(&raw) == -1 && nconnected == 0);
+    raw.parNr = 0;
+    raw.sectorOffset = 8;
+    assert(part_connect_gpt(&raw) == -1 && part_connect_mbr(&raw) == -1 && nconnected == 0);
+
+    /* An entry that ends before it starts is skipped: its length would wrap to nearly 2^64 sectors, and the write
+       bound with it. One that is a single sector long still mounts. */
+    reset();
+    gpt_header(2, 128);
+    gpt_entry(0, 19, 10);
+    gpt_entry(1, 20, 20);
+    assert(part_connect_gpt(&raw) == 0 && nconnected == 1);
+    assert(connected[0]->sectorOffset == 20 && connected[0]->sectorCount == 1);
 
     /* Sectors the driver could not read: nothing is mounted from them, nor a second time from the sector before.
        The parsers read into their stack, which still holds the same table from the pass before. A partition found

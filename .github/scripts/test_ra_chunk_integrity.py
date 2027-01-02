@@ -29,7 +29,8 @@ struct PadHoldGuard { PadHoldGuard() {} ~PadHoldGuard() {} };
 constexpr int RA_CHUNK=896, RA_WAIT_ROUNDS=20, RA_WAIT_PAUSE_MS=500, RA_WAIT_SILENT=4, RA_LINK_BUSY=-8, RA_LINK_MSTACK=0x10000;
 enum {RA_MODE_XERABORA, RA_MODE_CADUCEUS};
 static int gRAMode = RA_MODE_XERABORA;
-enum {_STR_RA_SUPPORTED,_STR_RA_ACHIEVEMENTS_FULL,_STR_RA_ACHIEVEMENTS,_STR_RA_WL_NOT_SAVED};
+enum {_STR_RA_SUPPORTED,_STR_RA_ACHIEVEMENTS_FULL,_STR_RA_ACHIEVEMENTS,_STR_RA_WL_NOT_SAVED,_STR_RA_DISC_ENABLE};
+static int gRATelemetry=1;
 static void DelayThread(int) {}
 #define LOG(...) ((void)0)
 static const char *_l(int id) {return id==_STR_RA_ACHIEVEMENTS_FULL ? "%d %d %d" : "%d achievements";}

@@ -126,13 +126,13 @@ int bdmEnsureSourceModules(int bdmType, u32 timeoutMs);
 // basename; may be empty) verifies the slot: the device holding <bootdir>/<elfName> IS the boot device.
 // *ioBdmType: pass the known boot-device BDM_TYPE_* to pin the search (save-path re-resolve) or
 // BDM_TYPE_UNKNOWN to classify from the prefix; on success it returns the resolved device's type.
-// Returns 1 with bootDir rewritten in place (or confirmed unchanged for an explicit massN: slot),
+// Returns 1 with bootDir rewritten in place (or unchanged when an explicit massN: slot is the right one),
 // 0 when bootDir is not a BDM path (untouched), -1 when the boot device never mounted in time
 // (untouched; callers keep that explicit identity and can fall back to defaults).
 int bdmResolveBootDir(char *bootDir, int bootDirSize, const char *elfName, int *ioBdmType);
-// Bootstrap variant for the first config read. An explicit massN: is identified only by opening
-// that exact slot and reading its driver/device ioctls; it never probes other mass slots. Its
-// bounded USB -> MX4SIO -> iLink/ATA transport bring-up prevents a normal first-run boot from
+// Bootstrap variant for the first config read. An explicit massN: is identified by that slot's own
+// driver/device ioctls; another slot replaces it only when it holds the booted ELF and the named one
+// does not. Its bounded USB -> MX4SIO -> iLink/ATA transport bring-up prevents a normal first-run boot from
 // spending the full recovery budget before defaults are shown. Explicit custom paths and save-time
 // re-resolution use bdmResolveBootDir() above.
 int bdmResolveBootDirBootstrap(char *bootDir, int bootDirSize, const char *elfName, int *ioBdmType);
@@ -161,6 +161,11 @@ int bdmModeIsATA(int mode);                        // 1 if this BDM mode slot is
 int bdmModeIsUDPBD(int mode);                      // 1 if this BDM mode slot is the UDPBD block device
 int bdmModeIsReadOnly(int mode);                   // 1 if this BDM mode slot does not keep what is written (MODE_FLAG_READ_ONLY)
 int bdmIsReadOnlyPath(const char *path);           // 1 if a "massN:..." path is on such a device
+// 1 if achievements can follow a game on this BDM mode slot: the CF card and UDPBD own the network adapter.
+static inline int bdmModeTracksRA(int mode)
+{
+    return mode >= BDM_MODE && mode <= BDM_MODE_LAST && !bdmModeIsPCCF(mode) && !bdmModeIsUDPBD(mode);
+}
 // RA editions require a per-game <OPL> choice for UDPFS (Files and Image).
 bool bdmNetRequiresExplicitOpl(int protocol);
 int bdmNetBlockCoreLoader(config_set_t *configSet, int protocol);

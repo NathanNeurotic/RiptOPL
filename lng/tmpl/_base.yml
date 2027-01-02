@@ -2007,13 +2007,13 @@ gui_strings:
 # RA through Neutrino: the RA kit's ORBIT runtime cannot take this launch (sysNeutrinoPrepareRA).
 - label: RA_NEUTRINO_UNTRACKED
   string: "Neutrino RA is unavailable for this launch. Check the RA runtime, companion IP and saved watch list. Launching without achievements."
-# RA through Neutrino skips HD Loader (APA) games, as NULD does; the OPL core still tracks them.
+# RA through Neutrino skips HD Loader (APA), SMB and NFS games; the OPL core still tracks them.
 - label: RA_NEUTRINO_HDL_UNTRACKED
-  string: "Neutrino does not track achievements for HDD (HD Loader) games. Launching without achievements. The OPL core tracks them."
-# RA PS1: rapops in POPS/MODULE_9.IRX for tracked USB VCD launches (rapopslaunch.cpp); the clean-up
+  string: "Neutrino does not track achievements for HDD (HD Loader), SMB or NFS games. Launching without achievements. The OPL core tracks them."
+# RA PS1: rapops in POPS/MODULE_9.IRX for tracked BDM VCD launches (rapopslaunch.cpp); the clean-up
 # prompts run in every edition, since a module an RA launch left behind would start with any POPStarter.
 - label: PS1_RA_USB_REQUIRED
-  string: "PS1 achievements require a USB VCD through POPStarter"
+  string: "PS1 achievements require a VCD on USB, MX4SIO, iLink or an exFAT drive through POPStarter"
 - label: PS1_RA_REMOVE_PREVIOUS
   string: "Cannot remove the previous PS1 achievement module"
 - label: PS1_RA_PREPARE_FAILED
@@ -3353,3 +3353,16 @@ gui_strings:
   string: "Letter Menu Stays Open"
 - label: HINT_LETTER_MENU_STAYS
   string: "Use L1, R1, Left or Right to choose a letter. Confirm jumps to it. Cancel closes the menu."
+- comment: "Message when a PS1 game stored on an MMCE is started while the setting Ember Memory Cards (EMBER_MEMORY_CARD) is MMCE."
+  label: EMBER_MMCE_CARD
+  string: "Ember Memory Cards is set to MMCE. That cannot work for a game stored on the MMCE itself. Choose VMC, PS1 or PS2."
+- label: LETTER_MENU_SPEED
+  string: "Letter Menu Speed"
+- label: HINT_LETTER_MENU_SPEED
+  string: "Letters a second while you hold a button."
+- comment: "Hint of IP Address Type (IP_ADDRESS_TYPE), in place of HINT_IP_ADDR_TYPE."
+  label: HINT_IP_ADDR_TYPE_ALL
+  string: "Static uses the address below; DHCP asks your router."
+- comment: "Message after the start, with the saved IP address on the next line: IP Address Type (IP_ADDRESS_TYPE) is DHCP, but the router did not answer."
+  label: UDP_NO_DHCP
+  string: "Your router gave the PS2 no address (DHCP). The saved address is used:"

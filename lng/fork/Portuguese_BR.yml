@@ -756,7 +756,7 @@ translations:
   RA_BADGE_SUFFIX: Sufixo
   HINT_RA_BADGE_SUFFIX: Prefixo coloca "RA " antes do nome. Sufixo coloca " [RA]" depois. Ambos mantêm a ordem alfabética.
   HINT_SMB_PORT: 'A porta SMB do PC. Windows, Samba e NAS usam 445. PS2 Servers: a porta que o seu cartão mostra. Selecione-a e pressione Triângulo para digitar o número.'
-  RA_NEUTRINO_HDL_UNTRACKED: O Neutrino não rastreia conquistas em jogos do HDD (HD Loader). Iniciando sem conquistas. O núcleo OPL as rastreia.
+  RA_NEUTRINO_HDL_UNTRACKED: O Neutrino não rastreia conquistas em jogos do HDD (HD Loader), SMB, NFS. Iniciando sem conquistas. O núcleo OPL as rastreia.
   MMCE_GAMEID_CARD_WAIT: O MMCE está preparando o Memory Card deste jogo (%d s). O jogo começa quando terminar; START inicia agora.
   POPS_FILES_MISSING: 'O POPSTARTER precisa dos arquivos POPS da Sony e estes estão faltando: %s (em %s%s). Sem eles o jogo mostra uma tela preta. Iniciar mesmo assim?'
   SORT_AZ: A a Z
@@ -1165,9 +1165,21 @@ translations:
   EMBER_SHADING_24D: "24 bits (escuro)"
   EMBER_MEMORY_CARD: "Memory cards do Ember"
   HINT_EMBER_MEMORY_CARD: "Onde os jogos de PS1 salvam. VMC: arquivos de cartão na pasta do jogo. PS2: os saves de PS1 nos seus memory cards de PS2. PS1: memory cards de PS1 nos slots. MMCE: o cartão de PS1 do próprio jogo em um MMCE no modo PS2. Requer Ember 0.81."
+  EMBER_MMCE_CARD: "Memory cards do Ember está em MMCE. Isso não funciona com um jogo que está no próprio MMCE. Escolha VMC, PS1 ou PS2."
   EMBER_MENU: "Menu do Ember"
   HINT_EMBER_MENU: "Botões que abrem o menu do Ember no jogo. ON: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Direita, para um jogo que já usa a outra combinação. OFF: sem menu, então sem Exit Game."
   EMBER_EXIT_PATH: "Caminho do IGR do Ember"
   HINT_EMBER_EXIT_PATH: "O que o Exit Game do menu do Ember inicia: o caminho completo de um ELF, como mc0:/APPS/RIPTOPL.ELF. Vazio: o navegador do PS2. Maiúsculas e minúsculas contam nos memory cards."
   EMBER_DEBUG: "Log de inicialização do Ember"
   HINT_EMBER_DEBUG: "ON: o Ember mostra seu log de inicialização na TV. Útil ao relatar um problema."
+  RENAME_UNSUPPORTED: "Não é possível renomear este jogo por aqui. Ative \"Mostrar títulos do CFG nas listas de jogos\" para dar um título a ele."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "O jogo não foi iniciado: o servidor UDPFS não responde."
+  HINT_CFG_TITLES_RENAME: "Mostra o título do CFG de cada jogo no lugar do nome do arquivo e ordena por esse título. Lê todos os CFGs a cada atualização, tornando o carregamento mais lento. Renomear altera o título de um jogo que já tem um e o nome do arquivo dos outros."
+  HINT_NARGS_DEV9_ONLINE: "Controla o que o jogo vê de DEV9 (HDD e rede) no Neutrino v1.9.0-beta6+. Por padrão: ocultar (ou compartilhar com um HDD virtual). Compartilhar: permite a um jogo de HDD interno usar a rede, ou a um jogo de rede usar o HDD. Online: um jogo UDPFS também pode jogar online; precisa do Neutrino do masoodskio, os outros param com um erro."
+  LETTER_MENU_STAYS: "Menu de letras fica aberto"
+  HINT_LETTER_MENU_STAYS: "Use L1, R1, Esquerda ou Direita para escolher uma letra. Ok pula para ela. Cancelar fecha o menu."
+  LETTER_MENU_SPEED: "Velocidade do menu de letras"
+  HINT_LETTER_MENU_SPEED: "Letras por segundo quando você segura um botão."
+  HINT_IP_ADDR_TYPE_ALL: "Fixo usa o endereço abaixo; DHCP pede ao seu roteador."
+  UDP_NO_DHCP: "Seu roteador não deu um endereço ao PS2 (DHCP). O endereço salvo é usado:"

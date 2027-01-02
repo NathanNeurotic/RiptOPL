@@ -114,6 +114,7 @@ enum CONFIG_INDEX {
 #define CONFIG_OPL_BOOT_THEME_WAIT            "boot_theme_wait"
 #define CONFIG_OPL_LANGUAGE                   "language_text"
 #define CONFIG_OPL_SCROLLING                  "scrolling"
+#define CONFIG_OPL_LETTER_MENU_SPEED          "letter_menu_speed"
 #define CONFIG_OPL_LETTER_MENU_STAYS          "letter_menu_stays"
 #define CONFIG_OPL_BGCOLOR                    "bg_color"
 #define CONFIG_OPL_TEXTCOLOR                  "text_color"

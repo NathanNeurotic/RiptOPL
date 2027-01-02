@@ -83,7 +83,51 @@ static int udpfsIpConflictWarned = 0;
 static volatile int udpfsIpConflictNotice = 0;
 static char udpfsIpConflictText[512];
 
+static int udpNetDhcp = 0; // ps2_ip_use_dhcp when udp_ip was last settled
+static volatile int udpNetNoDhcpNotice = 0;
+
 UdpfsSupport gUdpfsSupport;
+
+// The drivers know only a fixed address and are loaded in games too. So with DHCP a module of its own
+// (modules/network/udp_dhcp) asks the router, hands the answer over and is gone again before they load.
+// Once: a later load, after an IOP reset or a failure, keeps the answer.
+void udpNetIpArg(char *arg, size_t size, int *nicClaimed)
+{
+    static u8 answer[64] __attribute__((aligned(64))); // written by the IOP: address, netmask, gateway
+    static int lease[3][4];
+
+    if (udpNetDhcp != ps2_ip_use_dhcp) {
+        udpNetDhcp = ps2_ip_use_dhcp;
+        udp_ip = ps2_ip;
+        udp_netmask = ps2_netmask;
+        udp_gateway = ps2_gateway;
+        if (udpNetDhcp) {
+            char target[9];
+
+            memset(answer, 0, sizeof(answer));
+            SyncDCache(answer, answer + sizeof(answer));
+            snprintf(target, sizeof(target), "%08X", (unsigned int)answer);
+            LOG("[UDP_DHCP]:\n");
+            *nicClaimed = 1;
+            sysLoadModuleBuffer(&udp_dhcp_irx, size_udp_dhcp_irx, sizeof(target), target);
+            *nicClaimed = 0;
+            if (answer[0] != 0) {
+                for (int i = 0; i < 12; i++)
+                    lease[i / 4][i % 4] = answer[i];
+                udp_ip = lease[0];
+                udp_netmask = lease[1];
+                udp_gateway = lease[2];
+            } else
+                udpNetNoDhcpNotice = 1;
+        }
+    }
+    snprintf(arg, size, "ip=%d.%d.%d.%d", udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
+}
+
+int udpNetIpTypeNeedsRestart(void)
+{
+    return udpNetDhcp != ps2_ip_use_dhcp;
+}
 
 // Load the UDPFS ioman IRX chain ONCE per boot. Mirrors bdmsupport's udpfs_bd chain load
 // (bdmLoadBlockDeviceModules), but loads udpfs_ioman (the FILESYSTEM variant) instead of udpfs_bd (the
@@ -123,14 +167,13 @@ static void udpfsLoadModules(void)
         return;
     }
 
-    // dev9 is refcounted (shared with ATA-HDD). The ministack has no DHCP client, so it needs the PS2's
-    // static IP as an "ip=A.B.C.D" arg -- built exactly as bdmsupport does for the udpfs_bd chain.
+    // dev9 is refcounted (shared with ATA-HDD).
     if (!sysInitDev9()) {
         LOG("UDPFSSUPPORT: DEV9 failed -- not loading the UDPFS ioman stack\n");
         sysShutdownDev9();
         return;
     }
-    snprintf(ipArg, sizeof(ipArg), "ip=%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
+    udpNetIpArg(ipArg, sizeof(ipArg), &udpfsNicClaimed);
 
     int serverIp[4];
     memcpy(serverIp, gUdpfsServerIp, sizeof(serverIp));
@@ -233,7 +276,7 @@ static void udpfsCheckIpConflict(void)
         return;
     udpfsIpConflictWarned = 1;
     snprintf(udpfsIpConflictText, sizeof(udpfsIpConflictText), "%s\n%d.%d.%d.%d  /  %02X:%02X:%02X:%02X:%02X:%02X",
-             _l(_STR_UDPFS_IP_CONFLICT), ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3],
+             _l(_STR_UDPFS_IP_CONFLICT), udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3],
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     LOG("UDPFSSUPPORT: IP conflict -- %s\n", udpfsIpConflictText);
     udpfsIpConflictNotice = 1;
@@ -251,6 +294,13 @@ static void udpfsConnectedServer(int ip[4])
 
 void udpfsShowPendingNotice(void)
 {
+    if (udpNetNoDhcpNotice) {
+        char text[256];
+
+        udpNetNoDhcpNotice = 0;
+        snprintf(text, sizeof(text), "%s\n%d.%d.%d.%d", _l(_STR_UDP_NO_DHCP), udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
+        host::ui().warning(text, 16);
+    }
     if (!udpfsIpConflictNotice)
         return;
     udpfsIpConflictNotice = 0;
@@ -934,7 +984,7 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     // The driver starts on its own after POPSTARTER resets the IOP, from the card's files alone.
     int server[4];
     udpfsConnectedServer(server);
-    if (!vcdConfirmPopsUdpfsNet(ps2_ip, ps2_netmask, ps2_gateway, server))
+    if (!vcdConfirmPopsUdpfsNet(udp_ip, udp_netmask, udp_gateway, server))
         return;
     // POPS UDPFS has no RA integration yet: a module a tracked launch left in the server's POPS/
     // would report telemetry for a game it does not see.
@@ -1116,7 +1166,7 @@ static void udpfsLaunchOplCore(item_list_t *itemList, base_game_info_t *game, co
                         (game->format == GAME_FORMAT_ISO || game->format == GAME_FORMAT_OLD_ISO) ? partname : NULL);
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(udpfsPrefix, game->startup);
-    sbSettleNetPad(configSet, &settings->common, 1);
+    sbSettleNetPad(configSet, 1);
 #endif
     if ((result = sbLoadCheats(udpfsPrefix, game->startup, configSet)) < 0) {
         // The helper does the sbUnprepare itself (include/supportbase.h).

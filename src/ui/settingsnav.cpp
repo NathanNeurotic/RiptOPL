@@ -1077,6 +1077,7 @@ int SettingsShell::promptSave(void)
     constexpr int listed = 7;
 
     sfxPlay(SFX_MESSAGE);
+    readPads(); // as in ModalScreen::run
     while (1) {
         const int font = gTheme->fonts[0], mid = gGuiScreenWidth >> 1;
         int x, y, i;

@@ -51,6 +51,7 @@
 int ModalScreen::run()
 {
     begin();
+    readPads(); // a button that is still held from before does not answer the question
 
     bool done = false;
     while (!done) {

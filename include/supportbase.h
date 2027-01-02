@@ -204,7 +204,7 @@ int sbGameRAOff(config_set_t *configSet);
 // The network gamepad sbPrepare chose for this OPL-core launch, off again when the mode cannot carry RA
 // transport, the game has RetroAchievements off, or no network is usable: raudp would not stay loaded.
 // Call after sbLoadWatchList, which gets the longer wait.
-void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings, int modeSupportsRa);
+void sbSettleNetPad(config_set_t *configSet, int modeSupportsRa);
 // What the last of those read from <path>RA/<file>.ach, for the in-game menu: the locked achievements packed in its
 // lines (rahunt.h), *count of them in *bytes, of *total with *unlocked unlocked; NULL when there was no list, or it
 // was for another file than this one.

@@ -774,7 +774,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Prefix sätter "RA " före namnet. Suffix sätter " [RA]" efter. Båda behåller bokstavsordningen.
   HINT_SMB_PORT: 'Datorns SMB-port. Windows, Samba och en NAS använder 445. PS2 Servers: porten som dess kort visar. Markera den och tryck Triangel för att skriva in numret.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR-start väljer sin egen backend. Ta bort -bsd= och -bsdfs= från globala och spelvisa Neutrino-argument.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino spårar inte prestationer för HDD-spel (HD Loader). Startar utan prestationer. OPL-kärnan spårar dem.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino spårar inte prestationer för HDD-spel (HD Loader), SMB, NFS. Startar utan prestationer. OPL-kärnan spårar dem.
   MMCE_GAMEID_CARD_WAIT: MMCE förbereder spelets minneskort (%d s). Spelet startar när det är klart; START startar det nu.
   POPS_FILES_MISSING: 'POPSTARTER behöver Sonys POPS-filer och dessa saknas: %s (i %s%s). Utan dem visar spelet svart skärm. Starta ändå?'
   SORT_AZ: A till Ö
@@ -1183,9 +1183,21 @@ translations:
   EMBER_SHADING_24D: "24 bitar (mörk)"
   EMBER_MEMORY_CARD: "Ember-minneskort"
   HINT_EMBER_MEMORY_CARD: "Var PS1-spel sparar. VMC: kortfiler i spelets mapp. PS2: PS1-sparningarna på dina PS2-minneskort. PS1: PS1-minneskort i platserna. MMCE: spelets eget PS1-kort på ett MMCE i PS2-läge. Kräver Ember 0.81."
+  EMBER_MMCE_CARD: "Ember-minneskort är inställt på MMCE. Det fungerar inte för ett spel som ligger på själva MMCE-kortet. Välj VMC, PS1 eller PS2."
   EMBER_MENU: "Ember-meny"
   HINT_EMBER_MENU: "Knappar som öppnar Embers meny i ett spel. På: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Höger, för ett spel som själv använder de andra. Av: ingen meny, alltså inte heller Exit Game."
   EMBER_EXIT_PATH: "Ember-IGR-sökväg"
   HINT_EMBER_EXIT_PATH: "Vad Exit Game i Embers meny startar: hela sökvägen till en ELF, till exempel mc0:/APPS/RIPTOPL.ELF. Tomt: PS2-bläddraren. Stora och små bokstäver spelar roll på minneskort."
   EMBER_DEBUG: "Ember-startlogg"
   HINT_EMBER_DEBUG: "På: Ember visar sin startlogg på TV:n. Bra när du rapporterar ett problem."
+  RENAME_UNSUPPORTED: "Det här spelet kan inte byta namn härifrån. Slå på Visa CFG-titlar i spellistor för att ge det en titel i stället."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Spelet startades inte: UDPFS-servern svarar inte."
+  HINT_CFG_TITLES_RENAME: "Visar titeln från varje spels CFG i stället för filnamnet och sorterar efter den. Läser varje CFG när en lista uppdateras, så listor laddas långsammare. Byt namn ändrar då titeln på spel som har en, och filnamnet på de övriga."
+  HINT_NARGS_DEV9_ONLINE: "Styr vad spelet ser av DEV9 (HDD och nätverk) i Neutrino v1.9.0-beta6+. Standard: dölj (eller dela med en virtuell HDD). Dela: låter ett internt HDD-spel använda nätverket eller ett nätverksspel använda HDD:n. Online: ett UDPFS-spel kan också spela online; kräver Neutrino från masoodskio, de andra stoppar med ett fel."
+  LETTER_MENU_STAYS: "Bokstavsmeny öppen"
+  HINT_LETTER_MENU_STAYS: "Använd L1, R1, Vänster eller Höger för att välja en bokstav. Bekräfta hoppar till den. Avbryt stänger menyn."
+  LETTER_MENU_SPEED: "Bokstavsmenyns hastighet"
+  HINT_LETTER_MENU_SPEED: "Bokstäver per sekund medan du håller en knapp."
+  HINT_IP_ADDR_TYPE_ALL: "Statisk använder adressen nedan; DHCP frågar din router."
+  UDP_NO_DHCP: "Din router gav inte PS2:an någon adress (DHCP). Den sparade adressen används:"

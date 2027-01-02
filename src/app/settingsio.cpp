@@ -2116,13 +2116,6 @@ void _loadConfig()
             configReadNetwork(configGetByType(CONFIG_NETWORK));
     }
 
-    // UDP transports bind their ministack to the saved STATIC PS2 IP fields and never consult DHCP.
-    // ps2_ip_use_dhcp is preserved as the user's SMB/HTTP preference, so when that preference is DHCP
-    // surface an informational boot toast reminding them which address UDP will actually use.
-    showNetDhcpPopup = (ps2_ip_use_dhcp &&
-                        (gNetworkProtocol == NET_PROTO_UDPFS || gNetworkProtocol == NET_PROTO_UDPFSBD ||
-                         gNetworkProtocol == NET_PROTO_UDPBD));
-
     diagLog("settings: applying (theme, language, device start-up)");
     applyConfig(themeID, langID, 0);
     diagBootSettings(bootHybridProbe, gBootHomeWhy, result & CONFIG_OPL);
@@ -2594,7 +2587,7 @@ static void _saveConfig()
     }
 
     // Boot-device save retry: ask the same concrete BDM identity to register once more, then retry
-    // the write. A literal massN: remains that exact slot and is never replaced by another device;
+    // the write. A literal massN: once identified remains that slot, never replaced by another device;
     // a typed launch alias may still rewrite to its verified mount. If the boot device is gone the
     // save fails visibly instead of scattering settings elsewhere.
     if (lscret <= 0 && gBootDir[0] != '\0' && gBootHomeBdm) {

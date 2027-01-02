@@ -782,7 +782,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Ang Una magbutang ug "RA " sa unahan sa ngalan. Ang Ulahi magbutang ug " [RA]" sa ulahi niini. Pareho nga magpabilin ang alphabetical nga han-ay.
   HINT_SMB_PORT: 'Ang SMB port sa PC. Windows, Samba ug NAS naggamit ug 445. PS2 Servers: ang port nga gipakita sa card niini. Pilia kini, dayon pindota ang Triangle aron i-type ang numero.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Ang DVR launch mopili sa kaugalingong backend. Tangtanga ang -bsd= ug -bsdfs= sa global ug per-game nga Neutrino arguments.
-  RA_NEUTRINO_HDL_UNTRACKED: Ang Neutrino dili mosubay sa achievements para sa HDD (HD Loader) nga dula. Mag-launch nga walay achievements. Ang OPL core mosubay niini.
+  RA_NEUTRINO_HDL_UNTRACKED: Ang Neutrino dili mosubay sa achievements para sa HDD (HD Loader), SMB, NFS nga dula. Mag-launch nga walay achievements. Ang OPL core mosubay niini.
   MMCE_GAMEID_CARD_WAIT: Giandam sa MMCE ang memory card niini nga dula (%d s). Magsugod ang dula kung mahuman; ang START magsugod niini karon.
   POPS_FILES_MISSING: 'Kinahanglan sa POPSTARTER ang POPS files sa Sony ug kini nawala: %s (sa %s%s). Kung wala kini, itom nga screen ang dula. I-launch gihapon?'
   SORT_AZ: A hangtod Z
@@ -1191,9 +1191,21 @@ translations:
   EMBER_SHADING_24D: "24-bit (ngitngit)"
   EMBER_MEMORY_CARD: "Mga memory card sa Ember"
   HINT_EMBER_MEMORY_CARD: "Asa mag-save ang mga dulang PS1. VMC: mga card file sa folder sa dula. PS2: ang PS1 saves sa imong PS2 memory card. PS1: PS1 memory card sa mga slot. MMCE: kaugalingong PS1 card sa dula sa MMCE nga naa sa PS2 mode. Kinahanglan ang Ember 0.81."
+  EMBER_MMCE_CARD: "Ang mga memory card sa Ember naka-set sa MMCE. Dili kana mogana sa dula nga naa mismo sa MMCE. Pilia ang VMC, PS1 o PS2."
   EMBER_MENU: "Ember menu"
   HINT_EMBER_MENU: "Mga button nga moabli sa menu sa Ember sulod sa dula. Gibuksan: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Tuo, para sa dulang mogamit sa uban. Gipalong: walay menu, busa wala usay Exit Game."
   EMBER_EXIT_PATH: "Ember IGR path"
   HINT_EMBER_EXIT_PATH: "Unsay sugdan sa Exit Game sa menu sa Ember: ang tibuok path sa ELF, sama sa mc0:/APPS/RIPTOPL.ELF. Walay sulod: ang PS2 browser. Importante ang dagko ug gagmay nga letra sa memory card."
   EMBER_DEBUG: "Ember start-up log"
   HINT_EMBER_DEBUG: "Gibuksan: ipakita sa Ember ang start-up log niini sa TV. Mapuslanon kung mag-report og problema."
+  RENAME_UNSUPPORTED: "Dili kini nga dula mailisan og ngalan gikan dinhi. I-on ang Ipakita ang mga CFG title sa lista sa dula aron mahatagan kini og title."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Wala masugdi ang dula: walay tubag ang UDPFS server."
+  HINT_CFG_TITLES_RENAME: "Ipakita ang Title gikan sa CFG sa matag dula puli sa ngalan sa file niini, ug han-ayon pinaagi niini. Basahon ang matag CFG kung mo-refresh ang lista, mao nga mas hinay mo-load. Ang Igngalan usab unya mag-usab sa title sa dula nga naa niini, ug sa ngalan sa file sa uban."
+  HINT_NARGS_DEV9_ONLINE: "Ikontrol ang nakita sa dula gikan sa DEV9 (HDD ug network) sa Neutrino v1.9.0-beta6+. Default: itago (o ipakigbahin sa usa ka virtual HDD). Share: tugot ang usa ka internal HDD game nga makagamit sa network, o ang usa ka network game nga makagamit sa HDD. Online: ang dula nga UDPFS makadula usab online; nagkinahanglan sa Neutrino ni masoodskio, ang uban mohunong nga may sayop."
+  LETTER_MENU_STAYS: "Abri ang Menu sa Letra"
+  HINT_LETTER_MENU_STAYS: "Gamita ang L1, R1, Wala o Tuo aron mopili og letra. Ayos molukso ngadto niini. Kansel mosira sa menu."
+  LETTER_MENU_SPEED: "Katulin sa Menu sa Letra"
+  HINT_LETTER_MENU_SPEED: "Pila ka letra kada segundo samtang gikuptan nimo ang usa ka buton."
+  HINT_IP_ADDR_TYPE_ALL: "Gigamit sa Static ang address sa ubos; mangutana ang DHCP sa imong router."
+  UDP_NO_DHCP: "Walay gihatag nga address ang imong router sa PS2 (DHCP). Gigamit ang na-save nga address:"

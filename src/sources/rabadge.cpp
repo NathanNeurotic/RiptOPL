@@ -89,8 +89,8 @@ const char *RaBadge::rowPrefix(item_list_t *support, int idx)
 
 /* A PS1 VCD keeps its filename for artwork and settings, but its watch list (and POPStarter
    telemetry) is keyed by the full VCD path, since many images share a boot name. Resolved here,
-   on the refresh worker, without reading the image. 1: a USB VCD, out holds its key; 0: not a
-   PS1 row; -1: a PS1 row POPStarter cannot track (Ember, or not on USB). */
+   on the refresh worker, without reading the image. 1: a tracked BDM VCD, out holds its key;
+   0: not a PS1 row; -1: a PS1 row POPStarter cannot track. */
 int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out, int outSize)
 {
     char path[256];
@@ -109,7 +109,7 @@ int RaBadge::vcdKey(item_list_t *support, int idx, const char *prefix, char *out
         if (isVcd)
             folder = game->vcdFolder;
     }
-    if (!isVcd || !bdmModeIsUSB(sourceMode) || prefix == NULL || (colon = strchr(prefix, ':')) == NULL)
+    if (!isVcd || !bdmModeTracksRA(sourceMode) || prefix == NULL || (colon = strchr(prefix, ':')) == NULL)
         return -1;
     name = gsOf(support)->name(support, idx);
     char root[64];

@@ -754,7 +754,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: 前缀在名称前加上 "RA "，后缀在名称后加上 " [RA]"。两者都保持字母顺序。
   HINT_SMB_PORT: 电脑的 SMB 端口。Windows、Samba 和 NAS 使用 445。PS2 Servers：其卡片上显示的端口。选中后按三角键输入数字。
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR 启动会自行选择后端。请从 Neutrino 的全局和单游戏参数中移除 -bsd= 和 -bsdfs=。
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino 不追踪硬盘（HD Loader）游戏的成就。将不带成就启动。OPL 核心会追踪。
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino 不追踪硬盘（HD Loader）、SMB、NFS 游戏的成就。将不带成就启动。OPL 核心会追踪。
   MMCE_GAMEID_CARD_WAIT: MMCE 正在准备此游戏的记忆卡（%d 秒）。完成后游戏开始；按 START 立即开始。
   POPS_FILES_MISSING: POPSTARTER 需要 Sony 的 POPS 文件，以下缺失：%s（位于 %s%s）。缺少它们游戏会黑屏。仍然启动吗？
   SORT_AZ: A 到 Z
@@ -1163,9 +1163,21 @@ translations:
   EMBER_SHADING_24D: "24 位（偏暗）"
   EMBER_MEMORY_CARD: "Ember 记忆卡"
   HINT_EMBER_MEMORY_CARD: "PS1 游戏的存档位置。VMC：游戏文件夹中的卡文件。PS2：PS2 记忆卡上的 PS1 存档。PS1：插槽中的 PS1 记忆卡。MMCE：处于 PS2 模式的 MMCE 上该游戏自己的 PS1 卡。需要 Ember 0.81。"
+  EMBER_MMCE_CARD: "Ember 记忆卡设为 MMCE。游戏存放在 MMCE 本身时无法使用。请选择 VMC、PS1 或 PS2。"
   EMBER_MENU: "Ember 菜单"
   HINT_EMBER_MENU: "在游戏中打开 Ember 菜单的按键。开启：L1+L2+R1+R2+SELECT+START。Alt（Ember 0.81）：L2+R2+START+右，适合自己会用到另一组合的游戏。关闭：没有菜单，也就没有 Exit Game。"
   EMBER_EXIT_PATH: "Ember IGR路径"
   HINT_EMBER_EXIT_PATH: "Ember 菜单中 Exit Game 启动的程序：ELF 的完整路径，例如 mc0:/APPS/RIPTOPL.ELF。留空：PS2 浏览器。记忆卡上区分大小写。"
   EMBER_DEBUG: "Ember 启动日志"
   HINT_EMBER_DEBUG: "开启：Ember 在电视上显示启动日志。报告问题时很有用。"
+  RENAME_UNSUPPORTED: "无法从此处重命名此游戏。请开启在游戏列表中显示 CFG 标题，改为给它设置标题。"
+  NARGS_DEV9_ONLINE: "在线"
+  UDPFS_NO_ANSWER: "游戏未启动：UDPFS 服务器无响应。"
+  HINT_CFG_TITLES_RENAME: "显示每个游戏 CFG 中的标题而不是文件名，并按它排序。刷新列表时会读取每个 CFG，所以列表加载更慢。重命名会修改有标题的游戏的标题，以及其他游戏的文件名。"
+  HINT_NARGS_DEV9_ONLINE: "控制游戏在 Neutrino v1.9.0-beta6+ 中看到 DEV9（HDD 和网络）的哪些内容。默认：隐藏（或与虚拟 HDD 共享）。共享：允许内部 HDD 游戏使用网络，或网络游戏使用 HDD。在线：UDPFS 游戏也可以在线游玩；需要 masoodskio 的 Neutrino，其他版本会报错停止。"
+  LETTER_MENU_STAYS: "字母菜单保持打开"
+  HINT_LETTER_MENU_STAYS: "使用 L1、R1、左或右选择字母。确定跳转到该字母。取消关闭菜单。"
+  LETTER_MENU_SPEED: "字母菜单速度"
+  HINT_LETTER_MENU_SPEED: "按住按键时每秒移动的字母数。"
+  HINT_IP_ADDR_TYPE_ALL: "静态使用下面的地址；DHCP 向你的路由器获取。"
+  UDP_NO_DHCP: "路由器没有为 PS2 分配地址 (DHCP)。使用已保存的地址："

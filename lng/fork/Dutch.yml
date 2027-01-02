@@ -820,7 +820,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Voorvoegsel zet "RA " voor de naam. Achtervoegsel zet " [RA]" erachter. Beide houden de alfabetische volgorde.
   HINT_SMB_PORT: 'De SMB-poort van de pc. Windows, Samba en een NAS gebruiken 445. PS2 Servers: de poort die zijn kaart toont. Selecteer hem en druk op Driehoek om het nummer te typen.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Een DVR-start kiest zijn eigen backend. Verwijder -bsd= en -bsdfs= uit de algemene en per-game Neutrino-argumenten.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino volgt geen prestaties voor HDD-games (HD Loader). Starten zonder prestaties. De OPL-core volgt ze wel.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino volgt geen prestaties voor HDD-games (HD Loader), SMB, NFS. Starten zonder prestaties. De OPL-core volgt ze wel.
   MMCE_GAMEID_CARD_WAIT: De MMCE maakt de memory card van deze game klaar (%d s). De game start als dat klaar is; START start hem nu.
   POPS_FILES_MISSING: 'POPSTARTER heeft de POPS-bestanden van Sony nodig en deze ontbreken: %s (in %s%s). Zonder deze toont de game een zwart scherm. Toch starten?'
   SORT_AZ: A tot Z
@@ -1229,9 +1229,21 @@ translations:
   EMBER_SHADING_24D: "24-bits (donker)"
   EMBER_MEMORY_CARD: "Ember-geheugenkaarten"
   HINT_EMBER_MEMORY_CARD: "Waar PS1-games opslaan. VMC: kaartbestanden in de map van de game. PS2: de PS1-saves op je PS2-geheugenkaarten. PS1: PS1-geheugenkaarten in de sleuven. MMCE: de eigen PS1-kaart van de game op een MMCE in PS2-modus. Vereist Ember 0.81."
+  EMBER_MMCE_CARD: "Ember-geheugenkaarten staat op MMCE. Dat werkt niet voor een game die op de MMCE zelf staat. Kies VMC, PS1 of PS2."
   EMBER_MENU: "Ember-menu"
   HINT_EMBER_MENU: "Knoppen die Embers menu in een game openen. Aan: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Rechts, voor een game die de andere zelf gebruikt. Uit: geen menu, dus ook geen Exit Game."
   EMBER_EXIT_PATH: "Ember-IGR-pad"
   HINT_EMBER_EXIT_PATH: "Wat Exit Game in Embers menu start: het volledige pad van een ELF, zoals mc0:/APPS/RIPTOPL.ELF. Leeg: de PS2-browser. Hoofdletters en kleine letters tellen op geheugenkaarten."
   EMBER_DEBUG: "Ember-opstartlog"
   HINT_EMBER_DEBUG: "Aan: Ember toont zijn opstartlog op de tv. Handig als je een probleem meldt."
+  RENAME_UNSUPPORTED: "De naam van deze game kan hier niet worden gewijzigd. Schakel CFG-titels in gamelijsten tonen in om deze in plaats daarvan een titel te geven."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Het spel is niet gestart: de UDPFS-server antwoordt niet."
+  HINT_CFG_TITLES_RENAME: "Toont de titel uit de CFG van elke game in plaats van de bestandsnaam, en sorteert erop. Leest elke CFG als een lijst vernieuwt, dus lijsten laden langzamer. Wijzig naam past dan de titel aan van een game die er een heeft, en de bestandsnaam van de andere."
+  HINT_NARGS_DEV9_ONLINE: "Bepaalt wat het spel van DEV9 (HDD en netwerk) ziet in Neutrino v1.9.0-beta6+. Standaard: verberg (of deel met een virtuele HDD). Delen: laat een intern HDD-spel het netwerk gebruiken, of een netwerkspel de HDD. Online: een UDPFS-spel kan ook online spelen; vereist Neutrino van masoodskio, de andere stoppen met een foutmelding."
+  LETTER_MENU_STAYS: "Lettermenu blijft open"
+  HINT_LETTER_MENU_STAYS: "Gebruik L1, R1, Links of Rechts om een letter te kiezen. OK springt ernaartoe. Annuleer sluit het menu."
+  LETTER_MENU_SPEED: "Snelheid lettermenu"
+  HINT_LETTER_MENU_SPEED: "Letters per seconde terwijl je een knop vasthoudt."
+  HINT_IP_ADDR_TYPE_ALL: "Vast gebruikt het adres hieronder; DHCP vraagt het aan je router."
+  UDP_NO_DHCP: "Je router gaf de PS2 geen adres (DHCP). Het opgeslagen adres wordt gebruikt:"

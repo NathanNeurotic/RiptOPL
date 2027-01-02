@@ -353,7 +353,9 @@ int main() {
         disk=current;assert(watch.loadWatchList("short.wl","SLUS_123.45")<0 && !watch.watchCount());
         current=withHash(original);current.push_back(0);
         assert(watch.setWatchList(current.data(),current.size()*4,"SLUS_123.45")<0 && !watch.watchCount());
-        disk=current;assert(watch.loadWatchList("extra.wl","SLUS_123.45")<0 && !watch.watchCount());
+        disk=current;watch.clearWatchList();
+        assert(watch.loadWatchList("extra.wl","SLUS_123.45")>0 && watch.nodeCount()==expected);
+        assert(!strcmp(watch.watchHash(),"0123456789abcdef0123456789abcdef"));
     }
     puts("PASS: real C++ parser accepts RAH1/RANL/RAN2/RAN3 and rejects invalid suffixes");
 }

@@ -46,10 +46,10 @@ void Notifications::reset()
 
 int Notifications::render(const char *string, int y, int yadd, int iconId)
 {
-    // Right-aligned with nothing to stop it, a notice wider than the screen started off its left edge: the UDPBD
-    // static-IP note is about 1020 wide on the 640 grid, the CF notice from the game menu about 890. Size the box to
-    // the text but never wider than the screen less its margins, and wrap a longer notice onto more lines, the way
-    // the settings hint box does (diaDrawHint). A notice that fits is drawn exactly as before.
+    // Right-aligned with nothing to stop it, a notice wider than the screen started off its left edge: the CF
+    // notice from the game menu is about 890 wide on the 640 grid. Size the box to the text but never wider than the
+    // screen less its margins, and wrap a longer notice onto more lines, the way the settings hint box does
+    // (diaDrawHint). A notice that fits is drawn exactly as before.
     int iconH = 20;
     GSTEXTURE *icon = iconId >= 0 ? thmGetTexture(iconId) : nullptr;
     int iconW = icon && icon->Mem && icon->Height ? icon->Width * iconH / icon->Height : 0;
@@ -112,7 +112,7 @@ void Notifications::show()
     int y = 10;
     int yadd = 35;
 
-    if (showPart_ || showTheme_ || showLang_ || showCfgPopup || showNetDhcpPopup) {
+    if (showPart_ || showTheme_ || showLang_ || showCfgPopup) {
         if (!popupArmed_) {
             popupStart_ = clock();
             popupArmed_ = true;
@@ -151,17 +151,10 @@ void Notifications::show()
             y = render(notification, y, yadd);
         }
 
-        // One-time network notice set at config load: UDP transports always use the saved static PS2
-        // IP fields. If DHCP is the preserved SMB/HTTP preference, remind the user which address UDP uses.
-        if (showNetDhcpPopup) {
-            y = render(_l(_STR_UDPBD_NEEDS_STATIC_IP), y, yadd);
-        }
-
         if ((clock() - popupStart_) >= (clock_t)5000 * (CLOCKS_PER_SEC / 1000)) {
             reset();
             showPart_ = false;
             showCfgPopup = 0;
-            showNetDhcpPopup = 0;
         }
     }
 }

@@ -1267,7 +1267,7 @@ int sbPrepare(base_game_info_t *game, config_set_t *configSet, int size_cdvdman,
     }
 #endif
 
-    if (gEnablePadEmu) {
+    if (gEnablePadEmu && (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET) { // the network gamepad uses no USB
         settings->fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
     }
 #endif
@@ -2194,9 +2194,10 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
     // No saved watch list: nothing to track, so launch quietly before any runtime check could warn.
     if (sbReadWatchList(prefix, startup) <= 0)
         return;
-    // NULD parity (launcher.c ra_game_ok): achievements through Neutrino never run for HD Loader games.
-    if (!strcmp(driver, "apa")) {
-        LOG("[RA] HD Loader game %s: Neutrino launch stays untracked (NULD parity)\n", startup);
+    // NULD parity (launcher.c ra_game_ok): achievements through Neutrino never run for HD Loader games. The agent has
+    // not been tried beside Neutrino's SMB and NFS modules.
+    if (!strcmp(driver, "apa") || !strcmp(driver, "smb") || !strcmp(driver, "nfs")) {
+        LOG("[RA] %s game %s: Neutrino launch stays untracked\n", driver, startup);
         host::ui().warningId(_STR_RA_NEUTRINO_HDL_UNTRACKED, 6);
         return;
     }
@@ -2207,11 +2208,9 @@ void sbNeutrinoPrepareRA(const char *prefix, const char *startup, const char *dr
         goto untracked;
     networkGame = !strcmp(driver, "udpfs") || !strcmp(driver, "udp") || !strcmp(driver, "udpbd") || !strcmp(driver, "udpfsbd");
     if (networkGame) {
-        // The game's transport brings the adapter up with the static address; DHCP has none to hand over.
-        if (ps2_ip_use_dhcp)
-            goto untracked;
+        // The game's transport brings the adapter up with this address.
         for (int i = 0; i < 4; i++)
-            ip[i] = ps2_ip[i];
+            ip[i] = udp_ip[i];
     } else {
         // A resident UDP transport owns the NIC: raLaunchNetworkUp would drop the list without a word.
         if (raNetNicBusy())
@@ -3198,7 +3197,7 @@ int sbGameRAOff(config_set_t *configSet)
     return 1;
 }
 
-void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *settings, int modeSupportsRa)
+void sbSettleNetPad(config_set_t *configSet, int modeSupportsRa)
 {
 #ifdef PADEMU
     int raOff = 0;
@@ -3211,10 +3210,8 @@ void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *set
     LOG("RA: no network gamepad in this game (%s)\n",
         !modeSupportsRa ? "unsupported mode" : (raOff ? "RetroAchievements off" : "no usable network"));
     gEnablePadEmu = 0;
-    settings->fakemodule_flags &= ~FAKE_MODULE_FLAG_USBD; // sbPrepare set it for the emulator
 #else
     (void)configSet;
-    (void)settings;
     (void)modeSupportsRa;
 #endif
 }
@@ -3222,6 +3219,12 @@ void sbSettleNetPad(config_set_t *configSet, struct cdvdman_settings_common *set
 int sbLoadWatchList(const char *path, const char *file)
 {
     int result = sbReadWatchList(path, file);
+    if (result < 0 && path != NULL && file != NULL && strncmp(path, "smb0:", 5) != 0 && ethIsSMBShareConnected()) {
+        int hadHunt = sbRaHuntTotal > 0;
+        result = sbReadWatchList("smb0:", file); // the copy the support check left on the share, as the badge counts it
+        if (hadHunt)
+            sbLoadRaHunt(path, file); // what is left to hunt stays the game's device's: View achievements writes it there
+    }
     if (result >= 0)
         raLaunchNetworkUp(); // the in-game DEV9 driver needs the adapter already up
     return result;
@@ -3343,7 +3346,7 @@ static void sbShowAskResult(int q, const char *hash, const char *info, const cha
 static void sbHashGame(const char *path, const char *name, const char *ext, const char *startup, int format)
 {
     static const char *dirs[] = {"DVD", "CD", NULL};
-    char iso[256], hash[33], info[96], info2[96];
+    char iso[256], hash[33], info[96], info2[256];
     char last_err[64] = "NOT HASHED";
     int i;
 
@@ -3526,7 +3529,7 @@ int sbHashGameDeferred(const char *path, const char *name, const char *ext, cons
    APA extents, and raHashHdl reads through that map without mounting or writing anything. */
 static void sbHashHdlGame(const char *path, const char *name, const char *startup, unsigned int start_sector)
 {
-    char hash[33], info[96] = "", info2[96] = "", result[64];
+    char hash[33], info[96] = "", info2[256] = "", result[64];
     int status;
 
     raHashLogOpen(path);

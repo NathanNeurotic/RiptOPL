@@ -121,6 +121,8 @@ extern int ps2_ip_use_dhcp;
 extern int ps2_ip[4];
 extern int ps2_netmask[4];
 extern int ps2_gateway[4];
+// The PS2's address for UDPFS and UDPBD: the three above, or with DHCP what the router gave (udpNetIpArg).
+extern const int *udp_ip, *udp_netmask, *udp_gateway;
 extern int ps2_dns[4];
 extern int gETHOpMode; // See ETH_OP_MODES.
 extern int gPCShareAddressIsNetBIOS;
@@ -279,6 +281,7 @@ extern int gListCfgText;
 // emberSettings (cuesupport.cpp) has each one's key and values; see docs/EMBER-INTEGRATION-PLAN.md, Part 10.
 #define EMBER_SETTING_UNSET -1
 #define EMBER_DISPLAY_480P  3 // gEmberSettings[EMBER_DISPLAY]; the older ember_display key only knew 1 and 2
+#define EMBER_CARD_MMCE     4 // gEmberSettings[EMBER_MEMORY_CARD]
 enum {
     EMBER_DISPLAY = 0,
     EMBER_DEINTERLACE,
@@ -490,7 +493,6 @@ extern int gOSDLanguageEnable;
 extern int gOSDLanguageSource;
 
 extern int showCfgPopup;
-extern int showNetDhcpPopup; // boot toast: UDP transport selected while IP Type = DHCP (needs static IP)
 
 #ifdef IGS
 #define IGS_VERSION "0.1"
@@ -511,6 +513,7 @@ extern int gPadMacroSettings;
 
 // 0,1,2 scrolling speed
 extern int gScrollSpeed;
+extern int gLetterMenuSpeed;
 extern int gLetterMenuStays;
 // Exit path
 extern char gExitPath[256];

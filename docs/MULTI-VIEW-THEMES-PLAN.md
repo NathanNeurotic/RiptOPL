@@ -1,6 +1,6 @@
 # Multi-view themes: plan
 
-Status: steps 1 to 4 merged (#102), ported to Open-PS2-Loader (#1092). Nothing here is hardware-tested.
+Status: STILL OPEN. Steps 1-6, 8, and 9 (fallback views, Grid, SD/HD layouts, alternate background, and theme docs) are implemented and ported to Open-PS2-Loader (#1092). Step 7 (resident views, only if needed) is not implemented, and real PS2 hardware testing plus community-theme PCSX2 testing remain open.
 Design idea: [KrahJohlito](https://github.com/KrahJohlito) (one theme cfg defines several views; views share elements and override only
 what they declare; a button or setting switches views).
 

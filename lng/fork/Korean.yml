@@ -753,7 +753,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: 앞에 붙이기는 이름 앞에 "RA "를, 뒤에 붙이기는 뒤에 " [RA]"를 붙입니다. 둘 다 가나다/알파벳 순서를 유지합니다.
   HINT_SMB_PORT: PC의 SMB 포트입니다. Windows, Samba, NAS는 445를 씁니다. PS2 Servers는 카드에 표시된 포트입니다. 선택 후 세모를 눌러 숫자를 입력하세요.
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR 실행은 백엔드를 스스로 고릅니다. Neutrino의 공통 및 게임별 인수에서 -bsd=와 -bsdfs=를 제거하세요.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino는 HDD(HD Loader) 게임의 업적을 기록하지 않습니다. 업적 없이 실행합니다. OPL 코어는 기록합니다.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino는 HDD(HD Loader), SMB, NFS 게임의 업적을 기록하지 않습니다. 업적 없이 실행합니다. OPL 코어는 기록합니다.
   MMCE_GAMEID_CARD_WAIT: MMCE가 이 게임의 메모리 카드를 준비하는 중입니다(%d초). 끝나면 게임이 시작되며, START로 지금 시작합니다.
   POPS_FILES_MISSING: 'POPSTARTER에는 소니의 POPS 파일이 필요한데 다음이 없습니다: %s(%s%s 안). 없으면 검은 화면만 나옵니다. 그래도 실행할까요?'
   SORT_AZ: A부터 Z
@@ -1162,9 +1162,21 @@ translations:
   EMBER_SHADING_24D: "24비트 (어둡게)"
   EMBER_MEMORY_CARD: "Ember 메모리 카드"
   HINT_EMBER_MEMORY_CARD: "PS1 게임이 저장하는 곳. VMC: 게임 폴더의 카드 파일. PS2: PS2 메모리 카드에 있는 PS1 세이브. PS1: 슬롯의 PS1 메모리 카드. MMCE: PS2 모드 MMCE에 있는 그 게임의 PS1 카드. Ember 0.81이 필요합니다."
+  EMBER_MMCE_CARD: "Ember 메모리 카드가 MMCE로 설정되어 있습니다. MMCE 자체에 저장된 게임에는 쓸 수 없습니다. VMC, PS1 또는 PS2를 선택하세요."
   EMBER_MENU: "Ember 메뉴"
   HINT_EMBER_MENU: "게임 중 Ember 메뉴를 여는 버튼. 켜기: L1+L2+R1+R2+SELECT+START. Alt(Ember 0.81): L2+R2+START+오른쪽, 다른 조합을 게임이 쓰는 경우. 끄기: 메뉴가 없으므로 Exit Game도 없습니다."
   EMBER_EXIT_PATH: "Ember IGR 경로"
   HINT_EMBER_EXIT_PATH: "Ember 메뉴의 Exit Game이 실행하는 것: mc0:/APPS/RIPTOPL.ELF 같은 ELF의 전체 경로. 비움: PS2 브라우저. 메모리 카드에서는 대문자와 소문자를 구분합니다."
   EMBER_DEBUG: "Ember 시작 로그"
   HINT_EMBER_DEBUG: "켜기: Ember가 시작 로그를 TV에 보여 줍니다. 문제를 알릴 때 유용합니다."
+  RENAME_UNSUPPORTED: "이 게임은 여기에서 이름을 바꿀 수 없습니다. 대신 제목을 지정하려면 '게임 목록에 CFG 제목 표시'를 켜세요."
+  NARGS_DEV9_ONLINE: "온라인"
+  UDPFS_NO_ANSWER: "게임이 시작되지 않았습니다: UDPFS 서버가 응답하지 않습니다."
+  HINT_CFG_TITLES_RENAME: "파일 이름 대신 각 게임 CFG의 제목을 보여 주고 그것으로 정렬합니다. 목록을 새로 고칠 때 모든 CFG를 읽으므로 목록을 불러오는 속도가 느려집니다. '이름 변경'으로 제목이 있는 게임은 제목을, 나머지는 파일 이름을 바꿉니다."
+  HINT_NARGS_DEV9_ONLINE: "Neutrino v1.9.0-beta6+에서 게임이 DEV9(HDD와 네트워크)로부터 무엇을 보는지 제어합니다. 기본값: 숨기기(또는 가상 HDD와 공유). 공유: 내부 HDD 게임이 네트워크를 쓰거나 네트워크 게임이 HDD를 쓸 수 있게 합니다. 온라인: UDPFS 게임은 온라인 플레이도 할 수 있습니다. masoodskio의 Neutrino가 필요하며, 다른 버전에서는 오류로 중지됩니다."
+  LETTER_MENU_STAYS: "글자 메뉴 열린 채로 유지"
+  HINT_LETTER_MENU_STAYS: "L1, R1, 왼쪽 또는 오른쪽으로 글자를 선택합니다. 확인으로 이동합니다. 취소로 메뉴를 닫습니다."
+  LETTER_MENU_SPEED: "글자 메뉴 속도"
+  HINT_LETTER_MENU_SPEED: "버튼을 누르고 있을 때 1초에 넘어가는 글자 수."
+  HINT_IP_ADDR_TYPE_ALL: "고정은 아래 주소를 쓰고, DHCP는 공유기에 묻습니다."
+  UDP_NO_DHCP: "공유기가 PS2에 주소를 주지 않았습니다 (DHCP). 저장된 주소를 씁니다:"

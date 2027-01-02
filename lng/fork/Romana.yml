@@ -811,7 +811,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Prefix pune "RA " înainte de nume. Sufix pune " [RA]" după. Ambele păstrează ordinea alfabetică.
   HINT_SMB_PORT: 'Portul SMB al PC-ului. Windows, Samba și un NAS folosesc 445. PS2 Servers: portul afișat pe cardul său. Selectează-l, apoi apasă Triunghi pentru a scrie numărul.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Lansarea DVR își alege propriul backend. Elimină -bsd= și -bsdfs= din argumentele Neutrino globale și per joc.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nu urmărește realizările pentru jocurile HDD (HD Loader). Lansare fără realizări. Nucleul OPL le urmărește.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino nu urmărește realizările pentru jocurile HDD (HD Loader), SMB, NFS. Lansare fără realizări. Nucleul OPL le urmărește.
   MMCE_GAMEID_CARD_WAIT: MMCE pregătește Memory Card-ul acestui joc (%d s). Jocul pornește când e gata; START îl pornește acum.
   POPS_FILES_MISSING: 'POPSTARTER are nevoie de fișierele POPS de la Sony și acestea lipsesc: %s (în %s%s). Fără ele jocul afișează un ecran negru. Lansezi oricum?'
   SORT_AZ: De la A la Z
@@ -1220,9 +1220,21 @@ translations:
   EMBER_SHADING_24D: "24 biți (întunecat)"
   EMBER_MEMORY_CARD: "Carduri de memorie Ember"
   HINT_EMBER_MEMORY_CARD: "Unde salvează jocurile PS1. VMC: fișiere de card în dosarul jocului. PS2: salvările PS1 de pe cardurile tale PS2. PS1: carduri PS1 în sloturi. MMCE: cardul PS1 propriu al jocului pe un MMCE în modul PS2. Necesită Ember 0.81."
+  EMBER_MMCE_CARD: "Carduri de memorie Ember este setat pe MMCE. Nu funcționează pentru un joc aflat chiar pe MMCE. Alege VMC, PS1 sau PS2."
   EMBER_MENU: "Meniu Ember"
   HINT_EMBER_MENU: "Butoanele care deschid meniul Ember în joc. Pornit: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Dreapta, pentru un joc care folosește deja cealaltă combinație. Oprit: fără meniu, deci fără Exit Game."
   EMBER_EXIT_PATH: "Cale IGR Ember"
   HINT_EMBER_EXIT_PATH: "Ce pornește Exit Game din meniul Ember: calea completă a unui ELF, ca mc0:/APPS/RIPTOPL.ELF. Gol: browserul PS2. Pe cardurile de memorie contează literele mari și mici."
   EMBER_DEBUG: "Jurnal de pornire Ember"
   HINT_EMBER_DEBUG: "Pornit: Ember își arată jurnalul de pornire pe TV. Util când raportezi o problemă."
+  RENAME_UNSUPPORTED: "Acest joc nu poate fi redenumit de aici. Activează „Arată titlurile CFG în listele de jocuri” ca să îi dai un titlu în schimb."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Jocul nu a fost pornit: serverul UDPFS nu răspunde."
+  HINT_CFG_TITLES_RENAME: "Arată Titlul din CFG-ul fiecărui joc în locul numelui fișierului și sortează după el. Citește fiecare CFG când se reîmprospătează o listă, așa că listele se încarcă mai încet. Redenumire schimbă apoi titlul unui joc care are unul și numele fișierului pentru celelalte."
+  HINT_NARGS_DEV9_ONLINE: "Controlează ce vede jocul din DEV9 (HDD și rețea) în Neutrino v1.9.0-beta6+. Implicit: ascunde (sau partajează cu un HDD virtual). Partajare: permite unui joc de pe HDD intern să folosească rețeaua sau unui joc de rețea să folosească HDD-ul. Online: un joc UDPFS poate fi jucat și online; necesită Neutrino de la masoodskio, celelalte se opresc cu o eroare."
+  LETTER_MENU_STAYS: "Meniul de litere rămâne deschis"
+  HINT_LETTER_MENU_STAYS: "Folosește L1, R1, Stânga sau Dreapta pentru a alege o literă. „Bine” sare la ea. Anulare închide meniul."
+  LETTER_MENU_SPEED: "Viteza meniului de litere"
+  HINT_LETTER_MENU_SPEED: "Litere pe secundă cât ții apăsat un buton."
+  HINT_IP_ADDR_TYPE_ALL: "Static folosește adresa de mai jos; DHCP o cere routerului tău."
+  UDP_NO_DHCP: "Routerul tău nu i-a dat PS2 nicio adresă (DHCP). Se folosește adresa salvată:"

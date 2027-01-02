@@ -4,7 +4,7 @@ This repository uses one pinned **ps2build SDK** and three release channels:
 
 | Edition | Channel | Release compiler | Built-in theme |
 | --- | --- | --- | --- |
-| RiptOPL (GitHub Latest) | `rolling` | **LLVM/Clang** | Unified `<OPL>` multi-view theme |
+| RiptOPL (Rolling) | `rolling` | **LLVM/Clang** | Unified `<OPL>` multi-view theme |
 | [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) | `rolling-ra` | **GCC** | The same unified theme |
 | RiptOPLite and RiptOPLite RA | `rolling-lite` | **GCC** | The same unified theme |
 
@@ -42,8 +42,6 @@ python tools/assets.py fetch
 python tools/assets.py lang
 python tools/build_edition.py riptopl
 python tools/build_edition.py ra
-python tools/build_edition.py lite --device usb
-python tools/build_edition.py lite_ra --device usb
 python tools/build_edition.py lite --device CORE
 python tools/build_edition.py lite_ra --device NHXISM
 ```
@@ -70,9 +68,9 @@ but are rejected by release packaging.
 Pull requests build six representative modular configurations. Integration
 pushes and manual release workflow runs build the full matrix in batches of
 four configurations per runner. Each configuration produces packed and
-unpacked ELFs and PSUs. RA also produces ZIPs with the pinned runtime. The
-release preserves the existing `SHA256SUMS.txt` entries and adds the modular
-ELFs with an updater within the 32 KiB limit of installed loaders. The
+unpacked ELFs and PSUs. RA also produces ZIPs with the pinned runtime. Each release regenerates `SHA256SUMS.txt` with only the current modular
+ELFs that have Check for Updates (plus the revision-anchor ZIP) so it stays
+within the 32 KiB limit of installed loaders. The
 `SHA256SUMS-ALL.txt` download lists every asset, including offline Lite builds.
 
 For a standard full RiptOPL kit, download the official Neutrino
@@ -103,8 +101,9 @@ The two full channels each carry:
 
 `rolling` also publishes `RIPTOPL-VARIANTS.zip` (PADEMU0, DS5,
 extras and extras+DS5, plus each of them and the standard loader unpacked), `RIPTOPL-DEBUG.zip` (debug and diagnostic
-configurations), and `RIPTOPL-BUGREPORT.zip` (unpacked diag build). Debug and bug-report
-builds have no updater; every other loader updates to its own build, packed or unpacked.
+configurations), and `RIPTOPL-BUGREPORT.zip` (unpacked diag build). Debug (except `RIPTOPL-DEBUGUPDATER`), `dtl`, `ingamediag`, bug-report, and
+offline RiptOPLite builds (without `N`) have no updater; every other loader
+updates to its own build, packed or unpacked (`RIPTOPL-DEBUGUPDATER` ships packed only).
 `rolling-ra` publishes `RIPTOPL-RA-VARIANTS.zip`, including the
 supported PADEMU0 and unpacked RA loaders.
 

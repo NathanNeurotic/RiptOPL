@@ -519,12 +519,12 @@ int sysGetDiscID(char *hexDiscID)
         return -1;
 
     {
-        int detecting = 0;
-        while (sceCdGetDiskType() == SCECdDETCT && detecting++ < 50)
+        int type, detecting = 0;
+        while ((type = sceCdGetDiskType()) >= SCECdDETCT && type <= SCECdDETCTDVDD && detecting++ < 50)
             DelayThread(20 * 1000); // ~1 s cap, yields (issue #465: bound DETCT, preserve NODISC budget)
+        if (type == SCECdNODISC)
+            return -1;
     }
-    if (sceCdGetDiskType() == SCECdNODISC)
-        return -1;
 
     sceCdDiskReady(0);
     LOG("SYSTEM Disc drive is ready\n");
@@ -757,14 +757,14 @@ static int sysModeIsNetBlock(const char *mode_str)
 }
 
 // The console's address for the game: the one the menu last had, DHCP lease included, so a game started
-// from the PC keeps it (the launch takes lwIP down just before this). The network block chain has no DHCP:
-// with no such address it gets the static PS2 IP, netmask and gateway, the same ip= the menu passed it.
+// from the PC keeps it (the launch takes lwIP down just before this). With no such address the network
+// block chain gets the ip= the menu passed it.
 static void sysHandOffAddress(struct EECoreConfig_t *config, const char *mode_str, const u8 *ip, const u8 *netmask, const u8 *gateway)
 {
     if (sysModeIsNetBlock(mode_str) && (ip[0] | ip[1] | ip[2] | ip[3]) == 0) {
-        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", ps2_ip[0], ps2_ip[1], ps2_ip[2], ps2_ip[3]);
-        sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", ps2_netmask[0], ps2_netmask[1], ps2_netmask[2], ps2_netmask[3]);
-        sprintf(config->g_ps2_gateway, "%d.%d.%d.%d", ps2_gateway[0], ps2_gateway[1], ps2_gateway[2], ps2_gateway[3]);
+        sprintf(config->g_ps2_ip, "%d.%d.%d.%d", udp_ip[0], udp_ip[1], udp_ip[2], udp_ip[3]);
+        sprintf(config->g_ps2_netmask, "%d.%d.%d.%d", udp_netmask[0], udp_netmask[1], udp_netmask[2], udp_netmask[3]);
+        sprintf(config->g_ps2_gateway, "%d.%d.%d.%d", udp_gateway[0], udp_gateway[1], udp_gateway[2], udp_gateway[3]);
         return;
     }
     sprintf(config->g_ps2_ip, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
@@ -964,10 +964,12 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 
 #ifdef PADEMU
 #define PADEMU_ARG || gEnablePadEmu
+#define PADEMU_USB || (gEnablePadEmu && (gPadEmuSettings & 0xFF) != PADEMU_SOURCE_NET)
 #else
 #define PADEMU_ARG
+#define PADEMU_USB
 #endif
-    if ((modules & CORE_IRX_USB) PADEMU_ARG) {
+    if ((modules & CORE_IRX_USB) PADEMU_USB) {
         irxptr_tab[modcount].info = size_usbd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_USBD);
         irxptr_tab[modcount++].ptr = (void *)&usbd_irx;
     }
@@ -1094,8 +1096,8 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #ifdef PADEMU
     if (gEnablePadEmu) {
 #ifdef RETROACHIEVEMENTS
-        // The network gamepad: raudp's export 5 feeds it. ee_core still loads USBD for any pad
-        // emulator and the game's USBD stays faked, exactly as for the USB source.
+        // The network gamepad uses no USB (raudp's export 5 feeds it), so USBD is not packed or
+        // faked unless the game itself is on USB; ee_core's LoadOPLModule skips an unpacked module.
         if ((gPadEmuSettings & 0xFF) == PADEMU_SOURCE_NET) {
             irxptr_tab[modcount].info = size_net_pademu_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_PADEMU);
             irxptr_tab[modcount++].ptr = (void *)&net_pademu_irx;

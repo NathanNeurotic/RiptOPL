@@ -1094,6 +1094,14 @@ void MmceSource::launchCue(item_list_t *itemList, const char *cueName, config_se
         host::ui().msgBox(_l(_STR_EMBER_BAD_NAME), 0, NULL);
         return;
     }
+    // For now: Ember puts the MMCE into PS1 mode for the game's own card, where sd2psXtd has no file access.
+    int card = cueGetSetting(configSet, CONFIG_ITEM_EMBER_MEMORY_CARD, EMBER_MEMORY_CARD);
+    if (card <= 0) // nothing chosen for this game
+        card = gEmberSettings[EMBER_MEMORY_CARD];
+    if (card == EMBER_CARD_MMCE) {
+        host::ui().msgBox(_l(_STR_EMBER_MMCE_CARD), 0, NULL);
+        return;
+    }
 
     host::ui().renderTextScreen(_l(_STR_PLEASE_WAIT));
 
@@ -1341,7 +1349,7 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(slot->prefix, game->startup);
     if (!coreLoader)
-        sbSettleNetPad(configSet, &settings->common, 1);
+        sbSettleNetPad(configSet, 1);
 #endif
     if ((result = sbLoadCheats(slot->prefix, game->startup, configSet)) < 0) {
         if (!sbCheatsMissingContinue(&settings->common, result)) {

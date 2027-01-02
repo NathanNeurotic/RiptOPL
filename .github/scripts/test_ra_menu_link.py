@@ -17,6 +17,7 @@ body = source[source.index("\n", source.index("#include <fileXio_rpc.h>")):sourc
 
 harness = r'''
 #include <cassert>
+#include <cstdarg>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -33,17 +34,27 @@ harness = r'''
 typedef uint8_t u8;
 typedef uint32_t u32;
 #define LOG(...) ((void)0)
+static std::vector<std::string> diagLines;
+static void diagLog(const char *fmt, ...)
+{
+    char buf[128];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    diagLines.push_back(buf);
+}
 enum { NET_PROTO_OFF, NET_PROTO_SMB, NET_PROTO_UDPFS, NET_PROTO_UDPFSBD, NET_PROTO_UDPBD };
 enum { NET_BOOT_UDPBD, NET_BOOT_UDPFS };
 enum { RA_MODE_XERABORA, RA_MODE_CADUCEUS };
-enum { _STR_RA_SUPPORTED, _STR_RA_ACHIEVEMENTS_FULL, _STR_RA_ACHIEVEMENTS, _STR_RA_WL_NOT_SAVED,
+enum { _STR_RA_SUPPORTED, _STR_RA_ACHIEVEMENTS_FULL, _STR_RA_ACHIEVEMENTS, _STR_RA_WL_NOT_SAVED, _STR_RA_DISC_ENABLE,
        _STR_RA_NO_LINK_UNTRACKED, _STR_CAD_UNTRACKED, _STR_RA_NET_BUSY, _STR_RA_UDPFS_LOAD_FIRST,
        _STR_RA_NET_BUSY2, _STR_RA_NO_SOCKET, _STR_RA_NO_SOCKET2, _STR_RA_NO_IP, _STR_RA_NO_IP2,
        _STR_RA_CADUCEUS_OFFLINE, _STR_RA_TEST_NO_ANSWER, _STR_RA_CADUCEUS_SIGN_IN,
        _STR_RA_TEST_NO_ANSWER2, _STR_RA_TEST_FOUND, _STR_RA_TEST_FOUND2 };
 static const char *_l(int id)
 {
-    static const char *text[] = {"supported", "%d %d %d", "%d achievements", "NOT SAVED", "no link",
+    static const char *text[] = {"supported", "%d %d %d", "%d achievements", "NOT SAVED", "ENABLE", "no link",
                                  "cad untracked", "busy", "LOAD FIRST", "busy2", "nosock", "nosock2",
                                  "noip", "noip2", "OFFLINE", "no answer", "SIGN IN", "Console%s.",
                                  "found%s%s %s", "%u ms%s"};
@@ -51,6 +62,7 @@ static const char *_l(int id)
 }
 static int gNetworkProtocol, gRAMode, gRATelemetry = 1, ps2_ip_use_dhcp;
 static int gRAHostIp[4], pc_ip[4], ps2_ip[4] = {192, 168, 1, 10};
+static const int *udp_ip = ps2_ip;
 static int udpbdLoaded, udpfsLoaded, bdmNetProto = NET_BOOT_UDPBD, ethInits, warnings, lastWarning = -1, watchCount, cleared;
 static int bdmIsUDPBDLoaded() { return udpbdLoaded; }
 static int bdmGetLoadedNetProtocol() { return bdmNetProto; }
@@ -227,7 +239,7 @@ static Ranet client;
 static char info[64], info2[64];
 static void reset()
 {
-    sent.clear(); pending.clear(); respond = xerabora; serverIp = PC;
+    sent.clear(); pending.clear(); diagLines.clear(); respond = xerabora; serverIp = PC;
     gRAMode = RA_MODE_XERABORA; memset(gRAHostIp, 0, sizeof(gRAHostIp));
     pc_ip[0] = 192; pc_ip[1] = 168; pc_ip[2] = 1; pc_ip[3] = 20;
     gNetworkProtocol = NET_PROTO_SMB; udpbdLoaded = udpfsLoaded = 0; bdmNetProto = NET_BOOT_UDPBD; mstackVersion = -19; mstackGetIp = 4;
@@ -309,6 +321,10 @@ int main()
     /* A short write is removed and reported; the PC still confirmed the game. */
     reset(); writeShort = 1;
     assert(check() == 0 && unlinked == 2 && !strcmp(info2, "NOT SAVED"));
+    /* With telemetry off a game with a saved list starts untracked, and the answer says so. */
+    reset(); gRATelemetry = 0;
+    assert(check() == 0 && opens == 2 && !strcmp(info, "Game") && !strcmp(info2, "ENABLE"));
+    gRATelemetry = 1;
 
     /* Launch: a busy NIC or a Caduceus session that is not ready drops the telemetry. */
     reset(); watchCount = 1; tcpipReady = ethInitMakesReady = 0; ethInitResult = -1;
@@ -401,8 +417,11 @@ int main()
     fakeClockMs = 1200;
     padMenuTake("RAJ1 0000000a 4000 80808080", 27); /* older seq rejected, gPadSeen unchanged */
     assert(gPadSeq == 11 && gPadSeen == 1000 && raNetPadMenuButtons() == 0);
-    padMenuTake("RAJ1 0000000b 4000 80808080", 27); /* duplicate seq rejected */
-    assert(gPadSeen == 1000 && raNetPadMenuButtons() == 0);
+    padMenuTake("RAJ1 0000000c 4000 80808080", 27); /* held button pressed */
+    assert(gPadSeq == 12 && gPadSeen == 1200 && raNetPadMenuButtons() == 0x4000);
+    fakeClockMs = 1400;
+    padMenuTake("RAJ1 0000000c 4000 80808080", 27); /* identical repeated seq refreshes freshness */
+    assert(gPadSeq == 12 && gPadSeen == 1400 && raNetPadMenuButtons() == 0x4000);
     padMenuTake("RAJ1 7fffffff 4000 80808080", 27);
     padMenuTake("RAJ1 80000000 4000 80808080", 27);
     padMenuTake("RAJ1 ffffffff 4000 80808080", 27);
@@ -410,7 +429,7 @@ int main()
     assert(gPadSeq == 0 && raNetPadMenuButtons() == 0);
     padMenuTake("RAJ1 ffffffff 4000 80808080", 27); /* pre-wrap older rejected */
     assert(gPadSeq == 0);
-    fakeClockMs = 1200 + RA_PAD_FRESH_MS + 1;
+    fakeClockMs = 1400 + RA_PAD_FRESH_MS + 1;
     padMenuTake("RAJ1 00000001 4000 80808080", 27); /* past 500 ms freshness: remounted PAD tab accepted */
     assert(gPadSeq == 1 && raNetPadMenuButtons() == 0x4000);
 
@@ -544,6 +563,12 @@ int main()
         assert(gPadHold == 0);
         gPadThread = -1;
     }
+
+    /* An mstack: error is written down, once for a request and not for each of its attempts. */
+    reset(); gNetworkProtocol = NET_PROTO_UDPFS; udpfsLoaded = 1; mstackVersion = 1; mstackGetIp = 4;
+    respond = [](const Packet &) -> std::vector<Packet> { return {}; };
+    assert(check() < 0);
+    assert(diagLines.size() == 1 && diagLines[0].find("-116") != std::string::npos);
 
     puts("PASS: RA menu link: verified peers, explicit host, Caduceus session, mstack:, NIC reservation, launch, RAL1/RAL2 and link test");
     return 0;

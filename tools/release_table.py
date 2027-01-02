@@ -41,7 +41,7 @@ OTHER = (
      "if you use a translation, replace your LNG folder with this one when menu text looks wrong."),
     (r"RIPTOPL(-RA|-LITE)?-src\.zip", "The exact source code of this build."),
     (r"BUILD-MANIFEST(-RA|-LITE)?\.json", "How it was built: commit, SDK, compiler and every file's hash."),
-    (r"LICENSE-USMB2(-RA|-LITE)?\.txt", "usmb2 licence (MIT): every loader embeds usmb2 by Ronnie Sahlberg."),
+    (r"LICENSE-USMB2(-RA|-LITE)?\.txt", "usmb2 licence (MIT): full builds and network-enabled RiptOPLite builds embed usmb2 by Ronnie Sahlberg."),
     (r"LICENSE-MBEDTLS(-RA|-LITE)?\.txt", "Mbed TLS licence (Apache-2.0)."),
     (r"SHA256SUMS\.txt", "SHA-256 index read by Check for Updates."),
     (r"SHA256SUMS-ALL\.txt", "SHA-256 of every package, including offline modular builds."),

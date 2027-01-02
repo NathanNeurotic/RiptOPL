@@ -669,7 +669,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Prefiks stavlja "RA " ispred naziva. Sufiks stavlja " [RA]" iza njega. Oba zadržavaju abecedni redosled.
   HINT_SMB_PORT: 'SMB port računara. Windows, Samba i NAS koriste 445. PS2 Servers: port koji prikazuje njegova kartica. Izaberite ga, zatim pritisnite Trougao da unesete broj.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVR pokretanje bira sopstveni pozadinski sistem. Uklonite -bsd= i -bsdfs= iz globalnih argumenata Neutrina i argumenata po igri.
-  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne prati dostignuća za HDD (HD Loader) igre. Pokretanje bez dostignuća. OPL jezgro ih prati.
+  RA_NEUTRINO_HDL_UNTRACKED: Neutrino ne prati dostignuća za HDD (HD Loader), SMB, NFS igre. Pokretanje bez dostignuća. OPL jezgro ih prati.
   MMCE_GAMEID_CARD_WAIT: MMCE priprema memorijsku karticu ove igre (%d s). Igra se pokreće kada završi; START je pokreće odmah.
   POPS_FILES_MISSING: 'POPSTARTER-u trebaju Sonijeve POPS datoteke, a ove nedostaju: %s (u %s%s). Bez njih igra prikazuje crni ekran. Ipak pokrenuti?'
   SORT_AZ: Od A do Ž
@@ -1078,9 +1078,21 @@ translations:
   EMBER_SHADING_24D: "24-bitno (tamno)"
   EMBER_MEMORY_CARD: "Ember memorijske kartice"
   HINT_EMBER_MEMORY_CARD: "Gde PS1 igre čuvaju. VMC: fajlovi kartica u folderu igre. PS2: PS1 pozicije na tvojim PS2 karticama. PS1: PS1 kartice u slotovima. MMCE: sopstvena PS1 kartica igre na MMCE-u u PS2 režimu. Treba Ember 0.81."
+  EMBER_MMCE_CARD: "Ember memorijske kartice su podešene na MMCE. To ne radi za igru koja je na samom MMCE-u. Izaberite VMC, PS1 ili PS2."
   EMBER_MENU: "Ember meni"
   HINT_EMBER_MENU: "Dugmad koja u igri otvaraju Emberov meni. Uklj.: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Desno, za igru koja sama koristi drugu kombinaciju. Isklj.: nema menija, pa ni Exit Game."
   EMBER_EXIT_PATH: "Ember IGR putanja"
   HINT_EMBER_EXIT_PATH: "Šta pokreće Exit Game u Emberovom meniju: puna putanja ELF-a, npr. mc0:/APPS/RIPTOPL.ELF. Prazno: PS2 pregledač. Na memorijskim karticama razlikuju se velika i mala slova."
   EMBER_DEBUG: "Ember zapis pokretanja"
   HINT_EMBER_DEBUG: "Uklj.: Ember prikazuje zapis pokretanja na TV-u. Korisno kad prijavljuješ problem."
+  RENAME_UNSUPPORTED: "Ova igra ne može da se preimenuje odavde. Uključite Prikaži CFG naslove u listama igara da biste joj umesto toga dali naslov."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Igra nije pokrenuta: server UDPFS ne odgovara."
+  HINT_CFG_TITLES_RENAME: "Prikazuje naslov iz CFG-a svake igre umesto imena datoteke i ređa po njemu. Čita svaki CFG kada se lista osvežava, pa se liste sporije učitavaju. Preimenuj tada menja naslov igre koja ga ima, a ime datoteke ostalih."
+  HINT_NARGS_DEV9_ONLINE: "Upravlja šta igra vidi od DEV9 (HDD i mreža) u Neutrino v1.9.0-beta6+. Podrazumevano: sakrij (ili podeli sa virtualnim HDD-om). Podeli: dozvoljava internoj HDD igri korišćenje mreže ili mrežnoj igri korišćenje HDD-a. Online: UDPFS igra može i da igra online; potreban je masoodskio Neutrino, ostali se zaustavljaju sa greškom."
+  LETTER_MENU_STAYS: "Meni slova otvoren"
+  HINT_LETTER_MENU_STAYS: "Koristite L1, R1, Levo ili Desno da izaberete slovo. Potvrda skače na njega. Otkaži zatvara meni."
+  LETTER_MENU_SPEED: "Brzina menija slova"
+  HINT_LETTER_MENU_SPEED: "Slova u sekundi dok držite dugme."
+  HINT_IP_ADDR_TYPE_ALL: "Statička koristi adresu ispod; DHCP pita vaš ruter."
+  UDP_NO_DHCP: "Vaš ruter nije dao adresu konzoli PS2 (DHCP). Koristi se sačuvana adresa:"

@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,13 @@ NEUTRINO_COMPANIONS = ROOT / "ship/neutrino"
 # Every RiptOPL ELF embeds the smb2man driver over usmb2 (MIT), so its licence text travels
 # with every kit, bundle and standalone loader download, the way the RA kit carries mbedTLS's.
 USMB2_LICENCE = ROOT / "modules/network/smb2man/usmb2/LICENSE"
+
+
+def kit_readme(text, commit):
+    """The kit has no docs folder: the README's links into the repository go to GitHub there."""
+    repository = "https://github.com/NathanNeurotic/RiptOPL/%s/" + commit + "/"
+    text = re.sub(r'!\[[^\]]*\]\((?!https?:)|src="(?!https?:)', lambda found: found[0] + repository % "raw", text)
+    return re.sub(r"\]\((?!https?:|#|LICENSE\)|CREDITS\))", lambda found: found[0] + repository % "blob", text)
 
 
 def validate_neutrino_ilink_pair(destination):
@@ -139,7 +147,7 @@ def stage_udpfsbd_config(destination):
     """Install config/bsd-udpfsbd.toml matching the bundled Neutrino's DEV9 schema.
 
     Neutrino >= v1.9.0-beta6 removed i_dev9_hidden.toml in favour of dev9_use = "net";
-    the pinned RA runtime (v1.8.0-based) still uses i_dev9_hidden.
+    an older pinned RA runtime still uses i_dev9_hidden.
     """
     text = (ROOT / "ship/neutrino/bsd-udpfsbd.toml").read_text(encoding="utf-8")
     config = destination / "config"
@@ -203,6 +211,8 @@ def stage_orbit(archive, destination, pin):
             raise ValueError(f"missing ORBIT runtime entry: {name}")
     if b"-ra=<file>" not in payload["neutrino.elf"]:
         raise ValueError("ORBIT loader lacks the expected RA handoff")
+    if payload.get("version.txt", b"").decode().strip() != pin["neutrino"]:
+        raise ValueError("ORBIT runtime is not built on the pinned Neutrino " + pin["neutrino"])
     for name, data in payload.items():
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -218,12 +228,12 @@ def stage_orbit(archive, destination, pin):
     (destination / "RA-EDITION-NEUTRINO.txt").write_text(
         "THIS neutrino/ FOLDER BELONGS TO THE RIPTOPL RETROACHIEVEMENTS EDITION.\n"
         "\n"
-        f"It is NULD's (formerly ORBIT) RA-Neutrino {pin['tag']}: Neutrino v1.8.0 with the achievement agent\n"
+        f"It is NULD's (formerly ORBIT) RA-Neutrino {pin['tag']}: Neutrino {pin['neutrino']} with the achievement agent\n"
         "(raagent.irx) adapted by RiptOPL for RAI1 and the original NULD i.LINK pair. It is NOT the standard RiptOPL Neutrino:\n"
         "keep this folder with the RA loader (APPS/APP_RIPTOPL-RA) and the standard one with the standard loader.\n"
         "\n"
         "Every Neutrino launch in the RA edition uses this runtime, so upstream changes made\n"
-        "after Neutrino v1.8.0 (including Neutrino cheats) are not available here.\n"
+        f"after Neutrino {pin['neutrino']} are not available here. {pin.get('note', '')}\n"
         "\n"
         f"NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}: https://github.com/{pin['repository']}/releases/tag/{pin['tag']}\n", encoding="utf-8")
 
@@ -233,7 +243,7 @@ LANGS_README = """RiptOPL translations
 The loader has English built in. To use another language, copy that language's folder contents --
 the lang_*.lng file and, when there is one, its font_*.ttf or font_*.otf -- to the folder RIPTOPL.ELF
 runs from, or to an LNG folder beside it. Do not rename the files. Then pick the language under
-Settings > Language and save your settings. Every edition reads the same files.
+Settings > System > Language and save your settings. Every edition reads the same files.
 """
 
 
@@ -359,8 +369,10 @@ def package(edition, neutrino_archive, orbit_archive=None, compiler=None):
             description="C++ ps2build migration; " + options["title"])
         app.stage(args)
         manifest["neutrino_archive"] = {"filename": neutrino_archive.name, "sha256": hashlib.sha256(neutrino_archive.read_bytes()).hexdigest()}
-        for name in ("LICENSE", "CREDITS", "README.md"):
+        for name in ("LICENSE", "CREDITS"):
             shutil.copyfile(ROOT / name, kit / name)
+        (kit / "README.md").write_text(
+            kit_readme((ROOT / "README.md").read_text(encoding="utf-8"), manifest["source_commit"]), encoding="utf-8", newline="\n")
         # The RA ELF, and every ELF with Check for Updates, links mbedTLS (Apache-2.0): its licence travels with it.
         mbedtls = options["ra"] or update_channel(edition, "standard", compiler) is not None
         if mbedtls:

@@ -227,11 +227,12 @@ static int syncedIn(const char *want)
 
 #ifdef RETROACHIEVEMENTS
 /* The in-game reset's arguments of one launch, typed ones included: the preflight, then the real handoff. */
+static const char *resetPath = "mass0:/DVD/Game.iso", *resetElf = "mc0:/NEUTRINO/neutrino.elf";
 static int reset(const char *driver, int modes, const char *game, const char *want)
 {
     char got[sizeof(lastArgs)] = "";
-    int result = sysNeutrinoArgsPreflight(driver, "mass0:/DVD/Game.iso", "SLUS_123.45", modes, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL);
-    sysRunNeutrinoLaunch(driver, "mass0:/DVD/Game.iso", "SLUS_123.45", modes, 0, "mc0:/NEUTRINO/neutrino.elf", game, 0, 0, 0, 0, NULL, 0);
+    int result = sysNeutrinoArgsPreflight(driver, resetPath, "SLUS_123.45", modes, 0, resetElf, game, 0, 0, 0, 0, NULL);
+    sysRunNeutrinoLaunch(driver, resetPath, "SLUS_123.45", modes, 0, resetElf, game, 0, 0, 0, 0, NULL, 0);
     for (int i = 0; i < lastArgc; i++)
         if (!strncmp(lastArgs[i], "-igr", 4) || !strncmp(lastArgs[i], "-ra=", 4))
             snprintf(got + strlen(got), sizeof(got) - strlen(got), "%s ", lastArgs[i]);
@@ -527,7 +528,7 @@ int main(void)
 #ifdef RETROACHIEVEMENTS
     /* RA (sysNeutrinoHandRA): -cfg=ript-ra and -ra= follow the user's options and precede --b, and
        only the game the handoff was written for gets them. */
-    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mass0:/neutrino/config/ript-ra.wl");
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=config/ript-ra.wl");
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");
     snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "-a --b tail");
     if (sysRunNeutrinoLaunch("usb", "mass0:/DVD/a.iso", "SLUS_123.45", 0, 0,
@@ -566,7 +567,7 @@ int main(void)
     }
     fill[fits * 3] = '\0';
     snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", fill);
-    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mass0:/neutrino/config/ript-ra.wl");
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=config/ript-ra.wl");
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");
     raWarnings = 0;
     int pre = sysNeutrinoArgsPreflight("usb", "mass0:/DVD/a.iso", "SLUS_123.45", 0, 0,
@@ -581,7 +582,7 @@ int main(void)
 
     /* Over budget without them too: refused with the overflow warning alone, not "launching untracked". */
     snprintf(gNeutrinoArgs, sizeof(gNeutrinoArgs), "%s", many);
-    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=mass0:/neutrino/config/ript-ra.wl");
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=config/ript-ra.wl");
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");
     raWarnings = 0;
     lastWarning = 0;
@@ -615,6 +616,11 @@ int main(void)
     snprintf(sysNeutrinoRAStartup, sizeof(sysNeutrinoRAStartup), "SLUS_123.45");
     raWarnings = 0;
     failures += reset("usb", 0, "-a -b -c", "-ra=mc0:/a.wl ") + (raWarnings != 0);
+    /* Both fit with everything on UDPFS and a game name of usual length. */
+    resetPath = "udpfs:/DVD/Jackie Chan Adventures.iso";
+    resetElf = "udpfs:/NEUTRINO/neutrino.elf";
+    snprintf(sysNeutrinoRAArg, sizeof(sysNeutrinoRAArg), "-ra=config/ript-ra.wl");
+    failures += reset("udpfs", 0, "", "-igr=3849 -igrexit=rom0:OSDSYS -igroff=3846 -ra=config/ript-ra.wl ");
 #endif
     return failures ? 1 : 0;
 }

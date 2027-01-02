@@ -33,11 +33,11 @@ DEVICES = {
     "smb": {"title": "SMB", "define": "RIPTOPLITE_SMB",
             "keep": ("nbns", "smbman_ra", "smb2man", "smb_cdvdman", "smb2_cdvdman", "smb_mcemu", "smbinit",
                      "SMSTCPIP", "smap_ingame")},
-    "udpbd": {"title": "UDPBD", "define": "RIPTOPLITE_UDPBD", "keep": BDM_GAME + ("smap_udpbd", "bdm_udp_cdvdman")},
+    "udpbd": {"title": "UDPBD", "define": "RIPTOPLITE_UDPBD", "keep": BDM_GAME + ("smap_udpbd", "udp_dhcp", "bdm_udp_cdvdman")},
     # Both UDPFS accesses: Files (udpfs_ioman/fhi + udpfs_cdvdman) and IMG (udpfs_bd on BDM). The Files
     # launch borrows smb_cdvdman's buffer to prepare the game (udpfssupport.cpp), so it stays too.
     "udpfs": {"title": "UDPFS", "define": "RIPTOPLITE_UDPFS",
-              "keep": BDM_GAME + ("udpfs_smap", "udpfs_ministack", "udpfs_bd", "udpfs_ioman", "udpfs_fhi",
+              "keep": BDM_GAME + ("udp_dhcp", "udpfs_smap", "udpfs_ministack", "udpfs_bd", "udpfs_ioman", "udpfs_fhi",
                                   "smap_inet", "smap_eenet",
                                   "udpfs_cdvdman", "bdm_udp_cdvdman", "smb_cdvdman")},
     # MMCE's modules are in every build; this one adds the MMCE games page.

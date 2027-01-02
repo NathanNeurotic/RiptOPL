@@ -33,7 +33,6 @@ Settings row, the page it is on and the key it is saved under, see
 | Ember Export | Empty (Ember games come from the NFS Export) | Settings → Network, while Protocol is NFS |
 | Ember Share | Empty (Ember games come from the Share) | Settings → Network, while Protocol is SMB |
 | Create VMC on First Launch | Off | Settings → PS2 Games → Starting |
-| All Games List | Off | Settings → Library → Lists |
 | Show Hidden Games | Off | Settings → Library → Lists |
 | Sort Games | A to Z (an out-of-range saved value also reads as A to Z) | Settings → Library → Lists |
 | Button Glyphs | White on a fresh install, so every screen's button pictures match. A saved choice, Theme included (the theme's own glyphs, or its `glyph_set` key), is kept | Settings → Theme & Artwork → Theme → Button Glyphs |

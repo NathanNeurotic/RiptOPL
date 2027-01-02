@@ -387,7 +387,7 @@ static void igrmCompose(const igrm_info_t *in, int sel, int armed)
 
     switch (id) {
         case IT_RESUME:
-            igrmInfo(I0_TEXT "BACK TO THE GAME\0" I2_DIM "L1+L2+R1+R2+SELECT+START\0" I3_DIM "OPENS THIS MENU AGAIN\0");
+            igrmInfo(I0_TEXT "BACK TO THE GAME\0" I2_DIM "THE SAME BUTTONS OPEN\0" I3_DIM "THIS MENU AGAIN\0");
             break;
         case IT_CHEATS:
             p = igrmNum(s, igrmCheatsOn(in->cheats));
@@ -962,19 +962,15 @@ static u32 igrmBpcOff(void)
 {
     u32 bpc;
 
-    ee_kmode_enter();
     asm volatile("sync.l\n\tmfbpc %0\n\tsync.p"
                  : "=r"(bpc));
     asm volatile("mtbpc %0\n\tsync.p" ::"r"(0x8000)); // BED: all breakpoints off
-    ee_kmode_exit();
     return bpc;
 }
 
 static void igrmBpcBack(u32 bpc)
 {
-    ee_kmode_enter();
     asm volatile("sync.l\n\tmtbpc %0\n\tsync.p" ::"r"(bpc));
-    ee_kmode_exit();
 }
 
 // The power button, read as the VBLANK handler reads it (that handler is held while the game is paused): the
@@ -984,6 +980,7 @@ static int igrmPowerButton(int *latched)
 {
     int pending, pressed;
 
+    DIntr(); // an interrupt hands the EE back in user mode, and some games keep sending them here (Black: 185 a second)
     ee_kmode_enter();
     pending = (*CDVD_R_NDIN & 0x20) && (*CDVD_R_POFF & 0x04);
     pressed = pending && !*latched;
@@ -992,6 +989,7 @@ static int igrmPowerButton(int *latched)
         *CDVD_R_SCMD = 0x1B; // cancel the power off, to catch a second press
     }
     ee_kmode_exit();
+    EIntr();
     *latched = pending;
     return pressed;
 }
@@ -1039,7 +1037,7 @@ int IGR_MenuRun(u16 (*buttons)(void))
     USE_LOCAL_EECORE_CONFIG;
     u32 raw[(112 + PW * 2 * 4 + 64) / 4]; // one line of the panel at its widest (the IGR thread's stack)
     u32 *pkt = (u32 *)(((u32)raw + 63) & ~63);
-    u32 d1chcr, d1madr, d1qwc, d1tadr, gameDone, t, firstT = 0, bpc, dctrl, mfd;
+    u32 d1chcr, d1madr, d1qwc, d1tadr, gameDone, t, firstT = 0, bpc, dctrl, mfd, perf;
     u16 held, now, pressed, ok, back;
     int sel = 0, armed = 0, result = IGR_MENU_RESUME, presses = 0, power = 1, powerLatched = 0;
     int page = 0, csel = 0, ctop = 0, full = 0, changed = 0, frameHeld;
@@ -1058,6 +1056,10 @@ int IGR_MenuRun(u16 (*buttons)(void))
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+    // The game's performance counter pauses with it. Some games run one (GT4, GTA, Maximo in its films), and with nobody
+    // to set it back its overflow, 7 s from zero, stops the console for good (IGR_StopDmaAndGs stops it too)
+    asm volatile("mfc0 %0, $25\n\tmtc0 $0, $25\n\tsync.p"
+                 : "=r"(perf));
     // frameHeld: 1 the game's frame, 2 the menu's own; 0 once igrmHoldSave found no copy of it to keep
     frameHeld = igrmFindFrame();
     if (!frameHeld)
@@ -1307,6 +1309,7 @@ done:
     // Write 1 clears a flag (the mask bits stay); the ones that were already there are not written
     *IGRM_D_STAT = gameDone ^ 0x4002;
     asm volatile("sync.l");
+    asm volatile("mtc0 %0, $25\n\tsync.p" ::"r"(perf));
     return result;
 }
 #endif

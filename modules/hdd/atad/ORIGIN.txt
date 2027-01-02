@@ -36,6 +36,10 @@ LOCAL CHANGES vs the pin (all marked /* FORK */ in src/ps2atad.c):
    words 117-118) is refused all sector I/O in ata_device_sector_io64, and its BDM device reports that
    size so BDM declines it (code 500 in the loader). 512e drives (4K physical, 512 logical) are
    unaffected, and so is any other content of those words: some SD card adapters leave text there (#870).
+10. The BDM device reports the drive's full 48-bit sector count (#993, reported by Rob1ts), as upstream
+   d4109e51 does. It used to stop at 0xffffffff, which only devinfo (APA) still does. Upstream also
+   reads IDENTIFY word 103; this does not, because no 48-bit count reaches it and an adapter's stray
+   text there would turn any drive into a 2 TiB one for APA. Pinned by test_storage_bounds_992_993.py.
 Changes 6-9 are pinned by .github/scripts/test_apa_table_safety.py.
 
 Also picked up from the pin (missing from BOTH pinned build containers): upstream ab3c5a883
@@ -43,7 +47,7 @@ Also picked up from the pin (missing from BOTH pinned build containers): upstrea
 workaround).
 
 RE-VENDOR: re-fetch src/ps2atad.c, src/imports.lst, src/irx_imports.h, src/exports.tab from the
-new pin, re-apply changes 1-4, 6, 8 and 9 (7 is upstream from f30f05eba on), update this file's pin line, `rm -rf obj/` before rebuilding.
+new pin, re-apply changes 1-4, 6 and 8-10 (7 is upstream from f30f05eba on), update this file's pin line, `rm -rf obj/` before rebuilding.
 NOT vendored: include/atad.h (the installed SDK's copy is used so xhdd and this module compile
 against the same header per container; stable since 2024-12).
 HDPro: hdpro_atad.irx remains the SDK prebuilt (its own latch unfixed; vendor separately only if

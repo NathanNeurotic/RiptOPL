@@ -40,3 +40,39 @@ print("PASS: POPStarter rows have the RA entries; Ember rows do not")
 ask = body(ranet, "int Ranet::askPc(")
 assert "_STR_RA_WL_NOT_SAVED" in ask and "- label: RA_WL_NOT_SAVED" in base
 print("PASS: an unsaved watch list is reported")
+
+# The trophy on a cover: drawn from a picture that has to be loaded with the theme's others.
+themes = (ROOT / "src/gfx/themes.cpp").read_text(encoding="utf-8")
+assert "thmLoadResource(&newT->textures[RA_MARK], RA_MARK," in body(themes, "static int thmLoad(")
+print("PASS: the trophy's picture is loaded")
+
+# Game patches menu offers UDPFS Files (which already runs RaPatchLaunch on the OPL core) plus local sources.
+import os, subprocess, tempfile
+bdm_h = (ROOT / "include/bdmsupport.h").read_text(encoding="utf-8")
+tracks_ra = body(bdm_h, "static inline int bdmModeTracksRA(")
+patch_src = body(menusys, "static bool menuPatchSource(")
+udpfs = (ROOT / "src/sources/udpfssupport.cpp").read_text(encoding="utf-8")
+assert "RaPatchLaunch patch(udpfsPrefix," in body(udpfs, "static void udpfsLaunchOplCore(")
+patch_prog = r'''
+#include <cassert>
+#include <cstdio>
+enum { BDM_MODE = 0, BDM_MODE_LAST = 7, ETH_MODE = 8, HDD_MODE = 9, MMCE_MODE = 10, MMCE_MODE1 = 11, HTTP_MODE = 12, UDPFS_MODE = 13 };
+static bool isMmceMode(int m) { return m == MMCE_MODE || m == MMCE_MODE1; }
+static int bdmModeIsPCCF(int m) { return m == 4; }
+static int bdmModeIsUDPBD(int m) { return m == 5; }
+''' + tracks_ra + patch_src + r'''
+int main() {
+    assert(menuPatchSource(UDPFS_MODE));
+    assert(menuPatchSource(HDD_MODE));
+    assert(menuPatchSource(MMCE_MODE) && menuPatchSource(MMCE_MODE1));
+    assert(menuPatchSource(0) && menuPatchSource(1) && menuPatchSource(2) && menuPatchSource(3));
+    assert(!menuPatchSource(4) && !menuPatchSource(5)); /* PCCF and UDPBD */
+    assert(!menuPatchSource(ETH_MODE) && !menuPatchSource(HTTP_MODE));
+    puts("PASS: menuPatchSource covers UDPFS_MODE and tracked local sources");
+}
+'''
+with tempfile.TemporaryDirectory(prefix="ra-patch-src-") as td:
+    cpp, exe = Path(td) / "p.cpp", Path(td) / "p"
+    cpp.write_text(patch_prog, encoding="utf-8")
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True)
+    subprocess.run([str(exe)], check=True, timeout=10)

@@ -1,6 +1,6 @@
 # CFG titles in game lists
 
-Enable **Show CFG Titles in Game Lists** in Interface settings to display each
+Enable **Show CFG Titles in Game Lists** under **Settings → Library → Lists** to display each
 game's `Title` from its per-game CFG. It is off by default. Save the setting to
 retain it across restarts (`cfg_titles_in_lists=1` in `settings_riptopl.cfg`).
 

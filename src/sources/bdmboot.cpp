@@ -111,6 +111,25 @@ static int bootElfProbe(int slot, void *ctx)
     return BdmBoot::elfOnSlot(slot, probe->tail, probe->elfName);
 }
 
+// The slot that holds the booted ELF when the one the launcher named does not. It numbered its own
+// devices: here the stick can have another number, and a second stick the old one. -1 when the named
+// slot holds the ELF, or when nothing proves another one.
+int BdmBoot::movedBootSlot(int slot, const char *tail, const char *elfName, u32 waitMs)
+{
+    BootElfProbe probe = {tail, elfName};
+    int asked = 0;
+
+    for (; !bootElfPresent(slot, tail, elfName); waitMs -= 100) {
+        int moved = bdmPickBootElfSlot(slot, MAX_BDM_DEVICES, bootElfProbe, &probe);
+
+        // Asked twice: the named stick's first read can fail, and the other one can hold a copy.
+        if ((moved >= 0 && asked++) || waitMs < 100)
+            return moved;
+        DelayThread(100 * 1000); // the other stick can still be mounting
+    }
+    return -1;
+}
+
 // Rewrite ONLY the device prefix of the boot dir, preserving the boot folder ("ata0:/APPS" ->
 // "mass1:/APPS"). tail points INTO bootDir, so compose into a local buffer before writing back.
 void BdmBoot::rewriteBootDir(char *bootDir, int bootDirSize, int slot, const char *tail)
@@ -237,7 +256,8 @@ int BdmBoot::resolveLiteralMassSlot(int slot, int *ioBdmType,
 //   - launch-binding identities (usb0:/ilink0:/sd0:/mx4sio0:/sdc0:/ata0:) -- device names with no
 //     filesystem OPL reads; remapped to the SAME device's massN: mount.
 //   - massN: -- an explicit filesystem slot. It is identified through THAT slot's driver/device ioctls
-//     after the required transport registers it; it is never renumbered by probing other devices.
+//     after the required transport registers it, and replaced only by the one slot that holds the
+//     booted ELF when it does not (see movedBootSlot).
 //   - mass: -- a legacy unspecified filesystem token, which has no literal slot and retains the
 //     broader boot-ELF proof below.
 // elfName (argv[0]'s basename; may be empty for a getcwd()-derived boot dir) anchors the verification:
@@ -292,34 +312,24 @@ int BdmBoot::resolveWithBudget(char *bootDir, int bootDirSize, const char *elfNa
         return -1;               // network block device: no local mount to resolve at config-load time
     }
 
-    // A numeric massN: names one filesystem slot. Do not use the boot ELF as a reason to scan
-    // MAX_BDM_DEVICES and potentially select a different device that happens to contain it...
+    // A numeric massN: names one filesystem slot, and it stays the home unless the ELF we run from is
+    // proof of another one: it is not on the named slot, and on exactly one other. Otherwise the stick
+    // that has this number now would give defaults and get the saves. Only while the home is still
+    // unidentified: once boot or a save has identified the slot (knownType), a stick pulled later must
+    // fail the save visibly rather than move the settings to a second drive with a copy of the ELF.
     if (isMass && unit >= 0) {
         int result = resolveLiteralMassSlot(unit, ioBdmType, initialBudgetMs, ataInitialBudgetMs,
                                             mx4sioExtraBudgetMs, expensiveExtraBudgetMs);
-        int unused;
+        const char *tail = strchr(bootDir, ':') + 1;
+        int moved = -1, movedType;
 
-        // ...unless that slot never mounted at all. The launcher numbered its own devices, and in a
-        // launcher that also had an exFAT HDD or a second drive up the stick it booted from is not
-        // necessarily mass0: here. Keeping an EMPTY slot read defaults and failed every save with
-        // FatFs's FR_NOT_ENABLED, shown as "(error 12)". A stick that holds the very ELF we run from
-        // is proof, so it is taken -- but only when exactly one slot holds it, never over a slot
-        // that did mount, and only while the home is still unidentified: once boot or a save has
-        // identified the slot (knownType), a stick pulled later must fail the save visibly rather
-        // than move the settings to a second drive that carries another copy of the ELF.
-        if (result < 0 && knownType == BDM_TYPE_UNKNOWN && elfName != NULL && elfName[0] != '\0' &&
-            !readLiteralMassIdentity(unit, &unused)) {
-            const char *tail = strchr(bootDir, ':') + 1;
-            BootElfProbe probe = {tail, elfName};
-            int slot = bdmPickBootElfSlot(unit, MAX_BDM_DEVICES, bootElfProbe, &probe);
-            int slotType;
-
-            if (slot >= 0 && readLiteralMassIdentity(slot, &slotType)) {
-                LOG("BOOT literal mass%d: never mounted; the booted ELF is on mass%d:\n", unit, slot);
-                *ioBdmType = slotType;
-                rewriteBootDir(bootDir, bootDirSize, slot, tail);
-                return 1;
-            }
+        if (knownType == BDM_TYPE_UNKNOWN && *ioBdmType != BDM_TYPE_UDPBD && elfName != NULL && elfName[0] != '\0')
+            moved = movedBootSlot(unit, tail, elfName, result > 0 ? initialBudgetMs : 0);
+        if (moved >= 0 && readLiteralMassIdentity(moved, &movedType)) {
+            LOG("BOOT mass%d: does not hold the booted ELF, mass%d: does\n", unit, moved);
+            *ioBdmType = movedType;
+            rewriteBootDir(bootDir, bootDirSize, moved, tail);
+            return 1;
         }
         return result;
     }

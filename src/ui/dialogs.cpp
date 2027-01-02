@@ -155,7 +155,7 @@ struct UIItem diaNetConfig[] = {
     // ---- IP address type ----
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_IP_ADDRESS_TYPE}}},
     {UI_SPACER},
-    {UI_ENUM, NETCFG_PS2_IP_ADDR_TYPE, 1, 1, _STR_HINT_IP_ADDR_TYPE, 0, 0, {.intvalue = {0, 0}}},
+    {UI_ENUM, NETCFG_PS2_IP_ADDR_TYPE, 1, 1, _STR_HINT_IP_ADDR_TYPE_ALL, 0, 0, {.intvalue = {0, 0}}},
     {UI_BREAK},
 
     // ---- IP address ----
@@ -2608,6 +2608,11 @@ struct UIItem diaControllerConfig[] = {
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_SCROLLING}}},
     {UI_SPACER},
     {UI_ENUM, UICFG_SCROLL, 1, 1, _STR_HINT_SCROLL, 0, 0, {.intvalue = {0, 0}}},
+    {UI_BREAK},
+
+    {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LETTER_MENU_SPEED}}},
+    {UI_SPACER},
+    {UI_INT, CFG_LETTER_MENU_SPEED, 1, 1, _STR_HINT_LETTER_MENU_SPEED, 0, 0, {.intvalue = {3, 3, 1, 20}}},
     {UI_BREAK},
 
     {UI_LABEL, 0, 1, 1, -1, -40, 0, {.label = {NULL, _STR_LETTER_MENU_STAYS}}},

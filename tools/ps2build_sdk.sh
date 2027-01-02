@@ -4,7 +4,8 @@
 #
 # With PS2BUILD_SDK_TOKEN the packages come from NathanNeurotic/old-ps2build-mirror, a private copy of the
 # ps2build releases, otherwise (or when that copy fails) from those releases. A file without its listed SHA-256
-# is refused.
+# is refused. "fixes", our corrected drivers, goes over the other packages. It is only in the private copy, so
+# without the token it is left out.
 set -eu
 
 llvm=0
@@ -27,6 +28,7 @@ check() {
 while read -r sum component version file; do
     [ "$sum" != '#' ] || continue
     [ "$component" != llvm-toolchain ] || [ "$llvm" = 1 ] || continue
+    [ "$component" != fixes ] || [ -n "${PS2BUILD_SDK_TOKEN:-}" ] || continue
     if [ -z "${PS2BUILD_SDK_TOKEN:-}" ] || ! GH_TOKEN=$PS2BUILD_SDK_TOKEN gh release download \
         "rel-ps2build-$component-$version" -R NathanNeurotic/old-ps2build-mirror -p "$file" -O "$work/$file" || ! check; then
         curl -sSfL --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 --speed-limit 1024 --speed-time 60 \

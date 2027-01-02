@@ -109,8 +109,8 @@ int _start(int argc, char *argv[])
         g_cfg.bytes + g_cfg.node_count * RA_NODE_PAIR_BYTES > RA_SNAP_MAX_BYTES)
         return MODULE_NO_RESIDENT_END; /* not written by OPL */
 
-    /* TODO: POPS may bring its own DEV9; whether ours then fails to load
-       or replaces it is not known. SMAP needs either one. */
+    /* POPStarter's driver for the internal drive may have loaded a DEV9 already.
+       SMAP works with either one (tried on an SCPH-39001). */
     start_buffer(RAPOPS_DEV9, 0, NULL);
     if (start_buffer(RAPOPS_SMSUTILS, 0, NULL) != MODULE_RESIDENT_END ||
         start_buffer(RAPOPS_SMSTCPIP, 0, NULL) != MODULE_RESIDENT_END ||

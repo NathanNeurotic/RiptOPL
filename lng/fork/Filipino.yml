@@ -792,7 +792,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: Ang Unlapi ay naglalagay ng "RA " bago ang pangalan. Ang Hulapi ay naglalagay ng " [RA]" pagkatapos nito. Parehong napapanatili ang alpabetikong ayos.
   HINT_SMB_PORT: 'Ang SMB port ng PC. Gumagamit ng 445 ang Windows, Samba at NAS. PS2 Servers: ang port na ipinapakita ng card nito. Piliin ito, saka pindutin ang Triangle para i-type ang numero.'
   NEUTRINO_DVR_BACKEND_OVERRIDE: Ang DVR launch ay pumipili ng sariling backend. Alisin ang -bsd= at -bsdfs= sa global at per-game na Neutrino argument.
-  RA_NEUTRINO_HDL_UNTRACKED: Hindi sinusubaybayan ng Neutrino ang achievements para sa HDD (HD Loader) na laro. Ilulunsad nang walang achievements. Sinusubaybayan ito ng OPL core.
+  RA_NEUTRINO_HDL_UNTRACKED: Hindi sinusubaybayan ng Neutrino ang achievements para sa HDD (HD Loader), SMB, NFS na laro. Ilulunsad nang walang achievements. Sinusubaybayan ito ng OPL core.
   MMCE_GAMEID_CARD_WAIT: Inihahanda ng MMCE ang memory card ng larong ito (%d s). Magsisimula ang laro kapag tapos na; sinisimulan ito agad ng START.
   POPS_FILES_MISSING: 'Kailangan ng POPSTARTER ang POPS files ng Sony at nawawala ang mga ito: %s (sa %s%s). Kung wala ang mga ito, itim na screen ang laro. Ilunsad pa rin?'
   SORT_AZ: A hanggang Z
@@ -1201,9 +1201,21 @@ translations:
   EMBER_SHADING_24D: "24-bit (madilim)"
   EMBER_MEMORY_CARD: "Mga memory card ng Ember"
   HINT_EMBER_MEMORY_CARD: "Kung saan nagse-save ang mga larong PS1. VMC: mga card file sa folder ng laro. PS2: ang mga PS1 save sa iyong PS2 memory card. PS1: mga PS1 memory card sa slot. MMCE: sariling PS1 card ng laro sa MMCE na nasa PS2 mode. Kailangan ang Ember 0.81."
+  EMBER_MMCE_CARD: "Nakatakda sa MMCE ang mga memory card ng Ember. Hindi iyon gagana para sa larong nasa MMCE mismo. Piliin ang VMC, PS1 o PS2."
   EMBER_MENU: "Ember menu"
   HINT_EMBER_MENU: "Mga button na nagbubukas ng menu ng Ember sa laro. Naka-on: L1+L2+R1+R2+SELECT+START. Alt (Ember 0.81): L2+R2+START+Kanan, para sa larong gumagamit ng iba. Naka-off: walang menu, kaya wala ring Exit Game."
   EMBER_EXIT_PATH: "Ember IGR path"
   HINT_EMBER_EXIT_PATH: "Kung ano ang sisimulan ng Exit Game sa menu ng Ember: ang buong path ng ELF, tulad ng mc0:/APPS/RIPTOPL.ELF. Walang laman: ang PS2 browser. Mahalaga ang malaki at maliit na titik sa memory card."
   EMBER_DEBUG: "Ember start-up log"
   HINT_EMBER_DEBUG: "Naka-on: ipinapakita ng Ember ang start-up log nito sa TV. Kapaki-pakinabang kapag nag-uulat ng problema."
+  RENAME_UNSUPPORTED: "Hindi mapapalitan ang pangalan ng larong ito dito. I-on ang Ipakita ang mga CFG title sa listahan ng laro para bigyan ito ng title sa halip."
+  NARGS_DEV9_ONLINE: "Online"
+  UDPFS_NO_ANSWER: "Hindi nasimulan ang laro: hindi sumasagot ang UDPFS server."
+  HINT_CFG_TITLES_RENAME: "Ipinapakita ang Title mula sa CFG ng bawat laro sa halip na ang pangalan ng file nito, at pinagsusunod-sunod ayon dito. Binabasa ang bawat CFG kapag nagre-refresh ang listahan, kaya mas mabagal mag-load. Kapag ginamit ang Palitan ang pangalan, pinapalitan nito ang title ng larong mayroon nito, at ang pangalan ng file ng iba."
+  HINT_NARGS_DEV9_ONLINE: "Kinokontrol kung ano ang nakikita ng laro sa DEV9 (HDD at network) sa Neutrino v1.9.0-beta6+. Default: itago (o ibahagi sa isang virtual HDD). Share: pinahihintulutan ang isang internal HDD game na gumamit ng network, o ang isang network game na gumamit ng HDD. Online: puwede ring maglaro online ang isang UDPFS na laro; kailangan ang Neutrino ni masoodskio, hihinto sa error ang iba."
+  LETTER_MENU_STAYS: "Menu ng Letra: Bukas"
+  HINT_LETTER_MENU_STAYS: "Gamitin ang L1, R1, Kaliwa o Kanan para pumili ng letra. Lumilipat dito ang Kumpirmahin. Isinasara ng Kanselahin ang menu."
+  LETTER_MENU_SPEED: "Bilis ng Menu ng Letra"
+  HINT_LETTER_MENU_SPEED: "Ilang letra bawat segundo habang hawak mo ang isang button."
+  HINT_IP_ADDR_TYPE_ALL: "Ginagamit ng Static ang address sa ibaba; nagtatanong ang DHCP sa iyong router."
+  UDP_NO_DHCP: "Walang ibinigay na address ang iyong router sa PS2 (DHCP). Ginagamit ang naka-save na address:"

@@ -1410,7 +1410,7 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     configGetStrCopy(configSet, CONFIG_ITEM_NEUTRINO_ARGS, neutrinoExtraArgs, sizeof(neutrinoExtraArgs));
     result = sysNeutrinoSmbPreflight(neutrinoPath, neutrinoExtraArgs, &smb, nfs ? nfsExport : NULL);
     if (result < 0) {
-        host::ui().warning(_l(result == -2 ? _STR_NEUTRINO_TOML_SYNC_FAILED : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), NEUTRINO_FALLBACK_WARNING);
+        host::ui().warning(_l(result == -2 ? limits : nfs ? _STR_NFS_NEUTRINO_UNSUPPORTED : _STR_NEUTRINO_SMB_UNSUPPORTED), NEUTRINO_FALLBACK_WARNING);
         return 0;
     }
     if (sysNeutrinoPreflight(driver, neutrinoPath, 0, NULL, -1) < 0)
@@ -1484,8 +1484,8 @@ static int ethTryNeutrino(item_list_t *itemList, base_game_info_t *game, config_
     if (sbNeutrinoHandCheats(game->startup, neutrinoPath, neutrinoExtraArgs) < 0)
         return 1;
 #ifdef RETROACHIEVEMENTS
-    // Not carried on SMB or NFS yet: the fhi module's ministack owns the adapter in the game. Disarm any earlier hand-over.
-    sysNeutrinoHandRA(NULL, NULL, NULL, 0, 0, NULL, NULL, NULL, 0, NULL);
+    if (!sbGameRAOff(configSet))
+        sbNeutrinoPrepareRA(gEthSupport.prefix(), game->startup, driver, neutrinoPath, neutrinoExtraArgs);
 #endif
     if (sysNeutrinoArgsPreflight(driver, partname, game->startup, compatmask, EnablePS2Logo, neutrinoPath, neutrinoExtraArgs, neutrinoVideo, neutrinoGsmComp, 0, -1, &neutrinoVmc) < 0)
         return 1;
@@ -1687,7 +1687,7 @@ void EthSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     // launch. Absent is normal -- the game is simply not tracked.
     if (!sbGameRAOff(configSet))
         sbLoadWatchList(gEthSupport.prefix(), game->startup);
-    sbSettleNetPad(configSet, (struct cdvdman_settings_common *)((u8 *)cdvdmanIrx + i), 0);
+    sbSettleNetPad(configSet, 0);
 #endif
     if ((result = sbLoadCheats(gEthSupport.prefix(), game->startup, configSet)) < 0) {
         // #265: let the user back out instead of sitting through the whole load. The helper does

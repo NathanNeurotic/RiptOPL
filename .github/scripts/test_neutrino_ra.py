@@ -34,6 +34,7 @@ functions = "\n".join([function(platform, s) for s in (
     "static int sysNeutrinoRADirOnNetwork(",
     "int sysNeutrinoRARuntime(",
     "static int sysNeutrinoRAWrite(",
+    "static bool sysNeutrinoHasConfig(",
     "int sysNeutrinoHandRA(",
 )] + [function(sources, "void sbNeutrinoPrepareRA(")])
 limit = re.search(r"^#define RA_ORBIT_SNAPSHOT_MAX .*$", sources, re.M).group(0)
@@ -59,9 +60,10 @@ static int sysNeutrinoRANetworkGame, sysNeutrinoRAHddGame;
 static void (*netDownSet)(void);
 static void ethDeinitModules(void){}
 static void sysNeutrinoSetRANetDown(void (*f)(void)){netDownSet=f;}
-static int gRATelemetry=1, gRAMode, gRAHostIp[4]={192,168,1,2}, ps2_ip[4]={192,168,1,10}, ps2_ip_use_dhcp;
+static int gRATelemetry=1, gRAMode, gRAHostIp[4]={192,168,1,2}, ps2_ip[4]={192,168,1,10};
+static const int *udp_ip=ps2_ip;
 static int count=2, bytes=5, warning, networkCalls, writes, missingMarker, failWrite, failClose, flat;
-static int nicBusy, sessionFail, noAtaNet; /* noAtaNet: the kit has no bsd-ata-net.toml */ /* a resident UDP transport; a Caduceus bridge reporting OFFLINE */
+static int nicBusy, sessionFail, noAtaNet, beta6; /* noAtaNet: the kit has no bsd-ata-net.toml. beta6: it has the dev9-*.toml of v1.9.0-beta6 instead */ /* a resident UDP transport; a Caduceus bridge reporting OFFLINE */
 static const char *marker="RiptOPL ORBIT RA handoff v1\nORBIT credits\n";
 static unsigned int entries[2]={RA_WATCH_PACK(0x100000,4),RA_WATCH_PACK(0x100004,1)};
 static char cfg[2048], watch[128], tomlPath[512], wlPath[512];
@@ -74,7 +76,8 @@ static int fake_open(const char *path,int flags,...) {
     }
     if (strstr(path,"ORBIT-RA.txt")) return missingMarker ? -1 : 1;
     if (flat && strstr(path,"system.toml")) return -1;
-    if (noAtaNet && strstr(path,"bsd-ata-net.toml")) return -1;
+    if ((noAtaNet || beta6) && strstr(path,"bsd-ata-net.toml")) return -1;
+    if (!beta6 && strstr(path,"dev9-share.toml")) return -1;
     return 2;
 }
 static int fake_read(int fd,void *out,int size) {
@@ -125,7 +128,7 @@ int main(void) {
     prepare("mmce", "-cfg=mine");
     assert(netDownSet==ethDeinitModules); /* the sources layer hands over the network shutdown */
     assert(sysNeutrinoRAArg[0]);assert(networkCalls==1 && writes==2 && !warning);
-    assert(!strcmp(sysNeutrinoRAArg,"-ra=mmce1:/neutrino/config/ript-ra.wl"));
+    assert(!strcmp(sysNeutrinoRAArg,"-ra=config/ript-ra.wl"));
     assert(!strcmp(wlPath,"mmce1:/neutrino/config/ript-ra.wl") && !strcmp(tomlPath,"mmce1:/neutrino/config/ript-ra.toml"));
     assert(strstr(cfg,"depends = [\"i_dev9_hidden\", \"mine\"]"));assert(strstr(cfg,"file = \"smap.irx\""));
     assert(strstr(cfg,"args = [\"ip=192.168.1.10\"]"));
@@ -146,7 +149,7 @@ int main(void) {
     assert(sysNeutrinoRAArg[0] && !strstr(cfg,"hash="));gRAMode=RA_MODE_XERABORA;
     prepare("udpfs", "-cfg=mine");assert(strstr(cfg,"depends = [\"mine\"]"));
     prepare("usb", "-cwd=mass1:/custom");
-    assert(!strcmp(sysNeutrinoRAArg,"-ra=mass1:/custom/config/ript-ra.wl"));
+    assert(!strcmp(sysNeutrinoRAArg,"-ra=config/ript-ra.wl"));
     strcpy(sysNeutrinoCheatArg,"-cfg=riptopl-cheats");strcpy(sysNeutrinoCheatStartup,"SLUS_123.45");
     prepare("usb", "-cfg=mine");assert(strstr(cfg,"\"riptopl-cheats\""));
     /* Cheats written for another game are not this launch's: depend on the user's config instead. */
@@ -156,7 +159,7 @@ int main(void) {
     /* Flat layout: no config/system.toml, so Neutrino reads its configs beside neutrino.elf. */
     flat=1;writes=networkCalls=warning=0;
     sbNeutrinoPrepareRA("mmce1:/Games/","SLUS_123.45","usb","mass0:/neutrino.elf","");
-    assert(!strcmp(sysNeutrinoRAArg,"-ra=mass0:/ript-ra.wl") && !strcmp(tomlPath,"mass0:/ript-ra.toml") && !warning);flat=0;
+    assert(!strcmp(sysNeutrinoRAArg,"-ra=ript-ra.wl") && !strcmp(wlPath,"mass0:/ript-ra.wl") && !strcmp(tomlPath,"mass0:/ript-ra.toml") && !warning);flat=0;
     bytes=RA_ORBIT_SNAPSHOT_MAX+1;prepare("usb", "");assert(!sysNeutrinoRAArg[0] && !writes && warning);
     bytes=RA_ORBIT_SNAPSHOT_MAX;prepare("usb", "");assert(sysNeutrinoRAArg[0] && !warning);bytes=5;
     /* A resident UDP transport owns the NIC: untracked with the notice, without raising the network. */
@@ -168,7 +171,13 @@ int main(void) {
     marker="not a supported runtime";prepare("usb", "");assert(!sysNeutrinoRAArg[0] && !writes && warning);
     marker="RiptOPL ORBIT RA handoff v12\n";prepare("usb", "");assert(!sysNeutrinoRAArg[0] && !writes && warning);
     marker="RiptOPL ORBIT RA handoff v1\n";prepare("usb", "");assert(sysNeutrinoRAArg[0]);
-    ps2_ip_use_dhcp=1;prepare("udpfs", "");assert(!sysNeutrinoRAArg[0] && !writes && !networkCalls && warning);ps2_ip_use_dhcp=0;
+    /* A network game keeps the address its driver has in the menu, with DHCP the one from the router. */
+    const int router[4]={192,168,0,42};udp_ip=router;
+    const char *drivers[]={"udpfs","udpfsbd","udpbd"};
+    for(const char *driver:drivers){
+        prepare(driver, "");assert(sysNeutrinoRAArg[0] && writes==2 && !networkCalls && !warning && strstr(cfg,"me=192.168.0.42"));
+    }
+    udp_ip=ps2_ip;
     failWrite=1;prepare("usb", "");assert(!sysNeutrinoRAArg[0] && warning);failWrite=0;
     failClose=1;prepare("usb", "");assert(!sysNeutrinoRAArg[0] && warning);failClose=0;
     prepare("usb", "-cwd=hdd0:");assert(!sysNeutrinoRAArg[0] && !writes && warning);
@@ -210,8 +219,11 @@ int main(void) {
     assert(sysNeutrinoRADirOnNetwork("udpfs:/neutrino.elf","-cwd=mass0:/neutrino"));
     assert(sysNeutrinoRADirOnNetwork("neutrino.elf",""));
     gRAMode=RA_MODE_XERABORA;count=2;
-    /* NULD parity: no achievements through Neutrino for HD Loader games, with its own notice. */
-    prepare("apa", "");assert(!sysNeutrinoRAArg[0] && !writes && !networkCalls && warning==1);
+    /* No achievements through Neutrino for HD Loader games (NULD parity), SMB and NFS, with their own notice. */
+    static const char *const untracked[] = {"apa", "smb", "nfs"};
+    for (const char *driver : untracked) {
+        prepare(driver, "");assert(!sysNeutrinoRAArg[0] && !writes && !networkCalls && warning==1);
+    }
     /* HDD (exFAT on ata): Neutrino's HDD-plus-network DEV9 and the game's network drivers faked. */
     prepare("ata", "");
     assert(sysNeutrinoRAArg[0] && sysNeutrinoRAHddGame && !warning && strstr(cfg,"depends = [\"i_dev9_ns\"]"));
@@ -227,6 +239,14 @@ int main(void) {
     prepare("usb", "-ata0=HDD/hdd0.img");assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame && strstr(cfg,"depends = [\"i_dev9_ns\"]") && strstr(cfg,"file = \"ENT_SMAP.IRX\""));
     prepare("usb", "-ata0=no");assert(strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));
     noAtaNet=1;prepare("ata", "-ata0=HDD/hdd0.img");assert(strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));noAtaNet=0;
+    /* Neutrino v1.9.0-beta6: its own names, and it chooses the DEV9 of an HDD game itself. The game's network drivers stay faked. */
+    beta6=1;prepare("ata", "");
+    assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame && !warning && strstr(cfg,"depends = []") && !strstr(cfg,"dev9"));
+    assert(strstr(cfg,"file = \"SMAP.IRX\"") && strstr(cfg,"file = \"ENT_SMAP.IRX\"") && strstr(cfg,"file = \"smap.irx\""));
+    prepare("ata", "-bsd=ata -cfg=mine");assert(strstr(cfg,"depends = [\"mine\"]") && strstr(cfg,"file = \"SMAP.IRX\""));
+    prepare("usb", "");assert(strstr(cfg,"depends = [\"dev9-hide\"]") && !strstr(cfg,"[[fake]]"));
+    prepare("usb", "-ata0=HDD/hdd0.img -cfg=mine");assert(strstr(cfg,"depends = [\"dev9-share\", \"mine\"]") && strstr(cfg,"file = \"ENT_SMAP.IRX\""));
+    prepare("udpfs", "");assert(strstr(cfg,"depends = []") && !strstr(cfg,"dev9"));beta6=0;
     /* Every other device keeps the hidden DEV9, as before. */
     prepare("usb", "");assert(sysNeutrinoRAArg[0] && !sysNeutrinoRAHddGame && strstr(cfg,"\"i_dev9_hidden\"") && !strstr(cfg,"[[fake]]"));
     puts("ORBIT handoff: device paths, network ownership, config/cheats, watch limits and failures passed");
@@ -242,12 +262,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert result.returncode == 0, result.stderr
     subprocess.run([str(exe)], check=True)
 
-for name in ("bdmlaunch.cpp", "mmcesupport.cpp", "hddsupport.cpp", "udpfssupport.cpp"):
+for name in ("bdmlaunch.cpp", "mmcesupport.cpp", "hddsupport.cpp", "udpfssupport.cpp", "ethsupport.cpp"):
     leg = (root / "src/sources" / name).read_text(encoding="utf-8")
     call = leg.index("sbNeutrinoPrepareRA(")
     assert leg.rfind("#ifdef RETROACHIEVEMENTS", 0, call) > leg.rfind("#endif", 0, call), name
     assert call < leg.index("sysNeutrinoArgsPreflight(") < leg.index("sysLaunchNeutrino("), name
-print("PASS: all four launch legs prepare RA before argument-budget validation and teardown")
+print("PASS: every launch leg prepares RA before argument-budget validation and teardown")
 
 # NULD parity (launcher.c launch(): ra_prepare, net_down(), then the loader): an RA launch releases the
 # menu's network stack right before the keep-IOP handoff; a launch without RA is untouched.

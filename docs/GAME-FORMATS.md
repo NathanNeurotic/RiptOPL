@@ -50,7 +50,7 @@ does not require a permanently extracted ISO beside the compressed image.
    Packaged releases bundle the optional dependencies. Source installations
    must provide them separately.
 4. Start UDPFS, configure RiptOPL's UDPFS source, refresh the game list and select
-   the virtual ISO. UDPFS game launches use Neutrino; install its required files.
+   the virtual ISO. UDPFS games run on either the built-in `<OPL>` core (the standard default) or Neutrino (the default for UDPFS in RetroAchievements editions); install the `neutrino/` folder when using Neutrino.
 
 If the required decoder is unavailable, Desktop/Core UDPFS leaves that format
 unadvertised. Check the server edition, Compression support panel and server
@@ -74,8 +74,8 @@ See the [HTTP reference](HTTP.md) for catalog, range and launch constraints.
 share or NFS export. Use ISO or native OPL ZSO as appropriate for the selected core. Sharing
 the folder alone does not make CHD or CSO playable.
 
-**UDPBD:** exports block-device contents. Select a supported disk/filesystem
-layout for Neutrino; it is not the same service as UDPFS virtual ISO streaming.
+**UDPBD:** exports block-device contents (a FAT/exFAT disk image) for the `<OPL>` core or
+Neutrino; it is not the same service as UDPFS virtual ISO streaming.
 
 **Read-only UDPBD/UDPFS IMG servers** (udpbd-vexfat, udpbd-server on a
 read-only image, PS2-Servers serving a folder or run with `--read-only`)

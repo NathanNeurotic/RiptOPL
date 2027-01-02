@@ -34,7 +34,9 @@ in `/home/runner/work/RiptOPL/RiptOPL`; the build folder (`--out-dir`) does not 
    --configuration <configuration> --toolchain <compiler>` with the manifest's values.
 4. Compare `sha256sum` of the new `dist/` ELF with the manifest's `elf_sha256`.
 
-Two inputs are not in the repository. A stable release sets `RIPTOPL_STABLE_VERSION` (its version,
+Three inputs are not in the repository. The published builds have our corrected drivers over the SDK
+(the package `fixes`, from a private copy of the packages): without it only the memory card driver of
+the menu differs, until ps2build has the correction too. A stable release sets `RIPTOPL_STABLE_VERSION` (its version,
 e.g. `1.3.0`); set it the same way. The published RetroAchievements editions embed the private
 xeRAbora build key (`RA_BUILD_KEY`), so only a build with that key reproduces them; pull-request
 builds have no key, and reproduce without one.

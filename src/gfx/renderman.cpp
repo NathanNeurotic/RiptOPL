@@ -178,9 +178,10 @@ static struct rm_mode rm_mode_table[NUM_RM_VMODES] = {
     {GS_MODE_NTSC,       16,  704,  480,  2, 4, GS_INTERLACED,    GS_FIELD, RM_ARATIO_4_3,  1,  1, 640, 480}, // NTSC@60Hz
     {GS_MODE_DTV_480P,   31,  704,  480,  2, 2, GS_NONINTERLACED, GS_FRAME, RM_ARATIO_4_3, 10, 11}, // DTV480P@60Hz
     {GS_MODE_DTV_576P,   31,  704,  576,  2, 2, GS_NONINTERLACED, GS_FRAME, RM_ARATIO_4_3, 12, 11}, // DTV576P@50Hz
-    // 16 bit color mode full screen, multi-pass (3 passes, HIRES)
-    {GS_MODE_DTV_720P,   31, 1280,  720,  3, 1, GS_NONINTERLACED, GS_FRAME, RM_ARATIO_16_9, 1,  1}, // HDTV720P@60Hz
-    {GS_MODE_DTV_1080I,  31, 1920, 1080,  3, 1, GS_INTERLACED,    GS_FRAME, RM_ARATIO_16_9, 1,  1}, // HDTV1080I@60Hz
+    // 16 bit color mode full screen, multi-pass (2 passes, HIRES). Every pass uploads the frame's textures again, up to 3 MB
+    // of covers: with 3 passes, each has only 5 ms for that and its drawing, with 2 it has 8.
+    {GS_MODE_DTV_720P,   31, 1280,  720,  2, 1, GS_NONINTERLACED, GS_FRAME, RM_ARATIO_16_9, 1,  1}, // HDTV720P@60Hz
+    {GS_MODE_DTV_1080I,  31, 1920, 1080,  2, 1, GS_INTERLACED,    GS_FRAME, RM_ARATIO_16_9, 1,  1}, // HDTV1080I@60Hz
     // 24 bit color mode for older systems (non-interlaced, low resolution)
     {GS_MODE_PAL,        16,  640,  256,  1, 4, GS_NONINTERLACED, GS_FRAME, RM_ARATIO_4_3,  8, 15}, // PAL@50Hz
     {GS_MODE_NTSC,       16,  640,  224,  1, 4, GS_NONINTERLACED, GS_FRAME, RM_ARATIO_4_3,  7, 15}, // NTSC@60Hz
@@ -267,10 +268,11 @@ static void waitUpdaterVsync()
 }
 
 // Sleep while the GS takes the frame just sent. gsKit spins there, and nothing below the menu thread, such as the
-// covers' and the music's threads, runs in that time.
+// covers' and the music's threads, runs in that time. About 8 ms at most, a HIRES pass: a frame that takes longer is
+// sent again without a pause, so the channel never looks free, and only the flip can end that.
 static void waitForDraw()
 {
-    while (*R_EE_D2_CHCR & 0x100) // the GIF channel's transfer
+    for (int i = 0; i < 32 && (*R_EE_D2_CHCR & 0x100); i++) // the GIF channel's transfer
         DelayThread(250);
 }
 
@@ -471,7 +473,7 @@ int Renderer::setMode(int force)
             // source-over blend (gDefaultAlpha: (Cs-Cd)*As+Cd), As=0 reduces to Cd: the "clear" wrote
             // the old destination pixel back. A no-op, baked in, replayed every pass, forever.
             //
-            // That is why a band whose pass misses its 1/180s deadline shows STALE pixels instead of
+            // That is why a band whose pass misses its deadline shows STALE pixels instead of
             // black, and why they persist across screens: nothing under the UI ever repaints. The
             // non-hires_ path never had this bug for exactly one reason: rmStartFrame's per-frame
             // clear passes gColBlack, whose alpha is 0x80 (opaque) -- same function, different alpha.
@@ -825,10 +827,10 @@ void Renderer::drawOverlayPixmap(GSTEXTURE *overlay, float x, float y, short ali
     color = faded(color);                 // the inlay's; drawQuad fades the frame's own
     float origBly = fbly, origBry = fbry; // unscaled inlay lower corners (element/texture space) for the reflection
     // The inlay's corners, cut to whole display pixels the same way as the frame (setupQuad).
-    int ulx = displayW(fulx, SCALING_RATIO);
-    int urx = displayW(furx, SCALING_RATIO);
-    int blx = displayW(fblx, SCALING_RATIO);
-    int brx = displayW(fbrx, SCALING_RATIO);
+    int ulx = displayW(fulx, scaled);
+    int urx = displayW(furx, scaled);
+    int blx = displayW(fblx, scaled);
+    int brx = displayW(fbrx, scaled);
     int uly = displayY(fuly);
     int ury = displayY(fury);
     int bly = displayY(fbly);
@@ -1090,10 +1092,12 @@ void Renderer::setAspectRatio(enum rm_aratio dar)
 // screen whatever the Widescreen setting says; treat them as wide so art keeps its shape there too.
 int Renderer::wideDisplay() const
 {
-    int mode = (vmode_ >= 0) ? vmode_ : gVMode;
-    if (mode < RM_VMODE_AUTO || mode >= NUM_RM_VMODES)
-        mode = RM_VMODE_AUTO;
-    return gWideScreen != 0 || rm_mode_table[mode].aratio == RM_ARATIO_16_9;
+    return gWideScreen != 0 || rmVModeIsWide(vmode_ >= 0 ? vmode_ : gVMode);
+}
+
+int rmVModeIsWide(int vmode)
+{
+    return vmode >= RM_VMODE_AUTO && vmode < NUM_RM_VMODES && rm_mode_table[vmode].aratio == RM_ARATIO_16_9;
 }
 
 int Renderer::wideScale(int x)

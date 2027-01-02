@@ -348,6 +348,7 @@ err_t tcp_output(struct tcp_pcb *pcb)
         p = pbuf_alloc(PBUF_IP, TCP_HLEN, PBUF_RAM);
         if (p == NULL) {
             LWIP_DEBUGF(TCP_OUTPUT_DEBUG, ("tcp_output: (ACK) could not allocate pbuf\n"));
+            pcb->flags |= TF_ACK_DELAY; /* still owed: tcp_fasttmr() tries again */
             return ERR_BUF;
         }
         LWIP_DEBUGF(TCP_OUTPUT_DEBUG, ("tcp_output: sending ACK for %lu\n", pcb->rcv_nxt));

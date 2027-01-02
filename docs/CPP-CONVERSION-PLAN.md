@@ -1,6 +1,6 @@
 # Plan: idiomatic C++ for src/ (classes, constexpr, visibility, decoupling)
 
-Status: plan; phase 0 (safety net) done -- see section 8. Baseline = `ps2build` branch after the mechanical .c -> .cpp rename (commit
+Status: STILL OPEN. Phases 0-5, 7, 8, and most of phase 6 (SettingsShell, Gui, SourceRegistry, source-backend classes) are done (see sections 8-22); phase 6 leftovers (MenuItem callbacks, Dialog, theme elements, guisettings/guigame classes) and deferred items remain open. Baseline = `ps2build` branch after the mechanical .c -> .cpp rename (commit
 `ec17be0`). Numbers come from `tools/analyze_coupling.py` (regex heuristics, not a parser) and greps.
 
 ## 1. What the code looks like today

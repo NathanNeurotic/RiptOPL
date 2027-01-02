@@ -74,6 +74,7 @@
 #ifdef RETROACHIEVEMENTS
 
 #include "include/host.h"
+#include "include/diaglog.h"
 #include "include/opl.h"
 #include "include/util.h"
 #include "include/ioman.h"
@@ -351,9 +352,10 @@ int Ranet::askMstack(struct sockaddr_in *to, const char *req, char *out, int ask
     xreq_.len = len;
     memcpy(xreq_.data, req, len);
 
+    int got = 0;
     for (int t = 0; t < attempts; t++) {
-        int got = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDP_XCHG, &xreq_, MSTACK_XCHG_REQ_HDR + len,
-                                &xreply_, sizeof(xreply_));
+        got = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_UDP_XCHG, &xreq_, MSTACK_XCHG_REQ_HDR + len,
+                            &xreply_, sizeof(xreply_));
         if (got <= 0)
             continue;
         if (to->sin_addr.s_addr != htonl(INADDR_BROADCAST) && xreply_.src_ip != to->sin_addr.s_addr)
@@ -366,6 +368,7 @@ int Ranet::askMstack(struct sockaddr_in *to, const char *req, char *out, int ask
         return got;
     }
 
+    diagLog("ra: mstack %.4s: %d", req, got);
     return -1;
 }
 
@@ -510,7 +513,7 @@ int Ranet::openPcSocket(char *myaddr, int sz, unsigned char ip[4])
 }
 
 /* The menu-side link: a socket while the NIC is free; the mstack: device
-   while a UDPFS chain owns it (own address = the ministack's static IP);
+   while a UDPFS chain owns it (own address = the ministack's);
    RA_LINK_BUSY when the NIC is reserved and there is no mstack: (UDPBD, or a
    UDPFS chain not loaded yet). */
 int Ranet::openPcLink(char *myaddr, int sz, unsigned char ip[4])
@@ -526,7 +529,7 @@ int Ranet::openPcLink(char *myaddr, int sz, unsigned char ip[4])
     /* The address the ministack was loaded with: the chain loads once per boot, so a PS2 IP
        edited since then is not the one the PC must reply to. An older driver falls back. */
     for (int i = 0; i < 4; i++)
-        ip[i] = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_GET_IP, NULL, 0, own, 4) == 4 ? own[i] : (u8)ps2_ip[i];
+        ip[i] = fileXioDevctl(MSTACK_XCHG_DEVICE, MSTACK_DEVCTL_GET_IP, NULL, 0, own, 4) == 4 ? own[i] : (u8)udp_ip[i];
     snprintf(myaddr, sz, " %d.%d.%d.%d %d", ip[0], ip[1], ip[2], ip[3], RA_MY_PORT);
     return RA_LINK_MSTACK;
 }
@@ -749,7 +752,9 @@ int Ranet::askPc(const char *hash, const char *serial, const char *savepath,
             snprintf(info, infosz, "%s", len > 0 ? title : _l(_STR_RA_SUPPORTED));
 
         if (info2 != NULL && info2sz > 0) {
-            if (nunlocked >= 0)
+            if (!gRATelemetry) // the game would start untracked
+                snprintf(info2, info2sz, "%s", _l(_STR_RA_DISC_ENABLE));
+            else if (nunlocked >= 0)
                 snprintf(info2, info2sz, _l(_STR_RA_ACHIEVEMENTS_FULL),
                          nach, nunlocked, nunsupported);
             else
@@ -1422,8 +1427,8 @@ static void padMenuTake(const char *rx, int got)
     }
     if (gPadSeqValid) {
         u32 diff = seq - gPadSeq;
-        if (diff == 0 || diff >= 0x80000000u)
-            return; // duplicate or older copy
+        if (diff >= 0x80000000u)
+            return; // older copy
     }
     gPadSeq = seq;
     gPadSeqValid = 1;

@@ -753,7 +753,7 @@ translations:
   HINT_RA_BADGE_SUFFIX: 前に付けるは名前の前に"RA "を、後に付けるは後に" [RA]"を付けます。どちらも五十音・アルファベット順を保ちます。
   HINT_SMB_PORT: PCのSMBポートです。Windows、Samba、NASは445。PS2 Serversはカードに表示されるポート。選んで△を押すと数字を入力できます。
   NEUTRINO_DVR_BACKEND_OVERRIDE: DVRからの起動はバックエンドを自動で選びます。Neutrinoの共通引数とゲーム別引数から-bsd=と-bsdfs=を外してください。
-  RA_NEUTRINO_HDL_UNTRACKED: NeutrinoはHDD（HD Loader）のゲームの実績を記録しません。実績なしで起動します。OPLコアなら記録します。
+  RA_NEUTRINO_HDL_UNTRACKED: NeutrinoはHDD（HD Loader）、SMB、NFSのゲームの実績を記録しません。実績なしで起動します。OPLコアなら記録します。
   MMCE_GAMEID_CARD_WAIT: MMCEがこのゲームのメモリーカードを準備しています（%d秒）。完了するとゲームが始まります。STARTで今すぐ始めます。
   POPS_FILES_MISSING: POPSTARTERにはソニーのPOPSファイルが必要ですが、次がありません：%s（%s%s内）。ないと黒い画面になります。それでも起動しますか？
   SORT_AZ: AからZ
@@ -1162,9 +1162,21 @@ translations:
   EMBER_SHADING_24D: "24 ビット（暗め）"
   EMBER_MEMORY_CARD: "Ember のメモリーカード"
   HINT_EMBER_MEMORY_CARD: "PS1 ゲームの保存先。VMC：ゲームのフォルダー内のカードファイル。PS2：PS2 メモリーカード上の PS1 セーブ。PS1：スロットの PS1 メモリーカード。MMCE：PS2 モードの MMCE にあるそのゲーム専用の PS1 カード。Ember 0.81 が必要です。"
+  EMBER_MMCE_CARD: "Ember のメモリーカードが MMCE になっています。MMCE 自体に保存されているゲームでは使えません。VMC、PS1、PS2 のどれかを選んでください。"
   EMBER_MENU: "Ember メニュー"
   HINT_EMBER_MENU: "ゲーム中に Ember のメニューを開くボタン。オン：L1+L2+R1+R2+SELECT+START。Alt（Ember 0.81）：L2+R2+START+右、もう一方をゲーム自身が使う場合に。オフ：メニューなし、Exit Game も使えません。"
   EMBER_EXIT_PATH: "Ember の IGR パス"
   HINT_EMBER_EXIT_PATH: "Ember のメニューの Exit Game が起動するもの：ELF のフルパス、例 mc0:/APPS/RIPTOPL.ELF。空欄：PS2 ブラウザー。メモリーカードでは大文字と小文字が区別されます。"
   EMBER_DEBUG: "Ember の起動ログ"
   HINT_EMBER_DEBUG: "オン：Ember の起動ログをテレビに表示します。問題を報告するときに便利です。"
+  RENAME_UNSUPPORTED: "このゲームはここから名前を変更できません。代わりにタイトルを付けるには「ゲームリストに CFG のタイトルを表示」をオンにしてください。"
+  NARGS_DEV9_ONLINE: "オンライン"
+  UDPFS_NO_ANSWER: "ゲームは開始されませんでした：UDPFS サーバーから応答がありません。"
+  HINT_CFG_TITLES_RENAME: "ファイル名の代わりに各ゲームの CFG のタイトルを表示し、それで並べ替えます。リストの更新時にすべての CFG を読むので、読み込みが遅くなります。「名前を変更」では、タイトルがあるゲームはタイトルを、その他のゲームはファイル名を変更します。"
+  HINT_NARGS_DEV9_ONLINE: "Neutrino v1.9.0-beta6+ でゲームが DEV9（HDD とネットワーク）から何が見えるかを制御します。既定：非表示（または仮想 HDD と共有）。共有：内部 HDD ゲームがネットワークを使えるか、ネットワークゲームが HDD を使えるようにします。オンライン：UDPFS ゲームはオンラインプレイも可能です。masoodskio の Neutrino が必要で、他の版ではエラーで停止します。"
+  LETTER_MENU_STAYS: "文字メニューを開いたまま"
+  HINT_LETTER_MENU_STAYS: "L1、R1、左、または右で文字を選びます。「分かった」でそこへ移動します。「キャンセル」でメニューを閉じます。"
+  LETTER_MENU_SPEED: "文字メニューの速さ"
+  HINT_LETTER_MENU_SPEED: "ボタンを押し続けたときに1秒間に進む文字数。"
+  HINT_IP_ADDR_TYPE_ALL: "固定は下のアドレスを使い、DHCP はルーターに尋ねます。"
+  UDP_NO_DHCP: "ルーターから PS2 のアドレスを取得できませんでした (DHCP)。保存済みのアドレスを使います:"

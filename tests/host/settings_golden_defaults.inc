@@ -1,6 +1,7 @@
 // GENERATED from the setDefaults() that preceded src/core/settings.cpp: one check per table row. Audio, menu
 // rumble and widescreen were since changed to the original's fresh defaults (off / 4:3).
 CHECK(gScrollSpeed == (1));
+CHECK(gLetterMenuSpeed == (3));
 CHECK(gLetterMenuStays == (0));
 // gDefaultBgColor: no default in setDefaults (initialiser / another routine owns it)
 // gDefaultTextColor: no default in setDefaults (initialiser / another routine owns it)

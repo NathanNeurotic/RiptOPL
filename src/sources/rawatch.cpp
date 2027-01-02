@@ -311,14 +311,13 @@ int RaWatch::loadWatchList(const char *file, const char *startup)
     char digits[RA_HASH_LEN + 1] = "";
     if (tailBytes != 0) {
         unsigned char hash[sizeof(struct ra_hash_file)];
-        unsigned char extra;
         bool valid = tailBytes == (int)sizeof(nf);
         if (valid && nf.magic == RA_HASH_MAGIC) {
             // The first eight bytes contain the magic and four hash digits.
             memcpy(hash, &nf, sizeof(nf));
             valid = read(fd, hash + sizeof(nf), sizeof(hash) - sizeof(nf)) ==
                         (int)(sizeof(hash) - sizeof(nf)) &&
-                    raWatchHashTailValid(hash, sizeof(hash), digits) && read(fd, &extra, 1) == 0;
+                    raWatchHashTailValid(hash, sizeof(hash), digits);
         } else if (valid) {
             const unsigned int stride = raNodeStride(nf.magic);
             if (stride == 0 || nf.count == 0 || nf.count > RA_NODE_MAX) {
@@ -330,7 +329,7 @@ int RaWatch::loadWatchList(const char *file, const char *startup)
                     const int hashBytes = read(fd, hash, sizeof(hash));
                     valid = hashBytes == 0 ||
                             (hashBytes == (int)sizeof(hash) &&
-                             raWatchHashTailValid(hash, hashBytes, digits) && read(fd, &extra, 1) == 0);
+                             raWatchHashTailValid(hash, hashBytes, digits));
                 }
                 if (valid)
                     valid = takeNodes(nodeList_, nf.count, nf.magic);

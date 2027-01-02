@@ -249,10 +249,10 @@ static int vcdResolvePopstarter(const char *root, char *elf, int size) {
 }
 static void vcdDescribePopstarterLookup(const char*, char *elf, int size) { snprintf(elf, size, "missing"); }
 static int vcdInstallPopsUdpfsNet(const char *pops) { assert(!strcmp(pops, "udpfs:/POPS/")); ++configs; return configError; }
-static int ps2_ip[4], ps2_netmask[4], ps2_gateway[4], netStops;
+static int udp_ip[4], udp_netmask[4], udp_gateway[4], netStops;
 static void udpfsConnectedServer(int ip[4]) { ip[0] = 10; ip[1] = 13; ip[2] = 24; ip[3] = 200; }
 static int vcdConfirmPopsUdpfsNet(const int ip[4], const int mask[4], const int gateway[4], const int server[4]) {
-    assert(ip == ps2_ip && mask == ps2_netmask && gateway == ps2_gateway);
+    assert(ip == udp_ip && mask == udp_netmask && gateway == udp_gateway);
     assert(server[0] == 10 && server[1] == 13 && server[2] == 24 && server[3] == 200); events.push_back(3); return !netStops;
 }
 static int vcdEquipBdmaFromPops(const char *pops, int mode, char*, int) {

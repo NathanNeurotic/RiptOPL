@@ -133,12 +133,12 @@ Each device keeps its own `hidden.txt` in its OPL folder, beside `CFG/` and `ART
 line that starts with `#` is a comment, so the file can be edited on a PC. The HTTP catalogue
 keeps no list. A list that cannot be written changes nothing, and a message says so.
 
-To bring a game back, turn on **Settings → Library → Lists → Show Hidden Games**, open the game's
+To bring a game back, use **Start → Manage Hidden Games** (requires **Write Operations** on and lists hidden games from started writable devices; for NFS, **NFS Writes** must also be on), or turn on **Settings → Library → Lists → Show Hidden Games**, open the game's
 menu and choose **Show Game Again**.
 
 ## Delete a game and everything that goes with it
 
-On USB and other BDM drives, MMCE and SMB, **Delete** on a PS2 game now removes the game and the
+On writable BDM drives, MMCE, SMB, NFS (with **NFS Writes** On) and UDPFS Files, **Delete** on a PS2 game now removes the game and the
 files that belong to it. It asks twice:
 
 1. What goes, by count: game files, settings files, art images and cheat files. What stays: its

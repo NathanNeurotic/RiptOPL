@@ -3,9 +3,11 @@
 > **Internal engineering document.** This is an implementation plan for contributors, not user
 > documentation. For how to *use* the feature, see the [PS1 Games page](https://nathanneurotic.github.io/RiptOPL/ps1-vcd.html) and [VCD.md](VCD.md).
 
-**Status:** ordinary device PS1 pages ship both cores in one list; UDPFS and UDPBD ship an
-Ember-only PS1 list because POPSTARTER cannot restore either network transport. Ember handoffs
-remain hardware-unproven unless a later test report says otherwise.
+**Status:** FINISHED. Phases 0-5 and Part 10 are implemented in the codebase (local devices,
+MMCE, SMB, NFS, APA HDD, UDPFS, UDPBD, Favorites v3, and Ember 0.812 settings). UDPFS Files
+merges POPSTARTER and Ember rows, while UDPBD and UDPFS IMG remain Ember-only. Ember handoffs
+have run on real PS2 hardware (iLink, NFS, MMCE, APA/PSBBN); only the out-of-scope follow-ups
+in Part 10 remain unimplemented.
 **Base commit:** `291716d3` on `rebuild/main` (2026-08-27).
 
 ---
@@ -887,10 +889,10 @@ RetroGEM game-ID parity and `settings.txt` display passthrough remain separate c
 
 ---
 
-## Part 10 — Ember settings (Ember 0.81, updated 2026-12-28)
+## Part 10 — Ember settings (Ember 0.81 and 0.812, checked 2026-12-31)
 
-[Ember 0.81](https://github.com/Gageformer/Ember/releases/tag/v0.81)'s README lists eleven keys. Eight of them may also
-be set per game. RiptOPL mirrors that model instead of inventing a second settings scheme.
+The README of [Ember 0.812](https://github.com/Gageformer/Ember/releases/tag/v0.812) lists the same eleven keys and values as
+0.81's. Eight of them may also be set per game. RiptOPL mirrors that model instead of inventing a second settings scheme.
 
 | Key | Values (default first) | Also per game | Main config key | Game CFG key |
 |---|---|---|---|---|

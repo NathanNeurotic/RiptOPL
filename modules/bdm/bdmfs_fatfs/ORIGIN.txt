@@ -37,7 +37,9 @@ LOCAL CHANGES (marked "RiptOPL" where they are not whole functions):
    through vmc_allocate_contiguous, and FIO_O_EXCL opening with FA_CREATE_NEW.
    fatfs/include/ffconf.h: FF_USE_EXPAND 1. Tests: test_vmc_contiguous_create.py,
    test_vmc_fatfs_images.py.
-3. src/fs_driver.c USBMASS_IOCTL_GETDRIVERNAME: no copy from a NULL mounted device.
+3. src/fs_driver.c: no use of a NULL mounted device in USBMASS_IOCTL_GET_DRIVERNAME and GET_LBA, and the
+   mount index is checked at both ends (#992, reported by Rob1ts; upstream has the same since 12e45c43).
+   Test: test_storage_bounds_992_993.py.
 4. src/main.c: prints "RiptOPL BDM VMC extent and allocation guard v2" at load.
 5. src/fs_driver.c BDM_DEVCTL_VOLINFO (Drive Status, ported from RIPPS2 build 114): free and total
    clusters, cluster bytes and FatFs type. Clusters, not KB, so a drive over 4 TB shows its full

@@ -105,7 +105,7 @@ class PublicationTests(unittest.TestCase):
             self.assertIn(f"[LICENSE-USMB2.txt]({downloads}/LICENSE-USMB2.txt)", body)
             self.assertIn("[usmb2](https://github.com/sahlberg/usmb2) by [Ronnie Sahlberg](https://github.com/sahlberg), "
                           "used under the MIT licence", body)
-            self.assertIn("/third_party/mbedtls/LICENSE), and embeds", body)
+            self.assertIn("/third_party/mbedtls/LICENSE), and every full loader here embeds", body)
             if not options["ra"]:
                 self.assertIn(f"/releases/download/{options['tag']}/RIPTOPL-BUGREPORT-v1.2.0-Beta-3925.zip)", body)
             else:
@@ -114,6 +114,8 @@ class PublicationTests(unittest.TestCase):
                 self.assertIn(f"Included build: {runtime} -- [NULD (formerly ORBIT) Neutrino RA runtime {pin['tag']}]"
                               f"(https://github.com/{pin['repository']}/releases/tag/{pin['tag']})", body)
                 self.assertIn("by [danielnuld](https://github.com/danielnuld)", body)
+                self.assertIn("based on Neutrino " + pin["neutrino"], body)
+                self.assertIn(pin.get("note", ""), body)
             else:
                 self.assertIn("Included build: v1.8.0 -- Neutrino.", body)
                 self.assertNotIn("ORBIT", body)
@@ -780,7 +782,7 @@ class PublicationTests(unittest.TestCase):
         credits = (ROOT / "CREDITS").read_text(encoding="utf-8")
         entry = credits[credits.index("  - usmb2, by Ronnie Sahlberg"):]
         entry = " ".join(entry[:entry.index("\n\n")].split())
-        for phrase in ("https://github.com/sahlberg/usmb2", "every loader embeds", "used under the MIT licence",
+        for phrase in ("https://github.com/sahlberg/usmb2", "full builds and network-enabled RiptOPLite builds embed", "used under the MIT licence",
                        "LICENSE-USMB2.txt"):
             self.assertIn(phrase, entry)
 

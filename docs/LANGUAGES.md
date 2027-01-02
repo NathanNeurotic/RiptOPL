@@ -9,7 +9,7 @@ build time. This doc explains the pipeline and the exact steps to add or update 
 |---|---|---|
 | `lng/tmpl/_base.yml` | The fork's **master list** of every string + its **English** text. Source of truth. | **Yes** — add strings here. |
 | `lng/fork/<Language>.yml` | The fork's **own translations** of fork strings (and overrides). | **Yes** — add translations here. |
-| `lng_src/` (git-ignored) | The **upstream** community translations, cloned from [`ps2homebrew/Open-PS2-Loader-lang`](https://github.com/ps2homebrew/Open-PS2-Loader-lang) by `tools/download_lng.sh`. | **No** — upstream owns these. |
+| `lng_src/` (git-ignored) | The **upstream** community translations, cloned from [`ps2homebrew/Open-PS2-Loader-lang`](https://github.com/ps2homebrew/Open-PS2-Loader-lang) by `tools/download_lng.sh`, at the commit named there. | **No** — upstream owns these. |
 | `tools/lang_compiler.py` | The tool that assembles everything into the binary `.lng` files + the C sources. | No (it's the machinery). |
 
 ### `_base.yml` entry format
@@ -48,7 +48,7 @@ translations:
      string: My New Setting
    ```
 
-   External `lang_*.lng` files are consumed by **line position** (`lang.c`), so inserting a
+   External `lang_*.lng` files are consumed by **line position** (`src/core/lang.cpp`), so inserting a
    label mid-list shifts every later string ID and makes stale user language packs show the
    **wrong text** — never an English fallback.
 2. Use `_STR_MY_NEW_SETTING` in code (the enum id is auto-generated).
@@ -124,7 +124,7 @@ higher-priority copy wins, including one whose folder only becomes readable afte
 drivers mount. A matching `font_<Name>.ttf`/`.otf` beside the file is loaded with it.
 
 The settings folder (and its `LNG/`) counts like the ELF's folder. When you pick a language under
-Settings > Language whose file was found only on a game device or server (USB, SMB, UDPFS and so on), RiptOPL offers to keep an offline copy. For the language already in use it offers this once in a session: open the page with the confirm button (Select Button) or Right, and then go on to another page or leave Settings. Declining never changes the selected language. Accepting copies `lang_<Name>.lng` (up to 256 KiB) into the settings folder. If a matching custom font exists, a separate prompt lets you include it (up to 1 MiB) or save space with a text-only cache. Some characters may be missing without the custom font. If the translation cannot be cached there, it tries the already available boot ELF directory, which is also searched at startup. It does not start any additional device.
+**Settings → System → Language** whose file was found only on a game device or server (USB, SMB, UDPFS and so on), RiptOPL offers to keep an offline copy. For the language already in use it offers this once in a session: open the page with the confirm button (Select Button) or Right, and then go on to another page or leave Settings. Declining never changes the selected language. Accepting copies `lang_<Name>.lng` (up to 256 KiB) into the settings folder. If a matching custom font exists, a separate prompt lets you include it (up to 1 MiB) or save space with a text-only cache. Some characters may be missing without the custom font. If the translation cannot be cached there, it tries the already available boot ELF directory, which is also searched at startup. It does not start any additional device.
 
 On a PS2 memory card, the cache checks free clusters before each new file and leaves at least 64 KiB plus directory overhead for settings. Existing files are never overwritten or deleted to make room; identical copies need no new space. A failed new write removes only its own incomplete file. If there is no space or the file cannot be written, RiptOPL reports that the language was not cached without changing the current selection. If only its font cannot be cached, it warns that some glyphs may be missing offline. A language with no matching custom font needs only the small translation file. You can also place the translation and font manually beside the ELF or in its LNG folder on an accessible boot device.
 
