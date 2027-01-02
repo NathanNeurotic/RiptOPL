@@ -96,6 +96,8 @@ int raPopsPrepare(const char *root, const char *watchRoot, const char *vcdPath, 
     n = snprintf(cfg->ipcfg, sizeof(cfg->ipcfg), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]) + 1;
     n += snprintf(cfg->ipcfg + n, sizeof(cfg->ipcfg) - n, "%u.%u.%u.%u", mask[0], mask[1], mask[2], mask[3]) + 1;
     n += snprintf(cfg->ipcfg + n, sizeof(cfg->ipcfg) - n, "%u.%u.%u.%u", gw[0], gw[1], gw[2], gw[3]) + 1;
+    /* Without a link SMAP gives up and the game plays untracked; raudp reads the address only. */
+    n += snprintf(cfg->ipcfg + n, sizeof(cfg->ipcfg) - n, "-ra_optional") + 1;
     cfg->ipcfg_len = n;
     snprintf(cfg->game_id, sizeof(cfg->game_id), "%s", watchKey);
     cfg->client_mode = gRAMode == RA_MODE_CADUCEUS;
