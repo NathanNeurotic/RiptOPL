@@ -399,7 +399,8 @@ int main(void) {
     assert(raPopsPrepare("","","game.vcd",1)==0);
     read_back();watch_hash="";
     assert(!strcmp(cfg.host,"10.0.0.0,0123456789abcdef0123456789abcdef"));
-    assert(!memcmp(cfg.ipcfg,"192.168.1.2\0" "255.255.255.255\0" "0.0.0.0\0" "-ra_optional",cfg.ipcfg_len));
+    static const char args[]="192.168.1.2\0" "255.255.255.255\0" "0.0.0.0\0" "-ra_optional";
+    assert(cfg.ipcfg_len==(int)sizeof(args) && !memcmp(cfg.ipcfg,args,sizeof(args)));
     /* Every module present, in load order, 16-byte aligned and intact. */
     assert(cfg.blob_off[RAPOPS_DEV9]==0 && cfg.blob_size[RAPOPS_DEV9]==11);
     for (int i=1;i<RAPOPS_BLOBS;i++)
