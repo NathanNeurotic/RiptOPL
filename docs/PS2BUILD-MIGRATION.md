@@ -79,7 +79,7 @@ CI (GitHub Actions):
 - To change a version, edit its lines in `.github/ps2build-sdk.txt`. The new package also has to be in the mirror, in
   the release `rel-ps2build-<component>-<version>`.
 - `flavours.yml` runs the migration host-test suite and a smoke build; all editions and configurations are built by
-  `rolling-release.yml` and `ps2build-configurations.yml` via `tools/build_edition.py` and `tools/build_configuration.py`.
+  `rolling-release.yml` and `.github/workflows/configurations.yml` (workflow name `ps2build-configurations`) via `tools/build_edition.py` and `tools/build_configuration.py`.
 - `check-format.yml` (clang-format 12 on `.h`/`.c`): `tests/host` is ignored; headers must be formatted with clang-format 12.
 - `rolling-release.yml` is ported to `.github/actions/ps2build-sdk` and builds all editions, configurations, and modular RiptOPLite.
 

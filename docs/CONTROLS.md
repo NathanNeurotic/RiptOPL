@@ -176,7 +176,7 @@ minus key toggles the leading sign when negative values are allowed.
 
 ## In-game
 
-These are the default combinations inside a running game. Hold all four shoulder buttons, then press the second half. You can record your own **IGR Combo** and **IGR Power-Off Combo** (at least 3 buttons held for 3 seconds) under *Settings → PS2 Games → In-game reset*; setting a custom IGR Combo disables the default combos (and pad power-off stays off unless you set an IGR Power-Off Combo). Turning on **In-Game Menu (Beta)** in the same tab makes the reset combo pause an OPL-core game under a menu instead of leaving at once.
+These are the default combinations inside a running game. Hold all four shoulder buttons, then press the second half. You can record your own **IGR Combo** and **IGR Power-Off Combo** (at least 3 buttons held for 3 seconds) under *Settings → PS2 Games → In-game reset*; setting a custom IGR Combo disables the default combos (and pad power-off stays off unless you set an IGR Power-Off Combo). Turning on **In-Game Menu (Beta)** in the same tab makes the reset combo pause an OPL-core game under a menu instead of leaving at once, though some games or launches without room for the menu overlay still reset immediately (see [IGR.md](IGR.md#the-in-game-menu-beta) for limits).
 
 | Hold | Then press | Result |
 |---|---|---|

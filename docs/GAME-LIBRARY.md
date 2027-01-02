@@ -133,8 +133,7 @@ Each device keeps its own `hidden.txt` in its OPL folder, beside `CFG/` and `ART
 line that starts with `#` is a comment, so the file can be edited on a PC. The HTTP catalogue
 keeps no list. A list that cannot be written changes nothing, and a message says so.
 
-To bring a game back, use **Start → Manage Hidden Games** (which lists hidden games from every
-started device), or turn on **Settings → Library → Lists → Show Hidden Games**, open the game's
+To bring a game back, use **Start → Manage Hidden Games** (requires **Write Operations** on and lists hidden games from started writable devices; for NFS, **NFS Writes** must also be on), or turn on **Settings → Library → Lists → Show Hidden Games**, open the game's
 menu and choose **Show Game Again**.
 
 ## Delete a game and everything that goes with it
