@@ -250,6 +250,5 @@ int main()
         configFree(game);
     }
 
-    printf("PASS: test_gsm\n");
-    return 0;
+    TEST_DONE("test_gsm");
 }

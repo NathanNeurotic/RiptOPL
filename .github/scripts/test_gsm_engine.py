@@ -78,10 +78,14 @@ adv = (root / "ee_core/src/gsm_engine_adv.S").read_text(encoding="utf-8")
 for dead in ("have_SMODE1_write", "have_SRFSH_write", "have_SYNCH1_write", "have_SYNCH2_write", "have_SYNCV_write", "have_DISPFB_write"):
     assert dead not in src and dead not in adv, f"dead handler {dead} should be removed"
 
-# #987: have_DISPLAY_write guards zero Source_Pixels_Width and Source_Pixels_Height before second divu.
+# #987: on both axes the zero check of Source_Pixels stands right before the division by it, with one
+# other instruction in its delay slot: a division there would run even when the check jumps.
 disp = section("have_DISPLAY_write_1:", "have_CSR_read:")
-assert len(re.findall(r"beqz\s+\$t4,\s*have_DISPLAY_write_fallback", disp)) == 2, (
-    "have_DISPLAY_write must guard both horizontal and vertical second divu"
+guarded = re.findall(
+    r"mflo\s+\$t4\b[^\n]*\n\s*beqz\s+\$t4,\s*have_DISPLAY_write_fallback\b[^\n]*\n"
+    r"\s*(?!divu)\w+[^\n]*\n\s*divu\s+\$t6,\s*\$t4\b", disp)
+assert len(guarded) == len(re.findall(r"\bdivu\s+\$t6,\s*\$t4\b", disp)) == 2, (
+    "have_DISPLAY_write must check $t4 for zero before it divides by it, on both axes"
 )
 fb = section("have_DISPLAY_write_fallback:", "have_CSR_read:")
 assert re.search(r"move\s+\$v0,\s*\$v1", fb), "have_DISPLAY_write_fallback must return Target_DISPLAY ($v1)"
