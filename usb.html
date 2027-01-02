@@ -140,8 +140,8 @@ models do not have an iLink port.</p>
 
 <div class="callout amber"><div class="h">iLink launch status</div>
 Earlier SCPH-39001 testing on the legacy C loader (Open-PS2-Loader rev 2692) listed and launched Ember from an IEEE 1394 disk while
-native OPL, Neutrino, and POPSTARTER failed at their reset/handoff boundaries. Current C++ RiptOPL builds embed updated
-<code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code> drivers for the menu and native OPL, auto-pass <code>-qb</code> with
+native OPL, Neutrino, and POPSTARTER failed at their reset/handoff boundaries. Current C++ RiptOPL builds embed the stock ps2sdk
+drivers <code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code> for the menu and native OPL, auto-pass <code>-qb</code> with
 <code>-bsd=ilink</code> while keeping Neutrino's own i.LINK modules, and ship an updated POPSTARTER <code>usbhdfsd.irx.ilink</code>
 (28,073 bytes). Native OPL, Neutrino, and POPSTARTER still await physical-console confirmation on RiptOPL's C++ builds. See
 <a href="troubleshooting.html#ilink-handoff-status">the iLink isolation notes</a>.
