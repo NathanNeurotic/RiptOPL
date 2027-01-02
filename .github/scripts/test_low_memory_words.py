@@ -91,6 +91,9 @@ static int gEnablePadEmu, gPadEmuSettings, gMMCEIGRSlot, gIgrMenu, gRATelemetry,
 static char gExitPath[64];
 static u32 gSysUdpfsBdServerIp;
 static int gSysOnlinePlay;
+#define NET_ADAPTER_USB_RNDIS 1
+static int gNetAdapter;
+static unsigned char gSysUsbNet;
 
 /* What the launch put into the storage behind the modules. */
 struct Block { const char *name; const u8 *at; unsigned int size; u8 seed; };

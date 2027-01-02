@@ -743,6 +743,7 @@ void sysSetUdpfsBdServerIp(u32 ip)
 }
 
 static int gSysOnlinePlay = 0;
+static unsigned char gSysUsbNet = 0;
 
 void sysSetOnlinePlay(int enable)
 {
@@ -969,7 +970,15 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
 #define PADEMU_ARG
 #define PADEMU_USB
 #endif
+    int usbdPacked = 0;
     if ((modules & CORE_IRX_USB) PADEMU_USB) {
+        irxptr_tab[modcount].info = size_usbd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_USBD);
+        irxptr_tab[modcount++].ptr = (void *)&usbd_irx;
+        usbdPacked = 1;
+    }
+    const int usbRndisEth = (modules & CORE_IRX_ETH) && gNetAdapter == NET_ADAPTER_USB_RNDIS;
+    gSysUsbNet = usbRndisEth ? 1 : 0;
+    if (usbRndisEth && !usbdPacked) {
         irxptr_tab[modcount].info = size_usbd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_USBD);
         irxptr_tab[modcount++].ptr = (void *)&usbd_irx;
     }
@@ -1042,7 +1051,7 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     }
     gSysOnlinePlay = 0;
 #if defined(RETROACHIEVEMENTS) || defined(PADEMU)
-    if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH)) {
+    if (!strcmp(mode_str, "DISC_MODE") && (modules & CORE_IRX_ETH) && gNetAdapter != NET_ADAPTER_USB_RNDIS) {
         irxptr_tab[modcount].info = size_ps2dev9_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_DEV9);
         irxptr_tab[modcount++].ptr = (void *)&ps2dev9_irx;
     }
@@ -1054,8 +1063,13 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     }
 #endif
     if (modules & CORE_IRX_ETH) {
-        irxptr_tab[modcount].info = size_smap_ingame_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP);
-        irxptr_tab[modcount++].ptr = (void *)&smap_ingame_irx;
+        if (gNetAdapter == NET_ADAPTER_USB_RNDIS) {
+            irxptr_tab[modcount].info = size_usbrndis_ingame_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP);
+            irxptr_tab[modcount++].ptr = (void *)&usbrndis_ingame_irx;
+        } else {
+            irxptr_tab[modcount].info = size_smap_ingame_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP);
+            irxptr_tab[modcount++].ptr = (void *)&smap_ingame_irx;
+        }
         irxptr_tab[modcount].info = size_ingame_smstcpip_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMSTCPIP);
         irxptr_tab[modcount++].ptr = (void *)&ingame_smstcpip_irx;
     }
@@ -1832,7 +1846,9 @@ void sysLaunchLoaderElf(const char *filename, const char *mode_str, int size_cdv
 
     config->EnableDebug = gEnableDebug;
     config->HDDSpindown = gHDDSpindown;
-    config->g_ps2_ETHOpMode = gETHOpMode;
+    config->g_ps2_ETHOpMode = (gNetAdapter == NET_ADAPTER_USB_RNDIS) ? ETH_OP_MODE_AUTO : gETHOpMode;
+    config->UsbNet = gSysUsbNet;
+    gSysUsbNet = 0;
 
 #ifdef RETROACHIEVEMENTS
     host::launch().fillCoreConfig(config, discMode, raWorkArea, raWorkBytes);

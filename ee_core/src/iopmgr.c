@@ -31,9 +31,8 @@
 
 extern int _iop_reboot_count;
 
-#ifdef RETROACHIEVEMENTS
-/* ee_core's stack is what its code and data leave free (see ee_core/linkfile), and LLVM's RA build
-   has the least. Most modules load with no mode or arguments: one copy of those three zeros, not
+/* ee_core's stack is what its code and data leave free (see ee_core/linkfile), and LLVM builds
+   have the least. Most modules load with no mode or arguments: one copy of those three zeros, not
    one a call, saves about 120 bytes. */
 static __attribute__((noinline)) int LoadPlainModule(int id)
 {
@@ -43,7 +42,6 @@ static __attribute__((noinline)) int LoadPlainModule(int id)
     ((__builtin_constant_p(mode) && (mode) == 0 && __builtin_constant_p(len) && (len) == 0) ? \
          LoadPlainModule(id) :                                                                \
          (LoadOPLModule)(id, mode, len, args))
-#endif
 
 #ifdef RETROACHIEVEMENTS
 /* Snapshot buffer in IOP RAM. The EE allocates it so it knows the address and
@@ -257,11 +255,11 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
 #else
 #define PADEMU_ARG
 #endif
-    if (config->GameMode == BDM_USB_MODE PADEMU_ARG) {
+    if (config->GameMode == BDM_USB_MODE || (config->UsbNet & 1) PADEMU_ARG) {
         const char *usbd_args = "thpri=2,3";
         int usbd_args_len = 11;
 #ifdef PADEMU
-        if (config->GameMode != BDM_USB_MODE) {
+        if (config->GameMode != BDM_USB_MODE && !(config->UsbNet & 1)) {
             /* USBD serves only the pads here (the game is not on USB), so size its pools for
                them. usbd_mini's defaults (16 devices, 32 endpoints, 64 + 64 transfer
                descriptors, 256 I/O requests, 4 hubs) take about 33 KB of IOP RAM; these take

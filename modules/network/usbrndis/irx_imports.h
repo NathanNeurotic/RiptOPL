@@ -7,6 +7,9 @@
 #ifdef RNDIS_BACKEND_NETMAN
 #include <netman.h>
 #endif
+#ifdef RNDIS_BACKEND_INGAME
+#include "smstcpip.h"
+#endif
 #ifdef DEBUG
 #include <stdio.h>
 #endif

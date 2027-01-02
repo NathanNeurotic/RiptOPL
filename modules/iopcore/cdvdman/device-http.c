@@ -60,20 +60,25 @@ static void httpDisconnect(void)
 static int httpOpen(void)
 {
     struct sockaddr_in addr;
-    httpSock = httpSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (httpSock < 0)
-        return 0;
+    int attempt;
+
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
     addr.sin_port = htons(cdvdman_settings.port);
     addr.sin_addr.s_addr = httpInetAddr(cdvdman_settings.server);
-    // This lwIP predates nonblocking connect. One connect uses its TCP SYN retry timeout;
-    // never copy the donor's infinite reconnect loop. Do not claim a ten-second connect bound.
-    if (httpConnect(httpSock, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+    // Bounded connect retry (up to 3 tries) gives USB RNDIS a brief settle window after IOP reset
+    // while never looping indefinitely if the server is unreachable.
+    for (attempt = 0; attempt < 3 && !httpStopped; attempt++) {
+        httpSock = httpSocket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (httpSock < 0)
+            return 0;
+        if (httpConnect(httpSock, (struct sockaddr *)&addr, sizeof(addr)) == 0)
+            return 1;
         httpDisconnect();
-        return 0;
+        if (attempt + 1 < 3)
+            DelayThread(500000);
     }
-    return 1;
+    return 0;
 }
 
 void DeviceInit(void)
