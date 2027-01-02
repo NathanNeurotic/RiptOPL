@@ -69,7 +69,7 @@ features, code, and ideas from:
 
   - rickgaiser's OPL                https://github.com/rickgaiser/Open-PS2-Loader
   - sOPL (mystyq)                   https://github.com/mystyq/Stable-Open-PS2-Loader
-  - uOPL / wOPL (KrahJohlito)       https://github.com/KrahJohlito/wOPL
+  - uOPL / wOPL (KrahJohlito)       https://github.com/KrahJohlito
   - uOPL fork (Wolf3s)              https://github.com/Wolf3s
   - OPL DB (Jay-Jay-OPL)            https://github.com/Jay-Jay-OPL/OPL-Daily-Builds
   - POPSLoader                      https://github.com/NathanNeurotic/POPSLoader
@@ -106,7 +106,7 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
     The design and the console implementation that RiptOPL's RETROACHIEVEMENTS
     flavour follows: hashing an image the way rcheevos does, streaming the
     watched memory addresses out of the running game over UDP, and the PC client
-    (xeRAbora v0.1.0-alpha.17) that runs rcheevos on the console's behalf. Adopted with
+    (xeRAbora, currently v3.0.0; v2.4.0 to v2.8.0 also work) that runs rcheevos on the console's behalf. Adopted with
     the author's permission (2026-08-27); he supplies and maintains the PC client.
     Re-authored against this fork rather than merged, so any defect in the port is ours.
     Includes md5.c/md5.h by L. Peter Deutsch, vendored unchanged under the zlib
@@ -118,7 +118,7 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
     port reliably boot and communicate on the tested USB/MMCE paths. His work
     identified and corrected the ee_core stack squeeze, the missing MMCE DEV9
     dependency, cold-launch network bring-up / unusable-IP fallback, and the RA
-    settings-page placement. Landed through PRs #702, #703, #704 and #705 after
+    settings-page placement. Landed through PRs #702, #703, #704 and #705 (in the earlier Open-PS2-Loader fork history) after
     hardware testing on a real PS2, with careful separation from normal builds.
 
   - Mbed TLS, by the Mbed TLS project   https://github.com/Mbed-TLS/mbedtls
@@ -127,12 +127,13 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
     Check for Updates in the other standard editions. Vendored unmodified
     from the 3.6.7 release archive (third_party/mbedtls) and used under the
     Apache-2.0 licence; the upstream GPL option is not used. Shipped as
-    LICENSE-MBEDTLS.txt in every kit whose ELF links it; not compiled into
-    RiptOPLite, debug or variant builds without RetroAchievements.
+    LICENSE-MBEDTLS.txt in every kit whose ELF links it; omitted from non-RA
+    builds without Check for Updates (TTY debug builds, dtl, diag, ingamediag,
+    and offline RiptOPLite builds without networking).
 
   - usmb2, by Ronnie Sahlberg (sahlberg)   https://github.com/sahlberg/usmb2
     The SMB2/3 client under smb2man.irx, the menu's SMB2 browse driver, which
-    every loader embeds. Vendored at upstream commit 7171d08 with the small
+    full builds and network-enabled RiptOPLite builds embed. Vendored at upstream commit 7171d08 with the small
     changes listed in modules/network/smb2man/usmb2/VENDORED.txt, and
     used under the MIT licence, whose text comes with every loader download as
     LICENSE-USMB2.txt (or under licenses/usmb2/). Its MD4 and MD5 code is
@@ -141,7 +142,7 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
 
   - unfs4, by Ronnie Sahlberg (sahlberg)   https://github.com/sahlberg/unfs4
     The NFSv4 client under nfsman.irx, the menu's NFS browse driver, which
-    every loader except the lite ones embeds. Vendored at upstream commit
+    full builds and network-enabled RiptOPLite builds embed. Vendored at upstream commit
     9c5f5f5, unchanged (modules/network/nfsman/unfs4/VENDORED.txt),
     and used under the BSD 2-Clause licence, reproduced here:
 
@@ -179,8 +180,8 @@ Bundled third-party software, shipped in the release package and NOT part of Rip
   - POPStarter, by krHACKen          https://www.psx-place.com/resources/popstarter.683/
     A PS1 launcher built around Sony's native POPS emulator for the PS2, used as
     RiptOPL's primary PS1 core alongside Ember. POPStarter provides the
-    compatibility and launch layer for running PS1 VCDs from USB, internal HDD,
-    and SMB. The official POPStarter r13 package contains no Sony emulator
+    compatibility and launch layer for running PS1 VCDs from USB, MX4SIO,
+    i.LINK, MMCE, internal HDD (APA and exFAT), SMB, and UDPFS Files. The official POPStarter r13 package contains no Sony emulator
     binaries, libraries, or BIOS files; those components must be supplied
     separately by the user. Official download, documentation, compatibility
     information, and releases are maintained on PSX-Place.

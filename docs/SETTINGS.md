@@ -198,8 +198,8 @@ Protocol and Access are here too, so that the right rows can be brought up witho
 | Reconnect | SMB and NFS only: restarts the network connection with the new values. | |
 
 On a fresh installation of **full RiptOPL**, Network Connectivity starts **Off**, but the
-remembered Protocol is **UDPFS Files**. RiptOPLite editions have their own source-specific
-startup policy; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must set up a reachable
+remembered Protocol is **UDPFS Files**. Modular RiptOPLite editions keep the same default
+(Off) for every included device; see [RIPTOPLITE.md](RIPTOPLITE.md). Enabling Connectivity selects UDPFS Files; the user must set up a reachable
 UDPFS server and a PS2 IP that fits the network (typed in, or from the router with DHCP). Boot does not start the network while Connectivity is Off, unless
 **Set at Startup** is on in Date and Time. Three features can still bring the SMB stack up on their own: the [RetroAchievements](https://retroachievements.org/) lookup,
 **Set from Internet** and **Check for Updates**. Existing installations keep their saved protocol; legacy configurations with no saved

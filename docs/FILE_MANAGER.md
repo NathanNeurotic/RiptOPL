@@ -29,7 +29,7 @@ page (or set it to Auto in Settings) and it appears here.
 
 A folder lists `..` first, then its folders, then its files with their sizes, each by name. In a memory
 card's root each save folder shows the title from its `icon.sys`. The line under the path says the page,
-how many entries the folder has, what is on the clipboard and how many are marked.
+how many entries the folder has (up to 512 per folder; `(+)` behind the number means there may be more), what is on the clipboard and how many are marked.
 
 ## What can be done
 

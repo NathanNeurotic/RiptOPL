@@ -3,9 +3,11 @@
 > **Internal engineering document.** This is an implementation plan for contributors, not user
 > documentation. For how to *use* the feature, see the [PS1 Games page](https://nathanneurotic.github.io/RiptOPL/ps1-vcd.html) and [VCD.md](VCD.md).
 
-**Status:** ordinary device PS1 pages ship both cores in one list; UDPFS and UDPBD ship an
-Ember-only PS1 list because POPSTARTER cannot restore either network transport. Ember handoffs
-remain hardware-unproven unless a later test report says otherwise.
+**Status:** FINISHED. Phases 0-5 and Part 10 are implemented in the codebase (local devices,
+MMCE, SMB, NFS, APA HDD, UDPFS, UDPBD, Favorites v3, and Ember 0.812 settings). UDPFS Files
+merges POPSTARTER and Ember rows, while UDPBD and UDPFS IMG remain Ember-only. Ember handoffs
+have run on real PS2 hardware (iLink, NFS, MMCE, APA/PSBBN); only the out-of-scope follow-ups
+in Part 10 remain unimplemented.
 **Base commit:** `291716d3` on `rebuild/main` (2026-08-27).
 
 ---

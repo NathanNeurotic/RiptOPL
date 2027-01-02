@@ -140,7 +140,7 @@ Things to know:
   report (issue #80) names Persona 3 FES battle animations. For such a game, set its own cheat
   **Settings Mode** to Per Game with **PS2RD Cheat Engine** Off, and use mode 30 above instead:
   mode 30 alone does not turn the cheat off.
-* The pack has no licence file, so RiptOPL links to it rather than shipping it.
+* Standard RiptOPL release kits already ship a `CHT/cht.tar` pack built from OPL-Widescreen-Cheats and PCSX2 patches; copy its `CHT/` folder to your device, or download the standalone pack from the link above.
 
 ---
 
@@ -186,7 +186,7 @@ Those tend to be poor GSM candidates; try a less aggressive mode or leave GSM of
 ## GSM and the other cores
 
 **Neutrino** does not use OPL's GSM. It has its own forced video mode handling, and the per-game
-**Neutrino GSM Compatibility** option is the equivalent field-flipping fix — "for games that shake or
+**Neutrino GSM Fix** option is the equivalent field-flipping fix — "for games that shake or
 tear under a forced Neutrino video mode". Set it there rather than on the GSM page when the Loader
 Core is Neutrino. See [NEUTRINO.md](NEUTRINO.md).
 
@@ -217,8 +217,8 @@ targets drops the two 1080p rows and leaves 29.
 | File | Role |
 |---|---|
 | `ee_core/src/gsm_api.c`, `gsm_engine.S`, `gsm_engine_adv.S` | The GSM engine |
-| `src/guigame.c` | The GSM settings page, the mode list, and the 1080p confirmation gate |
-| `src/dialogs.c` | The six GSM dialog rows |
+| `src/ui/guigame.cpp` | The GSM settings page, the mode list, and the 1080p confirmation gate |
+| `src/ui/dialogs.cpp` | The six GSM dialog rows |
 
 ## See also
 

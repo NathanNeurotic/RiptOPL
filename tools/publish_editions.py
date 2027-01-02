@@ -480,8 +480,8 @@ def release_notes(options, sha, neutrino, version, repo="NathanNeurotic/RiptOPL"
         # Every published loader links Mbed TLS (RA lookup or Check for Updates): its Apache-2.0 licence,
         # pinned to the built commit, for those who take only the standalone ELF or PSU. The usmb2 licence
         # (MIT), whose notice must travel with copies of the loaders, is LICENSE-USMB2.txt in the table.
-        + f"Every loader here links [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
-        f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and embeds "
+        + f"The RetroAchievements edition and every loader with Check for Updates link [Mbed TLS](https://github.com/Mbed-TLS/mbedtls), used under the "
+        f"[Apache-2.0 licence]({base}/blob/{sha}/third_party/mbedtls/LICENSE), and every full loader here embeds "
         "[usmb2](https://github.com/sahlberg/usmb2) by [Ronnie Sahlberg](https://github.com/sahlberg), "
         "used under the MIT licence.\n\n"
         + included_neutrino(options, neutrino)

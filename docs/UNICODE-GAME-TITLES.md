@@ -24,11 +24,11 @@ The example is illustrative. Your installation may use another path, including a
 
 ### Distinct from interface translation fonts
 
-The `RIPTOPL-LANGS` ZIP contains translated `.lng` files and matching fonts such as `LNG/font_Japanese.ttf`. Those fonts support the **Japanese UI language** when that language is selected on the **Settings → Language** page. A fallback font in the settings home is different: it works while **English remains selected**, and also while a custom theme is active. You can copy a suitable, appropriately licensed font from a language pack into the settings home and rename it `font_CJK.ttf`; the copy does not replace your language pack.
+The `RIPTOPL-LANGS` ZIP contains translated `.lng` files and matching fonts such as `LNG/font_Japanese.ttf`. Those fonts support the **Japanese UI language** when that language is selected on the **Settings → System → Language** page. A fallback font in the settings home is different: it works while **English remains selected**, and also while a custom theme is active. You can copy a suitable, appropriately licensed font from a language pack into the settings home and rename it `font_CJK.ttf`; the copy does not replace your language pack.
 
 ### Show CFG Titles in Game Lists (optional)
 
-**Settings → Library → Lists → Show CFG Titles in Game Lists** (off by default) makes each game row show the `Title=` line from that game's CFG, such as a Japanese title written by OPL Manager, instead of its file name. With **Sort Games Alphabetically** on (the default), lists sort by what they show.
+**Settings → Library → Lists → Show CFG Titles in Game Lists** (off by default) makes each game row show the `Title=` line from that game's CFG, such as a Japanese title written by OPL Manager, instead of its file name. With **Sort Games** set to **A to Z** (the default) or **Last played**, lists sort by what they show.
 
 - **Display only.** The file name stays the game's identity: Favorites, cover art, per-game settings and launching all keep using it. Rows without a usable `Title` (missing, empty, not valid UTF-8, or containing control characters) show the file name. Titles are kept up to 127 bytes, cut on a character boundary; the row fits or scrolls them like any name.
 - **Japanese titles need a font.** A title in Japanese needs the optional `font_CJK.ttf` described above (or the Japanese interface language), exactly like a Japanese file name; without one its characters show as boxes.

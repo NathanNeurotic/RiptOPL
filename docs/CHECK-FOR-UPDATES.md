@@ -77,7 +77,7 @@ signed by a built-in root.
 6. After the ELF is installed, writes the validated new build number as one decimal line in `version.txt`
    beside the ELF. Launchers and other applications can read that file instead of parsing the executable.
 
-After installation, choose whether to launch the updated ELF now or start it the next time you open RiptOPL.
+After the ELF is installed, if the release carries a language pack and you have installed `.lng` files, RiptOPL offers to update those language files in place (verified against the release SHA-256). Then choose whether to launch the updated ELF now or start it the next time you open RiptOPL.
 Settings and themes stay in place.
 
 ## Security
@@ -88,7 +88,7 @@ only to `github.com`, `release-assets.githubusercontent.com` and `objects.github
 most three times. The [RetroAchievements](https://retroachievements.org/) ([XeRAbora](https://hacan359.github.io/xerabora/)) build uses TLS 1.3 and 1.2, with RSA-PSS for TLS 1.3 handshakes
 when the server uses an RSA certificate. The standard LLVM build uses TLS 1.2.
 
-A time read from a web server (see Requirements) comes over plain HTTP, so it is only as trustworthy
+A time read from a web server (see [What it needs](#what-it-needs)) comes over plain HTTP, so it is only as trustworthy
 as the network. The downloaded ELF is still checked against the SHA-256 read over HTTPS.
 
 ## Status

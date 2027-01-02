@@ -86,7 +86,7 @@ def notice():
             "> Use this PC client with this release's RA loaders." + (f" {older}." if older else "") +
             " RiptOPL follows xeRAbora's releases: a newer xeRAbora is often out first and is not supported until a "
             "RiptOPL release names it here. Update the loader and the client together, then run "
-            "**RA: check game support** again for each game.\n\n")
+            "**Check RetroAchievements support** again for each game.\n\n")
 
 
 def readme_client_line(tag=SUPPORTED, also=ALSO_WORKS):

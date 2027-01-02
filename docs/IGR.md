@@ -193,7 +193,7 @@ game's own last values, and GSM moves it by the new offset. Only the position: G
 itself stay as launched (switching modes live needs a new timing setup and can lose the signal). The standard
 editions have no room left in `ee_core` for this item; it is in the editions that run the menu as `igrovl.elf`.
 
-**Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, MMCE,
+**Where it works.** Games on the **OPL core** only (USB, MX4SIO, iLink, exFAT and APA HDD, SMB, NFS, HTTP, MMCE,
 UDPBD/UDPFS). PS1 games use POPStarter's or Ember's own. The menu draws
 into the picture the game is showing, which it finds through the same GS write breakpoint GSM uses:
 

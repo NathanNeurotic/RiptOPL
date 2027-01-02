@@ -75,7 +75,7 @@ SITE_GROUPS = {
         ("psx-dvr", "PSX-DVR", "PSX DESR DVR (experimental)"),
         ("pc-card-cf", "PC-CARD-CompactFlash", "PC CARD CompactFlash (experimental)"),
         ("smb", "SMB", "SMB (moved to Network)"),
-        ("network-boot", "Network-Boot", "Network: SMB, UDPFS and UDPBD"),
+        ("network-boot", "Network-Boot", "Network: SMB, NFS, UDPFS and UDPBD"),
         ("http", "HTTP", "HTTP"),
         ("nbd", "NBD-Server", "NBD server"),
     ],
@@ -494,7 +494,7 @@ The built-in PSBBN theme uses the same library across all six views. Captured in
 | Compare and share improvements across projects | {link('Fork collaboration', 'Fork-Collaboration')} |
 | Use experimental special hardware | {link('DESR DVR', 'PSX-DVR')} · {link('PC CARD CF', 'PC-CARD-CompactFlash')} |
 | Use an internal HDD | {link('APA and exFAT HDD', 'Internal-HDD')} · {link('Disk safety and code 402', 'APA-Safety')} |
-| Share games from a PC or NAS | {link('SMB', 'SMB')} · {link('UDPFS / UDPBD', 'Network-Boot')} · {link('HTTP', 'HTTP')} |
+| Share games from a PC or NAS | {link('SMB', 'SMB')} · {link('NFS / UDPFS / UDPBD', 'Network-Boot')} · {link('HTTP', 'HTTP')} |
 | Choose between OPL and Neutrino | {link('Neutrino', 'Neutrino')} · {link('Per-game settings', 'Per-Game-Settings')} |
 | Play PS1 games | {link('POPStarter and Ember', 'PS1-Games')} · {link('Full PS1 reference', 'PS1-Reference')} |
 | Adjust startup and menu behavior | {link('Autolaunch', 'Autolaunch')} · {link('Settings', 'Settings')} · {link('Interface behaviors', 'Interface-Behaviors')} |

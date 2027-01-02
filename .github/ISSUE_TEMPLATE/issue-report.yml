@@ -47,7 +47,7 @@ body:
     attributes:
       label: RiptOPL edition and version
       description: Press START and open About; copy the version string at the top and note the edition (RiptOPL, RetroAchievements, or RiptOPLite feature code).
-      placeholder: "e.g. RiptOPL v1.0.9-5000 (standard kit), or RiptOPLite NHM rolling"
+      placeholder: "e.g. RiptOPL v1.1.0-5695 (standard kit), or RiptOPLite NHM rolling"
     validations:
       required: true
 
