@@ -107,7 +107,7 @@ running it streams the handful of memory addresses that game's achievements depe
 else — talking to the <a href="https://retroachievements.org/">RetroAchievements</a> servers, deciding what unlocked, your login — happens on the
 PC.</p>
 <p>Based on the <a href="https://retroachievements.org/">RetroAchievements</a> implementation by <strong><a href="https://github.com/hacan359/Open-PS2-Loader/pull/1">hacan359 (yoba)</a></strong>.
-Use <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v3.0.0">xeRAbora v3.0.0</a></strong> (v2.8.0, v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0 or later: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run <strong>RA: check game support</strong> again for the games you play. The client compiles pointer reads, Remember/Recall and, from v3.0.0, arithmetic on two memory values into chains of nodes. The native PS2 runtime accepts up to 1,440 nodes (older clients send 512 at most), and USB POPStarter accepts up to 256. The same snapshot byte limit applies.</p>
+Use <strong><a href="https://github.com/hacan359/xerabora/releases/tag/v3.0.0">xeRAbora v3.0.0</a></strong> (v2.8.0, v2.7.0, v2.6.0, v2.5.0 and v2.4.0 also work) with the matching RiptOPL RA build. Hardcore needs v2.6.0 or later: v2.5.0 does not accept this build's proof and v2.4.0 has no hardcore, so both stay in softcore. Install both updates, then run <strong>Check RetroAchievements support</strong> again for the games you play. The client compiles pointer reads, Remember/Recall and, from v3.0.0, arithmetic on two memory values into chains of nodes. The native PS2 runtime accepts up to 1,440 nodes (older clients send 512 at most), and POPStarter accepts up to 256. The same snapshot byte limit applies.</p>
 <p>RiptOPL's real-hardware stabilization was contributed by <strong><a href="https://github.com/oMrRexD">oMrRexD</a></strong> through
 PRs <strong>#702–#705</strong>, covering the ee_core stack squeeze, MMCE DEV9 dependency, cold-launch network
 bring-up / unusable-IP fallback, and the misplaced RA settings rows.</p>
@@ -348,18 +348,18 @@ path. Disc boot, telemetry across game IOP resets and the IGR return path still 
 <td><strong>no</strong> telemetry: OPL's RA module cannot share the adapter with the UDPBD driver</td>
 </tr>
 <tr>
-<td>PS1 / USB VCD (POPStarter)</td>
-<td>yes, through its own module (below); <strong>NOT TESTED on hardware</strong></td>
+<td>PS1 / BDM VCD (POPStarter: USB, MX4SIO, iLink, exFAT HDD)</td>
+<td>yes, through its own module (below); <strong>hardware-tested</strong> from an exFAT internal drive, and from USB upstream. MX4SIO and iLink are <strong>NOT TESTED</strong></td>
 </tr>
 <tr>
-<td>PS1 / Ember, MMCE, APA HDD, SMB and non-USB BDM</td>
+<td>PS1 / Ember, MMCE, APA HDD, SMB, UDPFS, UDPBD and PC Card CF</td>
 <td><strong>no</strong></td>
 </tr>
 </tbody>
 </table>
 <p>Neutrino (and so UDPFS) and PS1 hand the console over to an external ELF and never load OPL's core, so
-ee_core has nothing to take a snapshot from. The RA kit's Neutrino carries its own agent (below), and a USB
-VCD carries its own reader into POPStarter (see <a href="#ps1-through-usb-popstarter">PS1 through USB POPStarter</a>).</p>
+ee_core has nothing to take a snapshot from. The RA kit's Neutrino carries its own agent (below), and a BDM
+VCD carries its own reader into POPStarter (see <a href="#ps1-through-popstarter">PS1 through POPStarter</a>).</p>
 <h3 id="neutrino-in-the-ra-edition">Neutrino in the RA edition</h3>
 <p>The <a href="https://retroachievements.org/">RetroAchievements</a> kit's <code>neutrino/</code> is <strong><a href="https://github.com/NathanNeurotic/nuld/releases/tag/neutrino-1.9.0-beta6">NULD (formerly ORBIT) neutrino-1.9.0-beta6</a></strong>, the
 RA-Neutrino by <strong>Daniel / <a href="https://github.com/danielnuld">danielnuld</a></strong>, based on <a href="https://github.com/ps2max32/neutrino">Neutrino</a> by <strong><a href="https://github.com/rickgaiser">Maximus32</a></strong>, with an achievement agent
@@ -434,20 +434,23 @@ hardware on 2026-09-10: two images held open by earlier runs hashed anyway, and 
 the ones taken from a USB stick.</p>
 <p>Note this fixes <em>hashing</em>, not play: a game with an achievement set still stops about a minute in
 when streamed from a share, per the section above.</p>
-<h2 id="ps1-through-usb-popstarter">PS1 through USB POPStarter</h2>
-<p>Follows the original RiptOPL, which adapted hacan359/Open-PS2-Loader <code>531aad45</code> (xeRAbora alpha.16).
-Put a stock <code>POPS/POPSTARTER.ELF</code> and the <code>.VCD</code> games in the USB device's root <code>POPS/</code> folder.</p>
+<h2 id="ps1-through-popstarter">PS1 through POPStarter</h2>
+<p>Follows the original RiptOPL, which adapted hacan359/Open-PS2-Loader <code>531aad45</code> (xeRAbora alpha.16),
+and tracks VCDs on every block device POPStarter can read: USB, MX4SIO, iLink and exFAT internal drives
+(PC Card CF and UDPBD own the network adapter and stay untracked). Put a stock <code>POPS/POPSTARTER.ELF</code>
+and the <code>.VCD</code> games in the device's root <code>POPS/</code> folder.</p>
 <ul>
 <li>
-<p><strong>Support check.</strong> <strong>RA: check game support</strong> on a USB VCD row (or its favourite) hashes the
+<p><strong>Support check.</strong> <strong>Check RetroAchievements support</strong> on a tracked BDM VCD row (or its favourite) hashes the
 executable <code>SYSTEM.CNF</code> names, with the <code>PSX.EXE</code> fallback, as <a href="https://hacan359.github.io/xerabora/">xeRAbora</a> does for PS1. The
 watch list is keyed by a 15-character <code>P</code> key from the normalized VCD path, since many PS1 images
 share a boot name, and saved with an <code>RA/&lt;key&gt;.md5</code> guard holding the image's hash. Other PS1 rows
-say that PS1 achievements need a USB VCD.</p>
+say that PS1 achievements need a VCD on USB, MX4SIO, iLink or an exFAT drive through POPStarter.</p>
 </li>
 <li>
 <p><strong>Launch.</strong> With a list and a matching guard, telemetry on and the network up (the same link, DHCP
-and Caduceus session checks as a PS2 launch), the loader writes <code>POPS/MODULE_9.IRX</code>: <code>rapops</code> with the
+and Caduceus session checks as a PS2 launch; with UDPFS loaded, its address is enough), the loader
+writes <code>POPS/MODULE_9.IRX</code>: <code>rapops</code> with the
 network settings, the watch list and the six modules it starts (DEV9, SMSUTILS, SMSTCPIP, SMAP,
 <code>raudp</code>, <code>rapull</code>) packed into its configuration block. POPStarter loads it after its IOP reset;
 <code>rapull</code> reads PS1 RAM through SIF from <strong>25 seconds after launch</strong>, and <code>raudp</code> sends the snapshots
@@ -466,20 +469,23 @@ launches, ask before deleting one, then offer <strong>Continue anyway</strong>; 
 </li>
 <li>
 <p><strong>Menu, badges and browser.</strong> A POPStarter row's menu has the RA entries (Ember rows do not). A
-tracked USB VCD, and its favourite, carries the RA badge; the badge looks only on the game's own
+tracked BDM VCD, and its favourite, carries the RA badge; the badge looks only on the game's own
 device, as POPStarter's reader does, never on the share. <strong>View achievements</strong> opens the set by the
 VCD's executable hash and returns to the PS1 menu.</p>
 </li>
 </ul>
-<p>Host tests cover the hashing, module ownership, the handoff and the reader; <strong>none of this
-is tested on a console</strong>, and POPS compatibility is not established by a build.</p>
+<p>Crash Bandicoot 2 ran from an exFAT internal drive on an SCPH-39001 on January 1, 2027, with UDPFS loaded in
+the menu and a test listener in place of xeRAbora: 19,485 snapshots in 7 minutes, none missing. Loading a
+level, saving to the virtual card and leaving the game worked as usual, although the drive shares its adapter
+with the network. An unlock has not been tried there. USB has been tried upstream; MX4SIO and iLink have not.
+Host tests cover the hashing, module ownership, the handoff and the reader.</p>
 <h2 id="game-patches">Game patches</h2>
 <p>In an RA build paired with xeRAbora 2.4, open <strong>Game patches</strong> from the PS2
 game menu, turn on the options you want, and confirm. xeRAbora looks up the
 boot executable's serial and checksum in its PCSX2 patch catalog. The
 companion needs an available achievement watch list to deliver the patch
 data in this protocol. Once saved, the patch plan can run offline.</p>
-<p>Use a local PS2 ISO or an APA HDLoader game with the native OPL core, no
+<p>Use a local PS2 ISO, a UDPFS Files ISO or an APA HDLoader game with the native OPL core, no
 alternate startup ELF set for the game, and a writable data home. With an
 alternate startup, or with Neutrino as the game's core, the entry shows that
 patches are unavailable and a saved plan is not applied. RiptOPL checks the
@@ -613,7 +619,6 @@ network gamepad; three seconds after they stop it has the real pad again.</li>
 <ul>
 <li>Untracked games with <strong>RA network gamepad</strong> enabled load <code>raudp</code> (or <code>raudp_ms</code> on UDPFS) without allocating snapshot buffers, so the pad works in untracked OPL-core games too (except SMB, HTTP, UDPBD and PC Card CF). As upstream, such a game sends the PC no telemetry, only its ten-second heartbeat (and <code>RAI1</code> when it has a hash), so xeRAbora does not report it as a started game without a set. When the stack needs initialization, the launch waits up to 8 s for a link (up to 8 s again if the link drops while its mode is set). A resident stack with a down link is not waited on. With DHCP, an active link can wait up to 8 s more for an address; without a usable address the game starts with the real pads instead. A game with <strong>RetroAchievements Off</strong>, or any game while telemetry is off, never loads it.</li>
 <li>The game ignores the PC's pad for the first 30 seconds, like the rest of the telemetry.</li>
-<li>ee_core loads USBD for it, as for the USB pad emulator.</li>
 <li>No rumble, as upstream. No multitap: the multitap setting is ignored in Network mode, so the real pads come back when the PC goes quiet. The strings are English only.</li>
 </ul>
 <p><strong>NOT TESTED on hardware or in PCSX2.</strong></p>
@@ -640,7 +645,7 @@ image and pnach settings do not apply to them. The built-in per-title compatibil
 the network cannot answer in its place. In Xerabora mode its telemetry goes to that PC too.</li>
 <li>Boot file names longer than 12 characters (<code>SLUS_123.45</code> is 11, a folder counts) are refused with
 <code>RAL2 &lt;boot file&gt; NO boot-name-too-long</code>, any other request that does not parse with <code>NO bad-request</code>.</li>
-<li>Any active menu network query (<code>RA: check game support</code>, <code>Test PC link</code>, Game patches, Achievement browser)
+<li>Any active menu network query (<code>Check RetroAchievements support</code>, <code>Test PC link</code>, Game patches, Achievement browser)
 pauses the menu listener while it uses the shared UDP port and resumes it when done.</li>
 <li>Every RA edition (full <code>RIPTOPL-RA</code>, modular <code>RIPTOPLITE-RA-N*</code>, and legacy <code>RIPTOPLITE-RA-&lt;device&gt;</code>)
 bundles <code>raudp_ms.irx</code> and the in-game UDPFS stack so PC launch works across all RA builds.</li>
@@ -680,9 +685,10 @@ against five embedded roots (<code>third_party/ca-roots</code>). The PS2 has no 
 generator: the TLS keys are seeded from timer jitter.</li>
 </ul>
 <p><strong>The browser is NOT TESTED on hardware.</strong></p>
-<p>The PS2 console core started from <strong>xeRAbora v0.1.0-alpha.15</strong> (current supported client: <strong>v3.0.0</strong>, with v2.4.0 to v2.8.0 also accepted per <code>tools/xerabora.json</code>) (client
+<p>The PS2 console core follows <strong>xeRAbora v3.0.0</strong> (v2.4.0 to v2.8.0 also work per <code>tools/xerabora.json</code>;
+originally ported from v0.1.0-alpha.15, client
 <a href="https://github.com/hacan359/xerabora/commit/d36ee3a54c8769825c99756f908367b2cc2622f3"><code>d36ee3a5</code></a>,
-which pins console <a href="https://github.com/hacan359/Open-PS2-Loader/commit/f4d559a38f510bf644ac0f3f23431f15f6c9dc3a"><code>f4d559a3</code></a>),
+console <a href="https://github.com/hacan359/Open-PS2-Loader/commit/f4d559a38f510bf644ac0f3f23431f15f6c9dc3a"><code>f4d559a3</code></a>),
 and the Mode 6 snapshot handling follows alpha.17. The console fix in alpha.18 (console
 <a href="https://github.com/hacan359/Open-PS2-Loader/commit/c6e14e6b943be74210981e3a7bd51a25702a8df0"><code>c6e14e6b</code></a>:
 a watch-list chunk whose data began with a whitespace byte lost that byte, and the list was refused)
@@ -691,7 +697,7 @@ Updating the external client alone does not update the telemetry code in your EL
 <ul>
 <li><strong>Pointer chains:</strong> xeRAbora compiles pointer chains into nodes (parent, static offset, read size) sent as a tail after the watch addresses. <code>ee_core</code> walks the nodes once per frame and appends the dynamic <code>(address, value)</code> pair per node. A node whose address lies outside the game's memory (behind a null pointer, say) reads nothing and sends 0 for both, and counts as 0 for the nodes behind it, as in rcheevos.</li>
 <li><strong>Operations (xeRAbora v3.0.0):</strong> two nodes together hold the sum, product, quotient, remainder, AND or XOR of two memory values, or of one and a constant, as the base for the next read: a table whose element size lies in memory, for example. Lists with them have the tag RAN3. PS2 games on the OPL core.</li>
-<li><strong>Larger achievement sets:</strong> up to 4,096 direct watches and 1,440 pointer-chain nodes on the native PS2 runtime (256 on USB POPStarter), subject to the snapshot byte limit. The loader names the PS2 limit in every <code>RAQ1</code>, so the client leaves out what does not fit. For a PS1 game the client keeps to 256 nodes and sends no operations, whatever the loader names. The block in module storage is sized to the actual set, so ee_core's limited memory carries no tables.</li>
+<li><strong>Larger achievement sets:</strong> up to 4,096 direct watches and 1,440 pointer-chain nodes on the native PS2 runtime (256 on POPStarter), subject to the snapshot byte limit. The loader names the PS2 limit in every <code>RAQ1</code>, so the client leaves out what does not fit. For a PS1 game the client keeps to 256 nodes and sends no operations, whatever the loader names. The block in module storage is sized to the actual set, so ee_core's limited memory carries no tables.</li>
 <li><strong>Every frame, also for large sets (xeRAbora v3.0.0):</strong> a snapshot of up to three packets normally goes out whole every frame. A longer one would be too much for that, so the console sends the 32-byte blocks that changed (<code>RA1D</code>, three packets at most), and all of it every 60 snapshots, when a packet was lost (<code>RAF1</code>) or when more than 111 blocks changed. A whole one goes out with every second snapshot at most (four to six packets) or every third (seven to nine), so a frame in which that much changes can be left out. An older client gets only those. A long list that takes more than an eighth of a frame to read is read every second frame, and then all of this takes twice as long. A frame is also left out while the transfer of the last one from the EE is still running, so a value that is only there for a single frame can be missed.</li>
 <li><strong>Read-cost diagnostics:</strong> the PC receives the COP0 ticks spent reading a snapshot and the ticks per video frame.</li>
 <li><strong>Watch-list validation and read safety:</strong> only 1-, 2- and 4-byte entries with an exact declared byte sum are accepted. Addresses outside <code>0x00080000..0x02000000</code> (some sets, like X-Men Origins, carry <code>0x00000000</code>) are never read from the VBlank handler, where they took a TLB miss and hung the game; they are sent as 0 so the snapshot keeps its shape.</li>
@@ -701,7 +707,7 @@ Updating the external client alone does not update the telemetry code in your EL
 <li><strong>PC-requested return:</strong> the client's return command takes the existing IGR path, so it is unavailable in Mode 6.</li>
 <li><strong>Snapshot delivery:</strong> <code>ee_core</code> writes the snapshots into up to four buffers in turn, as many as fit in the IOP memory the longest one takes. <code>raudp</code> polls every 4 ms, sends each new snapshot once and the oldest first, retries busy or torn copies, repeats an unchanged snapshot after ~1 second, and marks the staged sequence sent only after every part is accepted. Its thread runs before the game's own IOP threads and after the disc and network drivers; in games that stream over SMB or HTTP it runs last, as before.</li>
 </ul>
-<div class="callout amber"><div class="h">Important</div>Older watch files still load. xeRAbora v2.0.0 introduced RAN2, which adds shift, width and scale to the earlier RANL nodes. v2.1.0 added the RAH1 image hash. v2.2.0 keeps that format and raises the PS2 node limit to 512. v3.0.0 raises it to 1,440 and adds RAN3, which is RAN2 with operations; run <strong>RA: check game support</strong> again to get such a list. Host tests cover all three node formats, the optional hash, and the new capacity. Lists of up to 4,096 watches and 929 nodes ran on a console in one game; other games and unlocks still need testing. <a href="https://github.com/hacan359/Open-PS2-Loader/commit/03cc1879424c03fef99d3a43da1614e3ac4c17b4">Upstream console change</a></div>
+<div class="callout amber"><div class="h">Important</div>Older watch files still load. xeRAbora v2.0.0 introduced RAN2, which adds shift, width and scale to the earlier RANL nodes. v2.1.0 added the RAH1 image hash. v2.2.0 keeps that format and raises the PS2 node limit to 512. v3.0.0 raises it to 1,440 and adds RAN3, which is RAN2 with operations; run <strong>Check RetroAchievements support</strong> again to get such a list. Host tests cover all three node formats, the optional hash, and the new capacity. Lists of up to 4,096 watches and 929 nodes ran on a console in one game; other games and unlocks still need testing. <a href="https://github.com/hacan359/Open-PS2-Loader/commit/03cc1879424c03fef99d3a43da1614e3ac4c17b4">Upstream console change</a></div>
 <hr/>
 <h2 id="files-on-the-card">Files on the card</h2>
 <pre><code>&lt;device root&gt;/RA/&lt;serial&gt;.wl        e.g. mass0:/RA/SLUS_210.65.wl
