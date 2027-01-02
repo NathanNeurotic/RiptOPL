@@ -977,8 +977,10 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
         usbdPacked = 1;
     }
     const int usbRndisEth = (modules & CORE_IRX_ETH) && gNetAdapter == NET_ADAPTER_USB_RNDIS;
-    gSysUsbNet = usbRndisEth ? 1 : 0;
-    if (usbRndisEth && !usbdPacked) {
+    const int usbOnlinePlay = gSysOnlinePlay && gNetAdapter == NET_ADAPTER_USB_RNDIS &&
+                              !(modules & (CORE_IRX_UDPFS | CORE_IRX_UDPFS_FILES | CORE_IRX_ETH));
+    gSysUsbNet = (unsigned char)((usbRndisEth || usbOnlinePlay ? 1 : 0) | (usbOnlinePlay ? 2 : 0));
+    if ((usbRndisEth || usbOnlinePlay) && !usbdPacked) {
         irxptr_tab[modcount].info = size_usbd_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_USBD);
         irxptr_tab[modcount++].ptr = (void *)&usbd_irx;
     }
@@ -1044,6 +1046,13 @@ static unsigned int sendIrxKernelRAM(const char *startup, const char *mode_str, 
     }
     // Online play: the shims that put the game's own network stack on udpfs_smap's adapter.
     if (gSysOnlinePlay && (modules & (CORE_IRX_UDPFS | CORE_IRX_UDPFS_FILES))) {
+        irxptr_tab[modcount].info = size_smap_inet_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_INET);
+        irxptr_tab[modcount++].ptr = (void *)&smap_inet_irx;
+        irxptr_tab[modcount].info = size_smap_eenet_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_EENET);
+        irxptr_tab[modcount++].ptr = (void *)&smap_eenet_irx;
+    } else if (usbOnlinePlay) {
+        irxptr_tab[modcount].info = size_usbrndis_smap_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_UDPFS_SMAP);
+        irxptr_tab[modcount++].ptr = (void *)&usbrndis_smap_irx;
         irxptr_tab[modcount].info = size_smap_inet_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_INET);
         irxptr_tab[modcount++].ptr = (void *)&smap_inet_irx;
         irxptr_tab[modcount].info = size_smap_eenet_irx | SET_OPL_MOD_ID(OPL_MODULE_ID_SMAP_EENET);

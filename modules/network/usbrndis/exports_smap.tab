@@ -1,0 +1,21 @@
+void _retonly(); /* defined AFTER the table so it is not a value-0 .text symbol (ps2dev iopfixup) */
+DECLARE_EXPORT_TABLE(smap, 1, 0)
+    DECLARE_EXPORT(_retonly)
+    DECLARE_EXPORT(_retonly)
+    DECLARE_EXPORT(_retonly)
+    DECLARE_EXPORT(_retonly)
+    DECLARE_EXPORT(SMAPGetMACAddress)
+    DECLARE_EXPORT(smap_transmit)
+    DECLARE_EXPORT(smap_register_rx_callback)
+    DECLARE_EXPORT(smap_fifo_read)
+    DECLARE_EXPORT(smap_register_game_rx_callback)
+    DECLARE_EXPORT(smap_set_host_ip)
+    DECLARE_EXPORT(smap_get_link_status)
+    DECLARE_EXPORT(smap_set_multicast_hash)
+    DECLARE_EXPORT(smap_set_rx_mode)
+    DECLARE_EXPORT(smap_claim_game_rx_callback)
+    DECLARE_EXPORT(smap_release_game_rx_callback)
+    DECLARE_EXPORT(smap_reserve_host_udp_port)
+END_EXPORT_TABLE
+
+void _retonly(){};

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Host checks for menu-side USB Tethering (RNDIS) integration."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,6 +102,31 @@ build_ed = read("tools/build_edition.py")
 check('targets["usbrndis_ingame"]["exports_tab"] = "modules/network/smap-ingame/exports.tab"' in build_ed,
       "build_edition.py must export smap_driver table on usbrndis_ingame for RA")
 
+# 8. Stage 3 (retail PS2 Online Play over USB RNDIS via usbrndis_smap)
+check("- name: usbrndis_smap\n" in ps2_yaml, "ps2.yaml missing usbrndis_smap target")
+check("usbrndis_smap" in ps2_yaml.split("embed_irx:")[1], "riptopl embed_irx missing usbrndis_smap")
+check("usbrndis_smap" in lite_devices.DEVICE_SPECIFIC, "usbrndis_smap missing from lite_devices.DEVICE_SPECIFIC")
+check("usbrndis_smap" in lite_devices.NETWORK, "usbrndis_smap missing from lite_devices.NETWORK")
+
+udpfs_exports = re.findall(r"DECLARE_EXPORT\((\w+)\)", read("modules/network/udpfs_smap/src/exports.tab"))
+usb_exports = re.findall(r"DECLARE_EXPORT\((\w+)\)", read("modules/network/usbrndis/exports_smap.tab"))
+check(usb_exports == udpfs_exports and len(usb_exports) == 16,
+      f"usbrndis/exports_smap.tab ABI mismatch vs udpfs_smap ({len(usb_exports)} vs {len(udpfs_exports)})")
+
+gui_settings = read("src/ui/guisettings.cpp")
+check("diaSetVisible(diaNetConfig, NETCFG_UDPFS_ONLINE, isUDPFS || isUsbTether);" in gui_settings,
+      "guisettings.cpp must expose Online Play toggle when USB Tethering is selected")
+
+for rel in ("src/sources/hddsupport.cpp", "src/sources/mmcesupport.cpp", "src/sources/bdmlaunch.cpp",
+            "src/sources/discsupport.cpp"):
+    src = read(rel)
+    check("NET_ADAPTER_USB_RNDIS" in src and "sysSetOnlinePlay(1)" in src,
+          f"{rel} must enable Online Play for USB RNDIS launches")
+
+check("usbrndis_smap_irx" in system and "usbOnlinePlay" in system,
+      "system.cpp must pack usbrndis_smap_irx + smap_inet/smap_eenet for USB Online Play")
+check("config->UsbNet & 2" in iopmgr, "iopmgr.c must load usbrndis_smap + online shims when UsbNet bit 1 is set")
+
 if failed:
     sys.exit(1)
-print("OK: USB tethering stage 1 + stage 2 checks passed")
+print("OK: USB tethering stage 1 + stage 2 + stage 3 checks passed")

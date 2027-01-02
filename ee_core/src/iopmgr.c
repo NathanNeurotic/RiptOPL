@@ -318,6 +318,8 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
     // MMCE uses the game's SIO2MAN; an unpacked module fails this optional load harmlessly.
     int sio2manLoaded = LoadOPLModule(OPL_MODULE_ID_SIO2MAN, 0, 0, NULL);
 
+    int smapReady = 0;
+
     switch (config->GameMode) {
         case BDM_CF_MODE:
             LoadOPLModule(OPL_MODULE_ID_PCCF, 0, 6, "owned");
@@ -329,17 +331,13 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             LoadOPLModule(OPL_MODULE_ID_USBMASSBD, 0, 0, NULL);
             break;
         case ETH_MODE:
-#ifndef __LOAD_DEBUG_MODULES
-            LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, 0, 0, NULL);
-            LoadOPLModule(OPL_MODULE_ID_SMAP, 0, g_ipconfig_len, g_ipconfig);
-#endif
-            LoadOPLModule(OPL_MODULE_ID_SMBINIT, 0, 0, NULL);
-            break;
         case HTTP_MODE:
 #ifndef __LOAD_DEBUG_MODULES
             LoadOPLModule(OPL_MODULE_ID_SMSTCPIP, 0, 0, NULL);
             LoadOPLModule(OPL_MODULE_ID_SMAP, 0, g_ipconfig_len, g_ipconfig);
 #endif
+            if (config->GameMode == ETH_MODE)
+                LoadOPLModule(OPL_MODULE_ID_SMBINIT, 0, 0, NULL);
             break;
         case HDD_MODE:
             break;
@@ -393,10 +391,7 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             } else if (LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0 &&
                        LoadOPLModule(OPL_MODULE_ID_UDPFS_MINISTACK, 0, strlen(ipArg) + 1, ipArg) > 0) {
                 LoadOPLModule(config->GameMode == UDPFS_FILE_MODE ? OPL_MODULE_ID_UDPFS_FHI : OPL_MODULE_ID_UDPFS_BD, 0, 0, NULL);
-                // Online play: packed only for a game that has it on, else these two do nothing. After cdvdman,
-                // whose MODLOAD hooks they add to, and before the game, whose SMAP they replace.
-                LoadOPLModule(OPL_MODULE_ID_SMAP_INET, 0, 0, NULL);
-                LoadOPLModule(OPL_MODULE_ID_SMAP_EENET, 0, 0, NULL);
+                smapReady = 1;
             }
 #ifdef RETROACHIEVEMENTS
             else {
@@ -406,6 +401,13 @@ static int ResetIopSpecial(const char *args, unsigned int arglen)
             break;
         }
     };
+
+    // Online play: packed only for a game that has it on, else these two do nothing. After cdvdman,
+    // whose MODLOAD hooks they add to, and before the game, whose SMAP they replace.
+    if (smapReady || ((config->UsbNet & 2) && LoadOPLModule(OPL_MODULE_ID_UDPFS_SMAP, 0, 0, NULL) > 0)) {
+        LoadOPLModule(OPL_MODULE_ID_SMAP_INET, 0, 0, NULL);
+        LoadOPLModule(OPL_MODULE_ID_SMAP_EENET, 0, 0, NULL);
+    }
 
 #ifdef IGR_MENU
     // the in-game menu's mailbox (igrmbox.irx: the silent pause, the frame held under the panel), while ee_core still

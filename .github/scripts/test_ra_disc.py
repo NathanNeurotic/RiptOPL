@@ -178,7 +178,9 @@ enum { '''+', '.join(labels)+''' };
 #define _l(x) "notice"
 #define SYS_DISC_CANCELLED (-4)
 enum { IO_CUSTOM_SIMPLEACTION, IO_OK, NO_EXCEPTION, IO_MODE_SELECTED_ALL };
-static int gRATelemetry, image_busy, probe_result, watch_count, queued_result=IO_OK;
+enum { NET_ADAPTER_ETH, NET_ADAPTER_USB_RNDIS };
+static int gRATelemetry, gNetAdapter, gUdpfsOnlinePlay, online_play_set, image_busy, probe_result, watch_count, queued_result=IO_OK;
+static void sysSetOnlinePlay(int v) { online_play_set = v; }
 static int launched, torn_down, queue_count;
 static const char *probe_path="cdrom0:\\\\SLUS_201.74;1", *home="mc0:/OPL";
 static int sbHashGameBusy(void) {return image_busy;}
@@ -234,7 +236,10 @@ int main(void) {
     // discLaunch keys its error notice off that code being distinguishable (issue #465).
     probe_result=SYS_DISC_CANCELLED;assert(discIdentity(boot,startup,NULL)==SYS_DISC_CANCELLED);
     discLaunch(NULL);assert(!launched && !torn_down);
-    probe_result=0;discLaunch(NULL);assert(launched==1 && torn_down==1 && igr_checks==1);
+    probe_result=0;discLaunch(NULL);assert(launched==1 && torn_down==1 && igr_checks==1 && online_play_set==0);
+    gNetAdapter=NET_ADAPTER_USB_RNDIS;gUdpfsOnlinePlay=1;launched=torn_down=igr_checks=online_play_set=0;
+    discLaunch(NULL);assert(launched==1 && torn_down==1 && igr_checks==1 && online_play_set==1);
+    gNetAdapter=NET_ADAPTER_ETH;gUdpfsOnlinePlay=0;
     puts("PASS: disc identity, settings paths, busy/queue failure, telemetry and watch-list gates, cancel pass-through, PS2LOGO handoff");
 }
 '''

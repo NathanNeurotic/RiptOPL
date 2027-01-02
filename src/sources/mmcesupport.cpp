@@ -1518,11 +1518,17 @@ void MmceSource::launch(item_list_t *itemList, int id, config_set_t *configSet)
     LOG("name: %s\n", game->name);
     LOG("start: %s\n", game->startup);
 
+    const int onlinePlay = sbOnlinePlay(configSet); // read before deinit, which frees configSet's owner
+
     if (gAutoLaunchBDMGame == NULL) {
         host::app().deinit(NO_EXCEPTION, itemList->mode); // CAREFUL: deinit calls cleanUp, freeing slot->games
     }
 
     settings->common.zso_cache = 0;
+    if (gNetAdapter == NET_ADAPTER_USB_RNDIS && onlinePlay) {
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
+        sysSetOnlinePlay(1);
+    }
 
     sysLaunchLoaderElf(filename, "MMCE_MODE", irx_size, static_cast<void **>(irx), size_mcemu_irx, mmce_mcemu_irx, EnablePS2Logo, compatmask);
 }

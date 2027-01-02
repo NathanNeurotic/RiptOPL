@@ -1125,6 +1125,11 @@ void BdmLauncher::launch(item_list_t *itemList, int id, config_set_t *configSet,
     }
 
     LOG("bdm pre sysLaunchLoaderElf\n");
+    if (!bdmDriverIsUDPBD(bdmCurrentDriver) && gNetAdapter == NET_ADAPTER_USB_RNDIS && onlinePlay) {
+        settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_USBD;
+        settings->common.zso_cache = 0;
+        sysSetOnlinePlay(1);
+    }
     if (!strcmp(bdmCurrentDriver, "cf")) {
         // The CF driver owns DEV9: fake the game's own DEV9/ATAD so they never touch the slot.
         settings->common.fakemodule_flags |= FAKE_MODULE_FLAG_DEV9 | FAKE_MODULE_FLAG_ATAD;
