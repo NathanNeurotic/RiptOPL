@@ -196,7 +196,7 @@ int main() {
 ''')
 
 udpfs = read("src/sources/udpfssupport.cpp")
-run("pops_launch", r'''
+run("pops_launch", read("include/elfldr_args.h") + r'''
 #include <cassert>
 #include <cerrno>
 #include <cstdint>
@@ -210,6 +210,8 @@ run("pops_launch", r'''
 enum { _STR_ERR_FILE_INVALID, _STR_POPSTARTER_NOT_FOUND, _STR_PLEASE_WAIT, _STR_BDMA_ERR_SPACE, _STR_BDMA_ERR_IO,
        _STR_POPS_UDPFS_NET_ERR_IO, _STR_BDMA_ERR_OLD, _STR_BDMA_ERR_SRC, _STR_POPS_UDPFS_DRIVER_NOT_READY, O_RDONLY, VCD_PREFIX_MASS };
 constexpr int VCD_BDMA_UDPFS = 6;
+constexpr int SYS_LOAD_ELF_RESET_ROM0_MC = 2;
+static const char *launcher = "udpfs:/POPS/POPSTARTER.ELF";
 struct item_list_t { int mode; }; struct config_set_t {};
 static const char *udpfsPrefix = "udpfs:/";
 static int ready, gBdmaApplyOnLaunch, equips, configs, missing, error, clean, equipError, configError;
@@ -245,7 +247,7 @@ static int vcdBuildGamePath(const char *root, const char *name, int folder, cons
 }
 static int vcdResolvePopstarter(const char *root, char *elf, int size) {
     assert(!strcmp(root, udpfsPrefix)); if (missing == 2) return 0;
-    snprintf(elf, size, "udpfs:/POPS/POPSTARTER.ELF"); return 1;
+    snprintf(elf, size, "%s", launcher); return 1;
 }
 static void vcdDescribePopstarterLookup(const char*, char *elf, int size) { snprintf(elf, size, "missing"); }
 static int vcdInstallPopsUdpfsNet(const char *pops) { assert(!strcmp(pops, "udpfs:/POPS/")); ++configs; return configError; }
@@ -265,8 +267,9 @@ static void vcdBuildSelector(const char *source, int type, const char*, char *ou
 }
 static void vcdPrepareRetroGemBarcode(const char*) { events.push_back(5); }
 static int sbLoaderDeinitException(const char*) { return 0; }
-static void sysLaunchPopstarter(const char *elf, const char *selector) {
-    assert(!strcmp(elf, "udpfs:/POPS/POPSTARTER.ELF") && !strcmp(selector, "XX.title")); events.push_back(7);
+static void sysLaunchPopstarter(const char *elf, const char *selector, int reset) {
+    assert(reset == SYS_LOAD_ELF_RESET_ROM0_MC);
+    assert(!strcmp(elf, launcher) && !strcmp(selector, "XX.title")); events.push_back(7);
 }
 class UdpfsSource { public: void launchVcd(item_list_t*, const char*, config_set_t*); };
 ''' + function(udpfs, "void UdpfsSource::launchVcd(") + r'''
@@ -298,6 +301,11 @@ int main() {
     assert((opened == std::vector<std::string>{"udpfs:/POPS/title.VCD", "udpfs:/POPS/title.cue", "udpfs:/POPS/title.CUE"}));
     missing = 3; assert(launch(VCD_BDMA_UDPFS));                        // cue-only game launches as XX.title
     missing = 0; opened.clear(); assert(launch(VCD_BDMA_UDPFS) && opened.size() == 1); // a .VCD is not second-guessed
+    launcher = "mass0:/POPS/POPSTARTER.ELF";
+    assert(launch(VCD_BDMA_UDPFS));
+    std::string longPath(233, 'a');
+    launcher = longPath.c_str();
+    assert(!launch(VCD_BDMA_UDPFS) && error == _STR_ERR_FILE_INVALID && !configs);
 }
 ''')
 

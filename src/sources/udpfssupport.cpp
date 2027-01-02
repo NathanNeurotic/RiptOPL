@@ -22,6 +22,7 @@
 #include "include/tar.h"
 #include "include/ioman.h"
 #include "include/system.h"
+#include "include/elfldr_args.h"
 #include "include/diaglog.h"
 #include "include/extern_irx.h"
 #include "include/cheatman.h"
@@ -956,6 +957,12 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
         host::ui().missingFile(_l(_STR_POPSTARTER_NOT_FOUND), elf);
         return;
     }
+    vcdBuildSelector(udpfsPrefix, VCD_PREFIX_MASS, vcdName, selector, sizeof(selector));
+    char *argv[] = {selector};
+    if (!elfldrArgsFit(elf, 1, argv, "-la=RM", NULL)) {
+        host::ui().msgBox(_l(_STR_ERR_FILE_INVALID), 0, NULL);
+        return;
+    }
     host::ui().renderTextScreen(_l(_STR_PLEASE_WAIT));
     snprintf(popsDir, sizeof(popsDir), "%s" POPS_FOLDER "/", udpfsPrefix);
     int er = vcdInstallPopsUdpfsNet(popsDir);
@@ -990,10 +997,10 @@ void UdpfsSource::launchVcd(item_list_t *itemList, const char *vcdName, config_s
     // would report telemetry for a game it does not see.
     if (!vcdConfirmCleanLaunch(udpfsPrefix))
         return;
-    vcdBuildSelector(udpfsPrefix, VCD_PREFIX_MASS, vcdName, selector, sizeof(selector));
     vcdPrepareRetroGemBarcode(vcdPath);
     host::app().deinitEx(sbLoaderDeinitException(elf), itemList->mode, host::app().pathToMode(elf));
-    sysLaunchPopstarter(elf, selector);
+    // Let Assault read the cards on its first load without RiptOPL's BDM resident.
+    sysLaunchPopstarter(elf, selector, SYS_LOAD_ELF_RESET_ROM0_MC);
 }
 
 // Ember over UDPFS. Ember performs no IOP reset, so it inherits the live udpfs: filesystem and can
