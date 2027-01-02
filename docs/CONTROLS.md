@@ -50,8 +50,8 @@ Coverflow shows devices in a left vertical list. **Up / Down** switches the acti
 Grid uses a separate device sidebar because its covers need all four directions. **Up / Down** moves only
 the device highlight. **Cross** or **Right** activates an inactive highlighted device and returns to the covers;
 on the active device it only returns to the covers. **Circle** returns without activation. A theme can
-drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows, and
-Left on the first column stays there.
+drop the sidebar (`<block>_devices=0`); Up/Down then switch device page from the top and bottom rows (on All
+Games they go through its lists first), and Left on the first column stays there.
 
 Custom layouts that display one or two title rows (or hide the list) also jump 15 titles, including on the info screen. A jump stops at the first or last title if fewer than 15 remain. Press again to wrap. Multi-row lists page by their visible row count.
 
