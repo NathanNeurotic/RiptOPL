@@ -145,7 +145,7 @@ A USB drive is the fastest path to a first working game. Use FAT32 for files bel
 
 <h2 id="folder-structure">The OPL folder structure</h2>
 
-<p>All folder-based devices — USB, MX4SIO, MMCE, iLink, SMB, and an exFAT HDD — share the same directory layout, at the root of the device (or inside a subfolder, if you set a prefix). <b>RiptOPL creates these folders automatically</b> the first time it boots and you enable a device — you do not need to create them by hand.</p>
+<p>All folder-based devices — USB, MX4SIO, MMCE, iLink, SMB, and an exFAT HDD — share the same directory layout, at the root of the device (or inside a subfolder, if you set a prefix). <b>RiptOPL creates these folders automatically</b> on a device it can write to, once you have turned the device on. Only <code>IMG/</code> is left to you.</p>
 
 <pre>
 DVD/        PS2 DVD games (ISO or ZSO files)
@@ -156,8 +156,9 @@ VMC/        Virtual Memory Card images (8 MB – 64 MB .bin files)
 THM/        Theme folders
 LNG/        Translation files
 CHT/        PS2RD cheat files (.cht)
-IMG/         PS2RD prebuilt cheat image files (game-id.img)
 APPS/       Homebrew ELF applications
+POPS/       PS1 games for POPSTARTER (.VCD files)
+IMG/        PS2RD prebuilt cheat image files (game-id.img); create it yourself if you use them
 </pre>
 
 <div class="callout info"><div class="h">APA/PFS HDD is different</div>
@@ -193,7 +194,7 @@ USB root
 
 <div class="step">
 <h3>2. Plug in and boot RiptOPL</h3>
-<p>Connect the USB drive to the PS2's USB port, then launch <code>RIPTOPL.ELF</code> from your homebrew launcher (FMCB, FHDB, or equivalent). On a fresh install, RiptOPL boots to the main start menu (all storage backends ship off by default until enabled). The first boot also creates any missing OPL folders on the drive automatically.</p>
+<p>Connect the USB drive to the PS2's USB port, then launch <code>RIPTOPL.ELF</code> from your homebrew launcher (FMCB, FHDB, or equivalent). On a fresh install, RiptOPL boots to the main start menu, because every device ships off. It creates the missing folders on the drive once you turn USB on in step 3.</p>
 </div>
 
 <div class="step">
@@ -206,7 +207,7 @@ USB root
 </ol>
 <p>The game list refreshes and your title should now appear in the active theme. Fresh settings use
 <code>&lt;OPL&gt;</code>, 4:3 and Auto menu video mode. For an optional cover-art view, choose
-<b>Coverflow</b>, <b>PSBBN Flow</b> or <b>Grid</b> under <b>Settings → Theme &amp; Artwork → Theme → Theme View</b> (or hold L3 on the main page), apply and save.
+<b>Coverflow (3)</b>, <b>Coverflow (5)</b>, <b>PSBBN Flow</b>, <b>Grid</b> or <b>Grid (7x2)</b> under <b>Settings → Theme &amp; Artwork → Theme → Theme View</b> (or hold L3 on the main page), and press <b>Start</b> to save.
 Enable Widescreen separately if you want 16:9. Existing saved settings override these defaults.</p>
 </div>
 
@@ -215,7 +216,7 @@ Enable Widescreen separately if you want 16:9. Existing saved settings override 
 <p>Select your game using the D-pad or left stick: up/down in the built-in OPL list, or left/right
 in Coverflow or PSBBN Flow. R3 remains Favorite in either flow theme. See <a href="coverflow.html#psbbn-flow">PSBBN Flow</a>. Press the on-screen confirm button to launch it (<b>Cross</b>, or <b>Circle</b> on Japanese consoles).
 OPL loads the game using its built-in OPL core by default. If the game boots successfully, you are done.</p>
-<p>If the game freezes or does not boot, open <b>Game Settings</b> for that title (highlight it, press <b>Triangle</b>) and try enabling compatibility modes one at a time. See <a href="per-game-settings.html">Per-game Settings</a> for a full explanation of the compatibility flags.</p>
+<p>If the game freezes or does not boot, highlight it, press <b>Triangle</b>, choose <b>Game Settings</b>, and try enabling compatibility modes one at a time. See <a href="per-game-settings.html">Per-game Settings</a> for a full explanation of the compatibility flags.</p>
 </div>
 
 <div class="step">
@@ -245,14 +246,14 @@ do not assume it is always <code>mc0:/OPL/</code>.</div>
   <a class="tile" href="network-boot.html"><span class="icon icon-netboot"></span><b>Network</b><span>SMB, UDPFS and UDPBD over LAN</span></a>
   <a class="tile" href="coverflow.html"><span class="icon icon-coverflow"></span><b>Coverflow &amp; PSBBN Flow</b><span>Choose a cover-art theme and learn its controls</span></a>
   <a class="tile" href="per-game-settings.html"><span class="icon icon-settings-pergame"></span><b>Per-game Settings</b><span>Compat modes, Neutrino, VMC, cheats</span></a>
-  <a class="tile" href="ps1-vcd.html"><span class="icon icon-ps1"></span><b>PS1 Games</b><span>POPSTARTER VCD setup</span></a>
+  <a class="tile" href="ps1-vcd.html"><span class="icon icon-ps1"></span><b>PS1 Games</b><span>POPSTARTER and Ember setup</span></a>
 </div>
 
 <details class="deep"><summary>Can I use RiptOPL alongside stock OPL or wOPL on the same memory card?</summary>
 <p>Yes, with shared-file precautions. See <a href="#config-location">where the config file lives</a> above and <a href="install.html#config-file">the settings-home reference</a>. Back up favorites before the one-way import.</p></details>
 
 <details class="deep"><summary>Do I need Neutrino to play games?</summary>
-<p>No. RiptOPL ships with OPL's built-in core, which handles the vast majority of PS2 games without any extra setup. Neutrino is an optional external core you can assign per game for titles that benefit from it — for example, those that need its compatibility modes or network-boot features (UDPBD / UDPFS). See <a href="neutrino.html">Neutrino Core</a> for details. Current installable kits require the complete Neutrino bundle. Copy that folder to a supported location; the loose loader update does not install it.</p>
+<p>No. RiptOPL ships with OPL's built-in core, which handles the vast majority of PS2 games without any extra setup. Neutrino is an optional external core you can choose per game, or for all games, for titles that need its compatibility modes. UDPBD and UDPFS games run on the built-in core too; only RetroAchievements builds start UDPFS games with Neutrino by default. See <a href="neutrino.html">Neutrino Core</a> for details. Current installable kits require the complete Neutrino bundle. Copy that folder to a supported location; the loose loader update does not install it.</p>
 </details>
 
 <details class="deep"><summary>My game list is empty after enabling a device. What do I check?</summary>
