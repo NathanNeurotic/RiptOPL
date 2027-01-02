@@ -127,8 +127,7 @@ picker. Inside the folder, all the artwork/fonts sit alongside a single <code>co
     myfont.ttf</pre>
 <p>RiptOPL provides four <b>built-in</b> layouts you can study as references without copying any files:
 the List, the optional Coverflow carousel, the optional PSBBN Flow fan and the optional <a href="#grid">Grid</a>. They are the four <a href="#views">views</a> of the built-in <code>&lt;OPL&gt;</code> theme. See <a href="coverflow.html#psbbn-flow">PSBBN Flow</a>.
-Their sources are <code>misc/conf_theme_OPL.cfg</code>, <code>misc/theme_coverflow.cfg</code>,
-<code>misc/theme_psbbn_flow.cfg</code> and <code>misc/theme_grid.cfg</code> in the repository — the traditional layouts and PSBBN Flow authoring example are documented below.</p>
+All four views live in one file, <code>misc/conf_theme_OPL.cfg</code> in the repository (the base List layout plus <code>coverflow.*</code>, <code>psbbn.*</code>, and <code>grid.*</code> view overrides). The traditional layouts and PSBBN Flow authoring example are documented below.</p>
 <p>Fresh configurations use a 4:3 menu and Auto video mode. Pick the Coverflow, PSBBN Flow or Grid view under <b>Settings → Theme &amp; Artwork → Theme → Theme View</b> (or hold L3 on the main page)
 and, if wanted, Widescreen under <b>Settings → Display → Screen</b>, then apply and save.
 An ELF update retains saved theme and display choices. See <a href="install.html#opinionated-defaults">Fresh-start defaults</a>.</p>
@@ -272,18 +271,17 @@ hides a base block. The <a href="#block-families">contiguous numbering rule</a> 
 <li>The user's Theme View choice is one setting for every theme (<code>theme_view=</code>). A theme that does not offer it (it limits itself with <code>views=</code>) shows its <code>default_view</code>.</li>
 <li>Only the active view is built. Switching views reloads the theme, so it costs no extra memory.</li>
 <li>Names stay within 47 characters; the longest prefixed key, <code>coverflow.favsVcdMain12_reflection_offset</code>, is 41.</li>
-<li>The built-in <code>&lt;OPL&gt;</code> theme offers List, Coverflow, PSBBN Flow and Grid. Each still lives in its own file
-(<code>misc/conf_theme_OPL.cfg</code>, <code>misc/theme_coverflow.cfg</code>, <code>misc/theme_psbbn_flow.cfg</code>, <code>misc/theme_grid.cfg</code>), which are good
-references for a view's blocks.</li>
+<li>The built-in <code>&lt;OPL&gt;</code> theme offers List, Coverflow, PSBBN Flow and Grid in <code>misc/conf_theme_OPL.cfg</code>
+(base List layout plus <code>coverflow.*</code>, <code>psbbn.*</code>, and <code>grid.*</code> view overrides), which is a good
+reference for a view's blocks.</li>
 </ul>
 <p>Full reference: <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/THEME_ENGINE.md#views-multi-view-themes--this-fork">THEME_ENGINE.md, Views</a>.</p>
 
 <h3 id="fallback-views">Fallback views — <em>this fork</em></h3>
 <p>A theme without <code>views=</code> offers all four views, even when it only describes one. When the user picks a view the
 theme does not declare, it is built from the theme's own layout. The background, colours, fonts, menu icons, hints, text and
-the whole info page stay the theme's. Only the <b>presenter</b> is swapped, for the one in the built-in <code>&lt;OPL&gt;</code>
-theme's file for that view (<code>misc/theme_coverflow.cfg</code>, <code>misc/theme_psbbn_flow.cfg</code>,
-<code>misc/theme_grid.cfg</code>, or <code>misc/conf_theme_OPL.cfg</code> for List). Design: <a href="https://github.com/KrahJohlito">KrahJohlito</a>. Added in
+the whole info page stay the theme's. Only the <b>presenter</b> is swapped, for the corresponding view section in the built-in <code>&lt;OPL&gt;</code>
+theme (<code>misc/conf_theme_OPL.cfg</code>). Design: <a href="https://github.com/KrahJohlito">KrahJohlito</a>. Added in
 <a href="https://github.com/NathanNeurotic/RiptOPL/pull/183">RiptOPL #183</a>; NOT TESTED on hardware or with community themes.</p>
 <ul>
 <li>In each of <code>main</code>, <code>appsMain</code>, <code>vcdMain</code>, <code>favsMain</code>, <code>favsVcdMain</code> and
@@ -391,11 +389,10 @@ main0:
 <tr><td><code>font1_weight</code> … <code>font15_weight</code></td><td>100–900</td><td>The same, per font.</td></tr>
 </tbody>
 </table>
-<p>Reference a font from an element with <code>font=N</code> (0 = default). <code>font1=builtin</code> is
-not a real token: the parser builds the path <code>&lt;theme&gt;/builtin</code>, that file doesn't exist, so the
-load fails and the slot falls back to the embedded default font. The built-in Coverflow view relies
-on this file-not-found fallback (and for the built-in Coverflow view the font keys aren't parsed at
-all, since font loading is skipped for buffer-loaded built-in themes).</p>
+<p>Reference a font from an element with <code>font=N</code> (0 = default). The built-in tokens
+<code>builtin</code>, <code>builtin:roboto</code>, <code>builtin:ripflow</code>, and
+<code>builtin:ripflowbold</code> (weight 700) select embedded fonts directly without loading a file from the
+theme folder.</p>
 
 <h3>Other global keys</h3>
 <table data-sortable>
@@ -472,6 +469,8 @@ work instead of hard-coding resolution-specific numbers.</p>
 <tr><td><code>StaticText</code></td><td>Fixed text from <code>value=</code>.</td></tr>
 <tr><td><code>AttributeText</code> <b>(item)</b></td><td>Game metadata text — see <code>attribute=</code> in §6.</td></tr>
 <tr><td><code>GameCountText</code> <b>(item)</b></td><td>The number of items in the current list.</td></tr>
+<tr><td><code>DateTimeText</code></td><td><b>This fork:</b> local date and time, shown when <b>Settings → Theme &amp; Artwork → Theme → Clock</b> is on (<code>format=datetime|date|time</code>).</td></tr>
+<tr><td><code>TemperatureText</code></td><td><b>This fork:</b> console temperature, shown when <b>Console Temperature</b> is on.</td></tr>
 <tr><td><code>GameImage</code> <b>(item)</b></td><td>Dynamic art from <code>pattern=</code> (cover / screenshot / icon …) with a <code>default=</code> fallback.</td></tr>
 <tr><td><code>AttributeImage</code> <b>(item)</b></td><td>A badge image chosen by a game attribute — see §6.</td></tr>
 <tr><td><code>MenuIcon</code></td><td>The current device/menu icon.</td></tr>
@@ -486,6 +485,7 @@ work instead of hard-coding resolution-specific numbers.</p>
 <tr><td><code>BdmIndex</code></td><td>The block-device (BDM) mode indicator — shows which mass device slot is active.</td></tr>
 <tr><td><code>Coverflow</code> <b>(item)</b></td><td><b>This fork:</b> a centred cover-art carousel (see §9).</td></tr>
 <tr><td><code>PSBBNFlow</code> <b>(item)</b></td><td><b>This fork:</b> Collection perspective fan with native menus and COV art. See <a href="#psbbn-flow">PSBBNFlow properties</a>.</td></tr>
+<tr><td><code>Grid</code> <b>(item)</b></td><td><b>This fork:</b> multi-page cover grid in rows and columns. See <a href="#grid">The Grid element</a>.</td></tr>
 <tr><td><code>SaveIcon</code> <b>(item)</b></td><td><b>This fork:</b> the selected PS2 game's own 3D save icon, spinning (see §10). Draws nothing unless the user turns on <b>3D Save Icons</b>.</td></tr>
 </tbody>
 </table>
@@ -717,19 +717,19 @@ needed. (For a theme folder, a same-named file overrides the built-in.)</p>
 <thead><tr><th>Group</th><th>Names</th></tr></thead>
 <tbody>
 <tr><td>Covers / art</td><td><code>cover</code>, <code>coverapp</code>, <code>disc</code>, <code>screen</code>, <code>screens</code> (screenshot overlay), <code>missing</code></td></tr>
-<tr><td>Case overlays</td><td><code>case</code> (shared frame, layer 1), <code>case_overlay</code> (layer 2, over <code>case</code>), <code>apps_case</code> (legacy apps-only frame)</td></tr>
-<tr><td>Device icons</td><td><code>usb</code>, <code>mmce</code>, <code>hdd</code>, <code>eth</code>, <code>app</code>, <code>usb_bd</code>, <code>ilk_bd</code>, <code>m4s_bd</code>, <code>hdd_bd</code></td></tr>
-<tr><td>BDM indicators</td><td><code>Index_0</code> … <code>Index_4</code></td></tr>
-<tr><td>Buttons</td><td><code>cross</code>, <code>circle</code>, <code>triangle</code>, <code>square</code>, <code>left</code>, <code>right</code>, <code>select</code>, <code>start</code></td></tr>
+<tr><td>Case overlays</td><td><code>case</code> (shared frame, layer 1), <code>apps_case</code> (legacy apps-only frame)</td></tr>
+<tr><td>Device icons</td><td><code>usb</code>, <code>mmce</code>, <code>hdd</code>, <code>eth</code>, <code>udp_bd</code>, <code>udp_fs</code>, <code>app</code>, <code>fav</code>, <code>usb_bd</code>, <code>ilk_bd</code>, <code>m4s_bd</code>, <code>hdd_bd</code></td></tr>
+<tr><td>BDM indicators</td><td><code>Index_0</code> … <code>Index_4</code>, <code>Index2_0</code> … <code>Index2_1</code>, <code>Index3_0</code> … <code>Index3_2</code>, <code>Index4_0</code> … <code>Index4_3</code></td></tr>
+<tr><td>Buttons &amp; marks</td><td><code>cross</code>, <code>circle</code>, <code>triangle</code>, <code>square</code>, <code>left</code>, <code>right</code>, <code>select</code>, <code>start</code>, <code>L1</code>, <code>R1</code>, <code>L3</code>, <code>R3</code>, <code>fav_mark</code>, <code>ra_mark</code> (RA builds)</td></tr>
 <tr><td>Loading frames</td><td><code>load0</code> … <code>load7</code></td></tr>
 <tr><td>Boot logo</td><td><code>logo</code>, <code>logo0</code> … <code>logo6</code> (animated frames)</td></tr>
-<tr><td>Backgrounds</td><td><code>psbbn_bg</code> (built-in PSBBN background)</td></tr>
-<tr><td>Format icons</td><td><code>ELF</code>, <code>HDL</code>, <code>ISO</code>, <code>ZSO</code>, <code>UL</code></td></tr>
+<tr><td>Backgrounds &amp; bezels</td><td><code>psbbn_bg</code> (built-in PSBBN background), <code>bezel_top</code>, <code>bezel_bottom</code></td></tr>
+<tr><td>Format icons</td><td><code>ELF</code>, <code>HDL</code>, <code>ISO</code>, <code>ZSO</code>, <code>UL</code>, <code>VCD</code>, <code>CUE</code>, <code>EXE</code>, <code>BIN</code></td></tr>
 <tr><td>Media / console</td><td><code>APP</code>, <code>CD</code>, <code>DVD</code>, <code>PS1</code>, <code>PS2</code></td></tr>
-<tr><td>Aspect / Scan / Vmode / Rating</td><td>the badge sets listed in §7</td></tr>
+<tr><td>Aspect / Scan / Vmode / Players / Rating</td><td>the badge sets listed in §7 (including <code>Players_1</code> … <code>Players_4</code>)</td></tr>
 </tbody>
 </table>
-<p><code>settings_bg</code> is theme-supplied only (no embedded default). Legacy <code>Device_*</code> indicators
+<p><code>settings_bg</code> and <code>case_overlay</code> are theme-supplied only (no embedded default). Legacy <code>Device_*</code> indicators
 were removed in this fork — use the device icons and <code>Index_*</code> above.</p>
 
 <h2 id="coverflow">9 · The Coverflow element</h2>
@@ -737,7 +737,7 @@ were removed in this fork — use the device icons and <code>Index_*</code> abov
 reflection and slide animation. It behaves like a <code>GameImage</code> — it uses the same <code>COV</code>
 cover cache and <code>overlay</code>/corner system — but draws 3 or 5 covers fanned out around the selection.
 Either a <code>Coverflow</code> or <code>PSBBNFlow</code> element enables flow navigation on the main
-browse pages. <b>Layout Settings</b> tunes only the <code>Coverflow</code> renderer.</p>
+browse pages. <b>Layout Settings</b> tunes the <code>Coverflow</code> and <code>Grid</code> renderers.</p>
 <div class="ui-capture-grid"><figure><a href="assets/ui/coverflow-five.png"><img src="assets/ui/coverflow-five.png" width="796" height="448" loading="lazy" decoding="async" alt="Built-in five-cover view"></a><figcaption>Built-in five-cover view</figcaption></figure></div>
 
 
@@ -803,14 +803,15 @@ vcdMain2:
     overlay_llx=0    overlay_lly=184  overlay_lrx=184  overlay_lry=184</pre>
 
 <h3>Global Coverflow tuning (NOT in the theme)</h3>
-<p>These live in <code>settings_riptopl.cfg</code> and are exposed in <b>Settings → Theme &amp; Artwork → Theme → Layout Settings</b>. They can be edited before selecting a theme and affect <code>Coverflow</code> elements. PSBBN Flow uses its fixed layout and animation. They apply to <em>any</em> Coverflow theme and are clamped on load:</p>
+<p>These live in <code>settings_riptopl.cfg</code>. Four of them are exposed in <b>Settings → Theme &amp; Artwork → Theme → Layout Settings</b> (affecting <code>Coverflow</code> and <code>Grid</code> elements, while PSBBN Flow uses its fixed layout and animation); <code>coverflow_count</code> is picked under <b>Theme View</b> (Coverflow (3) or Coverflow (5)) or by holding L3:</p>
 <table data-sortable>
 <thead><tr><th>Config key</th><th>Values</th><th>Effect</th></tr></thead>
 <tbody>
-<tr><td><code>coverflow_count</code></td><td>3 or 5</td><td>Number of covers shown (anything else is forced to 3).</td></tr>
+<tr><td><code>coverflow_count</code></td><td>3 or 5</td><td>Number of covers shown (picked via Theme View or held L3; anything else is forced to 3).</td></tr>
 <tr><td><code>coverflow_scale</code></td><td>px (0…1000)</td><td>How much the centre cover grows over the side covers.</td></tr>
 <tr><td><code>coverflow_anim</code></td><td>ms (0…5000)</td><td>Slide-animation duration; <code>0</code> = instant, no animation.</td></tr>
 <tr><td><code>coverflow_dim</code></td><td>0 / 1</td><td>Dim the non-centre covers.</td></tr>
+<tr><td><code>grid_layout</code></td><td>0 to 4</td><td>Grid preset (0 = Theme, 1 to 4 = built-in Grid presets).</td></tr>
 </tbody>
 </table>
 <p>The per-theme horizontal nudge <code>coverflow_cover_offset</code> is the one Coverflow knob that <em>does</em>
@@ -835,15 +836,15 @@ with a plain list; info and settings controls keep their normal layout.</p>
 <tbody>
 <tr>
 <td><code>x</code></td>
-<td>Right edge of the focal square slot; default is screen width minus 37. Negative values anchor to the right edge.</td>
+<td>Centre of the focal square slot; default is screen width minus 186 (454 at 640 wide). Negative values anchor to the right edge.</td>
 </tr>
 <tr>
 <td><code>y</code></td>
-<td>Top of the focal slot; default 75. Negative values anchor relative to the bottom edge.</td>
+<td>Vertical centre of the focal slot; default is screen height / 2 (240 at 480 high). Negative values anchor relative to the bottom edge.</td>
 </tr>
 <tr>
 <td><code>width</code></td>
-<td>Focal slot size, capped to the renderer's viewport-dependent limit. Defaults to that limit. The renderer preserves portrait/square cover proportions inside the slot.</td>
+<td>Side of the square focal cover (default 204, up to 60% of the screen height). Unframed covers are cropped to a centre square; framed covers using <code>overlay</code> keep the overlay box proportions.</td>
 </tr>
 <tr>
 <td><code>pattern</code>, <code>default</code>, <code>count</code></td>
@@ -886,7 +887,7 @@ main2:
     height=24
 </code></pre>
 <p>The built-in configuration adds device text, hints, a loading icon and an info-page layout.
-See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/misc/theme_psbbn_flow.cfg"><code>misc/theme_psbbn_flow.cfg</code></a> for the full example.</p>
+See the <code>psbbn.*</code> section of <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/misc/conf_theme_OPL.cfg"><code>misc/conf_theme_OPL.cfg</code></a> for the full built-in view.</p>
 <h2 id="grid">The Grid element</h2>
 <p>Use <code>type=Grid</code> for the page's covers in rows and columns. The selected cover is drawn 12% larger and last,
 over its neighbours, inside a soft glow and a 2-pixel frame in the selected-text colour; the others are a step darker under
@@ -946,7 +947,7 @@ main2:
     y=60
     height=24</pre>
 <p><code>rows=</code> written inside the block is the same key as <code>main1_rows</code> (the parser prefixes it). Full reference:
-<a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/THEME_ENGINE.md#grid">THEME_ENGINE.md, Grid</a>; the built-in view is <code>misc/theme_grid.cfg</code>.</p>
+<a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/THEME_ENGINE.md#grid">THEME_ENGINE.md, Grid</a>; the built-in view is the <code>grid.*</code> section of <code>misc/conf_theme_OPL.cfg</code>.</p>
 
 <h2 id="saveicon">10 · The SaveIcon element</h2>
 <p><b>This fork.</b> <code>type=SaveIcon</code> draws the selected PS2 game's own save icon — the 3D model the PS2
@@ -969,9 +970,8 @@ cover art.</p>
 	y=86
 	width=64
 	height=52</pre>
-<p>The List and Coverflow views of <code>&lt;OPL&gt;</code> place one: List above the cover and Coverflow under the
-centre cover, and both between the two screenshots of the info page. The built-in PSBBN Flow
-layout does not place a SaveIcon; custom PSBBN Flow themes can add one.</p>
+<p>The built-in <code>&lt;OPL&gt;</code> theme places a <code>SaveIcon</code> in List, Coverflow, PSBBN Flow
+(<code>psbbn.main6</code>), and Grid, as well as on the info page.</p>
 
 <p>For a PS1 row, the same element draws the card's 2D icon rather than a PS2 3D model. It reads POPSTARTER's <code>SLOT0.VMC</code>/<code>SLOT1.VMC</code> in the VCD save folder or Ember's <code>MC1.vmc</code>/<code>MC2.vmc</code> in the game folder. No icon is expected before a save exists. See <a href="ps1-vcd.html#save-icons">PS1 save icons</a>.</p>
 
@@ -1029,10 +1029,12 @@ a layout survives resolution changes.</p></div>
     overlay_llx=1    overlay_lly=149  overlay_lrx=199  overlay_lry=149</pre>
 
 <h2 id="complete-sample">13 · A complete, annotated sample theme</h2>
-<p>This is the shipped default <code>&lt;OPL&gt;</code> theme (<code>misc/conf_theme_OPL.cfg</code>), annotated.
-It is a full, valid <code>conf_theme.cfg</code> — copy it into <code>THM/thm_MyTheme/</code>, edit, and you have
-a working theme. Note the contiguous numbering and the single <code>appsMain5</code> override that swaps the
-games' portrait cover box for the apps' square one.</p>
+<p>This is a standalone minimal example <code>conf_theme.cfg</code>, annotated (for the current shipped
+<code>&lt;OPL&gt;</code> theme with all four views, see
+<a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/misc/conf_theme_OPL.cfg"><code>misc/conf_theme_OPL.cfg</code></a>).
+Note the contiguous numbering and the single <code>appsMain5</code> override that swaps the games' portrait
+cover box for the apps' square one. Assets such as <code>case_overlay</code> are supplied by your own theme
+folder when used.</p>
 <pre># ── Global colours ───────────────────────────────────────────────
 bg_color=#182580          # plasma tint
 sel_text_color=#ffffff    # selected list row
@@ -1052,7 +1054,7 @@ main1:
     height=DIM_INF
 main2:
     type=StaticImage
-    default=ip            # small corner image
+    default=logo          # small corner image (or supply your own PNG)
     x=-132               # 132px in from the right
     y=20
     aligned=0
@@ -1119,7 +1121,7 @@ info1:
     height=DIM_INF
 info2:
     type=StaticImage
-    default=ip
+    default=logo
     x=-132
     y=20
     aligned=0

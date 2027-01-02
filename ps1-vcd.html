@@ -217,8 +217,8 @@ becomes the matching path when you upgrade.</p>
 <h2 id="ember">Ember — the second PS1 core</h2>
 
 <p><b><a href="https://github.com/Gageformer/Ember/releases">Ember</a> is created by <a href="https://github.com/Gageformer">Gageformer</a>.</b> It is an independent PlayStation 1
-emulator written from scratch for the PS2, bundled unmodified under the <b>Ember Public Beta Testing Licence</b>.
-That licence ships in the release package as <code>EMBER/LICENSE-BETA.txt</code> and governs the
+emulator written from scratch for the PS2, bundled unmodified under the <b>Ember Licence 1.0</b>.
+That licence ships in the release package as <code>EMBER/LICENSE.txt</code> and governs the
 build it accompanies; please read it. In short: free to use and to bundle non-commercially, no
 selling, and no modifying or repackaging the build.</p>
 
@@ -270,7 +270,7 @@ the ones Ember also reads for a single game:</p>
     <tr><td><b>Ember Dithering</b></td><td>On / Off</td><td><code>dither</code></td><td>Yes</td></tr>
     <tr><td><b>Ember Timing</b></td><td>Auto / NTSC / PAL. <em>Auto</em> follows the disc region; NTSC forces 60 Hz and PAL 50 Hz</td><td><code>timing</code></td><td>Yes</td></tr>
     <tr><td><b>Ember Controller</b></td><td>Auto / Analog / D2A</td><td><code>controller</code></td><td>Yes</td></tr>
-    <tr><td><b>Ember Memory Cards</b></td><td>VMC / PS2 / PS1 / MMCE. Card files in the game's folder, the PS1 saves on your PS2 memory cards, PS1 memory cards in the slots, or the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer</td><td><code>memory card</code></td><td>Yes</td></tr>
+    <tr><td><b>Ember Memory Cards</b></td><td>VMC / PS2 / PS1 / MMCE. Card files in the game's folder, the PS1 saves on your PS2 memory cards, PS1 memory cards in the slots, or the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer. MMCE cannot be used for a game stored on the MMCE itself</td><td><code>memory card</code></td><td>Yes</td></tr>
     <tr><td><b>Ember Menu</b></td><td>On / Alt / Off. On is L1 + L2 + R1 + R2 + Select + Start, Alt is L2 + R2 + Start + Right. Off also means no Exit Game</td><td><code>menu</code></td><td>Yes</td></tr>
     <tr><td><b>Ember IGR Path</b></td><td>The program Exit Game starts, such as <code>mc0:/APPS/RIPTOPL.ELF</code>. Empty: the PS2 browser</td><td><code>exit path</code></td><td>No</td></tr>
     <tr><td><b>Ember Start-up Log</b></td><td>On / Off. For problem reports</td><td><code>debug</code></td><td>No</td></tr>
@@ -334,7 +334,7 @@ not reset the IOP, so it needs no BDMA equip and no memory-card driver pair on a
     <tr><td>USB / MMCE / MX4SIO / iLink / exFAT HDD</td><td>An <code>EMBER/</code> folder at the device root, beside <code>POPS/</code>.</td></tr>
     <tr><td>SMB / NFS / UDPFS Files</td><td>An <code>EMBER/</code> folder in the share's (or export's) game folder, beside <code>CD/</code> and <code>DVD/</code>. NFS lists Ember games only.</td></tr>
     <tr><td>UDPBD / UDPFS IMG</td><td>An <code>EMBER/</code> folder at the served disk image's root, even when a BDM prefix puts <code>CD/</code> and <code>DVD/</code> in a subfolder. For PS1 games, these two list Ember games only.</td></tr>
-    <tr><td>Internal HDD (APA/PFS)</td><td>An exact <code>__.EMBER</code>, <code>__.EMBER0</code> … <code>__.EMBER9</code> partition holding an <code>EMBER/</code> folder.</td></tr>
+    <tr><td>Internal HDD (APA/PFS)</td><td>An exact <code>__.EMBER</code>, <code>__.EMBER0</code> … <code>__.EMBER9</code> partition holding an <code>EMBER/</code> folder, or holding <code>ember.elf</code>, <code>bios.bin</code>, and <code>games/</code> directly at the partition root.</td></tr>
   </tbody>
 </table>
 <table>
@@ -473,8 +473,8 @@ copies them to the card as <code>usbd.irx</code> + <code>usbhdfsd.irx</code>.
 The card should contain <code>mc?:/POPSTARTER/bdma_config.txt</code> with exactly <code>ilink</code>,
 <code>usbd.irx</code> at 48,500 bytes (SHA-256
 <code>5EA4818BA1CF5207F6D7CADB4C13B5AFA88C37C260750C21155B079A8C18F369</code>), and
-<code>usbhdfsd.irx</code> at 27,833 bytes (SHA-256
-<code>A5C741565A9015283610E400401C3BBDEA94D3E9C54CE483897F6DBA725AB544</code>). Missing or different
+<code>usbhdfsd.irx</code> at 28,073 bytes (SHA-256
+<code>406DA0A4743DD0AB330F473DFB8923E071611786BF1BB7ADD4195338F6DC550E</code>). Missing or different
 files identify RiptOPL's external-equip leg; exact files narrow the remaining failure to the
 POPSTARTER/BDMA reinitialization leg.
 </div>

@@ -113,13 +113,8 @@ configuration. Ready-made loaders for both are in the RiptOPL channel's <code>RI
 during console boot forces 480p for the menu only, on displays and connections that accept it.</p>
 
 <div class="callout info"><div class="h">Private config, shared data</div>
-RiptOPL's master settings use <code>settings_riptopl.cfg</code> (with migration from
-<code>conf_riptopl.cfg</code>). That filename is separate from stock OPL's master config, but
-<code>conf_network.cfg</code>, app lists, per-game configuration and support files can still be shared.
-Favorites import from uOPL/wOPL is <b>one-way</b>: the next write saves RiptOPL's own <code>OFAV</code>
-format to <code>favourites.bin</code>, which those loaders cannot read back. Keep an original copy if
-you use them too. The settings home follows boot-directory discovery or <b>Custom Settings Path</b>;
-do not assume it is always <code>mc0:/OPL/</code>.</div>
+RiptOPL keeps its settings in a file of its own but shares other files with OPL. If you also use uOPL or wOPL,
+keep a copy of your <code>favourites.bin</code> first. See <a href="#config-file">Config file</a>.</div>
 
 <h2 id="release-channels">Which package to install</h2>
 <ul>
@@ -131,7 +126,7 @@ do not assume it is always <code>mc0:/OPL/</code>.</div>
 
 <div class="callout info"><div class="h">Updating an existing installation</div>
 <p>From a retired Korium, IncebtIon or RiptOPLLVM channel, install the current full kit once to move to the new channel. Back up your settings and saves. Copy updated <code>POPS/</code>, <code>EMBER/</code> and <code>neutrino/</code> files from the matching kit if you use those cores.</p>
-<p>The standard RiptOPL and <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) main menus offer <b>Check for Updates</b> when launched from a memory card or USB/exFAT drive. You need internet access and the correct console clock. The updater checks the loader ELF against the published SHA-256. Companion updates come from the kit. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/CHECK-FOR-UPDATES.md">Check for Updates</a> for the SHA-256 verification and recovery steps.</p>
+<p>The standard RiptOPL and <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) main menus offer <b>Check for Updates</b>, and so do RiptOPLite builds with Networking. It works when RiptOPL was started from a memory card, an MMCE card, a BDM drive (USB, MX4SIO, iLink or internal exFAT) or an internal APA partition named by the launcher. You need internet access. If the console's clock is not set, the updater gets the date from the internet and leaves the clock as it is. It checks the loader ELF against the published SHA-256 and can then update your installed language files; the other companion folders come from the kit. See <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/CHECK-FOR-UPDATES.md">Check for Updates</a> for the SHA-256 verification and recovery steps.</p>
 </div>
 
 <details class="deep"><summary>What is inside the install kit?</summary>
@@ -149,15 +144,18 @@ do not assume it is always <code>mc0:/OPL/</code>.</div>
   <li><code>EMBER/</code>: the bundled Ember PS1 core, unmodified and ready for your own BIOS and games.</li>
   <li><code>neutrino/</code>: the official Neutrino release, extracted as a drag-and-drop folder (<code>neutrino.elf</code> +
   <code>config/</code> + <code>modules/</code>) with RiptOPL's UDPFS config added
-  (see <a href="credits.html">Credits</a>). The <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit carries the <a href="https://github.com/danielnuld/nuld/releases/tag/v1.4">NULD (formerly ORBIT) Neutrino RA runtime v1.4</a>
+  (see <a href="credits.html">Credits</a>). The <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit carries the <a href="https://github.com/NathanNeurotic/nuld/releases/tag/neutrino-1.9.0-beta6">NULD (formerly ORBIT) Neutrino RA runtime</a>, built on Neutrino v1.9.0-beta6,
   instead (see <a href="retroachievements.html">RetroAchievements</a>); an ELF-only update does not install it. It is used by per-game Neutrino launching and
   <b>network boot (UDPBD/UDPFS)</b>. Copy the <b>whole folder</b>; see step 3 below.</li>
-  <li><code>BUILD-MANIFEST.json</code>, <code>LICENSE</code>, <code>CREDITS</code> and <code>README.md</code>.</li>
-  <li>Five <code>.url</code> shortcuts: <a href="https://github.com/NathanNeurotic/PS2-Servers">PS2-Servers</a>,
+  <li><code>CHT/</code>, in the standard kits only: a cheat pack for the device's <code>CHT/</code> folder (see <a href="cheats.html">Cheats</a>).
+  The RetroAchievements editions apply the PCSX2 game patches themselves.</li>
+  <li><code>BUILD-MANIFEST.json</code>, <code>LICENSE</code>, the licences of usmb2 and Mbed TLS, <code>CREDITS</code> and <code>README.md</code>.</li>
+  <li>Six <code>.url</code> shortcuts: <a href="https://github.com/NathanNeurotic/PS2-Servers">PS2-Servers</a>,
   <a href="https://github.com/YouKnow-sys/udpfs-server">udpfs-server</a>,
   <a href="https://github.com/Luden02/OrbitPS2-Manager">OrbitPS2 Manager</a>,
-  <a href="https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI">OPL PS1 AIO Converter GUI</a> and
-  <a href="https://github.com/TheRealNextria/PS2RD-CHT-Manager">PS2RD CHT Manager</a>. The tools themselves are not embedded.
+  <a href="https://github.com/shaanhomebrew-cloud/OPL-PS1-AIO-Converter-GUI">OPL PS1 AIO Converter GUI</a>,
+  <a href="https://github.com/TheRealNextria/PS2RD-CHT-Manager">PS2RD CHT Manager</a> and
+  <a href="https://github.com/GDX-X/PFS2-HDD-Manager">PFS2 HDD Manager</a>. The tools themselves are not embedded.
   The <a href="https://retroachievements.org/">RetroAchievements</a> (<a href="https://hacan359.github.io/xerabora/">XeRAbora</a>) kit adds a shortcut to the xeRAbora client.</li>
 </ul>
 <p>Translations are a separate asset, <code>RIPTOPL-LANGS-&lt;version&gt;.zip</code> (see <a href="languages.html">Languages</a>). Every channel
@@ -204,7 +202,7 @@ APPS/     ← homebrew ELF files (see Apps)</pre>
 </div>
 
 <div class="callout info"><div class="h">Auto-creation on device enable</div>
-When you enable a device mode in OPL settings and exit back to the game list, OPL automatically creates any missing folders on that device. Nothing is created on a fresh first boot, because every device ships off. You do not need to pre-create <code>DVD/</code>, <code>ART/</code>, etc. manually — just enable the device, save settings, and the directories will appear.
+RiptOPL creates any missing folders on a device it can write to when it first starts that device: right away with start mode <b>Auto</b>, or once you start it on its own page with <b>Manual</b>. Nothing is created on a fresh first boot, because every device ships off. You do not need to create <code>DVD/</code>, <code>ART/</code> and the others by hand.
 </div>
 
 <h2 id="unicode-titles">Optional: Unicode/Japanese game titles</h2><p>For Japanese UTF-8 game titles with English menus, RiptOPL can load <code>font_CJK.ttf</code> from the same directory as <code>settings_riptopl.cfg</code>. Restart to enable. The font is user-supplied; read <a href="unicode-titles.html">the installation guide</a> for naming, builds and memory limits.</p>
@@ -220,7 +218,7 @@ When you enable a device mode in OPL settings and exit back to the game list, OP
   </div>
   <div class="step">
     <h3>Save settings</h3>
-    <p>Press <b>Start</b> anywhere in Settings. This writes <code>settings_riptopl.cfg</code> to the config path and auto-creates the device folders. From this point on, RiptOPL remembers your preferences across boots.</p>
+    <p>Press <b>Start</b> anywhere in Settings. This writes <code>settings_riptopl.cfg</code> to the settings folder. From this point on, RiptOPL remembers your preferences across boots.</p>
   </div>
   <div class="step">
     <h3>Launch a game</h3>
@@ -276,20 +274,25 @@ do not assume it is always <code>mc0:/OPL/</code>.</p>
 home as the menu, so global game settings apply the same way, and it starts the game on the core you chose: the game's own <b>Loader Core</b>, or the <b>Default Loader Core</b> when the game is set to Default, Neutrino included. If such a launch cannot go ahead, because the ISO
 is missing or the device cannot be used, RiptOPL opens its menu instead of stopping on a black screen.</p>
 
-<p>The config file is discovered and written in this priority order (first found wins on read; saves always go back to the same path it was read from):</p>
+<p>RiptOPL looks for its settings in these places, in this order, and takes the first it finds:</p>
 
 <ul class="checklist">
-<li>The folder <code>RIPTOPL.ELF</code> was launched from (its working directory) — this is the config home</li>
-<li>Only when the boot path cannot be determined does OPL fall back, in a fixed sequence, starting with the <code>config.path</code> redirect pointer file in the current working directory (the Krah bootstrap — it stores the directory of the last saved config and is rewritten on every save)</li>
-<li>then <code>mc0:</code> / <code>mc1:</code> explicitly, then the boot device (<code>mass:</code> or <code>hdd:</code>), then MMCE, then BDM devices, then the BDM/internal HDD (<code>hdd0:__common/OPL/</code>)</li>
+<li><b>The folder RiptOPL was started from.</b> This is where settings are saved, unless you set a <b>Custom Settings Path</b>.</li>
+<li><b>The folder your Custom Settings Path names.</b> A small file, <code>config.path</code>, in the folder RiptOPL was started from remembers it.</li>
+<li><b>Started from the internal APA drive:</b> only that drive is searched, its exFAT volume or the OPL data partition (see <a href="hdd.html#apa-opl-partition">Internal HDD</a>).</li>
+<li><b>Started from a memory card, an MMCE card or a BDM drive</b> (USB, MX4SIO, iLink, internal exFAT): older places on the same device. Those are the full loader's folder next to the one of a variant build (<code>APP_RIPTOPL</code>, or <code>APP_RIPTOPL-RA</code> for RetroAchievements), then <code>OPL/</code>, then the top level. MMCE and BDM starts also look in <code>OPL/</code> on the memory cards.</li>
+<li><b>Started over the network, or by a launcher that does not say from where:</b> the memory cards, then USB drives, then MMCE cards.</li>
 </ul>
+
+<p>Settings found in an older place are only read there. The next save goes to the folder RiptOPL was started from. After a network start, which has no such folder yet, the settings stay on the memory card.</p>
 
 <p><b>Everything else</b> — cover art (<code>ART/</code>), themes (<code>THM/</code>), VMC images (<code>VMC/</code>), per-game config files (<code>CFG/</code>), and <code>favourites.bin</code> — lives in the shared <code>OPL/</code> folder structure and is read and written by any OPL-family build that understands those formats. RiptOPL will import an existing <code>favourites.bin</code> from wOPL or uOPL on first launch.</p>
 
 <h2 id="cover-art">Cover art at a glance</h2>
-<p>All artwork lives in <b>one place</b>: the <code>ART/</code> folder on the device the item is on. There is
-no second location and no fallback folder — if a cover is not appearing, the filename is what to check, not
-the path.</p>
+<p>Artwork lives in the <code>ART/</code> folder on the device the item is on. If a cover is not appearing, check
+the filename first. Two settings under <b>Settings → Theme &amp; Artwork → Artwork</b> change the place: with <b>Cover Art</b>
+on <b>PSBBN</b>, RiptOPL looks in <code>ART/PSBBN/</code> first, and <b>Apps Art Source</b> can take the artwork of apps
+from another device.</p>
 
 <p>Only the <b>key</b> — the part before the suffix — changes with the kind of item:</p>
 
@@ -297,8 +300,7 @@ the path.</p>
 <thead><tr><th>Item</th><th>Key</th><th>Example</th></tr></thead>
 <tbody>
 <tr><td>PS2 game</td><td>The game ID</td><td><code>ART/SLUS_012.34_COV.png</code></td></tr>
-<tr><td>PS1 game (VCD, POPSTARTER)</td><td>The VCD's name</td><td><code>ART/Spyro 2 (Ripto's Rage)_COV.png</code></td></tr>
-<tr><td>PS1 game (Ember)</td><td>The PS1 disc ID</td><td>See <a href="ps1-vcd.html">PS1 Games</a></td></tr>
+<tr><td>PS1 game (POPSTARTER or Ember)</td><td>The PS1 disc ID, or the name of the VCD or Ember folder (<b>PS1 Art Naming</b> can limit it to one of them)</td><td><code>ART/SCUS_123.45_COV.png</code> or <code>ART/Spyro 2 (Ripto's Rage)_COV.png</code></td></tr>
 <tr><td>App</td><td>The boot ELF filename</td><td><code>ART/MYAPP.ELF_COV.png</code></td></tr>
 </tbody>
 </table>

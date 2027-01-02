@@ -98,7 +98,7 @@
     <a href="https://nathanneurotic.github.io/POPSLoader/"><span class="icon icon-book"></span>POPStarter docs ↗</a>
   </nav>
   <main class="content">
-<div class="callout info"><div class="h">Experimental hardware features</div><p>The <a href="psx-dvr.html">PSX DVR ISO reader</a> (DESR hardware gating plus an opt-in switch) and <a href="pc-card-cf.html">PC CARD CompactFlash</a> for early Japanese PS2 consoles are in every edition. Both switches default to Off and neither has been tested on real hardware.</p></div>
+<div class="callout info"><div class="h">Experimental hardware features</div><p>The <a href="psx-dvr.html">PSX DVR ISO reader</a> (DESR hardware gating plus an opt-in switch) and <a href="pc-card-cf.html">PC CARD CompactFlash</a> for early Japanese PS2 consoles are in every full edition (in RiptOPLite, only in builds with those sources enabled). Both switches default to Off and neither has been tested on real hardware.</p></div>
 <h1>Settings Reference</h1>
 <p class="lead">Every row of the Settings screen, in the order the loader shows them, with its values and what it
 does. Rows that open another screen are marked <b>[sub-screen]</b>. Per-game options are on the
@@ -157,6 +157,7 @@ save, apart from <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild
 <tbody>
 <tr><td>PS2/PS1 Game Display</td><td>Both (L3) / Mixed / PS2 / PS1</td><td><em>Both (L3)</em> keeps separate PS2 and PS1 pages toggled with L3. <em>Mixed</em> combines them and L3 cycles Mixed / PS2 / PS1. <em>PS2</em> or <em>PS1</em> fixes the filter to that type. APPS and Favorites use their own rules. See <a href="ps1-vcd.html">PS1 Games</a>.</td></tr>
 <tr><td>Applications Display</td><td>Mixed / Apps / PS1ELF (L3)</td><td><em>Mixed</em> shows every ELF in one APPS list with L3 disabled. <em>Apps / PS1ELF (L3)</em> moves titles containing <code>[PS1]</code> to a second L3 page; launch behaviour is unchanged.</td></tr>
+<tr><td>Hide Multi-Disc Apps (Disc 2+)</td><td>Off / On</td><td>Off by default. Hides secondary discs such as <code>(Disc 2)</code> or <code>[CD 3]</code> from the Apps list. Favorites stay visible.</td></tr>
 <tr id="library-row"><td>Library</td><td>Pages / All Games List</td><td><em>Pages</em> keeps a tab for every device. <em>All Games List</em> puts every started device's PS2 games, PS1 games and apps on one page. Device tabs whose games are on it step aside; a title on two devices shows each device's name. L3 cycles All, PS2, PS1, Apps, Favorites and Recent. It works with every view, and with Favorites Page Start Mode Off. See <a href="library.html#all-games-list">Game Library</a>.</td></tr>
 <tr><td>Show Hidden Games</td><td>Off / On</td><td>Off by default. Lists the games hidden with <b>Hide Game</b>, so one can be shown again from its game menu. Each device keeps its own <code>hidden.txt</code>. See <a href="library.html#hide-game">Game Library</a>.</td></tr>
 <tr><td>Sort Games</td><td>Off / A to Z / Last played</td><td><em>A to Z</em> (the default) sorts game lists by title. <em>Last played</em> puts the last 10 games played first, newest first, with the rest A to Z beneath. <em>Off</em> keeps the order they were found. Replaces Sort Games Alphabetically; an old On reads as A to Z. See <a href="library.html#recent-games-and-sort-games">Game Library</a>.</td></tr>
@@ -270,11 +271,11 @@ Slot 1 (<code>mmce0:</code>) and <b>2</b> is Slot 2 (<code>mmce1:</code>).</p>
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
+<tr><td>Write Operations</td><td>Off / On</td><td>Allows RiptOPL to rename and delete titles and create VMC images. On by default. It never allows edits to an APA partition table; see <a href="hdd.html#disk-safety">Disk safety</a>.</td></tr>
 <tr><td>HDD Spindown</td><td>0&ndash;20 (minutes)</td><td>Spins the internal HDD down after this many idle minutes. 0 disables it. Default 20.</td></tr>
 <tr><td>In-Game Read Buffer: USB, MX4SIO, iLink, UDPBD</td><td>0&ndash;32</td><td>Only while a game runs; it has nothing to do with game lists. The game's small disc reads come from a buffer of this many 2 KB blocks. Default 16 (32 KB), 0 turns it off. Larger values can smooth streaming but use more IOP RAM. Also used for Internal HDD (exFAT), PC CARD CF and UDPFS.</td></tr>
 <tr><td>In-Game Read Buffer: Internal HDD (APA)</td><td>0&ndash;32</td><td>The same for the APA drive. Default 8 (16 KB).</td></tr>
 <tr><td>In-Game Read Buffer: Network (SMB/NFS)</td><td>0&ndash;32</td><td>The same for a network share. Default 16 (32 KB).</td></tr>
-<tr><td>Write Operations</td><td>Off / On</td><td>Allows RiptOPL to rename and delete titles and create VMC images. On by default. It never allows edits to an APA partition table; see <a href="hdd.html#disk-safety">Disk safety</a>.</td></tr>
 </tbody>
 </table>
 
@@ -287,9 +288,9 @@ selected.</p>
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Protocol</td><td>SMB / UDPFS / UDPBD / HTTP / NFS</td><td>Only one protocol can own the network adapter in a session. First activation can start live; changing an already loaded protocol needs a restart. UDPFS and UDPBD need a static PS2 IP. See <a href="network-boot.html">Network</a> and <a href="http.html">HTTP</a>.</td></tr>
+<tr><td>Protocol</td><td>SMB / UDPFS / UDPBD / HTTP / NFS</td><td>Only one protocol can own the network adapter in a session. First activation can start live; changing an already loaded protocol needs a restart. See <a href="network-boot.html">Network</a> and <a href="http.html">HTTP</a>.</td></tr>
 <tr><td>Access</td><td>Files / IMG</td><td><em>Files</em> serves loose ISOs from a folder (<code>-bsd=udpfs</code>); <em>IMG</em> serves a disk image as a block device (<code>-bsd=udpfsbd</code>). Only UDPFS lets you choose: SMB, HTTP and NFS lock it to <em>Files</em>, UDPBD to <em>IMG</em>.</td></tr>
-<tr><td>SMB Version</td><td>SMBv1 / SMB2/3</td><td>Which SMB dialect OPL's core speaks, for browsing and in game. A new install starts on <em>SMB2/3</em>, which means SMB 2.0.2 or 2.1, with an unsigned SMB 3.0 fallback; a settings file from before this row keeps <em>SMBv1</em>. Greyed unless <em>Protocol</em> is SMB, but the value is kept. Changing it while an SMB driver is loaded offers a restart. Neutrino's experimental SMB path uses SMB 3.0 instead. See <a href="network-boot.html#smb-version">SMB Version</a>.</td></tr>
+<tr><td>SMB Version</td><td>SMBv1 / SMB2/3</td><td>Which SMB dialect OPL's core speaks, for browsing and in game. A new install starts on <em>SMB2/3</em> (SMB 2.0.2 or 2.1, falling back to SMB 3.0 or 3.0.2, with signing when the server requires it); a settings file from before this row keeps <em>SMBv1</em>. Hidden unless <em>Protocol</em> is SMB, while its saved value is kept. Changing it while an SMB driver is loaded offers a restart. Neutrino's experimental SMB path uses SMB 3.0 instead. See <a href="network-boot.html#smb-version">SMB Version</a>.</td></tr>
 <tr><td>Advanced Options</td><td>Off / On</td><td>On when Network opens. <em>Off</em> locks <em>Ethernet Link Mode</em> and the SMB <em>Port</em>. Not saved.</td></tr>
 <tr><td>Ethernet Link Mode</td><td>Auto / 100Mbit Full-duplex / 100Mbit Half-duplex / 10Mbit Full-duplex / 10Mbit Half-duplex</td><td>Forces a link speed and duplex. <em>Auto</em> negotiates.</td></tr>
 </tbody>
@@ -299,7 +300,7 @@ selected.</p>
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>IP Address Type</td><td>Static / DHCP</td><td>How the PS2 gets its address. <strong>UDPBD and UDPFS require Static</strong>: they do not use the SMB stack, so DHCP is never resolved for them. While either is the Protocol, this row is locked to Static with the address fields enabled; your DHCP choice is kept as the SMB/NFS/HTTP preference and comes back when you switch protocol.</td></tr>
+<tr><td>IP Address Type</td><td>Static / DHCP</td><td>How the PS2 gets its address. DHCP works for every protocol, including UDPBD and UDPFS: at startup RiptOPL asks the router for an address and passes it to the drivers, falling back to the saved static address with a notice if no router answers.</td></tr>
 <tr><td>IP Address</td><td>four octets</td><td>The PS2's static IP address.</td></tr>
 <tr><td>Mask</td><td>four octets</td><td>Subnet mask.</td></tr>
 <tr><td>Gateway</td><td>four octets</td><td>Default gateway.</td></tr>
@@ -323,6 +324,7 @@ selected.</p>
 <tr><td>Ember Export</td><td>text</td><td>NFS only, optional: a second export holding <code>EMBER/</code> and its <code>ART/</code>, as <code>/export</code> on the same server or <code>server:/export</code> on another. Blank keeps Ember games on NFS Export.</td></tr>
 <tr><td>NFS Writes</td><td>Off / On</td><td>NFS only. <em>Off</em> (the default): read only, no Rename or Delete, no VMC on the export, game settings kept next to RiptOPL's own. <em>On</em>: writes where the server allows them.</td></tr>
 <tr><td>UDPFS server</td><td>four octets</td><td>UDPFS only, optional: the address of your server, for a network with more than one. 0.0.0.0 (the default) takes the first to answer. It covers the menu and games on the <code>&lt;OPL&gt;</code> core, not games on Neutrino.</td></tr>
+<tr><td>Online Play (UDPFS)</td><td>Off / On</td><td>UDPFS only, experimental. Off by default: PS2 games running over UDPFS on the <code>&lt;OPL&gt;</code> core find no network adapter. On: those games can share the network adapter for their own online play. A game's own setting overrides this.</td></tr>
 <tr><td>Reconnect</td><td>[button]</td><td>SMB and NFS only. Restarts the network connection with the new values. If a network page already shows a failed connection, <b>Select / Refresh</b> retries it there, without opening Settings.</td></tr>
 </tbody>
 </table>
@@ -340,7 +342,7 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>Video Mode</td><td>Auto / PAL / NTSC / &hellip;</td><td>Output mode for the <b>menu</b>. <em>Auto</em> follows the console. Besides the standard interlaced and progressive modes the list has the sharper 704-wide <em>HIRES</em> modes (the interlaced ones keep the menu inside a 4:3 safe area), 720p and 1080i (always 16:9), and 224p/256p. The two <em>FLICKER-FREE</em> 640-wide modes send the same 480i/576i signal but show the same lines in both fields, so thin lines and font edges stop strobing on a CRT, at the cost of half the vertical detail; the three <em>HIRES, FLICKER FILTER</em> modes at the end of the list instead show each line mixed half-and-half with the one below, keeping the full detail (new, not tested on hardware). H-POS, V-POS and Overscan are kept for each mode. After a change, <b>hold</b> Accept to keep the new mode; a tap does nothing, and Back or 10 seconds restores the old one (see <a href="controls.html#keep-video-mode">Keeping a new video mode</a>). Games use GSM instead; see <a href="gsm.html">GSM Video Modes</a>.</td></tr>
-<tr><td>Widescreen</td><td>Off / On</td><td>Draws the menu for a 16:9 screen when On. Fresh configurations start Off (4:3); saved choices override this. Selecting either flow theme does not enable widescreen.</td></tr>
+<tr><td>Widescreen</td><td>Off / On</td><td>Draws the menu for a 16:9 screen when On. Fresh configurations start Off (4:3); saved choices override this. While Video Mode is 720p or 1080i (always 16:9), this row shows On and is locked; your own choice comes back with other modes. Selecting Coverflow or PSBBN Flow does not enable widescreen.</td></tr>
 <tr><td>H-POS</td><td>&minus;300&ndash;300</td><td>Horizontal screen offset.</td></tr>
 <tr><td>V-POS</td><td>&minus;300&ndash;300</td><td>Vertical screen offset.</td></tr>
 <tr><td>Overscan</td><td>0&ndash;100</td><td>Shrinks the drawn area inward to compensate for overscan.</td></tr>
@@ -353,8 +355,8 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Font Size</td><td>50–150% in 5% steps</td><td>Adjusts menu text and its spacing. The default is 100%, based on 17 px. Theme fonts at other sizes keep their own size. See the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/INTERFACE.md#menu-font-size">font size reference</a>.</td></tr>
 <tr><td>Show Legend</td><td>Off / On</td><td>Shows the button labels in the library and game information screens.</td></tr>
+<tr><td>Font Size</td><td>50–150% in 5% steps</td><td>Adjusts menu text and its spacing. The default is 100%, based on 17 px. Theme fonts at other sizes keep their own size. See the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/INTERFACE.md#menu-font-size">font size reference</a>.</td></tr>
 <tr><td>Notifications</td><td>Off / On</td><td>Brief on-screen notices when a config, theme or language file loads, or a partition mounts. On by default.</td></tr>
 </tbody>
 </table>
@@ -367,7 +369,7 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>Theme</td><td><em>built-in and installed themes</em></td><td>A fresh configuration starts with <code>&lt;OPL&gt;</code>. A configuration that saved the former <code>&lt;Coverflow&gt;</code> or <code>&lt;PSBBN Flow&gt;</code> theme loads <code>&lt;OPL&gt;</code> with that view, and the next save writes <code>theme_view=</code>. Saved theme choices override the default. External themes are read from <code>THM/</code> on each device. See <a href="themes.html">Theme Engine</a>.</td></tr>
-<tr id="theme-view"><td>Theme View</td><td>Default / List / Coverflow (3) / Coverflow (5) / PSBBN Flow / Grid / Grid (7×2)</td><td>How the theme draws your games. <code>&lt;OPL&gt;</code> offers all of them; a disk theme offers the views its author declared (both Coverflow entries when it has a Coverflow view) and shows its default view for any other pick. Coverflow (3) and Coverflow (5) are the centered carousel with 3 or 5 covers; they are saved as <code>theme_view=coverflow</code> plus <code>coverflow_count=3</code> or <code>5</code>, so older configurations keep their count (<a href="https://github.com/NathanNeurotic/RiptOPL/pull/199">RiptOPL #199</a>, idea: <a href="https://github.com/KrahJohlito">KrahJohlito</a>). <b>Default</b> uses the theme's own default (List for <code>&lt;OPL&gt;</code>). Holding <b>L3</b> for half a second on the main page switches to the next view the theme offers, in the order List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid or Grid (7×2); save your settings to keep it. The choice is one setting for every theme (<code>theme_view=</code>). Both flow views use Left/Right to browse covers; Grid moves one cover with Left/Right and one row with Up/Down. All keep R3 as Favorite. See <a href="coverflow.html">Coverflow</a>, <a href="coverflow.html#psbbn-flow">PSBBN Flow</a> and <a href="themes.html#grid">Grid</a> and <a href="themes.html#views">multi-view themes</a>. <a href="https://github.com/NathanNeurotic/RiptOPL/pull/102">RiptOPL #102</a>; NOT TESTED on hardware.</td></tr>
+<tr id="theme-view"><td>Theme View</td><td>Default / List / Coverflow (3) / Coverflow (5) / PSBBN Flow / Grid / Grid (7×2)</td><td>How the theme draws your games. <code>&lt;OPL&gt;</code> offers all of them. A disk theme with <code>views=</code> offers only the views it lists (both Coverflow entries when it lists Coverflow) and falls back to its default view for any other pick; a disk theme without <code>views=</code> offers every view by building undeclared views from its own layout. Coverflow (3) and Coverflow (5) are the centered carousel with 3 or 5 covers; they are saved as <code>theme_view=coverflow</code> plus <code>coverflow_count=3</code> or <code>5</code>, so older configurations keep their count (<a href="https://github.com/NathanNeurotic/RiptOPL/pull/199">RiptOPL #199</a>, idea: <a href="https://github.com/KrahJohlito">KrahJohlito</a>). <b>Default</b> uses the theme's own default (List for <code>&lt;OPL&gt;</code>). Holding <b>L3</b> for half a second on the main page switches to the next view the theme offers, in the order List, Coverflow (3), Coverflow (5), PSBBN Flow, Grid or Grid (7×2); save your settings to keep it. The choice is one setting for every theme (<code>theme_view=</code>). Both flow views use Left/Right to browse covers; Grid moves one cover with Left/Right and one row with Up/Down. All keep R3 as Favorite. See <a href="coverflow.html">Coverflow</a>, <a href="coverflow.html#psbbn-flow">PSBBN Flow</a> and <a href="themes.html#grid">Grid</a> and <a href="themes.html#views">multi-view themes</a>. <a href="https://github.com/NathanNeurotic/RiptOPL/pull/102">RiptOPL #102</a>; NOT TESTED on hardware.</td></tr>
 <tr><td>Layout Settings</td><td>[sub-screen]</td><td>See <a href="#coverflow-settings">Layout Settings</a>.</td></tr>
 <tr><td>Selection: Colored, Cursor, Highlight</td><td>Off / On each</td><td>How a List shows its selected row: the Selected Color, the small bar at its left edge, and the bar behind it (or the theme's line under it). All three on is the default look; one always stays on.</td></tr>
 <tr><td>Colors</td><td>[sub-screen]</td><td>See <a href="#colors-settings">Colors</a>.</td></tr>
@@ -385,10 +387,10 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Grid Layout</td><td>Theme / 4 x 2 / 5 x 2 / 3 x 2 Large / 6 x 3 Compact</td><td>The covers per page in the Grid view. <em>Theme</em> keeps the theme's own layout; the others replace it, with wider twins on a 16:9 picture (up to 8 columns and 24 covers a page). Credit: <a href="https://gitlab.com/akilluminati247">akilluminati47</a>; <a href="https://github.com/NathanNeurotic/RiptOPL/pull/196">RiptOPL #196</a>. NOT TESTED on hardware.</td></tr>
 <tr><td>Center Scale</td><td>None / Small / Medium / Large</td><td>How much the center cover is enlarged relative to the side covers (stored as 0 / 15 / 30 / 45). <em>None</em> draws every cover the same size.</td></tr>
 <tr><td>Animation Speed</td><td>Off / Fast / Normal / Slow</td><td>Duration of the sliding animation when scrolling through the carousel: <em>Off</em> = instant snap (0 ms), <em>Fast</em> = 100 ms, <em>Normal</em> = 200 ms, <em>Slow</em> = 400 ms.</td></tr>
 <tr><td>Dim Side Covers</td><td>Off / On</td><td>Darkens the covers to the left and right of the centered selection.</td></tr>
+<tr><td>Grid Layout</td><td>Theme / 4 x 2 / 5 x 2 / 3 x 2 Large / 6 x 3 Compact</td><td>The covers per page in the Grid view. <em>Theme</em> keeps the theme's own layout; the others replace it, with wider twins on a 16:9 picture (up to 8 columns and 24 covers a page). Credit: <a href="https://gitlab.com/akilluminati247">akilluminati47</a>; <a href="https://github.com/NathanNeurotic/RiptOPL/pull/196">RiptOPL #196</a>. NOT TESTED on hardware.</td></tr>
 </tbody>
 </table>
 
@@ -416,7 +418,7 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <tr><td>Cover Art</td><td>Off / On</td><td>Loads cover art. When off, no art images are loaded even if present. On by default.</td></tr>
 <tr><td>Cover Shape</td><td>Mixed / PS2 / PS1 / APP</td><td><em>Mixed</em> (the default) draws each cover in its own box. The others draw every cover in that box, with the art cropped to fit.</td></tr>
 <tr><td>Cover Art</td><td>Normal / PSBBN / Crop</td><td>Which pictures are used. <em>Normal</em> (the default) reads <code>ART/&lt;ID&gt;_COV</code>. <em>PSBBN</em> reads the square pictures in <code>ART/PSBBN/&lt;ID&gt;.png</code>, and the Normal cover where there is none. <em>Crop</em> cuts the logo strip off every Normal cover.</td></tr>
-<tr><td>PS1 Art Naming</td><td>Both / GameID / File/Folder Name</td><td><em>Both</em> (the default) shows art named after the file at once and reads the selected game's disc ID. The others use only disc IDs, or only the file or folder name.</td></tr>
+<tr><td>PS1 Art Naming</td><td>Both / GameID / File/Folder Name</td><td><em>Both</em> (the default) shows art named after the file at once and reads disc IDs for all visible PS1 games once art loading is idle (on UDPFS, only the selected game's disc ID is read). The others use only disc IDs, or only the file or folder name.</td></tr>
 <tr><td>Apps Art Source</td><td>App Device / USB / HDD / SMB / UDPFS / MMCE</td><td>Where the pictures of the Apps page come from. <em>App Device</em> (the default) reads them from the device each app is on. A chosen device's <code>ART</code> folder is read for every app; a Manual device starts the first time it is needed, a device that is Off never does.</td></tr>
 <tr><td>Disc Artwork</td><td>Off / On</td><td>Shows the theme's disc art: every image keyed on the <code>ICO</code> suffix (<code>&lt;ID&gt;_ICO</code> in <code>ART/</code>), including the theme's own placeholder for it. Turn it off to hide the disc while keeping covers and backgrounds. On by default.</td></tr>
 <tr><td>Logo Artwork</td><td>Off / On</td><td>Shows LGO images such as <code>&lt;ID&gt;_LGO.png</code>, including theme placeholders and LGO list decorators. Independent of ICO disc art and the game-launch PS2 Logo. On by default.</td></tr>
@@ -444,10 +446,10 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Default Loader Core</td><td>&lt;OPL&gt; / Neutrino</td><td>Global default only for sources that support both cores. <em>&lt;OPL&gt;</em> (the default) is the native core; <em>Neutrino</em> chains the external <code>neutrino.elf</code>. In RetroAchievements editions UDPFS (Files and IMG) uses Neutrino unless the game says &lt;OPL&gt;; HTTP and PC CARD CF always use &lt;OPL&gt;. A per-game choice overrides the global default only where that source supports both. See <a href="neutrino.html">Neutrino Core</a>.</td></tr>
 <tr><td>PS2 Logo</td><td>Off / On</td><td>Shows the PS2 logo before a game, when the disc logo is valid and matches the console's region. On by default.</td></tr>
-<tr><td>Create VMC on First Launch</td><td>Off / On</td><td>Launching a PS2 game with nothing in VMC slot 1 creates an 8 MB card on the game's own device, named as the VMC screen suggests (every disc of a multi-disc game shares one), assigns it and saves it before the game starts. An existing card of that name is reused; Back during creation cancels the launch. Skips PS1 and app rows, HTTP, and, under Neutrino, the internal APA HDD and NFS. Off by default, because it moves those games' saves off the physical card. See <a href="vmc.html#assigning">Virtual Memory Cards</a>.</td></tr>
 <tr><td>App Handoff Path</td><td>Legacy (<code>massN:</code>) / Typed (<code>usb0:</code>, <code>ata0:</code>)</td><td>Device prefix spelling in <code>argv[0]</code> passed to launched ELF apps on BDM devices (<code>app_handoff_path</code>; non-BDM apps unaffected). Default <em>Legacy</em>.</td></tr>
+<tr><td>Default Loader Core</td><td>&lt;OPL&gt; / Neutrino</td><td>Global default only for sources that support both cores. <em>&lt;OPL&gt;</em> (the default) is the native core; <em>Neutrino</em> chains the external <code>neutrino.elf</code>. In RetroAchievements editions UDPFS (Files and IMG) uses Neutrino unless the game says &lt;OPL&gt;; HTTP and PC CARD CF always use &lt;OPL&gt;. A per-game choice overrides the global default only where that source supports both. See <a href="neutrino.html">Neutrino Core</a>.</td></tr>
+<tr><td>Create VMC on First Launch</td><td>Off / On</td><td>Launching a PS2 game with nothing in VMC slot 1 creates an 8 MB card on the game's own device, named as the VMC screen suggests (every disc of a multi-disc game shares one), assigns it and saves it before the game starts. An existing card of that name is reused; Back during creation cancels the launch. Skips PS1 and app rows, HTTP, and, under Neutrino, the internal APA HDD and NFS. Off by default, because it moves those games' saves off the physical card. See <a href="vmc.html#assigning">Virtual Memory Cards</a>.</td></tr>
 <tr><td>GSM Defaults (All Games)</td><td>[sub-screen]</td><td>The global GSM video settings every game inherits unless it sets its own. See <a href="gsm.html">GSM Video Modes</a>.</td></tr>
 </tbody>
 </table>
@@ -467,7 +469,7 @@ fields, so pointing HTTP elsewhere never changes SMB. See <a href="http.html">HT
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Neutrino Path</td><td>text (full path)</td><td>Where <code>neutrino.elf</code> is. <em>&lt;not set&gt;</em> (the default) looks on the active game's device, then <code>mc0:</code>/<code>mc1:</code>; a path you set is tried first, on any device, and falls back the same way when it is unavailable. Device aliases such as <code>usb:/</code>, <code>ata:/</code>, <code>mmce:/</code>, <code>hdd:/</code> and <code>smb:/</code> are accepted. For MMCE + GameID switching, keep Neutrino on <code>mmceN:</code> (or the MMCE Prefix Path), not the same slot's <code>mcN:</code>. Replaces the old <em>Neutrino Device</em> picker. See <a href="neutrino.html#neutrino-device">Neutrino Core</a>.</td></tr>
+<tr><td>Neutrino Path</td><td>text (full path)</td><td>Where <code>neutrino.elf</code> is. <em>&lt;not set&gt;</em> (the default) looks on the active game's device, then <code>mc0:</code>/<code>mc1:</code> (including <code>APPS/neutrino/</code>), then any other mounted BDM device, and then <code>mmce0:</code>/<code>mmce1:</code> (skipped for games on MX4SIO); a path you set is tried first, on any device, and falls back the same way when it is unavailable. Device aliases such as <code>usb:/</code>, <code>ata:/</code>, <code>mmce:/</code>, <code>hdd:/</code> and <code>smb:/</code> are accepted. For MMCE + GameID switching, keep Neutrino on <code>mmceN:</code> (or the MMCE Prefix Path), not the same slot's <code>mcN:</code>. Replaces the old <em>Neutrino Device</em> picker. See <a href="neutrino.html#neutrino-device">Neutrino Core</a>.</td></tr>
 <tr><td>Neutrino Video</td><td>Off / 240p / 480p / 1080i x1 / 1080i x2 / 1080i x3</td><td>Default Neutrino <code>-gsm</code> video mode for games whose per-game picker is <em>Default</em>. Off by default.</td></tr>
 <tr><td>Neutrino GSM Fix</td><td>Off / Type 1 (GSM/OPL) / Type 2 / Type 3</td><td>Field-flipping fix for games that shake or tear under a forced Neutrino video mode: the <code>:c</code> half of <code>-gsm</code>. Greyed until a Neutrino Video mode is set. Off by default.</td></tr>
 <tr><td>Auto Boot ELF (-elf)</td><td>Off / On</td><td>Passes the game's boot ELF to Neutrino, for example <code>-elf=cdrom0:\SLUS_123.45;1</code>, so Neutrino can find a per-title config. On by default; a Boot ELF you set in the arguments takes precedence. See <a href="neutrino.html#launch-args">Neutrino Core</a>.</td></tr>
@@ -512,7 +514,7 @@ The full rules are in <a href="neutrino.html#neutrino-device">Neutrino Core</a>.
 <tr><td>POPSTARTER.ELF Path</td><td>text (full path)</td><td>Where <code>POPSTARTER.ELF</code> is. <em>&lt;not set&gt;</em> (the default) looks in the VCD's own <code>POPS</code> folder, then <code>mc0:</code>/<code>mc1:</code>; APA HDD VCDs use <code>__common/POPS</code>. A path you set is tried first, on any device, and falls back the same way when it is unavailable. The editor takes the whole path. Replaces the old <em>POPSTARTER.ELF Device</em> picker, whose device choice becomes the matching path when you upgrade. SMB PS1 VCDs also use an <code>SB.&lt;name&gt;.ELF</code> selector.</td></tr>
 <tr><td>RetroGEM Game ID</td><td>Off / On</td><td>Controls the PS1 half of Show GameID Barcode (Pixel FX). Fresh settings turn the PS1 half On and the PS2 half Off, which <a href="#display-screen">Display &rarr; Screen</a> shows as <em>On (POPSTARTER only)</em>; use that picker to select PS1, PS2, both or neither.</td></tr>
 <tr><td>VCD Games List Settings</td><td>[sub-screen]</td><td>See <a href="#vcd-list-settings">below</a>.</td></tr>
-<tr><td>POPSTARTER Network Settings</td><td>[sub-screen]</td><td>POPSTARTER's own network files, needed for PS1 over SMB. See <a href="#pops-network-settings">POPSTARTER Network Settings</a>.</td></tr>
+<tr><td>POPSTARTER Network Settings</td><td>[sub-screen]</td><td>POPSTARTER's own network files on the memory card, for PS1 over SMB and UDPFS. See <a href="#pops-network-settings">POPSTARTER Network Settings</a>.</td></tr>
 </tbody>
 </table>
 
@@ -527,15 +529,13 @@ The full rules are in <a href="neutrino.html#neutrino-device">Neutrino Core</a>.
 </table>
 
 <h3 id="pops-network-settings">POPSTARTER Network Settings</h3>
-<p>The <b>POPSTARTER Network Settings</b> row opens POPSTARTER's own network files, <code>IPCONFIG.DAT</code> and <code>SMBCONFIG.DAT</code>, which PS1
-games over SMB need. They are not RiptOPL's settings.</p>
+<p>The <b>POPSTARTER Network Settings</b> row opens POPSTARTER's own network files on the memory card, for PS1 over SMB and UDPFS. They are not RiptOPL's settings.</p>
 <ul>
-<li>The screen shows what those files contain. If none were found, it says so and leaves the fields blank.</li>
-<li><b>Import from SMB POPS Directory</b> reads both files from the connected share's <code>POPS</code>
-folder. Nothing is written until you press OK.</li>
-<li>The fields are the PS2's IP address type, IP, mask and gateway, then the SMB server's address, port,
-share, user and password.</li>
-<li>OK writes only what you actually changed. On a first setup, with neither file on the card, saving the SMB values writes <code>IPCONFIG.DAT</code> too, as DHCP unless a complete static IP is entered.</li>
+<li><b>POPS UDPFS Network Settings</b> (top button) edits <code>SYS-CONF/IPCONFIG.DAT</code> and <code>UDPFSCONFIG.DAT</code> (PS2 IP, mask, gateway and UDPFS server, where <code>0.0.0.0</code> finds the server automatically) plus the three <code>mc?:/POPSTARTER/PATHMAP.INI</code> switches (<code>GAMEID_DIR</code>, <code>DISCS_DIR</code>, <code>CHEATS_WS</code>).</li>
+<li>Below it are POPSTARTER's SMB files, <code>IPCONFIG.DAT</code> and <code>SMBCONFIG.DAT</code>. If none were found, the screen says so and leaves the fields blank.</li>
+<li><b>Import from SMB POPS Directory</b> reads both SMB files from the connected share's <code>POPS</code> folder. Nothing is written until you press OK.</li>
+<li>The SMB fields are the PS2's IP address type, IP, mask and gateway, then the SMB server's address, port, share, user and password.</li>
+<li>OK writes only what you actually changed. On a first SMB setup, with neither file on the card, saving the SMB values writes <code>IPCONFIG.DAT</code> too, as DHCP unless a complete static IP is entered.</li>
 </ul>
 
 <h3 id="ps1-ember">Ember</h3>
@@ -549,7 +549,7 @@ share, user and password.</li>
 <tr><td>Ember Dithering</td><td>Default / On / Off</td><td>The PS1's own dithering.</td></tr>
 <tr><td>Ember Timing</td><td>Default / Auto / NTSC / PAL</td><td><em>Auto</em> follows the disc region, NTSC forces 60 Hz and PAL 50 Hz.</td></tr>
 <tr><td>Ember Controller</td><td>Default / Auto / Analog / D2A</td><td><em>Auto</em> starts with ANALOG off, like a real DualShock; <em>Analog</em> starts with it on; <em>D2A</em> makes the left stick the d-pad, for games without analog support.</td></tr>
-<tr><td>Ember Memory Cards</td><td>Default / VMC / PS2 / PS1 / MMCE</td><td>Where PS1 games save. <em>VMC</em>: card files in the game's folder. <em>PS2</em>: the PS1 saves on your PS2 memory cards. <em>PS1</em>: PS1 memory cards in the slots. <em>MMCE</em>: the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer.</td></tr>
+<tr><td>Ember Memory Cards</td><td>Default / VMC / PS2 / PS1 / MMCE</td><td>Where PS1 games save. <em>VMC</em>: card files in the game's folder. <em>PS2</em>: the PS1 saves on your PS2 memory cards. <em>PS1</em>: PS1 memory cards in the slots. <em>MMCE</em>: the game's own PS1 card on an MMCE in PS2 mode, with its PS1 Game ID on and sd2psXtd 1.4.0 or newer. Cannot be used for a PS1 game stored on the MMCE card itself (RiptOPL blocks the launch and asks you to pick VMC, PS1 or PS2).</td></tr>
 <tr><td>Ember GameID to MMCE</td><td>Off / On</td><td>Off by default. On, an Ember start also sends the Game ID to the MMCE cards chosen under <a href="#mmce-settings">Send GameID on Launch</a>, which then switch to that game's memory card. A game folder with only an EXE has no ID to send. Useful with <em>Ember Memory Cards</em> on PS2; not needed with VMC or MMCE.</td></tr>
 <tr><td>Ember Menu</td><td>Default / On / Alt / Off</td><td>The buttons that open Ember's menu in a game. <em>On</em>: L1 + L2 + R1 + R2 + Select + Start. <em>Alt</em>: L2 + R2 + Start + Right, for a game that uses the others itself. <em>Off</em>: no menu, so no Exit Game either.</td></tr>
 <tr><td>Ember IGR Path</td><td>Path</td><td>What Exit Game in Ember's menu starts: the full path of an ELF, such as <code>mc0:/APPS/RIPTOPL.ELF</code>. Empty means the PS2 browser. Capitals matter on memory cards.</td></tr>
@@ -576,7 +576,9 @@ Progressive, Deflicker, Alt and Memory Cards need Ember 0.81. See <a href="ps1-v
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>Scrolling Speed</td><td>Slow / Medium / Fast</td><td>How fast lists scroll, and how fast the <a href="controls.html#letter-menu">letter menu</a> runs. Default Medium.</td></tr>
+<tr><td>Scrolling Speed</td><td>Slow / Medium / Fast</td><td>How fast lists scroll when you hold Up or Down. Default Medium.</td></tr>
+<tr><td>Letter Menu Speed</td><td>1&ndash;20</td><td>How many letters a second the <a href="controls.html#letter-menu">letter menu</a> steps through while you hold a button. Default 3.</td></tr>
+<tr><td>Letter Menu Stays Open</td><td>Off / On</td><td>Off by default. On: releasing L1 or R1 leaves the letter menu open so you can pick a letter with L1, R1, Left or Right, then confirm to jump or cancel to close it.</td></tr>
 <tr><td>Select Button</td><td>Circle / Cross</td><td>Which face button confirms. The default follows the console: Circle on Japanese consoles, Cross elsewhere. Saved preferences override it; follow the on-screen hints.</td></tr>
 <tr><td>Analog X-Axis Sensitivity</td><td>Off / Low / Medium / High</td><td>How readily the left stick moves the cursor horizontally. <em>Off</em> stops the stick navigating on that axis. Default Low.</td></tr>
 <tr><td>Analog Y-Axis Sensitivity</td><td>Off / Low / Medium / High</td><td>The same for the vertical axis.</td></tr>
@@ -662,7 +664,7 @@ per-game track too: nothing from the list above is played in its place. Re-encod
 </tbody>
 </table>
 
-<p>All three built-in themes use effects embedded in the ELF and read nothing from the card. A disk theme
+<p>The built-in <code>&lt;OPL&gt;</code> theme uses effects embedded in the ELF and reads nothing from the card. A disk theme
 supplying only some of the eight falls back to the built-in sound for the rest. See
 <a href="themes.html">Theme Engine</a>.</p>
 
@@ -698,8 +700,8 @@ It does not change RiptOPL's menu language or the console's saved OSDSYS setting
 <tbody>
 <tr><td>IGR Path</td><td>text (path)</td><td>An ELF to boot after an in-game reset, instead of exiting to the PS2 browser; give it RiptOPL's own ELF to come back to RiptOPL. Keep it on the memory card (<code>mc0:</code>/<code>mc1:</code>) or a FAT32 USB drive (<code>mass:/…</code>): the post-reset loader cannot reach MMCE, so for MMCE chain through a memory-card loader such as PS2BBL. A USB path needs <code>USBD.IRX</code> and <code>USBHDFSD.IRX</code> in the card's <code>SYS-CONF</code> folder; if they are missing, RiptOPL offers to copy them the first time you launch a game on the OPL core from the menu (Auto Loading launches can't ask), and without them the reset drops to the PS2 browser. See <a href="igr.html#where-reset-goes">In-Game Reset</a>.</td></tr>
 <tr><td>Exit To</td><td>PS2 Browser / OSDSYS (Skip Update) / OSDSYS (With Update) / BOOT2.ELF / BOOT.ELF</td><td>Controls the main menu’s Exit. OSDSYS (With Update) is the default. A BOOT choice searches <code>mc0:/BOOT/</code> then <code>mc1:/BOOT/</code> for the named ELF. If neither has the file, RiptOPL opens the PS2 Browser. See the <a href="https://github.com/NathanNeurotic/RiptOPL/blob/rebuild/main/docs/SETTINGS.md#general">settings reference</a> for FMCB behavior.</td></tr>
-<tr><td>Parental Lock Password</td><td>text (password)</td><td>Blank disables the lock. See <a href="#parental-lock">Parental lock</a> below.</td></tr>
 <tr><td>Custom Settings Path</td><td>text (path)</td><td>Saves settings to a folder you choose, for example <code>mass0:/OPL</code>. Blank uses the folder RiptOPL booted from. The device is loaded on demand, so it need not be mounted when you type the path.</td></tr>
+<tr><td>Parental Lock Password</td><td>text (password)</td><td>Blank disables the lock. See <a href="#parental-lock">Parental lock</a> below.</td></tr>
 <tr><td>Debug Colors</td><td>Off / On</td><td>Coloured debug overlays, for developers. Off by default.</td></tr>
 </tbody>
 </table>
@@ -713,7 +715,7 @@ invalid password, such as the master override itself, is rejected.</p>
 <ul>
 <li><b>Settings</b> and the per-game / per-app settings screens (Triangle on a title)</li>
 <li><b>Rename</b> and <b>Delete</b> on a game entry</li>
-<li><b>Check for Updates</b>, <b>Date and Time</b>, <b>File Manager</b> and <b>Start NBD Server</b></li>
+<li><b>Check for Updates</b>, <b>Date and Time</b>, <b>File Manager</b>, <b>Manage Hidden Games</b> and <b>Start NBD Server</b></li>
 </ul>
 
 <div class="callout info"><div class="h">Lock an individual PS2 game</div>Enable <b>Parental Lock</b> in that game's Compatibility settings and save. Each launch requires a fresh password, including Favorites and remembered launches. Unmarked games remain launchable. Test Changes and saving/removing a stored game lock also enforce authorization. See <a href="per-game-settings.html#parental-lock">per-game locks</a>.</div>
@@ -736,10 +738,12 @@ rejected with <em>"Error - this password cannot be used."</em></div>
 <table data-sortable>
 <thead><tr><th>Option</th><th>Values</th><th>Description</th></tr></thead>
 <tbody>
+<tr><td>Date</td><td>YYYY-MM-DD (2000&ndash;2099)</td><td>Sets the console date in the selected time zone.</td></tr>
+<tr><td>Time</td><td>HH:MM</td><td>Sets the console time in the selected time zone.</td></tr>
 <tr><td>Time Zone</td><td>Console / UTC-12:00 to UTC+14:00</td><td><em>Console</em>, the default, follows the time zone and summer time of the console's own System Configuration, and the row shows which zone that is. Changing the zone moves the time shown, not the clock. If the time is hours off after an internet update, the zone is wrong, not the update.</td></tr>
-<tr><td>Summer Time</td><td>Off / On</td><td>Adds an hour. For a zone you picked yourself.</td></tr>
-<tr><td>Set from Internet</td><td>[button]</td><td>Sets the clock over RiptOPL's network settings. While UDPBD or UDPFS owns the network adapter, only builds with the updater can do it: they take the adapter for the request and give it back.</td></tr>
-<tr><td>Set at Startup</td><td>Off / On</td><td>Off by default. Does the same once each time RiptOPL starts, in the background, for a console whose clock battery is dead. A failed update shows nothing and leaves the clock as it was. The network adapter stays on afterwards.</td></tr>
+<tr><td>Summer Time</td><td>Off / On</td><td>Adds an hour. Shown only when Time Zone is not Console.</td></tr>
+<tr><td>Set at Startup</td><td>Off / On</td><td>Off by default. Sets the clock from the Internet once each time RiptOPL starts, in the background, for a console whose clock battery is dead. A failed update shows nothing and leaves the clock as it was.</td></tr>
+<tr><td>Set from Internet</td><td>[button]</td><td>Sets the clock now over RiptOPL's network settings. While UDPBD or UDPFS owns the network adapter, only builds with the updater can do it: they take the adapter for the request and give it back.</td></tr>
 </tbody>
 </table>
 
@@ -748,22 +752,22 @@ rejected with <em>"Error - this password cannot be used."</em></div>
 <a href="per-game-settings.html">Per-game Settings</a> page.</p>
 
 <ul class="checklist">
-<li><b>Game Settings</b> — Loader Core, DMA Mode, DNAS ID, Console i.LINK ID, Custom ELF, Parental Lock, compatibility Modes 1–10, and the Neutrino rows (Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix, Neutrino Filesystem, <a href="neutrino.html#virtual-hard-drive">Virtual Hard Drive</a>). See <a href="neutrino.html">Neutrino Core</a>.</li>
-<li><b>Cheat Settings</b> — PS2RD Cheat Engine, its mode, and PS2RD Cheat Image. Global or per-game. See <a href="cheats.html">Cheats</a>.</li>
+<li><b>Game Settings</b>: Loader Core, DMA Mode, DNAS ID, Console i.LINK ID, Custom ELF, Parental Lock, Online Play (UDPFS), RetroAchievements Off (RetroAchievements builds), compatibility Modes 1–10, and the Neutrino rows (Neutrino Launch Args, Neutrino Video, Neutrino GSM Fix, Neutrino Filesystem, <a href="neutrino.html#virtual-hard-drive">Virtual Hard Drive</a>). See <a href="neutrino.html">Neutrino Core</a>.</li>
+<li><b>Cheat Settings</b>: PS2RD Cheat Engine, its mode, PS2RD Cheat Image, and PCSX2 <code>.pnach</code> Patches. Global or per-game. See <a href="cheats.html">Cheats</a>.</li>
 <li><b>Configure GSM</b> — GSM Selector, forced video mode, H-POS and V-POS, Emulate FIELD Flipping. Global or per-game. OPL core only. See <a href="gsm.html">GSM Video Modes</a>.</li>
 <li><b>Configure VMC</b> — VMC Slot 1 and Slot 2 assignment, image creation and deletion, and keeping a physical card in a slot. See <a href="vmc.html">VMC</a>.</li>
 <li><b>Controller Emulation</b> and <b>Controller Macros</b> — per-game pad emulation and macros. See <a href="pademu.html">PADEMU</a>.</li>
 <li><b>OSD Settings</b> — OSD language, screen size and video mode. See <a href="#osd-settings">OSD Settings</a> above.</li>
 <li><b>Save Changes</b>, <b>Test Changes</b> and <b>Remove Settings</b> — save this game's settings, launch with them unsaved, or delete them.</li>
-<li>On a PS1 title the menu is shorter: <b>Global PS Emulation Settings</b>, <b>Ember Game Settings</b> (Ember titles only: the settings Ember reads for a single game, written to its <code>settings.txt</code> when you press OK) and <b>Rename</b>. See <a href="ps1-vcd.html#ember">Ember</a>.</li>
+<li>On a PS1 title the menu is shorter: <b>Global PS Emulation Settings</b>, <b>Ember Game Settings</b> (Ember titles only: the settings Ember reads for a single game, written to its <code>settings.txt</code> when you press OK), <b>Rename</b> (when writable), <b>Hide Game</b> / <b>Show Game Again</b>, and in RetroAchievements builds for POPSTARTER titles, the RetroAchievements actions. See <a href="ps1-vcd.html#ember">Ember</a>.</li>
 <li><b>Rename</b> and <b>Delete</b> — only with <em>Write Operations</em> on, and never for PS2 games on the internal HDD. See <a href="hdd.html#disk-safety">Disk safety</a>.</li>
 </ul>
 
 <details class="deep"><summary>Which settings are greyed out under the Neutrino core?</summary>
 <p>Rows and screens the chosen core does not use are greyed or say <em>"Not used with Neutrino"</em>: under Neutrino
-that is Modes 1, 2, 4, 5, 6, 8 and 9, and the Configure GSM, Controller Emulation, Controller Macros and OSD Settings
+that is Modes 1, 2, 4, 5, 8 and 9 (plus Mode 6 in standard builds; in RetroAchievements builds Mode 6 stays available because the RA kit's Neutrino has in-game reset), and the Configure GSM, Controller Emulation, Controller Macros and OSD Settings
 screens. Mode 3 works on both cores, Modes 7 and 10 on Neutrino only. Cheat Settings stays: Neutrino runs cheats too,
-and only its PS2RD Cheat Image row is greyed. See <a href="per-game-settings.html#core-aware-adaptation">Per-game Settings</a>.</p>
+and both PS2RD Cheat Image and PCSX2 <code>.pnach</code> Patches are greyed. See <a href="per-game-settings.html#core-aware-adaptation">Per-game Settings</a>.</p>
 </details>
 
 <h2 id="old-page-names">If you followed an older guide</h2>

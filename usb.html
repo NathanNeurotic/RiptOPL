@@ -99,10 +99,10 @@
   </nav>
   <main class="content">
 <h1>USB / MX4SIO / iLink</h1>
-<p class="lead">USB mass storage, MX4SIO SD cards (via memory-card slot adapter), and iLink (SBP2 over IEEE 1394)
-are OPL's three <b>BDM mass-device transports</b>. They share the same filesystem rules, folder layout, and
-controls — all three mount into the <code>massN:</code> namespace and are handled by the
-Block Device Manager (BDM).</p>
+<p class="lead">USB mass storage, MX4SIO SD cards (via a memory-card slot adapter), and iLink (SBP2 over IEEE 1394)
+are three of RiptOPL's <b>Block Device Manager (BDM)</b> transports, alongside Internal HDD (exFAT), PC CARD CF,
+and UDPBD/UDPFS-BD. They share the same filesystem rules, folder layout, and controls, and mount into the
+<code>massN:</code> namespace.</p>
 
 <div class="callout info"><div class="h">i All three ship off — you opt in</div>
 On a fresh install RiptOPL ships with <b>USB, iLink and MX4SIO all disabled</b> and <b>BDM Devices Start Mode</b> set to
@@ -138,25 +138,25 @@ enclosures. This interface is only present on fat PS2 models that include the iL
 models do not have an iLink port.</p>
 <p>Turn it on under Settings → Devices → Start modes: <b>iLink → On</b>.</p>
 
-<div class="callout amber"><div class="h">Revision 2692 iLink launch status</div>
-On an SCPH-39001 running the legacy C loader (Open-PS2-Loader), the same IEEE 1394 disk listed and launched Ember in all four of its SDK builds, but
-native OPL, Neutrino, and POPSTARTER failed at their reset/handoff boundaries. The post-2692 build
-corrects a confirmed Neutrino handoff mismatch by auto-emitting <code>-qb</code> with
-<code>-bsd=ilink</code>; hardware retest must still prove whether that was the complete cause.
-POPSTARTER's loose <code>.ilink</code> equip is present but unconfirmed, and native OPL remains under investigation. See
+<div class="callout amber"><div class="h">iLink launch status</div>
+Earlier SCPH-39001 testing on the legacy C loader (Open-PS2-Loader rev 2692) listed and launched Ember from an IEEE 1394 disk while
+native OPL, Neutrino, and POPSTARTER failed at their reset/handoff boundaries. Current C++ RiptOPL builds embed updated
+<code>iLinkman_sdk</code> and <code>IEEE1394_bd_sdk</code> drivers for the menu and native OPL, auto-pass <code>-qb</code> with
+<code>-bsd=ilink</code> while keeping Neutrino's own i.LINK modules, and ship an updated POPSTARTER <code>usbhdfsd.irx.ilink</code>
+(28,073 bytes). Native OPL, Neutrino, and POPSTARTER still await physical-console confirmation on RiptOPL's C++ builds. See
 <a href="troubleshooting.html#ilink-handoff-status">the iLink isolation notes</a>.
 </div>
 
 <h2 id="filesystems">Supported filesystems</h2>
-<p>All three transports support <b>FAT32</b> and <b>exFAT</b>, both on an <b>MBR</b> partition table. GPT
-is not supported for BDM mass devices (GPT <em>is</em> supported for the exFAT internal HDD — see
+<p>All three transports support <b>FAT32</b> and <b>exFAT</b> on either an <b>MBR</b> or <b>GPT</b> partition table,
+as long as the drive exposes 512-byte logical sectors (4K-native drives are not supported; see
 <a href="hdd.html">Internal HDD</a>).</p>
 
 <table data-sortable>
 <thead><tr><th>Filesystem</th><th>Max file size</th><th>Max volume size</th><th>Notes</th></tr></thead>
 <tbody>
 <tr><td>FAT32</td><td>4 GB − 1 byte</td><td>~2 TB</td><td>Games &gt;4 GB require USBExtreme (.ul) split format</td></tr>
-<tr><td>exFAT</td><td>Unlimited</td><td>Unlimited</td><td>Available since OPL v1.2.0 beta rev1880; MBR partition table</td></tr>
+<tr><td>exFAT</td><td>Unlimited</td><td>Unlimited</td><td>Available since OPL v1.2.0 beta rev1880; MBR or GPT partition table (512-byte sectors)</td></tr>
 </tbody>
 </table>
 
@@ -197,9 +197,10 @@ folder; RiptOPL strips <code>.ilink</code> only when copying the pair to the mem
 with the normal <code>mass:/POPS/XX.&lt;game&gt;.ELF</code> selector.</div>
 
 <h2 id="fragmentation">Fragmentation</h2>
-<p>OPL's BDM driver supports <b>up to 64 fragments</b> per file (since OPL v1.2.0 beta rev1893). Games with
-more than 64 fragments will fail to load. Normal use rarely exceeds this limit, but drives that have been
-filled incrementally over a long time — especially FAT32 drives — can accumulate heavy fragmentation.</p>
+<p>Native OPL shares a <b>66-entry fragment table</b> across all parts of the game image and any BDM VMCs
+(a 64-fragment game leaves one entry for each VMC). Neutrino shares a <b>64-entry table</b> across the ISO
+and slot 1 VMC. Games that exceed the table limit fail to load. Normal use rarely hits this limit, but drives
+filled incrementally over time (especially FAT32 drives) can accumulate heavy fragmentation.</p>
 
 <p>The recommended fix is simple and permanent:</p>
 <div class="steps">
@@ -220,7 +221,7 @@ filled incrementally over a long time — especially FAT32 drives — can accumu
 larger than FAT32 can hold in a single file. The USBExtreme (also called USB Advance) format splits these
 games across multiple files named with a <code>.ul</code>-style scheme and an index file.</p>
 
-<p>OPL reads both plain <code>.ISO</code> files and USBExtreme split sets from the <code>DVD/</code> folder.
+<p>OPL reads plain <code>.ISO</code> and <code>.ZSO</code> files from <code>CD/</code> and <code>DVD/</code>, and USBExtreme split sets (<code>ul.cfg</code> and <code>ul.*</code> files) from the drive root (or your BDM Prefix Path).
 If your drive is formatted exFAT you can use plain <code>.ISO</code> or <code>.ZSO</code> files for
 all games regardless of size. If your drive is FAT32, use USBExtreme for any game over ~4 GB.</p>
 
@@ -243,7 +244,7 @@ is on the <b>Drives</b> tab beside it and the prefix on the <b>Folders</b> tab:<
 <tr><td><b>USB</b></td><td>Enable/disable the USB mass storage driver</td><td>Off</td></tr>
 <tr><td><b>iLink</b></td><td>Enable/disable the IEEE 1394 SBP-2 driver</td><td>Off</td></tr>
 <tr><td><b>MX4SIO</b></td><td>Enable/disable the MX4SIO SD driver</td><td>Off</td></tr>
-<tr><td><b>In-Game Read Buffer</b>: USB, MX4SIO, iLink, UDPBD</td><td>Read-ahead size in sectors (0–32) while a game runs — <b>Drives</b> tab</td><td>16</td></tr>
+<tr><td><b>In-Game Read Buffer</b>: USB, MX4SIO, iLink, UDPBD</td><td>Read-ahead buffer in 2 KB blocks (0 to 32; 16 equals 32 KB) while a game runs, on the <b>Drives</b> tab. Also applies to Internal HDD (exFAT), PC CARD CF, and UDPFS</td><td>16</td></tr>
 <tr><td><b>BDM Prefix Path</b></td><td>Optional subfolder inside the drive root where OPL looks for its folders — <b>Folders</b> tab</td><td>(empty)</td></tr>
 </tbody>
 </table>
@@ -276,7 +277,7 @@ soon as the settings are applied; not after the last game under the prefix is de
 <h2 id="multiple-devices">Multiple devices at once</h2>
 <p>OPL can enumerate up to 8 BDM slots (<code>mass0:</code> through <code>mass7:</code>). Each connected
 device occupies one slot. If you have a USB drive in <code>mass0:</code> and an MX4SIO card in
-<code>mass1:</code>, both appear as separate game lists (with the slot number shown in the tab label). You
+<code>mass1:</code>, both appear as separate game lists (such as <b>USB Games</b> and <b>MX4SIO Games</b>, without a slot number in the tab label). You
 do not need to configure them separately — one <b>BDM Devices Start Mode</b> and one <b>BDM Prefix Path</b> apply to all
 slots.</p>
 
@@ -286,15 +287,16 @@ slots.</p>
 <ul>
   <li>Confirm the correct transport is enabled under <b>Settings → Devices → Start modes</b> (USB / iLink / MX4SIO).</li>
   <li>Check that <b>BDM Devices Start Mode</b> is not set to <b>Off</b>.</li>
-  <li>Make sure the drive uses an <b>MBR</b> partition table (not GPT) and is formatted FAT32 or exFAT.</li>
-  <li>Verify the folder structure — games must be in <code>DVD/</code> or <code>CD/</code> (case-sensitive).
+  <li>Make sure the drive uses an <b>MBR</b> or <b>GPT</b> partition table with 512-byte logical sectors and is formatted FAT32 or exFAT.</li>
+  <li>Verify the folder structure: games go in <code>DVD/</code> or <code>CD/</code>. Use uppercase <code>DVD/</code> and <code>CD/</code> so folders stay portable across devices, even though FAT32 and exFAT are not case-sensitive.
   If you set a <a href="#prefix">BDM Prefix</a>, PS2 games at the root are listed only while that subfolder holds none.</li>
   <li>Try re-seating the drive or adapter, then return to the game list and press <b>Select</b> (Refresh).</li>
 </ul>
 </details>
 
 <details class="deep"><summary>Game freezes or fails to load (fragmentation)</summary>
-<p>The 64-fragment limit is the most common cause of load failures on FAT32 drives that have been filled
+<p>Fragmentation past the core's fragment table (66 entries shared across game parts and VMCs on native OPL,
+or 64 shared on Neutrino) is the most common cause of load failures on FAT32 drives that have been filled
 over time. Copy all files to PC, format the drive, and copy them back sequentially. See
 <a href="#fragmentation">Fragmentation</a> above.</p>
 </details>

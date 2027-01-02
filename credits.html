@@ -255,11 +255,10 @@ alongside OPL's own.
 Every release package bundles the official latest build, re-fetched from upstream at publish time, as
 a ready-to-use <code>neutrino/</code> folder.</p>
 <p>It is bundled under the <b>AFL-3.0</b> licence. One honest note on "unmodified": we add one
-file, <code>config/bsd-udpfsbd.toml</code> — <a href="https://github.com/ps2max32/neutrino">Neutrino</a> ships <code>udpfs_bd.irx</code> without a
-matching <code>-bsd</code> token, and RiptOPL launches UDPFS as <code>-bsd=udpfsbd</code>. We also replace
-the i.LINK pair, <code>modules/IEEE1394_bd_mini.irx</code> and <code>modules/iLinkman.irx</code>, with RiptOPL's
-builds of the same ps2sdk modules, which keep the drive's login across an IOP reset (<b>NOT tested</b> on
-hardware yet). Nothing else of <a href="https://github.com/rickgaiser">rickgaiser</a>'s is altered or removed.</p>
+file, <code>config/bsd-udpfsbd.toml</code> (<a href="https://github.com/ps2max32/neutrino">Neutrino</a> ships <code>udpfs_bd.irx</code> without a
+matching <code>-bsd</code> token, and RiptOPL launches UDPFS as <code>-bsd=udpfsbd</code>), and launching an SMB or NFS game writes share settings to <code>config/bsd-smb.toml</code> or <code>config/bsd-nfs.toml</code>. Neutrino's own
+<code>modules/IEEE1394_bd_mini.irx</code> and <code>modules/iLinkman.irx</code> are kept unchanged.
+Nothing else of <a href="https://github.com/rickgaiser">rickgaiser</a>'s is altered or removed.</p>
 <p><a href="https://github.com/ps2max32/neutrino">Neutrino</a> is deliberately <b>UI-agnostic</b> — it has no interface of its own, and that design
 choice is precisely what makes front-ends like this one possible. RiptOPL is one of several:
 <b><a href="https://github.com/dnunezx/LUNA">LUNA</a></b> by <a href="https://github.com/dnunezx">darkladark</a>, <b><a href="https://github.com/pcm720/nhddl">NHDDL</a></b>,
@@ -279,9 +278,8 @@ scratch for the PlayStation 2 — original recompiler, memory model, geometry pi
 translation. It ships inside the release
 package as an <code>EMBER/</code> folder and serves as RiptOPL's <b>second PS1 core</b> alongside
 POPSTARTER.</p>
-<p>It is bundled unmodified under the <b>Ember Public Beta Testing
-Licence</b> — included in the package as <code>EMBER/LICENSE-BETA.txt</code>, which governs the
-build it accompanies. Please report Ember problems to
+<p>It is bundled unmodified with the author's permission under the <b>Ember Licence 1.0</b>,
+included in the package as <code>EMBER/LICENSE.txt</code>. Please report Ember problems to
 <a href="https://github.com/NathanNeurotic/RiptOPL/issues">us</a> first, not to him: the
 launching is ours.</p>
 <p>Ember's own licence credits <b><a href="https://github.com/stenzek/duckstation">DuckStation</a></b>
@@ -341,7 +339,7 @@ perspective geometry and animation while preserving the normal R3 Favorite actio
 
 <div class="credit">
 <dt><a href="https://github.com/Okeanos86">Okeanos</a> — POPS UDPFS / <a href="https://github.com/Okeanos86/BDMAssault/releases">BDM-UDPFS Assault</a></dt>
-<dd><p><b><a href="https://github.com/Okeanos86/BDMAssault/releases">BDM-UDPFS Assault</a></b> by <b><a href="https://github.com/Okeanos86">Okeanos</a></b> — the UDPFS Assault (TEST 2026-10-28) <a href="https://www.psx-place.com/resources/popstarter.683/">POPSTARTER</a> BDMA driver, which serves VCDs, BIN/CUE games, POPS files and VMC saves from a UDPFS server, based on <a href="https://github.com/israpps">israpps</a>' BDM Assault. Credits also belong to <a href="https://www.psx-place.com/members/krhacken.98/">krHACKen</a> (POPSTARTER), ps2max32 / <a href="https://github.com/rickgaiser">rickgaiser</a> (UDPFS/UDPRDMA), <a href="https://github.com/pcm720">pcm720</a> (<a href="https://github.com/pcm720/udpfsd">udpfsd</a>), <a href="https://github.com/Gageformer">Gageformer</a>, and the PS2SDK contributors. See <a href="ps1-vcd.html#pops-udpfs">POPS UDPFS setup</a> and the bundled upstream notices.</p></dd>
+<dd><p><b><a href="https://github.com/Okeanos86/BDMAssault/releases">BDM-UDPFS Assault</a></b> by <b><a href="https://github.com/Okeanos86">Okeanos</a></b>: UDPFS Assault 1.0.1 (2026-11-08), the <a href="https://www.psx-place.com/resources/popstarter.683/">POPSTARTER</a> BDMA driver, which serves VCDs, BIN/CUE games, POPS files and VMC saves from a UDPFS server, based on <a href="https://github.com/israpps">israpps</a>' BDM Assault. Credits also belong to <a href="https://www.psx-place.com/members/krhacken.98/">krHACKen</a> (POPSTARTER), ps2max32 / <a href="https://github.com/rickgaiser">rickgaiser</a> (UDPFS/UDPRDMA), <a href="https://github.com/pcm720">pcm720</a> (<a href="https://github.com/pcm720/udpfsd">udpfsd</a>), <a href="https://github.com/Gageformer">Gageformer</a>, and the PS2SDK contributors. See <a href="ps1-vcd.html#pops-udpfs">POPS UDPFS setup</a> and the bundled upstream notices.</p></dd>
 </div>
 <div class="credit">
 <dt><a href="https://github.com/saildot4k">saildot4k</a> — BDMA-ATA / exFAT HDD</dt>
@@ -513,7 +511,7 @@ PS2-Servers are <b>third-party projects</b>, independently maintained and not pa
     <b><a href="https://github.com/pcm720/udpfsd">udpfsd</a></b> by
     <b><a href="https://github.com/pcm720">pcm720</a></b>; MIT licensed. Reach for it when the games
     live on a phone or tablet and there is no PC on the network. Shipped as
-    <code>udpfs-server.url</code>.</li>
+    <code>android-udpfs-server.url</code>.</li>
 <li><b><a href="https://github.com/Luden02/OrbitPS2-Manager">OrbitPS2 Manager</a></b> by <b><a href="https://github.com/Luden02">Luden</a></b> —
     cross-platform library manager: import games from disc images, fetch cover art and screenshots,
     compress ISOs to ZSO, edit per-game settings and manage virtual memory cards. It writes the
@@ -527,6 +525,9 @@ PS2-Servers are <b>third-party projects</b>, independently maintained and not pa
 <li><b><a href="https://github.com/TheRealNextria/PS2RD-CHT-Manager">PS2RD CHT Manager</a></b> by <b><a href="https://github.com/TheRealNextria">TheRealNextria</a></b> —
     manages the PS2RD <code>.cht</code> cheat files RiptOPL reads from a device's <code>CHT</code>
     folder. Shipped as <code>PS2RD-CHT-Manager.url</code>.</li>
+<li><b><a href="https://github.com/GDX-X/PFS2-HDD-Manager">PFS2 HDD Manager</a></b> by <b><a href="https://github.com/GDX-X">GDX-X</a></b>:
+    Windows tool for installing games and managing partitions and OPL resources on PFS-formatted PS2 hard drives.
+    Shipped as <code>PFS2-HDD-Manager.url</code>.</li>
 <li><b><a href="https://github.com/ps2max32/neutrino">Neutrino</a></b> by <b><a href="https://github.com/rickgaiser">rickgaiser</a></b> — not a shortcut but a
     <em>bundle</em>: ships <em>inside</em> the package as a ready-to-use <code>neutrino/</code>
     folder. Ordinary memory-card placement is supported; for MMCE + GameID card switching, keep the

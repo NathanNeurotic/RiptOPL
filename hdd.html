@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Internal HDD (APA &amp; exFAT) · RiptOPL Docs</title>
-<meta name="description" content="Internal HDD two ways: APA/PFS (HDL) and exFAT (BDMA).">
+<meta name="description" content="Internal HDD two ways: APA/PFS (HDL) and exFAT (BDM).">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <meta property="og:site_name" content="RiptOPL Docs">
 <meta property="og:type" content="website">
@@ -102,10 +102,10 @@
 <h1>Internal HDD (APA &amp; exFAT)</h1>
 <p class="lead">RiptOPL supports two completely different ways to use the PS2's internal ATA/IDE hard drive: the traditional
 <b>APA/PFS partition scheme</b> (HDLoader format, used by HDL-Dump and virtually all legacy tools), and the modern
-<b>exFAT filesystem</b> routed through the Block Device Manager (BDMAssault). Both formats are supported and both can be enabled at the same time — one shared
+<b>exFAT filesystem</b> routed through the Block Device Manager (BDM). Both formats are supported and both can be enabled at the same time: one shared
 <code>ata_bd</code> stack serves APA and BDM, and neither toggle greys the other. Arbitration happens per
 <i>drive</i> at mount time rather than in the dialog: APA is kept off a plain MBR/GPT/exFAT disk (the recognized APA+MBR hybrid is handled separately), and BDM only
-publishes a <code>massN:</code> slot where a FAT/exFAT partition exists. Only 48-bit LBA drives are supported; check the drive and adapter specifications before use.</p>
+publishes a <code>massN:</code> slot where a FAT/exFAT partition exists. Both 28-bit LBA (up to 128 GiB) and 48-bit LBA drives with 512-byte logical sectors are supported; check the drive and adapter specifications before use.</p>
 
 <div class="callout info"><div class="h">Which format should I use?</div>
 <b>APA/PFS</b> is the classic choice: maximum compatibility with every existing tool (HDL-Dump, uLaunchELF, ps2-packer,
@@ -151,11 +151,11 @@ inside <code>OPL/</code>. A configuration entry names a partition to mount; it d
 <tr><td><code>pfs0:LNG/</code></td><td>Language packs</td></tr>
 </tbody>
 </table>
-<p>The <code>pfs0:</code> prefix above refers to the mounted OPL data partition — in practice that is
-<code>hdd0:+OPL</code> (or whatever partition name you configured in <code>conf_hdd.cfg</code>). If you point
-<code>hdd_partition</code> at a partition whose name does not start with <code>+</code> (for example
-<code>__common</code>), OPL inserts an extra <code>OPL/</code> tier and the paths become
-<code>pfs0:OPL/CFG/</code>, <code>pfs0:OPL/ART/</code>, and so on.</p>
+<p>The <code>pfs0:</code> prefix above refers to the mounted OPL data partition: in practice
+<code>hdd0:+OPL</code> (or whichever partition name you configured in <code>conf_hdd.cfg</code>). Only when
+using <code>hdd0:__common</code> does RiptOPL insert an extra <code>OPL/</code> subfolder
+(<code>pfs0:OPL/CFG/</code>, <code>pfs0:OPL/ART/</code>, and so on). Any other partition, even without a
+leading <code>+</code>, uses <code>pfs0:</code> directly.</p>
 
 <h3 id="apa-install-games">Installing games (HDL-Dump / NBD)</h3>
 <p>OPL does not install games itself — you install them from a PC using <b>HDL-Dump</b> over the network (via OPL's
@@ -173,8 +173,8 @@ device to the OS. See the <a href="nbd.html">NBD Server</a> page for full client
 <pre>hdl_dump inject_dvd ps2/nbd "Game Title" ./GAME.ISO</pre>
 <p>HDL-Dump writes the game directly into a new APA partition on the PS2's HDD. Disconnect the NBD client when done.</p></div>
 <div class="step"><h3>Enable HDD mode in RiptOPL</h3>
-<p>In <b>Settings → Devices → Start modes</b>, set <b>HDD (APA) Start Mode</b> to Manual or Auto. On the next boot the game list appears as the
-<b>HDD Games</b> tab.</p></div>
+<p>In <b>Settings → Devices → Start modes</b>, set <b>HDD (APA) Start Mode</b> to Manual or Auto. Once you apply settings, the
+<b>HDD Games</b> tab appears right away (Auto scans immediately; Manual scans when you open it).</p></div>
 </div>
 
 <details class="deep"><summary>Can I use the old HDL server instead of NBD?</summary>
@@ -195,14 +195,14 @@ partitions (named <code>__.POPS</code>, <code>__.POPS0</code> … <code>__.POPS9
 holds its VCD files at the partition root.</p>
 <p>Ember uses a separate exact namespace: <b><code>__.EMBER</code></b> or
 <code>__.EMBER0</code> … <code>__.EMBER9</code>. Each is self-contained and holds
-<code>EMBER/ember.elf</code>, <code>EMBER/bios.bin</code>, and <code>EMBER/games/</code>. RiptOPL scans
+<code>ember.elf</code>, <code>bios.bin</code>, and <code>games/</code> either inside an <code>EMBER/</code> folder or directly at the partition root (<code>EMBER/</code> wins if <code>games/</code> exists in both places). RiptOPL scans
 these partitions even when the drive has no POPSTARTER partitions, mounts them on <code>pfs1:</code>
 for listing, then remounts the selected one read/write on <code>pfs0:</code> and hands that live mount
 to Ember. See <a href="ps1-vcd.html">PS1 Games</a> for the display-mode and launch workflow.</p>
 
-<h2 id="exfat-bdm">exFAT via Block Device Manager (BDMA)</h2>
+<h2 id="exfat-bdm">exFAT via Block Device Manager (BDM)</h2>
 <p>RiptOPL can also treat the internal HDD as a plain exFAT mass-storage device, mounted through the same
-<b>Block Device Manager</b> (BDMAssault / "BDMA") used for exFAT USB drives. Once enabled, the HDD appears in OPL
+<b>Block Device Manager</b> (BDM) used for exFAT USB drives. Once enabled, the HDD appears in OPL
 as an <b>"HDD Games"</b> games list with the HDD icon — it occupies one slot in the shared <code>massN:</code>
 namespace alongside any USB/MX4SIO devices.</p>
 
@@ -329,7 +329,7 @@ destroy them. (Code <b>401</b> now means the drive really did not answer.)
 <code>dd</code> or Win32 Disk Imager's <i>Read</i>. At minimum the recovery tool saves the first 4 MB for you.</p></div>
 <div class="step"><h3>Diagnose (read-only)</h3>
 <p>Get <code>apa_recover.py</code> from
-<a href="https://github.com/NathanNeurotic/RiptOPL/tree/rebuild/main/tools/pc/apa-recovery"><code>pc/apa-recovery</code></a>
+<a href="https://github.com/NathanNeurotic/RiptOPL/tree/rebuild/main/tools/pc/apa-recovery"><code>tools/pc/apa-recovery</code></a>
 (Python 3.8 or newer, no extra packages) and run it as root:</p>
 <pre>python3 apa_recover.py /dev/sdX</pre>
 <p>On Windows, from an Administrator prompt: <code>python apa_recover.py \\.\PhysicalDrive2</code>. Find the
@@ -349,7 +349,7 @@ hardware power-cut test yet.</p>
 
 <h2 id="apa-vs-exfat">APA/PFS vs. exFAT at a glance</h2>
 <table data-sortable>
-<thead><tr><th>Feature</th><th>APA / PFS</th><th>exFAT (BDMA)</th></tr></thead>
+<thead><tr><th>Feature</th><th>APA / PFS</th><th>exFAT (BDM)</th></tr></thead>
 <tbody>
 <tr><td>Max capacity</td><td>2 TB (48-bit LBA)</td><td>2 TB (MBR); larger GPT disks depend on driver and hardware support</td></tr>
 <tr><td>Install method</td><td>HDL-Dump via NBD server</td><td>Copy files from PC (no tools)</td></tr>
@@ -462,13 +462,13 @@ HDD and network boot at the same time.</li>
 </table>
 <p>The last row is an <strong>APA-driver limitation, not a ban on GPT</strong>. The current APA build uses the traditional APA journal/error-sector layout; a GPT-aware APA build needs a different layout. Its APA stack is skipped on GPT media, leaving BDM's GPT driver enabled. Do not remove that separation merely to force the APA page to open a GPT disk.</p>
 <h3 id="guide-games-and-settings-on-apa-jail">Games and settings on APA-Jail</h3>
-<p>Games stored as files on the exFAT side belong in its <code>DVD/</code>, <code>CD/</code>, <code>POPS/</code> and <code>EMBER/</code> folders and appear through <strong>BDM → Internal HDD (exFAT)</strong>. The <strong>HDD (APA)</strong> list is for HDLoader game partitions; it does not list those exFAT files. RiptOPL may itself be launched from the APA side without moving the game files there.</p>
+<p>Games stored as files on the exFAT side belong in its <code>DVD/</code>, <code>CD/</code>, <code>POPS/</code> and <code>EMBER/</code> folders and appear in the <strong>HDD Games</strong> tab when <strong>Internal HDD (exFAT)</strong> and <strong>BDM Devices Start Mode</strong> are enabled under <strong>Settings → Devices → Start modes</strong>. The <strong>HDD (APA)</strong> list is for HDLoader game partitions; it does not list those exFAT files. RiptOPL may itself be launched from the APA side without moving the game files there.</p>
 <p>For an APA launch on a recognized hybrid, RiptOPL normally adopts the mounted exFAT volume as its settings home:</p>
 <ul>
 <li>Existing RiptOPL settings on exFAT are preferred first.</li>
 <li>Otherwise, a <strong>Custom Settings Path</strong> saved in the APA data home keeps that explicit routing in force.</li>
 <li>Without that redirect, older RiptOPL settings in <code>+OPL</code> or <code>__common/OPL/</code> are read as carry-over settings. The next save writes to the exFAT home; this is not a destructive move or deletion of the old settings.</li>
-<li>On a first run, an official-OPL seed, or APA carry-over, the exFAT home enables the ATA BDM transport and starts a disabled BDM list on <strong>Auto</strong>. Once RiptOPL has saved its own settings there, your saved BDM start-mode choice is respected.</li>
+<li>On a first run or APA carry-over, the exFAT home enables the ATA BDM transport and starts a disabled BDM list on <strong>Auto</strong>. Once RiptOPL has saved its own settings there, your saved BDM start-mode choice is respected.</li>
 </ul>
 <p>This depends on the exFAT volume mounting successfully. If it is not available during discovery, RiptOPL can use an accessible APA data home instead. Check the reported settings path and the actual volume before deleting configurations or assuming a save failed. RiptOPL's master file is <code>settings_riptopl.cfg</code>; official OPL's <code>conf_opl.cfg</code> is a separate file. Network, artwork, per-game files and other shared data still need their correct paths.</p>
 <h3 id="guide-safety-and-troubleshooting">Safety and troubleshooting</h3>

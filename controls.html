@@ -138,18 +138,21 @@ every menu keep the standard layout.</p>
 <tbody>
 <tr><td><b>Up / Down</b></td><td>Move through the list</td><td>Switch device page; Coverflow uses its left vertical device list</td><td>Move one row, keeping the column. With the device sidebar, wrap between the first and last rows; with <code>&lt;block&gt;_devices=0</code>, switch device page from the top or bottom row</td></tr>
 <tr><td><b>Left / Right</b></td><td>Switch device page</td><td>Move through the carousel</td><td>Move one cover; Left on the first column opens the device sidebar, when the theme shows one</td></tr>
-<tr><td><b>L1 / R1</b></td><td>Back / on a whole page; stops on the first / last title, then wraps</td><td>Move 2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow; stops on the first / last title, then wraps</td><td>Turn a whole page of covers, keeping your place on it (or the last cover, on a short last page); wraps at either end, and does nothing when every cover fits on one page</td></tr>
+<tr><td><b>L1 / R1</b></td><td>Back / on a whole page; stops on the first / last title, then wraps</td><td>Move 2 titles in Coverflow (3), 4 in Coverflow (5), 1 in PSBBN Flow; stops on the first / last title, then wraps</td><td>Turn a whole page of covers, keeping your place on it (or the last cover, on a short last page); stops on the first / last cover, then wraps with the next press. When every cover fits on one page, they move one cover</td></tr>
 <tr><td><b>Right stick</b></td><td>—</td><td>—</td><td>Hold to one side: turn the selected case over to its back cover, and back</td></tr>
 </tbody>
 </table>
-<p>In Grid's device sidebar, <b>Up / Down</b> only moves the highlight. <b>Cross</b> activates an inactive highlighted device and returns to its covers; on the active device it only returns to the covers. <b>Right</b> or <b>Circle</b> also returns without activating a different device. A theme can drop the sidebar (<code>&lt;block&gt;_devices=0</code>); Up/Down then switch device page from the top and bottom rows, and Left stops at the first column.</p>
+<p>In Grid's device sidebar, <b>Up / Down</b> only moves the highlight. <b>Cross</b> or <b>Right</b> activates an inactive highlighted device and returns to its covers; on the active device it only returns to the covers. <b>Circle</b> returns without activating a different device. A theme can drop the sidebar (<code>&lt;block&gt;_devices=0</code>); Up/Down then switch device page from the top and bottom rows, and Left stops at the first column.</p>
 <p>Coverflow shows devices in a left vertical list. <b>Up / Down</b> switches the active device immediately; <b>Left / Right</b> stays with the covers. No focus change or Cross press is needed.</p>
 <p>Other controls include <b>R3 = toggle Favorite</b>. Choose PSBBN Flow under Settings → Theme &amp; Artwork → Theme → Theme View; R3 does not switch displays. See <a href="coverflow.html">Coverflow</a>.</p>
 
 <h3 id="letter-menu">The letter menu</h3>
 <p>Hold <b>L1</b> or <b>R1</b> in a list sorted by title and a row of letters comes up: only those your titles start with, <b>#</b> for
 digits and signs, <b>/</b> for folders and <b>*</b> for the games played last. The selection runs back (L1) or on (R1) while you
-hold the button, at the <a href="settings.html#controller-settings">Scrolling Speed</a> of the lists; <b>Left / Right</b> stops it and picks a letter. Let go, and the list stands on the first title of that letter.
+hold the button, as fast as <a href="settings.html#controller-settings">Letter Menu Speed</a> says (3 letters a second, unless you change it). <b>Left / Right</b> moves it one letter, or runs on
+while held. Let go of L1 or R1, and the list stands on the first title of that letter. With
+<b>Letter Menu Stays Open</b> on (Settings → Controller), the row stays when you let go: pick a letter with L1, R1, Left or Right,
+then <b>Cross</b> jumps to it and <b>Circle</b> closes the menu.
 A tag in front, such as the <code>[APP]</code> of an app, does not count. The list is sorted by tag first, so the letters start again
 with each tag.</p>
 <p>It works in every view, with <b>Sort Games</b> on A to Z or Last played. In a list without that order, or with a single
@@ -161,13 +164,13 @@ letter, a held L1 or R1 keeps turning pages.</p>
 <b>Global PS Emulation Settings</b> (straight to the global PS emulation settings page, because the PS2
 per-game options do not apply to PS1 games). It also has <b>Ember Game Settings</b> for
 Ember games on a device that can be written and, with <b>Write Operations</b> on, <b>Rename</b> and <b>Hide Game</b> /
-<b>Unhide Game</b>; RetroAchievements editions add their rows for POPSTARTER games. On an entry in Apps, Triangle opens the app menu.
+<b>Show Game Again</b>; RetroAchievements editions add their rows for POPSTARTER games. On an entry in Apps, Triangle opens the app menu.
 Folder rows have no settings screen, so Triangle does nothing on them.</p>
 
-<p><b>Square</b> opens the info page. Folder rows have no info page. On PS1 titles and direct HDD entries the
-size field is intentionally left blank rather than computed.</p>
+<p><b>Square</b> opens the info page. Folder rows have no info page. It shows a game's size, on PS1
+titles and internal hard drive entries too; the field stays empty only when the size cannot be read.</p>
 
-<p><b>R3</b> does nothing when Favorites is disabled — it never writes silently. On the
+<p><b>R3</b> does nothing when both Favorites and All Games are off — it never writes silently. On the
 <a href="favourites.html">Favorites</a> page itself, R3 removes the selected entry. On the All Games page R3
 stars or unstars the row in place, and on a Recent row it adds the game to Favorites; see
 <a href="library.html">Game Library</a>.</p>
@@ -220,8 +223,8 @@ It moves the cursor when nothing is being edited, and changes a setting once a c
 one control state, not two different bindings.</div>
 <p>A row that cannot be changed right now is drawn at half strength, label included, and a row whose controls
 are all hidden takes no line. A page too long for the screen shows a scroll bar. The <b>right stick</b> slides
-the page to look further down without moving the cursor; the D-pad or the first confirm brings the cursor back
-into view. Backing out of a submenu lands on the button that opened it. Credit: <a href="https://gitlab.com/akilluminati247">akilluminati47</a>;
+the page to look further down without moving the cursor; the D-pad brings the cursor back into view, and so does
+confirm, which also acts on the cursor's row at once. Backing out of a submenu lands on the button that opened it. Credit: <a href="https://gitlab.com/akilluminati247">akilluminati47</a>;
 NOT TESTED on hardware.</p>
 
 <h3 id="settings-screens">Settings screens</h3>
@@ -262,7 +265,9 @@ Number entry uses a separate number pad rather than this keyboard. It works the 
 <b>Triangle clears the field</b> there instead of inserting a space.</div>
 
 <h2 id="in-game">In-game</h2>
-<p>These work inside a running game. Hold all four shoulder buttons, then press the second half.</p>
+<p>These work inside a running game. Hold all four shoulder buttons, then press the second half. They are the
+usual combinations: <em>Settings → PS2 Games → In-game reset</em> lets you record an <b>IGR Combo</b> and an
+<b>IGR Power-Off Combo</b> of your own. With your own IGR Combo, the first two below are left to the game.</p>
 
 <table>
 <thead><tr><th>Hold</th><th>Then press</th><th>Result</th></tr></thead>
@@ -277,7 +282,8 @@ Number entry uses a separate number pad rather than this keyboard. It works the 
 
 <p>This is <a href="igr.html">In-Game Reset</a>. Under the Neutrino core it works in
 RetroAchievements editions only and restarts the console (no screenshot, no IGR Path). It can be turned off per
-game with compatibility Mode 6. Full detail, including the limitations, is on that page.</p>
+game with compatibility Mode 6. With <b>In-Game Menu (Beta)</b> on, the reset combination pauses a
+game on the OPL core under a menu instead of leaving it. Full detail, including the limitations, is on that page.</p>
 
 <h2 id="at-boot">At boot</h2>
 <table>
@@ -295,9 +301,10 @@ built-in defaults instead. This is the recovery path for a configuration that ha
 startup. See <a href="troubleshooting.html">Troubleshooting</a>.</p>
 
 <div class="callout amber"><div class="h">Your settings are ignored, not erased — but do not save</div>
-The settings file is left alone for this boot. If you then change anything and save, you save the
-<em>defaults</em> over your old configuration. To keep your settings, fix the offending option and save; to
-preserve them untouched, do not save while booted this way.</div>
+The settings file is left alone for this boot, and nothing from it is loaded. If you then change anything and
+save, you save the <em>defaults</em> plus that change over your old configuration. To keep your settings, do not
+save while booted this way: correct <code>settings_riptopl.cfg</code> on a PC, or use one of the two video mode
+combinations below if the picture is the problem.</div>
 
 <h3 id="boot-480p">Triangle + Cross — force 480p</h3>
 <p>Hold both while RiptOPL starts and it ignores the saved video mode, forcing <b>480p progressive</b>

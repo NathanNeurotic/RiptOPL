@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GSM — forced video modes · RiptOPL Docs</title>
-<meta name="description" content="GSM forced video modes: where to set them, the 30 modes, the 1080p confirmation, and recovering a lost picture.">
+<meta name="description" content="GSM forced video modes: where to set them, the 31 modes, the 1080p confirmation, and recovering a lost picture.">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <meta property="og:site_name" content="RiptOPL Docs">
 <meta property="og:type" content="website">
@@ -136,7 +136,7 @@ else. See <a href="per-game-settings.html">Per-game Settings</a>.</p>
 <thead><tr><th>Option</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><b>GSM Selector</b></td><td>The on/off switch. With it off, the four rows below are greyed out and GSM does nothing.</td></tr>
-<tr><td><b>Forced custom display mode</b></td><td>The video mode to output. See <a href="#modes">the list below</a>.</td></tr>
+<tr><td><b>Video Mode</b></td><td>The video mode to output. See <a href="#modes">the list below</a>.</td></tr>
 <tr><td><b>H-POS</b></td><td>Horizontal position offset, −100 to +100. Shifts the picture left/right.</td></tr>
 <tr><td><b>V-POS</b></td><td>Vertical position offset, −100 to +100. Shifts the picture up/down.</td></tr>
 <tr><td><b>Emulate FIELD Flipping</b></td><td>Compatibility fix for games that shake, tear, or judder under a progressive mode. Try this first when a game looks wrong <em>after</em> GSM is applied.</td></tr>
@@ -168,6 +168,7 @@ That entry does not appear on the global page, where it would be meaningless.</p
 <tr><td>12</td><td>HDTV 1080i @60Hz Non Interlaced</td><td>27</td><td>VGA 1280x1024p @60Hz</td></tr>
 <tr><td>13</td><td>VGA 640x480p @60Hz</td><td>28</td><td>VGA 1280x1024p @75Hz</td></tr>
 <tr><td>14</td><td>VGA 640x480p @72Hz</td><td>29</td><td>HDTV 1080p @60Hz (EXPERIMENTAL)</td></tr>
+<tr><td></td><td></td><td>30</td><td>HDTV 1080p @60Hz 4:3 (EXPERIMENTAL)</td></tr>
 </tbody>
 </table>
 
@@ -176,15 +177,15 @@ That entry does not appear on the global page, where it would be meaningless.</p
 component/VGA-capable path; a plain HDMI adapter will usually not sync them.</p>
 
 <h2 id="1080p">1080p is experimental, and asks three times</h2>
-<p>Mode 29, <b>HDTV 1080p @60Hz (EXPERIMENTAL)</b>, is compiled into every shipped build. It is a
-GSM-synthetic progressive raster — not a mode the PS2 hardware natively produces — and while it has passed
+<p>Modes 29 and 30, <b>HDTV 1080p @60Hz (EXPERIMENTAL)</b> and <b>HDTV 1080p @60Hz 4:3 (EXPERIMENTAL)</b>, are compiled into every shipped build. They are
+GSM-synthetic progressive rasters (not modes the PS2 hardware natively produces), and while 1080p has passed
 real-hardware testing, it is non-standard enough that some displays will not sync it at all.</p>
 
-<div class="callout amber"><div class="h">Cancelling the confirmation falls back to NTSC</div>
-Selecting 1080p <b>with GSM enabled</b> triggers a <b>three-step confirmation</b> before it is written to
-disk, because a display that cannot sync leaves you with a black screen and no way to undo the choice from the
-console. Decline at any of the three steps and the mode falls back to <b>NTSC (mode 0)</b> — not to your
-previous selection. If you cancel, set the mode you actually wanted before leaving the page.</div>
+<div class="callout amber"><div class="h">Cancelling the confirmation restores your loaded GSM setting</div>
+Saving either 1080p mode (mode 29 or mode 30) <b>with GSM enabled</b> triggers a <b>three-step confirmation</b>
+before it is written to disk (unless that same 1080p mode was already active when you opened the page), because
+a display that cannot sync leaves you with a black screen. Decline at any step and RiptOPL restores the GSM
+enable state and video mode that were loaded when you opened the page.</div>
 
 <p>The same gate applies on the global page, which carries the wider blast radius of the two: it is what every
 game without its own GSM settings inherits.</p>
@@ -247,8 +248,8 @@ it.</li>
 <details><summary>Notes for builders</summary>
 <p>The code tests the preprocessor macro <b><code>GSM_1080P</code></b>. The ps2build definition
 (<code>ps2.yaml</code>) defines it for both the loader and the EE core in the <code>standard</code> configuration and in every
-release variant, so every shipped build has mode 29 and the list is a consistent 30 entries. A custom build without
-the macro drops it and shortens the list.</p>
+release variant, so every shipped build has modes 29 and 30 and the list is a consistent 31 entries (0 to 30). A custom build without
+the macro drops both and shortens the list.</p>
 <p>In-game screenshots (IGS) require GSM to be enabled — see <a href="igr.html#igs">In-Game Reset</a>.</p>
 <table>
 <thead><tr><th>File</th><th>Role</th></tr></thead>

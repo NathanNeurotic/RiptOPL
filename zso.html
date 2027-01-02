@@ -106,11 +106,10 @@ Support was added in OPL 1.2.0 and works on native OPL backends that implement Z
 
 <div class="callout info"><div class="h">Neutrino does not support ZSO</div>
 If a game is configured to launch via the <a href="neutrino.html">Neutrino core</a> but its image is a
-<code>.zso</code> file, OPL shows an on-screen warning. For most backends (USB, MX4SIO, iLink, MMCE,
-SMB, and the internal HDD) it then falls back to its own built-in core and the game still launches —
-just via the OPL core instead of Neutrino. <b>Exception:</b> for games sourced from <a href="network-boot.html">UDPBD or UDPFS</a>
-the launch is aborted entirely rather than falling back, because those network transports have no
-built-in OPL core — Neutrino is their only launch path. To use Neutrino, supply ISO data: decompress locally or use PS2-Servers UDPFS virtual ISO decoding (see <a href="game-formats.html">Game image formats</a>).
+<code>.zso</code> file, OPL shows an on-screen warning. For USB, MX4SIO, iLink, MMCE,
+SMB, NFS, internal HDD, UDPBD, and UDPFS in standard builds, it falls back to its own built-in OPL core so the game still launches.
+<b>Exception:</b> in RetroAchievements builds, a <a href="network-boot.html">UDPFS</a> (Files or IMG) ZSO launch is
+aborted instead of falling back so in-game achievements are not silently dropped (UDPBD still falls back to the OPL core). To use Neutrino, supply ISO data: decompress locally or use PS2-Servers UDPFS virtual ISO decoding (see <a href="game-formats.html">Game image formats</a>).
 </div>
 
 <h2 id="requirements">Requirements</h2>
@@ -142,7 +141,7 @@ uncompressed inside the ZSO file automatically — no manual tuning needed.</p>
   <tbody>
     <tr><td><code>-c &lt;1–12&gt;</code></td><td>required</td><td>Compression level. 1 = standard LZ4, 2–12 = LZ4 high-compression.</td></tr>
     <tr><td><code>-c 0</code></td><td>—</td><td>Decompress a ZSO back to ISO.</td></tr>
-    <tr><td><code>-b &lt;size&gt;</code></td><td>2048</td><td>Block size in bytes. Must be a multiple of 2048. Default matches a CD/DVD sector.</td></tr>
+    <tr><td><code>-b &lt;size&gt;</code></td><td>2048</td><td>Block size in bytes (default 2048). Keep 2048 for RiptOPL: <code>ziso.py</code> accepts larger multiples of 2048, but RiptOPL rejects any ZSO whose block size is not 2048.</td></tr>
     <tr><td><code>-m</code></td><td>off</td><td>Enable multiprocessing — uses all CPU cores; significantly faster on large ISOs.</td></tr>
     <tr><td><code>-t &lt;percent&gt;</code></td><td>95</td><td>Compression threshold. If a compressed block is larger than this percentage of the original, it is stored uncompressed.</td></tr>
     <tr><td><code>-a &lt;align&gt;</code></td><td>0</td><td>Padding alignment. 0 = smallest output (slower seek). 6 = faster random access (slightly larger file).</td></tr>
@@ -186,8 +185,8 @@ Neutrino in per-game settings and the image is a <code>.zso</code> file, OPL det
 launch and:</p>
 <ul class="checklist">
   <li>Displays a brief on-screen warning.</li>
-  <li>For USB, MX4SIO, iLink, MMCE, SMB, and the internal HDD: overrides the core selection back to the built-in OPL core for that launch.</li>
-  <li>Launches the game normally using OPL — <b>except</b> for <a href="network-boot.html">UDPBD/UDPFS</a> games, where the launch is cancelled instead, since those transports have no built-in OPL core to fall back to.</li>
+  <li>For USB, MX4SIO, iLink, MMCE, SMB, NFS, internal HDD, UDPBD, and UDPFS in standard builds: overrides the core selection back to the built-in OPL core for that launch and starts the game normally.</li>
+  <li>In RetroAchievements builds, <a href="network-boot.html">UDPFS</a> (Files and IMG) cancels the launch instead so achievements are not silently dropped, while UDPBD still falls back to the OPL core.</li>
 </ul>
 <p>The per-game Neutrino setting is not permanently changed — it will still show as enabled next
 time you open per-game settings. To use Neutrino for the game permanently, decompress the image
@@ -214,7 +213,7 @@ block size, version, and alignment). Following the header is an index table — 
 per 2048-byte sector — that stores the file offset of each compressed block. The MSB of each
 index entry is a "plain" flag: when set, that block is stored uncompressed (it did not meet the
 compression threshold).</p>
-<p>OPL's IOP-side ZSO module reads the header and index table at mount time. On every sector
+<p>RiptOPL's IOP-side ZSO module reads the 24-byte header at mount time and keeps a small sliding index cache (257 entries covering 256 sectors), loading index entries on demand as sectors are read. On every sector
 read request from cdvdman, it looks up the block offset in the index, reads the compressed bytes,
 and decompresses them with LZ4 into a per-sector buffer before handing the data to the EE.
 Because LZ4 decompression is fast, the impact on load times is typically small — and the smaller
