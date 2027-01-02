@@ -1142,8 +1142,20 @@ B_BNE:
     nop
 
 #  ----------------------------
+B_BC1x:                                             # bc1f, bc1t, bc1fl, bc1tl (k0 bits 17-16 = 0, 1, 2, 3)
+    sll     $k1, $k0, 14
+    bltz    $k1, B_likely                           # in case of  bit 17 set, it is a 'likely' type
+    cfc1    $t0, $31                                # t0 = FCR31, bit 23 = condition
+    srl     $t0, $t0, 7                             # t0 bit 16 = condition
+    xor     $t0, $t0, $k0                           # t0 bit 16 = 0 when it is the one the branch wants
+    sll     $t0, $t0, 15                            # t0 bit 31 = that bit
+    bgez    $t0, B_taken
+    nop
+    b       B_not_taken
+    nop
+
+#  ----------------------------
 B_BC0x:                                             # At present we do not implement COP0 branches
-B_BC1x:                                             # At present we do not implement COP1 branches
 B_skip:                                             # Unrecognized opcode, so just pass it by
     addiu   $t0, $t2, 8                             # t0 = $t2+8 (ErrorEPC+8) (-> op after delay slot, which is done already)
 

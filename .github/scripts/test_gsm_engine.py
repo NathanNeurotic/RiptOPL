@@ -9,6 +9,7 @@ whenever GS register trapping is active (GSM or TRACK_ONLY for IGR menu / RA):
 5. B_skip steps over the delay slot it has already emulated (#980).
 6. The register overrides that no mode used stay out (#983).
 7. A picture narrower or lower than one magnified pixel cannot divide by zero (#987).
+8. Floating-point branches are followed by their condition, not passed by (#1019).
 """
 from pathlib import Path
 import re
@@ -89,5 +90,11 @@ assert len(guarded) == len(re.findall(r"\bdivu\s+\$t6,\s*\$t4\b", disp)) == 2, (
 )
 fb = section("have_DISPLAY_write_fallback:", "have_CSR_read:")
 assert re.search(r"move\s+\$v0,\s*\$v1", fb), "have_DISPLAY_write_fallback must return Target_DISPLAY ($v1)"
+
+# #1019: bc1f and bc1t go by the condition bit of FCR31, their likely forms trap only when taken.
+bc1x = section("B_BC1x:", "B_BC0x:")
+assert re.search(r"cfc1\s+\$t0,\s*\$31", bc1x), "B_BC1x must read the condition from FCR31"
+for way in ("B_likely", "B_taken", "B_not_taken"):
+    assert way in bc1x, f"B_BC1x never goes to {way}"
 
 print("PASS: gsm_engine.S trap emulation, branch-delay, store-width and DISPLAY division checks")
