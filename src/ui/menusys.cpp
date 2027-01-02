@@ -1884,7 +1884,7 @@ void menuInitVcdMenu(int isEmber, int readOnly)
     if (menuHiddenState(&hidden))
         submenuAppendItem(&appMenu, -1, NULL, APP_HIDE_GAME, hidden ? _STR_UNHIDE_GAME : _STR_HIDE_GAME);
 #ifdef RETROACHIEVEMENTS
-    // POPStarter VCDs can be tracked (USB only, said on use); Ember launches carry no telemetry.
+    // POPStarter VCDs can be tracked (which drives: said on use); Ember launches carry no telemetry.
     if (!isEmber) {
         submenuAppendItem(&appMenu, -1, NULL, GAME_RA_CHECK, _STR_RA_CHECK_GAME);
         submenuAppendItem(&appMenu, -1, NULL, GAME_RA_TEST, _STR_RA_TEST_LINK);

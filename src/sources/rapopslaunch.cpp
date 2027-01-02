@@ -62,7 +62,10 @@ int raPopsPrepare(const char *root, const char *watchRoot, const char *vcdPath, 
     /* A stale list must never make a playable PS1 game unlaunchable. PS2's link, DHCP and
        Caduceus session preflight apply here too; it clears the list when the network cannot come up. */
     raLaunchNetworkUp();
-    if (GetWatchCount() <= 0 || ethGetNetConfig(ip, mask, gw) < 0 || !(ip[0] | ip[1] | ip[2] | ip[3]))
+    /* Only the address counts: with UDPFS in the menu the call reports a failure, but gives the address
+       UDPFS has. POPStarter's IOP reset frees the adapter for the modules rapops brings. */
+    ethGetNetConfig(ip, mask, gw);
+    if (GetWatchCount() <= 0 || !(ip[0] | ip[1] | ip[2] | ip[3]))
         return 0;
     if (!slotFree)
         return -1; /* FAT does not enforce O_EXCL: refuse the user-owned slot explicitly. */

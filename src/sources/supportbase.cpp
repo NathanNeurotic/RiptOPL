@@ -3222,8 +3222,8 @@ int sbLoadWatchList(const char *path, const char *file)
     if (result < 0 && path != NULL && file != NULL && strncmp(path, "smb0:", 5) != 0 && ethIsSMBShareConnected()) {
         int hadHunt = sbRaHuntTotal > 0;
         result = sbReadWatchList("smb0:", file); // the copy the support check left on the share, as the badge counts it
-        if (hadHunt && sbRaHuntTotal == 0)
-            sbLoadRaHunt(path, file);
+        if (hadHunt)
+            sbLoadRaHunt(path, file); // what is left to hunt stays the game's device's: View achievements writes it there
     }
     if (result >= 0)
         raLaunchNetworkUp(); // the in-game DEV9 driver needs the adapter already up

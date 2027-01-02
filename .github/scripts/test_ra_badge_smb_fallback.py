@@ -198,12 +198,16 @@ int main()
     assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
     assert(localReads == 1 && remoteReads == 1 && stateCalls == 1 && netUps == 1 && huntRestores == 0);
 
-    /* Preserve local hunt list when the share has no .ach; keep share's when it does. */
+    /* The game's own device keeps its hunt list, whether or not the share has one too. */
     reset(true, -1, 9, 12, 0);
     assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
     assert(sbRaHuntTotal == 12 && huntRestores == 1 && netUps == 1);
 
     reset(true, -1, 9, 12, 20);
+    assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
+    assert(sbRaHuntTotal == 12 && huntRestores == 1 && netUps == 1);
+
+    reset(true, -1, 9, 0, 20);
     assert(sbLoadWatchList("mass0:/", "SLUS_123.45") == 9);
     assert(sbRaHuntTotal == 20 && huntRestores == 0 && netUps == 1);
 

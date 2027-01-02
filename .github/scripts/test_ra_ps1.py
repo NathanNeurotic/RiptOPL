@@ -345,7 +345,9 @@ static const char *watch_hash="";
 static const char *GetWatchHash(void) {return watch_hash;}
 static unsigned int raNetPeerIP(void) {return 0;}
 static int ethGetNetConfig(unsigned char *ip,unsigned char *m,unsigned char *g) {
-    ip[0]=192;ip[1]=168;ip[2]=1;ip[3]=2;memset(m,255,4);memset(g,0,4);return network ? 0 : -1;
+    memset(ip,0,4);memset(m,255,4);memset(g,0,4);
+    if (network) {ip[0]=192;ip[1]=168;ip[2]=1;ip[3]=2;}
+    return network==1 ? 0 : -1; /* 2, UDPFS in the menu: a failure, but with the right address (netGetConfig) */
 }
 /* Match PS2 FAT's actual behavior: exclusive creation is ignored. */
 static int fail_create, fail_write;
@@ -380,6 +382,9 @@ int main(void) {
     unlink("POPS/MODULE_9.IRX");
     network=0;assert(raPopsPrepare("","","game.vcd",1)==0);
     assert(access("POPS/MODULE_9.IRX",0)!=0); /* Offline plays without tracking. */
+    network=2;assert(raPopsPrepare("","","game.vcd",1)==0);
+    read_back();unlink("POPS/MODULE_9.IRX"); /* UDPFS in the menu does not stop tracking. */
+    assert(!strcmp(cfg.ipcfg,"192.168.1.2"));
     network=1;
     link_up=0;assert(raPopsPrepare("","","game.vcd",0)==0);assert(access("POPS/MODULE_9.IRX",0)<0);
     link_up=1;count=1;dhcp_ready=0;assert(raPopsPrepare("","","game.vcd",1)==0);assert(access("POPS/MODULE_9.IRX",0)<0);
